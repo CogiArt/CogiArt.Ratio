@@ -10,6 +10,7 @@ export interface RunView {
   status: RunStatus;
   stopReason: RunStopReason;
   messages: RunMessage[];
+  messageCount: number;
   pending: PendingConfirmation[];
   notices: ConnectionNotice[];
 }

@@ -18,7 +18,8 @@ namespace Klacks.Regista.Tests.Orchestration;
 
 /// <summary>
 /// One Regista test host with a scripted model in place of every provider, a signed-in owner and, on request, a connection "Pennino" to
-/// a <see cref="FakeAppPeer"/> whose tools are accepted through the library's owner routes (read tools Allowed, the writing tool Confirm).
+/// a <see cref="FakeAppPeer"/> whose tools are accepted through the library's owner routes (read tools Allowed, the writing tools Confirm).
+/// Runs work in the background: <see cref="RunAsync"/> and <see cref="DecideAndSettleAsync"/> poll the run as the UI does.
 /// Runs only in <c>regista_test</c>.
 /// </summary>
 internal sealed class OrchestrationTestBed : IAsyncDisposable
@@ -32,6 +33,8 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     private const string ConnectionsPath = "/api/mcp-client/connections";
     private const string AllowedPolicy = "Allowed";
     private const string ConfirmPolicy = "Confirm";
+    private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(25);
 
     private OrchestrationTestBed(RegistaApiFactory factory, HttpClient client, ScriptedLlm llm)
     {
@@ -50,7 +53,8 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
 
     internal static string Key(string tool) => ConnectionKey + "__" + tool;
 
-    internal static async Task<OrchestrationTestBed> StartAsync(IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true)
+    internal static async Task<OrchestrationTestBed> StartAsync(
+        IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true, string peerServerName = FakeAppPeer.ServerName)
     {
         await TestDatabase.ResetAsync();
         var llm = new ScriptedLlm();
@@ -64,17 +68,51 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         var bed = new OrchestrationTestBed(factory, client, llm);
         if (connectPeer)
         {
-            await bed.ConnectPeerAsync();
+            await bed.ConnectPeerAsync(peerServerName);
         }
 
         return bed;
     }
 
-    internal async Task<JsonElement> RunAsync(string message, Guid? continueRunId = null)
+    /// <summary>Starts a run and polls it, as the UI does, until it no longer works.</summary>
+    internal async Task<JsonElement> RunAsync(string message, Guid? continueRunId = null) =>
+        await SettledAsync(await StartRunAsync(message, continueRunId));
+
+    /// <summary>Starts a run; the answer comes at once with the run working.</summary>
+    internal async Task<JsonElement> StartRunAsync(string message, Guid? continueRunId = null)
     {
         var response = await Client.PostAsJsonAsync(RunsPath, new { message, continueRunId });
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+    }
+
+    /// <summary>Polls the run until it no longer works and returns its whole view.</summary>
+    internal async Task<JsonElement> SettledAsync(JsonElement started)
+    {
+        var runId = started.GetProperty("id").GetGuid();
+        var deadline = DateTime.UtcNow + SettleTimeout;
+        while (true)
+        {
+            var view = await ReadAsync(runId);
+            if (view.GetProperty("status").GetString() != nameof(OrchestrationRunStatus.Working))
+            {
+                return view;
+            }
+
+            DateTime.UtcNow.ShouldBeLessThan(deadline, "the run still works");
+            await Task.Delay(PollInterval);
+        }
+    }
+
+    internal async Task<JsonElement> ReadAsync(Guid runId, int after = 0) =>
+        JsonDocument.Parse(await Client.GetStringAsync($"{RunsPath}/{runId}?after={after}")).RootElement.Clone();
+
+    /// <summary>Decides on a waiting call (expecting 200) and polls the run until it no longer works.</summary>
+    internal async Task<JsonElement> DecideAndSettleAsync(Guid runId, Guid pendingId, string decision)
+    {
+        var response = await DecideAsync(runId, pendingId, decision);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return await SettledAsync(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone());
     }
 
     /// <summary>A second client of the same owner, signed in with the password, that sends the page's Origin but not the guard header.</summary>
@@ -89,12 +127,14 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     }
 
     /// <summary>Holds the owner's work gate, as a run that is still working does.</summary>
-    internal OwnerWorkLease HoldOwnerGate()
+    internal async Task<OwnerWorkLease> HoldOwnerGateAsync()
     {
         using var scope = Factory.Services.CreateScope();
         var ownerId = scope.ServiceProvider.GetRequiredService<ICurrentOwnerId>().Value;
-        return Factory.Services.GetRequiredService<OrchestrationRunStore>().TryEnter(ownerId).ShouldNotBeNull();
+        return (await Factory.Services.GetRequiredService<OrchestrationRunStore>().TryEnterAsync(ownerId)).ShouldNotBeNull();
     }
+
+    internal Task<HttpResponseMessage> CancelAsync(Guid runId) => Client.PostAsync($"{RunsPath}/{runId}/cancel", null);
 
     internal Task<HttpResponseMessage> DecideAsync(Guid runId, Guid pendingId, string decision) =>
         Client.PostAsJsonAsync($"{RunsPath}/{runId}/confirmations/{pendingId}", new { decision });
@@ -109,9 +149,9 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         }
     }
 
-    private async Task ConnectPeerAsync()
+    private async Task ConnectPeerAsync(string serverName)
     {
-        Peer = await FakeAppPeer.StartAsync();
+        Peer = await FakeAppPeer.StartAsync(serverName);
         var added = await Client.PostAsJsonAsync(
             ConnectionsPath, new { key = ConnectionKey, name = ConnectionName, baseUrl = Peer.BaseUrl, token = FakeAppPeer.Token });
         added.StatusCode.ShouldBe(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
@@ -119,7 +159,7 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         var tools = JsonDocument.Parse(await Client.GetStringAsync($"{ConnectionsPath}/{connectionId}/tools")).RootElement;
         foreach (var tool in tools.EnumerateArray())
         {
-            var policy = tool.GetProperty("name").GetString() == FakeAppPeer.CreateDraftTool ? ConfirmPolicy : AllowedPolicy;
+            var policy = tool.GetProperty("hints").GetProperty("readOnly").ValueKind == JsonValueKind.True ? AllowedPolicy : ConfirmPolicy;
             var set = await Client.PutAsJsonAsync(
                 $"/api/mcp-client/tools/{tool.GetProperty("id").GetGuid()}/policy",
                 new { policy, fingerprint = tool.GetProperty("seenFingerprint").GetString() });

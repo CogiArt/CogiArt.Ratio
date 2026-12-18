@@ -8,16 +8,17 @@ namespace Klacks.Regista.Tests.Architecture;
 /// Hard rule: a waiting tool call of another app runs only after the owner's own click in Regista's UI, never because a model asked
 /// for it. In the library that is <c>McpClientRun.ConfirmAsync</c> (and its counterpart <c>DeclineAsync</c>). Regista's own API code may
 /// name them (also as a method group) only in the one file listed in <see cref="OwnerClickRoutes"/>: the owner route that the
-/// confirmation buttons call. The decision lease that hands out the library's run handle (<c>BeginDecision</c>,
-/// <c>CompleteDecisionAsync</c>) is likewise used only there and in the orchestration service that defines it. A tool catalogue, a prompt or an agent loop that names it fails here, so the confirmation can never be offered to the model as
-/// a tool.
+/// confirmation buttons call (it confirms inside the request; only the continuation of the run goes to the background). The decision
+/// lease that hands out the library's run handle (<c>BeginDecisionAsync</c>) and the hand-over of the library's result
+/// (<c>ContinueDecision</c>) are likewise used only there and in the orchestration service that defines them. A tool catalogue, a prompt
+/// or an agent loop that names them fails here, so the confirmation can never be offered to the model as a tool.
 /// </summary>
 [TestFixture]
 public class OwnerConfirmationGuardTests
 {
     private static readonly string[] ConfirmTokens = ["ConfirmAsync", "DeclineAsync"];
 
-    private static readonly string[] DecisionTokens = ["BeginDecision", "CompleteDecisionAsync"];
+    private static readonly string[] DecisionTokens = ["BeginDecisionAsync", "ContinueDecision"];
 
     private static readonly string[] DecisionFiles =
         ["Presentation/Endpoints/OwnerConfirmationEndpoint.cs", "Application/Orchestration/OrchestrationService.cs"];

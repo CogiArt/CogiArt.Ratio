@@ -13,8 +13,9 @@ namespace Klacks.Regista.Tests.Orchestration;
 /// The orchestration loop end to end through the owner's routes, with a scripted model and an in-process fake app: a read call runs at
 /// once and its framed result reaches the model; a writing call waits for the owner's click, runs once on approve and never on decline;
 /// a draft with owner-inserted values never reaches the model (as a JSON text inside the other app's frame, as structured content, and
-/// as the result of a confirmed call); the caps stop a run; missing connections and a missing model are told plainly. No test reaches
-/// a real model or app.
+/// as the result of a confirmed call); the caps stop a run; missing connections and a missing model are told plainly; a run works in
+/// the background, can be read from a cursor and cancelled; a slow Pennino job is waited for by the loop itself. No test reaches a real
+/// model or app.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -37,7 +38,10 @@ public class OrchestrationApiTests
         Texts(run).ShouldBe(["What is there?", "There is one item."]);
         bed.Peer.CallsOf(FakeAppPeer.ListTool).ShouldBe(1);
         bed.Llm.Requests[0].AvailableFunctions.Select(function => function.Name).ShouldBe(
-            [OrchestrationTestBed.Key(FakeAppPeer.ListTool), OrchestrationTestBed.Key(FakeAppPeer.GetDraftTool), OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool)],
+            [
+                OrchestrationTestBed.Key(FakeAppPeer.ListTool), OrchestrationTestBed.Key(FakeAppPeer.GetDraftTool),
+                OrchestrationTestBed.Key(FakeAppPeer.GetWritingResultTool), OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool),
+            ],
             ignoreOrder: true);
         bed.Llm.Requests[1].Message.ShouldContain("untrustedExternalContent");
         bed.Llm.Requests[1].Message.ShouldContain("item one from the other app");
@@ -62,10 +66,8 @@ public class OrchestrationApiTests
         var runId = run.GetProperty("id").GetGuid();
         var pendingId = card.GetProperty("id").GetGuid();
 
-        var approved = await bed.DecideAsync(runId, pendingId, "Approve");
+        var after = await bed.DecideAndSettleAsync(runId, pendingId, "Approve");
 
-        approved.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var after = JsonDocument.Parse(await approved.Content.ReadAsStringAsync()).RootElement;
         after.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
         after.GetProperty("pending").GetArrayLength().ShouldBe(0);
         bed.Peer.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(1);
@@ -84,11 +86,9 @@ public class OrchestrationApiTests
         var run = await bed.RunAsync("Draft a letter");
         var card = run.GetProperty("pending").EnumerateArray().Single();
 
-        var declined = await bed.DecideAsync(run.GetProperty("id").GetGuid(), card.GetProperty("id").GetGuid(), "Decline");
+        var declined = await bed.DecideAndSettleAsync(run.GetProperty("id").GetGuid(), card.GetProperty("id").GetGuid(), "Decline");
 
-        declined.StatusCode.ShouldBe(HttpStatusCode.OK);
-        JsonDocument.Parse(await declined.Content.ReadAsStringAsync()).RootElement.GetProperty(StatusProperty).GetString()
-            .ShouldBe(nameof(OrchestrationRunStatus.Answered));
+        declined.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
         bed.Peer!.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(0);
         bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.DeclinedByOwner);
     }
@@ -167,7 +167,7 @@ public class OrchestrationApiTests
         var run = await bed.RunAsync("Draft");
         var pendingId = run.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
 
-        (await bed.DecideAsync(run.GetProperty("id").GetGuid(), pendingId, "Approve")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await bed.DecideAndSettleAsync(run.GetProperty("id").GetGuid(), pendingId, "Approve");
 
         bed.Peer.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(1);
         bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.InsertedValuesWithheld);
@@ -306,14 +306,14 @@ public class OrchestrationApiTests
         var cards = run.GetProperty("pending").EnumerateArray().ToList();
         cards.Count.ShouldBe(2);
 
-        var afterFirst = JsonDocument.Parse(await (await bed.DecideAsync(runId, cards[0].GetProperty("id").GetGuid(), "Approve")).Content.ReadAsStringAsync()).RootElement;
+        var afterFirst = await bed.DecideAndSettleAsync(runId, cards[0].GetProperty("id").GetGuid(), "Approve");
 
         afterFirst.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.AwaitingConfirmation));
         afterFirst.GetProperty("pending").GetArrayLength().ShouldBe(1);
         bed.Llm.Requests.Count.ShouldBe(1);
         bed.Peer!.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(1);
 
-        var afterSecond = JsonDocument.Parse(await (await bed.DecideAsync(runId, cards[1].GetProperty("id").GetGuid(), "Decline")).Content.ReadAsStringAsync()).RootElement;
+        var afterSecond = await bed.DecideAndSettleAsync(runId, cards[1].GetProperty("id").GetGuid(), "Decline");
 
         afterSecond.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
         bed.Peer.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(1);
@@ -332,7 +332,7 @@ public class OrchestrationApiTests
         read.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
         (await bed.Client.GetAsync($"{OrchestrationTestBed.RunsPath}/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
-        using var held = bed.HoldOwnerGate();
+        using var held = await bed.HoldOwnerGateAsync();
         (await bed.Client.PostAsJsonAsync(OrchestrationTestBed.RunsPath, new { message = "Again" })).StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 

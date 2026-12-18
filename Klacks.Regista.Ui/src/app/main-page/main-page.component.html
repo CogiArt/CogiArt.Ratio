@@ -38,13 +38,13 @@
               {{ 'regista.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
             </p>
             <div class="regista-confirm-actions">
-              <button type="button" class="btn btn-primary regista-confirm-approve" [disabled]="busy()" (click)="decide(run, pending, approve)">
+              <button type="button" class="btn btn-primary regista-confirm-approve" [disabled]="!canDecide(run)" (click)="decide(run, pending, approve)">
                 {{ 'regista.confirm.approve' | translate }}
               </button>
               <button
                 type="button"
                 class="btn btn-secondary regista-confirm-decline"
-                [disabled]="busy()"
+                [disabled]="!canDecide(run)"
                 (click)="decide(run, pending, decline)"
               >
                 {{ 'regista.confirm.decline' | translate }}
@@ -60,7 +60,7 @@
         <p id="regista-chat-empty" class="regista-chat-empty">{{ 'regista.chat.empty' | translate }}</p>
       }
 
-      @if (busy()) {
+      @if (busy() || working()) {
         <p id="regista-chat-working" class="regista-chat-working" role="status">{{ 'regista.chat.working' | translate }}</p>
       }
     </div>
@@ -78,7 +78,7 @@
       id="regista-chat-input"
       class="form-control regista-chat-input"
       rows="3"
-      [disabled]="busy() || waiting()"
+      [disabled]="busy() || working() || waiting()"
       [placeholder]="'regista.chat.placeholder' | translate"
       [ngModel]="draft()"
       (ngModelChange)="draft.set($event)"
@@ -88,7 +88,18 @@
       <button type="button" class="btn btn-primary" id="regista-chat-send" [disabled]="!canSend()" (click)="send()">
         {{ 'regista.chat.send' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary" id="regista-chat-new" [disabled]="busy() || runs().length === 0" (click)="startOver()">
+      @if (working() || waiting()) {
+        <button type="button" class="btn btn-secondary" id="regista-chat-cancel" [disabled]="busy()" (click)="cancel()">
+          {{ 'regista.chat.cancel' | translate }}
+        </button>
+      }
+      <button
+        type="button"
+        class="btn btn-secondary"
+        id="regista-chat-new"
+        [disabled]="busy() || working() || runs().length === 0"
+        (click)="startOver()"
+      >
         {{ 'regista.chat.new' | translate }}
       </button>
     </div>

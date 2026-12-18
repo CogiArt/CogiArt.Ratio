@@ -7,18 +7,19 @@ using Klacks.Regista.Api.Domain.Constants;
 namespace Klacks.Regista.Api.Application.Orchestration;
 
 /// <summary>
-/// Works out from the catalogue what the owner is missing: every known app (<see cref="RegistaKnownApps"/>) without a connection whose key
-/// or name contains its name, and for every stored connection whether it is off, needs attention (last check not Ok or server changed),
-/// has tools waiting for review, or has no usable tool.
+/// Works out from the catalogue what the owner is missing: every known app (<see cref="RegistaKnownApps"/>) without a connection whose MCP
+/// server name is the app's (<see cref="KnownAppConnections"/>), and for every stored connection whether it is off, needs attention (last
+/// check not Ok or server changed), has tools waiting for review, or has no usable tool.
 /// </summary>
 public static class ConnectionNotices
 {
     /// <param name="catalog">The library's catalogue of this owner</param>
-    public static IReadOnlyList<ConnectionNotice> Of(McpClientCatalog catalog)
+    /// <param name="apps">Which connection is which known app</param>
+    public static IReadOnlyList<ConnectionNotice> Of(McpClientCatalog catalog, KnownAppConnections apps)
     {
         var notices = RegistaKnownApps.All
-            .Where(app => !catalog.Connections.Any(connection => Names(connection, app)))
-            .Select(app => new ConnectionNotice(ConnectionNoticeKind.NotConnected, app))
+            .Where(app => !apps.Has(app.Name))
+            .Select(app => new ConnectionNotice(ConnectionNoticeKind.NotConnected, app.Name))
             .ToList();
         foreach (var connection in catalog.Connections)
         {
@@ -30,9 +31,6 @@ public static class ConnectionNotices
 
         return notices;
     }
-
-    private static bool Names(McpClientConnectionState connection, string app) =>
-        connection.Key.Contains(app, StringComparison.OrdinalIgnoreCase) || connection.Name.Contains(app, StringComparison.OrdinalIgnoreCase);
 
     private static ConnectionNoticeKind? Notice(McpClientConnectionState connection)
     {

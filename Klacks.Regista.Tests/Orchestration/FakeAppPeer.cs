@@ -3,6 +3,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
+using Klacks.Regista.Api.Domain.Constants;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -16,22 +17,25 @@ namespace Klacks.Regista.Tests.Orchestration;
 
 /// <summary>
 /// An in-process MCP server that plays another app (built from the MCP SDK alone, as the library's test peer): Kestrel on a free
-/// loopback port, stateless Streamable HTTP, a bearer token it expects (else 401), the tools <see cref="ListTool"/> and
-/// <see cref="GetDraftTool"/> (read-only) and <see cref="CreateDraftTool"/> (writes), a call handler the test can change, and the names of
-/// the tools that were called. It never is the live Pennino (5090) or Klacks.Stt (5095).
+/// loopback port, stateless Streamable HTTP, a bearer token it expects (else 401), Pennino's server name (so Regista counts it as
+/// Pennino), the tools <see cref="ListTool"/>, <see cref="GetDraftTool"/> and <see cref="GetWritingResultTool"/> (read-only) and
+/// <see cref="CreateDraftTool"/> (writes), a call handler the test can change, and the names of the tools that were called. It never is
+/// the live Pennino (5090) or Klacks.Stt (5095).
 /// </summary>
 internal sealed class FakeAppPeer : IAsyncDisposable
 {
     internal const string Route = "/mcp";
     internal const string ListTool = "list_items";
     internal const string GetDraftTool = "get_draft";
-    internal const string CreateDraftTool = "create_draft";
-    internal const string ServerName = "fake-pennino";
+    internal const string CreateDraftTool = PenninoJobProtocol.CreateDraft;
+    internal const string GetWritingResultTool = PenninoJobProtocol.GetWritingResult;
+    internal const string ServerName = RegistaKnownApps.PenninoServerName;
     internal const string ServerVersion = "1.0.0";
     internal const string Token = "fake-peer-token-0123456789abcdef";
     private const string LoopbackAnyPort = "http://127.0.0.1:0";
     private const string BearerPrefix = "Bearer ";
     private const string ObjectSchema = "{\"type\":\"object\",\"properties\":{\"filter\":{\"type\":\"string\"}}}";
+    private const string JobSchema = "{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\"}},\"required\":[\"jobId\"]}";
     private const string DraftSchema = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}";
 
     private readonly WebApplication _app;
@@ -46,7 +50,8 @@ internal sealed class FakeAppPeer : IAsyncDisposable
 
     internal int CallsOf(string tool) => CalledTools.Count(name => name == tool);
 
-    internal static async Task<FakeAppPeer> StartAsync()
+    /// <param name="serverName">The server name the peer reports at initialize</param>
+    internal static async Task<FakeAppPeer> StartAsync(string serverName = ServerName)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Configuration.Sources.Clear();
@@ -54,7 +59,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.WebHost.UseKestrel().UseUrls(LoopbackAnyPort);
         FakeAppPeer? self = null;
-        builder.Services.AddMcpServer(options => options.ServerInfo = new Implementation { Name = ServerName, Version = ServerVersion })
+        builder.Services.AddMcpServer(options => options.ServerInfo = new Implementation { Name = serverName, Version = ServerVersion })
             .WithHttpTransport(transport => transport.Stateless = true)
             .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = Tools() }))
             .WithCallToolHandler((request, _) =>
@@ -89,6 +94,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     [
         Tool(ListTool, "Lists the items.", ObjectSchema, readOnly: true),
         Tool(GetDraftTool, "Reads one draft.", ObjectSchema, readOnly: true),
+        Tool(GetWritingResultTool, "Waits for a writing job.", JobSchema, readOnly: true),
         Tool(CreateDraftTool, "Creates a draft.", DraftSchema, readOnly: false),
     ];
 

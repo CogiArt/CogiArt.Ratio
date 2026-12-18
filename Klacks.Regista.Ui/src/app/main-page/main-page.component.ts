@@ -1,22 +1,27 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Main page "Regista": the conversation with the orchestrator. The owner types a request; the page shows the owner's and Regista's
- * messages run by run, a confirmation card for every tool call that waits (app, tool, exactly the stored arguments, until when; buttons
- * Allow and Decline, the only way a waiting call runs; a new request waits until every card is decided), the notices about missing connections or model, and why a run stopped. Model
- * text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
+ * Main page "Regista": the conversation with the orchestrator. The owner types a request; the run works in the background and the
+ * page polls it every second while it works (only the new messages, from the run's message cursor), with a Cancel button. It shows the
+ * owner's and Regista's messages run by run, a confirmation card for every tool call that waits (app, tool, exactly the stored
+ * arguments, until when; buttons Allow and Decline, the only way a waiting call runs, enabled only while the run waits; a new request
+ * waits until every card is decided), the notices about missing connections or model, and why a run stopped. Model text is shown by
+ * interpolation only. "New conversation" forgets the context of the earlier runs.
  * @param runs - The runs of this conversation, oldest first
- * @param busy - True while a request or a decision is being worked on
+ * @param busy - True while a request, a decision or a cancel is on its way
+ * @param working - True while a run works in the background
  * @param errorKey - The i18n key of the last failure, or null
  */
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
+import { Observable, switchMap, timer } from 'rxjs';
 import {
   APPROVE,
+  AWAITING_CONFIRMATION,
   ConfirmationDecision,
   DECLINE,
   ERROR_BUSY_KEY,
@@ -29,8 +34,10 @@ import {
   HTTP_NOT_FOUND,
   NOTICE_KEYS,
   OWNER_ROLE,
+  POLL_INTERVAL_MS,
   STOP_REASON_KEYS,
   STOPPED,
+  WORKING,
 } from './run.constants';
 import { ConnectionNotice } from './connection-notice.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
@@ -46,6 +53,7 @@ import { RunsService } from './runs.service';
 })
 export class MainPageComponent {
   private readonly service = inject(RunsService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly runs = signal<RunView[]>([]);
   readonly busy = signal(false);
@@ -57,7 +65,8 @@ export class MainPageComponent {
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
   readonly notices = computed<ConnectionNotice[]>(() => this.runs().at(-1)?.notices ?? []);
   readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
-  readonly canSend = computed(() => !this.busy() && !this.waiting() && this.draft().trim().length > 0);
+  readonly working = computed(() => this.runs().some((run) => run.status === WORKING));
+  readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.draft().trim().length > 0);
 
   noticeKey(notice: ConnectionNotice): string {
     return NOTICE_KEYS[notice.kind];
@@ -65,6 +74,10 @@ export class MainPageComponent {
 
   stopKey(run: RunView): string | null {
     return run.status === STOPPED ? STOP_REASON_KEYS[run.stopReason] : null;
+  }
+
+  canDecide(run: RunView): boolean {
+    return !this.busy() && run.status === AWAITING_CONFIRMATION;
   }
 
   send(): void {
@@ -77,24 +90,80 @@ export class MainPageComponent {
     this.track(this.service.start(message, previous), (view) => {
       this.runs.update((runs) => [...runs, view]);
       this.draft.set('');
+      this.pollWhileWorking(view);
     });
   }
 
   decide(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
-    if (this.busy()) {
+    if (!this.canDecide(run)) {
       return;
     }
 
     this.track(
       this.service.decide(run.id, pending.id, decision),
-      (view) => this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing))),
+      (view) => {
+        this.replace(view);
+        this.pollWhileWorking(view);
+      },
       () => this.runs.update((runs) => runs.map((existing) => (existing.id === run.id ? { ...existing, pending: [] } : existing))),
     );
+  }
+
+  cancel(): void {
+    const run = this.runs().find((existing) => existing.status === WORKING || existing.status === AWAITING_CONFIRMATION);
+    if (!run || this.busy()) {
+      return;
+    }
+
+    this.track(this.service.cancel(run.id), (view) => this.replace(view));
   }
 
   startOver(): void {
     this.runs.set([]);
     this.errorKey.set(null);
+  }
+
+  private pollWhileWorking(view: RunView): void {
+    if (view.status !== WORKING) {
+      return;
+    }
+
+    timer(POLL_INTERVAL_MS)
+      .pipe(
+        switchMap(() => this.service.read(view.id, this.cursorOf(view.id))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (fresh) => {
+          const merged = this.appendNew(fresh);
+          if (merged) {
+            this.pollWhileWorking(merged);
+          }
+        },
+        error: (error: unknown) => {
+          this.errorKey.set(this.errorKeyOf(error));
+          this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? { ...existing, status: STOPPED } : existing)));
+        },
+      });
+  }
+
+  private cursorOf(runId: string): number {
+    return this.runs().find((run) => run.id === runId)?.messageCount ?? 0;
+  }
+
+  private appendNew(fresh: RunView): RunView | null {
+    const current = this.runs().find((run) => run.id === fresh.id);
+    if (!current) {
+      return null;
+    }
+
+    const merged: RunView = { ...fresh, messages: [...current.messages.slice(0, current.messageCount), ...fresh.messages] };
+    this.replace(merged);
+    return merged;
+  }
+
+  private replace(view: RunView): void {
+    this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing)));
   }
 
   private track(request: Observable<RunView>, done: (view: RunView) => void, notFound?: () => void): void {

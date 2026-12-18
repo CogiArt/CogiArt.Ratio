@@ -9,9 +9,10 @@ using JsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 namespace Klacks.Regista.Api.Presentation.Endpoints;
 
 /// <summary>
-/// The owner's run routes: <c>POST api/runs</c> takes a request and works it inside the HTTP request until the run answers, stops or
-/// waits for the owner's click (the library's run handle belongs to the request), and returns the run's view; <c>GET api/runs/{runId}</c>
-/// reads it again (also with a recovery session). Deciding on a waiting call is <see cref="OwnerConfirmationEndpoint"/>, nowhere else.
+/// The owner's run routes: <c>POST api/runs</c> takes a request, starts its run in the background and answers at once with the run's
+/// view (status Working); <c>GET api/runs/{runId}?after=n</c> reads it again with the messages from the cursor <c>n</c> on, which the UI
+/// polls while the run works (also with a recovery session); <c>POST api/runs/{runId}/cancel</c> is the owner's cancel. Deciding on a
+/// waiting call is <see cref="OwnerConfirmationEndpoint"/>, nowhere else.
 /// </summary>
 public static class RunEndpoints
 {
@@ -20,6 +21,7 @@ public static class RunEndpoints
     {
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.Runs, StartAsync));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Run, Read)).AllowRecoveryRestrictedSession();
+        RunEndpointConventions.Owner(app.MapPost(RunRoutes.Cancel, Cancel));
         return app;
     }
 
@@ -32,10 +34,20 @@ public static class RunEndpoints
             return RunEndpointConventions.BodyInvalid();
         }
 
-        var started = await orchestration.StartAsync(input.Message, input.ContinueRunId, cancellationToken);
+        var started = await orchestration.StartAsync(input.Message, input.ContinueRunId);
         return started.View is { } view ? Results.Ok(view) : RunEndpointConventions.Refused(started.Refusal);
     }
 
-    private static IResult Read(Guid runId, OrchestrationService orchestration) =>
-        orchestration.Find(runId) is { } view ? Results.Ok(view) : Results.NotFound();
+    private static IResult Read(Guid runId, int? after, OrchestrationService orchestration)
+    {
+        if (after is < 0)
+        {
+            return RunEndpointConventions.BodyInvalid();
+        }
+
+        return orchestration.Find(runId, after ?? 0) is { } view ? Results.Ok(view) : Results.NotFound();
+    }
+
+    private static IResult Cancel(Guid runId, OrchestrationService orchestration) =>
+        orchestration.Cancel(runId) is { } view ? Results.Ok(view) : Results.NotFound();
 }

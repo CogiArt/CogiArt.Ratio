@@ -58,18 +58,41 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
   Pennino (5090), Klacks.Stt (5095) or Distill.
 - The machine has 16 GB RAM shared with other sessions: build with `-m:1`, no parallel heavy builds.
 
-## Orchestration (S2)
+## Orchestration (S2, S2b)
 
-- `POST api/runs` (`{message, continueRunId?}`) works the run inside the request (the library's run handle belongs to the request) until
-  it answers, stops or waits for the owner; `GET api/runs/{runId}` reads it again; the confirmation route above continues it. No SSE:
-  the UI waits for the answer.
+- Runs work in the background. `POST api/runs` (`{message, continueRunId?}`) answers at once with the run's view (status `Working`);
+  `OrchestrationRunner` (singleton, hosted service) works the run in a service scope of its own (own database context, library run
+  handle via `FindRun`), never in the request. The UI polls `GET api/runs/{runId}?after=n` every second while the run works (`messages`
+  from the cursor `n` on, `messageCount` is the next cursor, plus status and waiting calls). `POST api/runs/{runId}/cancel` is the
+  owner's cancel: a waiting run stops at once, a working run stops at its next step (a confirmed write already sent is not aborted).
+  Shutdown cancels and awaits every run. Answered and Stopped are final.
+- The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
+  `ContinueDecision`, which continues the run in the background and answers at once.
+- Pennino and Distill count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
+  before the first acceptance the name seen): `klacks-pennino` and `klacks-distill` (`RegistaKnownApps`, read from the apps'
+  `McpDefaults.ServerName`). Key and display name never count.
+- Pennino jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Pennino connection answers `{"status": "working",
+  "jobId": ...}`, the loop itself calls that connection's `get_writing_result` with `{jobId}` (built by Regista; only a GUID is taken from
+  the result) until the job ended, without asking the model; only the final result goes through `ToolResultForModel` to the model. Only
+  when `get_writing_result` is offered as Allowed and read-only.
 - The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Regista's system prompt (role, hard
-  rules, untrusted data, state of the connections; Pennino and Distill count as connected when a connection's key or name contains
-  their name) and the tool results as the next user message (the library's provider clients have no tool role).
-- Caps (section `Orchestration`, `RegistaOrchestrationOptions`): tool calls 10, rounds 6 (no tools on the last), working time 180 s
-  (the owner's time to decide does not count), tokens 80000 (reported or estimated at 4 characters a token), one working run per owner.
-- Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them. Logs carry run ids, counts and outcomes
-  only; the library audits every tool call.
+  rules, untrusted data, state of the connections) and the tool results as the next user message (the library's provider clients have
+  no tool role).
+- Caps (section `Orchestration`, `RegistaOrchestrationOptions`):
+
+  | Cap | Default | Range | Counts |
+  | --- | --- | --- | --- |
+  | `MaxToolCallsPerRun` | 10 | 1-50 | the model's tool calls (job waits do not count) |
+  | `MaxRounds` | 6 | 1-20 | model rounds, no tools on the last (job waits do not count) |
+  | `MaxJobWaitCalls` | 30 | 0-50 | the loop's waits on Pennino jobs; at the cap the model gets the "working" result with its job id |
+  | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Pennino itself waits up to its `JobWaitMilliseconds`, 25 s) |
+  | `MaxRunSeconds` | 600 | 1-1800 | working time incl. job waits; the owner's time to decide does not count |
+  | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token |
+
+  The library's own call budget of a run (`McpClient.MaxToolCallsPerRun`) is set to 100 (`LibraryCallsPerRun`), so real calls and job
+  waits at their maximum still fit. One working run per owner (a gate; entering waits up to 1 s for a run that just published its end).
+- Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
+  carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
 
 ## Next slices
 

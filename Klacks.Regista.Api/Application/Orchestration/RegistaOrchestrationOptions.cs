@@ -5,22 +5,30 @@ using System.ComponentModel.DataAnnotations;
 namespace Klacks.Regista.Api.Application.Orchestration;
 
 /// <summary>
-/// The caps of one owner request (configuration section <see cref="SectionName"/>). A run stops when it has used its rounds, its
-/// working time (the owner's time to decide on a waiting call does not count) or its token budget; tool calls past the budget are
-/// refused and the model is told so.
+/// The caps of one owner request (configuration section <see cref="SectionName"/>). A run works in the background and stops when it
+/// has used its rounds, its working time (the owner's time to decide on a waiting call does not count, waiting for a Pennino job does)
+/// or its token budget; tool calls past the budget are refused and the model is told so. Waiting for a running Pennino job is done by
+/// the loop itself with the result tool, without asking the model: such a wait counts against <see cref="MaxJobWaitCalls"/>, not
+/// against <see cref="MaxToolCallsPerRun"/> or the rounds, with a pause of <see cref="JobWaitPauseMilliseconds"/> before each. Every
+/// call still uses the library's own call budget of the run, <see cref="LibraryCallsPerRun"/>, which the two caps together never pass.
 /// </summary>
 public sealed class RegistaOrchestrationOptions
 {
     public const string SectionName = "Orchestration";
     public const int DefaultMaxToolCallsPerRun = 10;
     public const int DefaultMaxRounds = 6;
-    public const int DefaultMaxRunSeconds = 180;
+    public const int DefaultMaxRunSeconds = 600;
     public const int DefaultMaxRunTokens = 80_000;
     public const int DefaultMaxOutputTokens = 2_000;
     public const int DefaultMaxMessageChars = 4_000;
     public const int DefaultMaxHistoryMessages = 20;
+    public const int DefaultMaxJobWaitCalls = 30;
+    public const int DefaultJobWaitPauseMilliseconds = 1_000;
+    public const int MaxToolCallsLimit = 50;
+    public const int MaxJobWaitCallsLimit = 50;
+    public const int LibraryCallsPerRun = MaxToolCallsLimit + MaxJobWaitCallsLimit;
 
-    [Range(1, 100)]
+    [Range(1, MaxToolCallsLimit)]
     public int MaxToolCallsPerRun { get; set; } = DefaultMaxToolCallsPerRun;
 
     [Range(1, 20)]
@@ -40,4 +48,10 @@ public sealed class RegistaOrchestrationOptions
 
     [Range(0, 200)]
     public int MaxHistoryMessages { get; set; } = DefaultMaxHistoryMessages;
+
+    [Range(0, MaxJobWaitCallsLimit)]
+    public int MaxJobWaitCalls { get; set; } = DefaultMaxJobWaitCalls;
+
+    [Range(0, 60_000)]
+    public int JobWaitPauseMilliseconds { get; set; } = DefaultJobWaitPauseMilliseconds;
 }

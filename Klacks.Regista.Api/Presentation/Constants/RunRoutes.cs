@@ -3,12 +3,14 @@
 namespace Klacks.Regista.Api.Presentation.Constants;
 
 /// <summary>
-/// The owner's routes of the orchestration: start a run, read a run, and decide on a waiting tool call (the only route that confirms).
+/// The owner's routes of the orchestration: start a run, read a run (from a message cursor on), cancel a run, and decide on a waiting
+/// tool call (the only route that confirms).
 /// </summary>
 public static class RunRoutes
 {
     public const string Runs = "api/runs";
     public const string Run = "api/runs/{runId:guid}";
+    public const string Cancel = "api/runs/{runId:guid}/cancel";
     public const string Confirmation = "api/runs/{runId:guid}/confirmations/{pendingId:guid}";
     public const int MaxBodyBytes = 64 * 1024;
     public const string NoStore = "no-store";

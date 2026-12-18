@@ -3,6 +3,7 @@
 using Klacks.Common.Api.Core;
 using Klacks.Common.Api.McpClient;
 using Klacks.Common.Api.Speech.Stt;
+using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Infrastructure.Persistence;
 using Klacks.Regista.Api.Infrastructure.Security;
 using Klacks.Regista.Tests.Integration;
@@ -45,6 +46,9 @@ public class AreaSwitchTests
         options.McpClient.Enabled.ShouldBeTrue();
         options.McpClient.SecretPurpose.ShouldBe(DataProtectionSetup.McpClientSecretPurpose);
         options.McpClient.AllowedHttpsHosts.ShouldBeEmpty();
+        options.McpClient.MaxToolCallsPerRun.ShouldBe(RegistaOrchestrationOptions.LibraryCallsPerRun);
+        (RegistaOrchestrationOptions.MaxToolCallsLimit + RegistaOrchestrationOptions.MaxJobWaitCallsLimit)
+            .ShouldBeLessThanOrEqualTo(KcMcpClientOptions.MaxMaxToolCallsPerRun);
         scope.ServiceProvider.GetService<IKcMcpClientService>().ShouldNotBeNull();
     }
 

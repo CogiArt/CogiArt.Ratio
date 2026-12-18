@@ -17,6 +17,7 @@
   "mcp-client.app.intro": "Here you connect Regista with your other apps on this computer that offer MCP access (Pennino, Distill). Regista may then use the tools you allow; everything that writes waits for your click.",
   "profile.settings.language-hint": "The language applies to every text of Regista.",
   "regista.app.name": "Regista",
+  "regista.chat.cancel": "Cancel",
   "regista.chat.decide-first": "Decide on the waiting call first.",
   "regista.chat.empty": "Tell Regista what you need, for example: “Summarise what came from the Spitex group this week and draft an answer.” Everything that writes waits for your click.",
   "regista.chat.input-label": "Your request",

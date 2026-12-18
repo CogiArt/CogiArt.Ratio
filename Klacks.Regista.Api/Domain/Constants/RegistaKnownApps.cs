@@ -3,13 +3,17 @@
 namespace Klacks.Regista.Api.Domain.Constants;
 
 /// <summary>
-/// The apps Regista is made to work with. A connection counts as one of them when its key or its name contains the app's name (any
-/// letter case); an app without such a connection is reported as not connected, so the assistant can say so plainly.
+/// The apps Regista is made to work with, each with the MCP server name its server reports at initialize (read from the apps' code:
+/// <c>Klacks.Pennino.Api/Domain/Constants/McpDefaults.ServerName</c> and <c>Klacks.Distill.Api/Domain/Constants/McpDefaults.ServerName</c>).
+/// A connection counts as one of them only by that server name (the one the owner accepted, before the first acceptance the one seen
+/// at the last check), never by its key or display name, which the owner chooses freely.
 /// </summary>
 public static class RegistaKnownApps
 {
     public const string Pennino = "Pennino";
     public const string Distill = "Distill";
+    public const string PenninoServerName = "klacks-pennino";
+    public const string DistillServerName = "klacks-distill";
 
-    public static readonly string[] All = [Pennino, Distill];
+    public static readonly (string Name, string ServerName)[] All = [(Pennino, PenninoServerName), (Distill, DistillServerName)];
 }

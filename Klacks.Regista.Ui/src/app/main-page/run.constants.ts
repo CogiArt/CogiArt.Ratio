@@ -2,7 +2,7 @@
 
 /**
  * The values of Regista's run API as the UI uses them: run status, stop reasons, notice kinds, message roles and the owner's two
- * decisions, the routes, and the i18n keys each value is shown with.
+ * decisions, the routes, the poll interval while a run works in the background, and the i18n keys each value is shown with.
  */
 export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
 export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled';
@@ -14,8 +14,13 @@ export const APPROVE: ConfirmationDecision = 'Approve';
 export const DECLINE: ConfirmationDecision = 'Decline';
 export const OWNER_ROLE: RunMessageRole = 'Owner';
 export const STOPPED: RunStatus = 'Stopped';
+export const WORKING: RunStatus = 'Working';
+export const AWAITING_CONFIRMATION: RunStatus = 'AwaitingConfirmation';
 export const RUNS_PATH = '/api/runs';
 export const CONFIRMATIONS_SEGMENT = 'confirmations';
+export const CANCEL_SEGMENT = 'cancel';
+export const AFTER_PARAM = 'after';
+export const POLL_INTERVAL_MS = 1000;
 export const EXPIRY_TIME_FORMAT = 'HH:mm';
 
 export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = {

@@ -2,6 +2,7 @@
 
 using Klacks.Common.Api.Core;
 using Klacks.Common.Api.Hosting;
+using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Constants;
 using Klacks.Regista.Api.Infrastructure.Llm;
 using Klacks.Regista.Api.Infrastructure.Security;
@@ -12,8 +13,9 @@ namespace Klacks.Regista.Api.Infrastructure.Common;
 /// Regista's choices for Klacks.Common, applied inside the <c>AddKlacksCommon</c> callback: the UI languages de/en/fr/it; the local
 /// hosting mode (loopback only, the library's host filter and Origin rule on, the owner cookie as the cookie the Origin rule counts);
 /// the LLM area on with its own keys and the tasks of <see cref="RegistaLlmTasks"/>; the owner sign-in of the Auth area on (the McpClient
-/// area requires it); the McpClient area on with its own token purpose and no https host allowed (only http to loopback, so only apps
-/// on this PC). Speech, the MCP server and Devices stay off.
+/// area requires it); the McpClient area on with its own token purpose, no https host allowed (only http to loopback, so only apps
+/// on this PC) and a call budget per run that holds Regista's tool calls and its job waits together
+/// (<see cref="RegistaOrchestrationOptions.LibraryCallsPerRun"/>). Speech, the MCP server and Devices stay off.
 /// </summary>
 public static class RegistaCommonSettings
 {
@@ -40,6 +42,7 @@ public static class RegistaCommonSettings
         options.McpClient.Enabled = true;
         options.McpClient.SecretPurpose = DataProtectionSetup.McpClientSecretPurpose;
         options.McpClient.AllowedHttpsHosts = [];
+        options.McpClient.MaxToolCallsPerRun = RegistaOrchestrationOptions.LibraryCallsPerRun;
 
         options.Mcp.Enabled = false;
         options.Devices.Enabled = false;

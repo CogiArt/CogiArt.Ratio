@@ -4,6 +4,7 @@ using System.Text.Json;
 using Klacks.Common.Api.Llm.Providers;
 using Klacks.Common.Api.McpClient.Run;
 using Klacks.Common.Api.McpClient.Store;
+using Klacks.Regista.Api.Domain.Constants;
 
 namespace Klacks.Regista.Api.Application.Orchestration;
 
@@ -11,7 +12,8 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// The tools one run offers its model: exactly the catalogue's accepted tools of enabled connections (the library lists nothing else),
 /// each under its key "&lt;connection key&gt;__&lt;tool&gt;". The description names the app and marks a tool that waits for the owner's click;
 /// the parameters are the accepted input schema's <c>properties</c> and <c>required</c> (the library's provider clients build the
-/// object schema around them).
+/// object schema around them). For a job tool of a Pennino connection (<see cref="PenninoJobProtocol.JobTools"/>) it also knows the key of
+/// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself.
 /// </summary>
 public sealed class OrchestrationToolset
 {
@@ -20,21 +22,45 @@ public sealed class OrchestrationToolset
     private const string DescriptionFormat = "[{0}] {1}{2}";
 
     private readonly HashSet<string> _keys;
+    private readonly Dictionary<string, string> _jobWaitKeys;
 
-    private OrchestrationToolset(IReadOnlyList<LLMFunction> functions)
+    private OrchestrationToolset(IReadOnlyList<LLMFunction> functions, Dictionary<string, string> jobWaitKeys)
     {
         Functions = functions;
         _keys = functions.Select(function => function.Name).ToHashSet(StringComparer.Ordinal);
+        _jobWaitKeys = jobWaitKeys;
     }
+
+    public static OrchestrationToolset Empty { get; } = new([], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
     /// <param name="catalog">The library's catalogue of this owner</param>
-    public static OrchestrationToolset From(McpClientCatalog catalog) =>
-        new(catalog.Tools.Select(Function).ToList());
+    /// <param name="apps">Which connection is which known app</param>
+    public static OrchestrationToolset From(McpClientCatalog catalog, KnownAppConnections apps)
+    {
+        var waitKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var tool in catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RegistaKnownApps.Pennino
+                     && PenninoJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal)))
+        {
+            var wait = catalog.Tools.FirstOrDefault(candidate => candidate.ConnectionId == tool.ConnectionId
+                && string.Equals(candidate.ToolName, PenninoJobProtocol.GetWritingResult, StringComparison.Ordinal)
+                && candidate.Policy == McpClientToolPolicy.Allowed
+                && candidate.ReadOnlyHint);
+            if (wait is not null)
+            {
+                waitKeys[tool.ToolKey] = wait.ToolKey;
+            }
+        }
+
+        return new(catalog.Tools.Select(Function).ToList(), waitKeys);
+    }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
     public bool Offers(string functionName) => _keys.Contains(functionName);
+
+    /// <summary>The key of the result tool to wait with after this job tool answered "working", or null.</summary>
+    public string? JobWaitKey(string functionName) => _jobWaitKeys.GetValueOrDefault(functionName);
 
     private static LLMFunction Function(McpClientToolDescriptor tool)
     {

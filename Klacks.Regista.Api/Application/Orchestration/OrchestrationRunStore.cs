@@ -8,13 +8,16 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 
 /// <summary>
 /// The runs of this process in memory (singleton), each visible only to the owner who started it, dropped after the library's run
-/// lifetime without activity; and one work gate per owner, so only one run works at a time (the library's run handle shares the request's
-/// database context and its calls must be awaited one at a time).
+/// lifetime without activity unless it still works; and one work gate per owner, so only one run works at a time. A run's background
+/// work releases the gate right after it published its status, so entering waits up to <see cref="GateGraceMilliseconds"/> before it
+/// answers busy (a client that saw the status never gets a stale busy).
 /// </summary>
 /// <param name="clock">The time source</param>
 /// <param name="common">The library options (its McpClient run lifetime)</param>
 public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<KlacksCommonOptions> common)
 {
+    public const int GateGraceMilliseconds = 1_000;
+
     private readonly ConcurrentDictionary<Guid, OrchestrationRunState> _runs = new();
     private readonly ConcurrentDictionary<int, SemaphoreSlim> _gates = new();
 
@@ -38,10 +41,10 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<KlacksCom
     }
 
     /// <summary>The owner's work gate, or null while another run of the owner works.</summary>
-    public OwnerWorkLease? TryEnter(int ownerId)
+    public async Task<OwnerWorkLease?> TryEnterAsync(int ownerId)
     {
         var gate = _gates.GetOrAdd(ownerId, _ => new SemaphoreSlim(1, 1));
-        return gate.Wait(TimeSpan.Zero) ? new OwnerWorkLease(gate) : null;
+        return await gate.WaitAsync(TimeSpan.FromMilliseconds(GateGraceMilliseconds)) ? new OwnerWorkLease(gate) : null;
     }
 
     private void Prune()
@@ -49,7 +52,7 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<KlacksCom
         var oldest = clock.GetUtcNow().UtcDateTime.AddMinutes(-common.Value.McpClient.RunLifetimeMinutes);
         foreach (var (id, state) in _runs)
         {
-            if (state.TouchedUtc < oldest)
+            if (state.TouchedUtc < oldest && state.Status != OrchestrationRunStatus.Working)
             {
                 _runs.TryRemove(id, out _);
             }

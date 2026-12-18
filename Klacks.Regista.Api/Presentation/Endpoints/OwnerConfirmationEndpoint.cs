@@ -13,8 +13,10 @@ namespace Klacks.Regista.Api.Presentation.Endpoints;
 /// (<c>POST api/runs/{runId}/confirmations/{pendingId}</c> with <c>{"decision": "Approve" | "Decline"}</c>). It is reached only by the
 /// owner's click in the UI: the owner's cookie session without recovery restriction, the request guard header and the library's Origin
 /// rule; the ids come from the route, the call that runs is exactly the one the library stored (never arguments of this request or of
-/// the model). The library runs an approved call once, under its own call deadline and not under the request's abort (a closed tab must
-/// not leave the outcome of a write unknown); the result goes back to the run through the same filter as every result.
+/// the model). The library runs an approved call once, inside this request, under its own call deadline and not under the request's
+/// abort (a closed tab must not leave the outcome of a write unknown); then the run continues in the background (a running Pennino job
+/// is waited for there) and the route answers with the run's view at once. The result goes back to the run through the same filter as
+/// every result.
 /// <c>OwnerConfirmationGuardTests</c> allows the library's confirmation methods in this file only.
 /// </summary>
 public static class OwnerConfirmationEndpoint
@@ -36,7 +38,7 @@ public static class OwnerConfirmationEndpoint
             return RunEndpointConventions.BodyInvalid();
         }
 
-        var started = orchestration.BeginDecision(runId, pendingId);
+        var started = await orchestration.BeginDecisionAsync(runId, pendingId);
         if (started.Lease is not { } lease)
         {
             return RunEndpointConventions.Refused(started.Refusal);
@@ -67,8 +69,7 @@ public static class OwnerConfirmationEndpoint
                 }
             }
 
-            var decided = OrchestrationService.DecisionResult(approved, confirmed, interrupted);
-            return Results.Ok(await orchestration.CompleteDecisionAsync(lease, decided, cancellationToken));
+            return Results.Ok(orchestration.ContinueDecision(lease, approved, confirmed, interrupted));
         }
     }
 }
