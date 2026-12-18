@@ -1,0 +1,23 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace Klacks.Regista.Api.Application.Orchestration;
+
+/// <summary>
+/// Registers the orchestration: its caps from the configuration section <see cref="RegistaOrchestrationOptions.SectionName"/>
+/// (checked at start), the run store (singleton) and the loop (scoped, one owner request).
+/// </summary>
+public static class OrchestrationServiceCollectionExtensions
+{
+    /// <param name="services">The app's services</param>
+    /// <param name="configuration">The app's configuration</param>
+    public static IServiceCollection AddRegistaOrchestration(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<RegistaOrchestrationOptions>()
+            .Bind(configuration.GetSection(RegistaOrchestrationOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<OrchestrationRunStore>();
+        services.AddScoped<OrchestrationService>();
+        return services;
+    }
+}

@@ -1,0 +1,8 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { RunMessageRole } from './run.constants';
+
+export interface RunMessage {
+  role: RunMessageRole;
+  text: string;
+}

@@ -1,0 +1,58 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Collections.Concurrent;
+using Klacks.Common.Api.Core;
+using Microsoft.Extensions.Options;
+
+namespace Klacks.Regista.Api.Application.Orchestration;
+
+/// <summary>
+/// The runs of this process in memory (singleton), each visible only to the owner who started it, dropped after the library's run
+/// lifetime without activity; and one work gate per owner, so only one run works at a time (the library's run handle shares the request's
+/// database context and its calls must be awaited one at a time).
+/// </summary>
+/// <param name="clock">The time source</param>
+/// <param name="common">The library options (its McpClient run lifetime)</param>
+public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<KlacksCommonOptions> common)
+{
+    private readonly ConcurrentDictionary<Guid, OrchestrationRunState> _runs = new();
+    private readonly ConcurrentDictionary<int, SemaphoreSlim> _gates = new();
+
+    public void Add(OrchestrationRunState state)
+    {
+        Prune();
+        _runs[state.Id] = state;
+    }
+
+    /// <summary>The owner's run, or null when unknown, expired or another owner's.</summary>
+    public OrchestrationRunState? Find(Guid runId, int ownerId)
+    {
+        Prune();
+        if (!_runs.TryGetValue(runId, out var state) || state.OwnerId != ownerId)
+        {
+            return null;
+        }
+
+        state.TouchedUtc = clock.GetUtcNow().UtcDateTime;
+        return state;
+    }
+
+    /// <summary>The owner's work gate, or null while another run of the owner works.</summary>
+    public OwnerWorkLease? TryEnter(int ownerId)
+    {
+        var gate = _gates.GetOrAdd(ownerId, _ => new SemaphoreSlim(1, 1));
+        return gate.Wait(TimeSpan.Zero) ? new OwnerWorkLease(gate) : null;
+    }
+
+    private void Prune()
+    {
+        var oldest = clock.GetUtcNow().UtcDateTime.AddMinutes(-common.Value.McpClient.RunLifetimeMinutes);
+        foreach (var (id, state) in _runs)
+        {
+            if (state.TouchedUtc < oldest)
+            {
+                _runs.TryRemove(id, out _);
+            }
+        }
+    }
+}

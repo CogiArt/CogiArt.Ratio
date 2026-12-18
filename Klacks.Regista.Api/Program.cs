@@ -4,9 +4,11 @@ using System.Text.Json.Serialization;
 using Klacks.Common.Api.Auth.Maintenance;
 using Klacks.Common.Api.Core;
 using Klacks.Common.Api.Llm.Settings;
+using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Infrastructure.Common;
 using Klacks.Regista.Api.Infrastructure.Persistence;
 using Klacks.Regista.Api.Infrastructure.Security;
+using Klacks.Regista.Api.Presentation.Endpoints;
 using Klacks.Regista.Api.Presentation.Hosting;
 using Klacks.Regista.Api.Presentation.Middleware;
 using Klacks.Regista.Api.Presentation.Security;
@@ -21,6 +23,7 @@ builder.Services.AddRegistaDatabase(builder.Configuration);
 builder.Services.AddRegistaDataProtection(builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddKlacksCommon<RegistaDbContext>(RegistaCommonSettings.Apply);
+builder.Services.AddRegistaOrchestration(builder.Configuration);
 
 var app = builder.Build();
 if (KcOwnerCommandLine.IsRequested(args))
@@ -44,6 +47,8 @@ app.UseRegistaUiFiles(uiFiles);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapRegistaCommon();
+app.MapRegistaRuns();
+app.MapRegistaOwnerConfirmation();
 app.MapRegistaFallbacks(uiFiles);
 
 await app.RunAsync();

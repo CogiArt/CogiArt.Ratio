@@ -4,8 +4,10 @@ Regista ist der Regisseur für deine Klacks-Apps auf diesem PC: Du sagst, was du
 Spitex-Gruppe kam, und entwirf eine Antwort“), Regista liest über Distill und legt über Pennino einen Entwurf an. Fertig machst du
 die Arbeit immer in der App, der sie gehört: freigeben in Pennino, antworten in Distill.
 
-**Stand: Ausbaustufe S0 (App-Gerüst).** Es gibt die Anmeldung, die Einstellungen (Darstellung, Sprachmodell, Verbindungen zu anderen
-Apps, Sicherheit) und eine leere Hauptseite. Das eigentliche Orchestrieren kommt mit S2.
+**Stand: Ausbaustufe S2 (Orchestrierung).** Es gibt die Anmeldung, die Einstellungen (Darstellung, Sprachmodell, Verbindungen zu
+anderen Apps, Sicherheit) und auf der Hauptseite das Gespräch mit Regista: Du schreibst deine Anfrage, Regista nutzt die Werkzeuge,
+die du in den verbundenen Apps erlaubt hast, und zeigt für alles, was schreibt, eine Karte mit „Erlauben“ und „Ablehnen“. Fehlt eine
+App oder das Sprachmodell, sagt Regista das. Noch nicht gegen das echte Pennino und Distill getestet (das ist S3).
 
 ## Starten
 

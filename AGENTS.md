@@ -27,12 +27,13 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 2. **`ConfirmAsync` only from an owner click, never from a model tool.** A writing tool call of another app waits as a pending call;
    only the owner's click in Regista's UI on that exact pending call may run `McpClientRun.ConfirmAsync`. The confirmation is never
    offered to the model as a tool, never triggered by a prompt, a tool result or the agent loop. Guard: `OwnerConfirmationGuardTests`
-   (Regista's own API code may name `ConfirmAsync(` only in the files of its allow-list, which is empty in S0; S2 adds exactly the owner
-   route of the confirmation button).
+   (Regista's own API code may name `ConfirmAsync` and `DeclineAsync` (also as a method group) only in
+   `Presentation/Endpoints/OwnerConfirmationEndpoint.cs`, the owner route `POST api/runs/{runId}/confirmations/{pendingId}` of the
+   confirmation buttons; the guard pins exactly that one file).
 3. **Drafts with `insertedValues = true` are never passed to an LLM.** Pennino marks a draft whose placeholders the owner filled with
-   real values; such a draft (and its text) must not enter any prompt, tool argument or summary of Regista. In S0 no code handles
-   drafts, so there is no guard yet; **S2 must add one** together with the first code that reads Pennino drafts (filter before the
-   prompt, plus a test that a draft with `insertedValues = true` is refused).
+   real values; such a draft (and its text) must not enter any prompt, tool argument or summary of Regista. Every tool result reaches
+   the model only through `Application/Orchestration/ToolResultForModel.cs`, whose `InsertedValuesGuard` replaces such a result by a
+   fixed notice (also a draft cut before its mark: fail closed). Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
 5. Only apps on this PC: McpClient `AllowedHttpsHosts` stays empty (http to loopback only). Pinned by `AreaSwitchTests`.
 
@@ -57,8 +58,19 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
   Pennino (5090), Klacks.Stt (5095) or Distill.
 - The machine has 16 GB RAM shared with other sessions: build with `-m:1`, no parallel heavy builds.
 
+## Orchestration (S2)
+
+- `POST api/runs` (`{message, continueRunId?}`) works the run inside the request (the library's run handle belongs to the request) until
+  it answers, stops or waits for the owner; `GET api/runs/{runId}` reads it again; the confirmation route above continues it. No SSE:
+  the UI waits for the answer.
+- The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Regista's system prompt (role, hard
+  rules, untrusted data, state of the connections; Pennino and Distill count as connected when a connection's key or name contains
+  their name) and the tool results as the next user message (the library's provider clients have no tool role).
+- Caps (section `Orchestration`, `RegistaOrchestrationOptions`): tool calls 10, rounds 6 (no tools on the last), working time 180 s
+  (the owner's time to decide does not count), tokens 80000 (reported or estimated at 4 characters a token), one working run per owner.
+- Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them. Logs carry run ids, counts and outcomes
+  only; the library audits every tool call.
+
 ## Next slices
 
-- **S2:** orchestration loop in the app (tool catalogue from accepted connections, confirmation route, caps, audit, untrusted framing
-  in prompts, the insertedValues filter of hard rule 3).
-- **S3:** chat UI with confirmation cards and per-call trace; live test against running Pennino and Distill.
+- **S3:** per-call trace and audit view in the chat; live test against running Pennino and Distill.

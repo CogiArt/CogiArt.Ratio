@@ -23,7 +23,9 @@ namespace Klacks.Regista.Tests.Api;
 /// browser does on every write.
 /// </summary>
 /// <param name="settings">Further configuration values, applied after the defaults</param>
-internal sealed class RegistaApiFactory(IReadOnlyDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
+/// <param name="services">Further test services (for example a scripted language model), registered after the app's</param>
+internal sealed class RegistaApiFactory(
+    IReadOnlyDictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null) : WebApplicationFactory<Program>
 {
     private const string UrlsKey = "urls";
     private const string LoopbackAnyPortUrl = "http://127.0.0.1:0";
@@ -56,6 +58,7 @@ internal sealed class RegistaApiFactory(IReadOnlyDictionary<string, string?>? se
             collection.RemoveAll<DbContextOptions<RegistaDbContext>>();
             collection.RemoveAll<IDbContextOptionsConfiguration<RegistaDbContext>>();
             collection.AddDbContext<RegistaDbContext>(options => TestDatabase.Configure(options));
+            services?.Invoke(collection);
         });
     }
 

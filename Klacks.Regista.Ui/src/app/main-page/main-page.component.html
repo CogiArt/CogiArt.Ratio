@@ -1,18 +1,96 @@
 <main id="regista-main-page" class="regista-main">
   <h1 id="regista-main-headline" class="regista-main-headline">{{ 'regista.app.name' | translate }}</h1>
 
+  @if (notices().length > 0) {
+    <ul id="regista-notices" class="regista-notices" role="status">
+      @for (notice of notices(); track $index) {
+        <li class="regista-notice">{{ noticeKey(notice) | translate: { app: notice.app } }}</li>
+      }
+    </ul>
+  }
+
   <section id="regista-chat" class="regista-chat" [attr.aria-label]="'regista.chat.label' | translate">
     <div id="regista-chat-log" class="regista-chat-log" role="log" aria-live="polite">
-      <p id="regista-chat-pending" class="regista-chat-pending">{{ 'regista.chat.pending' | translate }}</p>
+      @for (run of runs(); track run.id) {
+        @for (message of run.messages; track $index) {
+          <div class="regista-message" [class.regista-message-owner]="message.role === ownerRole">
+            <span class="regista-message-role">{{
+              (message.role === ownerRole ? 'regista.chat.role.owner' : 'regista.chat.role.assistant') | translate
+            }}</span>
+            <p class="regista-message-text">{{ message.text }}</p>
+          </div>
+        }
+
+        @for (pending of run.pending; track pending.id) {
+          <article class="regista-confirm-card" [attr.id]="'regista-confirm-' + pending.id">
+            <h2 class="regista-confirm-title">{{ 'regista.confirm.title' | translate }}</h2>
+            <dl class="regista-confirm-facts">
+              <dt>{{ 'regista.confirm.app' | translate }}</dt>
+              <dd class="regista-confirm-app">{{ pending.connectionName }}</dd>
+              <dt>{{ 'regista.confirm.tool' | translate }}</dt>
+              <dd class="regista-confirm-tool">{{ pending.title ?? pending.toolName }} ({{ pending.toolName }})</dd>
+              <dt>{{ 'regista.confirm.arguments' | translate }}</dt>
+              <dd>
+                <pre class="regista-confirm-arguments">{{ pending.arguments }}</pre>
+              </dd>
+            </dl>
+            <p class="regista-confirm-expires">
+              {{ 'regista.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
+            </p>
+            <div class="regista-confirm-actions">
+              <button type="button" class="btn btn-primary regista-confirm-approve" [disabled]="busy()" (click)="decide(run, pending, approve)">
+                {{ 'regista.confirm.approve' | translate }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary regista-confirm-decline"
+                [disabled]="busy()"
+                (click)="decide(run, pending, decline)"
+              >
+                {{ 'regista.confirm.decline' | translate }}
+              </button>
+            </div>
+          </article>
+        }
+
+        @if (stopKey(run); as key) {
+          <p class="regista-stop">{{ key | translate }}</p>
+        }
+      } @empty {
+        <p id="regista-chat-empty" class="regista-chat-empty">{{ 'regista.chat.empty' | translate }}</p>
+      }
+
+      @if (busy()) {
+        <p id="regista-chat-working" class="regista-chat-working" role="status">{{ 'regista.chat.working' | translate }}</p>
+      }
     </div>
+
+    @if (waiting()) {
+      <p id="regista-chat-decide-first" class="regista-chat-hint">{{ 'regista.chat.decide-first' | translate }}</p>
+    }
+
+    @if (errorKey(); as key) {
+      <p id="regista-chat-error" class="regista-chat-error" role="alert">{{ key | translate }}</p>
+    }
 
     <label class="regista-chat-input-label" for="regista-chat-input">{{ 'regista.chat.input-label' | translate }}</label>
     <textarea
       id="regista-chat-input"
       class="form-control regista-chat-input"
       rows="3"
-      disabled
+      [disabled]="busy() || waiting()"
       [placeholder]="'regista.chat.placeholder' | translate"
+      [ngModel]="draft()"
+      (ngModelChange)="draft.set($event)"
+      (keydown.control.enter)="send()"
     ></textarea>
+    <div class="regista-chat-actions">
+      <button type="button" class="btn btn-primary" id="regista-chat-send" [disabled]="!canSend()" (click)="send()">
+        {{ 'regista.chat.send' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary" id="regista-chat-new" [disabled]="busy() || runs().length === 0" (click)="startOver()">
+        {{ 'regista.chat.new' | translate }}
+      </button>
+    </div>
   </section>
 </main>

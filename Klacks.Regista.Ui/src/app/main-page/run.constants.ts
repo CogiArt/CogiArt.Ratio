@@ -1,0 +1,47 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The values of Regista's run API as the UI uses them: run status, stop reasons, notice kinds, message roles and the owner's two
+ * decisions, the routes, and the i18n keys each value is shown with.
+ */
+export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
+export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled';
+export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel';
+export type RunMessageRole = 'Owner' | 'Assistant';
+export type ConfirmationDecision = 'Approve' | 'Decline';
+
+export const APPROVE: ConfirmationDecision = 'Approve';
+export const DECLINE: ConfirmationDecision = 'Decline';
+export const OWNER_ROLE: RunMessageRole = 'Owner';
+export const STOPPED: RunStatus = 'Stopped';
+export const RUNS_PATH = '/api/runs';
+export const CONFIRMATIONS_SEGMENT = 'confirmations';
+export const EXPIRY_TIME_FORMAT = 'HH:mm';
+
+export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = {
+  None: null,
+  NoModel: 'regista.stop.no-model',
+  ModelFailed: 'regista.stop.model-failed',
+  RoundLimit: 'regista.stop.round-limit',
+  TimeBudget: 'regista.stop.time-budget',
+  TokenBudget: 'regista.stop.token-budget',
+  RunExpired: 'regista.stop.run-expired',
+  Cancelled: 'regista.stop.cancelled',
+};
+
+export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
+  NotConnected: 'regista.notice.not-connected',
+  Disabled: 'regista.notice.disabled',
+  NeedsAttention: 'regista.notice.needs-attention',
+  ToolsAwaitReview: 'regista.notice.tools-await-review',
+  NoUsableTools: 'regista.notice.no-usable-tools',
+  NoModel: 'regista.notice.no-model',
+};
+
+export const ERROR_BUSY_KEY = 'regista.error.busy';
+export const ERROR_MESSAGE_INVALID_KEY = 'regista.error.message-invalid';
+export const ERROR_NOT_FOUND_KEY = 'regista.error.not-found';
+export const ERROR_FAILED_KEY = 'regista.error.failed';
+export const HTTP_BAD_REQUEST = 400;
+export const HTTP_NOT_FOUND = 404;
+export const HTTP_CONFLICT = 409;

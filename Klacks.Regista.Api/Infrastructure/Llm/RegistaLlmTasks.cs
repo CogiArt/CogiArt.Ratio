@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using Klacks.Common.Api.Llm;
+using Klacks.Regista.Api.Domain.Constants;
 
 namespace Klacks.Regista.Api.Infrastructure.Llm;
 
@@ -12,9 +13,9 @@ namespace Klacks.Regista.Api.Infrastructure.Llm;
 /// </summary>
 public static class RegistaLlmTasks
 {
-    public const string Orchestration = "orchestration";
+    public const string Orchestration = RegistaLlmTaskKeys.Orchestration;
     public const string OrchestrationLabelKey = "regista.task.orchestration";
-    public const string Summary = "summary";
+    public const string Summary = RegistaLlmTaskKeys.Summary;
     public const string SummaryLabelKey = "regista.task.summary";
 
     public static IList<KcLlmTask> All =>
