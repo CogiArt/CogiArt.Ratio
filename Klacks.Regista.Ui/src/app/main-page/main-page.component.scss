@@ -37,6 +37,21 @@
 
 .regista-chat-input {
   resize: vertical;
+  border-color: var(--inputBorderColor);
+  color: var(--standartTextColor);
+  background-color: var(--standartTextBackground);
+  caret-color: var(--standartTextCaretColor);
+}
+
+.regista-chat-input:focus {
+  color: var(--standartTextColor);
+  background-color: var(--standartTextBackground);
+}
+
+.regista-chat-input:disabled {
+  color: var(--standartTextColor);
+  background-color: var(--standartTextBackgroundReadOnly);
+  cursor: not-allowed;
 }
 
 .regista-chat-empty,
@@ -91,15 +106,51 @@
 }
 
 .regista-confirm-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--spaceXs) var(--spaceLg);
   margin: 0;
+
+  dt {
+    font-weight: 600;
+    color: var(--colorLabel);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+  }
+}
+
+.regista-confirm-arguments-label {
+  grid-column: 1 / -1;
+}
+
+.regista-confirm-arguments-value {
+  grid-column: 1 / -1;
+}
+
+.regista-confirm-tool-raw {
+  font-family: var(--fontFamilyMono);
+  font-size: var(--fontSizeSmall);
+  color: var(--colorSubHeadline);
 }
 
 .regista-confirm-arguments {
   max-height: 24rem;
   overflow: auto;
   margin: 0;
+  padding: var(--spaceMd) var(--spaceLg);
+  border: var(--borderWidthThin) solid var(--inputBorderColor);
+  border-radius: var(--radiusMd);
+  background-color: var(--standartTextBackground);
+  color: var(--standartTextColor);
+  font-family: var(--fontFamilyMono);
+  font-size: var(--fontSizeSmall);
+  line-height: 1.5;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 .regista-confirm-expires,

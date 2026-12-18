@@ -33,9 +33,15 @@
               <dt>{{ 'regista.confirm.app' | translate }}</dt>
               <dd class="regista-confirm-app">{{ pending.connectionName }}</dd>
               <dt>{{ 'regista.confirm.tool' | translate }}</dt>
-              <dd class="regista-confirm-tool">{{ pending.title ?? pending.toolName }} ({{ pending.toolName }})</dd>
-              <dt>{{ 'regista.confirm.arguments' | translate }}</dt>
-              <dd>
+              <dd class="regista-confirm-tool">
+                @if (distinctTitle(pending); as title) {
+                  {{ title }} <code class="regista-confirm-tool-raw">{{ pending.toolName }}</code>
+                } @else {
+                  <code class="regista-confirm-tool-raw">{{ pending.toolName }}</code>
+                }
+              </dd>
+              <dt class="regista-confirm-arguments-label">{{ 'regista.confirm.arguments' | translate }}</dt>
+              <dd class="regista-confirm-arguments-value">
                 <pre class="regista-confirm-arguments">{{ pending.arguments }}</pre>
               </dd>
             </dl>

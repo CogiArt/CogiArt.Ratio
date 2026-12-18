@@ -90,6 +90,11 @@ export class MainPageComponent {
     return run.status === STOPPED ? STOP_REASON_KEYS[run.stopReason] : null;
   }
 
+  distinctTitle(pending: PendingConfirmation): string | null {
+    const title = pending.title?.trim() ?? '';
+    return title.length > 0 && title !== pending.toolName ? title : null;
+  }
+
   canDecide(run: RunView): boolean {
     return !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }

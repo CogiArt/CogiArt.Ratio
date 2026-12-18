@@ -289,6 +289,38 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.regista-confirm-warning')?.textContent).toContain('regista.confirm.earlier-may-have-run');
   });
 
+  it('shows the exact stored arguments, character for character', () => {
+    const { fixture, element } = render();
+    const run = waitingRun();
+    const exact = '{"text":"Dear  team\\n","amount":1.50,"tag":"<b>x</b>"}';
+    fixture.componentInstance.runs.set([{ ...run, pending: [{ ...run.pending[0], arguments: exact }] }]);
+    fixture.detectChanges();
+
+    const block = element.querySelector('.regista-confirm-arguments');
+    expect(block?.textContent).toBe(exact);
+    expect(block?.querySelector('b')).toBeNull();
+  });
+
+  it('names the tool once when the display name is missing or equals the raw name', () => {
+    const { fixture, element } = render();
+    const run = waitingRun();
+    fixture.componentInstance.runs.set([{ ...run, pending: [{ ...run.pending[0], title: 'create_draft' }] }]);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.regista-confirm-tool')?.textContent?.trim()).toBe('create_draft');
+  });
+
+  it('shows the display name and the raw name when they differ', () => {
+    const { fixture, element } = render();
+    const run = waitingRun();
+    fixture.componentInstance.runs.set([{ ...run, pending: [{ ...run.pending[0], title: 'Create a draft' }] }]);
+    fixture.detectChanges();
+
+    const tool = element.querySelector('.regista-confirm-tool');
+    expect(tool?.textContent).toContain('Create a draft');
+    expect(tool?.querySelector('.regista-confirm-tool-raw')?.textContent).toBe('create_draft');
+  });
+
   it('shows no warning on a card without an earlier unknown outcome', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([waitingRun()]);
