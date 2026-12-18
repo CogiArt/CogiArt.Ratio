@@ -1,0 +1,50 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Text.Json.Serialization;
+using Klacks.Common.Api.Auth.Maintenance;
+using Klacks.Common.Api.Core;
+using Klacks.Common.Api.Llm.Settings;
+using Klacks.Regista.Api.Infrastructure.Common;
+using Klacks.Regista.Api.Infrastructure.Persistence;
+using Klacks.Regista.Api.Infrastructure.Security;
+using Klacks.Regista.Api.Presentation.Hosting;
+using Klacks.Regista.Api.Presentation.Middleware;
+using Klacks.Regista.Api.Presentation.Security;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddRegistaDatabase(builder.Configuration);
+builder.Services.AddRegistaDataProtection(builder.Configuration);
+builder.Services.AddAuthorization();
+builder.Services.AddKlacksCommon<RegistaDbContext>(RegistaCommonSettings.Apply);
+
+var app = builder.Build();
+if (KcOwnerCommandLine.IsRequested(args))
+{
+    return await KcOwnerCommandLine.RunAsync(app.Services, args, Console.Out, Console.Error);
+}
+
+if (!EF.IsDesignTime)
+{
+    await using var startupScope = app.Services.CreateAsyncScope();
+    await startupScope.ServiceProvider.GetRequiredService<RegistaDbContext>().Database.MigrateAsync();
+    await startupScope.ServiceProvider.GetRequiredService<LlmProviderPresetSeeder>().SeedAsync(CancellationToken.None);
+}
+
+var uiFiles = app.FindUiFiles();
+
+app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseExceptionHandler();
+app.UseMiddleware<RequestGuardMiddleware>();
+app.UseRegistaUiFiles(uiFiles);
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapRegistaCommon();
+app.MapRegistaFallbacks(uiFiles);
+
+await app.RunAsync();
+return 0;

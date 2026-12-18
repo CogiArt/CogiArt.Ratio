@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Klacks.Regista.Api/Klacks.Regista.Api.csproj" />
+  <Project Path="Klacks.Regista.Tests/Klacks.Regista.Tests.csproj" />
+</Solution>

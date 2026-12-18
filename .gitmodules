@@ -1,0 +1,3 @@
+[submodule "common/Klacks.Common"]
+	path = common/Klacks.Common
+	url = https://github.com/HeribertG/Klacks.Common.git

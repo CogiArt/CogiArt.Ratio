@@ -1,0 +1,132 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using Shouldly;
+
+namespace Klacks.Regista.Tests.Architecture;
+
+/// <summary>
+/// No Regista file opens an outbound connection of its own: Regista builds no HTTP client. Only the files of Klacks.Common that its
+/// README (section 7, "Outbound HTTP: exact files", checked at the submodule pin 42e5db8) lists may name an HTTP type, each by its exact
+/// path, never by a suffix or a folder: <see cref="LibraryCallers"/> build or send a request (the model clients of the LLM area, the
+/// provider discovery and model list, the model sync observer, the answer size cap, the provider factory, the cloud speech bridge, the
+/// speech clients, and the McpClient area's one sender <c>McpClient/Remote/RemoteMcpServerClient.cs</c> with its DelegatingHandler <c>McpClientSessionEndHandler.cs</c>, which bounds the
+/// session-ending DELETE to 2 s and is missing from the README list at 42e5db8), <see cref="LibraryTypeNamers"/>
+/// only name HTTP types. In Regista the McpClient area is ON, so <c>RemoteMcpServerClient</c> is a live caller: it calls only the
+/// connections the owner added (http to loopback only, no https host allowed, see <c>AreaSwitchTests</c>). The speech files are compiled
+/// in but never registered (speech off). Only the callers may make a call (<c>SendAsync</c>, <c>CreateClient</c>). A new library file
+/// that names an HTTP type or makes a call fails here and needs a decision.
+/// </summary>
+[TestFixture]
+public class OutboundHttpGuardTests
+{
+    private const string CommonApi = "../common/Klacks.Common/Klacks.Common.Api/";
+
+    private static readonly string[] ForbiddenTokens =
+        ["HttpClient", "HttpMessageHandler", "WebRequest", "WebClient", "TcpClient", "UdpClient", "System.Net.Sockets", "ClientWebSocket"];
+
+    private static readonly string[] CallTokens = ["SendAsync(", "CreateClient("];
+
+    private static readonly string[] LibraryCallers =
+    [
+        CommonApi + "Llm/Clients/Anthropic/AnthropicLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/BaseHttpLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/DeepSeekLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/Gemini/GeminiLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/GenericOpenAiCompatibleLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/MistralLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/OpenAiCompatibleLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/OpenAiLlmProviderClient.cs",
+        CommonApi + "Llm/Clients/ResponseObservingHandler.cs",
+        CommonApi + "Llm/Clients/ResponseSizeCapHandler.cs",
+        CommonApi + "Llm/Discovery/ConnectivityProbeLlmProviderClient.cs",
+        CommonApi + "Llm/Providers/LlmProviderFactory.cs",
+        CommonApi + "Llm/Sync/ModelEndpointLlmProviderClient.cs",
+        CommonApi + "LlmSpeech/StoredKeyCloudSpeechProviderClient.cs",
+        CommonApi + "McpClient/Remote/McpClientSessionEndHandler.cs",
+        CommonApi + "McpClient/Remote/RemoteMcpServerClient.cs",
+        CommonApi + "Speech/Cleanup/LocalCleanupClient.cs",
+        CommonApi + "Speech/Cloud/CloudSttClient.cs",
+        CommonApi + "Speech/Stt/LocalSttApiKeyHandler.cs",
+        CommonApi + "Speech/Stt/LocalSttClient.cs",
+        CommonApi + "Speech/Synthesis/LocalTtsClient.cs",
+    ];
+
+    private static readonly string[] LibraryTypeNamers =
+    [
+        CommonApi + "Auth/Throttle/AuthThrottleCounters.cs",
+        CommonApi + "Core/Http/CappedContentReader.cs",
+        CommonApi + "Core/Tokens/KcClientAddress.cs",
+        CommonApi + "Hosting/KcHostingConfigurationCheck.cs",
+        CommonApi + "Llm/Clients/ILlmHttpClientCustomizer.cs",
+        CommonApi + "Llm/Clients/LlmHttpClientLimits.cs",
+        CommonApi + "Llm/Clients/LlmHttpClientNames.cs",
+        CommonApi + "Llm/Clients/LlmHttpClientSetup.cs",
+        CommonApi + "Llm/Clients/LlmStreamDeadline.cs",
+        CommonApi + "Llm/Clients/NoLlmHttpClientCustomizer.cs",
+        CommonApi + "Llm/LlmServiceCollectionExtensions.cs",
+        CommonApi + "McpClient/Address/McpClientConnectRule.cs",
+        CommonApi + "McpClient/McpClientServiceCollectionExtensions.cs",
+        CommonApi + "McpClient/Remote/McpClientHttpClientNames.cs",
+        CommonApi + "McpClient/Remote/McpClientHttpClientSetup.cs",
+        CommonApi + "Speech/Cleanup/LocalCleanupContract.cs",
+        CommonApi + "Speech/Cleanup/LocalCleanupHttpClientSetup.cs",
+        CommonApi + "Speech/Cloud/ICloudSpeechProviderSource.cs",
+        CommonApi + "Speech/Cloud/NoCloudSpeechProviders.cs",
+        CommonApi + "Speech/SpeechServiceCollectionExtensions.cs",
+        CommonApi + "Speech/Stt/LocalSttContract.cs",
+        CommonApi + "Speech/Stt/LocalSttHttpClientSetup.cs",
+        CommonApi + "Speech/Stt/SpeechAnswerReader.cs",
+    ];
+
+    [Test]
+    public void No_api_file_outside_the_listed_library_files_names_an_outbound_connection()
+    {
+        SourceTokenScan.ScanApi(ForbiddenTokens, [.. LibraryCallers, .. LibraryTypeNamers]).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Only_the_listed_library_callers_make_a_call()
+    {
+        SourceTokenScan.ScanApi(CallTokens, LibraryCallers).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void The_listed_library_files_exist()
+    {
+        foreach (var file in LibraryCallers.Concat(LibraryTypeNamers))
+        {
+            File.Exists(Path.Combine(RepositoryPaths.ApiRoot(), file)).ShouldBeTrue(file);
+        }
+    }
+
+    [TestCase("services.AddHttpClient();", "HttpClient")]
+    [TestCase("using var client = new HttpClient();", "HttpClient")]
+    [TestCase("var socket = new TcpClient();", "TcpClient")]
+    public void The_guard_detects_an_outbound_client_in_a_regista_file(string source, string expected)
+    {
+        SourceTokenScan.Find(source, "Application/Services/Other.cs", ForbiddenTokens, [.. LibraryCallers, .. LibraryTypeNamers]).ShouldContain(expected);
+    }
+
+    [Test]
+    public void Regista_code_may_not_use_an_http_client()
+    {
+        SourceTokenScan.Find("new HttpClient()", "Infrastructure/Llm/RegistaLlmTasks.cs", ForbiddenTokens, [.. LibraryCallers, .. LibraryTypeNamers])
+            .ShouldContain("HttpClient");
+    }
+
+    [Test]
+    public void The_guard_detects_a_new_library_file_with_an_http_client_or_a_call()
+    {
+        SourceTokenScan.Find("new HttpClient()", CommonApi + "Llm/Clients/OtherLlmProviderClient.cs", ForbiddenTokens, [.. LibraryCallers, .. LibraryTypeNamers])
+            .ShouldContain("HttpClient");
+        SourceTokenScan.Find("await base.SendAsync(request, token);", CommonApi + "Llm/Clients/LlmHttpClientSetup.cs", CallTokens, LibraryCallers)
+            .ShouldContain("SendAsync(");
+    }
+
+    [Test]
+    public void A_listed_file_is_matched_exactly_not_as_a_prefix()
+    {
+        SourceTokenScan.Find("new HttpClient()", CommonApi + "Llm/Clients/OpenAiLlmProviderClient.cs.bak/Other.cs", ForbiddenTokens, LibraryCallers)
+            .ShouldContain("HttpClient");
+    }
+}
