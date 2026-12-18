@@ -1,0 +1,42 @@
+.regista-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceLg);
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: var(--space2xl) var(--spaceXl);
+}
+
+.regista-main-headline {
+  margin: 0;
+  font-size: var(--fontSizeHeadline);
+  font-weight: 600;
+  color: var(--colorHeadline);
+}
+
+.regista-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceMd);
+}
+
+.regista-chat-log {
+  min-height: 16rem;
+  padding: var(--spaceLg);
+  border: var(--borderWidthThin) solid var(--cardBorderColor);
+  border-radius: var(--radiusMd);
+  background-color: var(--backgroundColorCard);
+}
+
+.regista-chat-pending {
+  margin: 0;
+  color: var(--colorWorkplaceHeadline);
+}
+
+.regista-chat-input-label {
+  font-weight: 600;
+}
+
+.regista-chat-input {
+  resize: vertical;
+}

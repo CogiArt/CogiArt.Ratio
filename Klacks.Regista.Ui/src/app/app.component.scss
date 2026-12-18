@@ -1,0 +1,53 @@
+.regista-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--spaceMd);
+  padding: var(--spaceMd) var(--spaceXl);
+  border-bottom: var(--borderWidthThin) solid var(--cardBorderColor);
+}
+
+.regista-brand {
+  font-size: var(--fontSizeCardHeader);
+  font-weight: 600;
+  color: var(--colorHeadline);
+}
+
+.regista-nav {
+  display: flex;
+  gap: var(--spaceXs);
+  margin-inline-end: auto;
+}
+
+.regista-status {
+  margin: var(--spaceMd) var(--spaceXl) 0;
+  color: var(--colorHeadline);
+}
+
+.regista-status-error {
+  color: var(--colorInvalid);
+}
+
+.regista-auth-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spaceMd);
+  padding: var(--space4xl) var(--spaceXl);
+}
+
+.regista-auth-title {
+  margin: 0;
+  font-size: var(--fontSizeHeadline);
+  font-weight: 600;
+  color: var(--colorHeadline);
+}
+
+.regista-auth-card {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.regista-session-error {
+  margin: 0;
+  color: var(--colorInvalid);
+}

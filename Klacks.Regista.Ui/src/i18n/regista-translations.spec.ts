@@ -1,0 +1,37 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { missingAppKeys } from '@klacks/common/appearance';
+import { missingRequiredAppKeys, TranslationCatalogue } from '@klacks/common/core';
+import { LLM_REQUIRED_APP_KEYS } from '@klacks/common/llm';
+import { MCP_CLIENT_OPTIONAL_APP_KEYS, MCP_CLIENT_REQUIRED_APP_KEYS } from '@klacks/common/mcp-client';
+import deTexts from './de.json';
+import enTexts from './en.json';
+import frTexts from './fr.json';
+import itTexts from './it.json';
+
+const CATALOGUES: Readonly<Record<string, TranslationCatalogue>> = { de: deTexts, en: enTexts, fr: frTexts, it: itTexts };
+const TASK_LABEL_KEYS: readonly string[] = ['regista.task.orchestration', 'regista.task.summary'];
+const LANGUAGES = Object.keys(CATALOGUES).map((language) => [language]);
+
+describe('Regista language files', () => {
+  it.each(LANGUAGES)('%s brings every text the appearance card needs from the app', (language) => {
+    expect(missingAppKeys(CATALOGUES[language])).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s brings every text the LLM section needs and the labels of the two tasks', (language) => {
+    expect(missingRequiredAppKeys(CATALOGUES[language], [...LLM_REQUIRED_APP_KEYS, ...TASK_LABEL_KEYS])).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s brings every text the McpClient cards need, the optional connection hint included', (language) => {
+    expect(missingRequiredAppKeys(CATALOGUES[language], [...MCP_CLIENT_REQUIRED_APP_KEYS, ...MCP_CLIENT_OPTIONAL_APP_KEYS])).toEqual([]);
+  });
+
+  it('have the same sorted keys in every language and no empty text', () => {
+    const germanKeys = Object.keys(deTexts);
+    expect(germanKeys).toEqual([...germanKeys].sort());
+    for (const [language, catalogue] of Object.entries(CATALOGUES)) {
+      expect(Object.keys(catalogue), language).toEqual(germanKeys);
+      expect(Object.values(catalogue).filter((value) => !value.trim()), language).toEqual([]);
+    }
+  });
+});

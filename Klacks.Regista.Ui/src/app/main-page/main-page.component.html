@@ -1,0 +1,18 @@
+<main id="regista-main-page" class="regista-main">
+  <h1 id="regista-main-headline" class="regista-main-headline">{{ 'regista.app.name' | translate }}</h1>
+
+  <section id="regista-chat" class="regista-chat" [attr.aria-label]="'regista.chat.label' | translate">
+    <div id="regista-chat-log" class="regista-chat-log" role="log" aria-live="polite">
+      <p id="regista-chat-pending" class="regista-chat-pending">{{ 'regista.chat.pending' | translate }}</p>
+    </div>
+
+    <label class="regista-chat-input-label" for="regista-chat-input">{{ 'regista.chat.input-label' | translate }}</label>
+    <textarea
+      id="regista-chat-input"
+      class="form-control regista-chat-input"
+      rows="3"
+      disabled
+      [placeholder]="'regista.chat.placeholder' | translate"
+    ></textarea>
+  </section>
+</main>

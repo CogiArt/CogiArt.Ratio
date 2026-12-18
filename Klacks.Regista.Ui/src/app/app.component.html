@@ -1,0 +1,66 @@
+@switch (session.state()?.state) {
+  @case ('SignedIn') {
+    <header class="regista-bar">
+      <span class="regista-brand" id="regista-brand">{{ 'regista.app.name' | translate }}</span>
+      <nav class="regista-nav" [attr.aria-label]="'regista.nav.label' | translate">
+        <button
+          type="button"
+          class="btn"
+          id="regista-nav-main"
+          [class.btn-primary]="page() === mainPage"
+          [class.btn-secondary]="page() !== mainPage"
+          [attr.aria-current]="page() === mainPage ? 'page' : null"
+          (click)="show(mainPage)"
+        >
+          {{ 'regista.nav.main' | translate }}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          id="regista-nav-settings"
+          [class.btn-primary]="page() === settingsPage"
+          [class.btn-secondary]="page() !== settingsPage"
+          [attr.aria-current]="page() === settingsPage ? 'page' : null"
+          (click)="show(settingsPage)"
+        >
+          {{ 'regista.nav.settings' | translate }}
+        </button>
+      </nav>
+      <button type="button" class="btn btn-secondary" id="regista-sign-out" (click)="signOut()">
+        {{ 'regista.session.sign-out' | translate }}
+      </button>
+    </header>
+
+    @if (notifier.message(); as key) {
+      <p id="regista-status" class="regista-status" [class.regista-status-error]="notifier.isError()" role="status">{{ key | translate }}</p>
+    }
+
+    @if (page() === settingsPage) {
+      <regista-settings-page />
+    } @else {
+      <regista-main-page />
+    }
+  }
+  @case ('SignedOut') {
+    <main class="regista-auth-page" id="regista-sign-in-page">
+      <h1 class="regista-auth-title">{{ 'regista.app.name' | translate }}</h1>
+      <kc-sign-in-card id="regista-sign-in-card" class="regista-auth-card" />
+    </main>
+  }
+  @case ('SetupRequired') {
+    <main class="regista-auth-page" id="regista-setup-page">
+      <h1 class="regista-auth-title">{{ 'regista.app.name' | translate }}</h1>
+      <kc-setup-card id="regista-setup-card" class="regista-auth-card" />
+    </main>
+  }
+  @default {
+    <main class="regista-auth-page" id="regista-session-loading" role="status">
+      @if (session.errorKey(); as key) {
+        <p class="regista-session-error">{{ key | translate }}</p>
+        <button type="button" class="btn btn-secondary" id="regista-session-retry" (click)="reload()">{{ 'regista.session.retry' | translate }}</button>
+      } @else {
+        {{ 'common.loading' | translate }}
+      }
+    </main>
+  }
+}
