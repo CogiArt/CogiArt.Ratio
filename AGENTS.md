@@ -89,7 +89,11 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
   have been carried out, check in the app), `NewConfirmationNeeded` (cancelled before it left Regista or expired: did not run, the
   confirmation is used up, a new request is needed), `Refused` (any other end the library gives a write that did not run: refused or
   not reached; an outcome this version does not know counts as unknown), `RepeatedWriteRefused` (the library refuses the same write with
-  the same arguments again in the run). A later card of the same tool in that run carries `earlierCallMayHaveRun` and warns the owner.
+  the same arguments again in the run). A Pennino writing job (`create_draft`, `revise_draft`) that answered "working" and still runs
+  when the owner cancels or the working time ends during the loop's job wait also gets `OutcomeUnknown` (`NoteInterruptedWriteJob`):
+  Pennino finishes the job anyway (seen in the end-to-end test), and the model never got its result. A job wait the model asked for
+  itself (`get_writing_result`) gets none. Not covered yet: a write result that no model round receives because of a cancel
+  (a finished write, or one still working at the wait cap, cancelled before the model's next round) leaves no notice. A later card of the same tool in that run carries `earlierCallMayHaveRun` and warns the owner.
   The UI shows the notices as cards without any button: Regista never offers a retry. Cancel stays usable while a confirmed call runs;
   when a decision request fails, the UI reads the run again.
 - Caps (section `Orchestration`, `RegistaOrchestrationOptions`):
@@ -110,4 +114,17 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 
 ## Next slices
 
-- **S3:** per-call trace and audit view in the chat; live test against running Pennino and Distill.
+- **S3:** per-call trace and audit view in the chat; live test against Distill (the live test against a real, throwaway Pennino is
+  `scripts/e2e-pennino.ps1`, first green 2026-12-18).
+
+## End-to-end test against a real Pennino
+
+`scripts/e2e-pennino.ps1` builds Pennino (default `..\Klacks.Pennino`) and Regista with `--artifacts-path` into a throwaway work root
+(default `%TEMP%\regista-e2e-pennino`), starts a scripted fake model (`scripts/e2e/fake-llm-server.mjs`, Node, loopback only, no key),
+a Pennino on 5193 (database `pennino_e2e_regista`, its own data root, temp folder and an unused speech port) and a Regista on 5194
+(database `regista_e2e`, its own key ring), both in the environment `E2E` (so no `appsettings.Development.json` with the owner's
+databases loads), and runs: read, write (card, confirm, Pennino job, job wait), names-last, cancel (card waiting, write in flight, job
+wait), wrong and revoked token. It stops only its own processes, drops both databases and deletes the work root (`-Keep` keeps them). It
+refuses the owner's ports (5090, 5095, 5100). The fake model's writing lane is held so Pennino answers "working" after its 25 s job wait;
+a run takes about four minutes. Not covered: `NewConfirmationNeeded` from a cancel before the confirmed request left Regista (a race the
+script cannot hit; the unit tests cover it).

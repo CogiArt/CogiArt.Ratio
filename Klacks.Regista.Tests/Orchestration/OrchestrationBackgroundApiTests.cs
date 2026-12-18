@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Constants;
 using ModelContextProtocol.Protocol;
@@ -12,8 +13,10 @@ namespace Klacks.Regista.Tests.Orchestration;
 /// <summary>
 /// Runs in the background: the start answers at once, the run is read from a message cursor, the owner can cancel a working or a
 /// waiting run, a second request while one works is busy; a slow Pennino job (more calls than the library's default budget of ten) is
-/// waited for by the loop itself without using the model's tool calls or rounds, up to its wait cap and the run's working time; a
-/// connection that is not Pennino by its server name gets no waiting. Fake app and scripted model only.
+/// waited for by the loop itself without using the model's tool calls or rounds, up to its wait cap and the run's working time; a cancel
+/// or the end of the working time while the loop waits for the job of an approved write leaves the owner the notice that it may have
+/// run (found in the end-to-end test against the real Pennino); a connection that is not Pennino by its server name gets no waiting.
+/// Fake app and scripted model only.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -185,6 +188,72 @@ public class OrchestrationBackgroundApiTests
         run.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Stopped));
         run.GetProperty("stopReason").GetString().ShouldBe(nameof(OrchestrationStopReason.TimeBudget));
         bed.Peer.CallsOf(FakeAppPeer.GetWritingResultTool).ShouldBeLessThan(10);
+        run.GetProperty("callNotices").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task A_cancel_while_the_loop_waits_for_an_approved_write_job_tells_the_owner_it_may_have_run()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(Settings());
+        using var gate = new ManualResetEventSlim();
+        using var waiting = new SemaphoreSlim(0);
+        bed.Peer!.OnCall = request =>
+        {
+            if (request.Name == FakeAppPeer.GetWritingResultTool)
+            {
+                waiting.Release();
+                gate.Wait(BlockLimit);
+            }
+
+            return FakeAppPeer.Text(PenninoJobStatusTests.WorkingText(JobId.ToString()));
+        };
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool), new { text = "Dear team" }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Too late"));
+        var run = await bed.RunAsync("Draft a letter");
+        var runId = run.GetProperty("id").GetGuid();
+        var pendingId = run.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
+
+        try
+        {
+            (await bed.DecideAsync(runId, pendingId, "Approve")).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await waiting.WaitAsync(BlockLimit)).ShouldBeTrue("the loop never waited for the job");
+            (await bed.CancelAsync(runId)).StatusCode.ShouldBe(HttpStatusCode.OK);
+            gate.Set();
+            var after = await bed.SettledAsync(run);
+
+            after.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Stopped));
+            after.GetProperty("stopReason").GetString().ShouldBe(nameof(OrchestrationStopReason.Cancelled));
+            NoticesOf(after).ShouldBe([$"{nameof(CallNoticeKind.OutcomeUnknown)}:{FakeAppPeer.CreateDraftTool}"]);
+            bed.Llm.Requests.Count.ShouldBe(1);
+        }
+        finally
+        {
+            gate.Set();
+        }
+    }
+
+    [Test]
+    public async Task The_working_time_ending_while_the_loop_waits_for_an_approved_write_job_tells_the_owner_it_may_have_run()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(Settings(("MaxRunSeconds", "1"), ("MaxJobWaitCalls", "50")));
+        bed.Peer!.OnCall = request =>
+        {
+            if (request.Name == FakeAppPeer.GetWritingResultTool)
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(300));
+            }
+
+            return FakeAppPeer.Text(PenninoJobStatusTests.WorkingText(JobId.ToString()));
+        };
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool), new { text = "Dear team" }));
+        var run = await bed.RunAsync("Draft a letter");
+        var pendingId = run.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
+
+        var after = await bed.DecideAndSettleAsync(run.GetProperty("id").GetGuid(), pendingId, "Approve");
+
+        after.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Stopped));
+        after.GetProperty("stopReason").GetString().ShouldBe(nameof(OrchestrationStopReason.TimeBudget));
+        NoticesOf(after).ShouldBe([$"{nameof(CallNoticeKind.OutcomeUnknown)}:{FakeAppPeer.CreateDraftTool}"]);
     }
 
     [Test]
@@ -221,4 +290,9 @@ public class OrchestrationBackgroundApiTests
                 "{\"untrustedExternalContent\":true,\"notice\":\"data\",\"data\":{\"status\":\"done\",\"orderId\":\"7\",\"draft\":{\"draftId\":\"d1\",\"body\":\""
                 + DoneMark + "\",\"insertedValues\":false}}}");
     }
+
+    private static List<string> NoticesOf(JsonElement run) =>
+        run.GetProperty("callNotices").EnumerateArray()
+            .Select(notice => notice.GetProperty("kind").GetString() + ":" + notice.GetProperty("tool").GetString())
+            .ToList();
 }

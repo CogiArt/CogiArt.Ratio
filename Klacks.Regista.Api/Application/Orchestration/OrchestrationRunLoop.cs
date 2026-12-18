@@ -293,7 +293,9 @@ public sealed class OrchestrationRunLoop(
     /// While the result of a Pennino job tool says its job still runs, calls that connection's result tool with the job id (Regista builds
     /// the arguments; only the GUID comes from the result), after a short pause, until the job ended, the wait cap is used or a wait does
     /// not answer (then the model gets the last "working" result with its job id). Waits count against
-    /// <see cref="RegistaOrchestrationOptions.MaxJobWaitCalls"/> only, never against the tool calls or rounds.
+    /// <see cref="RegistaOrchestrationOptions.MaxJobWaitCalls"/> only, never against the tool calls or rounds. When the run is cancelled or
+    /// its working time ends while the job of a write still runs, the owner gets the notice that it may have run (see
+    /// <see cref="NoteInterruptedWriteJob"/>).
     /// </summary>
     private async Task<McpClientCallResult> WaitForJobAsync(
         OrchestrationRunState state, McpClientRun run, string functionName, McpClientCallResult result, CancellationToken cancellationToken)
@@ -303,20 +305,44 @@ public sealed class OrchestrationRunLoop(
             return result;
         }
 
-        while (PenninoJobStatus.WorkingJobId(result) is { } jobId && state.JobWaits < Settings.MaxJobWaitCalls)
+        try
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(Settings.JobWaitPauseMilliseconds), clock, cancellationToken);
-            state.JobWaits++;
-            var next = await run.CallToolAsync(waitKey, new JsonObject { [PenninoJobProtocol.JobIdKey] = jobId.ToString() }, cancellationToken);
-            if (next.Outcome is not (McpClientCallOutcome.Ok or McpClientCallOutcome.ToolError))
+            while (PenninoJobStatus.WorkingJobId(result) is { } jobId && state.JobWaits < Settings.MaxJobWaitCalls)
             {
-                return result;
+                await Task.Delay(TimeSpan.FromMilliseconds(Settings.JobWaitPauseMilliseconds), clock, cancellationToken);
+                state.JobWaits++;
+                var next = await run.CallToolAsync(waitKey, new JsonObject { [PenninoJobProtocol.JobIdKey] = jobId.ToString() }, cancellationToken);
+                if (next.Outcome is not (McpClientCallOutcome.Ok or McpClientCallOutcome.ToolError))
+                {
+                    return result;
+                }
+
+                result = next;
             }
 
-            result = next;
+            return result;
         }
+        finally
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                NoteInterruptedWriteJob(state, functionName, result);
+            }
+        }
+    }
 
-        return result;
+    /// <summary>
+    /// A writing job (<see cref="PenninoJobProtocol.WriteTools"/>) that Pennino started and still ran when the run was cancelled or ran
+    /// out of time: its result never reaches the model, so the owner gets the notice that it may have been carried out (check in the app).
+    /// A wait on a job the model asked for itself (the result tool) gets none: no write of this call started it.
+    /// </summary>
+    private static void NoteInterruptedWriteJob(OrchestrationRunState state, string functionName, McpClientCallResult lastResult)
+    {
+        var (app, tool) = state.Toolset.TargetOf(functionName);
+        if (PenninoJobProtocol.WriteTools.Contains(tool, StringComparer.Ordinal) && PenninoJobStatus.WorkingJobId(lastResult) is not null)
+        {
+            state.AddCallNotice(new CallNoticeView(CallNoticeKind.OutcomeUnknown, lastResult.ConnectionName ?? app, tool));
+        }
     }
 
     private static string WithCalls(string content, IEnumerable<LLMFunctionCall> calls)

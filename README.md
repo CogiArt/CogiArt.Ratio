@@ -10,7 +10,7 @@ die du in den verbundenen Apps erlaubt hast, und zeigt für alles, was schreibt,
 App oder das Sprachmodell, sagt Regista das. Eine Anfrage läuft im Hintergrund weiter (bis zu 10 Minuten Arbeitszeit, deine
 Bedenkzeit zählt nicht); die Seite zeigt den Stand laufend, und mit „Abbrechen“ hältst du sie an. Braucht Pennino für einen Entwurf
 länger (bis etwa 2 Minuten), wartet Regista selbst darauf. Pennino und Distill erkennt Regista am Servernamen der Verbindung, nicht am
-Namen, den du ihr gibst. Noch nicht gegen das echte Pennino und Distill getestet (das ist S3).
+Namen, den du ihr gibst. Gegen ein echtes Pennino geprüft (Ende-zu-Ende-Test, siehe unten); gegen Distill noch nicht (S3).
 
 ## Starten
 
@@ -59,7 +59,7 @@ neu eingerichtet werden.
 | `Klacks.Regista.Ui` | Angular-Oberfläche, wird nach `Klacks.Regista.Api/wwwroot` gebaut |
 | `Klacks.Regista.Tests` | NUnit-Tests (Datenbank `regista_test`) inklusive Wächter-Tests |
 | `common/Klacks.Common` | gemeinsame Bibliothek als Git-Submodul |
-| `scripts` | Start- und Stoppskript |
+| `scripts` | Start- und Stoppskript, Ende-zu-Ende-Test gegen Pennino (`e2e-pennino.ps1`, `e2e/fake-llm-server.mjs`) |
 
 Entwicklung:
 
@@ -68,5 +68,18 @@ dotnet build Klacks.Regista.slnx -m:1
 dotnet test Klacks.Regista.slnx -m:1
 cd Klacks.Regista.Ui; npx ng test --watch=false; npx ng lint; npm run build
 ```
+
+Ende-zu-Ende-Test gegen ein echtes Pennino (Wegwerf-Instanz, nie dein laufendes Pennino):
+
+```powershell
+.\scripts\e2e-pennino.ps1            # baut Pennino und Regista, prüft fünf Abläufe, räumt danach alles weg (etwa 4 Minuten)
+.\scripts\e2e-pennino.ps1 -Keep      # lässt Datenbanken, Protokolle und Arbeitsordner zum Nachsehen stehen
+```
+
+Das Skript startet ein Pennino auf Port 5193 (Datenbank `pennino_e2e_regista`), ein Regista auf 5194 (Datenbank `regista_e2e`) und ein
+gespieltes Sprachmodell (`scripts/e2e/fake-llm-server.mjs`, ohne echten Anbieter und ohne Schlüssel). Geprüft werden: Lesen
+(`list_drafts`), Schreiben mit Karte, Erlauben und Warten auf den Pennino-Auftrag, „Namen zuletzt“ (ein Entwurf mit eingesetzten echten
+Namen erreicht das Modell nur als fester Hinweis), Abbrechen (Karte offen, Schreiben unterwegs, Warten auf den Auftrag) und ein falscher
+bzw. widerrufener Zugriffstoken. Voraussetzungen wie oben, dazu Node.js und eine ausgecheckte Klacks.Pennino-Arbeitskopie neben Regista.
 
 Konventionen für Code und Agenten: `AGENTS.md`. Lizenz: AGPL-3.0-only (`LICENSE`).
