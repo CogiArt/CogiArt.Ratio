@@ -119,3 +119,21 @@
   display: flex;
   gap: var(--spaceSm);
 }
+
+.regista-call-notice {
+  margin: 0;
+  padding: var(--spaceMd) var(--spaceLg);
+  border: var(--borderWidthThin) solid var(--cardBorderColor);
+  border-radius: var(--radiusMd);
+}
+
+.regista-call-notice-unknown {
+  border-color: var(--colorWarning);
+}
+
+.regista-confirm-warning {
+  margin: 0;
+  padding: var(--spaceSm) var(--spaceMd);
+  border: var(--borderWidthThin) solid var(--colorWarning);
+  border-radius: var(--radiusMd);
+}

@@ -13,7 +13,8 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// each under its key "&lt;connection key&gt;__&lt;tool&gt;". The description names the app and marks a tool that waits for the owner's click;
 /// the parameters are the accepted input schema's <c>properties</c> and <c>required</c> (the library's provider clients build the
 /// object schema around them). For a job tool of a Pennino connection (<see cref="PenninoJobProtocol.JobTools"/>) it also knows the key of
-/// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself.
+/// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself;
+/// and the app and tool behind every key, for the owner's notices about a call.
 /// </summary>
 public sealed class OrchestrationToolset
 {
@@ -23,15 +24,18 @@ public sealed class OrchestrationToolset
 
     private readonly HashSet<string> _keys;
     private readonly Dictionary<string, string> _jobWaitKeys;
+    private readonly Dictionary<string, (string App, string Tool)> _targets;
 
-    private OrchestrationToolset(IReadOnlyList<LLMFunction> functions, Dictionary<string, string> jobWaitKeys)
+    private OrchestrationToolset(
+        IReadOnlyList<LLMFunction> functions, Dictionary<string, string> jobWaitKeys, Dictionary<string, (string App, string Tool)> targets)
     {
         Functions = functions;
         _keys = functions.Select(function => function.Name).ToHashSet(StringComparer.Ordinal);
         _jobWaitKeys = jobWaitKeys;
+        _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -53,7 +57,13 @@ public sealed class OrchestrationToolset
             }
         }
 
-        return new(catalog.Tools.Select(Function).ToList(), waitKeys);
+        var targets = new Dictionary<string, (string App, string Tool)>(StringComparer.Ordinal);
+        foreach (var tool in catalog.Tools)
+        {
+            targets[tool.ToolKey] = (tool.ConnectionName, tool.ToolName);
+        }
+
+        return new(catalog.Tools.Select(Function).ToList(), waitKeys, targets);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -61,6 +71,10 @@ public sealed class OrchestrationToolset
 
     /// <summary>The key of the result tool to wait with after this job tool answered "working", or null.</summary>
     public string? JobWaitKey(string functionName) => _jobWaitKeys.GetValueOrDefault(functionName);
+
+    /// <summary>The connection (app) name and the tool's name behind an offered function name.</summary>
+    public (string App, string Tool) TargetOf(string functionName) =>
+        _targets.TryGetValue(functionName, out var target) ? target : (string.Empty, functionName);
 
     private static LLMFunction Function(McpClientToolDescriptor tool)
     {

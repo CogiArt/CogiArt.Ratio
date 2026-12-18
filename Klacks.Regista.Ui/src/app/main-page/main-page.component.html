@@ -24,6 +24,11 @@
         @for (pending of run.pending; track pending.id) {
           <article class="regista-confirm-card" [attr.id]="'regista-confirm-' + pending.id">
             <h2 class="regista-confirm-title">{{ 'regista.confirm.title' | translate }}</h2>
+            @if (pending.earlierCallMayHaveRun) {
+              <p class="regista-confirm-warning" role="alert">
+                {{ 'regista.confirm.earlier-may-have-run' | translate: { app: pending.connectionName, tool: pending.toolName } }}
+              </p>
+            }
             <dl class="regista-confirm-facts">
               <dt>{{ 'regista.confirm.app' | translate }}</dt>
               <dd class="regista-confirm-app">{{ pending.connectionName }}</dd>
@@ -51,6 +56,12 @@
               </button>
             </div>
           </article>
+        }
+
+        @for (notice of run.callNotices; track $index) {
+          <p class="regista-call-notice" [class.regista-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
+            {{ callNoticeKey(notice) | translate: { app: notice.app, tool: notice.tool } }}
+          </p>
         }
 
         @if (stopKey(run); as key) {

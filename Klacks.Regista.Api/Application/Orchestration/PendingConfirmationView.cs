@@ -19,8 +19,10 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// <param name="Arguments">The stored arguments as indented JSON, complete (the library caps their size); invisible format characters
 /// are shown as their \u escape</param>
 /// <param name="ExpiresUtc">Until when the call can be confirmed</param>
+/// <param name="EarlierCallMayHaveRun">True when an earlier call of the same tool in this run ended with an unknown outcome, so the card
+/// warns the owner to check in the app before allowing another</param>
 public sealed record PendingConfirmationView(
-    Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc)
+    Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc, bool EarlierCallMayHaveRun = false)
 {
     private const string UnicodeEscapeFormat = "\\u{0:x4}";
 

@@ -9,6 +9,7 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// The in-memory state of one run (as the library's runs, a restart loses it): the owner, the offered tools, system prompt and notices
 /// (set when the run prepared itself in the background), the model conversation (tool results only as filtered by
 /// <see cref="ToolResultForModel"/>), the next model input, the conversation shown to the owner, the calls waiting for the owner, the
+/// notices about writing calls (kept when the run stops), the
 /// counters of the caps, the status and the run's own cancellation. One regime: only the background work that holds the owner's work
 /// gate (<see cref="OrchestrationRunStore.TryEnterAsync"/>) changes the conversation and the counters; every member that a reader or the
 /// owner's cancel can reach without the gate (the view, the status, the history snapshot, the last touch) is guarded by a private lock.
@@ -24,6 +25,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
     private readonly List<LLMMessage> _history = history;
     private readonly List<RunMessageView> _messages = [];
     private readonly List<PendingConfirmationView> _pending = [];
+    private readonly List<CallNoticeView> _callNotices = [];
     private readonly CancellationTokenSource _cancellation = new();
     private IReadOnlyList<ConnectionNotice> _notices = [];
     private List<RoundSlot> _slots = [];
@@ -150,6 +152,27 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
         }
     }
 
+    /// <summary>Records a notice about a writing call for the owner; it stays when the run stops.</summary>
+    internal void AddCallNotice(CallNoticeView notice)
+    {
+        lock (_sync)
+        {
+            _callNotices.Add(notice);
+        }
+    }
+
+    /// <summary>True when an earlier call of this tool in the run ended with an unknown outcome (it may have run).</summary>
+    /// <param name="app">The connection (app) name</param>
+    /// <param name="tool">The tool's name in that app</param>
+    internal bool HadUnknownOutcome(string app, string tool)
+    {
+        lock (_sync)
+        {
+            return _callNotices.Any(notice => notice.Kind == CallNoticeKind.OutcomeUnknown
+                && string.Equals(notice.App, app, StringComparison.Ordinal) && string.Equals(notice.Tool, tool, StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>True when the run waits for the owner on this call and no other decision of it is in progress.</summary>
     internal bool IsWaitingFor(Guid pendingId)
     {
@@ -159,18 +182,22 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
         }
     }
 
-    /// <summary>Takes the owner's decision on a waiting call: the run works again until the decision is handled. False when it no longer waits for it.</summary>
-    internal bool TryBeginDecision(Guid pendingId)
+    /// <summary>
+    /// Takes the owner's decision on a waiting call: the run works again until the decision is handled. Returns the call's card, or null
+    /// when the run no longer waits for it.
+    /// </summary>
+    internal PendingConfirmationView? TryBeginDecision(Guid pendingId)
     {
         lock (_sync)
         {
-            if (_status != OrchestrationRunStatus.AwaitingConfirmation || _pending.All(waiting => waiting.Id != pendingId))
+            var pending = _pending.FirstOrDefault(waiting => waiting.Id == pendingId);
+            if (_status != OrchestrationRunStatus.AwaitingConfirmation || pending is null)
             {
-                return false;
+                return null;
             }
 
             _status = OrchestrationRunStatus.Working;
-            return true;
+            return pending;
         }
     }
 
@@ -241,7 +268,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
 
     /// <summary>
     /// The owner's cancel: a run waiting for the owner stops at once (its waiting calls can no longer be confirmed through Regista);
-    /// a working run is signalled and stops at its next step (a confirmed write already sent is not aborted). False when it already ended.
+    /// a working run is signalled and stops at its next step. A confirmed write in flight is aborted too: before it left Regista it did
+    /// not run (its confirmation is used up), after that its outcome is unknown; either way the run keeps a notice for the owner. False
+    /// when it already ended.
     /// </summary>
     internal bool Cancel()
     {
@@ -280,7 +309,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
         lock (_sync)
         {
             var from = Math.Clamp(after, 0, _messages.Count);
-            return new RunView(Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices);
+            return new RunView(Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList());
         }
     }
 

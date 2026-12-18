@@ -3,9 +3,11 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Klacks.Regista.Api.Domain.Constants;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Configuration;
@@ -19,8 +21,10 @@ namespace Klacks.Regista.Tests.Orchestration;
 /// An in-process MCP server that plays another app (built from the MCP SDK alone, as the library's test peer): Kestrel on a free
 /// loopback port, stateless Streamable HTTP, a bearer token it expects (else 401), Pennino's server name (so Regista counts it as
 /// Pennino), the tools <see cref="ListTool"/>, <see cref="GetDraftTool"/> and <see cref="GetWritingResultTool"/> (read-only) and
-/// <see cref="CreateDraftTool"/> (writes), a call handler the test can change, and the names of the tools that were called. It never is
-/// the live Pennino (5090) or Klacks.Stt (5095).
+/// <see cref="CreateDraftTool"/> (writes), a call handler the test can change, and the names of the tools that were called. Like the
+/// library's test peer it can misbehave on the wire: answer tools/call with a status of its own (the tool does not run), stall a
+/// tools/call after its request arrived (200 with an event-stream header, then nothing), or hold every request before tools/call (so a
+/// cancel lands before the call left the client). It never is the live Pennino (5090) or Klacks.Stt (5095).
 /// </summary>
 internal sealed class FakeAppPeer : IAsyncDisposable
 {
@@ -32,7 +36,11 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     internal const string ServerName = RegistaKnownApps.PenninoServerName;
     internal const string ServerVersion = "1.0.0";
     internal const string Token = "fake-peer-token-0123456789abcdef";
+    internal const string ToolsCallMethod = "tools/call";
+    internal const string ServerErrorBody = "PEER-SERVER-ERROR-BODY-5c1e";
     private const string LoopbackAnyPort = "http://127.0.0.1:0";
+    private const string EventStreamType = "text/event-stream";
+    private const string MethodKey = "method";
     private const string BearerPrefix = "Bearer ";
     private const string ObjectSchema = "{\"type\":\"object\",\"properties\":{\"filter\":{\"type\":\"string\"}}}";
     private const string JobSchema = "{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\"}},\"required\":[\"jobId\"]}";
@@ -47,6 +55,20 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     internal Func<CallToolRequestParams, CallToolResult> OnCall { get; set; } = request => Text("ok:" + request.Name);
 
     internal ConcurrentQueue<string> CalledTools { get; } = new();
+
+    /// <summary>Every JSON-RPC method that reached the peer past the token check, in order.</summary>
+    internal ConcurrentQueue<string> Methods { get; } = new();
+
+    /// <summary>When set, a tools/call request is answered with this status and a fixed body; the tool does not run.</summary>
+    internal int? CallStatus { get; set; }
+
+    /// <summary>When set, a tools/call request gets 200 with an event-stream header, then nothing more until the client gives up.</summary>
+    internal bool StallCalls { get; set; }
+
+    /// <summary>When set, every request other than tools/call is held until the client gives up; <see cref="Held"/> completes at the first.</summary>
+    internal bool HoldBeforeCall { get; set; }
+
+    internal TaskCompletionSource Held { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal int CallsOf(string tool) => CalledTools.Count(name => name == tool);
 
@@ -77,6 +99,13 @@ internal sealed class FakeAppPeer : IAsyncDisposable
                 return;
             }
 
+            var method = await MethodAsync(context.Request);
+            self.Methods.Enqueue(method);
+            if (await self.MisbehaveAsync(context, method))
+            {
+                return;
+            }
+
             await next();
         });
         app.MapMcp(Route);
@@ -89,6 +118,65 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     internal static CallToolResult Text(string text) => new() { Content = [new TextContentBlock { Text = text }] };
 
     public async ValueTask DisposeAsync() => await _app.DisposeAsync();
+
+    private static async Task<string> MethodAsync(HttpRequest request)
+    {
+        if (!HttpMethods.IsPost(request.Method))
+        {
+            return request.Method;
+        }
+
+        request.EnableBuffering();
+        using var reader = new StreamReader(request.Body, leaveOpen: true);
+        var body = await reader.ReadToEndAsync();
+        request.Body.Position = 0;
+        try
+        {
+            return JsonNode.Parse(body) is JsonObject message && message[MethodKey] is JsonValue method && method.TryGetValue<string>(out var name)
+                ? name
+                : string.Empty;
+        }
+        catch (JsonException)
+        {
+            return string.Empty;
+        }
+    }
+
+    private static Task UntilAbortedAsync(HttpContext context) =>
+        Task.Delay(Timeout.Infinite, context.RequestAborted).ContinueWith(_ => { }, TaskScheduler.Default);
+
+    private async Task<bool> MisbehaveAsync(HttpContext context, string method)
+    {
+        if (method != ToolsCallMethod)
+        {
+            if (!HoldBeforeCall)
+            {
+                return false;
+            }
+
+            Held.TrySetResult();
+            await UntilAbortedAsync(context);
+            return true;
+        }
+
+        if (CallStatus is { } status)
+        {
+            context.Response.StatusCode = status;
+            await context.Response.WriteAsync(ServerErrorBody);
+            return true;
+        }
+
+        if (!StallCalls)
+        {
+            return false;
+        }
+
+        context.Response.StatusCode = (int)HttpStatusCode.OK;
+        context.Response.ContentType = EventStreamType;
+        await context.Response.Body.FlushAsync(context.RequestAborted);
+        await UntilAbortedAsync(context);
+        return true;
+    }
 
     private static List<Tool> Tools() =>
     [

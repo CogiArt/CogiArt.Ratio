@@ -6,11 +6,12 @@ namespace Klacks.Regista.Tests.Architecture;
 
 /// <summary>
 /// No Regista file opens an outbound connection of its own: Regista builds no HTTP client. Only the listed files of Klacks.Common may
-/// name an HTTP type, each by its exact path, never by a suffix or a folder. The lists were set by this scan at the submodule pin 42e5db8,
-/// not taken from the library README (its section 7 list is stale there): <see cref="LibraryCallers"/> build or send a request (the model clients of the LLM area, the
+/// name an HTTP type, each by its exact path, never by a suffix or a folder. The lists were set by this scan at the submodule pin 42e5db8
+/// and checked again at 46753af against the library README section 7 list: <see cref="LibraryCallers"/> build or send a request (the model clients of the LLM area, the
 /// provider discovery and model list, the model sync observer, the answer size cap, the provider factory, the cloud speech bridge, the
-/// speech clients, and the McpClient area's one sender <c>McpClient/Remote/RemoteMcpServerClient.cs</c> with its DelegatingHandler <c>McpClientSessionEndHandler.cs</c>, which bounds the
-/// session-ending DELETE to 2 s and is missing from the README list at 42e5db8), <see cref="LibraryTypeNamers"/>
+/// speech clients, and the McpClient area's one sender <c>McpClient/Remote/RemoteMcpServerClient.cs</c> with its two pass-through
+/// DelegatingHandlers: <c>McpClientSessionEndHandler.cs</c>, which bounds the session-ending DELETE to 2 s, and, since 46753af,
+/// <c>McpClientCallSendHandler.cs</c>, which only marks when a tool call's body begins to go out, for OutcomeUnknown), <see cref="LibraryTypeNamers"/>
 /// only name HTTP types. In Regista the McpClient area is ON, so <c>RemoteMcpServerClient</c> is a live caller: it calls only the
 /// connections the owner added (http to loopback only, no https host allowed, see <c>AreaSwitchTests</c>). The speech files are compiled
 /// in but never registered (speech off). Only the callers may make a call (<c>SendAsync</c>, <c>CreateClient</c>). A new library file
@@ -42,6 +43,7 @@ public class OutboundHttpGuardTests
         CommonApi + "Llm/Providers/LlmProviderFactory.cs",
         CommonApi + "Llm/Sync/ModelEndpointLlmProviderClient.cs",
         CommonApi + "LlmSpeech/StoredKeyCloudSpeechProviderClient.cs",
+        CommonApi + "McpClient/Remote/McpClientCallSendHandler.cs",
         CommonApi + "McpClient/Remote/McpClientSessionEndHandler.cs",
         CommonApi + "McpClient/Remote/RemoteMcpServerClient.cs",
         CommonApi + "Speech/Cleanup/LocalCleanupClient.cs",

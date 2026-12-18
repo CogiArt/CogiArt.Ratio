@@ -1,12 +1,13 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The values of Regista's run API as the UI uses them: run status, stop reasons, notice kinds, message roles and the owner's two
+ * The values of Regista's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
  * decisions, the routes, the poll interval while a run works in the background, and the i18n keys each value is shown with.
  */
 export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
 export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled';
 export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel';
+export type CallNoticeKind = 'OutcomeUnknown' | 'NewConfirmationNeeded' | 'Refused' | 'RepeatedWriteRefused';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -16,6 +17,7 @@ export const OWNER_ROLE: RunMessageRole = 'Owner';
 export const STOPPED: RunStatus = 'Stopped';
 export const WORKING: RunStatus = 'Working';
 export const AWAITING_CONFIRMATION: RunStatus = 'AwaitingConfirmation';
+export const OUTCOME_UNKNOWN: CallNoticeKind = 'OutcomeUnknown';
 export const RUNS_PATH = '/api/runs';
 export const CONFIRMATIONS_SEGMENT = 'confirmations';
 export const CANCEL_SEGMENT = 'cancel';
@@ -42,6 +44,13 @@ export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
   ToolsAwaitReview: 'regista.notice.tools-await-review',
   NoUsableTools: 'regista.notice.no-usable-tools',
   NoModel: 'regista.notice.no-model',
+};
+
+export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
+  OutcomeUnknown: 'regista.call.outcome-unknown',
+  NewConfirmationNeeded: 'regista.call.new-confirmation-needed',
+  Refused: 'regista.call.refused',
+  RepeatedWriteRefused: 'regista.call.repeated-write-refused',
 };
 
 export const ERROR_BUSY_KEY = 'regista.error.busy';

@@ -7,4 +7,5 @@ export interface PendingConfirmation {
   title: string | null;
   arguments: string;
   expiresUtc: string;
+  earlierCallMayHaveRun: boolean;
 }

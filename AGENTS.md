@@ -64,8 +64,10 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
   `OrchestrationRunner` (singleton, hosted service) works the run with `OrchestrationRunLoop` in a service scope of its own (own database context, library run
   handle via `FindRun`), never in the request. The UI polls `GET api/runs/{runId}?after=n` every second while the run works (`messages`
   from the cursor `n` on, `messageCount` is the next cursor, plus status and waiting calls). `POST api/runs/{runId}/cancel` is the
-  owner's cancel: a waiting run stops at once, a working run stops at its next step (a confirmed write already sent is not aborted).
-  Shutdown cancels and awaits every run. Answered and Stopped are final.
+  owner's cancel: a waiting run stops at once, a working run stops at its next step. A confirmed write in flight runs under the run's
+  cancellation (never the request's abort), so the owner's cancel aborts it too: before its request left Regista it did not run and its
+  confirmation is used up (call notice `NewConfirmationNeeded`), after that its outcome is unknown (`OutcomeUnknown`). Shutdown cancels
+  and awaits every run. Answered and Stopped are final.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
   `ContinueDecision`, which continues the run in the background and answers at once.
 - Pennino and Distill count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
@@ -78,6 +80,18 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 - The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Regista's system prompt (role, hard
   rules, untrusted data, state of the connections) and the tool results as the next user message (the library's provider clients have
   no tool role).
+- Outcome unknown (library `McpClientCallOutcome.OutcomeUnknown`, README section 13 of Klacks.Common at `46753af`): a write that left
+  Regista and then broke off without a refusal (stall, 500, an answer too large, a JSON-RPC error other than the refusal codes
+  -32600/-32601/-32602/-32020/-32022, or the owner's cancel after it went out) may have run. The model gets only the library's fixed
+  notice (`ToolResultForModel.OutcomeUnknown`, `McpClientOutcomeUnknownTexts`: do not retry, the owner checks in the app), never the
+  app's body; the run goes on. The run keeps a call notice for the owner (`RunView.callNotices`, recorded in `ContinueDecision` before
+  the run continues, so a cancel or stop never hides it; `CallNotices`): `OutcomeUnknown` (i18n `regista.call.outcome-unknown`: may
+  have been carried out, check in the app), `NewConfirmationNeeded` (cancelled before it left Regista or expired: did not run, the
+  confirmation is used up, a new request is needed), `Refused` (any other end the library gives a write that did not run: refused or
+  not reached; an outcome this version does not know counts as unknown), `RepeatedWriteRefused` (the library refuses the same write with
+  the same arguments again in the run). A later card of the same tool in that run carries `earlierCallMayHaveRun` and warns the owner.
+  The UI shows the notices as cards without any button: Regista never offers a retry. Cancel stays usable while a confirmed call runs;
+  when a decision request fails, the UI reads the run again.
 - Caps (section `Orchestration`, `RegistaOrchestrationOptions`):
 
   | Cap | Default | Range | Counts |

@@ -1,0 +1,16 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace Klacks.Regista.Api.Application.Orchestration;
+
+/// <summary>
+/// What the owner must know about one writing call of a run: it may have been carried out (check in the app, never retried), it did not
+/// run and its confirmation is used up (a new request is needed), it did not run because it was refused or did not reach the app, or the
+/// model asked for the same write again and the library refused the repeat.
+/// </summary>
+public enum CallNoticeKind
+{
+    OutcomeUnknown = 0,
+    NewConfirmationNeeded = 1,
+    Refused = 2,
+    RepeatedWriteRefused = 3,
+}

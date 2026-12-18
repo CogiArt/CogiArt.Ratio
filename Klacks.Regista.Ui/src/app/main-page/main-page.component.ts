@@ -5,11 +5,15 @@
  * page polls it every second while it works (only the new messages, from the run's message cursor), with a Cancel button. It shows the
  * owner's and Regista's messages run by run, a confirmation card for every tool call that waits (app, tool, exactly the stored
  * arguments, until when; buttons Allow and Decline, the only way a waiting call runs, enabled only while the run waits; a new request
- * waits until every card is decided), the notices about missing connections or model, and why a run stopped. Model text is shown by
- * interpolation only. "New conversation" forgets the context of the earlier runs.
+ * waits until every card is decided), the notices about missing connections or model, the notices about writing calls (may have been
+ * carried out: check in the app; not run, a new confirmation is needed; refused; repeat refused; never with a retry button, kept when the
+ * run stops), a warning on a card whose tool had an earlier call with an unknown outcome, and why a run stopped. Cancel stays usable
+ * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
+ * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
  * @param runs - The runs of this conversation, oldest first
- * @param busy - True while a request, a decision or a cancel is on its way
- * @param working - True while a run works in the background
+ * @param busy - True while a request or a cancel is on its way
+ * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
+ * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
  */
 import { DatePipe } from '@angular/common';
@@ -22,6 +26,7 @@ import { Observable, retry, switchMap, timer } from 'rxjs';
 import {
   APPROVE,
   AWAITING_CONFIRMATION,
+  CALL_NOTICE_KEYS,
   ConfirmationDecision,
   DECLINE,
   ERROR_BUSY_KEY,
@@ -33,6 +38,7 @@ import {
   HTTP_CONFLICT,
   HTTP_NOT_FOUND,
   NOTICE_KEYS,
+  OUTCOME_UNKNOWN,
   OWNER_ROLE,
   POLL_INTERVAL_MS,
   POLL_RETRIES,
@@ -40,6 +46,7 @@ import {
   STOPPED,
   WORKING,
 } from './run.constants';
+import { CallNotice } from './call-notice.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
 import { RunView } from './run-view.interface';
@@ -58,19 +65,25 @@ export class MainPageComponent {
 
   readonly runs = signal<RunView[]>([]);
   readonly busy = signal(false);
+  readonly deciding = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly draft = signal('');
   readonly ownerRole = OWNER_ROLE;
   readonly approve = APPROVE;
   readonly decline = DECLINE;
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
+  readonly outcomeUnknown = OUTCOME_UNKNOWN;
   readonly notices = computed<ConnectionNotice[]>(() => this.runs().at(-1)?.notices ?? []);
   readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
-  readonly working = computed(() => this.runs().some((run) => run.status === WORKING));
+  readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.draft().trim().length > 0);
 
   noticeKey(notice: ConnectionNotice): string {
     return NOTICE_KEYS[notice.kind];
+  }
+
+  callNoticeKey(notice: CallNotice): string {
+    return CALL_NOTICE_KEYS[notice.kind];
   }
 
   stopKey(run: RunView): string | null {
@@ -78,7 +91,7 @@ export class MainPageComponent {
   }
 
   canDecide(run: RunView): boolean {
-    return !this.busy() && run.status === AWAITING_CONFIRMATION;
+    return !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }
 
   send(): void {
@@ -100,14 +113,25 @@ export class MainPageComponent {
       return;
     }
 
-    this.track(
-      this.service.decide(run.id, pending.id, decision),
-      (view) => {
+    this.deciding.set(true);
+    this.errorKey.set(null);
+    this.service.decide(run.id, pending.id, decision).subscribe({
+      next: (view) => {
         this.replace(view);
+        this.deciding.set(false);
         this.pollWhileWorking(view);
       },
-      () => this.runs.update((runs) => runs.map((existing) => (existing.id === run.id ? { ...existing, pending: [] } : existing))),
-    );
+      error: (error: unknown) => {
+        this.errorKey.set(this.errorKeyOf(error));
+        this.deciding.set(false);
+        if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
+          this.runs.update((runs) => runs.map((existing) => (existing.id === run.id ? { ...existing, pending: [] } : existing)));
+          return;
+        }
+
+        this.resync(run.id);
+      },
+    });
   }
 
   cancel(): void {
@@ -122,6 +146,19 @@ export class MainPageComponent {
   startOver(): void {
     this.runs.set([]);
     this.errorKey.set(null);
+  }
+
+  private resync(runId: string): void {
+    this.service
+      .read(runId, 0)
+      .pipe(retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.replace(view);
+          this.pollWhileWorking(view);
+        },
+        error: () => undefined,
+      });
   }
 
   private pollWhileWorking(view: RunView): void {
@@ -167,7 +204,7 @@ export class MainPageComponent {
     this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing)));
   }
 
-  private track(request: Observable<RunView>, done: (view: RunView) => void, notFound?: () => void): void {
+  private track(request: Observable<RunView>, done: (view: RunView) => void): void {
     this.busy.set(true);
     this.errorKey.set(null);
     request.subscribe({
@@ -177,10 +214,6 @@ export class MainPageComponent {
       },
       error: (error: unknown) => {
         this.errorKey.set(this.errorKeyOf(error));
-        if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
-          notFound?.();
-        }
-
         this.busy.set(false);
       },
     });

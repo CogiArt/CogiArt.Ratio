@@ -115,13 +115,13 @@ public sealed class OrchestrationService(
 
         try
         {
-            if (store.Find(runId, owner.Value) is not { } state || !state.TryBeginDecision(pendingId))
+            if (store.Find(runId, owner.Value) is not { } state || state.TryBeginDecision(pendingId) is not { } pending)
             {
                 gate.Dispose();
                 return new OrchestrationDecisionStart(null, OrchestrationRefusal.NotFound);
             }
 
-            return new OrchestrationDecisionStart(new OrchestrationDecisionLease(state, mcp.FindRun(runId), pendingId, gate), OrchestrationRefusal.None);
+            return new OrchestrationDecisionStart(new OrchestrationDecisionLease(state, mcp.FindRun(runId), pending, gate), OrchestrationRefusal.None);
         }
         catch
         {
@@ -131,20 +131,24 @@ public sealed class OrchestrationService(
     }
 
     /// <summary>
-    /// Continues the run in the background after the owner's decision: waits for a Pennino job the confirmed call started, records the
-    /// result for the model (filtered like every result, or a fixed "declined") and, once every waiting call of the round is decided,
-    /// works the next rounds. Answers at once with the run's view.
+    /// Continues the run in the background after the owner's decision: first records the owner's notice about the call (unknown outcome,
+    /// not run with its confirmation used up, or refused; see <see cref="CallNotices.OfDecision"/>), so it is in the view this route
+    /// answers with and stays even when a cancel stops the run; then the background work waits for a Pennino job the confirmed call
+    /// started, records the result for the model and, once every waiting call of the round is decided, works the next rounds. Answers
+    /// at once with the run's view.
     /// </summary>
     /// <param name="lease">The decision started by <see cref="BeginDecisionAsync"/>; its gate passes to the background work</param>
-    /// <param name="approved">True when the owner approved</param>
-    /// <param name="confirmed">The library's result of the confirmed call; null when declined, interrupted or the library's run expired</param>
-    /// <param name="interrupted">True when the confirmed call threw before its result was known</param>
-    public RunView ContinueDecision(OrchestrationDecisionLease lease, bool approved, McpClientCallResult? confirmed, bool interrupted)
+    /// <param name="decision">The owner's decision and what it came to</param>
+    public RunView ContinueDecision(OrchestrationDecisionLease lease, OwnerDecisionOutcome decision)
     {
         var state = lease.State;
-        var pendingId = lease.PendingId;
-        runner.Launch(
-            state, lease.HandOver(), (loop, cancellation) => loop.DecidedAsync(state, pendingId, approved, confirmed, interrupted, cancellation));
+        var pending = lease.Pending;
+        if (CallNotices.OfDecision(pending, decision) is { } notice)
+        {
+            state.AddCallNotice(notice);
+        }
+
+        runner.Launch(state, lease.HandOver(), (loop, cancellation) => loop.DecidedAsync(state, pending, decision, cancellation));
         return state.View();
     }
 

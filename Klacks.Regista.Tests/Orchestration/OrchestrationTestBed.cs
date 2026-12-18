@@ -53,8 +53,13 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
 
     internal static string Key(string tool) => ConnectionKey + "__" + tool;
 
+    /// <param name="settings">Configuration values of the test host</param>
+    /// <param name="connectPeer">True to connect a fake Pennino</param>
+    /// <param name="peerServerName">The server name the fake app reports</param>
+    /// <param name="callDeadlineSeconds">The library's call deadline, or null for its default</param>
     internal static async Task<OrchestrationTestBed> StartAsync(
-        IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true, string peerServerName = FakeAppPeer.ServerName)
+        IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true, string peerServerName = FakeAppPeer.ServerName,
+        int? callDeadlineSeconds = null)
     {
         await TestDatabase.ResetAsync();
         var llm = new ScriptedLlm();
@@ -62,6 +67,10 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         {
             services.RemoveAll<ILlmProviderFactory>();
             services.AddSingleton<ILlmProviderFactory>(llm);
+            if (callDeadlineSeconds is { } deadline)
+            {
+                services.PostConfigure<KlacksCommonOptions>(options => options.McpClient.CallDeadlineSeconds = deadline);
+            }
         });
         var client = factory.CreateGuardedClient();
         (await client.PostAsJsonAsync(SetupPath, new { password = OwnerPassword })).StatusCode.ShouldBe(HttpStatusCode.NoContent);

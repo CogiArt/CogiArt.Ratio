@@ -13,10 +13,12 @@ namespace Klacks.Regista.Api.Presentation.Endpoints;
 /// (<c>POST api/runs/{runId}/confirmations/{pendingId}</c> with <c>{"decision": "Approve" | "Decline"}</c>). It is reached only by the
 /// owner's click in the UI: the owner's cookie session without recovery restriction, the request guard header and the library's Origin
 /// rule; the ids come from the route, the call that runs is exactly the one the library stored (never arguments of this request or of
-/// the model). The library runs an approved call once, inside this request, under its own call deadline and not under the request's
-/// abort (a closed tab must not leave the outcome of a write unknown); then the run continues in the background (a running Pennino job
-/// is waited for there) and the route answers with the run's view at once. The result goes back to the run through the same filter as
-/// every result.
+/// the model). The library runs an approved call once, inside this request, under its own call deadline and the run's cancellation (the
+/// owner's Cancel), never under the request's abort (a closed tab must not leave the outcome of a write unknown). A cancel before the
+/// call left Regista throws: the call did not run and its confirmation is used up (<see cref="ConfirmationInterruption.NotSent"/>); a
+/// cancel after that comes back from the library as OutcomeUnknown; any other failure may have let it run
+/// (<see cref="ConfirmationInterruption.MayHaveRun"/>; see <see cref="ConfirmationInterruptions"/>). Then the run continues in the background (a running Pennino job is waited for
+/// there) and the route answers with the run's view at once. The result goes back to the run through the same filter as every result.
 /// <c>OwnerConfirmationGuardTests</c> allows the library's confirmation methods in this file only.
 /// </summary>
 public static class OwnerConfirmationEndpoint
@@ -48,14 +50,14 @@ public static class OwnerConfirmationEndpoint
         {
             var approved = decision == ConfirmationDecision.Approve;
             McpClientCallResult? confirmed = null;
-            var interrupted = false;
+            var interruption = ConfirmationInterruption.None;
             if (lease.Run is { } run)
             {
                 try
                 {
                     if (approved)
                     {
-                        confirmed = await run.ConfirmAsync(pendingId, CancellationToken.None);
+                        confirmed = await run.ConfirmAsync(pendingId, lease.State.Cancellation);
                     }
                     else
                     {
@@ -65,11 +67,11 @@ public static class OwnerConfirmationEndpoint
                 catch (Exception exception)
                 {
                     logger.LogWarning("Owner decision on run {RunId} failed with {ExceptionType}", runId, exception.GetType().Name);
-                    interrupted = approved;
+                    interruption = approved ? ConfirmationInterruptions.Of(exception, lease.State.Cancellation) : ConfirmationInterruption.None;
                 }
             }
 
-            return Results.Ok(orchestration.ContinueDecision(lease, approved, confirmed, interrupted));
+            return Results.Ok(orchestration.ContinueDecision(lease, new OwnerDecisionOutcome(approved, confirmed, interruption)));
         }
     }
 }

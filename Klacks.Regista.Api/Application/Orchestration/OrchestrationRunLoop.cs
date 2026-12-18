@@ -79,26 +79,27 @@ public sealed class OrchestrationRunLoop(
 
     /// <summary>
     /// Continues a run after the owner's decision: waits for a Pennino job the confirmed call started, records the result for the model
-    /// (filtered like every result, or a fixed "declined") and, once every waiting call of the round is decided, works the next rounds.
+    /// (filtered like every result, the fixed notice of an unknown outcome, or a fixed "declined") and, once every waiting
+    /// call of the round is decided, works the next rounds. The owner's notice about the call was recorded before (see
+    /// <see cref="CallNotices.OfDecision"/>), so a cancel that stops the run here does not hide it.
     /// </summary>
     /// <param name="state">The run, working again since the decision began</param>
-    /// <param name="pendingId">The decided call</param>
-    /// <param name="approved">True when the owner approved</param>
-    /// <param name="confirmed">The library's result of the confirmed call; null when declined, interrupted or the library's run expired</param>
-    /// <param name="interrupted">True when the confirmed call threw before its result was known</param>
+    /// <param name="pending">The card of the decided call</param>
+    /// <param name="decision">The owner's decision and what it came to</param>
     /// <param name="cancellation">The run's cancellation</param>
     public Task DecidedAsync(
-        OrchestrationRunState state, Guid pendingId, bool approved, McpClientCallResult? confirmed, bool interrupted, CancellationToken cancellation) =>
+        OrchestrationRunState state, PendingConfirmationView pending, OwnerDecisionOutcome decision, CancellationToken cancellation) =>
         TimedAsync(state, cancellation, async token =>
         {
+            var pendingId = pending.Id;
             var run = mcp.FindRun(state.Id);
-            var result = confirmed;
-            if (approved && run is not null && result is not null && state.FunctionOf(pendingId) is { } functionName)
+            var result = decision.Result;
+            if (decision.Approved && run is not null && result is not null && state.FunctionOf(pendingId) is { } functionName)
             {
                 result = await WaitForJobAsync(state, run, functionName, result, token);
             }
 
-            state.Resolve(pendingId, DecisionResult(approved, result, interrupted));
+            state.Resolve(pendingId, DecisionResult(decision with { Result = result }, pending.ConnectionName));
             if (run is null)
             {
                 state.Stop(OrchestrationStopReason.RunExpired);
@@ -126,15 +127,16 @@ public sealed class OrchestrationRunLoop(
         });
 
     /// <summary>
-    /// The model's result of the owner's decision on one waiting call: approved with the library's result (filtered like every result),
-    /// approved but interrupted or expired (fixed texts), or declined.
+    /// The model's result of the owner's decision on one waiting call: declined, approved but interrupted after which it may have run
+    /// (the library's fixed notice only), approved with the library's result (filtered like every result), or no result (the library's
+    /// run expired, or the owner cancelled before the call left Regista, which stops the run anyway).
     /// </summary>
-    private static Func<string, JsonObject> DecisionResult(bool approved, McpClientCallResult? confirmed, bool interrupted) =>
-        name => (approved, confirmed, interrupted) switch
+    private static Func<string, JsonObject> DecisionResult(OwnerDecisionOutcome decision, string app) =>
+        name => decision switch
         {
-            (false, _, _) => ToolResultForModel.Plain(name, ToolResultForModel.DeclinedOutcome, OrchestrationTexts.DeclinedByOwner),
-            (true, _, true) => ToolResultForModel.Plain(name, ToolResultForModel.UnknownOutcome, OrchestrationTexts.ConfirmationOutcomeUnknown),
-            (true, { } result, false) => ToolResultForModel.Of(name, result),
+            { Approved: false } => ToolResultForModel.Plain(name, ToolResultForModel.DeclinedOutcome, OrchestrationTexts.DeclinedByOwner),
+            { Interruption: ConfirmationInterruption.MayHaveRun } => ToolResultForModel.OutcomeUnknown(name, app),
+            { Result: { } result } => ToolResultForModel.Of(name, result),
             _ => ToolResultForModel.Plain(name, McpClientCallOutcome.PendingNotFound.ToString(), McpClientCallTexts.PendingNotFound),
         };
 
@@ -271,8 +273,17 @@ public sealed class OrchestrationRunLoop(
         var result = await run.CallToolAsync(name, arguments, cancellationToken);
         if (result is { Outcome: McpClientCallOutcome.RequiresConfirmation, Pending: { } pending })
         {
-            state.AddPending(PendingConfirmationView.Of(pending));
+            state.AddPending(PendingConfirmationView.Of(pending) with
+            {
+                EarlierCallMayHaveRun = state.HadUnknownOutcome(pending.ConnectionName, pending.ToolName),
+            });
             return new RoundSlot(name, pending.Id, null);
+        }
+
+        var (app, tool) = state.Toolset.TargetOf(name);
+        if (CallNotices.OfCall(app, tool, result) is { } notice)
+        {
+            state.AddCallNotice(notice);
         }
 
         return new RoundSlot(name, null, ToolResultForModel.Of(name, await WaitForJobAsync(state, run, name, result, cancellationToken)));

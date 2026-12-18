@@ -12,9 +12,10 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// </summary>
 /// <param name="state">The run's state</param>
 /// <param name="run">The library's run handle, or null</param>
-/// <param name="pendingId">The waiting call decided on</param>
+/// <param name="pending">The confirmation card of the waiting call decided on</param>
 /// <param name="gate">The owner's work gate</param>
-public sealed class OrchestrationDecisionLease(OrchestrationRunState state, McpClientRun? run, Guid pendingId, OwnerWorkLease gate) : IDisposable
+public sealed class OrchestrationDecisionLease(
+    OrchestrationRunState state, McpClientRun? run, PendingConfirmationView pending, OwnerWorkLease gate) : IDisposable
 {
     private int _handedOver;
 
@@ -22,7 +23,9 @@ public sealed class OrchestrationDecisionLease(OrchestrationRunState state, McpC
 
     public McpClientRun? Run { get; } = run;
 
-    public Guid PendingId { get; } = pendingId;
+    public PendingConfirmationView Pending { get; } = pending;
+
+    public Guid PendingId => Pending.Id;
 
     /// <summary>The gate for the background work; afterwards disposing this lease does nothing.</summary>
     internal OwnerWorkLease HandOver()

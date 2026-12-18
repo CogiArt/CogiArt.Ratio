@@ -10,7 +10,9 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// <summary>
 /// The single way a tool result becomes model input. Content of another app is only ever passed inside the library's untrusted frame
 /// and only after <see cref="InsertedValuesGuard"/>: a draft with owner-inserted values (or one too cut to check) is replaced by a fixed
-/// notice; a result the guard cannot walk is withheld too (fail closed). Every other end of a call is told by its outcome and the library's fixed text.
+/// notice; a result the guard cannot walk is withheld too (fail closed). A call whose outcome is unknown is told only by the library's
+/// fixed notice (<see cref="McpClientOutcomeUnknownTexts"/>: it may have run, do not retry, the owner checks in the app). Every other end
+/// of a call is told by its outcome and the library's fixed text.
 /// </summary>
 public static class ToolResultForModel
 {
@@ -21,7 +23,6 @@ public static class ToolResultForModel
     public const string WithheldOutcome = "Withheld";
     public const string DeclinedOutcome = "Declined";
     public const string RefusedOutcome = "Refused";
-    public const string UnknownOutcome = "Unknown";
 
     private static readonly JsonSerializerOptions Serializer = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -29,6 +30,11 @@ public static class ToolResultForModel
     /// <param name="result">The library's result of the call</param>
     public static JsonObject Of(string functionName, McpClientCallResult result)
     {
+        if (result.Outcome == McpClientCallOutcome.OutcomeUnknown)
+        {
+            return OutcomeUnknown(functionName, result.ConnectionName ?? string.Empty);
+        }
+
         if (result.Content is { } frame)
         {
             return SafeCheck(frame) switch
@@ -46,6 +52,12 @@ public static class ToolResultForModel
 
         return Plain(functionName, result.Outcome.ToString(), result.Text);
     }
+
+    /// <summary>The model's only result of a call that may have run: the library's fixed notice naming the app, nothing else.</summary>
+    /// <param name="functionName">The name the model called</param>
+    /// <param name="app">The connection (app) the call went to</param>
+    public static JsonObject OutcomeUnknown(string functionName, string app) =>
+        Plain(functionName, nameof(McpClientCallOutcome.OutcomeUnknown), McpClientOutcomeUnknownTexts.For(app));
 
     private static DraftValueCheck SafeCheck(JsonObject frame)
     {

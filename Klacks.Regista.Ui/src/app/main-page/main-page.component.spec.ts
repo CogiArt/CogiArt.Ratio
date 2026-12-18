@@ -2,6 +2,8 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { MainPageComponent } from './main-page.component';
@@ -28,9 +30,11 @@ function waitingRun(): RunView {
         title: null,
         arguments: '{\n  "text": "Dear team"\n}',
         expiresUtc: '2026-12-18T12:00:00Z',
+        earlierCallMayHaveRun: false,
       },
     ],
     notices: [{ kind: 'NotConnected', app: 'Distill' }],
+    callNotices: [],
   };
 }
 
@@ -210,5 +214,111 @@ describe('MainPageComponent', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('#regista-chat-error')?.textContent).toContain('regista.error.busy');
+  });
+
+  it('shows the notices about writing calls with the app name, kept when the run stopped, and never with a button', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      'regista.call.outcome-unknown': 'may have been carried out, check in {{app}} ({{tool}})',
+      'regista.call.new-confirmation-needed': 'not carried out in {{app}}, confirm again',
+    });
+    await firstValueFrom(translate.use('en'));
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([
+      {
+        ...waitingRun(),
+        status: 'Stopped',
+        stopReason: 'Cancelled',
+        pending: [],
+        callNotices: [
+          { kind: 'OutcomeUnknown', app: 'Pennino', tool: 'create_draft' },
+          { kind: 'NewConfirmationNeeded', app: 'Pennino', tool: 'create_draft' },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const notices = Array.from(element.querySelectorAll('.regista-call-notice'));
+    expect(notices.map((node) => node.textContent?.trim())).toEqual([
+      'may have been carried out, check in Pennino (create_draft)',
+      'not carried out in Pennino, confirm again',
+    ]);
+    expect(notices[0].classList.contains('regista-call-notice-unknown')).toBe(true);
+    expect(notices[1].classList.contains('regista-call-notice-unknown')).toBe(false);
+    expect(notices.some((node) => node.querySelector('button') !== null)).toBe(false);
+    expect(element.querySelector('.regista-confirm-card')).toBeNull();
+    expect(element.querySelector('.regista-stop')).not.toBeNull();
+  });
+
+  it('keeps Cancel usable while a confirmed call runs and blocks a second decision', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+
+    (element.querySelector('.regista-confirm-approve') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const controller = TestBed.inject(HttpTestingController);
+    const decision = controller.expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`);
+
+    expect((element.querySelector('.regista-confirm-approve') as HTMLButtonElement).disabled).toBe(true);
+    expect(element.querySelector('#regista-chat-working')).not.toBeNull();
+    const cancel = element.querySelector('#regista-chat-cancel') as HTMLButtonElement;
+    expect(cancel.disabled).toBe(false);
+    cancel.click();
+    controller.expectOne(`/api/runs/${RUN_ID}/cancel`).flush({ ...waitingRun(), status: 'Working' });
+    decision.flush({
+      ...waitingRun(),
+      status: 'Stopped',
+      stopReason: 'Cancelled',
+      pending: [],
+      callNotices: [{ kind: 'OutcomeUnknown', app: 'Pennino', tool: 'create_draft' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.regista-call-notice')?.textContent).toContain('regista.call.outcome-unknown');
+    expect(element.querySelector('.regista-stop')?.textContent).toContain('regista.stop.cancelled');
+    expect(element.querySelector('#regista-chat-cancel')).toBeNull();
+  });
+
+  it('warns on a card whose tool had an earlier call with an unknown outcome', () => {
+    const { fixture, element } = render();
+    const run = waitingRun();
+    fixture.componentInstance.runs.set([{ ...run, pending: [{ ...run.pending[0], earlierCallMayHaveRun: true }] }]);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.regista-confirm-warning')?.textContent).toContain('regista.confirm.earlier-may-have-run');
+  });
+
+  it('shows no warning on a card without an earlier unknown outcome', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.regista-confirm-warning')).toBeNull();
+  });
+
+  it('reads the run again when a decision request fails, so a notice from the server is not missed', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+
+    (element.querySelector('.regista-confirm-approve') as HTMLButtonElement).click();
+    const controller = TestBed.inject(HttpTestingController);
+    controller
+      .expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`)
+      .flush(null, { status: 502, statusText: 'Bad Gateway' });
+    const read = controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`);
+    expect(read.request.params.get('after')).toBe('0');
+    read.flush({
+      ...waitingRun(),
+      status: 'Answered',
+      pending: [],
+      callNotices: [{ kind: 'OutcomeUnknown', app: 'Pennino', tool: 'create_draft' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.regista-confirm-card')).toBeNull();
+    expect(element.querySelector('.regista-call-notice')?.textContent).toContain('regista.call.outcome-unknown');
+    expect(element.querySelector('#regista-chat-error')?.textContent).toContain('regista.error.failed');
   });
 });

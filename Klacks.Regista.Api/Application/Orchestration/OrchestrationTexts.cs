@@ -42,5 +42,4 @@ public static class OrchestrationTexts
     public const string DeclinedByOwner = "The owner declined this call; it did not run.";
     public const string UnknownFunction = "There is no such tool.";
     public const string ToolBudgetReached = "This request has used all of its tool calls; answer with what you have.";
-    public const string ConfirmationOutcomeUnknown = "The confirmed call was interrupted; whether it ran is unknown. The owner should check the target app.";
 }
