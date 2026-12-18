@@ -12,14 +12,16 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// model. The guard walks the library's untrusted frame of a tool result: every object key <see cref="InsertedValuesKey"/> (any letter
 /// case) with the value true or "true" counts, and every string that looks like JSON is parsed and walked the same way (Pennino's own
 /// frame arrives as a JSON string inside the data), up to <see cref="MaxNestedParses"/> levels. A string that cannot be parsed is
-/// scanned with a tolerant pattern instead (also a JSON text with a duplicate key, which <c>JsonNode</c> only refuses on enumeration). A result that holds a draft (<see cref="DraftMarkerKey"/>) but was cut (the frame's
-/// <c>truncated</c> flag, or a draft text that no longer parses) is <see cref="DraftValueCheck.Uncheckable"/>, because Pennino writes the
-/// mark after the draft body.
+/// scanned with a tolerant pattern instead (also a JSON text with a duplicate key, which <c>JsonNode</c> only refuses on enumeration). A
+/// result that holds a Pennino draft or order (<see cref="DraftMarkerKey"/>, <see cref="OrderMarkerKey"/>) but was cut (the frame's
+/// <c>truncated</c> flag, or such a text that no longer parses) is <see cref="DraftValueCheck.Uncheckable"/>: Pennino writes the mark
+/// after the draft body, and an order puts up to ten messages before its draft, so a cut can remove the draft's id and mark together.
 /// </summary>
 public static partial class InsertedValuesGuard
 {
     public const string InsertedValuesKey = "insertedValues";
     public const string DraftMarkerKey = "draftId";
+    public const string OrderMarkerKey = "orderId";
     public const int MaxNestedParses = 4;
 
     private const string TrueText = "true";
@@ -53,7 +55,7 @@ public static partial class InsertedValuesGuard
                         walk.Inserted = true;
                     }
 
-                    if (string.Equals(key, DraftMarkerKey, StringComparison.OrdinalIgnoreCase))
+                    if (IsMarker(key))
                     {
                         walk.DraftSeen = true;
                     }
@@ -95,12 +97,15 @@ public static partial class InsertedValuesGuard
             walk.Inserted = true;
         }
 
-        if (text.Contains(DraftMarkerKey, StringComparison.OrdinalIgnoreCase))
+        if (text.Contains(DraftMarkerKey, StringComparison.OrdinalIgnoreCase) || text.Contains(OrderMarkerKey, StringComparison.OrdinalIgnoreCase))
         {
             walk.DraftSeen = true;
             walk.DraftTextUnparsed = true;
         }
     }
+
+    private static bool IsMarker(string key) =>
+        string.Equals(key, DraftMarkerKey, StringComparison.OrdinalIgnoreCase) || string.Equals(key, OrderMarkerKey, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTrue(JsonNode? node) => node is JsonValue value && value.GetValueKind() switch
     {

@@ -71,6 +71,29 @@ public class InsertedValuesGuardTests
         InsertedValuesGuard.Check(frame).ShouldBe(DraftValueCheck.Uncheckable);
     }
 
+    [Test]
+    public void A_pennino_order_whose_messages_push_the_draft_past_the_cut_is_uncheckable()
+    {
+        var messages = new JsonArray(Enumerable.Range(0, 10)
+            .Select(_ => (JsonNode)new JsonObject { ["round"] = 1, ["author"] = "Owner", ["text"] = new string('\u00fc', 2_000) })
+            .ToArray());
+        var order = new JsonObject
+        {
+            ["untrustedExternalContent"] = true,
+            ["notice"] = "data",
+            ["data"] = new JsonObject
+            {
+                ["orderId"] = "o1",
+                ["messages"] = messages,
+                ["draft"] = new JsonObject { ["draftId"] = "d1", ["body"] = "Dear Hans", ["insertedValues"] = true },
+            },
+        }.ToJsonString();
+        var frame = McpClientResultFrame.Build(Text(order), "Pennino", "get_draft", "untrusted", LibraryDefaultMaxResultChars);
+        ((JsonArray)frame["data"]!)[0]!.GetValue<string>().ShouldNotContain("draftId");
+
+        InsertedValuesGuard.Check(frame).ShouldBe(DraftValueCheck.Uncheckable);
+    }
+
     [TestCase(true, DraftValueCheck.InsertedValues)]
     [TestCase(false, DraftValueCheck.Clear)]
     public void A_short_pennino_draft_in_the_library_frame_is_judged_by_its_mark(bool inserted, DraftValueCheck expected)
