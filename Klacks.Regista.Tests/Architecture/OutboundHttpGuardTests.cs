@@ -5,9 +5,9 @@ using Shouldly;
 namespace Klacks.Regista.Tests.Architecture;
 
 /// <summary>
-/// No Regista file opens an outbound connection of its own: Regista builds no HTTP client. Only the files of Klacks.Common that its
-/// README (section 7, "Outbound HTTP: exact files", checked at the submodule pin 42e5db8) lists may name an HTTP type, each by its exact
-/// path, never by a suffix or a folder: <see cref="LibraryCallers"/> build or send a request (the model clients of the LLM area, the
+/// No Regista file opens an outbound connection of its own: Regista builds no HTTP client. Only the listed files of Klacks.Common may
+/// name an HTTP type, each by its exact path, never by a suffix or a folder. The lists were set by this scan at the submodule pin 42e5db8,
+/// not taken from the library README (its section 7 list is stale there): <see cref="LibraryCallers"/> build or send a request (the model clients of the LLM area, the
 /// provider discovery and model list, the model sync observer, the answer size cap, the provider factory, the cloud speech bridge, the
 /// speech clients, and the McpClient area's one sender <c>McpClient/Remote/RemoteMcpServerClient.cs</c> with its DelegatingHandler <c>McpClientSessionEndHandler.cs</c>, which bounds the
 /// session-ending DELETE to 2 s and is missing from the README list at 42e5db8), <see cref="LibraryTypeNamers"/>

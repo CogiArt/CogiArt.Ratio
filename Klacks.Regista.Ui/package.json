@@ -8,7 +8,7 @@
   },
   "scripts": {
     "ng": "ng",
-    "build": "ng build",
+    "build": "ng build && node scripts/check-index-csp.mjs",
     "test": "ng test --watch=false",
     "lint": "ng lint"
   },
