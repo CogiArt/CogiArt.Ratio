@@ -18,7 +18,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, switchMap, timer } from 'rxjs';
+import { Observable, retry, switchMap, timer } from 'rxjs';
 import {
   APPROVE,
   AWAITING_CONFIRMATION,
@@ -35,6 +35,7 @@ import {
   NOTICE_KEYS,
   OWNER_ROLE,
   POLL_INTERVAL_MS,
+  POLL_RETRIES,
   STOP_REASON_KEYS,
   STOPPED,
   WORKING,
@@ -128,36 +129,36 @@ export class MainPageComponent {
       return;
     }
 
+    const after = view.messageCount;
     timer(POLL_INTERVAL_MS)
       .pipe(
-        switchMap(() => this.service.read(view.id, this.cursorOf(view.id))),
+        switchMap(() => this.service.read(view.id, after)),
+        retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (fresh) => {
-          const merged = this.appendNew(fresh);
+          const merged = this.appendNew(fresh, after);
           if (merged) {
             this.pollWhileWorking(merged);
           }
         },
         error: (error: unknown) => {
           this.errorKey.set(this.errorKeyOf(error));
-          this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? { ...existing, status: STOPPED } : existing)));
+          if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
+            this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? { ...existing, status: STOPPED, pending: [] } : existing)));
+          }
         },
       });
   }
 
-  private cursorOf(runId: string): number {
-    return this.runs().find((run) => run.id === runId)?.messageCount ?? 0;
-  }
-
-  private appendNew(fresh: RunView): RunView | null {
+  private appendNew(fresh: RunView, after: number): RunView | null {
     const current = this.runs().find((run) => run.id === fresh.id);
-    if (!current) {
-      return null;
+    if (!current || current.messageCount !== after) {
+      return current ?? null;
     }
 
-    const merged: RunView = { ...fresh, messages: [...current.messages.slice(0, current.messageCount), ...fresh.messages] };
+    const merged: RunView = { ...fresh, messages: [...current.messages.slice(0, after), ...fresh.messages] };
     this.replace(merged);
     return merged;
   }

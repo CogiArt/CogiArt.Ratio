@@ -30,6 +30,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
     private DateTime _touchedUtc = nowUtc;
     private OrchestrationRunStatus _status = OrchestrationRunStatus.Working;
     private OrchestrationStopReason _stopReason = OrchestrationStopReason.None;
+    private bool _cancelRequested;
 
     public Guid Id { get; } = id;
 
@@ -195,13 +196,22 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
     /// <summary>The run waits for the owner; when the owner cancelled meanwhile, it stops instead.</summary>
     internal void Await()
     {
-        if (_cancellation.IsCancellationRequested)
+        lock (_sync)
         {
-            Stop(OrchestrationStopReason.Cancelled);
-            return;
-        }
+            if (IsFinal)
+            {
+                return;
+            }
 
-        SetStatus(OrchestrationRunStatus.AwaitingConfirmation, OrchestrationStopReason.None);
+            if (_cancelRequested)
+            {
+                StopLocked(OrchestrationStopReason.Cancelled);
+                return;
+            }
+
+            _status = OrchestrationRunStatus.AwaitingConfirmation;
+            _stopReason = OrchestrationStopReason.None;
+        }
     }
 
     internal void Answer(string text)
@@ -222,15 +232,10 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
     {
         lock (_sync)
         {
-            if (IsFinal)
+            if (!IsFinal)
             {
-                return;
+                StopLocked(reason);
             }
-
-            _pending.Clear();
-            _slots = [];
-            _status = OrchestrationRunStatus.Stopped;
-            _stopReason = reason;
         }
     }
 
@@ -247,13 +252,10 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
                 return false;
             }
 
+            _cancelRequested = true;
             if (_status == OrchestrationRunStatus.AwaitingConfirmation)
             {
-                _pending.Clear();
-                _slots = [];
-                _status = OrchestrationRunStatus.Stopped;
-                _stopReason = OrchestrationStopReason.Cancelled;
-                return true;
+                StopLocked(OrchestrationStopReason.Cancelled);
             }
         }
 
@@ -282,19 +284,13 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
         }
     }
 
-    private bool IsFinal => _status is OrchestrationRunStatus.Answered or OrchestrationRunStatus.Stopped;
-
-    private void SetStatus(OrchestrationRunStatus status, OrchestrationStopReason reason)
+    private void StopLocked(OrchestrationStopReason reason)
     {
-        lock (_sync)
-        {
-            if (IsFinal)
-            {
-                return;
-            }
-
-            _status = status;
-            _stopReason = reason;
-        }
+        _pending.Clear();
+        _slots = [];
+        _status = OrchestrationRunStatus.Stopped;
+        _stopReason = reason;
     }
+
+    private bool IsFinal => _status is OrchestrationRunStatus.Answered or OrchestrationRunStatus.Stopped;
 }

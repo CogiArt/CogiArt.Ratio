@@ -61,7 +61,7 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 ## Orchestration (S2, S2b)
 
 - Runs work in the background. `POST api/runs` (`{message, continueRunId?}`) answers at once with the run's view (status `Working`);
-  `OrchestrationRunner` (singleton, hosted service) works the run in a service scope of its own (own database context, library run
+  `OrchestrationRunner` (singleton, hosted service) works the run with `OrchestrationRunLoop` in a service scope of its own (own database context, library run
   handle via `FindRun`), never in the request. The UI polls `GET api/runs/{runId}?after=n` every second while the run works (`messages`
   from the cursor `n` on, `messageCount` is the next cursor, plus status and waiting calls). `POST api/runs/{runId}/cancel` is the
   owner's cancel: a waiting run stops at once, a working run stops at its next step (a confirmed write already sent is not aborted).

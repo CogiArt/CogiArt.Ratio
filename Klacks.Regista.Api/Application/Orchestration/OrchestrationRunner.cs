@@ -6,8 +6,9 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 
 /// <summary>
 /// Works runs in the background (singleton, also the hosted service that ends them): each piece of work gets its own service scope (its
-/// own database context and library run handle, never the request's), the run's cancellation, and the owner's work gate, which it
-/// releases when it ends. A failure that escapes the work stops the run, so a run is never left working. On shutdown every run is
+/// own database context and library run handle, never the request's) with an <see cref="OrchestrationRunLoop"/>, the run's
+/// cancellation, and the owner's work gate, which it releases as soon as the work ended (before the scope is disposed, so a client that
+/// saw the run's status finds the gate free). A failure that escapes the work stops a run still working, so a run is never left working. On shutdown every run is
 /// cancelled and awaited before the services go away.
 /// </summary>
 /// <param name="scopes">Creates the scope of each piece of work</param>
@@ -20,26 +21,30 @@ public sealed class OrchestrationRunner(IServiceScopeFactory scopes, ILogger<Orc
     /// <param name="state">The run</param>
     /// <param name="lease">The owner's work gate, already entered</param>
     /// <param name="work">The work in the new scope, with the run's cancellation</param>
-    public void Launch(OrchestrationRunState state, OwnerWorkLease lease, Func<OrchestrationService, CancellationToken, Task> work)
+    public void Launch(OrchestrationRunState state, OwnerWorkLease lease, Func<OrchestrationRunLoop, CancellationToken, Task> work)
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var task = Task.Run(async () =>
         {
             await started.Task;
+            var scope = scopes.CreateAsyncScope();
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                await work(scope.ServiceProvider.GetRequiredService<OrchestrationService>(), state.Cancellation);
+                await work(scope.ServiceProvider.GetRequiredService<OrchestrationRunLoop>(), state.Cancellation);
             }
             catch (Exception exception)
             {
                 logger.LogWarning("Orchestration run {RunId} work failed with {ExceptionType}", state.Id, exception.GetType().Name);
-                state.Stop(exception is OperationCanceledException ? OrchestrationStopReason.Cancelled : OrchestrationStopReason.ModelFailed);
+                if (state.Status == OrchestrationRunStatus.Working)
+                {
+                    state.Stop(state.Cancellation.IsCancellationRequested ? OrchestrationStopReason.Cancelled : OrchestrationStopReason.ModelFailed);
+                }
             }
             finally
             {
                 _working.TryRemove(state.Id, out _);
                 lease.Dispose();
+                await DisposeQuietlyAsync(scope, state.Id);
             }
         });
         _working[state.Id] = (state, task);
@@ -47,6 +52,18 @@ public sealed class OrchestrationRunner(IServiceScopeFactory scopes, ILogger<Orc
     }
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private async Task DisposeQuietlyAsync(AsyncServiceScope scope, Guid runId)
+    {
+        try
+        {
+            await scope.DisposeAsync();
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning("Orchestration run {RunId} scope disposal failed with {ExceptionType}", runId, exception.GetType().Name);
+        }
+    }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {

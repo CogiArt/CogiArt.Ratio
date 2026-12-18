@@ -4,8 +4,8 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 
 /// <summary>
 /// Registers the orchestration: its caps from the configuration section <see cref="RegistaOrchestrationOptions.SectionName"/>
-/// (checked at start), the run store (singleton), the background runner (singleton and hosted service, so shutdown ends every run) and
-/// the loop (scoped, one owner request or one piece of background work).
+/// (checked at start), the run store (singleton), the background runner (singleton and hosted service, so shutdown ends every run),
+/// the request side and the loop (both scoped: one owner request, one piece of background work).
 /// </summary>
 public static class OrchestrationServiceCollectionExtensions
 {
@@ -21,6 +21,7 @@ public static class OrchestrationServiceCollectionExtensions
         services.AddSingleton<OrchestrationRunner>();
         services.AddHostedService(provider => provider.GetRequiredService<OrchestrationRunner>());
         services.AddScoped<OrchestrationService>();
+        services.AddScoped<OrchestrationRunLoop>();
         return services;
     }
 }

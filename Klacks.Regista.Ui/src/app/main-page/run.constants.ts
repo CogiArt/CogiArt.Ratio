@@ -21,6 +21,7 @@ export const CONFIRMATIONS_SEGMENT = 'confirmations';
 export const CANCEL_SEGMENT = 'cancel';
 export const AFTER_PARAM = 'after';
 export const POLL_INTERVAL_MS = 1000;
+export const POLL_RETRIES = 3;
 export const EXPIRY_TIME_FORMAT = 'HH:mm';
 
 export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = {

@@ -1,5 +1,11 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Klacks.Common.Api.McpClient.Run;
+
 namespace Klacks.Regista.Api.Application.Orchestration;
 
 /// <summary>
@@ -14,4 +20,32 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// are shown as their \u escape</param>
 /// <param name="ExpiresUtc">Until when the call can be confirmed</param>
 public sealed record PendingConfirmationView(
-    Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc);
+    Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc)
+{
+    private const string UnicodeEscapeFormat = "\\u{0:x4}";
+
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true };
+
+    /// <summary>The card of the library's waiting call: its stored arguments, indented, with invisible format characters escaped.</summary>
+    /// <param name="pending">The library's waiting call</param>
+    public static PendingConfirmationView Of(McpClientPendingCall pending) =>
+        new(pending.Id, pending.ConnectionName, pending.ToolName, pending.Title, Visible(pending.Arguments.ToJsonString(Readable)), pending.ExpiresUtc);
+
+    private static string Visible(string text)
+    {
+        var shown = new StringBuilder(text.Length);
+        foreach (var character in text)
+        {
+            if (char.GetUnicodeCategory(character) == UnicodeCategory.Format)
+            {
+                shown.AppendFormat(CultureInfo.InvariantCulture, UnicodeEscapeFormat, (int)character);
+            }
+            else
+            {
+                shown.Append(character);
+            }
+        }
+
+        return shown.ToString();
+    }
+}
