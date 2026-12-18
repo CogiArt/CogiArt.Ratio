@@ -103,7 +103,7 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
   | `MaxToolCallsPerRun` | 10 | 1-50 | the model's tool calls (job waits do not count) |
   | `MaxRounds` | 6 | 1-20 | model rounds, no tools on the last (job waits do not count) |
   | `MaxJobWaitCalls` | 30 | 0-50 | the loop's waits on Pennino jobs; at the cap the model gets the "working" result with its job id |
-  | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Pennino itself waits up to its `JobWaitMilliseconds`, 25 s) |
+  | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Pennino itself waits up to its `Mcp:Limits:JobWaitMilliseconds`, 15 s since Pennino `16ef542`, earlier 25 s) |
   | `MaxRunSeconds` | 600 | 1-1800 | working time incl. job waits; the owner's time to decide does not count |
   | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token |
 
@@ -125,6 +125,6 @@ a Pennino on 5193 (database `pennino_e2e_regista`, its own data root, temp folde
 (database `regista_e2e`, its own key ring), both in the environment `E2E` (so no `appsettings.Development.json` with the owner's
 databases loads), and runs: read, write (card, confirm, Pennino job, job wait), names-last, cancel (card waiting, write in flight, job
 wait), wrong and revoked token. It stops only its own processes, drops both databases and deletes the work root (`-Keep` keeps them). It
-refuses the owner's ports (5090, 5095, 5100). The fake model's writing lane is held so Pennino answers "working" after its 25 s job wait;
+refuses the owner's ports (5090, 5095, 5100). The fake model's writing lane is held so Pennino answers "working" after its job wait (15 s since Pennino `16ef542`, 25 s when the script first ran green);
 a run takes about four minutes. Not covered: `NewConfirmationNeeded` from a cancel before the confirmed request left Regista (a race the
 script cannot hit; the unit tests cover it).
