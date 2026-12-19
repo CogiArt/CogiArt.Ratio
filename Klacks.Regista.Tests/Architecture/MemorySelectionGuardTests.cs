@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Application.Orchestration;
@@ -18,15 +19,30 @@ public class MemorySelectionGuardTests
     private const string SelectionFile = "Application/Memory/MemorySelection.cs";
     private const string BuilderFile = "Application/Memory/MemoryPassInputBuilder.cs";
     private const string RunLoopFile = "Application/Orchestration/OrchestrationRunLoop.cs";
+    private const string PassRunnerFile = "Application/Memory/MemoryPassRunner.cs";
     private const string SelectCall = "MemorySelection.Select(";
     private const string OwnerMessagesPattern = @"^(?:\w+\.)*ConversationOwnerMessages\(state\)$";
-    private const string SelectSecondArgumentPattern = @"MemorySelection\.Select\(\s*[^,]+,\s*([^,]+?)\s*,";
+    private const string PassRequestCall = "new MemoryPassRequest(";
+    private const int SelectArgumentIndex = 1;
+    private const int PassRequestArgumentIndex = 2;
+    private const string IndirectWritePatternFormat = @"\b{0}\s*\?\?=|\b(?:out|ref)\s+(?:var\s+)?{0}\b|\((?:[^()]*,\s*)?{0}(?:\s*,[^()]*)?\)\s*=(?!=)";
     private const string IdentifierPattern = @"^\w+$";
     private const string AssignmentPatternFormat = @"\b{0}\s*=\s*([^;]+);";
     private const string SampleFromOwnerMessages = "var m = runs.ConversationOwnerMessages(state); MemorySelection.Select(items, m, 6);";
     private const string SampleDirect = "MemorySelection.Select(items, runs.ConversationOwnerMessages(state), 6);";
     private const string SampleFromOtherSource = "var m = history.Messages; MemorySelection.Select(items, m, 6);";
     private const string SampleMixedAssignments = "var m = runs.ConversationOwnerMessages(state); m = other; MemorySelection.Select(items, m, 6);";
+    private const string SampleSecondCallOther = "MemorySelection.Select(items, runs.ConversationOwnerMessages(state), 6); MemorySelection.Select(items, other, 6);";
+    private const string SampleTwoGoodCalls = "MemorySelection.Select(items, runs.ConversationOwnerMessages(state), 6); MemorySelection.Select(items, runs.ConversationOwnerMessages(state), 3);";
+    private const string SampleNullCoalescing = "var m = runs.ConversationOwnerMessages(state); m ??= other; MemorySelection.Select(items, m, 6);";
+    private const string SampleOutArgument = "var m = runs.ConversationOwnerMessages(state); Fill(out m); MemorySelection.Select(items, m, 6);";
+    private const string SampleRefArgument = "var m = runs.ConversationOwnerMessages(state); Fill(ref m); MemorySelection.Select(items, m, 6);";
+    private const string SampleDeconstruction = "var m = runs.ConversationOwnerMessages(state); (a, m) = (1, other); MemorySelection.Select(items, m, 6);";
+    private const string SampleDeconstructionDeclared = "var (a, m) = (1, other); MemorySelection.Select(items, m, 6);";
+    private const string SampleRequestDirect = "var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, runs.ConversationOwnerMessages(state));";
+    private const string SampleRequestFromVariable = "var m = runs.ConversationOwnerMessages(state); var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, m);";
+    private const string SampleRequestOther = "var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, history.Messages);";
+    private const string SampleRequestMixed = "var m = runs.ConversationOwnerMessages(state); m = other; var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, m);";
     private const string SampleOtherArgument = "MemorySelection.Select(items, other, 6); var x = runs.ConversationOwnerMessages(state);";
 
     private static readonly string[] ForbiddenTokens =
@@ -89,20 +105,45 @@ public class MemorySelectionGuardTests
     [TestCase(SampleFromOtherSource, false)]
     [TestCase(SampleMixedAssignments, false)]
     [TestCase(SampleOtherArgument, false)]
+    [TestCase(SampleSecondCallOther, false)]
+    [TestCase(SampleTwoGoodCalls, true)]
+    [TestCase(SampleNullCoalescing, false)]
+    [TestCase(SampleOutArgument, false)]
+    [TestCase(SampleRefArgument, false)]
+    [TestCase(SampleDeconstruction, false)]
+    [TestCase(SampleDeconstructionDeclared, false)]
     public void The_owner_messages_rule_accepts_only_the_conversation_owner_messages(string source, bool expected)
     {
         PassesOwnerMessages(source).ShouldBe(expected);
     }
 
-    private static bool PassesOwnerMessages(string source)
+    [Test]
+    public void The_pass_runner_passes_the_conversations_owner_messages()
     {
-        var call = Regex.Match(source, SelectSecondArgumentPattern);
-        if (!call.Success)
-        {
-            return false;
-        }
+        PassRequestUsesOwnerMessages(Source(PassRunnerFile)).ShouldBeTrue();
+    }
 
-        var argument = call.Groups[1].Value.Trim();
+    [TestCase(SampleRequestDirect, true)]
+    [TestCase(SampleRequestFromVariable, true)]
+    [TestCase(SampleRequestOther, false)]
+    [TestCase(SampleRequestMixed, false)]
+    public void The_pass_request_rule_accepts_only_the_conversation_owner_messages(string source, bool expected)
+    {
+        PassRequestUsesOwnerMessages(source).ShouldBe(expected);
+    }
+
+    private static bool PassRequestUsesOwnerMessages(string source) => ArgumentIsOwnerMessages(source, PassRequestCall, PassRequestArgumentIndex);
+
+    private static bool PassesOwnerMessages(string source) => ArgumentIsOwnerMessages(source, SelectCall, SelectArgumentIndex);
+
+    private static bool ArgumentIsOwnerMessages(string source, string callToken, int argumentIndex)
+    {
+        var arguments = CallArguments(source, callToken, argumentIndex);
+        return arguments.Count > 0 && arguments.All(argument => IsOwnerMessages(source, argument));
+    }
+
+    private static bool IsOwnerMessages(string source, string argument)
+    {
         if (Regex.IsMatch(argument, OwnerMessagesPattern))
         {
             return true;
@@ -113,8 +154,47 @@ public class MemorySelectionGuardTests
             return false;
         }
 
-        var assignments = Regex.Matches(source, string.Format(AssignmentPatternFormat, Regex.Escape(argument)));
+        var name = Regex.Escape(argument);
+        if (Regex.IsMatch(source, string.Format(IndirectWritePatternFormat, name)))
+        {
+            return false;
+        }
+
+        var assignments = Regex.Matches(source, string.Format(AssignmentPatternFormat, name));
         return assignments.Count > 0 && assignments.All(assignment => Regex.IsMatch(assignment.Groups[1].Value.Trim(), OwnerMessagesPattern));
+    }
+
+    private static List<string> CallArguments(string source, string callToken, int argumentIndex)
+    {
+        var found = new List<string>();
+        var from = 0;
+        while (source.IndexOf(callToken, from, StringComparison.Ordinal) is var at && at >= 0)
+        {
+            var arguments = new List<string>();
+            var current = new StringBuilder();
+            var depth = 1;
+            var position = at + callToken.Length;
+            for (; position < source.Length && depth > 0; position++)
+            {
+                var character = source[position];
+                depth += character is '(' or '[' or '{' ? 1 : character is ')' or ']' or '}' ? -1 : 0;
+                if (depth == 1 && character == ',')
+                {
+                    arguments.Add(current.ToString().Trim());
+                    current.Clear();
+                }
+                else if (depth > 0)
+                {
+                    current.Append(character);
+                }
+            }
+
+            arguments.Add(current.ToString().Trim());
+            found.Add(argumentIndex < arguments.Count ? arguments[argumentIndex] : string.Empty);
+            from = position;
+        }
+
+        return found;
     }
 
     [Test]
