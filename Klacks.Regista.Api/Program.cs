@@ -17,6 +17,10 @@ using Microsoft.EntityFrameworkCore;
 var isWindowsService = WindowsServiceHosting.IsWindowsService();
 var builder = WebApplication.CreateBuilder(WindowsServiceHosting.CreateOptions(args, isWindowsService, AppContext.BaseDirectory));
 builder.Services.AddRegistaWindowsService();
+var secretsDirectory = Environment.GetEnvironmentVariable(SecretFilesConfiguration.DirectoryVariable);
+WindowsServiceStartCheck.ThrowIfSecretsDirectoryRelative(secretsDirectory, isWindowsService);
+builder.Configuration.AddRegistaSecretFiles(secretsDirectory);
+WindowsServiceStartCheck.ThrowIfUnfit(builder.Configuration, secretsDirectory, isWindowsService);
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
