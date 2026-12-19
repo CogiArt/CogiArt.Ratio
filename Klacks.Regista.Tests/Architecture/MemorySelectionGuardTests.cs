@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Memory;
@@ -18,7 +19,15 @@ public class MemorySelectionGuardTests
     private const string BuilderFile = "Application/Memory/MemoryPassInputBuilder.cs";
     private const string RunLoopFile = "Application/Orchestration/OrchestrationRunLoop.cs";
     private const string SelectCall = "MemorySelection.Select(";
-    private const string OwnerMessagesCall = "ConversationOwnerMessages(state)";
+    private const string OwnerMessagesPattern = @"^(?:\w+\.)*ConversationOwnerMessages\(state\)$";
+    private const string SelectSecondArgumentPattern = @"MemorySelection\.Select\(\s*[^,]+,\s*([^,]+?)\s*,";
+    private const string IdentifierPattern = @"^\w+$";
+    private const string AssignmentPatternFormat = @"\b{0}\s*=\s*([^;]+);";
+    private const string SampleFromOwnerMessages = "var m = runs.ConversationOwnerMessages(state); MemorySelection.Select(items, m, 6);";
+    private const string SampleDirect = "MemorySelection.Select(items, runs.ConversationOwnerMessages(state), 6);";
+    private const string SampleFromOtherSource = "var m = history.Messages; MemorySelection.Select(items, m, 6);";
+    private const string SampleMixedAssignments = "var m = runs.ConversationOwnerMessages(state); m = other; MemorySelection.Select(items, m, 6);";
+    private const string SampleOtherArgument = "MemorySelection.Select(items, other, 6); var x = runs.ConversationOwnerMessages(state);";
 
     private static readonly string[] ForbiddenTokens =
     [
@@ -72,7 +81,40 @@ public class MemorySelectionGuardTests
     [Test]
     public void The_run_loop_passes_the_conversations_owner_messages()
     {
-        Source(RunLoopFile).ShouldContain(OwnerMessagesCall);
+        PassesOwnerMessages(Source(RunLoopFile)).ShouldBeTrue();
+    }
+
+    [TestCase(SampleDirect, true)]
+    [TestCase(SampleFromOwnerMessages, true)]
+    [TestCase(SampleFromOtherSource, false)]
+    [TestCase(SampleMixedAssignments, false)]
+    [TestCase(SampleOtherArgument, false)]
+    public void The_owner_messages_rule_accepts_only_the_conversation_owner_messages(string source, bool expected)
+    {
+        PassesOwnerMessages(source).ShouldBe(expected);
+    }
+
+    private static bool PassesOwnerMessages(string source)
+    {
+        var call = Regex.Match(source, SelectSecondArgumentPattern);
+        if (!call.Success)
+        {
+            return false;
+        }
+
+        var argument = call.Groups[1].Value.Trim();
+        if (Regex.IsMatch(argument, OwnerMessagesPattern))
+        {
+            return true;
+        }
+
+        if (!Regex.IsMatch(argument, IdentifierPattern))
+        {
+            return false;
+        }
+
+        var assignments = Regex.Matches(source, string.Format(AssignmentPatternFormat, Regex.Escape(argument)));
+        return assignments.Count > 0 && assignments.All(assignment => Regex.IsMatch(assignment.Groups[1].Value.Trim(), OwnerMessagesPattern));
     }
 
     [Test]
