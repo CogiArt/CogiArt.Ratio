@@ -3,6 +3,9 @@
 namespace Klacks.Regista.Tests.Memory.Golden;
 
 /// <summary>
-/// The golden set: the owner sentences and the cross-language cases.
+/// The golden set: the owner sentences, the cross-language cases and the retrieval cases.
 /// </summary>
-internal sealed record MemoryGoldenSet(IReadOnlyList<MemoryGoldenEntry> Entries, IReadOnlyList<MemoryGoldenCrossLanguageCase> CrossLanguage);
+internal sealed record MemoryGoldenSet(
+    IReadOnlyList<MemoryGoldenEntry> Entries,
+    IReadOnlyList<MemoryGoldenCrossLanguageCase> CrossLanguage,
+    IReadOnlyList<MemoryGoldenRetrievalCase> Retrieval);

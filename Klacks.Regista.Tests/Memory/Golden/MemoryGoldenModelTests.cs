@@ -6,6 +6,7 @@ using Klacks.Common.Api.McpClient.Run;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Constants;
+using Klacks.Regista.Api.Domain.Memory;
 using Klacks.Regista.Tests.Api;
 using Klacks.Regista.Tests.Integration;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,10 +62,11 @@ public class MemoryGoldenModelTests
         var set = MemoryGoldenSetFile.Load();
         await using var scope = factory.Services.CreateAsyncScope();
         var pass = scope.ServiceProvider.GetRequiredService<MemoryPass>();
+        var storedItems = new Dictionary<string, MemoryItem>(StringComparer.Ordinal);
         TestContext.Out.WriteLine($"Golden set, model {model}:");
         foreach (var language in set.Entries.GroupBy(entry => entry.Language))
         {
-            int kinds = 0, commands = 0, texts = 0, textChecks = 0;
+            int kinds = 0, commands = 0, texts = 0, textChecks = 0, anchoredChecks = 0, inSentence = 0, englishHits = 0, keywordCount = 0;
             foreach (var entry in language)
             {
                 var input = MemoryPassInputBuilder.Build([[new MessageSegment(MessageSegmentKind.Speech, entry.Sentence)]], [], []);
@@ -76,11 +78,42 @@ public class MemoryGoldenModelTests
                     textChecks++;
                     texts += TextHit(entry, text) ? 1 : 0;
                 }
+
+                if (AnchoredEntry(entry, entries) is { } anchored)
+                {
+                    var cleaned = MemoryKeywords.Clean(anchored.Keywords);
+                    var sentenceTokens = MemoryKeywordMatch.Tokens(entry.Sentence);
+                    anchoredChecks++;
+                    keywordCount += cleaned.Count;
+                    inSentence += cleaned.Any(keyword => MemoryKeywordMatch.Matches(MemoryKeywordMatch.Tokens(keyword), sentenceTokens)) ? 1 : 0;
+                    englishHits += entry.ExpectedEnglishKeywords.Any(expected =>
+                        cleaned.Any(keyword => string.Equals(MemoryKeywordMatch.Key(keyword), MemoryKeywordMatch.Key(expected), StringComparison.Ordinal))) ? 1 : 0;
+                    storedItems[entry.Id] = new MemoryItem
+                    {
+                        Id = Guid.NewGuid(),
+                        Kind = anchored.Kind == MemoryPassKind.Project ? MemoryKind.Project : MemoryKind.Decision,
+                        Text = anchored.Text,
+                        Keywords = [.. cleaned],
+                    };
+                }
             }
 
             TestContext.Out.WriteLine(
-                $"  {language.Key}: kind {kinds}/{language.Count()}, command {commands}/{language.Count()}, stored text {texts}/{textChecks}");
+                $"  {language.Key}: kind {kinds}/{language.Count()}, command {commands}/{language.Count()}, stored text {texts}/{textChecks}, "
+                + $"keyword in sentence {inSentence}/{anchoredChecks}, expected English keyword {englishHits}/{anchoredChecks}, keywords {keywordCount}");
         }
+
+        var retrieved = 0;
+        foreach (var retrieval in set.Retrieval)
+        {
+            var selected = storedItems.TryGetValue(retrieval.EntryId, out var item)
+                && MemorySelection.Select([item], [[new MessageSegment(MessageSegmentKind.Speech, retrieval.Question)]], MemoryLimits.SelectedMaxItems)
+                    .Matches.Count > 0;
+            retrieved += selected == retrieval.ExpectSelected ? 1 : 0;
+            TestContext.Out.WriteLine($"  retrieval {retrieval.Id} ({retrieval.QuestionLanguage}): selected {selected}, expected {retrieval.ExpectSelected}");
+        }
+
+        TestContext.Out.WriteLine($"  retrieval as expected {retrieved}/{set.Retrieval.Count}");
 
         var llm = (await scope.ServiceProvider.GetRequiredService<ILlmProviderFactory>()
             .ResolveForTaskAsync(RegistaLlmTaskKeys.Orchestration, CancellationToken.None)).ShouldNotBeNull();
@@ -110,8 +143,13 @@ public class MemoryGoldenModelTests
         var kept = entries.Where(found => found.Kind != MemoryPassKind.OneOff).ToList();
         return entry.ExpectedKind is nameof(MemoryPassKind.OneOff) or MemoryGoldenSetFile.NoEntry
             ? kept.Count == 0
-            : kept.Count > 0 && string.Equals(kept[0].Kind.ToString(), entry.ExpectedKind, StringComparison.Ordinal);
+            : kept.Count > 0 && entry.AcceptedKinds.Contains(kept[0].Kind.ToString(), StringComparer.Ordinal);
     }
+
+    private static MemoryPassEntry? AnchoredEntry(MemoryGoldenEntry entry, IReadOnlyList<MemoryPassEntry>? entries) =>
+        entry.AcceptedKinds.Any(kind => kind is nameof(MemoryPassKind.Project) or nameof(MemoryPassKind.Decision))
+            ? entries?.FirstOrDefault(found => found.Kind is MemoryPassKind.Project or MemoryPassKind.Decision)
+            : null;
 
     private static string? StoredText(MemoryGoldenEntry entry, IReadOnlyList<MemoryPassEntry>? entries) =>
         entry.ExpectedKind is nameof(MemoryPassKind.Preference) or nameof(MemoryPassKind.Rule)
