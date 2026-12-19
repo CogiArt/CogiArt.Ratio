@@ -44,6 +44,9 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
    An item becomes active in exactly two places: the owner's memory route and the pass for an explicit command in the owner's own
    speech. Remembered items stand in the system prompt after the hard rules and never lift one. Guards: `MemoryPassInputGuardTests`,
    `MemoryActivationGuardTests`, `SystemPromptMemoryBlockTests`, `MemoryMigrationGuardTests` (no `vector`, no `CREATE EXTENSION`).
+   **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
+   `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
+   (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
@@ -213,12 +216,12 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   Candidates expire lazily after 90 days (set when listed, no background job); rejected ones stay as the do-not-propose list.
 - **Pass:** after an `Answered` run only, in the background (`MemoryPassRunner`, singleton + hosted service), after the owner's work
   gate is released and outside the run caps: one call of the task `memory-pass` (own model setting, falls back to the default model),
-  60 s timeout, 800 output tokens, input at most 12,000 characters. Output is strict JSON (`MemoryPassParser`, at most 3 entries);
+  60 s timeout, 1,200 output tokens (800 in stage 1, raised in stage 2 for the keywords), input at most 12,000 characters. Output is strict JSON (`MemoryPassParser`, at most 3 entries);
   anything invalid is discarded whole (the parser takes only exact kind names: ordinal, no trim, no numbers; duplicate keys are
   refused); an entry whose quote is not in the newest message's speech, or is shorter than `MemoryLimits.QuoteMinChars` (4)
   characters after normalisation, is dropped; the pass instructions demand the owner's WHOLE sentence as the quote. A pass in which a
   command entry was discarded (quote too short or not found, unknown pasted marker, invalid text) and that stored, offered and refused
-  nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the active items except those of origin `PastedByCommand`; a proposal
+  nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the always-on items and the anchored items selected by the owner's speech (see "Memory, stage 2"), never one of origin `PastedByCommand`; a proposal
   whose `replacesItemId` points at an unlisted item is discarded. A command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
   300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. At most two proposals are
@@ -333,9 +336,157 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   doubled); this is on the safe side but looks odd. (U4) Writing extensions (Grammarly, LanguageTool) insert through
   `execCommand('insertText')` with matching data and so count as speech, although design 5.2 says text replaced by a tool is pasted;
   the UI cannot detect this. Check: with such an extension enabled, log the `beforeinput` events (`inputType`, `data`, `isComposing`)
-  while accepting a suggestion and compare.
-- **Not in stage 1:** keyword anchors, vector search, projects and decisions, procedures, the shared selection component in the
-  library, limits on tools while pasted text is part of a run, what happens at the review date.
+  while accepting a suggestion and compare. The stage-2 UI parts are listed in "Memory, stage 2".
+- **Not in stage 1:** vector search, procedures, the shared selection component in the library (stage 2 builds the selection in
+  Regista, see the wishes below), limits on tools while pasted text is part of a run, what happens at the review date. Keyword
+  anchors and projects and decisions came in stage 2.
+
+## Memory, stage 2: projects and decisions (2026-12-20)
+
+Design: `docs/specs/2026-12-20-memory-projects-and-decisions-design.md` (its section 3 is not negotiable; every "Night decision N" below is
+a decision the PC 1 session took for the sleeping owner, listed in design section 15); plan:
+`docs/plans/2026-12-20-memory-projects-and-decisions.md`; hand-off: `docs/handoffs/2026-12-20-pc2-memory-stage-2.md`. Written from the
+code as built. Where it differs from the design, the code is described and the difference is named ("Code differs from the design").
+Nothing of stage 2 has been seen in a real browser or run against a real model.
+
+- **Kinds:** `MemoryKind` is `Preference`, `Rule` (always-on: in every run's prompt) and `Project`, `Decision` (anchored:
+  `MemoryKinds.IsAnchored`; in a run's prompt only when the owner's speech names one of their keywords). Same two tables, same
+  lifecycle, same two places that activate (Night decision 2); the kind column is text, no migration for the values. The owner can
+  change the kind on a candidate (Change) and on an item (`PUT api/memory/items/{id}`), any of the four (Night decision 22): the
+  keyword rules and the caps of the NEW group apply. Anchored to always-on clears the keywords (given keywords are refused);
+  always-on to anchored needs keywords in the same request; an item that stays anchored needs no free slot. The pass maps its five
+  kinds completely (OneOff stores nothing, there is no default branch, a project never becomes a preference; Night decision 19).
+  The pass instructions say a standing instruction is a `Rule`, not a `Decision`, and a question is never an entry.
+- **Keywords, shape:** one to eight (`KeywordsMaxPerItem`) per anchored item, none for an always-on item. Stored as given (case and
+  spelling kept) in the `text[]` column `keywords` of `memory_items` and `memory_candidates` (migration `MemoryStage2`: not null,
+  default empty, no index, no `vector`, no extension). Cleaned in one place, `MemoryKeywords.Clean`, each keyword on its own: trimmed
+  with white-space runs collapsed, dropped when it has no token, its tokens hold fewer than `KeywordMinChars` (2) characters
+  together, it is longer than `KeywordMaxChars` (40), or its match key repeats an earlier one (`MemoryKeywordMatch.Key`: the tokens
+  joined by one space); the first eight are kept in the given order; a null element is skipped (the routes refuse it before).
+  Lengths are counted in runes (`MemoryRunes`: Unicode scalar values, so a character outside the Basic Multilingual Plane counts
+  once). Dropping one keyword never invalidates the others (Night decisions 17, 20).
+- **Keywords, who writes them:** the pass writes them (names as written, plus distinguishing words both in the language of the
+  owner's sentence and in English; the fixed English instruction names no language, so a new language needs no code); the owner sees
+  and edits them on every card and item; no route calls a model (Night decision 4). Changing only the text of an item keeps its
+  keywords; a change of the keywords alone sets `ChangedUtc`. The pass ignores keywords for the always-on kinds (the parser drops
+  them), the routes refuse them (Night decision 14). **A card made from pasted text (origin `PastedByCommand`) of an anchored kind
+  comes without keywords** (the model has not seen the pasted text) and can be kept only after the owner has written at least one:
+  Accept answers `400 KeywordsInvalid`, the card's Change form shows the keyword field (Night decision 12).
+- **The match** (`MemoryKeywordMatch`, language-blind, rule 7): text and keyword are normalised the same way (Unicode NFKC, then
+  `ToLowerInvariant`; no accent folding, no transliteration, no stemming, no stop words) and cut into tokens, runs of word runes:
+  letters, digits and the combining marks `Mn`, `Mc`, `Me` (so scripts that write vowels or tones as marks are not cut inside a
+  word). A keyword matches when its tokens occur one after the other in the text tokens, each equal; only the LAST keyword token may
+  also be the start of a longer text token, and only when that keyword token has at least `KeywordPrefixMinChars` (4) runes. So
+  `hosting` matches "Hostinganbieter", `atlas` matches "Atlas-Projekt", `api` matches "API" but not "apis", `EU` matches "EU" but not
+  "Europa". **The prefix rule is a deliberate deviation from whole-token matching and not neutral between languages** (it helps
+  endings and compounds that follow the stem, not languages that change the start of a word); owner question 1. Distinct keywords
+  count, not occurrences. **Known misses:** a compound that ends with the keyword ("Webhosting"), spelling variants ("Mueller" for
+  "Müller"), inflected forms that change the start of the word, scripts without spaces (a whole run is one token, only a prefix can
+  match), and a keyword of several tokens whose words stand on both sides of a pasted block (see the selection). The remedy is the
+  owner's own keywords and the golden set's measurement.
+- **The selection** (`MemorySelection.Select(activeItems, ownerMessages, maxItems)`, pure: no store, no clock, no model; Night
+  decisions 5, 6, 7, 18): it considers only active anchored items and reads **only speech segments** of the owner's messages of the
+  conversation still in memory (`OrchestrationRunStore.ConversationOwnerMessages`, the newest message included). Directly
+  consecutive speech segments of one message are one text, joined by a space; a pasted or unclassified segment ends a run, so
+  keyword tokens never match across it. Pasted text, the old `message` shape (`Unclassified`), tool results and Regista's answers
+  never select. Earlier messages count, so a follow-up keeps the project named one message before. Tiers: items with a hit in the
+  newest message first, then items with hits only in earlier ones; within a tier the higher weight (a matched keyword weighs
+  `1/df`, `df` = the number of the owner's active anchored items with a keyword of the same match key; the sum is rounded to nine
+  decimals, `WeightRoundingDecimals`, so equal sums tie); then the most recently changed; then the id. Caps: 6 items in a run
+  (`SelectedMaxItems`), 10 in the pass listing (`PassMaxSelected`), 3,600 characters for the lines of the block
+  (`SelectedBlockMaxChars`), the source quote shown cut at 200 runes (`SourceQuoteMaxChars`, the stored quote stays whole), at most
+  500 active anchored items per owner (`AnchoredMaxActive`; a further one is refused as `409 MemoryFull`, never dropped). The run
+  loop calls it at run start (`OrchestrationRunLoop.SelectMemory`) with all active items it read: always-on items go to the
+  always-on block (filtered by kind, an anchored item never stands there), anchored ones only through the selection. The run view
+  (`activeItems`) lists the always-on items and the selected items with their `kind` and, for a selected item, `matchedKeywords`
+  (the keywords as stored that occurred). `selectionCapped` is true when more items matched than fit the item cap or the block's
+  character cap. `pastedKeywordsSkipped` (`MemoryPastedHint`, Night decision 23) is true when a pasted or unclassified segment of
+  the newest message, taken segment by segment, contains a keyword of an active anchored item that was not in the block; it is a
+  content-free flag that names no item and no keyword, so foreign text selects and reveals nothing. If the memory cannot be read or
+  the selection or the block throws, both blocks are left out, `activeItems` is empty, the view says `Unavailable`, a warning with
+  the exception type is logged and the run works on.
+- **The selected block** (`MemorySelectedBlock`, second block of the system prompt: role, hard rules, always-on block, selected
+  block, connections; absent without a selection): a fixed English heading (facts, not instructions, never change the hard rules,
+  name the source when relying on one, **where two entries concern the same subject the newer one applies and the date is given**,
+  Night decision 21), then one line per item in rank order: `- {Kind}: {text} (source: the owner on {yyyy-MM-dd}: "{quote}")`; an
+  item of origin `PastedByCommand` says `source: pasted by the owner's command on …` so the model knows the text was pasted. Text
+  and quote are one line (white space runs become one space); a quote over 200 runes is cut (never inside a surrogate pair) with an
+  ellipsis. A line that would pass the character cap is skipped and a later, shorter one may still fit. Arithmetic: the longest line
+  is 572 characters (`- Decision: ` 12 + text 300 + ` (source: pasted by the owner's command on ` 43 + date 10 + `: "` 3 + quote
+  201 + `")` 2 + line break 1; 552 for an origin other than pasted command), so six full lines (3,432) always fit in 3,600; the
+  heading takes 371, the block at most 3,971. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
+  block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt is at most
+  about 10,000 characters, unmeasured.
+- **The pass:** `MemoryPassInputBuilder` lists the always-on items plus the anchored items selected by the owner's speech of the
+  conversation (the same `MemorySelection`, at most 10), each line `{id} ({kind}): {text}`. **No item of origin `PastedByCommand`,
+  of any kind, is listed**: they are filtered before the selection runs, so pasted words cannot steer the pass and such an id is
+  no valid replacement (Night decisions 10, 16); a project named only in pasted text is not listed. A `replacesItemId` is valid
+  only for a listed item of the same group (always-on replaces always-on, anchored replaces anchored): a proposal with another
+  one is ignored, a command is stored without the replacement. The output cap is 1,200 tokens (`PassMaxOutputTokens`, 800 in stage 1;
+  Night decision 13). The strict parser (`MemoryPassParser`) fails the whole output only for a wrong keyword SHAPE: `keywords` present
+  but not an array (JSON null counts as absent) or an element that is not a string (a null element too); missing, empty, too many,
+  too long or too short keywords are no parser error. For a project or decision the keywords are cleaned with `MemoryKeywords.Clean`;
+  an anchored entry (not from a pasted marker) whose keywords clean to nothing is dropped on its own, and a dropped command is
+  reported as in stage 1 (`commandDiscarded` or `NotNoted`); for the other kinds the parser returns no keywords. Duplicate checks
+  and the store's check under the owner lock work as in stage 1 and cover every kind.
+- **Routes** (extended bodies; same owner conventions): `POST api/memory/candidates/{id}/decision` takes `{decision, text?, keywords?,
+  kind?}`: Accept uses the candidate's kind and keywords (nothing else); Change replaces the kind when given and the keywords when
+  given, else keeps the candidate's keywords (cleared when the resulting kind is always-on). `PUT api/memory/items/{id}` takes
+  `{text, keywords?, kind?}` with the same rules (absent keywords keep the stored ones; cleared for an always-on result). For an
+  anchored result at least one keyword must remain after cleaning, for an always-on result keywords must be absent or empty, else
+  `400` with problem code `KeywordsInvalid`; a `keywords` array with a null element is `KeywordsInvalid` too (checked before any
+  conversion); an undefined `kind` value is `400` like an undefined `decision` (bad body). Refusals of the new caps use the
+  existing codes (`MemoryFull`, `Duplicate`, `NotAllowed`, `ReplacedItemChanged`, `TextInvalid`). The overview carries `keywords` on
+  items and candidates and `countsByKind` beside the total counts.
+- **Counts per kind:** `countsByKind` has one row per kind (proposed, kept, rejected, expired) over proposals only (origin `Proposed`,
+  candidates whose item came from a direct command are left out, as in stage 1). A candidate counts under the kind the pass
+  PROPOSED (`MemoryCandidate.Kind`), also when the owner kept it under another kind, because the share measures the pass. The total
+  counts are the sums of the rows. The stage-1 limit that deleting an item lowers the counts holds unchanged.
+- **UI** (thin, on the style rework's tokens, global classes and icon vocabulary; style guards unchanged): kind labels for all four
+  kinds in de, en, fr, it (also under a run); candidate and item cards show the keywords of an anchored kind as one line; the
+  Change form has a kind choice (four kinds) and one keyword field (comma or line separated; `splitKeywords` splits, the API
+  cleans), required and shown only while the chosen kind is anchored; the memory page shows the kept share per kind beside the
+  total; under a run the folded list shows each item's kind and, for a selected item, "found by" its matched keywords, plus two
+  notices (`selectionCapped`: more matched than fit, ask more precisely; `pastedKeywordsSkipped`: pasted text named known projects or
+  decisions, not used because only the owner's own words select); the summary "items applied" covers all kinds; the error helper maps
+  `KeywordsInvalid`. Files: `memory-keywords.helper.ts`, the two card components, `memory-page`, `run-memory`.
+- **Code differs from the design:** (1) the weight is rounded to nine decimals before the tie-break (the design names no rounding).
+  (2) Consecutive speech segments of one message are joined by a space before matching (the design says only "speech"). (3)
+  `pastedKeywordsSkipped` compares against the items IN the block: an item that matched by speech but was cut by a cap and is named in
+  pasted text also sets the flag (the design says "not selected"). (4) The block builder skips a line that does not fit and tries
+  later ones; `selectionCapped` is the item cap OR the character cap. (5) The run's selection counts `df` over all active anchored items
+  including those of pasted origin, the pass's over the items it is shown (without them): see the limits. (6) The parser trims
+  keywords and returns none for the always-on kinds (the design says the pass ignores them).
+- **Guards and tests that pin these rules:** `MemorySelectionGuardTests` (`Select` takes only items, owner messages and a cap; the
+  selection reads speech and never another segment kind; the pasted hint can only return a flag; only the pass input builder and
+  the run loop call the selection; the run loop passes the conversation's owner messages), `MemoryPassInputGuardTests` (the pass
+  files never name the model history or tool results; the builder takes only segments, items and rejections; **an item of origin
+  `PastedByCommand` never reaches the pass input, tested for each kind**), `MemoryMigrationGuardTests` (the stage-2 migration adds
+  keywords without `vector` or extension), `MemoryActivationGuardTests` (unchanged). Unit and API tests: `MemoryKeywordMatchTests`,
+  `MemoryKeywordsTests`, `MemorySelectionTests`, `MemorySelectedBlockTests`, `MemoryPastedHintTests`, `MemoryPassParserTests`,
+  `MemoryPassInputBuilderTests`, `MemoryPassTests`, `MemoryPassOverlapTests`, `MemoryStoreTests`, `MemoryApiTests`,
+  `MemoryRunApiTests`, `MemoryPassRunApiTests`, `SystemPromptMemoryBlockTests`; UI specs `memory-keywords.helper.spec.ts`,
+  `memory-candidate-card.component.spec.ts`, `memory-item-card.component.spec.ts`, `memory-page.component.spec.ts`,
+  `memory-error.helper.spec.ts`, `main-page.memory-contract.spec.ts`. Golden set (opt-in, measurement only): project and decision
+  sentences in four languages and retrieval cases in `Memory/Golden/memory-golden-set.json`.
+- **Known limits** (design section 14, unchanged unless stated): recall across languages and word forms is unmeasured; the match
+  misses compounds ending with a keyword, spelling variants and scripts without spaces; pasted text selects nothing (a stated cost,
+  made visible by the flag); earlier speech is matched only while its runs are in memory (the library's `RunLifetimeMinutes`), so a follow-up in a
+  new conversation or after a prune must name the project again; an outdated fact stays active until the owner changes or withdraws
+  it (the newer-wins sentence helps only when a newer item exists); the quota of two offered proposals per conversation is shared by
+  all four kinds; agreement alone ("yes, exactly") notes nothing; the memory's share of the run budget (under a fifth) is not
+  measured; keywords from a weak model may be poor (the owner sees and edits them); vector search is not designed. Two decided by
+  the PC 1 session, deliberately not changed: (a) the `df` of the weight is counted in the pass over the items it was shown (without
+  `PastedByCommand` items) and in the run over all active anchored items, so a pasted-origin item can change the weights of the run
+  only; (b) branched conversations (a follow-up that continues from an earlier run than the newest) are a known limit of
+  `ConversationOwnerMessages`.
+- **Open:** the three owner questions of design section 16 (the prefix rule; the selection in Regista instead of Klacks.Common;
+  pasted text and the hint) are unanswered, and so are all other Night decisions until the owner reads them. The golden set, also its
+  retrieval cases, has never run against a real model.
+- **To check in a real browser (stage 2, not verified):** the kind choice and the keyword field of the Change form (shown and
+  required only for an anchored kind, hidden for an always-on kind, the pasted-command card's required field), the keyword line on
+  cards, the kind and "found by" line in the folded list under a run, both notices (`selectionCapped`, `pastedKeywordsSkipped`), the
+  per-kind share on the memory page, the error text of `KeywordsInvalid`, the four languages.
 
 ## Styling (the rule of Distill and Pennino, owner 2026-12-13)
 
@@ -375,6 +526,12 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   with the normal `--standartTextBackground`, reduced opacity and a not-allowed cursor; `--standartTextBackgroundReadOnly` is
   `dimgray` in the dark theme and glares); a library rule would make that local rule unnecessary.
 
+- **Memory selection core.** `MemoryKeywordMatch`, `MemoryKeywords` and `MemorySelection` (the keyword match, the cleaning and the
+  ranking of stage 2) move to the library's selection component with the next Common round. Regista built them itself on purpose
+  (design Night decision 11): this deviates from the stage-1 design (section 2) and from the direction entry, which put the selection
+  core into Klacks.Common. They are small, pure and free of Regista types beyond the item, so the move is a copy. The owner's answer
+  (design section 16, question 2) is open; when it comes, it goes here.
+
 ## Main page layout
 
 - The shell (`app.component`) fills the window (`100dvh`); the bar stays, the page area scrolls. The main page fills it: notices as
@@ -392,6 +549,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 ## Next slices
 
 - **Memory stage 1 (preferences and rules):** built (see "Memory, stage 1"). Open: the owner's review of the golden-set measurement, the cost of the pass per run, the e2e script still sends the old field `message` (unchanged behaviour for the model; no speech, so no pass runs there).
+- **Memory stage 2 (projects and decisions):** built (see "Memory, stage 2"). Open: the golden run against a real model (also for
+  retrieval), the check in a real browser, the three owner questions of design section 16, and stage 3 (learned procedures; a design
+  draft only).
 - **S3:** per-call trace and audit view in the chat; live test against Distill (the live test against a real, throwaway Pennino is
   `scripts/e2e-pennino.ps1`, first green 2026-12-18).
 

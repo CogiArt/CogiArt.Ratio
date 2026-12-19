@@ -72,6 +72,8 @@ Englisch, dein Originalsatz daneben; was du selbst schreibst, bleibt, wie du es 
 und nimmst du alles zurück; unbeantwortete Vorschläge verfallen nach 90 Tagen. Ein Änderungsvorschlag verfällt auch, wenn du die Vorgabe, die er ersetzen soll, inzwischen selbst geändert oder zurückgenommen hast; er erscheint dann unter „Abgelaufen“ und kann später neu vorgeschlagen werden. Schreib-Erweiterungen des Browsers (z. B. Grammarly, LanguageTool) schaltest du im
 Regista-Tab aus: Regista kann nicht erkennen, dass ein Text von ihnen stammt, und zählt ihn als deine Rede.
 
+Stufe 2 merkt sich zusätzlich **Projekte** (Fakten zu einem deiner Projekte) und **Entscheidungen** (was du entschieden hast, mit Grund). Auf der Karte stehen die **Stichwörter** des Eintrags (bis zu acht, in deiner Sprache und auf Englisch) und die Art des Eintrags; beim Ändern kannst du beides anpassen, ein Projekt oder eine Entscheidung braucht mindestens ein Stichwort. Ein Projekt oder eine Entscheidung kommt nur in eine Anfrage, wenn **deine eigenen Worte** eines seiner Stichwörter nennen; eingefügter Text wählt nie etwas aus (Regista zeigt dann nur einen Hinweis, ohne Namen). Beim Verwenden steht dein Originalsatz mit Datum als Quelle dabei. Wie gut die Stichwörter in der Praxis treffen, ist noch nicht an einem echten Sprachmodell gemessen.
+
 ## Aufbau
 
 | Ordner | Inhalt |
