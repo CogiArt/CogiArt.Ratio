@@ -109,7 +109,9 @@ separate later. No vector column.
 owner's original sentence in his own language), origin (`Proposed`, `OwnerCommand` or `PastedByCommand`), status (`Active` or `Withdrawn`), created at,
 changed at, review at, the candidate it came from.
 
-**`memory_candidates`**: id, owner id, kind, proposed text, origin quote, the conversation it came from, status (`Waiting`,
+**`memory_candidates`**: id, owner id, kind, proposed text, origin quote, origin (`Proposed` or `PastedByCommand`, so that the counts
+leave out the cards of a direct command and an accepted card keeps its origin), the conversation it came from, the conversation it
+was offered in (empty while it waits to be shown; this is what "at most two per conversation" counts), status (`Waiting`,
 `Accepted`, `Changed`, `Rejected`, `Expired`), the item it would replace (when it is a change of an existing item), created at,
 decided at, expires at.
 
