@@ -53,7 +53,7 @@
       <section id="regista-memory-active" class="regista-memory-section">
         <h2 class="regista-memory-section-title">{{ 'regista.memory.page.active' | translate }}</h2>
         @for (item of active(); track item.id) {
-          <regista-memory-item-card [item]="item" (changed)="take($event)" />
+          <regista-memory-item-card [item]="item" [onPage]="true" (changed)="take($event)" />
         }
       </section>
     }
@@ -62,7 +62,7 @@
       <details id="regista-memory-withdrawn" class="regista-memory-section">
         <summary class="regista-memory-section-title">{{ 'regista.memory.page.withdrawn' | translate }}</summary>
         @for (item of withdrawn(); track item.id) {
-          <regista-memory-item-card [item]="item" (changed)="take($event)" />
+          <regista-memory-item-card [item]="item" [onPage]="true" (changed)="take($event)" />
         }
       </details>
     }

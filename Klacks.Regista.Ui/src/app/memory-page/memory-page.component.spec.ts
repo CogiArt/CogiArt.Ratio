@@ -81,6 +81,23 @@ describe('MemoryPageComponent', () => {
     expect(element.querySelector('#regista-memory-active .regista-memory-hint')?.textContent).toContain('Hosting, Hetzner');
   });
 
+  it('shows a full memory on a kind change of an item without the pointer to the memory page', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()]));
+    fixture.detectChanges();
+    (element.querySelector('#regista-memory-active .regista-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const kind = element.querySelector('#regista-memory-active .regista-memory-kind-choice') as HTMLSelectElement;
+    kind.value = 'Preference';
+    kind.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (element.querySelector('#regista-memory-active .regista-memory-save') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/items/${ITEM_ID}`).flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('#regista-memory-active .regista-memory-error')?.textContent).toContain('regista.memory.error.full-on-page');
+  });
+
   describe('share of kept proposals per kind', () => {
     async function renderWithKinds(counts: Parameters<typeof kindCounts>[0]) {
       const translate = TestBed.inject(TranslateService);

@@ -7,6 +7,7 @@
  * sends the change itself and emits the new overview; a refusal shows its text on the card.
  * @param item - The item shown
  * @param undo - True under a run, where withdrawing is the undo of a direct command
+ * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
  * @param changed - Emits the overview the server answered with after a change
  * @param refused - Emits after a refusal (HTTP 409), so a card under a run can read its run's memory part again
  * @param started - Emits when a change is sent, so a run can drop an earlier lapse notice
@@ -26,7 +27,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../memory.constants';
-import { isRefusal, memoryErrorKey } from '../memory-error.helper';
+import { isRefusal, memoryCardErrorKey } from '../memory-error.helper';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../memory-keywords.helper';
 import { MemoryItem } from '../memory-item.interface';
 import { MemoryOverview } from '../memory-overview.interface';
@@ -45,6 +46,7 @@ export class MemoryItemCardComponent {
 
   readonly item = input.required<MemoryItem>();
   readonly undo = input(false);
+  readonly onPage = input(false);
   readonly changed = output<MemoryOverview>();
   readonly refused = output<void>();
   readonly started = output<void>();
@@ -117,7 +119,7 @@ export class MemoryItemCardComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        this.errorKey.set(memoryErrorKey(error));
+        this.errorKey.set(memoryCardErrorKey(error, this.onPage()));
         if (isRefusal(error)) {
           this.refused.emit();
         }

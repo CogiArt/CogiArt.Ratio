@@ -147,6 +147,34 @@ describe('MemoryItemCardComponent', () => {
     expect(element.querySelector('.regista-memory-dates')?.textContent).toContain('À revoir le 2027-06-17');
   });
 
+  describe('a full memory on a kind change', () => {
+    function changeKindToRefusal(onPage: boolean) {
+      const fixture = TestBed.createComponent(MemoryItemCardComponent);
+      fixture.componentRef.setInput('item', anchoredItem());
+      fixture.componentRef.setInput('onPage', onPage);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      (element.querySelector('.regista-memory-change') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const kind = element.querySelector('.regista-memory-kind-choice') as HTMLSelectElement;
+      kind.value = 'Rule';
+      kind.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+      TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`).flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+      return element.querySelector('.regista-memory-error')?.textContent;
+    }
+
+    it('shows the text without the pointer to the memory page when the card stands on that page', () => {
+      expect(changeKindToRefusal(true)).toContain('regista.memory.error.full-on-page');
+    });
+
+    it('shows the text that points to the memory page when the card stands under a run', () => {
+      expect(changeKindToRefusal(false)).toMatch(/regista\.memory\.error\.full\s*$/);
+    });
+  });
+
   describe('kinds and keywords', () => {
     const field = (element: HTMLElement, selector: string) => element.querySelector(selector) as HTMLTextAreaElement & HTMLSelectElement;
 

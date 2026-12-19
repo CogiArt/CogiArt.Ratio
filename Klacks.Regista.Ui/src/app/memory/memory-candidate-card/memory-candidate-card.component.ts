@@ -27,9 +27,9 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_FULL_ON_PAGE_KEY, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../memory.constants';
+import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../memory.constants';
 import { MemoryCandidate } from '../memory-candidate.interface';
-import { isRefusal, memoryErrorKey } from '../memory-error.helper';
+import { isRefusal, memoryCardErrorKey } from '../memory-error.helper';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../memory-keywords.helper';
 import { MemoryOverview } from '../memory-overview.interface';
 import { MemoryService } from '../memory.service';
@@ -132,7 +132,7 @@ export class MemoryCandidateCardComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        const key = this.errorKeyOf(error);
+        const key = memoryCardErrorKey(error, this.onPage());
         this.errorKey.set(key);
         if (key === MEMORY_ERROR_KEYS.ReplacedItemChanged) {
           this.lapsed.emit();
@@ -142,11 +142,6 @@ export class MemoryCandidateCardComponent implements OnInit {
         }
       },
     });
-  }
-
-  private errorKeyOf(error: unknown): string {
-    const key = memoryErrorKey(error);
-    return key === MEMORY_ERROR_KEYS.MemoryFull && this.onPage() ? MEMORY_ERROR_FULL_ON_PAGE_KEY : key;
   }
 
   private reload(): void {
