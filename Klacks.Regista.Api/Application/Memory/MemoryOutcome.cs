@@ -1,0 +1,18 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace Klacks.Regista.Api.Application.Memory;
+
+/// <summary>
+/// What a change of the memory came to: done; the item or waiting candidate is unknown to this owner; the text is empty or too long;
+/// the items block would pass its cap (the owner must choose what can go); the state does not allow it (an active item or a waiting
+/// candidate cannot be deleted); or the same text already applies.
+/// </summary>
+public enum MemoryOutcome
+{
+    Done = 0,
+    NotFound = 1,
+    TextInvalid = 2,
+    CapReached = 3,
+    NotAllowed = 4,
+    Duplicate = 5,
+}

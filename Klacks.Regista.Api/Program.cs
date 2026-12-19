@@ -7,6 +7,7 @@ using Klacks.Common.Api.Llm.Settings;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Infrastructure.Common;
 using Klacks.Regista.Api.Infrastructure.Persistence;
+using Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 using Klacks.Regista.Api.Infrastructure.Security;
 using Klacks.Regista.Api.Presentation.Endpoints;
 using Klacks.Regista.Api.Presentation.Hosting;
@@ -31,6 +32,7 @@ builder.Services.AddRegistaDataProtection(builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddKlacksCommon<RegistaDbContext>(RegistaCommonSettings.Apply);
 builder.Services.AddRegistaOrchestration(builder.Configuration);
+builder.Services.AddRegistaMemory();
 
 var app = builder.Build();
 if (KcOwnerCommandLine.IsRequested(args))

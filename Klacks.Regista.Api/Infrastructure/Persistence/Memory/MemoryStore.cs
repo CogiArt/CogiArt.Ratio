@@ -1,0 +1,296 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using Klacks.Regista.Api.Application.Memory;
+using Klacks.Regista.Api.Domain.Constants;
+using Klacks.Regista.Api.Domain.Memory;
+using Microsoft.EntityFrameworkCore;
+
+namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
+
+/// <summary>
+/// The memory tables of Regista's database (scoped, one database context) and the only code that sets an item active: text 1-300
+/// characters, no duplicate of an active text, the items block within its cap, a waiting candidate marked Accepted or Changed, a
+/// replaced item withdrawn, all in one save. Candidates past their expiry are set Expired whenever candidates are listed, found or
+/// offered. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
+/// </summary>
+/// <param name="db">Regista's database context</param>
+/// <param name="clock">The time source</param>
+public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemoryStore
+{
+    public async Task<IReadOnlyList<MemoryItem>> ActiveItemsAsync(int ownerId, CancellationToken cancellationToken) =>
+        await db.Set<MemoryItem>().AsNoTracking()
+            .Where(item => item.OwnerId == ownerId && item.Status == MemoryItemStatus.Active)
+            .OrderBy(item => item.CreatedUtc).ThenBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<MemoryCandidate>> RecentRejectionsAsync(int ownerId, int limit, CancellationToken cancellationToken) =>
+        await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Rejected)
+            .OrderByDescending(candidate => candidate.DecidedUtc).ThenBy(candidate => candidate.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        await ExpireAsync(ownerId, cancellationToken);
+        return await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting)
+            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
+    {
+        await ExpireAsync(ownerId, cancellationToken);
+        return await db.Set<MemoryCandidate>().AsNoTracking().SingleOrDefaultAsync(
+            candidate => candidate.Id == candidateId && candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting,
+            cancellationToken);
+    }
+
+    public async Task<MemoryCandidate> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
+    {
+        db.Add(candidate);
+        await db.SaveChangesAsync(cancellationToken);
+        return candidate;
+    }
+
+    public async Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken)
+    {
+        await ExpireAsync(ownerId, cancellationToken);
+        var proposals = db.Set<MemoryCandidate>().Where(candidate => candidate.OwnerId == ownerId
+            && candidate.Origin == MemoryCandidateOrigin.Proposed);
+        var free = MemoryLimits.OffersPerConversation
+            - await proposals.CountAsync(candidate => candidate.OfferedInConversation == conversationId, cancellationToken);
+        if (free <= 0)
+        {
+            return [];
+        }
+
+        var offered = await proposals
+            .Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)
+            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
+            .Take(free)
+            .ToListAsync(cancellationToken);
+        foreach (var candidate in offered)
+        {
+            candidate.OfferedInConversation = conversationId;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return offered;
+    }
+
+    public async Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken)
+    {
+        var text = activation.Text.Trim();
+        var quote = activation.OriginQuote.Trim();
+        if (!IsValidText(text) || quote.Length > MemoryLimits.QuoteMaxChars)
+        {
+            return new MemoryActivationResult(MemoryOutcome.TextInvalid, null);
+        }
+
+        MemoryCandidate? candidate = null;
+        if (activation.CandidateId is { } candidateId)
+        {
+            await ExpireAsync(activation.OwnerId, cancellationToken);
+            candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
+                row => row.Id == candidateId && row.OwnerId == activation.OwnerId && row.Status == MemoryCandidateStatus.Waiting,
+                cancellationToken);
+            if (candidate is null)
+            {
+                return new MemoryActivationResult(MemoryOutcome.NotFound, null);
+            }
+        }
+
+        var active = await ActiveTrackedAsync(activation.OwnerId, cancellationToken);
+        var replaced = active.FirstOrDefault(item => item.Id == activation.ReplacesItemId);
+        var remaining = active.Where(item => item != replaced).ToList();
+        if (remaining.Any(item => SameText(item.Text, text)))
+        {
+            return new MemoryActivationResult(MemoryOutcome.Duplicate, null);
+        }
+
+        if (!MemoryPromptBlock.Fits(remaining.Select(item => item.Text).Append(text)))
+        {
+            return new MemoryActivationResult(MemoryOutcome.CapReached, null);
+        }
+
+        var now = Now();
+        var stored = new MemoryItem
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = activation.OwnerId,
+            Kind = activation.Kind,
+            Text = text,
+            OriginQuote = quote,
+            Origin = activation.Origin,
+            Status = MemoryItemStatus.Active,
+            CreatedUtc = now,
+            ChangedUtc = now,
+            ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
+            CandidateId = candidate?.Id,
+        };
+        db.Add(stored);
+        if (candidate is not null)
+        {
+            candidate.Status = activation.CandidateDecision ?? MemoryCandidateStatus.Accepted;
+            candidate.DecidedUtc = now;
+        }
+
+        if (replaced is not null)
+        {
+            replaced.Status = MemoryItemStatus.Withdrawn;
+            replaced.ChangedUtc = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return new MemoryActivationResult(MemoryOutcome.Done, stored);
+    }
+
+    public async Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
+    {
+        await ExpireAsync(ownerId, cancellationToken);
+        var candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
+            row => row.Id == candidateId && row.OwnerId == ownerId && row.Status == MemoryCandidateStatus.Waiting, cancellationToken);
+        if (candidate is null)
+        {
+            return MemoryOutcome.NotFound;
+        }
+
+        candidate.Status = MemoryCandidateStatus.Rejected;
+        candidate.DecidedUtc = Now();
+        await db.SaveChangesAsync(cancellationToken);
+        return MemoryOutcome.Done;
+    }
+
+    public async Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken)
+    {
+        var active = await ActiveTrackedAsync(ownerId, cancellationToken);
+        var item = active.FirstOrDefault(row => row.Id == itemId);
+        if (item is null)
+        {
+            return MemoryOutcome.NotFound;
+        }
+
+        var trimmed = text.Trim();
+        if (!IsValidText(trimmed))
+        {
+            return MemoryOutcome.TextInvalid;
+        }
+
+        var others = active.Where(row => row != item).ToList();
+        if (others.Any(row => SameText(row.Text, trimmed)))
+        {
+            return MemoryOutcome.Duplicate;
+        }
+
+        if (!MemoryPromptBlock.Fits(others.Select(row => row.Text).Append(trimmed)))
+        {
+            return MemoryOutcome.CapReached;
+        }
+
+        item.Text = trimmed;
+        item.ChangedUtc = Now();
+        await db.SaveChangesAsync(cancellationToken);
+        return MemoryOutcome.Done;
+    }
+
+    public async Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken)
+    {
+        var item = (await ActiveTrackedAsync(ownerId, cancellationToken)).FirstOrDefault(row => row.Id == itemId);
+        if (item is null)
+        {
+            return MemoryOutcome.NotFound;
+        }
+
+        item.Status = MemoryItemStatus.Withdrawn;
+        item.ChangedUtc = Now();
+        await db.SaveChangesAsync(cancellationToken);
+        return MemoryOutcome.Done;
+    }
+
+    public async Task<MemoryOutcome> DeleteItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken)
+    {
+        var item = await db.Set<MemoryItem>().SingleOrDefaultAsync(row => row.Id == itemId && row.OwnerId == ownerId, cancellationToken);
+        if (item is null)
+        {
+            return MemoryOutcome.NotFound;
+        }
+
+        if (item.Status != MemoryItemStatus.Withdrawn)
+        {
+            return MemoryOutcome.NotAllowed;
+        }
+
+        db.Remove(item);
+        await db.SaveChangesAsync(cancellationToken);
+        return MemoryOutcome.Done;
+    }
+
+    public async Task<MemoryOutcome> DeleteCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
+    {
+        await ExpireAsync(ownerId, cancellationToken);
+        var candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
+            row => row.Id == candidateId && row.OwnerId == ownerId, cancellationToken);
+        if (candidate is null)
+        {
+            return MemoryOutcome.NotFound;
+        }
+
+        if (candidate.Status is not (MemoryCandidateStatus.Rejected or MemoryCandidateStatus.Expired))
+        {
+            return MemoryOutcome.NotAllowed;
+        }
+
+        db.Remove(candidate);
+        await db.SaveChangesAsync(cancellationToken);
+        return MemoryOutcome.Done;
+    }
+
+    public async Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        await ExpireAsync(ownerId, cancellationToken);
+        var items = await db.Set<MemoryItem>().AsNoTracking()
+            .Where(item => item.OwnerId == ownerId)
+            .OrderBy(item => item.CreatedUtc).ThenBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+        var candidates = await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(candidate => candidate.OwnerId == ownerId
+                && (candidate.Status == MemoryCandidateStatus.Waiting || candidate.Status == MemoryCandidateStatus.Rejected))
+            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
+            .ToListAsync(cancellationToken);
+        var proposals = db.Set<MemoryCandidate>()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Origin == MemoryCandidateOrigin.Proposed);
+        var counts = new MemoryCounts(
+            await proposals.CountAsync(cancellationToken),
+            await proposals.CountAsync(
+                candidate => candidate.Status == MemoryCandidateStatus.Accepted || candidate.Status == MemoryCandidateStatus.Changed,
+                cancellationToken),
+            await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Rejected, cancellationToken),
+            await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Expired, cancellationToken));
+        return new MemoryOverview(items.Select(MemoryItemView.Of).ToList(), candidates.Select(MemoryCandidateView.Of).ToList(), counts);
+    }
+
+    private async Task<List<MemoryItem>> ActiveTrackedAsync(int ownerId, CancellationToken cancellationToken) =>
+        await db.Set<MemoryItem>()
+            .Where(item => item.OwnerId == ownerId && item.Status == MemoryItemStatus.Active)
+            .OrderBy(item => item.CreatedUtc).ThenBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+
+    private async Task ExpireAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        var now = Now();
+        await db.Set<MemoryCandidate>()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting && candidate.ExpiresUtc < now)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(candidate => candidate.Status, MemoryCandidateStatus.Expired)
+                    .SetProperty(candidate => candidate.DecidedUtc, (DateTime?)now),
+                cancellationToken);
+    }
+
+    private static bool IsValidText(string text) => text.Length > 0 && text.Length <= MemoryLimits.ItemMaxChars;
+
+    private static bool SameText(string stored, string text) => string.Equals(stored.Trim(), text, StringComparison.OrdinalIgnoreCase);
+
+    private DateTime Now() => clock.GetUtcNow().UtcDateTime;
+}
