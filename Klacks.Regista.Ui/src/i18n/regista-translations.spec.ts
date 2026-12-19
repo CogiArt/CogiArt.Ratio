@@ -26,6 +26,14 @@ describe('Regista language files', () => {
     expect(missingRequiredAppKeys(CATALOGUES[language], [...MCP_CLIENT_REQUIRED_APP_KEYS, ...MCP_CLIENT_OPTIONAL_APP_KEYS])).toEqual([]);
   });
 
+  it.each(LANGUAGES)('%s asks at the memory cap which item can go and names the memory page', (language) => {
+    const catalogue = CATALOGUES[language];
+    for (const key of ['regista.memory.cap-reached', 'regista.memory.error.full']) {
+      expect(catalogue[key], key).toContain('?');
+      expect(catalogue[key], key).toContain(catalogue['regista.nav.memory']);
+    }
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());
