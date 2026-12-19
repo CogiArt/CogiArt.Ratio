@@ -2,6 +2,8 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 import { CANDIDATE_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { MemoryPageComponent } from './memory-page.component';
@@ -35,6 +37,36 @@ describe('MemoryPageComponent', () => {
     expect(text('#regista-memory-rejected')).toEqual(['Sign with full name.']);
     expect(element.querySelector('#regista-memory-counts')?.textContent).toContain('regista.memory.page.counts');
     expect(element.querySelector('#regista-memory-empty')).toBeNull();
+  });
+
+  describe('share of kept proposals', () => {
+    async function renderWithCounts(proposed: number, kept: number) {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        'regista.memory.page.kept-share': 'Kept {{percent}} % of the proposals',
+        'regista.memory.page.kept-share-none': 'No proposals yet',
+      });
+      await firstValueFrom(translate.use('en'));
+      const { fixture, element, controller } = render();
+      controller.expectOne('/api/memory').flush({ ...memoryOverview(), counts: { proposed, kept, rejected: 0, expired: 0 } });
+      fixture.detectChanges();
+      return element.querySelector('#regista-memory-kept-share')?.textContent?.trim();
+    }
+
+    it('shows kept divided by proposed as a rounded percentage', async () => {
+      expect(await renderWithCounts(3, 1)).toBe('Kept 33 % of the proposals');
+    });
+
+    it('shows the full share when every proposal was kept', async () => {
+      expect(await renderWithCounts(2, 2)).toBe('Kept 100 % of the proposals');
+    });
+
+    it('shows the empty text, not NaN or Infinity, while nothing was proposed', async () => {
+      const text = await renderWithCounts(0, 0);
+
+      expect(text).toBe('No proposals yet');
+      expect(text).not.toMatch(/NaN|Infinity/);
+    });
   });
 
   it('shows the empty text when nothing is remembered', () => {

@@ -75,6 +75,8 @@
   "regista.memory.page.counts": "Proposées {{proposed}}, gardées {{kept}}, refusées {{rejected}}, expirées {{expired}}",
   "regista.memory.page.empty": "Regista n’a encore rien retenu.",
   "regista.memory.page.intro": "Voici ce que Regista retient à ta demande. Seul ce que tu gardes s’applique. Chaque consigne est enregistrée en anglais, avec ta phrase d’origine à côté.",
+  "regista.memory.page.kept-share": "{{percent}} % des propositions gardées",
+  "regista.memory.page.kept-share-none": "Pas encore de propositions",
   "regista.memory.page.rejected": "Refusées",
   "regista.memory.page.title": "Mémoire",
   "regista.memory.page.waiting": "Propositions",

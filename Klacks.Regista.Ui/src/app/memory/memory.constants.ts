@@ -3,7 +3,7 @@
 /**
  * The values of Regista's memory API as the UI uses them: kinds, origins and states of items and candidates, the memory state of a run,
  * the owner's three decisions on a candidate, the problem codes of a refusal with their texts, the routes, how often the page reads a
- * run again while its memory pass runs, the longest text an item may have and the empty memory part of a run.
+ * run again while its memory pass runs, the longest text an item may have, the percent base and the empty memory part of a run.
  */
 import { RunMemory } from './run-memory.interface';
 
@@ -29,6 +29,7 @@ export const MEMORY_UNAVAILABLE: RunMemoryState = 'Unavailable';
 export const MEMORY_LATE: RunMemoryState = 'Late';
 export const MEMORY_POLL_LIMIT = 90;
 export const MEMORY_ITEM_MAX_CHARS = 300;
+export const PERCENT = 100;
 export const MEMORY_DATE_FORMAT = 'yyyy-MM-dd';
 export const MEMORY_PATH = '/api/memory';
 export const CANDIDATES_SEGMENT = 'candidates';

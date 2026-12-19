@@ -14,6 +14,14 @@
       }}
     </p>
 
+    <p id="regista-memory-kept-share" class="regista-memory-counts">
+      @if (keptShare() !== null) {
+        {{ 'regista.memory.page.kept-share' | translate: { percent: keptShare() } }}
+      } @else {
+        {{ 'regista.memory.page.kept-share-none' | translate }}
+      }
+    </p>
+
     @if (empty()) {
       <p id="regista-memory-empty" class="regista-memory-empty">{{ 'regista.memory.page.empty' | translate }}</p>
     }
