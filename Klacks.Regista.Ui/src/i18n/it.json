@@ -52,6 +52,7 @@
   "regista.error.message-invalid": "La richiesta è vuota o troppo lunga.",
   "regista.error.not-found": "Questa conversazione o questa chiamata è scaduta. Inizia una nuova conversazione.",
   "regista.memory.accept": "Tieni",
+  "regista.memory.action-for": "{{action}}: {{text}}",
   "regista.memory.active-in-run": "In questa risposta valevano {{count}} indicazioni",
   "regista.memory.cancel-edit": "Annulla",
   "regista.memory.candidate.title": "Regista deve ricordarselo?",

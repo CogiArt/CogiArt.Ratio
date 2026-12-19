@@ -13,6 +13,7 @@
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param busy - True while a change is on its way
  * @param errorKey - The i18n key of the last refusal, or null
+ * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text
  */
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
@@ -48,6 +49,7 @@ export class MemoryItemCardComponent {
   readonly dateFormat = MEMORY_DATE_FORMAT;
   readonly active = computed(() => this.item().status === ITEM_ACTIVE);
   readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.item().kind]);
+  readonly cardLabel = computed(() => this.item().text);
 
   startEdit(): void {
     this.draft.set(this.item().text);

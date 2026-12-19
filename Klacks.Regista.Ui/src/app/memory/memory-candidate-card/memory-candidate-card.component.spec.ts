@@ -2,6 +2,8 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 import { MemoryOverview } from '../memory-overview.interface';
 import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../../testing/regista-test-providers.testing';
@@ -51,6 +53,40 @@ describe('MemoryCandidateCardComponent', () => {
     expect(request.request.body).toEqual({ decision: 'Accept', text: null });
     request.flush(memoryOverview());
     expect(changed.length).toBe(1);
+  });
+
+  it('names the card by its text and every button by its action and the card text', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      'regista.memory.action-for': '{{action}}: {{text}}',
+      'regista.memory.accept': 'Keep',
+      'regista.memory.change': 'Change',
+      'regista.memory.reject': 'Reject',
+      'regista.memory.delete': 'Delete',
+      'regista.memory.save': 'Save',
+      'regista.memory.cancel-edit': 'Cancel',
+    });
+    await firstValueFrom(translate.use('en'));
+    const { fixture, element } = render();
+    const card = element.querySelector('.regista-memory-card') as HTMLElement;
+
+    expect(card.getAttribute('role')).toBe('group');
+    expect(card.getAttribute('aria-label')).toBe('Keep answers short.');
+    const labels = () => Array.from(element.querySelectorAll('button')).map((button) => button.getAttribute('aria-label'));
+    expect(labels()).toEqual(['Keep: Keep answers short.', 'Change: Keep answers short.', 'Reject: Keep answers short.']);
+
+    (element.querySelector('.regista-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Save: Keep answers short.', 'Cancel: Keep answers short.']);
+  });
+
+  it('names a rejected card and its delete button', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'regista.memory.action-for': '{{action}}: {{text}}', 'regista.memory.delete': 'Delete' });
+    await firstValueFrom(translate.use('en'));
+    const { element } = render(memoryCandidate({ status: 'Rejected' }));
+
+    expect(element.querySelector('.regista-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Keep answers short.');
   });
 
   it('cancels the pending decision when the card is destroyed', () => {

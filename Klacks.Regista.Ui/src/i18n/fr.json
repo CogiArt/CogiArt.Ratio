@@ -52,6 +52,7 @@
   "regista.error.message-invalid": "La demande est vide ou trop longue.",
   "regista.error.not-found": "Cette conversation ou cet appel a expiré. Commence une nouvelle conversation.",
   "regista.memory.accept": "Garder",
+  "regista.memory.action-for": "{{action}} : {{text}}",
   "regista.memory.active-in-run": "{{count}} consignes s’appliquaient à cette réponse",
   "regista.memory.cancel-edit": "Annuler",
   "regista.memory.candidate.title": "Regista doit-il retenir ceci ?",

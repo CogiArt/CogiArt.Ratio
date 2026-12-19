@@ -52,6 +52,7 @@
   "regista.error.message-invalid": "The request is empty or too long.",
   "regista.error.not-found": "This conversation or this call has expired. Start a new conversation.",
   "regista.memory.accept": "Keep",
+  "regista.memory.action-for": "{{action}}: {{text}}",
   "regista.memory.active-in-run": "{{count}} standing items applied to this answer",
   "regista.memory.cancel-edit": "Cancel",
   "regista.memory.candidate.title": "Should Regista remember this?",

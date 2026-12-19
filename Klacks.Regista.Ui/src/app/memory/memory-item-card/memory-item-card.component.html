@@ -1,4 +1,4 @@
-<article class="regista-memory-card" [attr.id]="'regista-memory-item-' + item().id">
+<article class="regista-memory-card" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'regista-memory-item-' + item().id">
   <p class="regista-memory-kind">{{ kindKey() | translate }}</p>
   @if (editing()) {
     <label class="regista-memory-edit-label" [attr.for]="'regista-memory-item-edit-' + item().id">{{ 'regista.memory.edit-label' | translate }}</label>
@@ -30,21 +30,31 @@
   <div class="regista-memory-actions">
     @if (!active()) {
       <span class="regista-memory-kind">{{ 'regista.memory.page.withdrawn' | translate }}</span>
-      <button type="button" class="btn btn-secondary btn-sm regista-memory-delete" [disabled]="busy()" (click)="remove()">
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-delete" [disabled]="busy()" (click)="remove()"
+        [attr.aria-label]="'regista.memory.action-for' | translate: { action: ('regista.memory.delete' | translate), text: cardLabel() }"
+      >
         {{ 'regista.memory.delete' | translate }}
       </button>
     } @else if (editing()) {
-      <button type="button" class="btn btn-primary btn-sm regista-memory-save" [disabled]="busy() || draft().trim().length === 0" (click)="save()">
+      <button type="button" class="btn btn-primary btn-sm regista-memory-save" [disabled]="busy() || draft().trim().length === 0" (click)="save()"
+        [attr.aria-label]="'regista.memory.action-for' | translate: { action: ('regista.memory.save' | translate), text: cardLabel() }"
+      >
         {{ 'regista.memory.save' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm regista-memory-cancel" [disabled]="busy()" (click)="cancelEdit()">
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-cancel" [disabled]="busy()" (click)="cancelEdit()"
+        [attr.aria-label]="'regista.memory.action-for' | translate: { action: ('regista.memory.cancel-edit' | translate), text: cardLabel() }"
+      >
         {{ 'regista.memory.cancel-edit' | translate }}
       </button>
     } @else {
-      <button type="button" class="btn btn-secondary btn-sm regista-memory-change" [disabled]="busy()" (click)="startEdit()">
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-change" [disabled]="busy()" (click)="startEdit()"
+        [attr.aria-label]="'regista.memory.action-for' | translate: { action: ('regista.memory.change' | translate), text: cardLabel() }"
+      >
         {{ 'regista.memory.change' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm regista-memory-withdraw" [disabled]="busy()" (click)="withdraw()">
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-withdraw" [disabled]="busy()" (click)="withdraw()"
+        [attr.aria-label]="'regista.memory.action-for' | translate: { action: ((undo() ? 'regista.memory.undo' : 'regista.memory.withdraw') | translate), text: cardLabel() }"
+      >
         {{ (undo() ? 'regista.memory.undo' : 'regista.memory.withdraw') | translate }}
       </button>
     }

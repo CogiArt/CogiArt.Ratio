@@ -52,6 +52,7 @@
   "regista.error.message-invalid": "Die Anfrage ist leer oder zu lang.",
   "regista.error.not-found": "Dieses Gespräch oder dieser Aufruf ist abgelaufen. Beginne ein neues Gespräch.",
   "regista.memory.accept": "Übernehmen",
+  "regista.memory.action-for": "{{action}}: {{text}}",
   "regista.memory.active-in-run": "In dieser Antwort galten {{count}} Vorgaben",
   "regista.memory.cancel-edit": "Abbrechen",
   "regista.memory.candidate.title": "Soll Regista sich das merken?",

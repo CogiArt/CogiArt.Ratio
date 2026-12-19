@@ -13,6 +13,7 @@
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param busy - True while a decision is on its way
  * @param errorKey - The i18n key of the last refusal, or null
+ * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -47,6 +48,7 @@ export class MemoryCandidateCardComponent {
   readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED);
   readonly hasText = computed(() => this.candidate().proposedText.trim().length > 0);
   readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.candidate().kind]);
+  readonly cardLabel = computed(() => this.candidate().proposedText.trim() || this.candidate().originQuote);
 
   accept(): void {
     this.send(this.service.decide(this.candidate().id, ACCEPT, null));
