@@ -271,6 +271,29 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task A_discarded_command_is_still_reported_when_a_later_entry_fails_after_something_was_stored()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            Entry("Rule", "Address customers formally.", "Kunden immer per Sie", true),
+            Entry("Rule", "Never send mail.", "nie senden", true),
+            Entry("Rule", "Use metric units.", "metrische Einheiten", true))));
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var pass = new MemoryPass(
+            new ActivateSecondFailsMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<MemoryPass>>());
+
+        var result = await pass.RunAsync(
+            new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, [[Speech("Merk dir: Kunden immer per Sie. Und metrische Einheiten.")]]),
+            CancellationToken.None);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Incomplete.ShouldBeTrue();
+        result.Stored.ShouldHaveSingleItem();
+        result.CommandDiscarded.ShouldBeTrue();
+    }
+    [Test]
     public async Task A_discarded_proposal_stays_silent()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);

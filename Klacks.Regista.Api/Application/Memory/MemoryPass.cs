@@ -11,7 +11,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// The memory pass after an answered run (scoped): one call of the model of the task <c>memory-pass</c> on the owner's own words only
 /// (<see cref="MemoryPassInputBuilder"/>), with its own timeout and output cap and without the run's history. No speech in the newest
 /// message: no call. An invalid output or a failed call notes nothing, and so does a pass in which a command entry was discarded (quote not in the speech
-/// or shorter than <see cref="MemoryLimits.QuoteMinChars"/>, unknown pasted marker) and nothing else was stored, offered or refused for a full memory: the state is then NotNoted (a discarded proposal stays silent). When something else was noted in the same pass, the state is Done and the result flags <c>CommandDiscarded</c>, so the owner is told that the command could not be noted; in the NotNoted case the flag stays false (that state already says it). An entry survives only when its quote stands in the newest
+/// or shorter than <see cref="MemoryLimits.QuoteMinChars"/>, unknown pasted marker) and nothing else was stored, offered or refused for a full memory: the state is then NotNoted (a discarded proposal stays silent). When something else was noted in the same pass, the state is Done and the result flags <c>CommandDiscarded</c>, so the owner is told that the command could not be noted (also in a partial result when the pass fails after the command was discarded); in the NotNoted case the flag stays false (that state already says it). An entry survives only when its quote stands in the newest
 /// speech and its replacement is an active item listed in the pass input (never one of pasted text); a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>) and never names an item to replace (the model has not seen that text); a command in speech is stored active at once
 /// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it; when that card is gone by the write, the command is stored without it) or a rejected one
@@ -68,22 +68,18 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
 
                     var seen = activeKeys.Concat(known.Keys).ToHashSet();
                     var noted = false;
-                    var discardedCommand = false;
                     foreach (var entry in entries)
                     {
                         var outcome = await ApplyAsync(request, input, entry, readUtc, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
                         capReached |= outcome == EntryOutcome.CapReached;
                         noted |= outcome == EntryOutcome.Noted;
-                        discardedCommand |= outcome == EntryOutcome.DiscardedCommand;
+                        commandDiscarded |= outcome == EntryOutcome.DiscardedCommand;
                     }
 
-                    if (discardedCommand && !noted && !capReached)
+                    if (commandDiscarded && !noted && !capReached)
                     {
                         state = RunMemoryState.NotNoted;
-                    }
-                    else
-                    {
-                        commandDiscarded = discardedCommand;
+                        commandDiscarded = false;
                     }
                 }
             }
