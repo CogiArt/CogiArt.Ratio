@@ -21,6 +21,7 @@ export function memoryCandidate(changes: Partial<MemoryCandidate> = {}): MemoryC
     origin: 'Proposed',
     status: 'Waiting',
     replacesItemId: null,
+    replacesText: null,
     createdUtc: '2026-12-19T10:00:00Z',
     expiresUtc: '2027-03-19T10:00:00Z',
     ...changes,

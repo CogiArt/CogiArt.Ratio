@@ -3,7 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MemoryOverview } from '../memory-overview.interface';
-import { CANDIDATE_ID, memoryCandidate, memoryOverview } from '../../testing/memory-fixtures.testing';
+import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryOverview } from '../../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../../testing/regista-test-providers.testing';
 import { MemoryCandidateCardComponent } from './memory-candidate-card.component';
 
@@ -29,6 +29,15 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.querySelector('.regista-memory-text')?.textContent).toContain('Keep answers short.');
     expect(element.querySelector('.regista-memory-original')?.textContent).toContain('Antworte immer kurz.');
     expect(element.querySelector('.regista-memory-kind')?.textContent).toContain('regista.memory.kind.preference');
+  });
+
+  it('shows the text of the item a change proposal replaces and no line otherwise', () => {
+    const { element } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Address customers formally.' }));
+
+    expect(element.querySelector('.regista-memory-replaces')?.textContent).toContain('regista.memory.replaces');
+    expect(element.querySelector('.regista-memory-replaces')?.textContent).toContain('Address customers formally.');
+    expect(render().element.querySelector('.regista-memory-replaces')).toBeNull();
+    expect(render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: null })).element.querySelector('.regista-memory-replaces')).toBeNull();
   });
 
   it('accepts the candidate text', () => {

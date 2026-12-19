@@ -6,14 +6,17 @@ namespace Klacks.Regista.Api.Application.Memory;
 
 /// <summary>
 /// A candidate as the UI shows it: the English text that would be stored (empty when the owner must write it), the owner's original
-/// sentence, origin, state, the item it would replace, and its dates.
+/// sentence, origin, state, the item it would replace (with that item's current text, so the owner sees what accepting withdraws), and
+/// its dates.
 /// </summary>
 public sealed record MemoryCandidateView(
     Guid Id, MemoryKind Kind, string ProposedText, string OriginQuote, MemoryCandidateOrigin Origin, MemoryCandidateStatus Status,
-    Guid? ReplacesItemId, DateTime CreatedUtc, DateTime ExpiresUtc)
+    Guid? ReplacesItemId, DateTime CreatedUtc, DateTime ExpiresUtc, string? ReplacesText = null)
 {
     /// <param name="candidate">The stored row</param>
-    public static MemoryCandidateView Of(MemoryCandidate candidate) =>
+    /// <param name="activeTexts">The texts of the owner's active items by id; the item the candidate names gives the text it replaces, else null</param>
+    public static MemoryCandidateView Of(MemoryCandidate candidate, IReadOnlyDictionary<Guid, string> activeTexts) =>
         new(candidate.Id, candidate.Kind, candidate.ProposedText, candidate.OriginQuote, candidate.Origin, candidate.Status,
-            candidate.ReplacesItemId, candidate.CreatedUtc, candidate.ExpiresUtc);
+            candidate.ReplacesItemId, candidate.CreatedUtc, candidate.ExpiresUtc,
+            candidate.ReplacesItemId is { } replaces && activeTexts.TryGetValue(replaces, out var text) ? text : null);
 }

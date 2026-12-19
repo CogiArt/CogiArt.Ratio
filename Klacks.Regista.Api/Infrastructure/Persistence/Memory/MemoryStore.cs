@@ -291,7 +291,8 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
                 cancellationToken),
             await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Rejected, cancellationToken),
             await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Expired, cancellationToken));
-        return new MemoryOverview(items.Select(MemoryItemView.Of).ToList(), candidates.Select(MemoryCandidateView.Of).ToList(), counts);
+        var activeTexts = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.Text);
+        return new MemoryOverview(items.Select(MemoryItemView.Of).ToList(), candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts);
     }
 
     private async Task<List<MemoryItem>> ActiveTrackedAsync(int ownerId, CancellationToken cancellationToken) =>

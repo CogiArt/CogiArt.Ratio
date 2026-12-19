@@ -82,6 +82,7 @@
   "regista.memory.pending": "Regista is checking whether to remember something …",
   "regista.memory.pending-late": "The check is taking longer than expected. What Regista remembered is on the Memory page.",
   "regista.memory.reject": "Reject",
+  "regista.memory.replaces": "Replaces:",
   "regista.memory.review": "Review on {{date}}",
   "regista.memory.save": "Save",
   "regista.memory.stored.title": "Remembered as you asked",

@@ -201,6 +201,45 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task A_change_proposal_shows_the_text_of_the_active_item_it_replaces_and_nothing_otherwise()
+    {
+        var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
+        var gone = (await Store().ActivateItemAsync(Command("Greet by first name."), CancellationToken.None)).Item!;
+        await Store().WithdrawItemAsync(Owner, gone.Id, CancellationToken.None);
+        await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
+        await AddCandidateAsync("Greet formally.", replaces: gone.Id);
+        await AddCandidateAsync("Never name the price.", replaces: Guid.NewGuid());
+        await AddCandidateAsync("Plain proposal.");
+
+        var candidates = (await Store().OverviewAsync(Owner, CancellationToken.None)).Candidates;
+
+        candidates.Select(candidate => (candidate.ProposedText, candidate.ReplacesText)).ShouldBe(
+            [
+                ("Answer in two sentences.", "Answer in three sentences."),
+                ("Greet formally.", null),
+                ("Never name the price.", null),
+                ("Plain proposal.", null),
+            ],
+            ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task A_candidate_whose_replaced_item_is_withdrawn_withdraws_nothing_else()
+    {
+        var gone = (await Store().ActivateItemAsync(Command("Greet by first name."), CancellationToken.None)).Item!;
+        var other = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
+        await Store().WithdrawItemAsync(Owner, gone.Id, CancellationToken.None);
+        var candidate = await AddCandidateAsync("Greet formally.", replaces: gone.Id);
+
+        (await Store().ActivateItemAsync(
+                FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = gone.Id }, CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.Done);
+
+        (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text)
+            .ShouldBe(["Keep answers short.", "Greet formally."], ignoreOrder: true);
+    }
+
+    [Test]
     public async Task Change_withdraw_and_the_deletes_follow_the_item_and_candidate_state()
     {
         var item = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;

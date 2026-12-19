@@ -82,6 +82,7 @@
   "regista.memory.pending": "Regista prüft, ob es sich etwas merken soll …",
   "regista.memory.pending-late": "Die Prüfung dauert länger als erwartet. Was Regista sich gemerkt hat, siehst du auf der Seite Gedächtnis.",
   "regista.memory.reject": "Ablehnen",
+  "regista.memory.replaces": "Ersetzt:",
   "regista.memory.review": "Überprüfen am {{date}}",
   "regista.memory.save": "Speichern",
   "regista.memory.stored.title": "Gemerkt, wie du es verlangt hast",

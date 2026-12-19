@@ -82,6 +82,7 @@
   "regista.memory.pending": "Regista controlla se deve ricordare qualcosa …",
   "regista.memory.pending-late": "Il controllo richiede più tempo del previsto. Ciò che Regista ha memorizzato è nella pagina Memoria.",
   "regista.memory.reject": "Rifiuta",
+  "regista.memory.replaces": "Sostituisce:",
   "regista.memory.review": "Da rivedere il {{date}}",
   "regista.memory.save": "Salva",
   "regista.memory.stored.title": "Memorizzato come hai chiesto",

@@ -20,6 +20,12 @@
     <span class="regista-memory-original-label">{{ 'regista.memory.original' | translate }}</span>
     {{ candidate().originQuote }}
   </p>
+  @if (candidate().replacesText; as replaced) {
+    <p class="regista-memory-replaces">
+      <span class="regista-memory-original-label">{{ 'regista.memory.replaces' | translate }}</span>
+      {{ replaced }}
+    </p>
+  }
   @if (errorKey(); as key) {
     <p class="regista-memory-error" role="alert">{{ key | translate }}</p>
   }

@@ -10,6 +10,7 @@ export interface MemoryCandidate {
   origin: MemoryCandidateOrigin;
   status: MemoryCandidateStatus;
   replacesItemId: string | null;
+  replacesText: string | null;
   createdUtc: string;
   expiresUtc: string;
 }

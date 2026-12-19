@@ -31,6 +31,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         var active = await memory.ActiveItemsAsync(request.OwnerId, cancellationToken);
         var rejections = await memory.RecentRejectionsAsync(request.OwnerId, MemoryLimits.PassMaxRejections, cancellationToken);
         var input = MemoryPassInputBuilder.Build(request.OwnerMessages, active, rejections);
+        var activeTexts = active.ToDictionary(item => item.Id, item => item.Text);
         var state = RunMemoryState.Done;
         var stored = new List<MemoryItemView>();
         var mayContradict = new List<MemoryContradictionView>();
@@ -69,7 +70,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             }
 
             var offered = await memory.OfferAsync(request.OwnerId, request.ConversationId, cancellationToken);
-            return new MemoryPassResult(state, cards.Concat(offered.Select(MemoryCandidateView.Of)).ToList(), stored, capReached, mayContradict);
+            return new MemoryPassResult(state, cards.Concat(offered.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts))).ToList(), stored, capReached, mayContradict);
         }
         catch (Exception exception) when (stored.Count > 0 || cards.Count > 0)
         {
@@ -144,7 +145,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 var card = await AddCandidateAsync(
                     request, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry,
                     MemoryCandidateOrigin.PastedByCommand, cancellationToken);
-                cards.Add(MemoryCandidateView.Of(card));
+                cards.Add(MemoryCandidateView.Of(card, active.ToDictionary(item => item.Id, item => item.Text)));
             }
 
             return false;

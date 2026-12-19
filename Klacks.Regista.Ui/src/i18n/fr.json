@@ -82,6 +82,7 @@
   "regista.memory.pending": "Regista vérifie s’il doit retenir quelque chose …",
   "regista.memory.pending-late": "La vérification prend plus de temps que prévu. Ce que Regista a retenu figure sur la page Mémoire.",
   "regista.memory.reject": "Refuser",
+  "regista.memory.replaces": "Remplace :",
   "regista.memory.review": "À revoir le {{date}}",
   "regista.memory.save": "Enregistrer",
   "regista.memory.stored.title": "Retenu comme tu l’as demandé",

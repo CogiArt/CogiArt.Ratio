@@ -41,6 +41,29 @@ public class MemoryPassRunApiTests
     }
 
     [Test]
+    public async Task An_offered_change_proposal_names_the_text_of_the_item_it_replaces()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Guid oldId;
+        await using (var scope = bed.Factory.Services.CreateAsyncScope())
+        {
+            var seeded = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, "Address customers formally.", "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+                CancellationToken.None);
+            oldId = seeded.Item!.Id;
+        }
+
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            "{\"kind\":\"Preference\",\"text\":\"Address customers informally.\",\"quote\":\"Kunden bitte per Du\",\"replacesItemId\":\"" + oldId + "\",\"command\":false}")));
+
+        var run = await bed.RunAsync("Kunden bitte per Du.");
+        var offered = (await bed.MemorySettledAsync(Id(run))).GetProperty("memory").GetProperty("offered").EnumerateArray().Single();
+
+        offered.GetProperty("replacesItemId").GetGuid().ShouldBe(oldId);
+        offered.GetProperty("replacesText").GetString().ShouldBe("Address customers formally.");
+    }
+
+    [Test]
     public async Task A_direct_command_applies_in_the_next_run()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
