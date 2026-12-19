@@ -197,6 +197,35 @@ public class MemoryPassRunApiTests
         Offered(firstView).Concat(Offered(freshView)).ShouldBe(["One.", "Two.", "Three."], ignoreOrder: true);
     }
 
+    [Test]
+    public async Task A_project_named_in_the_first_run_is_listed_in_the_pass_input_of_the_second_run_of_the_conversation()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var atlas = await SeedProjectAsync(bed, "Atlas is for Spitex Zurich.", MemoryItemOrigin.OwnerCommand);
+        var pasted = await SeedProjectAsync(bed, "Atlas pasted fact.", MemoryItemOrigin.PastedByCommand);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(ScriptedLlm.EmptyPassAnswer));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(ScriptedLlm.EmptyPassAnswer));
+
+        var first = await bed.RunAsync("Wie steht es um Atlas?");
+        await bed.MemorySettledAsync(Id(first));
+        var second = await bed.RunAsync("Danke dir", Id(first));
+        await bed.MemorySettledAsync(Id(second));
+
+        bed.PassLlm.Requests.Count.ShouldBe(2);
+        bed.PassLlm.Requests[1].Message.ShouldContain($"{atlas.Id} (Project): Atlas is for Spitex Zurich.");
+        bed.PassLlm.Requests[1].Message.ShouldNotContain(pasted.Id.ToString());
+        bed.PassLlm.Requests[1].Message.ShouldNotContain("Atlas pasted fact.");
+    }
+
+    private static async Task<MemoryItem> SeedProjectAsync(OrchestrationTestBed bed, string text, MemoryItemOrigin origin)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Project, text, "q", origin, null, null, null, ["Atlas"]),
+            CancellationToken.None);
+        return result.Item!;
+    }
+
     private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
 
     private static List<string> Offered(JsonElement view) =>
