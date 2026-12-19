@@ -542,6 +542,27 @@ describe('MainPageComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('after');
     });
 
+    it.each([
+      ['a drop', dropEvent],
+      ['a paste', pasteEvent],
+    ])('keeps the marked text when %s lands on a selection: the block goes to the selection start', (_name, make) => {
+      const { fixture, element } = render();
+      type(element, 'Before MARKED after');
+      const input = chatInput(element);
+      input.setSelectionRange(7, 13);
+      const event = make('BLOCK');
+      input.dispatchEvent(event);
+      fixture.detectChanges();
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.segments()).toEqual([
+        { kind: 'Speech', text: 'Before ' },
+        { kind: 'Pasted', text: 'BLOCK' },
+      ]);
+      expect(fixture.componentInstance.draft()).toBe('MARKED after');
+      expect(input.value).toBe('MARKED after');
+    });
+
     it('turns dropped text into a pasted block', () => {
       const { fixture, element } = render();
       const drop = dropEvent('Dragged text');

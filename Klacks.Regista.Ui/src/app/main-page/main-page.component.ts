@@ -377,9 +377,8 @@ export class MainPageComponent {
     const input = event.target as HTMLTextAreaElement;
     const text = this.draft();
     const start = input.selectionStart ?? text.length;
-    const end = input.selectionEnd ?? text.length;
     this.segments.update((segments) => withPasted(segments, text.slice(0, start), pasted));
-    this.setDraft(input, text.slice(end));
+    this.setDraft(input, text.slice(start));
   }
 
   private setDraft(input: HTMLTextAreaElement, text: string): void {
