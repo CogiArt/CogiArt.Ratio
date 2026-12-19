@@ -289,6 +289,51 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.regista-confirm-warning')?.textContent).toContain('regista.confirm.earlier-may-have-run');
   });
 
+  it('shows the notices as hints whose button opens the settings section that fixes them', () => {
+    const { fixture, element } = render();
+    const opened: string[] = [];
+    fixture.componentInstance.openSettings.subscribe((section) => opened.push(section));
+    fixture.componentInstance.runs.set([
+      { ...waitingRun(), notices: [{ kind: 'NotConnected', app: 'Distill' }, { kind: 'NoModel', app: '' }] },
+    ]);
+    fixture.detectChanges();
+
+    const links = Array.from(element.querySelectorAll('.regista-notice-link')) as HTMLButtonElement[];
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['regista.notice.open-mcp-client', 'regista.notice.open-ai']);
+    links.forEach((link) => link.click());
+    expect(opened).toEqual(['mcp-client', 'ai']);
+  });
+
+  it('shows the working indicator while a run works and names the confirmed call while a decision is on its way', () => {
+    const { fixture, element } = render();
+    expect(element.querySelector('#regista-chat-working')).toBeNull();
+
+    fixture.componentInstance.runs.set([{ ...waitingRun(), status: 'Working', pending: [] }]);
+    fixture.detectChanges();
+    expect(element.querySelector('#regista-chat-working')?.textContent).toContain('regista.chat.working');
+    expect(element.querySelector('#regista-chat-working .spinner-border')).not.toBeNull();
+
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+    expect(element.querySelector('#regista-chat-working')).toBeNull();
+    (element.querySelector('.regista-confirm-approve') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(element.querySelector('#regista-chat-working')?.textContent).toContain('regista.chat.working-confirmed');
+    TestBed.inject(HttpTestingController)
+      .expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`)
+      .flush({ ...waitingRun(), status: 'Answered', pending: [] });
+  });
+
+  it('marks the owner and Regista messages differently', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+
+    const messages = Array.from(element.querySelectorAll('.regista-message'));
+    expect(messages[0].classList.contains('regista-message-owner')).toBe(true);
+    expect(messages[1].classList.contains('regista-message-assistant')).toBe(true);
+  });
+
   it('shows the exact stored arguments, character for character', () => {
     const { fixture, element } = render();
     const run = waitingRun();

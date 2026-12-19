@@ -4,16 +4,25 @@
   @if (notices().length > 0) {
     <ul id="regista-notices" class="regista-notices" role="status">
       @for (notice of notices(); track $index) {
-        <li class="regista-notice">{{ noticeKey(notice) | translate: { app: notice.app } }}</li>
+        <li class="regista-notice">
+          <span class="regista-notice-text">{{ noticeKey(notice) | translate: { app: notice.app } }}</span>
+          <button type="button" class="regista-notice-link" (click)="openSettings.emit(noticeSection(notice))">
+            {{ noticeLinkKey(notice) | translate }}
+          </button>
+        </li>
       }
     </ul>
   }
 
   <section id="regista-chat" class="regista-chat" [attr.aria-label]="'regista.chat.label' | translate">
-    <div id="regista-chat-log" class="regista-chat-log" role="log" aria-live="polite">
+    <div id="regista-chat-log" #chatLog class="regista-chat-log" role="log" aria-live="polite" (scroll)="onLogScroll()">
       @for (run of runs(); track run.id) {
         @for (message of run.messages; track $index) {
-          <div class="regista-message" [class.regista-message-owner]="message.role === ownerRole">
+          <div
+            class="regista-message"
+            [class.regista-message-owner]="message.role === ownerRole"
+            [class.regista-message-assistant]="message.role !== ownerRole"
+          >
             <span class="regista-message-role">{{
               (message.role === ownerRole ? 'regista.chat.role.owner' : 'regista.chat.role.assistant') | translate
             }}</span>
@@ -76,49 +85,54 @@
       } @empty {
         <p id="regista-chat-empty" class="regista-chat-empty">{{ 'regista.chat.empty' | translate }}</p>
       }
-
-      @if (busy() || working()) {
-        <p id="regista-chat-working" class="regista-chat-working" role="status">{{ 'regista.chat.working' | translate }}</p>
-      }
     </div>
 
-    @if (waiting()) {
-      <p id="regista-chat-decide-first" class="regista-chat-hint">{{ 'regista.chat.decide-first' | translate }}</p>
-    }
-
-    @if (errorKey(); as key) {
-      <p id="regista-chat-error" class="regista-chat-error" role="alert">{{ key | translate }}</p>
-    }
-
-    <label class="regista-chat-input-label" for="regista-chat-input">{{ 'regista.chat.input-label' | translate }}</label>
-    <textarea
-      id="regista-chat-input"
-      class="form-control regista-chat-input"
-      rows="3"
-      [disabled]="busy() || working() || waiting()"
-      [placeholder]="'regista.chat.placeholder' | translate"
-      [ngModel]="draft()"
-      (ngModelChange)="draft.set($event)"
-      (keydown.control.enter)="send()"
-    ></textarea>
-    <div class="regista-chat-actions">
-      <button type="button" class="btn btn-primary" id="regista-chat-send" [disabled]="!canSend()" (click)="send()">
-        {{ 'regista.chat.send' | translate }}
-      </button>
-      @if (working() || waiting()) {
-        <button type="button" class="btn btn-secondary" id="regista-chat-cancel" [disabled]="busy()" (click)="cancel()">
-          {{ 'regista.chat.cancel' | translate }}
-        </button>
+    <div class="regista-composer">
+      @if (activityKey(); as key) {
+        <p id="regista-chat-working" class="regista-chat-working" role="status">
+          <span class="spinner-border spinner-border-sm regista-chat-spinner" aria-hidden="true"></span>
+          {{ key | translate }}
+        </p>
       }
-      <button
-        type="button"
-        class="btn btn-secondary"
-        id="regista-chat-new"
-        [disabled]="busy() || working() || runs().length === 0"
-        (click)="startOver()"
-      >
-        {{ 'regista.chat.new' | translate }}
-      </button>
+
+      @if (waiting()) {
+        <p id="regista-chat-decide-first" class="regista-chat-hint">{{ 'regista.chat.decide-first' | translate }}</p>
+      }
+
+      @if (errorKey(); as key) {
+        <p id="regista-chat-error" class="regista-chat-error" role="alert">{{ key | translate }}</p>
+      }
+
+      <label class="sr-only" for="regista-chat-input">{{ 'regista.chat.input-label' | translate }}</label>
+      <textarea
+        id="regista-chat-input"
+        class="form-control regista-chat-input"
+        rows="3"
+        [disabled]="busy() || working() || waiting()"
+        [placeholder]="'regista.chat.placeholder' | translate"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event)"
+        (keydown.control.enter)="send()"
+      ></textarea>
+      <div class="regista-chat-actions">
+        <button type="button" class="btn btn-primary" id="regista-chat-send" [disabled]="!canSend()" (click)="send()">
+          {{ 'regista.chat.send' | translate }}
+        </button>
+        @if (working() || waiting()) {
+          <button type="button" class="btn btn-secondary" id="regista-chat-cancel" [disabled]="busy()" (click)="cancel()">
+            {{ 'regista.chat.cancel' | translate }}
+          </button>
+        }
+        <button
+          type="button"
+          class="btn btn-secondary"
+          id="regista-chat-new"
+          [disabled]="busy() || working() || runs().length === 0"
+          (click)="startOver()"
+        >
+          {{ 'regista.chat.new' | translate }}
+        </button>
+      </div>
     </div>
   </section>
 </main>

@@ -2,7 +2,8 @@
 
 /**
  * Regista's own settings for the web UI: the request guard header its API requires on every write, the prefix of its browser storage
- * keys, its name for the library texts that name the app, and the two pages of the shell.
+ * keys, its name for the library texts that name the app, the two pages of the shell and the settings sections a hint on the main page
+ * opens (with the id of each section's heading).
  */
 export const REQUEST_GUARD_HEADER = 'X-Regista-Request';
 export const REQUEST_GUARD_HEADER_VALUE = '1';
@@ -14,3 +15,11 @@ export const REGISTA_FALLBACK_LANGUAGE = 'de';
 export type RegistaPage = 'main' | 'settings';
 export const MAIN_PAGE: RegistaPage = 'main';
 export const SETTINGS_PAGE: RegistaPage = 'settings';
+
+export type SettingsSection = 'ai' | 'mcp-client';
+export const SETTINGS_SECTION_AI: SettingsSection = 'ai';
+export const SETTINGS_SECTION_MCP_CLIENT: SettingsSection = 'mcp-client';
+export const SETTINGS_SECTION_HEADING_IDS: Readonly<Record<SettingsSection, string>> = {
+  ai: 'regista-settings-ai-heading',
+  'mcp-client': 'regista-settings-mcp-client-heading',
+};

@@ -1,5 +1,24 @@
+.regista-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.regista-shell-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.regista-shell-content-fill {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .regista-bar {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--spaceMd);
   padding: var(--spaceMd) var(--spaceXl);
@@ -19,6 +38,7 @@
 }
 
 .regista-status {
+  flex: 0 0 auto;
   margin: var(--spaceMd) var(--spaceXl) 0;
   color: var(--colorHeadline);
 }

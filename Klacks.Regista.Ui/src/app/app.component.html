@@ -1,45 +1,49 @@
 @switch (session.state()?.state) {
   @case ('SignedIn') {
-    <header class="regista-bar">
-      <span class="regista-brand" id="regista-brand">{{ 'regista.app.name' | translate }}</span>
-      <nav class="regista-nav" [attr.aria-label]="'regista.nav.label' | translate">
-        <button
-          type="button"
-          class="btn"
-          id="regista-nav-main"
-          [class.btn-primary]="page() === mainPage"
-          [class.btn-secondary]="page() !== mainPage"
-          [attr.aria-current]="page() === mainPage ? 'page' : null"
-          (click)="show(mainPage)"
-        >
-          {{ 'regista.nav.main' | translate }}
+    <div class="regista-shell">
+      <header class="regista-bar">
+        <span class="regista-brand" id="regista-brand">{{ 'regista.app.name' | translate }}</span>
+        <nav class="regista-nav" [attr.aria-label]="'regista.nav.label' | translate">
+          <button
+            type="button"
+            class="btn"
+            id="regista-nav-main"
+            [class.btn-primary]="page() === mainPage"
+            [class.btn-secondary]="page() !== mainPage"
+            [attr.aria-current]="page() === mainPage ? 'page' : null"
+            (click)="show(mainPage)"
+          >
+            {{ 'regista.nav.main' | translate }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="regista-nav-settings"
+            [class.btn-primary]="page() === settingsPage"
+            [class.btn-secondary]="page() !== settingsPage"
+            [attr.aria-current]="page() === settingsPage ? 'page' : null"
+            (click)="show(settingsPage)"
+          >
+            {{ 'regista.nav.settings' | translate }}
+          </button>
+        </nav>
+        <button type="button" class="btn btn-secondary" id="regista-sign-out" (click)="signOut()">
+          {{ 'regista.session.sign-out' | translate }}
         </button>
-        <button
-          type="button"
-          class="btn"
-          id="regista-nav-settings"
-          [class.btn-primary]="page() === settingsPage"
-          [class.btn-secondary]="page() !== settingsPage"
-          [attr.aria-current]="page() === settingsPage ? 'page' : null"
-          (click)="show(settingsPage)"
-        >
-          {{ 'regista.nav.settings' | translate }}
-        </button>
-      </nav>
-      <button type="button" class="btn btn-secondary" id="regista-sign-out" (click)="signOut()">
-        {{ 'regista.session.sign-out' | translate }}
-      </button>
-    </header>
+      </header>
 
-    @if (notifier.message(); as key) {
-      <p id="regista-status" class="regista-status" [class.regista-status-error]="notifier.isError()" role="status">{{ key | translate }}</p>
-    }
+      @if (notifier.message(); as key) {
+        <p id="regista-status" class="regista-status" [class.regista-status-error]="notifier.isError()" role="status">{{ key | translate }}</p>
+      }
 
-    @if (page() === settingsPage) {
-      <regista-settings-page />
-    } @else {
-      <regista-main-page />
-    }
+      <div class="regista-shell-content" [class.regista-shell-content-fill]="page() === mainPage">
+        @if (page() === settingsPage) {
+          <regista-settings-page [section]="settingsSection()" />
+        } @else {
+          <regista-main-page (openSettings)="openSettings($event)" />
+        }
+      </div>
+    </div>
   }
   @case ('SignedOut') {
     <main class="regista-auth-page" id="regista-sign-in-page">

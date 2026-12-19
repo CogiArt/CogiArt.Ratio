@@ -28,4 +28,22 @@ describe('SettingsPageComponent', () => {
     }
     expect(element.querySelectorAll('h2.regista-settings-section-heading').length).toBe(4);
   });
+
+  it('brings the section a notice leads to into view', () => {
+    const scrolled: string[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.id);
+    };
+    try {
+      const fixture = TestBed.createComponent(SettingsPageComponent);
+      fixture.componentRef.setInput('section', 'mcp-client');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(scrolled).toEqual(['regista-settings-mcp-client-heading']);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
 });

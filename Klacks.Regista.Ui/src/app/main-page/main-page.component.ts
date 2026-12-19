@@ -10,15 +10,31 @@
  * run stops), a warning on a card whose tool had an earlier call with an unknown outcome, and why a run stopped. Cancel stays usable
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
+ * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
+ * scrolls into view, otherwise the scroll position stays. A small indicator shows while Regista works (or a confirmed call runs);
+ * each notice about a connection or the model has a button that opens the settings section where the owner fixes it.
  * @param runs - The runs of this conversation, oldest first
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
  * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
+ * @param activityKey - The i18n key of the working indicator, or null while nothing works
+ * @param openSettings - Emits the settings section a notice's button opens
  */
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
@@ -34,10 +50,13 @@ import {
   ERROR_MESSAGE_INVALID_KEY,
   ERROR_NOT_FOUND_KEY,
   EXPIRY_TIME_FORMAT,
+  FOLLOW_END_THRESHOLD_PX,
   HTTP_BAD_REQUEST,
   HTTP_CONFLICT,
   HTTP_NOT_FOUND,
   NOTICE_KEYS,
+  NOTICE_LINK_KEYS,
+  NOTICE_SECTIONS,
   OUTCOME_UNKNOWN,
   OWNER_ROLE,
   POLL_INTERVAL_MS,
@@ -45,7 +64,10 @@ import {
   STOP_REASON_KEYS,
   STOPPED,
   WORKING,
+  WORKING_CONFIRMED_KEY,
+  WORKING_KEY,
 } from './run.constants';
+import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
@@ -62,6 +84,11 @@ import { RunsService } from './runs.service';
 export class MainPageComponent {
   private readonly service = inject(RunsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
+  private followEnd = true;
+  private shownItems = 0;
+
+  readonly openSettings = output<SettingsSection>();
 
   readonly runs = signal<RunView[]>([]);
   readonly busy = signal(false);
@@ -77,6 +104,44 @@ export class MainPageComponent {
   readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
   readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.draft().trim().length > 0);
+  readonly activityKey = computed(() => {
+    if (this.deciding()) {
+      return WORKING_CONFIRMED_KEY;
+    }
+
+    return this.busy() || this.working() ? WORKING_KEY : null;
+  });
+  private readonly itemCount = computed(() =>
+    this.runs().reduce(
+      (count, run) => count + run.messages.length + run.pending.length + run.callNotices.length + (run.status === STOPPED ? 1 : 0),
+      0,
+    ),
+  );
+
+  constructor() {
+    afterRenderEffect(() => {
+      const count = this.itemCount();
+      const grew = count > this.shownItems;
+      this.shownItems = count;
+      if (grew && this.followEnd) {
+        const log = this.chatLog().nativeElement;
+        log.scrollTop = log.scrollHeight;
+      }
+    });
+  }
+
+  onLogScroll(): void {
+    const log = this.chatLog().nativeElement;
+    this.followEnd = log.scrollHeight - log.scrollTop - log.clientHeight <= FOLLOW_END_THRESHOLD_PX;
+  }
+
+  noticeSection(notice: ConnectionNotice): SettingsSection {
+    return NOTICE_SECTIONS[notice.kind];
+  }
+
+  noticeLinkKey(notice: ConnectionNotice): string {
+    return NOTICE_LINK_KEYS[this.noticeSection(notice)];
+  }
 
   noticeKey(notice: ConnectionNotice): string {
     return NOTICE_KEYS[notice.kind];
@@ -106,6 +171,7 @@ export class MainPageComponent {
     }
 
     const previous = this.runs().at(-1)?.id ?? null;
+    this.followEnd = true;
     this.track(this.service.start(message, previous), (view) => {
       this.runs.update((runs) => [...runs, view]);
       this.draft.set('');
@@ -149,6 +215,7 @@ export class MainPageComponent {
   }
 
   startOver(): void {
+    this.followEnd = true;
     this.runs.set([]);
     this.errorKey.set(null);
   }

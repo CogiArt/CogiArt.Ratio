@@ -64,6 +64,20 @@ describe('AppComponent', () => {
     expect(element.querySelector('regista-main-page')).toBeNull();
   });
 
+  it('opens the settings when a notice on the main page asks for them', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    state.set({ state: 'SignedIn' });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const main = fixture.debugElement.query((node) => node.name === 'regista-main-page');
+    main.triggerEventHandler('openSettings', 'ai');
+    fixture.detectChanges();
+
+    expect(element.querySelector('regista-settings-page')).not.toBeNull();
+    expect(element.querySelector('#regista-nav-settings')?.getAttribute('aria-current')).toBe('page');
+  });
+
   it('loads the server preferences once the owner is signed in', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();

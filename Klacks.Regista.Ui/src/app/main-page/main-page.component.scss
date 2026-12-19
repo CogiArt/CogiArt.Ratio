@@ -1,10 +1,21 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .regista-main {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: var(--spaceLg);
+  min-height: 0;
+  width: 100%;
   max-width: 60rem;
   margin: 0 auto;
-  padding: var(--space2xl) var(--spaceXl);
+  padding: var(--spaceXl) var(--spaceXl) var(--spaceLg);
 }
 
 .regista-main-headline {
@@ -16,23 +27,30 @@
 
 .regista-chat {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--spaceMd);
+  min-height: 0;
 }
 
 .regista-chat-log {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--spaceMd);
-  min-height: 16rem;
+  min-height: 0;
+  overflow-y: auto;
   padding: var(--spaceLg);
   border: var(--borderWidthThin) solid var(--cardBorderColor);
   border-radius: var(--radiusMd);
   background-color: var(--backgroundColorCard);
 }
 
-.regista-chat-input-label {
-  font-weight: 600;
+.regista-composer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--spaceSm);
 }
 
 .regista-chat-input {
@@ -54,39 +72,89 @@
   cursor: not-allowed;
 }
 
-.regista-chat-empty,
+.regista-chat-empty {
+  margin: auto 0;
+  text-align: center;
+  color: var(--colorSubHeadline);
+}
+
 .regista-chat-working {
+  display: flex;
+  align-items: center;
+  gap: var(--spaceSm);
   margin: 0;
-  color: var(--colorWorkplaceHeadline);
+  font-size: var(--fontSizeSmall);
+  color: var(--colorSubHeadline);
+}
+
+.regista-chat-spinner {
+  color: var(--SpinnerColor);
 }
 
 .regista-message {
   display: flex;
   flex-direction: column;
-  gap: var(--spaceXs);
+  gap: var(--space2xs);
+  max-width: 85%;
+  padding: var(--spaceSm) var(--spaceMd);
+  border-radius: var(--radiusLg);
 }
 
 .regista-message-owner {
-  align-items: flex-end;
+  align-self: flex-end;
+  color: var(--assistantOwnBubbleText);
+  background-color: var(--assistantOwnBubbleBackground);
+}
+
+.regista-message-assistant {
+  align-self: flex-start;
+  border: var(--borderWidthThin) solid var(--cardBorderColor);
+  color: var(--standartTextColor);
+  background-color: var(--backgroundColorSubCards);
 }
 
 .regista-message-role {
+  font-size: var(--fontSizeSmall);
   font-weight: 600;
-  color: var(--colorHeadline);
 }
 
 .regista-message-text {
   margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .regista-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
   margin: 0;
-  padding: var(--spaceMd) var(--spaceLg);
-  border: var(--borderWidthThin) solid var(--cardBorderColor);
-  border-radius: var(--radiusMd);
-  background-color: var(--backgroundColorCard);
+  padding: 0;
   list-style: none;
+}
+
+.regista-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spaceXs) var(--spaceMd);
+  font-size: var(--fontSizeSmall);
+  color: var(--colorSubHeadline);
+}
+
+.regista-notice-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.regista-notice-link:focus-visible {
+  outline: var(--focusRingWidth) solid var(--colorFocus);
+  outline-offset: var(--focusRingOffset);
 }
 
 .regista-confirm-card {
