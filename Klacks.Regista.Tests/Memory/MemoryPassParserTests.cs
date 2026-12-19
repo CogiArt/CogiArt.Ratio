@@ -108,6 +108,12 @@ public class MemoryPassParserTests
         MemoryPassParser.Parse(Anchored("Project", keywordsJson)).ShouldNotBeNull().ShouldHaveSingleItem().Keywords.ShouldBeEmpty();
     }
 
+    [Test]
+    public void An_empty_keyword_string_is_not_a_parser_error()
+    {
+        MemoryPassParser.Parse(Anchored("Project", ",\"keywords\":[\"X\",\"\"]")).ShouldNotBeNull().ShouldHaveSingleItem().Keywords.ShouldBe(["X", ""]);
+    }
+
     [TestCase(",\"keywords\":\"Atlas\"")]
     [TestCase(",\"keywords\":[1]")]
     [TestCase(",\"keywords\":[null]")]
