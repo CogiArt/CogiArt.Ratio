@@ -38,9 +38,14 @@ public static class MemoryEndpoints
         Guid candidateId, HttpContext http, IMemoryStore memory, ICurrentOwnerId owner, IOptions<JsonOptions> json, CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<MemoryDecisionInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
-        if (input?.Decision is not { } decision || !Enum.IsDefined(decision))
+        if (input?.Decision is not { } decision || !Enum.IsDefined(decision) || input.Kind is { } kind && !Enum.IsDefined(kind))
         {
             return RunEndpointConventions.BodyInvalid();
+        }
+
+        if (HasNullKeyword(input.Keywords))
+        {
+            return Problem(StatusCodes.Status400BadRequest, MemoryRoutes.KeywordsInvalidTitle, MemoryRoutes.KeywordsInvalidCode);
         }
 
         if (decision == MemoryCandidateDecision.Reject)
@@ -55,17 +60,18 @@ public static class MemoryEndpoints
         }
 
         var changed = decision == MemoryCandidateDecision.Change;
+        var newKind = changed ? input.Kind ?? candidate.Kind : candidate.Kind;
         var result = await memory.ActivateItemAsync(
             new MemoryActivation(
                 owner.Value,
-                candidate.Kind,
+                newKind,
                 changed ? input.Text ?? string.Empty : candidate.ProposedText,
                 candidate.OriginQuote,
                 candidate.Origin == MemoryCandidateOrigin.PastedByCommand ? MemoryItemOrigin.PastedByCommand : MemoryItemOrigin.Proposed,
                 candidate.Id,
                 changed ? MemoryCandidateStatus.Changed : MemoryCandidateStatus.Accepted,
                 candidate.ReplacesItemId,
-                candidate.Keywords),
+                changed ? ChangedKeywords(input.Keywords, newKind, candidate.Keywords) : candidate.Keywords),
             cancellationToken);
         return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);
     }
@@ -77,13 +83,24 @@ public static class MemoryEndpoints
         Guid itemId, HttpContext http, IMemoryStore memory, ICurrentOwnerId owner, IOptions<JsonOptions> json, CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<MemoryTextInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
-        if (input is null)
+        if (input is null || input.Kind is { } kind && !Enum.IsDefined(kind))
         {
             return RunEndpointConventions.BodyInvalid();
         }
 
-        return await AnswerAsync(await memory.ChangeItemAsync(owner.Value, itemId, input.Text ?? string.Empty, null, null, cancellationToken), memory, owner, cancellationToken);
+        if (HasNullKeyword(input.Keywords))
+        {
+            return Problem(StatusCodes.Status400BadRequest, MemoryRoutes.KeywordsInvalidTitle, MemoryRoutes.KeywordsInvalidCode);
+        }
+
+        var keywords = input.Keywords?.Select(keyword => keyword!).ToList();
+        return await AnswerAsync(await memory.ChangeItemAsync(owner.Value, itemId, input.Text ?? string.Empty, input.Kind, keywords, cancellationToken), memory, owner, cancellationToken);
     }
+
+    private static bool HasNullKeyword(IReadOnlyList<string?>? keywords) => keywords is not null && keywords.Any(keyword => keyword is null);
+
+    private static IReadOnlyList<string> ChangedKeywords(IReadOnlyList<string?>? given, MemoryKind kind, IReadOnlyList<string> candidateKeywords) =>
+        given is not null ? given.Select(keyword => keyword!).ToList() : MemoryKinds.IsAnchored(kind) ? candidateKeywords : [];
 
     private static async Task<IResult> WithdrawItemAsync(Guid itemId, IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
         await AnswerAsync(await memory.WithdrawItemAsync(owner.Value, itemId, cancellationToken), memory, owner, cancellationToken);

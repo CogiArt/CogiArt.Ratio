@@ -220,6 +220,148 @@ public class MemoryApiTests
         (await OkAsync(await bed.Client.GetAsync(Overview))).GetProperty("items").GetArrayLength().ShouldBe(0);
     }
 
+    [Test]
+    public async Task Accept_takes_the_candidates_kind_and_keywords()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Host Distill at Hetzner because it is cheaper.", "Wir hosten bei Hetzner.", kind: MemoryKind.Decision, keywords: ["Hetzner", "hosting"]);
+
+        var overview = await OkAsync(await DecideAsync(bed, card, new { decision = "Accept", kind = "Rule", keywords = new[] { "ignored" } }));
+
+        var item = overview.GetProperty("items").EnumerateArray().Single();
+        item.GetProperty("kind").GetString().ShouldBe(nameof(MemoryKind.Decision));
+        Keywords(item).ShouldBe(["Hetzner", "hosting"]);
+    }
+
+    [Test]
+    public async Task Change_replaces_keywords_when_given_and_keeps_them_otherwise()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var kept = await SeedCandidateAsync("Project Atlas is for the Spitex.", "Atlas ist fuer die Spitex.", kind: MemoryKind.Project, keywords: ["Atlas"]);
+        var replaced = await SeedCandidateAsync("Project Borea is for the clinic.", "Borea ist fuer die Klinik.", kind: MemoryKind.Project, keywords: ["Borea"]);
+
+        var first = await OkAsync(await DecideAsync(bed, kept, new { decision = "Change", text = "Atlas is a Spitex project." }));
+        var second = await OkAsync(await DecideAsync(bed, replaced, new { decision = "Change", text = "Borea is a clinic project.", keywords = new[] { " Klinik ", "clinic" } }));
+
+        Keywords(first.GetProperty("items").EnumerateArray().Single()).ShouldBe(["Atlas"]);
+        Keywords(second.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("text").GetString() == "Borea is a clinic project.")).ShouldBe(["Klinik", "clinic"]);
+    }
+
+    [Test]
+    public async Task Change_can_change_the_kind()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var decision = await SeedCandidateAsync("Host Distill at Hetzner.", "Hetzner.", kind: MemoryKind.Decision, keywords: ["Hetzner"]);
+        var preference = await SeedCandidateAsync("Project Atlas is for the Spitex.", "Atlas.", kind: MemoryKind.Preference);
+
+        var toRule = await OkAsync(await DecideAsync(bed, decision, new { decision = "Change", text = "Always host at Hetzner.", kind = "Rule" }));
+        var toProject = await OkAsync(await DecideAsync(bed, preference, new { decision = "Change", text = "Atlas is a Spitex project.", kind = "Project", keywords = new[] { "Atlas" } }));
+
+        var rule = toRule.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("text").GetString() == "Always host at Hetzner.");
+        rule.GetProperty("kind").GetString().ShouldBe(nameof(MemoryKind.Rule));
+        Keywords(rule).ShouldBeEmpty();
+        var project = toProject.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("text").GetString() == "Atlas is a Spitex project.");
+        project.GetProperty("kind").GetString().ShouldBe(nameof(MemoryKind.Project));
+        Keywords(project).ShouldBe(["Atlas"]);
+    }
+
+    [Test]
+    public async Task Accept_of_a_pasted_project_card_without_keywords_is_refused()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Project Atlas is for the Spitex.", "merk dir das", MemoryCandidateOrigin.PastedByCommand, kind: MemoryKind.Project);
+
+        await ProblemAsync(await DecideAsync(bed, card, new { decision = "Accept" }), HttpStatusCode.BadRequest, "KeywordsInvalid");
+        (await OkAsync(await bed.Client.GetAsync(Overview))).GetProperty("candidates").EnumerateArray().Single()
+            .GetProperty("status").GetString().ShouldBe(nameof(MemoryCandidateStatus.Waiting));
+
+        var overview = await OkAsync(await DecideAsync(bed, card, new { decision = "Change", text = "Project Atlas is for the Spitex.", keywords = new[] { "Atlas" } }));
+        var item = overview.GetProperty("items").EnumerateArray().Single();
+        item.GetProperty("origin").GetString().ShouldBe(nameof(MemoryItemOrigin.PastedByCommand));
+        Keywords(item).ShouldBe(["Atlas"]);
+    }
+
+    [Test]
+    public async Task Keywords_on_an_always_on_result_are_refused()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Keep answers short.", "kurz");
+        var rule = await SeedItemAsync("Never name the price.", MemoryItemStatus.Active);
+
+        await ProblemAsync(await DecideAsync(bed, card, new { decision = "Change", text = "Keep answers brief.", keywords = new[] { "short" } }), HttpStatusCode.BadRequest, "KeywordsInvalid");
+        await ProblemAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{rule}", new { text = "Never name any price.", keywords = new[] { "price" } }), HttpStatusCode.BadRequest, "KeywordsInvalid");
+
+        var overview = await OkAsync(await bed.Client.GetAsync(Overview));
+        overview.GetProperty("candidates").GetArrayLength().ShouldBe(1);
+        overview.GetProperty("items").EnumerateArray().Single().GetProperty("text").GetString().ShouldBe("Never name the price.");
+    }
+
+    [Test]
+    public async Task A_null_keyword_element_is_refused()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Project Atlas is for the Spitex.", "Atlas.", kind: MemoryKind.Project, keywords: ["Atlas"]);
+        var item = await SeedItemAsync("Atlas is a Spitex project.", MemoryItemStatus.Active, MemoryKind.Project, ["Atlas"]);
+
+        foreach (var keywords in new[] { new string?[] { null }, new string?[] { "Atlas", null } })
+        {
+            await ProblemAsync(await DecideAsync(bed, card, new { decision = "Change", text = "Atlas again.", keywords }), HttpStatusCode.BadRequest, "KeywordsInvalid");
+            await ProblemAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{item}", new { text = "Atlas again.", keywords }), HttpStatusCode.BadRequest, "KeywordsInvalid");
+        }
+
+        var overview = await OkAsync(await bed.Client.GetAsync(Overview));
+        overview.GetProperty("candidates").GetArrayLength().ShouldBe(1);
+        overview.GetProperty("items").EnumerateArray().Single().GetProperty("text").GetString().ShouldBe("Atlas is a Spitex project.");
+    }
+
+    [Test]
+    public async Task An_undefined_kind_is_a_bad_body()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Keep answers short.", "kurz");
+        var item = await SeedItemAsync("Never name the price.", MemoryItemStatus.Active);
+
+        (await DecideAsync(bed, card, new { decision = "Change", text = "Keep answers brief.", kind = 9 })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await bed.Client.PutAsJsonAsync($"{Overview}/items/{item}", new { text = "Never name any price.", kind = 9 })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var overview = await OkAsync(await bed.Client.GetAsync(Overview));
+        overview.GetProperty("candidates").GetArrayLength().ShouldBe(1);
+        overview.GetProperty("items").EnumerateArray().Single().GetProperty("text").GetString().ShouldBe("Never name the price.");
+    }
+
+    [Test]
+    public async Task Put_item_changes_text_kind_and_keywords()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var rule = await SeedItemAsync("Never name the price.", MemoryItemStatus.Active);
+        var decision = await SeedItemAsync("Host Distill at Hetzner.", MemoryItemStatus.Active, MemoryKind.Decision, ["Hetzner"]);
+
+        var toProject = await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{rule}", new { text = "Atlas is a Spitex project.", kind = "Project", keywords = new[] { "Atlas", "Spitex" } }));
+        var keywordsOnly = await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{decision}", new { text = "Host Distill at Hetzner.", keywords = new[] { "Hetzner", "hosting" } }));
+        var toRule = await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{decision}", new { text = "Always host at Hetzner.", kind = "Rule" }));
+
+        var project = toProject.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == rule);
+        project.GetProperty("kind").GetString().ShouldBe(nameof(MemoryKind.Project));
+        Keywords(project).ShouldBe(["Atlas", "Spitex"]);
+        Keywords(keywordsOnly.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == decision)).ShouldBe(["Hetzner", "hosting"]);
+        var moved = toRule.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == decision);
+        moved.GetProperty("kind").GetString().ShouldBe(nameof(MemoryKind.Rule));
+        Keywords(moved).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Put_item_keeps_the_stored_keywords_when_none_are_given()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var item = await SeedItemAsync("Host Distill at Hetzner.", MemoryItemStatus.Active, MemoryKind.Decision, ["Hetzner"]);
+
+        var overview = await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{item}", new { text = "Host Distill at Hetzner, it is cheaper." }));
+
+        Keywords(overview.GetProperty("items").EnumerateArray().Single()).ShouldBe(["Hetzner"]);
+    }
+
+    private static string[] Keywords(JsonElement entry) => entry.GetProperty("keywords").EnumerateArray().Select(keyword => keyword.GetString()!).ToArray();
+
     private static Task<HttpResponseMessage> DecideAsync(OrchestrationTestBed bed, Guid candidateId, object body) =>
         bed.Client.PostAsJsonAsync($"{Overview}/candidates/{candidateId}/decision", body);
 
@@ -239,14 +381,14 @@ public class MemoryApiTests
 
     private static async Task<Guid> SeedCandidateAsync(
         string text, string quote, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? replaces = null,
-        MemoryCandidateStatus status = MemoryCandidateStatus.Waiting, MemoryKind kind = MemoryKind.Preference)
+        MemoryCandidateStatus status = MemoryCandidateStatus.Waiting, MemoryKind kind = MemoryKind.Preference, string[]? keywords = null)
     {
         var now = DateTime.UtcNow;
         var candidate = new MemoryCandidate
         {
             Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = kind, ProposedText = text, OriginQuote = quote,
             Origin = origin, ConversationId = Guid.NewGuid(), Status = status, CreatedUtc = now,
-            ReplacesItemId = replaces, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
+            ReplacesItemId = replaces, Keywords = (keywords ?? []).ToList(), ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
         };
         await using var context = TestDatabase.CreateContext();
         context.Add(candidate);
@@ -254,12 +396,12 @@ public class MemoryApiTests
         return candidate.Id;
     }
 
-    private static async Task<Guid> SeedItemAsync(string text, MemoryItemStatus status)
+    private static async Task<Guid> SeedItemAsync(string text, MemoryItemStatus status, MemoryKind kind = MemoryKind.Rule, string[]? keywords = null)
     {
         var now = DateTime.UtcNow;
         var item = new MemoryItem
         {
-            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Rule, Text = text, OriginQuote = "Original",
+            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = kind, Text = text, OriginQuote = "Original", Keywords = (keywords ?? []).ToList(),
             Origin = MemoryItemOrigin.OwnerCommand, Status = status, CreatedUtc = now, ChangedUtc = now,
             ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
         };
