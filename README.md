@@ -44,6 +44,15 @@ dotnet run --project Klacks.Regista.Api --no-launch-profile -- --reset-owner --c
 und Regista neu starten; danach legst du das Passwort neu fest. Die Verbindungen zu den anderen Apps sind dabei gelöscht und müssen
 neu eingerichtet werden.
 
+## Installation als Windows-Dienst (vorbereitet)
+
+Regista kann als Windows-Dienst `KlacksRegista` laufen, so wie Pennino; den Installer gibt es noch nicht. Für die Installation braucht
+Regista einen festen Datenordner (`Regista:DataRoot`), ein Zertifikat für seinen Schlüsselring (`Security:KeyRingCertificatePath` und
+das Passwort dazu) und einen Ordner mit den Zugangsdaten von Atrium (Umgebungsvariable `REGISTA_SECRETS_DIRECTORY`, eine Datei pro
+Einstellung). Fehlt als Dienst etwas davon, startet Regista nicht und sagt, welche Einstellung fehlt. Ob Regista läuft, zeigt
+`http://127.0.0.1:5100/health` (`Healthy` oder `Unhealthy`). Die genaue Liste für den Installer steht in `AGENTS.md`, Abschnitt
+„Hosting and installation settings“. Beim Entwickeln ändert sich nichts.
+
 ## Was Regista nie tut
 
 - Regista **sendet, veröffentlicht und löscht nie** etwas in deinem Namen. Es hat keinen eigenen Mail-, Messenger- oder Social-Kanal.

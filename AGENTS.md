@@ -46,17 +46,84 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `Klacks.Regista.McpClient.Tokens.v1`, no https host |
 | Speech, MCP server, Devices | off | pinned by `AreaSwitchTests` |
-| Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Regista's request guard header `X-Regista-Request` |
+| Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Regista's request guard header `X-Regista-Request`; runs as the Windows service `KlacksRegista` (see "Hosting and installation settings") |
 
 ## Running and testing
 
-- API on `http://127.0.0.1:5100`, database `regista` on `localhost:5434` (`RegistaDatabaseName` refuses any other name). Health route:
-  `GET /api/session` (anonymous).
+- API on `http://127.0.0.1:5100`, database `regista` on `localhost:5434` (`RegistaDatabaseName` refuses a name not starting with `regista`). Health
+  route: `GET`/`HEAD /health` (anonymous, `Healthy`/`Unhealthy`); `GET /api/session` (anonymous) is the session state of the Auth area.
 - Tests use only `regista_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live
   Klacks.Stt (speech off) or a real MCP server (no stored connection).
 - `scripts/start-regista.ps1` / `stop-regista.ps1` manage only Regista's own process (pid file with identity check); never stop
   Pennino (5090), Klacks.Stt (5095) or Distill.
 - The machine has 16 GB RAM shared with other sessions: build with `-m:1`, no parallel heavy builds.
+
+## Hosting and installation settings (2026-12-19)
+
+Unset, every setting below keeps the development behaviour. Taken from Pennino (`ca14b56`, `1029980`, `97e3d89`, `1349556`, review fix
+`45a905e`); Atrium spec `HeribertG/Klacks.Atrium` `docs/specs/2026-12-18-atrium-design.md` (§8.6 `register-app --secrets-out`, §8.8
+`Atrium__BackupKey`). The installer itself is not built.
+
+- **Windows service** `KlacksRegista` (`AddWindowsService`; the content root becomes the application folder only then, so
+  `appsettings.json` and `wwwroot` are found). As a service the API refuses to start without an absolute `Regista:DataRoot`, without
+  `Security:KeyRingCertificatePath`, or with a relative path setting (`Regista:DataRoot`, `Security:KeyRingPath`,
+  `Security:KeyRingCertificatePath`) or a relative secrets folder (checked before the folder is read); the message names the settings,
+  never their values (`WindowsServiceStartCheck`). A console start (development, tests, the owner command line) is never checked.
+- **Health:** anonymous `GET`/`HEAD http://127.0.0.1:5100/health`: 200 `Healthy` when the database answers within 5 s, else 503
+  `Unhealthy`; nothing else, `no-store`, the database answer is reused for 2 s (`DatabaseHealthCache`). It is the only route outside
+  `/api` apart from the UI fallback (`HealthEndpointTests`). A write to it is not mapped. `appsettings.json` sets
+  `Microsoft.EntityFrameworkCore` to Warning (no SQL line per probe) and `Microsoft.Extensions.Diagnostics.HealthChecks` to None (an
+  unreachable database would otherwise write an error per call into the event log; the check itself swallows every failure).
+- **`Regista:DataRoot`:** folder below which Regista keeps its local data; today only the key ring (`keyring`). Default
+  `%LOCALAPPDATA%\Klacks.Regista`. `Security:KeyRingPath` still wins. Regista writes no other file: no file log (the service logs to the
+  Windows event log through `AddWindowsService`; `regista-api.log` is only the start script's redirect), no uploads, and the library's
+  setup code file is off in the local mode.
+- **Key ring certificate:** `Security:KeyRingCertificatePath` (PKCS#12 with an RSA private key) and
+  `Security:KeyRingCertificatePassword` → every new key is encrypted with the certificate (`ProtectKeysWithCertificate`, read back with
+  it). A configured certificate that cannot be used stops the start (no silent fallback). Without it, DPAPI for the current user
+  (development). Keys written earlier with DPAPI by another account cannot be read by the service: LLM provider keys, authenticator
+  secrets and app tokens must then be entered again.
+- **Secrets folder:** environment variable `REGISTA_SECRETS_DIRECTORY` names a folder with one file per setting (file name = setting
+  with `__`), as Atrium's `register-app --secrets-out` writes it. A file wins over appsettings, the environment and the command line; a
+  trailing line break is removed; a named folder that does not exist stops the start. Files Regista does not use (`Atrium__BackupKey`,
+  `Speech__*`, speech is off) are loaded and never read or logged. The database name must still start with `regista`.
+
+What an installer must provide (target layout `C:\ProgramData\KlacksRegista\{data,secrets,config}`):
+
+| Setting | Where | Value / source | Without it |
+| --- | --- | --- | --- |
+| `REGISTA_SECRETS_DIRECTORY` | service environment | `C:\ProgramData\KlacksRegista\secrets` | no secrets folder |
+| `ConnectionStrings__Default` | file in the secrets folder | Atrium `register-app --app regista` (own role, database `regista`) | start stops ("connection string is empty"; only the Development environment has a default) |
+| `Regista__DataRoot` | file in the secrets folder or service environment | `C:\ProgramData\KlacksRegista\data` | service refuses to start |
+| `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\KlacksRegista\config`, created by the setup (as Distill's `DistillInstallCommon.ps1`) | service refuses to start |
+| `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
+| `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
+| `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
+
+Musts for the setup (same as Pennino's security review of 2026-12-18):
+
+- ACLs: `data`, `secrets`, `config` only for SYSTEM, Administrators and `NT SERVICE\KlacksRegista` (no inherited `Users` rights from
+  ProgramData), set before any secret or the PFX is written. The API does not check ACLs itself.
+- The certificate password only as a file in the secrets folder, never in `appsettings.json` or the service environment (registry).
+- Run the service under its virtual account `NT SERVICE\KlacksRegista`, never LocalSystem.
+- Local mode has no setup code: whoever opens `http://127.0.0.1:5100` first after the install sets the owner password. The setup should
+  open the page for the installing user right away.
+- The owner command line (`--reset-owner`) against an installed instance runs from an elevated console with the same environment
+  (`REGISTA_SECRETS_DIRECTORY`; the certificate is then read from it) and while the service is stopped.
+- Never set `ASPNETCORE_ENVIRONMENT`/`DOTNET_ENVIRONMENT` to `Development` for the service, and do not ship
+  `appsettings.Development.json` (it holds the developer's superuser connection to `localhost:5434`).
+- Set `REGISTA_SECRETS_DIRECTORY` only in the service's own environment, never machine-wide (it would override every console start and
+  test run on the machine).
+- Write the secret files without trailing spaces (PowerShell `[IO.File]::WriteAllText`, not cmd `echo`): only line breaks are trimmed,
+  a trailing space in the password makes the certificate unusable (the start stops).
+- The PFX and its password file belong into the backup together with the database: without that exact certificate every stored secret
+  (LLM provider keys, authenticator secret, app tokens) is unreadable. Give the certificate a long lifetime (expiry is not checked);
+  when it is replaced, the old one must stay readable, or those secrets must be entered again.
+- `Ui:RootPath` must never point at `C:\ProgramData\KlacksRegista` or a folder above `data`, `secrets` or `config`
+  (`UiRootSafety` only refuses folders with `appsettings*.json` or the application folder); leave it unset (`wwwroot`).
+- After the install the setup opens `http://127.0.0.1:5100` for the installing user and reports "done" only once the owner is set up
+  (`GET /api/session` no longer answers `SetupRequired`); `/health` says nothing about the owner.
+- Not handled by the API: UNC paths count as absolute.
 
 ## Orchestration (S2, S2b)
 
