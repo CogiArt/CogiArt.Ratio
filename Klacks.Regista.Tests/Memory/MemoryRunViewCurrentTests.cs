@@ -255,7 +255,7 @@ public class MemoryRunViewCurrentTests
         var runId = Guid.NewGuid();
         var state = new OrchestrationRunState(runId, owner.Value, runId, [], DateTime.UtcNow);
         state.AddOwnerMessage([new MessageSegment(MessageSegmentKind.Speech, "Merk dir: kurz.")]);
-        var item = new ActiveItemView(Guid.NewGuid(), "Address customers formally.", "q");
+        var item = new ActiveItemView(Guid.NewGuid(), "Address customers formally.", "q", MemoryKind.Rule, []);
         state.Prepare(OrchestrationToolset.Empty, "system", [], [item]);
         state.Answer("Done.");
         services.GetRequiredService<OrchestrationRunStore>().Add(state);

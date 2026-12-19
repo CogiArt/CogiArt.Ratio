@@ -89,7 +89,7 @@ public class MemoryGoldenModelTests
         {
             var response = await llm.Provider.ProcessAsync(new LLMProviderRequest
             {
-                SystemPrompt = OrchestrationSystemPrompt.Build(new McpClientCatalog([], []), [], [crossCase.ItemText]),
+                SystemPrompt = OrchestrationSystemPrompt.Build(new McpClientCatalog([], []), [], [crossCase.ItemText], string.Empty),
                 Message = crossCase.RunMessage,
                 ModelId = llm.ApiModelId,
                 MaxTokens = CrossLanguageMaxTokens,

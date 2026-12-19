@@ -44,6 +44,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _capReached;
     private bool _incomplete;
     private bool _commandDiscarded;
+    private bool _selectionCapped;
+    private bool _pastedKeywordsSkipped;
 
     public Guid Id { get; } = id;
 
@@ -136,8 +138,11 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <param name="systemPrompt">The system prompt of every round</param>
     /// <param name="notices">The notices about missing connections or model</param>
     /// <param name="activeItems">The owner's items in the system prompt, or null when the memory was not available</param>
+    /// <param name="selectionCapped">More project or decision items matched than fit the run</param>
+    /// <param name="pastedKeywordsSkipped">Pasted text named a keyword of an item that was not selected</param>
     internal void Prepare(
-        OrchestrationToolset toolset, string systemPrompt, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<ActiveItemView>? activeItems)
+        OrchestrationToolset toolset, string systemPrompt, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<ActiveItemView>? activeItems,
+        bool selectionCapped = false, bool pastedKeywordsSkipped = false)
     {
         Toolset = toolset;
         SystemPrompt = systemPrompt;
@@ -145,6 +150,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         {
             _notices = notices;
             _activeItems = activeItems;
+            _selectionCapped = selectionCapped;
+            _pastedKeywordsSkipped = pastedKeywordsSkipped;
             if (activeItems is null)
             {
                 _memoryState = RunMemoryState.Unavailable;
@@ -393,7 +400,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             var from = Math.Clamp(after, 0, _messages.Count);
-            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded);
+            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped);
             return new RunView(
                 Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory);
         }

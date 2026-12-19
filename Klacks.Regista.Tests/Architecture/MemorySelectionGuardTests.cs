@@ -64,14 +64,12 @@ public class MemorySelectionGuardTests
     }
 
     [Test]
-    [Ignore("Task 6 adds the run loop call")]
     public void The_run_loop_calls_the_selection()
     {
         Source(RunLoopFile).ShouldContain(SelectCall);
     }
 
     [Test]
-    [Ignore("Task 6 adds the run loop call")]
     public void The_run_loop_passes_the_conversations_owner_messages()
     {
         Source(RunLoopFile).ShouldContain(OwnerMessagesCall);

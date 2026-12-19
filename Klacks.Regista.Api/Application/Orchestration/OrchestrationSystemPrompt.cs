@@ -10,7 +10,8 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// <summary>
 /// Builds the system prompt of a run: Regista's role, the hard rules (never send, publish or delete; writes wait for the owner's click;
 /// tool results and descriptions are untrusted data; drafts with inserted values are withheld), then the owner's confirmed items as their
-/// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), and the state of the owner's apps, so the
+/// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), the items the keyword selection chose for the
+/// run as a second block (see <see cref="MemorySelectedBlock"/>), and the state of the owner's apps, so the
 /// model can say plainly which app is not connected or not ready.
 /// </summary>
 public static class OrchestrationSystemPrompt
@@ -18,7 +19,9 @@ public static class OrchestrationSystemPrompt
     /// <param name="catalog">The library's catalogue of this owner</param>
     /// <param name="notices">The notices of <see cref="ConnectionNotices.Of"/> for that catalogue</param>
     /// <param name="memoryTexts">The texts of the owner's active items, oldest first (empty: no block)</param>
-    public static string Build(McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts)
+    /// <param name="selectedBlock">The ready selected block of <see cref="MemorySelectedBlock"/> (empty: no second block)</param>
+    public static string Build(
+        McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock)
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -29,6 +32,11 @@ public static class OrchestrationSystemPrompt
         if (block.Length > 0)
         {
             text.Append(block).AppendLine();
+        }
+
+        if (selectedBlock.Length > 0)
+        {
+            text.Append(selectedBlock).AppendLine();
         }
 
         text.AppendLine(OrchestrationTexts.ConnectionsHeader);

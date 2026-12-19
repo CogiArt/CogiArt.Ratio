@@ -4,6 +4,7 @@ using Klacks.Common.Api.McpClient.Run;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Constants;
+using Klacks.Regista.Api.Domain.Memory;
 using Shouldly;
 
 namespace Klacks.Regista.Tests.Orchestration;
@@ -20,7 +21,7 @@ public class SystemPromptMemoryBlockTests
     [Test]
     public void The_block_stands_after_the_hard_rules_and_before_the_connections()
     {
-        var prompt = OrchestrationSystemPrompt.Build(NoApps, [], ["Address customers formally.", "Keep answers short."]);
+        var prompt = OrchestrationSystemPrompt.Build(NoApps, [], ["Address customers formally.", "Keep answers short."], string.Empty);
 
         var rules = prompt.IndexOf(OrchestrationTexts.HardRules, StringComparison.Ordinal);
         var heading = prompt.IndexOf(MemoryTexts.PromptBlockHeading, StringComparison.Ordinal);
@@ -42,7 +43,7 @@ public class SystemPromptMemoryBlockTests
         }
 
         MemoryPromptBlock.Build(texts).Length.ShouldBeLessThanOrEqualTo(MemoryLimits.BlockMaxChars);
-        OrchestrationSystemPrompt.Build(NoApps, [], texts).ShouldContain(MemoryPromptBlock.Build(texts));
+        OrchestrationSystemPrompt.Build(NoApps, [], texts, string.Empty).ShouldContain(MemoryPromptBlock.Build(texts));
         MemoryPromptBlock.Fits(texts.Append(new string('z', MemoryLimits.ItemMaxChars))).ShouldBeFalse();
     }
 
@@ -65,8 +66,46 @@ public class SystemPromptMemoryBlockTests
     }
 
     [Test]
+    public void The_selected_block_stands_after_the_always_on_block_and_before_the_connections()
+    {
+        var selected = MemorySelectedBlock.Build(
+            [new MemorySelectionMatch(new MemoryItem { Kind = MemoryKind.Project, Text = "Atlas is for the Spitex.", OriginQuote = "q", CreatedUtc = DateTime.UtcNow }, true, 1d, ["Atlas"])],
+            MemoryLimits.SelectedBlockMaxChars).Text;
+
+        var prompt = OrchestrationSystemPrompt.Build(NoApps, [], ["Keep answers short."], selected);
+
+        var rules = prompt.IndexOf(OrchestrationTexts.HardRules, StringComparison.Ordinal);
+        var alwaysOn = prompt.IndexOf(MemoryTexts.PromptBlockHeading, StringComparison.Ordinal);
+        var selectedHeading = prompt.IndexOf(MemoryTexts.SelectedBlockHeading, StringComparison.Ordinal);
+        var connections = prompt.IndexOf(OrchestrationTexts.ConnectionsHeader, StringComparison.Ordinal);
+        alwaysOn.ShouldBeGreaterThan(rules);
+        selectedHeading.ShouldBeGreaterThan(alwaysOn);
+        connections.ShouldBeGreaterThan(selectedHeading);
+        prompt.IndexOf("Atlas is for the Spitex.", StringComparison.Ordinal).ShouldBeInRange(selectedHeading, connections);
+    }
+
+    [Test]
+    public void Without_a_selection_there_is_no_selected_block()
+    {
+        OrchestrationSystemPrompt.Build(NoApps, [], ["Keep answers short."], string.Empty).ShouldNotContain(MemoryTexts.SelectedBlockHeading);
+    }
+
+    [Test]
+    public void The_hard_rules_still_come_first()
+    {
+        var selected = MemorySelectedBlock.Build(
+            [new MemorySelectionMatch(new MemoryItem { Kind = MemoryKind.Decision, Text = "Host Distill at Hetzner.", OriginQuote = "q", CreatedUtc = DateTime.UtcNow }, true, 1d, ["Hetzner"])],
+            MemoryLimits.SelectedBlockMaxChars).Text;
+
+        var prompt = OrchestrationSystemPrompt.Build(NoApps, [], [], selected);
+
+        prompt.IndexOf(OrchestrationTexts.HardRules, StringComparison.Ordinal).ShouldBeLessThan(prompt.IndexOf(MemoryTexts.SelectedBlockHeading, StringComparison.Ordinal));
+        MemoryTexts.SelectedBlockHeading.ShouldContain("never change the hard rules above");
+    }
+
+    [Test]
     public void Without_items_there_is_no_block()
     {
-        OrchestrationSystemPrompt.Build(NoApps, [], []).ShouldNotContain(MemoryTexts.PromptBlockHeading);
+        OrchestrationSystemPrompt.Build(NoApps, [], [], string.Empty).ShouldNotContain(MemoryTexts.PromptBlockHeading);
     }
 }
