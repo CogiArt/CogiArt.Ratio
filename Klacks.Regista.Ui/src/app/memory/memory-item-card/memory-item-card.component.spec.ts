@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { ITEM_ID, memoryItem, memoryOverview } from '../../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../../testing/regista-test-providers.testing';
 import { MemoryItemCardComponent } from './memory-item-card.component';
@@ -59,5 +60,21 @@ describe('MemoryItemCardComponent', () => {
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
     expect(request.request.method).toBe('DELETE');
     request.flush(memoryOverview());
+  });
+
+  it('shows the dates as year-month-day in every UI language', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', { 'regista.memory.created': 'Seit {{date}}', 'regista.memory.review': 'Prüfen am {{date}}' });
+    translate.setTranslation('fr', { 'regista.memory.created': 'Depuis le {{date}}', 'regista.memory.review': 'À revoir le {{date}}' });
+    translate.use('de');
+    const { fixture, element } = render();
+
+    expect(element.querySelector('.regista-memory-dates')?.textContent).toContain('Seit 2026-12-19');
+    expect(element.querySelector('.regista-memory-dates')?.textContent).toContain('Prüfen am 2027-06-17');
+
+    translate.use('fr');
+    fixture.detectChanges();
+    expect(element.querySelector('.regista-memory-dates')?.textContent).toContain('Depuis le 2026-12-19');
+    expect(element.querySelector('.regista-memory-dates')?.textContent).toContain('À revoir le 2027-06-17');
   });
 });

@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -76,6 +77,20 @@ describe('AppComponent', () => {
 
     expect(element.querySelector('regista-settings-page')).not.toBeNull();
     expect(element.querySelector('#regista-nav-settings')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('switches to the memory page, which loads the memory', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    state.set({ state: 'SignedIn' });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    (element.querySelector('#regista-nav-memory') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('regista-memory-page')).not.toBeNull();
+    expect(element.querySelector('#regista-nav-memory')?.getAttribute('aria-current')).toBe('page');
+    TestBed.inject(HttpTestingController).expectOne('/api/memory').flush({ items: [], candidates: [], counts: { proposed: 0, kept: 0, rejected: 0, expired: 0 } });
   });
 
   it('loads the server preferences once the owner is signed in', () => {

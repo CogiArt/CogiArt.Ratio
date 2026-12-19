@@ -2,7 +2,7 @@
 
 /**
  * Root of Regista: it loads the session state of the library's Auth area and shows the setup card (no owner yet), the sign-in card
- * (signed out) or the shell with its two pages, the main page "Regista" and the settings, plus a sign-out button (signed in); a load
+ * (signed out) or the shell with its three pages, the main page "Regista", the memory page and the settings, plus a sign-out button (signed in); a load
  * that failed shows its text and a retry. Each time the owner is signed in, the server preferences load again.
  * The shell fills the window: the bar on top, the page below it scrolls on its own (the main page fills it and scrolls its
  * conversation itself). A notice on the main page can open the settings at the section where the owner fixes it.
@@ -14,13 +14,14 @@ import { TranslateModule } from '@ngx-translate/core';
 import { PreferenceSyncService } from '@klacks/common/appearance';
 import { KcSetupCardComponent, KcSignInCardComponent, SessionStateService } from '@klacks/common/auth';
 import { MainPageComponent } from './main-page/main-page.component';
-import { MAIN_PAGE, RegistaPage, SETTINGS_PAGE, SettingsSection } from './regista.constants';
+import { MemoryPageComponent } from './memory-page/memory-page.component';
+import { MAIN_PAGE, MEMORY_PAGE, RegistaPage, SETTINGS_PAGE, SettingsSection } from './regista.constants';
 import { RegistaNotifier } from './regista-notifier';
 import { SettingsPageComponent } from './settings-page/settings-page.component';
 
 @Component({
   selector: 'regista-root',
-  imports: [TranslateModule, MainPageComponent, SettingsPageComponent, KcSetupCardComponent, KcSignInCardComponent],
+  imports: [TranslateModule, MainPageComponent, MemoryPageComponent, SettingsPageComponent, KcSetupCardComponent, KcSignInCardComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +32,7 @@ export class AppComponent implements OnInit {
   protected readonly page = signal<RegistaPage>(MAIN_PAGE);
   protected readonly settingsSection = signal<SettingsSection | null>(null);
   protected readonly mainPage = MAIN_PAGE;
+  protected readonly memoryPage = MEMORY_PAGE;
   protected readonly settingsPage = SETTINGS_PAGE;
   private readonly preferences = inject(PreferenceSyncService);
   private readonly signedIn = computed(() => this.session.state()?.state === 'SignedIn');

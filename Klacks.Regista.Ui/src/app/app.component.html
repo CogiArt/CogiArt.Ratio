@@ -18,6 +18,17 @@
           <button
             type="button"
             class="btn"
+            id="regista-nav-memory"
+            [class.btn-primary]="page() === memoryPage"
+            [class.btn-secondary]="page() !== memoryPage"
+            [attr.aria-current]="page() === memoryPage ? 'page' : null"
+            (click)="show(memoryPage)"
+          >
+            {{ 'regista.nav.memory' | translate }}
+          </button>
+          <button
+            type="button"
+            class="btn"
             id="regista-nav-settings"
             [class.btn-primary]="page() === settingsPage"
             [class.btn-secondary]="page() !== settingsPage"
@@ -39,6 +50,8 @@
       <div class="regista-shell-content" [class.regista-shell-content-fill]="page() === mainPage">
         @if (page() === settingsPage) {
           <regista-settings-page [section]="settingsSection()" />
+        } @else if (page() === memoryPage) {
+          <regista-memory-page />
         } @else {
           <regista-main-page (openSettings)="openSettings($event)" />
         }

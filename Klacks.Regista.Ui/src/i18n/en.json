@@ -89,6 +89,7 @@
   "regista.memory.write-yourself": "Write the text yourself; it was too long to take over.",
   "regista.nav.label": "Pages",
   "regista.nav.main": "Regista",
+  "regista.nav.memory": "Memory",
   "regista.nav.settings": "Settings",
   "regista.notice.disabled": "The connection {{app}} is switched off.",
   "regista.notice.needs-attention": "The connection {{app}} needs your attention: check it under Settings, Other apps.",

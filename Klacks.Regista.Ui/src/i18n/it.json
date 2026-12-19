@@ -89,6 +89,7 @@
   "regista.memory.write-yourself": "Scrivi tu il testo; era troppo lungo per essere ripreso.",
   "regista.nav.label": "Pagine",
   "regista.nav.main": "Regista",
+  "regista.nav.memory": "Memoria",
   "regista.nav.settings": "Impostazioni",
   "regista.notice.disabled": "La connessione {{app}} è disattivata.",
   "regista.notice.needs-attention": "La connessione {{app}} richiede la tua attenzione: controllala in Impostazioni, Altre app.",
