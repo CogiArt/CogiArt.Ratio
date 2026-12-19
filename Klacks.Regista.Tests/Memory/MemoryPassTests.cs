@@ -249,6 +249,30 @@ public class MemoryPassTests
         await CountsAsync(items: 1, candidates: 1);
     }
 
+    [TestCase(MemoryCandidateStatus.Rejected)]
+    [TestCase(MemoryCandidateStatus.Expired)]
+    [TestCase(MemoryCandidateStatus.Accepted)]
+    public async Task A_command_that_repeats_a_candidate_decided_before_the_write_is_still_stored(MemoryCandidateStatus decided)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var waiting = await SeedCandidateAsync("Use metric units.", MemoryCandidateStatus.Waiting);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Use metric units.", "metrische Einheiten", true))));
+
+        var result = await ChangedPassAsync(bed, [[Speech("Merk dir: metrische Einheiten.")]], async () =>
+        {
+            await using var context = TestDatabase.CreateContext();
+            await context.Set<MemoryCandidate>().Where(candidate => candidate.Id == waiting)
+                .ExecuteUpdateAsync(set => set.SetProperty(candidate => candidate.Status, decided));
+        });
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        var stored = result.Stored.ShouldHaveSingleItem();
+        stored.Origin.ShouldBe(MemoryItemOrigin.OwnerCommand);
+        stored.Status.ShouldBe(MemoryItemStatus.Active);
+        (await CandidateAsync(waiting)).Status.ShouldBe(decided);
+        await CountsAsync(items: 1, candidates: 1);
+    }
+
     [Test]
     public async Task A_command_that_repeats_a_waiting_pasted_card_stores_the_item_and_leaves_the_card_waiting()
     {
@@ -328,6 +352,18 @@ public class MemoryPassTests
         var pass = new MemoryPass(
             new ActivateThenFailMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
             services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<MemoryPass>>());
+        return await pass.RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
+    }
+
+    private static async Task<MemoryPassResult> ChangedPassAsync(
+        OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages, Func<Task> beforeActivate)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var pass = new MemoryPass(
+            new ChangeBeforeActivateMemoryStore(services.GetRequiredService<IMemoryStore>(), beforeActivate),
+            services.GetRequiredService<ILlmProviderFactory>(), services.GetRequiredService<TimeProvider>(),
+            services.GetRequiredService<ILogger<MemoryPass>>());
         return await pass.RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
     }
 

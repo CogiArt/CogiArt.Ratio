@@ -13,7 +13,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// message: no call. An invalid output or a failed call notes nothing. An entry survives only when its quote stands in the newest
 /// speech and its replacement is an active item listed in the pass input (never one of pasted text); a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>); a command in speech is stored active at once
-/// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it) or a rejected one
+/// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it; when that card is gone by the write, the command is stored without it) or a rejected one
 /// (the rejection stays), but never twice; a command never withdraws anything: a replaced item named by the model stays active and the result
 /// only names it as a possible contradiction (an unknown or foreign one is ignored); anything else that repeats a known text is dropped or becomes a waiting candidate. The
 /// waiting proposals are offered at the end, also when nothing was noted.
@@ -163,11 +163,12 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             return false;
         }
 
-        var result = await memory.ActivateItemAsync(
-            new MemoryActivation(
-                request.OwnerId, kind, entry.Text, entry.Quote, MemoryItemOrigin.OwnerCommand, candidateId,
-                candidateId is null ? null : MemoryCandidateStatus.Accepted, null),
-            cancellationToken);
+        var result = await ActivateCommandAsync(request, kind, entry, candidateId, cancellationToken);
+        if (result.Outcome == MemoryOutcome.NotFound && candidateId is not null)
+        {
+            result = await ActivateCommandAsync(request, kind, entry, null, cancellationToken);
+        }
+
         if (result is { Outcome: MemoryOutcome.Done, Item: { } item })
         {
             known.Remove(key);
@@ -180,6 +181,14 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
 
         return result.Outcome == MemoryOutcome.CapReached;
     }
+
+    private Task<MemoryActivationResult> ActivateCommandAsync(
+        MemoryPassRequest request, MemoryKind kind, MemoryPassEntry entry, Guid? candidateId, CancellationToken cancellationToken) =>
+        memory.ActivateItemAsync(
+            new MemoryActivation(
+                request.OwnerId, kind, entry.Text, entry.Quote, MemoryItemOrigin.OwnerCommand, candidateId,
+                candidateId is null ? null : MemoryCandidateStatus.Accepted, null),
+            cancellationToken);
 
     private Task<MemoryCandidate> AddCandidateAsync(
         MemoryPassRequest request, MemoryKind kind, string text, MemoryPassEntry entry, MemoryCandidateOrigin origin, CancellationToken cancellationToken)
