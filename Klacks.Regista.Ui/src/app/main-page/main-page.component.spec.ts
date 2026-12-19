@@ -6,7 +6,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
-import { CANDIDATE_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
+import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { beforeInput, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
@@ -883,6 +883,24 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.regista-run-memory-active li')?.textContent).toContain('Keep answers short.');
       const notices = Array.from(element.querySelectorAll('.regista-run-memory-notice')).map((node) => node.textContent?.trim());
       expect(notices).toEqual(['regista.memory.not-noted', 'regista.memory.cap-reached', 'regista.memory.unavailable']);
+      expect(element.querySelector('.regista-run-memory-contradiction')).toBeNull();
+    });
+
+    it('names the old item a directly stored item may contradict and points to the Memory page', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([
+        answeredRun({
+          state: 'Done',
+          stored: [memoryItem()],
+          mayContradict: [{ storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.' }],
+        }),
+      ]);
+      fixture.detectChanges();
+
+      const notice = element.querySelector('.regista-run-memory-contradiction') as HTMLElement;
+      expect(notice.textContent).toContain('regista.memory.may-contradict');
+      expect(notice.textContent).toContain('Address customers informally.');
+      expect(notice.textContent).toContain('regista.memory.may-contradict-hint');
     });
   });
 });

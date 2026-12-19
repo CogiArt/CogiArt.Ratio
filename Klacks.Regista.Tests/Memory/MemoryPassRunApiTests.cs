@@ -6,6 +6,8 @@ using System.Text.Json;
 using Klacks.Common.Api.Core;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Application.Orchestration;
+using Klacks.Regista.Api.Domain.Memory;
+using Klacks.Regista.Tests.Integration;
 using Klacks.Regista.Tests.Orchestration;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -52,6 +54,34 @@ public class MemoryPassRunApiTests
         await bed.RunAsync("Schreib Frau Muster", Id(first));
 
         bed.Llm.Requests[^1].SystemPrompt.ShouldContain("- Address customers formally.");
+    }
+
+    [Test]
+    public async Task A_direct_command_naming_an_active_item_keeps_it_and_the_view_names_the_possible_contradiction()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Guid oldId;
+        await using (var scope = bed.Factory.Services.CreateAsyncScope())
+        {
+            var seeded = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, "Address customers formally.", "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+                CancellationToken.None);
+            oldId = seeded.Item!.Id;
+        }
+
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            "{\"kind\":\"Preference\",\"text\":\"Address customers informally.\",\"quote\":\"Kunden immer per Du\",\"replacesItemId\":\"" + oldId + "\",\"command\":true}")));
+
+        var run = await bed.RunAsync("Merk dir: Kunden immer per Du.");
+        var memory = (await bed.MemorySettledAsync(Id(run))).GetProperty("memory");
+
+        var stored = memory.GetProperty("stored").EnumerateArray().Single();
+        var notice = memory.GetProperty("mayContradict").EnumerateArray().Single();
+        notice.GetProperty("storedItemId").GetGuid().ShouldBe(stored.GetProperty("id").GetGuid());
+        notice.GetProperty("oldItemId").GetGuid().ShouldBe(oldId);
+        notice.GetProperty("oldText").GetString().ShouldBe("Address customers formally.");
+        await using var context = TestDatabase.CreateContext();
+        context.Set<MemoryItem>().Single(item => item.Id == oldId).Status.ShouldBe(MemoryItemStatus.Active);
     }
 
     [Test]

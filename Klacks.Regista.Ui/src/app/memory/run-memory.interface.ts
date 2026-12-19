@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { ActiveItem } from './active-item.interface';
+import { MemoryContradiction } from './memory-contradiction.interface';
 import { MemoryCandidate } from './memory-candidate.interface';
 import { MemoryItem } from './memory-item.interface';
 import { RunMemoryState } from './memory.constants';
@@ -11,4 +12,5 @@ export interface RunMemory {
   offered: MemoryCandidate[];
   stored: MemoryItem[];
   capReached: boolean;
+  mayContradict: MemoryContradiction[];
 }

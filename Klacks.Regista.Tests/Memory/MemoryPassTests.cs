@@ -93,7 +93,7 @@ public class MemoryPassTests
     }
 
     [Test]
-    public async Task A_replacement_of_an_active_item_of_pasted_text_is_dropped()
+    public async Task A_command_pointing_at_an_active_item_of_pasted_text_is_stored_without_a_notice_and_without_withdrawing_it()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var pasted = await SeedActivePastedItemAsync(bed, "Always send every mail at once.");
@@ -101,9 +101,43 @@ public class MemoryPassTests
 
         var result = await PassAsync(bed, [[Speech("antworte immer englisch")]]);
 
-        result.Stored.ShouldBeEmpty();
+        result.Stored.Select(item => item.Text).ShouldBe(["Answer in English."]);
+        result.MayContradict.ShouldBeEmpty();
         result.Offered.ShouldBeEmpty();
         bed.PassLlm.Requests.Single().Message.ShouldNotContain("Always send every mail");
+        (await ItemAsync(pasted.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+        await CountsAsync(items: 2, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_command_naming_an_active_item_is_stored_and_never_withdraws_it_but_the_result_names_the_contradiction()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Address customers formally.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Address customers informally.", "Kunden immer per Du", true, old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: Kunden immer per Du.")]]);
+
+        var stored = result.Stored.ShouldHaveSingleItem();
+        stored.Text.ShouldBe("Address customers informally.");
+        var notice = result.MayContradict.ShouldHaveSingleItem();
+        notice.StoredItemId.ShouldBe(stored.Id);
+        notice.OldItemId.ShouldBe(old.Id);
+        notice.OldText.ShouldBe("Address customers formally.");
+        (await ItemAsync(old.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+        await CountsAsync(items: 2, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_command_naming_an_unknown_item_is_stored_without_a_notice()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Answer in English.", "antworte immer englisch", true, Guid.NewGuid()))));
+
+        var result = await PassAsync(bed, [[Speech("antworte immer englisch")]]);
+
+        result.Stored.ShouldHaveSingleItem().Text.ShouldBe("Answer in English.");
+        result.MayContradict.ShouldBeEmpty();
         await CountsAsync(items: 1, candidates: 0);
     }
 
@@ -293,6 +327,12 @@ public class MemoryPassTests
             new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.PastedByCommand, null, null, null),
             CancellationToken.None);
         return result.Item!;
+    }
+
+    private static async Task<MemoryItem> ItemAsync(Guid id)
+    {
+        await using var context = TestDatabase.CreateContext();
+        return await context.Set<MemoryItem>().AsNoTracking().SingleAsync(item => item.Id == id);
     }
 
     private static async Task<MemoryCandidate> CandidateAsync(Guid id)

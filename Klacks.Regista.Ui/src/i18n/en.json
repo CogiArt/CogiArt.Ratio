@@ -66,6 +66,8 @@
   "regista.memory.error.text-invalid": "The text must be 1 to 300 characters long.",
   "regista.memory.kind.preference": "Preference",
   "regista.memory.kind.rule": "Rule",
+  "regista.memory.may-contradict": "May contradict:",
+  "regista.memory.may-contradict-hint": "Withdraw the old item on the Memory page if it no longer applies.",
   "regista.memory.not-noted": "Nothing was noted from this conversation.",
   "regista.memory.original": "Your sentence:",
   "regista.memory.page.active": "Applies now",

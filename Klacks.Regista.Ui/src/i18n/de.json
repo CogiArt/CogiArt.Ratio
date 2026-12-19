@@ -66,6 +66,8 @@
   "regista.memory.error.text-invalid": "Der Text muss 1 bis 300 Zeichen lang sein.",
   "regista.memory.kind.preference": "Vorliebe",
   "regista.memory.kind.rule": "Regel",
+  "regista.memory.may-contradict": "Widerspricht möglicherweise:",
+  "regista.memory.may-contradict-hint": "Ziehe den alten Eintrag auf der Seite Gedächtnis zurück, wenn er nicht mehr gilt.",
   "regista.memory.not-noted": "Aus diesem Gespräch wurde nichts gemerkt.",
   "regista.memory.original": "Dein Satz:",
   "regista.memory.page.active": "Gilt jetzt",

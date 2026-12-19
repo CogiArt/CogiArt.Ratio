@@ -14,7 +14,8 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// speech and its replacement is an active item listed in the pass input (never one of pasted text); a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>); a command in speech is stored active at once
 /// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it) or a rejected one
-/// (the rejection stays), but never twice; anything else that repeats a known text is dropped or becomes a waiting candidate. The
+/// (the rejection stays), but never twice; a command never withdraws anything: a replaced item named by the model stays active and the result
+/// only names it as a possible contradiction (an unknown or foreign one is ignored); anything else that repeats a known text is dropped or becomes a waiting candidate. The
 /// waiting proposals are offered at the end, also when nothing was noted.
 /// </summary>
 /// <param name="memory">The owner's memory</param>
@@ -32,6 +33,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         var input = MemoryPassInputBuilder.Build(request.OwnerMessages, active, rejections);
         var state = RunMemoryState.Done;
         var stored = new List<MemoryItemView>();
+        var mayContradict = new List<MemoryContradictionView>();
         var cards = new List<MemoryCandidateView>();
         var capReached = false;
         if (input.HasSpeech)
@@ -59,13 +61,13 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 var seen = activeKeys.Concat(known.Keys).ToHashSet();
                 foreach (var entry in entries)
                 {
-                    capReached |= await ApplyAsync(request, input, entry, seen, known, stored, cards, cancellationToken);
+                    capReached |= await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, cancellationToken);
                 }
             }
         }
 
         var offered = await memory.OfferAsync(request.OwnerId, request.ConversationId, cancellationToken);
-        return new MemoryPassResult(state, cards.Concat(offered.Select(MemoryCandidateView.Of)).ToList(), stored, capReached);
+        return new MemoryPassResult(state, cards.Concat(offered.Select(MemoryCandidateView.Of)).ToList(), stored, capReached, mayContradict);
     }
 
     /// <summary>The one model call of the pass, with its own timeout and output cap; null when it failed or its output was invalid.
@@ -106,13 +108,23 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
     /// <param name="known">Keys of the waiting candidates (their id) and the recent rejections (null) a command still stores</param>
     /// <returns>True when a command was refused because the memory is full</returns>
     private async Task<bool> ApplyAsync(
-        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, HashSet<string> seen, Dictionary<string, Guid?> known,
-        List<MemoryItemView> stored, List<MemoryCandidateView> cards, CancellationToken cancellationToken)
+        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, IReadOnlyList<MemoryItem> active, HashSet<string> seen,
+        Dictionary<string, Guid?> known, List<MemoryItemView> stored, List<MemoryContradictionView> mayContradict, List<MemoryCandidateView> cards,
+        CancellationToken cancellationToken)
     {
-        if (entry.Kind == MemoryPassKind.OneOff || !MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech)
-            || (entry.ReplacesItemId is { } replaces && !input.ActiveItemIds.Contains(replaces)))
+        if (entry.Kind == MemoryPassKind.OneOff || !MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech))
         {
             return false;
+        }
+
+        if (entry.ReplacesItemId is { } replaces && !input.ActiveItemIds.Contains(replaces))
+        {
+            if (!entry.Command)
+            {
+                return false;
+            }
+
+            entry = entry with { ReplacesItemId = null };
         }
 
         var kind = entry.Kind == MemoryPassKind.Rule ? MemoryKind.Rule : MemoryKind.Preference;
@@ -146,12 +158,16 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         var result = await memory.ActivateItemAsync(
             new MemoryActivation(
                 request.OwnerId, kind, entry.Text, entry.Quote, MemoryItemOrigin.OwnerCommand, candidateId,
-                candidateId is null ? null : MemoryCandidateStatus.Accepted, entry.ReplacesItemId),
+                candidateId is null ? null : MemoryCandidateStatus.Accepted, null),
             cancellationToken);
         if (result is { Outcome: MemoryOutcome.Done, Item: { } item })
         {
             known.Remove(key);
             stored.Add(MemoryItemView.Of(item));
+            if (entry.ReplacesItemId is { } named && active.FirstOrDefault(row => row.Id == named) is { } old)
+            {
+                mayContradict.Add(new MemoryContradictionView(item.Id, old.Id, old.Text));
+            }
         }
 
         return result.Outcome == MemoryOutcome.CapReached;

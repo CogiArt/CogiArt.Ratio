@@ -66,6 +66,8 @@
   "regista.memory.error.text-invalid": "Il testo deve avere da 1 a 300 caratteri.",
   "regista.memory.kind.preference": "Preferenza",
   "regista.memory.kind.rule": "Regola",
+  "regista.memory.may-contradict": "Potrebbe contraddire:",
+  "regista.memory.may-contradict-hint": "Ritira il vecchio elemento nella pagina Memoria se non vale più.",
   "regista.memory.not-noted": "Da questa conversazione non è stato memorizzato nulla.",
   "regista.memory.original": "La tua frase:",
   "regista.memory.page.active": "Vale ora",
