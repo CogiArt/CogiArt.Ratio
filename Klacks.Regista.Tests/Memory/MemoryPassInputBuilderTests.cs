@@ -124,6 +124,17 @@ public class MemoryPassInputBuilderTests
     }
 
     [Test]
+    public void A_project_named_in_an_earlier_message_is_listed()
+    {
+        var atlas = Anchored(MemoryKind.Project, "Atlas is for Spitex Zürich.", MemoryItemOrigin.OwnerCommand, "Atlas");
+
+        var input = MemoryPassInputBuilder.Build([[Speech("Wie steht es um Atlas?")], [Speech("Merk dir das bitte")]], [atlas], []);
+
+        input.Text.ShouldContain($"{atlas.Id} (Project): Atlas is for Spitex Zürich.");
+        input.ActiveItemIds.ShouldBe(new HashSet<Guid> { atlas.Id });
+    }
+
+    [Test]
     public void Lists_at_most_ten_selected_anchored_items()
     {
         var items = Enumerable.Range(0, MemoryLimits.PassMaxSelected + 3)
