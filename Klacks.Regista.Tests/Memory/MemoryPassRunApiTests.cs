@@ -48,7 +48,7 @@ public class MemoryPassRunApiTests
         await using (var scope = bed.Factory.Services.CreateAsyncScope())
         {
             var seeded = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
-                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, "Address customers formally.", "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, "Address customers formally.", "q", MemoryItemOrigin.OwnerCommand, null, null, null, []),
                 CancellationToken.None);
             oldId = seeded.Item!.Id;
         }
@@ -87,7 +87,7 @@ public class MemoryPassRunApiTests
         await using (var scope = bed.Factory.Services.CreateAsyncScope())
         {
             var seeded = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
-                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, "Address customers formally.", "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, "Address customers formally.", "q", MemoryItemOrigin.OwnerCommand, null, null, null, []),
                 CancellationToken.None);
             oldId = seeded.Item!.Id;
         }

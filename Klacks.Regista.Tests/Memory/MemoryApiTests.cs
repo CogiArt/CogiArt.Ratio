@@ -96,6 +96,31 @@ public class MemoryApiTests
     }
 
     [Test]
+    public async Task A_project_card_without_keywords_cannot_be_accepted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Project Atlas is for the Spitex.", "Atlas ist fuer die Spitex.", kind: MemoryKind.Project);
+
+        await ProblemAsync(await DecideAsync(bed, card, new { decision = "Accept" }), HttpStatusCode.BadRequest, "KeywordsInvalid");
+
+        (await OkAsync(await bed.Client.GetAsync(Overview))).GetProperty("candidates").GetArrayLength().ShouldBe(1);
+    }
+
+    [Test]
+    public async Task The_overview_carries_keywords_and_counts_per_kind()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedCandidateAsync("Keep answers short.", "kurz");
+
+        var overview = await OkAsync(await bed.Client.GetAsync(Overview));
+
+        overview.GetProperty("candidates").EnumerateArray().Single().GetProperty("keywords").GetArrayLength().ShouldBe(0);
+        var kinds = overview.GetProperty("countsByKind").EnumerateArray().ToList();
+        kinds.Select(entry => entry.GetProperty("kind").GetString()).ShouldBe(["Preference", "Rule", "Project", "Decision"]);
+        kinds[0].GetProperty("proposed").GetInt32().ShouldBe(1);
+    }
+
+    [Test]
     public async Task A_full_memory_refuses_with_MemoryFull()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
@@ -214,12 +239,12 @@ public class MemoryApiTests
 
     private static async Task<Guid> SeedCandidateAsync(
         string text, string quote, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? replaces = null,
-        MemoryCandidateStatus status = MemoryCandidateStatus.Waiting)
+        MemoryCandidateStatus status = MemoryCandidateStatus.Waiting, MemoryKind kind = MemoryKind.Preference)
     {
         var now = DateTime.UtcNow;
         var candidate = new MemoryCandidate
         {
-            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = quote,
+            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = kind, ProposedText = text, OriginQuote = quote,
             Origin = origin, ConversationId = Guid.NewGuid(), Status = status, CreatedUtc = now,
             ReplacesItemId = replaces, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
         };

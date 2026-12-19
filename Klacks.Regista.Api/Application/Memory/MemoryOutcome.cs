@@ -16,4 +16,5 @@ public enum MemoryOutcome
     NotAllowed = 4,
     Duplicate = 5,
     ReplacedItemChanged = 6,
+    KeywordsInvalid = 7,
 }

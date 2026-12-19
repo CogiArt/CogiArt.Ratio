@@ -64,7 +64,8 @@ public static class MemoryEndpoints
                 candidate.Origin == MemoryCandidateOrigin.PastedByCommand ? MemoryItemOrigin.PastedByCommand : MemoryItemOrigin.Proposed,
                 candidate.Id,
                 changed ? MemoryCandidateStatus.Changed : MemoryCandidateStatus.Accepted,
-                candidate.ReplacesItemId),
+                candidate.ReplacesItemId,
+                candidate.Keywords),
             cancellationToken);
         return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);
     }
@@ -81,7 +82,7 @@ public static class MemoryEndpoints
             return RunEndpointConventions.BodyInvalid();
         }
 
-        return await AnswerAsync(await memory.ChangeItemAsync(owner.Value, itemId, input.Text ?? string.Empty, cancellationToken), memory, owner, cancellationToken);
+        return await AnswerAsync(await memory.ChangeItemAsync(owner.Value, itemId, input.Text ?? string.Empty, null, null, cancellationToken), memory, owner, cancellationToken);
     }
 
     private static async Task<IResult> WithdrawItemAsync(Guid itemId, IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
@@ -99,6 +100,7 @@ public static class MemoryEndpoints
             MemoryOutcome.NotAllowed => Problem(StatusCodes.Status409Conflict, MemoryRoutes.NotAllowedTitle, MemoryRoutes.NotAllowedCode),
             MemoryOutcome.Duplicate => Problem(StatusCodes.Status409Conflict, MemoryRoutes.DuplicateTitle, MemoryRoutes.DuplicateCode),
             MemoryOutcome.ReplacedItemChanged => Problem(StatusCodes.Status409Conflict, MemoryRoutes.ReplacedItemChangedTitle, MemoryRoutes.ReplacedItemChangedCode),
+            MemoryOutcome.KeywordsInvalid => Problem(StatusCodes.Status400BadRequest, MemoryRoutes.KeywordsInvalidTitle, MemoryRoutes.KeywordsInvalidCode),
             _ => Results.NotFound(),
         };
 

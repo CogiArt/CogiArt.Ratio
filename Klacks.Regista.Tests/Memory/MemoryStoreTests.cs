@@ -66,7 +66,7 @@ public class MemoryStoreTests
         (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Done);
         var second = await Store().ActivateItemAsync(Command("Use metric units."), CancellationToken.None);
 
-        (await Store().ChangeItemAsync(Owner, second.Item!.Id, "KEEP  answers short.", CancellationToken.None)).ShouldBe(MemoryOutcome.Duplicate);
+        (await Store().ChangeItemAsync(Owner, second.Item!.Id, "KEEP  answers short.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Duplicate);
     }
 
     [Test]
@@ -311,9 +311,9 @@ public class MemoryStoreTests
         var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
         var longLived = Store();
         _clock.Now = _clock.Now.AddMinutes(1);
-        (await longLived.ChangeItemAsync(Owner, other.Id, "Keep answers very short.", CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await longLived.ChangeItemAsync(Owner, other.Id, "Keep answers very short.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         _clock.Now = _clock.Now.AddMinutes(5);
-        (await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
 
         (await longLived.ActivateItemAsync(
                 FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None))
@@ -332,7 +332,7 @@ public class MemoryStoreTests
         var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
         var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
         _clock.Now = _clock.Now.AddMinutes(5);
-        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", CancellationToken.None);
+        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", null, null, CancellationToken.None);
 
         (await Store().ActivateItemAsync(
                 FromCandidate(candidate, decision == MemoryCandidateStatus.Changed ? "Answer briefly." : candidate.ProposedText, decision) with { ReplacesItemId = old.Id },
@@ -351,7 +351,7 @@ public class MemoryStoreTests
         var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
         var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
         _clock.Now = _clock.Now.AddMinutes(5);
-        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", CancellationToken.None);
+        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", null, null, CancellationToken.None);
         await Store().ActivateItemAsync(
             FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None);
 
@@ -368,7 +368,7 @@ public class MemoryStoreTests
         var other = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
         var candidate = await AddCandidateAsync("Greet formally.");
         _clock.Now = _clock.Now.AddMinutes(5);
-        await Store().ChangeItemAsync(Owner, other.Id, "Keep answers very short.", CancellationToken.None);
+        await Store().ChangeItemAsync(Owner, other.Id, "Keep answers very short.", null, null, CancellationToken.None);
 
         (await Store().ActivateItemAsync(FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None))
             .Outcome.ShouldBe(MemoryOutcome.Done);
@@ -382,10 +382,10 @@ public class MemoryStoreTests
         var waiting = await AddCandidateAsync("Waiting.");
         await Store().RejectCandidateAsync(Owner, rejected.Id, CancellationToken.None);
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Keep answers very short.", CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Keep answers very short.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         (await Store().DeleteItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.NotAllowed);
         (await Store().WithdrawItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
-        (await Store().ChangeItemAsync(Owner, item.Id, "Again.", CancellationToken.None)).ShouldBe(MemoryOutcome.NotFound);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Again.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.NotFound);
         (await Store().DeleteItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         (await Store().DeleteCandidateAsync(Owner, waiting.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.NotAllowed);
         (await Store().DeleteCandidateAsync(Owner, rejected.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
@@ -396,6 +396,268 @@ public class MemoryStoreTests
         (await context.Set<MemoryCandidate>().Select(row => row.Id).ToListAsync()).ShouldBe([waiting.Id]);
     }
 
+    [Test]
+    public async Task Activates_a_project_with_its_cleaned_keywords()
+    {
+        var item = await ActivateAsync("Project Atlas is for the Spitex Zurich.", MemoryKind.Project, " Atlas ", "atlas", "Abgabe");
+
+        (await ReadItemAsync(item.Id)).Keywords.ShouldBe(["Atlas", "Abgabe"]);
+    }
+
+    [Test]
+    public async Task Refuses_a_project_without_usable_keywords()
+    {
+        (await Store().ActivateItemAsync(Command("Project Atlas.", MemoryKind.Project, "X"), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.KeywordsInvalid);
+        (await Store().ActivateItemAsync(Command("Project Atlas.", MemoryKind.Project), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.KeywordsInvalid);
+
+        await using var context = TestDatabase.CreateContext();
+        (await context.Set<MemoryItem>().CountAsync()).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Refuses_keywords_on_a_preference()
+    {
+        (await Store().ActivateItemAsync(Command("Keep answers short.", MemoryKind.Preference, "Atlas"), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.KeywordsInvalid);
+
+        await using var context = TestDatabase.CreateContext();
+        (await context.Set<MemoryItem>().CountAsync()).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task An_invalid_keyword_list_does_not_expire_or_decide_the_card()
+    {
+        var card = await AddCandidateAsync("Project Atlas.", kind: MemoryKind.Project);
+
+        (await Store().ActivateItemAsync(FromCandidate(card, card.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.KeywordsInvalid);
+
+        await AssertCandidateStatusAsync(card.Id, MemoryCandidateStatus.Waiting);
+    }
+
+    [Test]
+    public async Task Anchored_items_do_not_count_toward_the_always_on_block_on_activation()
+    {
+        var stored = await FillAlwaysOnAsync();
+
+        stored.ShouldBeGreaterThan(0);
+        (await Store().ActivateItemAsync(Command(new string('z', 290)), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.CapReached);
+        (await Store().ActivateItemAsync(Command(new string('p', 300), MemoryKind.Project, "Atlas"), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.Done);
+    }
+
+    [Test]
+    public async Task Anchored_items_do_not_count_toward_the_always_on_block_on_change()
+    {
+        await FillAlwaysOnAsync();
+        for (var index = 0; index < 25; index++)
+        {
+            await ActivateAsync($"{index:D3} " + new string('p', 290), MemoryKind.Project, $"key{index}");
+        }
+
+        var rule = (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).First(item => item.Kind == MemoryKind.Rule);
+
+        (await Store().ChangeItemAsync(Owner, rule.Id, "Shorter rule.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+    }
+
+    [Test]
+    public async Task Refuses_the_anchored_item_over_the_anchored_cap()
+    {
+        var now = _clock.Now.UtcDateTime;
+        await using (var context = TestDatabase.CreateContext())
+        {
+            context.AddRange(Enumerable.Range(0, MemoryLimits.AnchoredMaxActive).Select(index => new MemoryItem
+            {
+                Id = Guid.NewGuid(), OwnerId = Owner, Kind = MemoryKind.Project, Text = $"Project {index}.", OriginQuote = "q",
+                Origin = MemoryItemOrigin.OwnerCommand, Status = MemoryItemStatus.Active, CreatedUtc = now, ChangedUtc = now,
+                ReviewUtc = now, Keywords = [$"key{index}"],
+            }));
+            await context.SaveChangesAsync();
+        }
+
+        (await Store().ActivateItemAsync(Command("One project too many.", MemoryKind.Project, "Extra"), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.CapReached);
+        (await Store().ActivateItemAsync(Command("Still a rule."), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Done);
+    }
+
+    [Test]
+    public async Task Change_keeps_keywords_when_none_are_given_and_replaces_them_when_given()
+    {
+        var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas", "Abgabe");
+
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, due in March.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await ReadItemAsync(item.Id)).Keywords.ShouldBe(["Atlas", "Abgabe"]);
+
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, due in March.", null, ["Atlas", "deadline"], CancellationToken.None))
+            .ShouldBe(MemoryOutcome.Done);
+        (await ReadItemAsync(item.Id)).Keywords.ShouldBe(["Atlas", "deadline"]);
+    }
+
+    [Test]
+    public async Task A_keyword_only_change_sets_changed_utc()
+    {
+        var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas");
+        _clock.Now = _clock.Now.AddHours(1);
+
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas.", null, ["Atlas", "Zurich"], CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+
+        var changed = await ReadItemAsync(item.Id);
+        changed.Keywords.ShouldBe(["Atlas", "Zurich"]);
+        changed.ChangedUtc.ShouldBe(_clock.Now.UtcDateTime);
+        changed.ChangedUtc.ShouldBeGreaterThan(item.ChangedUtc);
+    }
+
+    [Test]
+    public async Task Change_refuses_empty_keywords_for_a_project()
+    {
+        var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas");
+
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, new.", null, [], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, new.", null, ["X"], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+
+        var stored = await ReadItemAsync(item.Id);
+        stored.Text.ShouldBe("Project Atlas.");
+        stored.Keywords.ShouldBe(["Atlas"]);
+    }
+
+    [Test]
+    public async Task Change_refuses_keywords_for_an_always_on_result()
+    {
+        var item = await ActivateAsync("Keep answers short.", MemoryKind.Rule);
+
+        (await Store().ChangeItemAsync(Owner, item.Id, "Keep answers short.", null, ["Atlas"], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+    }
+
+    [Test]
+    public async Task Change_of_kind_to_rule_clears_keywords_and_counts_the_item_in_the_always_on_block()
+    {
+        var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas");
+
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas.", MemoryKind.Rule, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+
+        var stored = await ReadItemAsync(item.Id);
+        stored.Kind.ShouldBe(MemoryKind.Rule);
+        stored.Keywords.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Change_of_kind_to_rule_with_a_full_always_on_block_is_refused_and_changes_nothing()
+    {
+        await FillAlwaysOnAsync();
+        var item = await ActivateAsync(new string('p', 300), MemoryKind.Project, "Atlas");
+
+        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MemoryKind.Rule, null, CancellationToken.None)).ShouldBe(MemoryOutcome.CapReached);
+
+        var stored = await ReadItemAsync(item.Id);
+        stored.Kind.ShouldBe(MemoryKind.Project);
+        stored.Keywords.ShouldBe(["Atlas"]);
+        (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Single(row => row.Id == item.Id).Kind.ShouldBe(MemoryKind.Project);
+    }
+
+    [Test]
+    public async Task Change_of_kind_to_project_needs_keywords()
+    {
+        var item = await ActivateAsync("Atlas is for the Spitex.", MemoryKind.Rule);
+
+        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MemoryKind.Project, null, CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+        (await ReadItemAsync(item.Id)).Kind.ShouldBe(MemoryKind.Rule);
+
+        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MemoryKind.Project, ["Atlas"], CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        var stored = await ReadItemAsync(item.Id);
+        stored.Kind.ShouldBe(MemoryKind.Project);
+        stored.Keywords.ShouldBe(["Atlas"]);
+    }
+
+    [Test]
+    public async Task Change_of_kind_into_the_anchored_group_respects_the_anchored_cap_and_a_stay_does_not()
+    {
+        var now = _clock.Now.UtcDateTime;
+        await using (var context = TestDatabase.CreateContext())
+        {
+            context.AddRange(Enumerable.Range(0, MemoryLimits.AnchoredMaxActive).Select(index => new MemoryItem
+            {
+                Id = Guid.NewGuid(), OwnerId = Owner, Kind = MemoryKind.Project, Text = $"Project {index}.", OriginQuote = "q",
+                Origin = MemoryItemOrigin.OwnerCommand, Status = MemoryItemStatus.Active, CreatedUtc = now, ChangedUtc = now,
+                ReviewUtc = now, Keywords = [$"key{index}"],
+            }));
+            await context.SaveChangesAsync();
+        }
+
+        var rule = await ActivateAsync("A rule.", MemoryKind.Rule);
+        var project = (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).First(item => item.Kind == MemoryKind.Project);
+
+        (await Store().ChangeItemAsync(Owner, rule.Id, rule.Text, MemoryKind.Project, ["Extra"], CancellationToken.None)).ShouldBe(MemoryOutcome.CapReached);
+        (await ReadItemAsync(rule.Id)).Kind.ShouldBe(MemoryKind.Rule);
+        (await Store().ChangeItemAsync(Owner, project.Id, "Project renamed.", MemoryKind.Decision, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+    }
+
+    [Test]
+    public async Task The_duplicate_check_covers_every_kind()
+    {
+        await ActivateAsync("Keep answers short.", MemoryKind.Rule);
+
+        (await Store().ActivateItemAsync(Command("keep answers short.", MemoryKind.Decision, "Answers"), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.Duplicate);
+    }
+
+    [Test]
+    public async Task A_candidate_keeps_its_keywords()
+    {
+        var card = await AddCandidateAsync("Project Atlas.", kind: MemoryKind.Project, keywords: ["Atlas", "Abgabe"]);
+
+        var overview = await Store().OverviewAsync(Owner, CancellationToken.None);
+
+        overview.Candidates.Single(candidate => candidate.Id == card.Id).Keywords.ShouldBe(["Atlas", "Abgabe"]);
+
+        (await Store().ActivateItemAsync(FromCandidate(card, card.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.Done);
+        (await Store().OverviewAsync(Owner, CancellationToken.None)).Items.Single().Keywords.ShouldBe(["Atlas", "Abgabe"]);
+    }
+
+    [Test]
+    public async Task The_overview_counts_per_kind()
+    {
+        var keptProject = await AddCandidateAsync("Project Atlas.", kind: MemoryKind.Project, keywords: ["Atlas"]);
+        var keptDecision = await AddCandidateAsync("Host at Hetzner.", kind: MemoryKind.Decision, keywords: ["Hetzner"]);
+        var rejectedDecision = await AddCandidateAsync("Skip the invoices.", kind: MemoryKind.Decision, keywords: ["invoices"]);
+        await AddCandidateAsync("Keep it short.", kind: MemoryKind.Preference);
+        await AddCandidateAsync("Waiting rule.", kind: MemoryKind.Rule);
+        await Store().ActivateItemAsync(FromCandidate(keptProject, keptProject.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None);
+        await Store().ActivateItemAsync(
+            FromCandidate(keptDecision, keptDecision.ProposedText, MemoryCandidateStatus.Changed) with { Kind = MemoryKind.Rule, Keywords = [] },
+            CancellationToken.None);
+        await Store().RejectCandidateAsync(Owner, rejectedDecision.Id, CancellationToken.None);
+
+        var overview = await Store().OverviewAsync(Owner, CancellationToken.None);
+
+        overview.Counts.ShouldBe(new MemoryCounts(5, 2, 1, 0));
+        overview.CountsByKind.ShouldBe(
+            [
+                new MemoryKindCounts(MemoryKind.Preference, 1, 0, 0, 0),
+                new MemoryKindCounts(MemoryKind.Rule, 1, 0, 0, 0),
+                new MemoryKindCounts(MemoryKind.Project, 1, 1, 0, 0),
+                new MemoryKindCounts(MemoryKind.Decision, 2, 1, 1, 0),
+            ]);
+    }
+
+    [Test]
+    public async Task The_counts_per_kind_leave_out_commands_and_pasted_cards_like_the_totals()
+    {
+        var byCommand = await AddCandidateAsync("Project Atlas.", kind: MemoryKind.Project, keywords: ["Atlas"]);
+        await AddCandidateAsync("Pasted project.", origin: MemoryCandidateOrigin.PastedByCommand, kind: MemoryKind.Project);
+        await Store().ActivateItemAsync(
+            FromCandidate(byCommand, byCommand.ProposedText, MemoryCandidateStatus.Accepted) with { Origin = MemoryItemOrigin.OwnerCommand },
+            CancellationToken.None);
+
+        var overview = await Store().OverviewAsync(Owner, CancellationToken.None);
+
+        overview.Counts.ShouldBe(new MemoryCounts(0, 0, 0, 0));
+        overview.CountsByKind.Count.ShouldBe(Enum.GetValues<MemoryKind>().Length);
+        overview.CountsByKind.ShouldAllBe(counts => counts.Proposed == 0 && counts.Kept == 0 && counts.Rejected == 0 && counts.Expired == 0);
+    }
+
     private static async Task AssertCandidateStatusAsync(Guid candidateId, MemoryCandidateStatus status)
     {
         await using var context = TestDatabase.CreateContext();
@@ -404,21 +666,46 @@ public class MemoryStoreTests
 
     private MemoryStore Store() => new(TestDatabase.CreateContext(), _clock, _locks);
 
-    private static MemoryActivation Command(string text) =>
-        new(Owner, MemoryKind.Rule, text, "Kunden immer per Sie.", MemoryItemOrigin.OwnerCommand, null, null, null);
+    private static MemoryActivation Command(string text, MemoryKind kind = MemoryKind.Rule, params string[] keywords) =>
+        new(Owner, kind, text, "Kunden immer per Sie.", MemoryItemOrigin.OwnerCommand, null, null, null, keywords);
 
     private static MemoryActivation FromCandidate(MemoryCandidate candidate, string text, MemoryCandidateStatus decision) =>
-        new(Owner, candidate.Kind, text, candidate.OriginQuote, MemoryItemOrigin.Proposed, candidate.Id, decision, null);
+        new(Owner, candidate.Kind, text, candidate.OriginQuote, MemoryItemOrigin.Proposed, candidate.Id, decision, null, candidate.Keywords);
+
+    private async Task<MemoryItem> ActivateAsync(string text, MemoryKind kind, params string[] keywords)
+    {
+        var result = await Store().ActivateItemAsync(Command(text, kind, keywords), CancellationToken.None);
+        result.Outcome.ShouldBe(MemoryOutcome.Done);
+        return result.Item!;
+    }
+
+    private async Task<int> FillAlwaysOnAsync()
+    {
+        var stored = 0;
+        while ((await Store().ActivateItemAsync(Command($"{stored:D3} " + new string('y', 290)), CancellationToken.None)).Outcome == MemoryOutcome.Done)
+        {
+            stored++;
+        }
+
+        return stored;
+    }
+
+    private static async Task<MemoryItem> ReadItemAsync(Guid id)
+    {
+        await using var context = TestDatabase.CreateContext();
+        return await context.Set<MemoryItem>().SingleAsync(row => row.Id == id);
+    }
 
     private async Task<MemoryCandidate> AddCandidateAsync(
-        string text, Guid? replaces = null, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? offeredIn = null) =>
+        string text, Guid? replaces = null, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? offeredIn = null,
+        MemoryKind kind = MemoryKind.Preference, params string[] keywords) =>
         (await Store().AddCandidateAsync(
             new MemoryCandidate
             {
-                Id = Guid.NewGuid(), OwnerId = Owner, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "original " + text,
+                Id = Guid.NewGuid(), OwnerId = Owner, Kind = kind, ProposedText = text, OriginQuote = "original " + text,
                 Origin = origin, ConversationId = Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting, ReplacesItemId = replaces,
                 OfferedInConversation = offeredIn, CreatedUtc = _clock.Now.UtcDateTime,
-                ExpiresUtc = _clock.Now.UtcDateTime.AddDays(MemoryLimits.CandidateExpiryDays),
+                ExpiresUtc = _clock.Now.UtcDateTime.AddDays(MemoryLimits.CandidateExpiryDays), Keywords = keywords.ToList(),
             },
             CancellationToken.None))!;
 

@@ -9,7 +9,7 @@ namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 
 /// <summary>
 /// The memory tables of Regista's database (scoped, one database context) and the only code that sets an item active: text 1-300
-/// characters, no duplicate of an active text, the items block within its cap, a waiting candidate marked Accepted or Changed, a
+/// characters, no duplicate of an active text (over every kind), the always-on items (preference, rule) within the items block cap and the anchored items (project, decision) within their own count cap, keywords that fit the kind, a waiting candidate marked Accepted or Changed, a
 /// replaced item withdrawn, all in one save. A change proposal whose replaced item was edited or withdrawn after the card was made is
 /// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired whenever candidates are listed, found or
 /// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
@@ -124,6 +124,12 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             return new MemoryActivationResult(MemoryOutcome.TextInvalid, null);
         }
 
+        var keywords = ValidKeywords(activation.Kind, activation.Keywords, []);
+        if (keywords is null)
+        {
+            return new MemoryActivationResult(MemoryOutcome.KeywordsInvalid, null);
+        }
+
         MemoryCandidate? candidate = null;
         if (activation.CandidateId is { } candidateId)
         {
@@ -158,7 +164,7 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             return new MemoryActivationResult(MemoryOutcome.Duplicate, null);
         }
 
-        if (!MemoryPromptBlock.Fits(remaining.Select(item => item.Text).Append(text)))
+        if (!FitsGroup(remaining, activation.Kind, text))
         {
             return new MemoryActivationResult(MemoryOutcome.CapReached, null);
         }
@@ -177,6 +183,7 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             ChangedUtc = now,
             ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
             CandidateId = candidate?.Id,
+            Keywords = keywords.ToList(),
         };
         db.Add(stored);
         if (candidate is not null)
@@ -214,10 +221,12 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
         return MemoryOutcome.Done;
     }
 
-    public Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken) =>
-        locks.RunAsync(ownerId, () => ChangeItemCoreAsync(ownerId, itemId, text, cancellationToken), cancellationToken);
+    public Task<MemoryOutcome> ChangeItemAsync(
+        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => ChangeItemCoreAsync(ownerId, itemId, text, kind, keywords, cancellationToken), cancellationToken);
 
-    private async Task<MemoryOutcome> ChangeItemCoreAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken)
+    private async Task<MemoryOutcome> ChangeItemCoreAsync(
+        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken)
     {
         var active = await ActiveTrackedAsync(ownerId, cancellationToken);
         var item = active.FirstOrDefault(row => row.Id == itemId);
@@ -232,18 +241,28 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             return MemoryOutcome.TextInvalid;
         }
 
+        var newKind = kind ?? item.Kind;
+        var newKeywords = ValidKeywords(newKind, keywords, MemoryKinds.IsAnchored(item.Kind) ? item.Keywords : []);
+        if (newKeywords is null)
+        {
+            return MemoryOutcome.KeywordsInvalid;
+        }
+
         var others = active.Where(row => row != item).ToList();
         if (others.Any(row => SameText(row.Text, trimmed)))
         {
             return MemoryOutcome.Duplicate;
         }
 
-        if (!MemoryPromptBlock.Fits(others.Select(row => row.Text).Append(trimmed)))
+        var staysInGroup = MemoryKinds.IsAnchored(newKind) == MemoryKinds.IsAnchored(item.Kind);
+        if (!FitsGroup(others, newKind, trimmed, staysInGroup))
         {
             return MemoryOutcome.CapReached;
         }
 
         item.Text = trimmed;
+        item.Kind = newKind;
+        item.Keywords = newKeywords.ToList();
         item.ChangedUtc = Now();
         await db.SaveChangesAsync(cancellationToken);
         return MemoryOutcome.Done;
@@ -339,16 +358,15 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
         var proposals = db.Set<MemoryCandidate>()
             .Where(candidate => candidate.OwnerId == ownerId && candidate.Origin == MemoryCandidateOrigin.Proposed
                 && !db.Set<MemoryItem>().Any(item => item.CandidateId == candidate.Id && item.Origin == MemoryItemOrigin.OwnerCommand));
-        var counts = new MemoryCounts(
-            await proposals.CountAsync(cancellationToken),
-            await proposals.CountAsync(
-                candidate => candidate.Status == MemoryCandidateStatus.Accepted || candidate.Status == MemoryCandidateStatus.Changed,
-                cancellationToken),
-            await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Rejected, cancellationToken),
-            await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Expired, cancellationToken));
+        var grouped = (await proposals.GroupBy(candidate => new { candidate.Kind, candidate.Status })
+            .Select(group => new { group.Key.Kind, group.Key.Status, Count = group.Count() })
+            .ToListAsync(cancellationToken))
+            .ToLookup(row => row.Kind);
+        var byKind = Enum.GetValues<MemoryKind>().Select(kind => KindCounts(kind, grouped[kind].ToDictionary(row => row.Status, row => row.Count))).ToList();
+        var counts = new MemoryCounts(byKind.Sum(row => row.Proposed), byKind.Sum(row => row.Kept), byKind.Sum(row => row.Rejected), byKind.Sum(row => row.Expired));
         var activeTexts = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.Text);
         return new MemoryOverview(items.Select(MemoryItemView.Of).ToList(), candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts,
-            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList());
+            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), byKind);
     }
 
     public async Task<MemoryCurrent> CurrentAsync(
@@ -395,6 +413,35 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
                 set => set.SetProperty(candidate => candidate.Status, MemoryCandidateStatus.Expired)
                     .SetProperty(candidate => candidate.DecidedUtc, (DateTime?)now),
                 cancellationToken);
+    }
+
+    private static MemoryKindCounts KindCounts(MemoryKind kind, IReadOnlyDictionary<MemoryCandidateStatus, int> byStatus)
+    {
+        int Of(MemoryCandidateStatus status) => byStatus.GetValueOrDefault(status);
+        return new MemoryKindCounts(
+            kind, byStatus.Values.Sum(), Of(MemoryCandidateStatus.Accepted) + Of(MemoryCandidateStatus.Changed), Of(MemoryCandidateStatus.Rejected),
+            Of(MemoryCandidateStatus.Expired));
+    }
+
+    private static IReadOnlyList<string>? ValidKeywords(MemoryKind kind, IReadOnlyList<string>? given, IReadOnlyList<string> stored)
+    {
+        if (!MemoryKinds.IsAnchored(kind))
+        {
+            return given is { Count: > 0 } ? null : [];
+        }
+
+        var cleaned = MemoryKeywords.Clean(given ?? stored);
+        return cleaned.Count > 0 ? cleaned : null;
+    }
+
+    private static bool FitsGroup(IReadOnlyList<MemoryItem> others, MemoryKind kind, string text, bool staysInGroup = false)
+    {
+        if (!MemoryKinds.IsAnchored(kind))
+        {
+            return MemoryPromptBlock.Fits(others.Where(item => !MemoryKinds.IsAnchored(item.Kind)).Select(item => item.Text).Append(text));
+        }
+
+        return staysInGroup || others.Count(item => MemoryKinds.IsAnchored(item.Kind)) < MemoryLimits.AnchoredMaxActive;
     }
 
     private static bool IsValidText(string text) => text.Length > 0 && text.Length <= MemoryLimits.ItemMaxChars;

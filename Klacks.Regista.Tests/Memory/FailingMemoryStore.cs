@@ -34,7 +34,7 @@ internal sealed class FailingMemoryStore : IMemoryStore
 
     public Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
 
-    public Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
+    public Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
 
     public Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
 

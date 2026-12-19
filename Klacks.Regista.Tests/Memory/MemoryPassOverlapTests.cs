@@ -55,7 +55,7 @@ public class MemoryPassOverlapTests
         await using (var scope = bed.Factory.Services.CreateAsyncScope())
         {
             var activated = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
-                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Preference, "Keep answers short.", "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+                new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Preference, "Keep answers short.", "q", MemoryItemOrigin.OwnerCommand, null, null, null, []),
                 CancellationToken.None);
             activated.Outcome.ShouldBe(MemoryOutcome.Done);
         }

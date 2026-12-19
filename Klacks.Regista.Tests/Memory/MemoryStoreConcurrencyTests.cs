@@ -59,7 +59,7 @@ public class MemoryStoreConcurrencyTests
             var candidate = await AddCandidateAsync($"Candidate {round}.");
             var results = await Task.WhenAll(Enumerable.Range(0, Contenders).Select(index => Task.Run(() => Store().ActivateItemAsync(
                 new MemoryActivation(
-                    Owner, MemoryKind.Rule, $"Accepted {round} {index}.", "q", MemoryItemOrigin.Proposed, candidate.Id, MemoryCandidateStatus.Accepted, null),
+                    Owner, MemoryKind.Rule, $"Accepted {round} {index}.", "q", MemoryItemOrigin.Proposed, candidate.Id, MemoryCandidateStatus.Accepted, null, []),
                 CancellationToken.None))));
 
             results.Count(result => result.Outcome == MemoryOutcome.Done).ShouldBe(1);
@@ -92,7 +92,7 @@ public class MemoryStoreConcurrencyTests
     private MemoryStore Store() => new(TestDatabase.CreateContext(), _clock, _locks);
 
     private static MemoryActivation Command(string text) =>
-        new(Owner, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null);
+        new(Owner, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null, []);
 
     private async Task<MemoryItem> FillToCapAsync()
     {

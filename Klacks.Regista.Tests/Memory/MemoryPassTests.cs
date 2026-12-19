@@ -553,7 +553,7 @@ public class MemoryPassTests
     private static async Task EditItemAsync(OrchestrationTestBed bed, Guid itemId, string text)
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();
-        (await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ChangeItemAsync(SingleOwnerId.OwnerId, itemId, text, CancellationToken.None))
+        (await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ChangeItemAsync(SingleOwnerId.OwnerId, itemId, text, null, null, CancellationToken.None))
             .ShouldBe(MemoryOutcome.Done);
     }
 
@@ -563,7 +563,7 @@ public class MemoryPassTests
         return await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
             new MemoryActivation(
                 SingleOwnerId.OwnerId, card.Kind, card.ProposedText, card.OriginQuote, MemoryItemOrigin.Proposed, card.Id,
-                MemoryCandidateStatus.Accepted, card.ReplacesItemId),
+                MemoryCandidateStatus.Accepted, card.ReplacesItemId, []),
             CancellationToken.None);
     }
 
@@ -615,7 +615,7 @@ public class MemoryPassTests
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
-            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null, []),
             CancellationToken.None);
     }
 
@@ -637,7 +637,7 @@ public class MemoryPassTests
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
-            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.PastedByCommand, null, null, null),
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.PastedByCommand, null, null, null, []),
             CancellationToken.None);
         return result.Item!;
     }

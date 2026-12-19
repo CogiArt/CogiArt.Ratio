@@ -228,7 +228,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         memory.ActivateItemAsync(
             new MemoryActivation(
                 request.OwnerId, kind, entry.Text, entry.Quote, MemoryItemOrigin.OwnerCommand, candidateId,
-                candidateId is null ? null : MemoryCandidateStatus.Accepted, null),
+                candidateId is null ? null : MemoryCandidateStatus.Accepted, null, []),
             cancellationToken);
 
     private Task<MemoryCandidate?> AddCandidateAsync(

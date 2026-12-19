@@ -41,6 +41,24 @@ public class MemoryRunApiTests
     }
 
     [Test]
+    public async Task An_active_project_never_stands_in_the_always_on_block()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await AddItemAsync("Address customers formally.", MemoryItemStatus.Active);
+        await AddItemAsync("Project Atlas is for the Spitex.", MemoryItemStatus.Active, MemoryKind.Project, ["Atlas"]);
+
+        var run = await bed.RunAsync("Write to Mrs Muster");
+
+        run.GetProperty("status").GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
+        var prompt = bed.Llm.Requests[0].SystemPrompt;
+        prompt.ShouldContain("- Address customers formally.");
+        prompt.ShouldNotContain("Project Atlas is for the Spitex.");
+        prompt.ShouldNotContain(MemoryTexts.SelectedBlockHeading);
+        run.GetProperty("memory").GetProperty("activeItems").EnumerateArray().Select(item => item.GetProperty("text").GetString())
+            .ShouldBe(["Address customers formally."]);
+    }
+
+    [Test]
     public async Task The_view_names_the_owners_original_sentence_of_each_active_item()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
@@ -72,14 +90,15 @@ public class MemoryRunApiTests
         bed.Llm.Requests[0].SystemPrompt.ShouldNotContain(MemoryTexts.PromptBlockHeading);
     }
 
-    private static async Task<Guid> AddItemAsync(string text, MemoryItemStatus status)
+    private static async Task<Guid> AddItemAsync(
+        string text, MemoryItemStatus status, MemoryKind kind = MemoryKind.Rule, IReadOnlyList<string>? keywords = null)
     {
         var now = DateTime.UtcNow;
         var item = new MemoryItem
         {
-            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Rule, Text = text, OriginQuote = "Original: " + text,
+            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = kind, Text = text, OriginQuote = "Original: " + text,
             Origin = MemoryItemOrigin.OwnerCommand, Status = status, CreatedUtc = now, ChangedUtc = now,
-            ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
+            ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays), Keywords = keywords?.ToList() ?? [],
         };
         await using var context = TestDatabase.CreateContext();
         context.Add(item);

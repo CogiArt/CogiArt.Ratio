@@ -11,6 +11,7 @@ using Klacks.Common.Api.McpClient.Run;
 using Klacks.Common.Api.McpClient.Service;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Domain.Constants;
+using Klacks.Regista.Api.Domain.Memory;
 using Microsoft.Extensions.Options;
 
 namespace Klacks.Regista.Api.Application.Orchestration;
@@ -151,7 +152,7 @@ public sealed class OrchestrationRunLoop(
         try
         {
             var items = await memory.ActiveItemsAsync(state.OwnerId, cancellationToken);
-            return items.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote)).ToList();
+            return items.Where(item => !MemoryKinds.IsAnchored(item.Kind)).Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote)).ToList();
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

@@ -142,7 +142,7 @@ public class MemoryRunViewCurrentTests
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
-            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null, []),
             CancellationToken.None);
         return result.Item!.Id;
     }

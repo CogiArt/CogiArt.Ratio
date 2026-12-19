@@ -27,7 +27,10 @@ public interface IMemoryStore
 
     Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken);
 
-    Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken);
+    /// <param name="kind">The new kind, or null to keep the kind</param>
+    /// <param name="keywords">The new keywords, or null to keep them (an always-on result clears them when none are given)</param>
+    Task<MemoryOutcome> ChangeItemAsync(
+        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken);
 
     Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken);
 
