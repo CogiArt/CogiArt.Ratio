@@ -10,7 +10,7 @@ import frTexts from './fr.json';
 import itTexts from './it.json';
 
 const CATALOGUES: Readonly<Record<string, TranslationCatalogue>> = { de: deTexts, en: enTexts, fr: frTexts, it: itTexts };
-const TASK_LABEL_KEYS: readonly string[] = ['regista.task.orchestration', 'regista.task.summary'];
+const TASK_LABEL_KEYS: readonly string[] = ['regista.task.memory-pass', 'regista.task.orchestration', 'regista.task.summary'];
 const LANGUAGES = Object.keys(CATALOGUES).map((language) => [language]);
 
 describe('Regista language files', () => {
@@ -18,7 +18,7 @@ describe('Regista language files', () => {
     expect(missingAppKeys(CATALOGUES[language])).toEqual([]);
   });
 
-  it.each(LANGUAGES)('%s brings every text the LLM section needs and the labels of the two tasks', (language) => {
+  it.each(LANGUAGES)('%s brings every text the LLM section needs and the labels of the three tasks', (language) => {
     expect(missingRequiredAppKeys(CATALOGUES[language], [...LLM_REQUIRED_APP_KEYS, ...TASK_LABEL_KEYS])).toEqual([]);
   });
 

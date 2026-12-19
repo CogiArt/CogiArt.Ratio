@@ -72,6 +72,7 @@
   "regista.stop.run-expired": "Regista stopped: the request has expired.",
   "regista.stop.time-budget": "Regista stopped: the request took too long.",
   "regista.stop.token-budget": "Regista stopped: the request used up its token budget.",
+  "regista.task.memory-pass": "Memory (proposals to remember)",
   "regista.task.orchestration": "Orchestration",
   "regista.task.summary": "Summary"
 }

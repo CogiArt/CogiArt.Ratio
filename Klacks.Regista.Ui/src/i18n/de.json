@@ -72,6 +72,7 @@
   "regista.stop.run-expired": "Regista hat abgebrochen: Die Anfrage ist abgelaufen.",
   "regista.stop.time-budget": "Regista hat abgebrochen: Die Anfrage dauerte zu lange.",
   "regista.stop.token-budget": "Regista hat abgebrochen: Die Anfrage hat ihr Token-Budget aufgebraucht.",
+  "regista.task.memory-pass": "Gedächtnis (Vorschläge zum Merken)",
   "regista.task.orchestration": "Orchestrierung",
   "regista.task.summary": "Zusammenfassung"
 }

@@ -72,6 +72,7 @@
   "regista.stop.run-expired": "Regista si è fermato: la richiesta è scaduta.",
   "regista.stop.time-budget": "Regista si è fermato: la richiesta ha richiesto troppo tempo.",
   "regista.stop.token-budget": "Regista si è fermato: la richiesta ha esaurito il suo budget di token.",
+  "regista.task.memory-pass": "Memoria (proposte da ricordare)",
   "regista.task.orchestration": "Orchestrazione",
   "regista.task.summary": "Riassunto"
 }

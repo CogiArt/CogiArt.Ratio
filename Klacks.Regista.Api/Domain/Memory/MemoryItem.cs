@@ -1,0 +1,32 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace Klacks.Regista.Api.Domain.Memory;
+
+/// <summary>
+/// One confirmed preference or rule of an owner (table <c>memory_items</c>): the English sentence that enters the system prompt, the
+/// owner's original sentence it rests on, where it came from, whether it applies, and its dates.
+/// </summary>
+public sealed class MemoryItem
+{
+    public Guid Id { get; set; }
+
+    public int OwnerId { get; set; }
+
+    public MemoryKind Kind { get; set; }
+
+    public string Text { get; set; } = string.Empty;
+
+    public string OriginQuote { get; set; } = string.Empty;
+
+    public MemoryItemOrigin Origin { get; set; }
+
+    public MemoryItemStatus Status { get; set; }
+
+    public DateTime CreatedUtc { get; set; }
+
+    public DateTime ChangedUtc { get; set; }
+
+    public DateTime ReviewUtc { get; set; }
+
+    public Guid? CandidateId { get; set; }
+}

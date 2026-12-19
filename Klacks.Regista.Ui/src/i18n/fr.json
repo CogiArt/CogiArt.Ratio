@@ -72,6 +72,7 @@
   "regista.stop.run-expired": "Regista s’est arrêté : la demande a expiré.",
   "regista.stop.time-budget": "Regista s’est arrêté : la demande a pris trop de temps.",
   "regista.stop.token-budget": "Regista s’est arrêté : la demande a épuisé son budget de jetons.",
+  "regista.task.memory-pass": "Mémoire (propositions à retenir)",
   "regista.task.orchestration": "Orchestration",
   "regista.task.summary": "Résumé"
 }
