@@ -13,4 +13,5 @@ export interface RunMemory {
   stored: MemoryItem[];
   capReached: boolean;
   mayContradict: MemoryContradiction[];
+  incomplete: boolean;
 }

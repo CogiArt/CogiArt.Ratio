@@ -64,6 +64,7 @@
   "regista.memory.error.not-allowed": "This is not possible in its current state.",
   "regista.memory.error.not-found": "This entry no longer exists.",
   "regista.memory.error.text-invalid": "The text must be 1 to 300 characters long.",
+  "regista.memory.incomplete": "The rest of this conversation could not be checked.",
   "regista.memory.kind.preference": "Preference",
   "regista.memory.kind.rule": "Rule",
   "regista.memory.may-contradict": "May contradict:",

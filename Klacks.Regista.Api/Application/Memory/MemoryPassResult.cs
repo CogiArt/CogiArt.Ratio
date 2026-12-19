@@ -7,8 +7,10 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// <summary>
 /// What a pass came to: Done or NotNoted, the candidates offered under the run (pasted-command cards first, then at most two
 /// proposals), the items the owner's command stored, whether a command was refused because the memory is full, and the hints that a
-/// stored command may contradict an item that stays active.
+/// stored command may contradict an item that stays active. Incomplete is true when the pass failed after it had already stored an
+/// item or made a card: what is listed stays, the rest of the conversation was not checked.
 /// </summary>
 public sealed record MemoryPassResult(
     RunMemoryState State, IReadOnlyList<MemoryCandidateView> Offered, IReadOnlyList<MemoryItemView> Stored, bool CapReached,
-    IReadOnlyList<MemoryContradictionView> MayContradict);
+    IReadOnlyList<MemoryContradictionView> MayContradict,
+    bool Incomplete = false);

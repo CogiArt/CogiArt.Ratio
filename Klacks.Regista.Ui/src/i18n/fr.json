@@ -64,6 +64,7 @@
   "regista.memory.error.not-allowed": "Ce n’est pas possible dans cet état.",
   "regista.memory.error.not-found": "Cette entrée n’existe plus.",
   "regista.memory.error.text-invalid": "Le texte doit compter de 1 à 300 caractères.",
+  "regista.memory.incomplete": "Le reste de cette conversation n’a pas pu être vérifié.",
   "regista.memory.kind.preference": "Préférence",
   "regista.memory.kind.rule": "Règle",
   "regista.memory.may-contradict": "Contredit peut-être :",

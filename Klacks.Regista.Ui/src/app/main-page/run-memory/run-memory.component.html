@@ -4,6 +4,9 @@
 @if (notNoted()) {
   <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.not-noted' | translate }}</p>
 }
+@if (memory().incomplete) {
+  <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.incomplete' | translate }}</p>
+}
 @if (memory().capReached) {
   <p class="regista-run-memory-notice" role="alert">{{ 'regista.memory.cap-reached' | translate }}</p>
 }

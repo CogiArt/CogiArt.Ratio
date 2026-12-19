@@ -36,38 +36,46 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         var mayContradict = new List<MemoryContradictionView>();
         var cards = new List<MemoryCandidateView>();
         var capReached = false;
-        if (input.HasSpeech)
+        try
         {
-            var entries = await AskAsync(input, cancellationToken);
-            if (entries is null)
+            if (input.HasSpeech)
             {
-                state = RunMemoryState.NotNoted;
-            }
-            else
-            {
-                var waiting = await memory.WaitingCandidatesAsync(request.OwnerId, cancellationToken);
-                var activeKeys = active.Select(item => MemoryQuote.DuplicateKey(item.Text)).ToHashSet();
-                var known = new Dictionary<string, Guid?>();
-                foreach (var (text, candidateId) in waiting.Select(candidate => (candidate.ProposedText, (Guid?)candidate.Id))
-                    .Concat(rejections.Select(candidate => (candidate.ProposedText, (Guid?)null))))
+                var entries = await AskAsync(input, cancellationToken);
+                if (entries is null)
                 {
-                    var key = MemoryQuote.DuplicateKey(text);
-                    if (!activeKeys.Contains(key))
+                    state = RunMemoryState.NotNoted;
+                }
+                else
+                {
+                    var waiting = await memory.WaitingCandidatesAsync(request.OwnerId, cancellationToken);
+                    var activeKeys = active.Select(item => MemoryQuote.DuplicateKey(item.Text)).ToHashSet();
+                    var known = new Dictionary<string, Guid?>();
+                    foreach (var (text, candidateId) in waiting.Select(candidate => (candidate.ProposedText, (Guid?)candidate.Id))
+                        .Concat(rejections.Select(candidate => (candidate.ProposedText, (Guid?)null))))
                     {
-                        known.TryAdd(key, candidateId);
+                        var key = MemoryQuote.DuplicateKey(text);
+                        if (!activeKeys.Contains(key))
+                        {
+                            known.TryAdd(key, candidateId);
+                        }
+                    }
+
+                    var seen = activeKeys.Concat(known.Keys).ToHashSet();
+                    foreach (var entry in entries)
+                    {
+                        capReached |= await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, cancellationToken);
                     }
                 }
-
-                var seen = activeKeys.Concat(known.Keys).ToHashSet();
-                foreach (var entry in entries)
-                {
-                    capReached |= await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, cancellationToken);
-                }
             }
-        }
 
-        var offered = await memory.OfferAsync(request.OwnerId, request.ConversationId, cancellationToken);
-        return new MemoryPassResult(state, cards.Concat(offered.Select(MemoryCandidateView.Of)).ToList(), stored, capReached, mayContradict);
+            var offered = await memory.OfferAsync(request.OwnerId, request.ConversationId, cancellationToken);
+            return new MemoryPassResult(state, cards.Concat(offered.Select(MemoryCandidateView.Of)).ToList(), stored, capReached, mayContradict);
+        }
+        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0)
+        {
+            logger.LogWarning("Memory pass: failed after storing ({ExceptionType})", exception.GetType().Name);
+            return new MemoryPassResult(RunMemoryState.Done, cards, stored, capReached, mayContradict, Incomplete: true);
+        }
     }
 
     /// <summary>The one model call of the pass, with its own timeout and output cap; null when it failed or its output was invalid.

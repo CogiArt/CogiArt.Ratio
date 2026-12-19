@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using Klacks.Common.Api.Core;
+using Klacks.Common.Api.Llm.Providers;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Constants;
@@ -9,6 +10,7 @@ using Klacks.Regista.Tests.Integration;
 using Klacks.Regista.Tests.Orchestration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Shouldly;
 
 namespace Klacks.Regista.Tests.Memory;
@@ -277,6 +279,39 @@ public class MemoryPassTests
         result.Stored.ShouldBeEmpty();
         (await CandidateAsync(waiting)).Status.ShouldBe(MemoryCandidateStatus.Waiting);
         await CountsAsync(items: filled, candidates: 1);
+    }
+
+    [Test]
+    public async Task A_pass_that_fails_after_an_activation_keeps_the_stored_item_and_says_the_rest_was_not_checked()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Address customers formally.", "Kunden immer per Sie", true))));
+
+        var result = await PartialPassAsync(bed, [[Speech("Merk dir: Kunden immer per Sie.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Incomplete.ShouldBeTrue();
+        result.Stored.ShouldHaveSingleItem().Status.ShouldBe(MemoryItemStatus.Active);
+        await CountsAsync(items: 1, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_pass_that_fails_with_nothing_stored_still_throws_so_nothing_is_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Keep answers short.", "mir bitte kurz", false))));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => PartialPassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]));
+    }
+
+    private static async Task<MemoryPassResult> PartialPassAsync(OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var pass = new MemoryPass(
+            new ActivateThenFailMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<MemoryPass>>());
+        return await pass.RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
     }
 
     private static async Task<MemoryPassResult> PassAsync(OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages)

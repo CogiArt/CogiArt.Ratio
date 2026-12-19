@@ -64,6 +64,7 @@
   "regista.memory.error.not-allowed": "Non è possibile in questo stato.",
   "regista.memory.error.not-found": "Questa voce non esiste più.",
   "regista.memory.error.text-invalid": "Il testo deve avere da 1 a 300 caratteri.",
+  "regista.memory.incomplete": "Il resto di questa conversazione non ha potuto essere controllato.",
   "regista.memory.kind.preference": "Preferenza",
   "regista.memory.kind.rule": "Regola",
   "regista.memory.may-contradict": "Potrebbe contraddire:",

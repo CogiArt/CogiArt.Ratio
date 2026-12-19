@@ -886,6 +886,16 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.regista-run-memory-contradiction')).toBeNull();
     });
 
+    it('keeps the stored item with Undo and says the rest of the conversation could not be checked', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([answeredRun({ state: 'Done', stored: [memoryItem()], incomplete: true })]);
+      fixture.detectChanges();
+
+      expect(element.querySelector('regista-memory-item-card .regista-memory-withdraw')?.textContent).toContain('regista.memory.undo');
+      const notices = Array.from(element.querySelectorAll('.regista-run-memory-notice')).map((node) => node.textContent?.trim());
+      expect(notices).toEqual(['regista.memory.incomplete']);
+    });
+
     it('names the old item a directly stored item may contradict and points to the Memory page', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([

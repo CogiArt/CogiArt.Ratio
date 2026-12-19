@@ -64,6 +64,7 @@
   "regista.memory.error.not-allowed": "Das geht in diesem Zustand nicht.",
   "regista.memory.error.not-found": "Diesen Eintrag gibt es nicht mehr.",
   "regista.memory.error.text-invalid": "Der Text muss 1 bis 300 Zeichen lang sein.",
+  "regista.memory.incomplete": "Der Rest dieses Gesprächs konnte nicht geprüft werden.",
   "regista.memory.kind.preference": "Vorliebe",
   "regista.memory.kind.rule": "Regel",
   "regista.memory.may-contradict": "Widerspricht möglicherweise:",
