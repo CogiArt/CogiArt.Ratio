@@ -290,7 +290,7 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
 
     private static bool IsValidText(string text) => text.Length > 0 && text.Length <= MemoryLimits.ItemMaxChars;
 
-    private static bool SameText(string stored, string text) => string.Equals(stored.Trim(), text, StringComparison.OrdinalIgnoreCase);
+    private static bool SameText(string stored, string text) => string.Equals(MemoryQuote.DuplicateKey(stored), MemoryQuote.DuplicateKey(text), StringComparison.Ordinal);
 
     private DateTime Now() => clock.GetUtcNow().UtcDateTime;
 }

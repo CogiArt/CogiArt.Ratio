@@ -53,6 +53,22 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task Texts_that_differ_only_in_inner_whitespace_or_case_are_duplicates_on_activation()
+    {
+        (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Done);
+        (await Store().ActivateItemAsync(Command("keep  answers\tshort."), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Duplicate);
+    }
+
+    [Test]
+    public async Task A_change_to_a_text_that_differs_only_in_inner_whitespace_or_case_is_a_duplicate()
+    {
+        (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Done);
+        var second = await Store().ActivateItemAsync(Command("Use metric units."), CancellationToken.None);
+
+        (await Store().ChangeItemAsync(Owner, second.Item!.Id, "KEEP  answers short.", CancellationToken.None)).ShouldBe(MemoryOutcome.Duplicate);
+    }
+
+    [Test]
     public async Task The_block_cap_refuses_a_new_item_and_keeps_every_stored_one()
     {
         var stored = 0;
