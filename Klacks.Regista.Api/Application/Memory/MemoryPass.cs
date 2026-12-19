@@ -17,7 +17,8 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it; when that card is gone by the write, the command is stored without it) or a rejected one
 /// (the rejection stays), but never twice; a command never withdraws anything: a replaced item named by the model stays active and the result
 /// only names it as a possible contradiction (an unknown or foreign one is ignored); anything else that repeats a known text is dropped or becomes a waiting candidate. The
-/// waiting proposals are offered at the end, also when nothing was noted.
+/// waiting proposals are offered at the end, also when nothing was noted. A card the pass writes is dated at the moment the pass read the
+/// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made.
 /// </summary>
 /// <param name="memory">The owner's memory</param>
 /// <param name="llms">Resolves the model of the pass</param>
@@ -29,6 +30,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
     /// <param name="cancellationToken">Ends the pass on shutdown</param>
     public async Task<MemoryPassResult> RunAsync(MemoryPassRequest request, CancellationToken cancellationToken)
     {
+        var readUtc = clock.GetUtcNow().UtcDateTime;
         var active = await memory.ActiveItemsAsync(request.OwnerId, cancellationToken);
         var rejections = await memory.RecentRejectionsAsync(request.OwnerId, MemoryLimits.PassMaxRejections, cancellationToken);
         var input = MemoryPassInputBuilder.Build(request.OwnerMessages, active, rejections);
@@ -68,7 +70,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                     var discardedCommand = false;
                     foreach (var entry in entries)
                     {
-                        var outcome = await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
+                        var outcome = await ApplyAsync(request, input, entry, readUtc, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
                         capReached |= outcome == EntryOutcome.CapReached;
                         noted |= outcome == EntryOutcome.Noted;
                         discardedCommand |= outcome == EntryOutcome.DiscardedCommand;
@@ -125,12 +127,13 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         }
     }
 
+    /// <param name="readUtc">The moment the pass read the active items; the date of every card this pass writes</param>
     /// <param name="proposals">Ids of the waiting proposals this pass wrote (a later failure still ends as a partial result)</param>
     /// <param name="seen">Duplicate keys of the active items, the known candidates and what this pass already handled</param>
     /// <param name="known">Keys of the waiting proposals (their id), the waiting pasted cards (null, a command leaves them waiting) and the recent rejections (null) a command still stores</param>
     /// <returns>What came of the entry: ignored, a command discarded as unusable, something stored or offered, or a command refused because the memory is full</returns>
     private async Task<EntryOutcome> ApplyAsync(
-        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, IReadOnlyList<MemoryItem> active, HashSet<string> seen,
+        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, IReadOnlyList<MemoryItem> active, HashSet<string> seen,
         Dictionary<string, Guid?> known, List<MemoryItemView> stored, List<MemoryContradictionView> mayContradict, List<MemoryCandidateView> cards,
         List<Guid> proposals, CancellationToken cancellationToken)
     {
@@ -156,7 +159,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             {
                 var verbatim = pasted.Trim();
                 var card = await AddCandidateAsync(
-                    request, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry with { ReplacesItemId = null },
+                    request, readUtc, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry with { ReplacesItemId = null },
                     MemoryCandidateOrigin.PastedByCommand, cancellationToken);
                 cards.Add(MemoryCandidateView.Of(card!, active.ToDictionary(item => item.Id, item => item.Text)));
                 return EntryOutcome.Noted;
@@ -174,7 +177,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
 
         if (!entry.Command)
         {
-            if (await AddCandidateAsync(request, kind, entry.Text, entry, MemoryCandidateOrigin.Proposed, cancellationToken) is not { } proposal)
+            if (await AddCandidateAsync(request, readUtc, kind, entry.Text, entry, MemoryCandidateOrigin.Proposed, cancellationToken) is not { } proposal)
             {
                 return EntryOutcome.Ignored;
             }
@@ -228,10 +231,8 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             cancellationToken);
 
     private Task<MemoryCandidate?> AddCandidateAsync(
-        MemoryPassRequest request, MemoryKind kind, string text, MemoryPassEntry entry, MemoryCandidateOrigin origin, CancellationToken cancellationToken)
-    {
-        var now = clock.GetUtcNow().UtcDateTime;
-        return memory.AddCandidateAsync(
+        MemoryPassRequest request, DateTime readUtc, MemoryKind kind, string text, MemoryPassEntry entry, MemoryCandidateOrigin origin, CancellationToken cancellationToken) =>
+        memory.AddCandidateAsync(
             new MemoryCandidate
             {
                 Id = Guid.NewGuid(),
@@ -244,9 +245,8 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 Status = MemoryCandidateStatus.Waiting,
                 ReplacesItemId = entry.ReplacesItemId,
                 OfferedInConversation = origin == MemoryCandidateOrigin.PastedByCommand ? request.ConversationId : null,
-                CreatedUtc = now,
-                ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
+                CreatedUtc = readUtc,
+                ExpiresUtc = readUtc.AddDays(MemoryLimits.CandidateExpiryDays),
             },
             cancellationToken);
-    }
 }

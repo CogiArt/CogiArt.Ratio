@@ -29,6 +29,7 @@ namespace Klacks.Regista.Tests.Memory;
 public class MemoryPassTests
 {
     private const int FillPrefixChars = 4;
+    private const int EditDelayMilliseconds = 20;
     private static readonly Guid Conversation = Guid.NewGuid();
 
     [Test]
@@ -456,6 +457,59 @@ public class MemoryPassTests
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output()));
 
         await Should.ThrowAsync<InvalidOperationException>(() => PartialPassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]));
+    }
+
+    [Test]
+    public async Task A_card_made_by_the_pass_is_dated_at_the_moment_the_pass_read_the_items_and_cannot_replace_an_item_edited_meanwhile()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Answer in three sentences.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ =>
+        {
+            Thread.Sleep(EditDelayMilliseconds);
+            EditItemAsync(bed, old.Id, "Answer in four sentences.").GetAwaiter().GetResult();
+            Thread.Sleep(EditDelayMilliseconds);
+            return ScriptedLlm.Text(Output(Entry("Preference", "Answer in two sentences.", "in zwei Saetzen", false, old.Id)));
+        });
+
+        var result = await PassAsync(bed, [[Speech("Antworte mir in zwei Saetzen.")]]);
+
+        var card = await CandidateAsync(result.Offered.ShouldHaveSingleItem().Id);
+        var edited = await ItemAsync(old.Id);
+        card.CreatedUtc.ShouldBeLessThan(edited.ChangedUtc);
+        (await AcceptAsync(bed, card)).Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
+        (await ItemAsync(old.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+    }
+
+    [Test]
+    public async Task A_card_made_by_the_pass_can_still_be_accepted_when_its_item_was_not_changed_after_the_read()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Answer in three sentences.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Answer in two sentences.", "in zwei Saetzen", false, old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Antworte mir in zwei Saetzen.")]]);
+
+        var card = await CandidateAsync(result.Offered.ShouldHaveSingleItem().Id);
+        (await AcceptAsync(bed, card)).Outcome.ShouldBe(MemoryOutcome.Done);
+        (await ItemAsync(old.Id)).Status.ShouldBe(MemoryItemStatus.Withdrawn);
+    }
+
+    private static async Task EditItemAsync(OrchestrationTestBed bed, Guid itemId, string text)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        (await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ChangeItemAsync(SingleOwnerId.OwnerId, itemId, text, CancellationToken.None))
+            .ShouldBe(MemoryOutcome.Done);
+    }
+
+    private static async Task<MemoryActivationResult> AcceptAsync(OrchestrationTestBed bed, MemoryCandidate card)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+            new MemoryActivation(
+                SingleOwnerId.OwnerId, card.Kind, card.ProposedText, card.OriginQuote, MemoryItemOrigin.Proposed, card.Id,
+                MemoryCandidateStatus.Accepted, card.ReplacesItemId),
+            CancellationToken.None);
     }
 
     private static async Task<MemoryPassResult> PartialPassAsync(OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages)
