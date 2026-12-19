@@ -41,8 +41,6 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--spaceLg);
-  border: var(--borderWidthThin) solid var(--cardBorderColor);
-  border-radius: var(--radiusMd);
   background-color: var(--backgroundColorCard);
 }
 
@@ -163,8 +161,6 @@
   flex-direction: column;
   gap: var(--spaceSm);
   padding: var(--spaceLg);
-  border: var(--borderWidthThin) solid var(--cardBorderColor);
-  border-radius: var(--radiusMd);
 }
 
 .regista-confirm-title {
@@ -249,8 +245,6 @@
 .regista-call-notice {
   margin: 0;
   padding: var(--spaceMd) var(--spaceLg);
-  border: var(--borderWidthThin) solid var(--cardBorderColor);
-  border-radius: var(--radiusMd);
 }
 
 .regista-call-notice-unknown {

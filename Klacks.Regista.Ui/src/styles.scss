@@ -1,0 +1,4 @@
+// Regista's own global styles. Bootstrap, the tokens, the colour themes and the shared controls come from Klacks.Common
+// (core/styles/kc-global.scss, listed before this file in angular.json); this file adds the looks that only Regista has so far.
+
+@use "assets/standard-styles/standard-card.scss";

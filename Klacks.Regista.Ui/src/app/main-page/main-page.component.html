@@ -15,7 +15,7 @@
   }
 
   <section id="regista-chat" class="regista-chat" [attr.aria-label]="'regista.chat.label' | translate">
-    <div id="regista-chat-log" #chatLog class="regista-chat-log" role="log" aria-live="polite" (scroll)="onLogScroll()">
+    <div id="regista-chat-log" #chatLog class="regista-chat-log card-outline" role="log" aria-live="polite" (scroll)="onLogScroll()">
       @for (run of runs(); track run.id) {
         @for (message of run.messages; track $index) {
           <div
@@ -47,7 +47,7 @@
         }
 
         @for (pending of run.pending; track pending.id) {
-          <article class="regista-confirm-card" [attr.id]="'regista-confirm-' + pending.id">
+          <article class="regista-confirm-card card-outline" [attr.id]="'regista-confirm-' + pending.id">
             <h2 class="regista-confirm-title">{{ 'regista.confirm.title' | translate }}</h2>
             @if (pending.earlierCallMayHaveRun) {
               <p class="regista-confirm-warning" role="alert">
@@ -90,7 +90,7 @@
         }
 
         @for (notice of run.callNotices; track $index) {
-          <p class="regista-call-notice" [class.regista-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
+          <p class="regista-call-notice card-outline" [class.regista-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
             {{ callNoticeKey(notice) | translate: { app: notice.app, tool: notice.tool } }}
           </p>
         }

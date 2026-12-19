@@ -337,8 +337,31 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **Not in stage 1:** keyword anchors, vector search, projects and decisions, procedures, the shared selection component in the
   library, limits on tools while pasted text is part of a run, what happens at the review date.
 
+## Styling (the rule of Distill and Pennino, owner 2026-12-13)
+
+- No formatting in HTML or TypeScript: no `style=`, no `[ngStyle]`/`[style.*]`, no inline `styles:`, no host style binding. Local
+  stylesheets may keep layout (grid, flex, width, height, position, overflow, breakpoints). Values (spacing, corner, border width,
+  outline, shadow, font family and size, letter spacing, colours) come only from the global tokens of Klacks.Common; a look that comes
+  back becomes a global class. Guard: `src/app/style-tokens-only.guard.spec.ts` with `src/app/testing/style-tokens.testing.ts`
+  (copied from Pennino; the tokens are those of `common/.../core/styles/standard-styles`). Regista started clean: no named
+  exceptions, no permitted bindings, no allowlist; a new one needs a reason in the testing file.
+- Icon commands: the base look is Common's `standard-icon-command.scss`; `icon-command-global-only.guard.spec.ts` forbids a mixin or
+  a second load in Regista. Symbols with a meaning (circling arrows, magnifying glass, step back, cloud with an arrow down) come only
+  from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Regista files. Regista has no icon
+  commands yet; its buttons are text buttons (`btn`).
+- Regista's own global stylesheet is `src/styles.scss` (listed after `kc-global.scss` in `angular.json`); it loads
+  `src/assets/standard-styles/standard-card.scss` with `.card-outline` (thin `--cardBorderColor` border, `--radiusMd`).
+- Check of 2026-12-19 against Distill: Distill's `.surface-panel` has `--radiusLg` and is used for the assistant surface (action card,
+  transcript, banners); its small cards and blocks use `--radiusMd` (the owner merged 4, 5 and 6 px into `--radiusMd` on 2026-12-13).
+  Regista's bordered blocks already used `--radiusMd`, so they got a global class with that look instead of `.surface-panel`
+  (a switch to `--radiusLg` would have changed the look). The look did not change. `.card-outline` is a candidate for Common (wish below).
+
 ## Wishes for Klacks.Common (PC 2 builds them; Regista does not change the library)
 
+- **Card outline as a global class.** Regista repeats "thin `--cardBorderColor` border with `--radiusMd`" for its bordered blocks
+  and keeps it as `.card-outline` in its own `src/assets/standard-styles/standard-card.scss`. Common's `.surface-panel` has the same
+  border with `--radiusLg` and a card background. Wish: a Common class with `--radiusMd` (name open) so the apps share it; Regista
+  would then drop its own file.
 - **LLM readiness warning ignores the task models.** `defaultModelProblem` (`Klacks.Common.Ui/src/llm/shared/default-model-readiness.helper.ts`,
   used by `kc-llm-settings-section`) looks only at the default model, while the API's `LlmProviderFactory.ResolveForTaskAsync` first
   takes the task's own model and falls back to the default only when that is not usable and the task allows the fallback. Seen on

@@ -1,4 +1,4 @@
-<article class="regista-memory-card" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'regista-memory-candidate-' + candidate().id">
+<article class="regista-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'regista-memory-candidate-' + candidate().id">
   <p class="regista-memory-kind">{{ kindKey() | translate }}</p>
   @if (editing()) {
     <label class="regista-memory-edit-label" [attr.for]="'regista-memory-candidate-edit-' + candidate().id">{{ 'regista.memory.edit-label' | translate }}</label>
