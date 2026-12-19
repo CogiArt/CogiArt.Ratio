@@ -97,6 +97,19 @@ describe('Regista language files', () => {
     expect(CATALOGUES[language]['regista.memory.page.kept-share-kind-none']).toContain('{{kind}}');
   });
 
+  it.each([
+    ['de', 'Vorgeschlagen {{proposed}}, übernommen {{kept}}, abgelehnt {{rejected}}, abgelaufen {{expired}}', 'Du hast {{percent}} % der Vorschläge übernommen', '{{kind}}: {{percent}} % übernommen'],
+    ['en', 'Proposed {{proposed}}, kept {{kept}}, rejected {{rejected}}, expired {{expired}}', 'Kept {{percent}} % of the proposals', '{{kind}}: {{percent}} % kept'],
+    ['fr', 'Proposées {{proposed}}, conservées {{kept}}, refusées {{rejected}}, expirées {{expired}}', '{{percent}} % des propositions conservées', '{{kind}} : {{percent}} % conservées'],
+    ['it', 'Proposte {{proposed}}, tenute {{kept}}, rifiutate {{rejected}}, scadute {{expired}}', 'Tenuto il {{percent}} % delle proposte', '{{kind}}: {{percent}} % tenute'],
+  ])('%s says kept the same way in the counts, the total share and the per-kind share', (language, counts, share, kindShare) => {
+    const catalogue = CATALOGUES[language];
+
+    expect(catalogue['regista.memory.page.counts']).toBe(counts);
+    expect(catalogue['regista.memory.page.kept-share']).toBe(share);
+    expect(catalogue['regista.memory.page.kept-share-kind']).toBe(kindShare);
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());
