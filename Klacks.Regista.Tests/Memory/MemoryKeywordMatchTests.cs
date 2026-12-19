@@ -23,6 +23,8 @@ public class MemoryKeywordMatchTests
     [TestCase("Spitex Zürich", "für die spitex zürich", true)]
     [TestCase("Spitex Zürich", "Spitex in Zürich", false)]
     [TestCase("Müller", "Herr Mueller", false)]
+    [TestCase("Mail", "Der Mailserver ist down", true)]
+    [TestCase("Spitex Zürich", "Spitexdienst Zürich", false)]
     [TestCase("ｆｕｌｌｗｉｄｔｈ", "fullwidth text", true)]
     [TestCase("हिन्दी", "यह हिन्दी पाठ है", true)]
     public void Matches_whole_tokens_and_a_prefix_of_the_last_token(string keyword, string text, bool expected)
