@@ -48,12 +48,11 @@
       }
 
       <div class="regista-shell-content" [class.regista-shell-content-fill]="page() === mainPage">
+        <regista-main-page [hidden]="page() !== mainPage" (openSettings)="openSettings($event)" />
         @if (page() === settingsPage) {
           <regista-settings-page [section]="settingsSection()" />
         } @else if (page() === memoryPage) {
           <regista-memory-page />
-        } @else {
-          <regista-main-page (openSettings)="openSettings($event)" />
         }
       </div>
     </div>

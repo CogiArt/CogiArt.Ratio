@@ -7,6 +7,9 @@ import { of } from 'rxjs';
 import { PreferenceSyncService } from '@klacks/common/appearance';
 import { SessionStateService } from '@klacks/common/auth';
 import { AppComponent } from './app.component';
+import { EMPTY_RUN_MEMORY } from './memory/memory.constants';
+import { MainPageComponent } from './main-page/main-page.component';
+import { RunView } from './main-page/run-view.interface';
 import { registaTestProviders } from './testing/regista-test-providers.testing';
 
 interface FakeState {
@@ -62,7 +65,7 @@ describe('AppComponent', () => {
     (element.querySelector('#regista-nav-settings') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(element.querySelector('regista-settings-page')).not.toBeNull();
-    expect(element.querySelector('regista-main-page')).toBeNull();
+    expect(element.querySelector<HTMLElement>('regista-main-page')?.hidden).toBe(true);
   });
 
   it('opens the settings when a notice on the main page asks for them', () => {
@@ -101,5 +104,99 @@ describe('AppComponent', () => {
     state.set({ state: 'SignedIn' });
     TestBed.tick();
     expect(loadPreferences).toHaveBeenCalledTimes(1);
+  });
+
+  describe('main page kept alive', () => {
+    const RUN_ID = '33333333-3333-3333-3333-333333333333';
+    const emptyMemory = EMPTY_RUN_MEMORY;
+
+    function run(status: string, pending: RunView['pending'], messageCount: number): RunView {
+      return {
+        id: RUN_ID,
+        status: status as RunView['status'],
+        stopReason: 'None',
+        messages: [{ role: 'Owner', text: 'Hello', segments: [] }],
+        messageCount,
+        pending,
+        notices: [],
+        callNotices: [],
+        memory: emptyMemory,
+      };
+    }
+
+    function signedIn() {
+      const fixture = TestBed.createComponent(AppComponent);
+      state.set({ state: 'SignedIn' });
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const main = () => fixture.debugElement.query((node) => node.name === 'regista-main-page');
+      const go = (id: string) => {
+        (element.querySelector(id) as HTMLButtonElement).click();
+        fixture.detectChanges();
+      };
+      return { fixture, element, main, go };
+    }
+
+    it('keeps the same main page with its draft, run and confirmation card while the memory page is open', () => {
+      const { fixture, element, main, go } = signedIn();
+      const http = TestBed.inject(HttpTestingController);
+      const before = main().componentInstance as MainPageComponent;
+      before.draft.set('unsent words');
+      before.runs.set([
+        run('AwaitingConfirmation', [{ id: 'p1', connectionName: 'Pennino', toolName: 'create_draft', title: null, arguments: '{}', expiresUtc: '2026-12-18T12:00:00Z', earlierCallMayHaveRun: false }], 1),
+      ]);
+      fixture.detectChanges();
+      expect(element.querySelector('.regista-confirm-app')).not.toBeNull();
+
+      go('#regista-nav-memory');
+      http.expectOne('/api/memory').flush({ items: [], candidates: [], counts: { proposed: 0, kept: 0, rejected: 0, expired: 0 } });
+      expect(element.querySelector('regista-memory-page')).not.toBeNull();
+      expect(main().nativeElement.hidden).toBe(true);
+
+      go('#regista-nav-main');
+      const after = main().componentInstance as MainPageComponent;
+      expect(after).toBe(before);
+      expect(main().nativeElement.hidden).toBe(false);
+      expect(element.querySelector('regista-memory-page')).toBeNull();
+      expect(after.draft()).toBe('unsent words');
+      expect(after.runs()[0].id).toBe(RUN_ID);
+      expect(element.querySelector('.regista-confirm-app')).not.toBeNull();
+    });
+
+    it('keeps polling a working run while the main page is hidden and starts no second poll chain on return', () => {
+      vi.useFakeTimers();
+      try {
+        const { fixture, main, go } = signedIn();
+        const http = TestBed.inject(HttpTestingController);
+        const page = main().componentInstance as MainPageComponent;
+        page.draft.set('Hello');
+        page.send();
+        http.expectOne('/api/runs').flush(run('Working', [], 1));
+        fixture.detectChanges();
+
+        go('#regista-nav-memory');
+        http.expectOne('/api/memory').flush({ items: [], candidates: [], counts: { proposed: 0, kept: 0, rejected: 0, expired: 0 } });
+
+        const poll = () => http.match((request) => request.url === `/api/runs/${RUN_ID}`);
+        vi.advanceTimersByTime(1000);
+        let requests = poll();
+        expect(requests.length).toBe(1);
+        requests[0].flush(run('Working', [], 1));
+
+        go('#regista-nav-main');
+        vi.advanceTimersByTime(1000);
+        requests = poll();
+        expect(requests.length).toBe(1);
+        requests[0].flush(run('Working', [], 1));
+        vi.advanceTimersByTime(1000);
+        requests = poll();
+        expect(requests.length).toBe(1);
+        requests[0].flush(run('Answered', [], 1));
+        vi.advanceTimersByTime(3000);
+        expect(poll().length).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

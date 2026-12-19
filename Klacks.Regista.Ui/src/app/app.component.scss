@@ -10,6 +10,10 @@
   overflow-y: auto;
 }
 
+regista-main-page[hidden] {
+  display: none;
+}
+
 .regista-shell-content-fill {
   display: flex;
   flex-direction: column;
