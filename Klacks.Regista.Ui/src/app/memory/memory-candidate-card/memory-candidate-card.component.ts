@@ -3,7 +3,7 @@
 /**
  * A memory candidate as a card, used under a run and on the memory page: the kind, the English text Regista would store (or, for a
  * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
- * buttons Keep, Change (an editor whose text is stored exactly as written) and Reject; a rejected candidate offers only Delete. The
+ * buttons Keep, Change (an editor whose text is stored exactly as written) and Reject; a rejected or expired candidate offers only Delete. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the card reads the overview again and emits it as reloaded, so the card shows the current old text.
  * @param candidate - The candidate shown
  * @param changed - Emits the overview the server answered with after a decision
@@ -20,7 +20,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { ACCEPT, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_FULL_ON_PAGE_KEY, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, REJECT } from '../memory.constants';
+import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_FULL_ON_PAGE_KEY, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, REJECT } from '../memory.constants';
 import { MemoryCandidate } from '../memory-candidate.interface';
 import { isRefusal, memoryErrorKey } from '../memory-error.helper';
 import { MemoryOverview } from '../memory-overview.interface';
@@ -47,7 +47,7 @@ export class MemoryCandidateCardComponent {
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly maxChars = MEMORY_ITEM_MAX_CHARS;
-  readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED);
+  readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED || this.candidate().status === CANDIDATE_EXPIRED);
   readonly hasText = computed(() => this.candidate().proposedText.trim().length > 0);
   readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.candidate().kind]);
   readonly cardLabel = computed(() => this.candidate().proposedText.trim() || this.candidate().originQuote);

@@ -79,6 +79,7 @@
   "regista.memory.page.active": "Applies now",
   "regista.memory.page.counts": "Proposed {{proposed}}, kept {{kept}}, rejected {{rejected}}, expired {{expired}}",
   "regista.memory.page.empty": "Regista has not remembered anything yet.",
+  "regista.memory.page.expired": "Expired",
   "regista.memory.page.intro": "This is what Regista remembers at your wish. Only what you keep applies. Every item is stored in English, with your original sentence beside it.",
   "regista.memory.page.kept-share": "Kept {{percent}} % of the proposals",
   "regista.memory.page.kept-share-none": "No proposals yet",

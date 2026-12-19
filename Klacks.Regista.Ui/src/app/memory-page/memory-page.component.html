@@ -53,11 +53,23 @@
       </details>
     }
 
-    @if (rejected().length > 0) {
+    @if (rejected().length > 0 || expired().length > 0) {
       <details id="regista-memory-rejected" class="regista-memory-section">
-        <summary class="regista-memory-section-title">{{ 'regista.memory.page.rejected' | translate }}</summary>
+        <summary class="regista-memory-section-title">
+          {{ (rejected().length > 0 ? 'regista.memory.page.rejected' : 'regista.memory.page.expired') | translate }}
+        </summary>
         @for (candidate of rejected(); track candidate.id) {
           <regista-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" />
+        }
+        @if (expired().length > 0) {
+          <section id="regista-memory-expired" class="regista-memory-section">
+            @if (rejected().length > 0) {
+              <h3 class="regista-memory-section-title">{{ 'regista.memory.page.expired' | translate }}</h3>
+            }
+            @for (candidate of expired(); track candidate.id) {
+              <regista-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" />
+            }
+          </section>
         }
       </details>
     }

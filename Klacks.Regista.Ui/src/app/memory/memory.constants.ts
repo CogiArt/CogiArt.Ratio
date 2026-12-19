@@ -23,6 +23,7 @@ export const ITEM_ACTIVE: MemoryItemStatus = 'Active';
 export const ITEM_WITHDRAWN: MemoryItemStatus = 'Withdrawn';
 export const CANDIDATE_WAITING: MemoryCandidateStatus = 'Waiting';
 export const CANDIDATE_REJECTED: MemoryCandidateStatus = 'Rejected';
+export const CANDIDATE_EXPIRED: MemoryCandidateStatus = 'Expired';
 export const MEMORY_PENDING: RunMemoryState = 'Pending';
 export const MEMORY_NOT_NOTED: RunMemoryState = 'NotNoted';
 export const MEMORY_UNAVAILABLE: RunMemoryState = 'Unavailable';

@@ -43,6 +43,6 @@ export function memoryItem(changes: Partial<MemoryItem> = {}): MemoryItem {
   };
 }
 
-export function memoryOverview(items: MemoryItem[] = [], candidates: MemoryCandidate[] = []): MemoryOverview {
-  return { items, candidates, counts: { proposed: candidates.length, kept: 0, rejected: 0, expired: 0 } };
+export function memoryOverview(items: MemoryItem[] = [], candidates: MemoryCandidate[] = [], expired: MemoryCandidate[] = []): MemoryOverview {
+  return { items, candidates, expired, counts: { proposed: candidates.length, kept: 0, rejected: 0, expired: expired.length } };
 }

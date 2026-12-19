@@ -216,6 +216,15 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.querySelector('.regista-memory-change')).not.toBeNull();
   });
 
+  it('offers only Delete for an expired candidate', () => {
+    const { element } = render(memoryCandidate({ status: 'Expired' }));
+
+    expect(element.querySelector('.regista-memory-delete')).not.toBeNull();
+    expect(element.querySelector('.regista-memory-accept')).toBeNull();
+    expect(element.querySelector('.regista-memory-change')).toBeNull();
+    expect(element.querySelector('.regista-memory-reject')).toBeNull();
+  });
+
   it('offers only Delete for a rejected candidate', () => {
     const { element } = render(memoryCandidate({ status: 'Rejected' }));
     (element.querySelector('.regista-memory-delete') as HTMLButtonElement).click();

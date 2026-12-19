@@ -69,6 +69,30 @@ describe('MemoryPageComponent', () => {
     });
   });
 
+  it('shows an expired candidate in the collapsed region with a delete button that deletes it and removes the card', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(
+      memoryOverview([], [memoryCandidate({ id: 'r', proposedText: 'Sign with full name.', status: 'Rejected' })], [memoryCandidate({ status: 'Expired' })]),
+    );
+    fixture.detectChanges();
+
+    const region = element.querySelector('#regista-memory-rejected') as HTMLDetailsElement;
+    expect(region.open).toBe(false);
+    expect(region.querySelector('#regista-memory-expired .regista-memory-text')?.textContent).toContain('Keep answers short.');
+    expect(element.querySelector('#regista-memory-empty')).toBeNull();
+    const remove = region.querySelector(`#regista-memory-candidate-${CANDIDATE_ID} .regista-memory-delete`) as HTMLButtonElement;
+    expect(remove).not.toBeNull();
+
+    remove.click();
+    const request = controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(memoryOverview());
+    fixture.detectChanges();
+
+    expect(element.querySelector(`#regista-memory-candidate-${CANDIDATE_ID}`)).toBeNull();
+    expect(element.querySelector('#regista-memory-expired')).toBeNull();
+  });
+
   it('shows the empty text when nothing is remembered', () => {
     const { fixture, element, controller } = render();
     controller.expectOne('/api/memory').flush(memoryOverview());

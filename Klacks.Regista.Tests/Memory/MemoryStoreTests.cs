@@ -147,6 +147,35 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task Deleting_an_item_for_good_also_deletes_the_candidate_it_came_from()
+    {
+        var candidate = await AddCandidateAsync("Keep answers short.");
+        var item = (await Store().ActivateItemAsync(FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None)).Item!;
+        var other = await AddCandidateAsync("Use metric units.");
+        await Store().WithdrawItemAsync(Owner, item.Id, CancellationToken.None);
+
+        (await Store().DeleteItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+
+        await using var context = TestDatabase.CreateContext();
+        (await context.Set<MemoryItem>().CountAsync()).ShouldBe(0);
+        (await context.Set<MemoryCandidate>().Select(row => row.Id).ToListAsync()).ShouldBe([other.Id]);
+    }
+
+    [Test]
+    public async Task The_overview_lists_expired_candidates_apart_from_the_waiting_and_rejected_ones()
+    {
+        var expired = await AddCandidateAsync("Prefer bullet points.");
+        _clock.Now = Start.AddDays(MemoryLimits.CandidateExpiryDays + 1);
+        var waiting = await AddCandidateAsync("Use metric units.");
+
+        var overview = await Store().OverviewAsync(Owner, CancellationToken.None);
+
+        overview.Expired.Select(candidate => candidate.Id).ShouldBe([expired.Id]);
+        overview.Expired.Single().Status.ShouldBe(MemoryCandidateStatus.Expired);
+        overview.Candidates.Select(candidate => candidate.Id).ShouldBe([waiting.Id]);
+    }
+
+    [Test]
     public async Task A_conversation_is_offered_at_most_two_proposals_and_a_pasted_command_card_does_not_count()
     {
         var conversation = Guid.NewGuid();

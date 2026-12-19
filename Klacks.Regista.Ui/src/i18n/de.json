@@ -79,6 +79,7 @@
   "regista.memory.page.active": "Gilt jetzt",
   "regista.memory.page.counts": "Vorgeschlagen {{proposed}}, behalten {{kept}}, abgelehnt {{rejected}}, abgelaufen {{expired}}",
   "regista.memory.page.empty": "Regista hat sich noch nichts gemerkt.",
+  "regista.memory.page.expired": "Abgelaufen",
   "regista.memory.page.intro": "Hier steht, was Regista sich auf deinen Wunsch merkt. Es gilt nur, was du übernimmst. Jede Vorgabe steht auf Englisch, dein Originalsatz daneben.",
   "regista.memory.page.kept-share": "Du hast {{percent}} % der Vorschläge übernommen",
   "regista.memory.page.kept-share-none": "Noch keine Vorschläge",

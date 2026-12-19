@@ -8,4 +8,5 @@ export interface MemoryOverview {
   items: MemoryItem[];
   candidates: MemoryCandidate[];
   counts: MemoryCounts;
+  expired: MemoryCandidate[];
 }

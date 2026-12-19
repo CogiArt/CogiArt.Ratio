@@ -79,6 +79,7 @@
   "regista.memory.page.active": "Vale ora",
   "regista.memory.page.counts": "Proposte {{proposed}}, tenute {{kept}}, rifiutate {{rejected}}, scadute {{expired}}",
   "regista.memory.page.empty": "Regista non ha ancora memorizzato nulla.",
+  "regista.memory.page.expired": "Scadute",
   "regista.memory.page.intro": "Qui c’è ciò che Regista ricorda su tua richiesta. Vale solo ciò che tieni. Ogni indicazione è salvata in inglese, con la tua frase originale accanto.",
   "regista.memory.page.kept-share": "Tenuto il {{percent}} % delle proposte",
   "regista.memory.page.kept-share-none": "Ancora nessuna proposta",

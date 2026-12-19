@@ -2,7 +2,7 @@
 
 /**
  * The memory page: what Regista remembers at the owner's wish. It loads the overview and shows the waiting proposals, the items that
- * apply now, and, collapsed, the withdrawn items and the rejected proposals, each as a card with the stored (English) text and the owner's original
+ * apply now, and, collapsed, the withdrawn items and the rejected proposals (with the expired ones under their own heading, each deletable), each as a card with the stored (English) text and the owner's original
  * sentence beside it, plus the counts (proposed, kept, rejected, expired) and the share of kept proposals (kept divided by proposed, the
  * measure of success; none while nothing was proposed). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
@@ -35,13 +35,14 @@ export class MemoryPageComponent implements OnInit {
   readonly errorKey = signal<string | null>(null);
   readonly waiting = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_WAITING) ?? []);
   readonly rejected = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_REJECTED) ?? []);
+  readonly expired = computed(() => this.overview()?.expired ?? []);
   readonly active = computed(() => this.overview()?.items.filter((item) => item.status === ITEM_ACTIVE) ?? []);
   readonly withdrawn = computed(() => this.overview()?.items.filter((item) => item.status === ITEM_WITHDRAWN) ?? []);
   readonly keptShare = computed(() => {
     const counts = this.overview()?.counts;
     return counts && counts.proposed > 0 ? Math.round((counts.kept / counts.proposed) * PERCENT) : null;
   });
-  readonly empty = computed(() => this.waiting().length + this.rejected().length + this.active().length + this.withdrawn().length === 0);
+  readonly empty = computed(() => this.waiting().length + this.rejected().length + this.expired().length + this.active().length + this.withdrawn().length === 0);
 
   ngOnInit(): void {
     this.service

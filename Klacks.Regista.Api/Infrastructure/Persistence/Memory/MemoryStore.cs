@@ -11,7 +11,7 @@ namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 /// The memory tables of Regista's database (scoped, one database context) and the only code that sets an item active: text 1-300
 /// characters, no duplicate of an active text, the items block within its cap, a waiting candidate marked Accepted or Changed, a
 /// replaced item withdrawn, all in one save. A change proposal whose replaced item was edited or withdrawn after the card was made is
-/// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn. Candidates past their expiry are set Expired whenever candidates are listed, found or
+/// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn. Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired whenever candidates are listed, found or
 /// offered. Every operation that reads, checks and then writes runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
 /// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
 /// </summary>
@@ -275,6 +275,16 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
         }
 
         db.Remove(item);
+        if (item.CandidateId is { } candidateId)
+        {
+            var origin = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
+                row => row.Id == candidateId && row.OwnerId == ownerId, cancellationToken);
+            if (origin is not null)
+            {
+                db.Remove(origin);
+            }
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return MemoryOutcome.Done;
     }
@@ -314,6 +324,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
                 && (candidate.Status == MemoryCandidateStatus.Waiting || candidate.Status == MemoryCandidateStatus.Rejected))
             .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
             .ToListAsync(cancellationToken);
+        var expired = await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Expired)
+            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
+            .ToListAsync(cancellationToken);
         var proposals = db.Set<MemoryCandidate>()
             .Where(candidate => candidate.OwnerId == ownerId && candidate.Origin == MemoryCandidateOrigin.Proposed);
         var counts = new MemoryCounts(
@@ -324,7 +338,8 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Rejected, cancellationToken),
             await proposals.CountAsync(candidate => candidate.Status == MemoryCandidateStatus.Expired, cancellationToken));
         var activeTexts = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.Text);
-        return new MemoryOverview(items.Select(MemoryItemView.Of).ToList(), candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts);
+        return new MemoryOverview(items.Select(MemoryItemView.Of).ToList(), candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts,
+            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList());
     }
 
     private async Task<List<MemoryItem>> ActiveTrackedAsync(int ownerId, CancellationToken cancellationToken) =>

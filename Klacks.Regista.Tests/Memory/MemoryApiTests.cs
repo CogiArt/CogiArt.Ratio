@@ -69,6 +69,20 @@ public class MemoryApiTests
     }
 
     [Test]
+    public async Task The_overview_lists_an_expired_candidate_and_it_can_be_deleted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var candidate = await SeedCandidateAsync("Sign with full name.", "voller Name", status: MemoryCandidateStatus.Expired);
+
+        var overview = await OkAsync(await bed.Client.GetAsync(Overview));
+        overview.GetProperty("expired").EnumerateArray().Single().GetProperty("id").GetGuid().ShouldBe(candidate);
+        overview.GetProperty("candidates").GetArrayLength().ShouldBe(0);
+
+        var deleted = await OkAsync(await bed.Client.DeleteAsync($"{Overview}/candidates/{candidate}"));
+        deleted.GetProperty("expired").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
     public async Task An_empty_pasted_command_card_cannot_be_accepted_as_it_is()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
@@ -194,13 +208,14 @@ public class MemoryApiTests
     }
 
     private static async Task<Guid> SeedCandidateAsync(
-        string text, string quote, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? replaces = null)
+        string text, string quote, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? replaces = null,
+        MemoryCandidateStatus status = MemoryCandidateStatus.Waiting)
     {
         var now = DateTime.UtcNow;
         var candidate = new MemoryCandidate
         {
             Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = quote,
-            Origin = origin, ConversationId = Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting, CreatedUtc = now,
+            Origin = origin, ConversationId = Guid.NewGuid(), Status = status, CreatedUtc = now,
             ReplacesItemId = replaces, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
         };
         await using var context = TestDatabase.CreateContext();
