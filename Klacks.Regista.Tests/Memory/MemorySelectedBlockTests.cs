@@ -1,0 +1,95 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using Klacks.Regista.Api.Application.Memory;
+using Klacks.Regista.Api.Domain.Constants;
+using Klacks.Regista.Api.Domain.Memory;
+using Shouldly;
+
+namespace Klacks.Regista.Tests.Memory;
+
+/// <summary>
+/// The selected prompt block (design 8): heading, one line per item with kind, text, source date and quote; caps of the quote and of the lines.
+/// </summary>
+[TestFixture]
+public class MemorySelectedBlockTests
+{
+    private const int LongTextChars = 300;
+    private const int LongQuoteChars = 500;
+    private const int SixLines = 6;
+    private const int FiveLongLinesFit = 4;
+    private static readonly DateTime Created = new(2026, 12, 19, 10, 0, 0, DateTimeKind.Utc);
+
+    private static MemorySelectionMatch Match(MemoryKind kind, string text, string quote, MemoryItemOrigin origin = MemoryItemOrigin.OwnerCommand) =>
+        new(new MemoryItem { Id = Guid.NewGuid(), Kind = kind, Text = text, OriginQuote = quote, Origin = origin, CreatedUtc = Created }, true, 1d, ["k"]);
+
+    [Test]
+    public void Empty_without_matches()
+    {
+        var result = MemorySelectedBlock.Build([], MemoryLimits.SelectedBlockMaxChars);
+
+        result.Text.ShouldBeEmpty();
+        result.Included.ShouldBeEmpty();
+        result.Capped.ShouldBeFalse();
+    }
+
+    [Test]
+    public void Shows_kind_text_date_and_quote_on_one_line()
+    {
+        var result = MemorySelectedBlock.Build([Match(MemoryKind.Decision, "No post", "never by\npost")], MemoryLimits.SelectedBlockMaxChars);
+
+        result.Text.ShouldContain("- Decision: No post (source: the owner on 2026-12-19: \"never by post\")\n");
+        result.Text.ShouldStartWith(MemoryTexts.SelectedBlockHeading);
+    }
+
+    [Test]
+    public void Marks_an_item_of_pasted_origin()
+    {
+        var result = MemorySelectedBlock.Build([Match(MemoryKind.Project, "T", "quote", MemoryItemOrigin.PastedByCommand)], MemoryLimits.SelectedBlockMaxChars);
+
+        result.Text.ShouldContain("(source: pasted by the owner's command on 2026-12-19: \"quote\")");
+    }
+
+    [Test]
+    public void The_heading_says_the_newer_entry_applies()
+    {
+        MemoryTexts.SelectedBlockHeading.ShouldContain("the newer one applies");
+    }
+
+    [Test]
+    public void Cuts_a_long_quote_to_the_cap_with_an_ellipsis()
+    {
+        var match = Match(MemoryKind.Project, "T", new string('q', LongQuoteChars));
+
+        var result = MemorySelectedBlock.Build([match], MemoryLimits.SelectedBlockMaxChars);
+
+        result.Text.ShouldContain("\"" + new string('q', MemoryLimits.SourceQuoteMaxChars) + MemoryTexts.QuoteEllipsis + "\"");
+        match.Item.OriginQuote.Length.ShouldBe(LongQuoteChars);
+    }
+
+    [Test]
+    public void Six_longest_lines_fit_within_the_real_cap()
+    {
+        var matches = Enumerable.Range(0, SixLines)
+            .Select(_ => Match(MemoryKind.Decision, new string('t', LongTextChars), new string('q', LongQuoteChars), MemoryItemOrigin.PastedByCommand)).ToList();
+
+        var result = MemorySelectedBlock.Build(matches, MemoryLimits.SelectedBlockMaxChars);
+
+        result.Included.Count.ShouldBe(SixLines);
+        result.Capped.ShouldBeFalse();
+    }
+
+    [Test]
+    public void Skips_a_line_over_the_character_cap_and_keeps_a_smaller_one()
+    {
+        var longMatches = Enumerable.Range(0, FiveLongLinesFit + 1)
+            .Select(_ => Match(MemoryKind.Decision, new string('t', LongTextChars), new string('q', LongQuoteChars), MemoryItemOrigin.PastedByCommand)).ToList();
+        var lineLength = MemorySelectedBlock.Build([longMatches[0]], MemoryLimits.SelectedBlockMaxChars).Text.Length - MemoryTexts.SelectedBlockHeading.Length - 1;
+        var small = Match(MemoryKind.Project, "s", "quote");
+
+        var result = MemorySelectedBlock.Build([.. longMatches, small], lineLength * FiveLongLinesFit + lineLength / 2);
+
+        result.Included.Count.ShouldBe(FiveLongLinesFit + 1);
+        result.Included[^1].ShouldBe(small);
+        result.Capped.ShouldBeTrue();
+    }
+}

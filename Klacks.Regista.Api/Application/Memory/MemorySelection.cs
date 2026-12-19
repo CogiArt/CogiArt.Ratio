@@ -1,0 +1,72 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using Klacks.Regista.Api.Application.Orchestration;
+using Klacks.Regista.Api.Domain.Memory;
+
+namespace Klacks.Regista.Api.Application.Memory;
+
+/// <summary>
+/// The keyword selection of stage 2 (design 7): the owner's active anchored items (project, decision) whose keywords occur in the owner's
+/// SPEECH of the conversation, never in other segment kinds, tool results or answers (guard <c>MemorySelectionGuardTests</c>).
+/// Items with a hit in the newest message come first, then the higher weight (a matched keyword weighs 1/df, df = the number of the
+/// owner's active anchored items with a keyword of the same match key), then the most recently changed, then the id. Pure: no store,
+/// no clock, no model. Called only by the pass's input builder and the run loop.
+/// </summary>
+public static class MemorySelection
+{
+    /// <param name="activeItems">The owner's active items (any kind; only anchored ones are considered)</param>
+    /// <param name="ownerMessages">The segments of the owner's messages of the conversation, oldest first; the last is the newest</param>
+    /// <param name="maxItems">The most items returned (6 in a run, 10 in the pass)</param>
+    public static MemorySelectionResult Select(
+        IReadOnlyList<MemoryItem> activeItems, IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, int maxItems)
+    {
+        if (ownerMessages.Count == 0)
+        {
+            return new MemorySelectionResult([], false);
+        }
+
+        var anchored = activeItems.Where(item => MemoryKinds.IsAnchored(item.Kind)).ToList();
+        var frequency = anchored
+            .SelectMany(item => item.Keywords.Select(MemoryKeywordMatch.Key).Distinct(StringComparer.Ordinal))
+            .GroupBy(key => key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var newest = SpeechTokens(ownerMessages[^1]);
+        var earlier = SpeechTokens(ownerMessages.Take(ownerMessages.Count - 1).SelectMany(message => message));
+        var matches = new List<MemorySelectionMatch>();
+        foreach (var item in anchored)
+        {
+            var matched = new List<string>();
+            var inNewest = false;
+            var weight = 0d;
+            foreach (var keyword in item.Keywords)
+            {
+                var tokens = MemoryKeywordMatch.Tokens(keyword);
+                var hitNewest = newest.Any(segment => MemoryKeywordMatch.Matches(tokens, segment));
+                if (!hitNewest && !earlier.Any(segment => MemoryKeywordMatch.Matches(tokens, segment)))
+                {
+                    continue;
+                }
+
+                matched.Add(keyword);
+                inNewest |= hitNewest;
+                weight += 1d / frequency[MemoryKeywordMatch.Key(keyword)];
+            }
+
+            if (matched.Count > 0)
+            {
+                matches.Add(new MemorySelectionMatch(item, inNewest, weight, matched));
+            }
+        }
+
+        var ranked = matches
+            .OrderByDescending(match => match.InNewest)
+            .ThenByDescending(match => match.Weight)
+            .ThenByDescending(match => match.Item.ChangedUtc)
+            .ThenBy(match => match.Item.Id)
+            .ToList();
+        return new MemorySelectionResult(ranked.Take(maxItems).ToList(), ranked.Count > maxItems);
+    }
+
+    private static List<IReadOnlyList<string>> SpeechTokens(IEnumerable<MessageSegment> segments) =>
+        segments.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => MemoryKeywordMatch.Tokens(segment.Text)).ToList();
+}
