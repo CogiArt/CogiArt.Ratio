@@ -10,6 +10,7 @@ import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } fr
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { beforeInput, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
+import { POLL_RETRIES } from './run.constants';
 import { RunView } from './run-view.interface';
 
 const RUN_ID = '11111111-1111-1111-1111-111111111111';
@@ -836,7 +837,7 @@ describe('MainPageComponent', () => {
     it.each([
       ['an expired run (404)', { status: 404, statusText: 'Not Found' }],
       ['a network error', { status: 0, statusText: 'Unknown Error' }],
-    ])('says the check is late and stops polling when the memory read fails with %s', (_label, failure) => {
+    ])('says the check is late and stops polling when the memory read keeps failing with %s', (_label, failure) => {
       vi.useFakeTimers();
       try {
         const { fixture, element } = render();
@@ -846,6 +847,13 @@ describe('MainPageComponent', () => {
         controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
 
         vi.advanceTimersByTime(1000);
+        for (let attempt = 0; attempt < POLL_RETRIES; attempt++) {
+          controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(null, failure);
+          fixture.detectChanges();
+          expect(element.querySelector('.regista-run-memory-pending')).not.toBeNull();
+          vi.advanceTimersByTime(2000);
+        }
+
         controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(null, failure);
         fixture.detectChanges();
 
@@ -853,6 +861,32 @@ describe('MainPageComponent', () => {
         expect(element.querySelector('.regista-run-memory-notice')?.textContent).toContain('regista.memory.pending-late');
         vi.advanceTimersByTime(5000);
         controller.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps polling the memory after one failed read and shows the result of the retry', () => {
+      vi.useFakeTimers();
+      try {
+        const { fixture, element } = render();
+        fixture.componentInstance.draft.set('Hallo');
+        fixture.componentInstance.send();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
+
+        vi.advanceTimersByTime(1000);
+        controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(null, { status: 0, statusText: 'Unknown Error' });
+        fixture.detectChanges();
+        expect(element.querySelector('.regista-run-memory-pending')).not.toBeNull();
+
+        vi.advanceTimersByTime(2000);
+        controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
+        fixture.detectChanges();
+
+        expect(element.querySelector('.regista-run-memory-pending')).toBeNull();
+        expect(element.querySelector('.regista-run-memory-notice')).toBeNull();
+        expect(element.querySelector('regista-memory-candidate-card .regista-memory-text')?.textContent).toContain('Keep answers short.');
       } finally {
         vi.useRealTimers();
       }

@@ -12,7 +12,8 @@
  * carried out: check in the app; not run, a new confirmation is needed; refused; repeat refused; never with a retry button, kept when the
  * run stops), a warning on a card whose tool had an earlier call with an unknown outcome, and why a run stopped. Under an answered run
  * the page shows its memory part (<regista-run-memory>): it reads the run again every second while the memory pass runs, at most
- * MEMORY_POLL_LIMIT times (longer than the pass's 60-second timeout); after that, or when a read fails, it says the check is late (UI-only state Late). Cancel stays usable
+ * MEMORY_POLL_LIMIT times (longer than the pass's 60-second timeout); after that, or when a read still fails after POLL_RETRIES retries
+ * (like the run poll), it says the check is late (UI-only state Late). Cancel stays usable
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
@@ -383,6 +384,7 @@ export class MainPageComponent {
     timer(POLL_INTERVAL_MS)
       .pipe(
         switchMap(() => this.service.read(view.id, view.messageCount)),
+        retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
