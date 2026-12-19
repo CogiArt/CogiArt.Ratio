@@ -427,10 +427,33 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task A_failure_after_a_waiting_card_was_written_ends_as_a_partial_result()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            Entry("Preference", "Keep answers short.", "mir bitte kurz", false),
+            Entry("Rule", "Address customers formally.", "Kunden immer per Sie", true))));
+
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var pass = new MemoryPass(
+            new ActivateFailsMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<MemoryPass>>());
+        var result = await pass.RunAsync(
+            new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, [[Speech("Antworte mir bitte kurz. Merk dir: Kunden immer per Sie.")]]),
+            CancellationToken.None);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Incomplete.ShouldBeTrue();
+        result.Stored.ShouldBeEmpty();
+        await CountsAsync(items: 0, candidates: 1);
+    }
+
+    [Test]
     public async Task A_pass_that_fails_with_nothing_stored_still_throws_so_nothing_is_noted()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Keep answers short.", "mir bitte kurz", false))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output()));
 
         await Should.ThrowAsync<InvalidOperationException>(() => PartialPassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]));
     }

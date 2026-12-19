@@ -37,6 +37,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         var stored = new List<MemoryItemView>();
         var mayContradict = new List<MemoryContradictionView>();
         var cards = new List<MemoryCandidateView>();
+        var proposals = new List<Guid>();
         var capReached = false;
         try
         {
@@ -67,7 +68,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                     var discardedCommand = false;
                     foreach (var entry in entries)
                     {
-                        var outcome = await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, cancellationToken);
+                        var outcome = await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
                         capReached |= outcome == EntryOutcome.CapReached;
                         noted |= outcome == EntryOutcome.Noted;
                         discardedCommand |= outcome == EntryOutcome.DiscardedCommand;
@@ -83,7 +84,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             var offered = await memory.OfferAsync(request.OwnerId, request.ConversationId, cancellationToken);
             return new MemoryPassResult(state, cards.Concat(offered.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts))).ToList(), stored, capReached, mayContradict);
         }
-        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0)
+        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Count > 0)
         {
             logger.LogWarning("Memory pass: failed after storing ({ExceptionType})", exception.GetType().Name);
             return new MemoryPassResult(RunMemoryState.Done, cards, stored, capReached, mayContradict, Incomplete: true);
@@ -124,13 +125,14 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         }
     }
 
+    /// <param name="proposals">Ids of the waiting proposals this pass wrote (a later failure still ends as a partial result)</param>
     /// <param name="seen">Duplicate keys of the active items, the known candidates and what this pass already handled</param>
     /// <param name="known">Keys of the waiting proposals (their id), the waiting pasted cards (null, a command leaves them waiting) and the recent rejections (null) a command still stores</param>
     /// <returns>What came of the entry: ignored, a command discarded as unusable, something stored or offered, or a command refused because the memory is full</returns>
     private async Task<EntryOutcome> ApplyAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, IReadOnlyList<MemoryItem> active, HashSet<string> seen,
         Dictionary<string, Guid?> known, List<MemoryItemView> stored, List<MemoryContradictionView> mayContradict, List<MemoryCandidateView> cards,
-        CancellationToken cancellationToken)
+        List<Guid> proposals, CancellationToken cancellationToken)
     {
         if (entry.Kind == MemoryPassKind.OneOff || !MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech))
         {
@@ -172,9 +174,13 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
 
         if (!entry.Command)
         {
-            return await AddCandidateAsync(request, kind, entry.Text, entry, MemoryCandidateOrigin.Proposed, cancellationToken) is null
-                ? EntryOutcome.Ignored
-                : EntryOutcome.Noted;
+            if (await AddCandidateAsync(request, kind, entry.Text, entry, MemoryCandidateOrigin.Proposed, cancellationToken) is not { } proposal)
+            {
+                return EntryOutcome.Ignored;
+            }
+
+            proposals.Add(proposal.Id);
+            return EntryOutcome.Noted;
         }
 
         var result = await ActivateCommandAsync(request, kind, entry, candidateId, cancellationToken);
