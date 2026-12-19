@@ -183,7 +183,7 @@ the prompt is built anew for every run.
 
 **Duty:** only `MemorySelection.Select` decides which anchored items enter a prompt; it considers only items of an anchored kind.
 Every reader of active items that builds a prompt (the run loop) filters by kind: always-on items go to the always-on block, anchored
-items only through the selection. No anchored item ever stands in the always-on block, also not between two build steps.
+items only through the selection. No anchored item ever stands in the always-on block, also not between two build steps. The same duty holds in the store: the check against the 6,000-character always-on block counts only always-on items, on activation and on change; anchored items have their own count cap (section 7.2).
 
 ### 7.2 Ranking and caps
 
@@ -289,7 +289,7 @@ Unchanged routes, extended bodies:
   `kind` value is `400` like an undefined `decision`.
 - `PUT api/memory/items/{id}` `{text, keywords?, kind?}`: the same rules; absent keywords keep the stored ones (cleared for an
   always-on result); a change of kind moves the item between the groups with the caps of the new group.
-- The overview carries `keywords` on items and candidates and **counts per kind** (`countsByKind`, beside the existing total counts).
+- The overview carries `keywords` on items and candidates and **counts per kind** (`countsByKind`, beside the existing total counts). A candidate counts under the kind the pass **proposed**, also when the owner kept it under another kind, because the share measures the pass.
   The run view carries `kind` and `matchedKeywords` on its active items, `selectionCapped` and `pastedKeywordsSkipped`.
 
 **Night decision 12: a pasted-command card of an anchored kind is kept only with keywords from the owner.** Accept without keywords

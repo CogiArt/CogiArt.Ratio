@@ -413,7 +413,7 @@ In `MemoryTablesTests`:
 - The parameter types of `MemorySelection.Select` are exactly `IReadOnlyList<MemoryItem>`, `IReadOnlyList<IReadOnlyList<MessageSegment>>`, `int`.
 - `MemorySelection.cs` names `MessageSegmentKind.Speech` and none of `MessageSegmentKind.Pasted`, `MessageSegmentKind.Unclassified`, `ToolResultForModel`, `LLMMessage`, `RunMessageRole.Assistant` (`SourceTokenScan.Find`, as the other guards).
 - `MemoryPastedHint.AnySkipped` returns `bool` (it can only set a flag).
-- Only `Application/Memory/MemoryPassInputBuilder.cs` and `Application/Orchestration/OrchestrationRunLoop.cs` call `MemorySelection.Select` (`SourceTokenScan.ScanApi(["MemorySelection.Select"], [those two files, "Application/Memory/MemorySelection.cs"])` is empty); both files contain `MemorySelection.Select(` (the run loop's call is added in Task 6: write this test now with `[Ignore("Task 6 adds the run loop call")]` for the run-loop half, and remove the attribute in Task 6).
+- Only `Application/Memory/MemoryPassInputBuilder.cs` and `Application/Orchestration/OrchestrationRunLoop.cs` call `MemorySelection.Select` (`SourceTokenScan.ScanApi(["MemorySelection.Select"], [those two files, "Application/Memory/MemorySelection.cs"])` is empty); both files contain `MemorySelection.Select(`. The builder's call comes in Task 5 and the run loop's in Task 6: write these as two separate tests now, `[Ignore("Task 5 adds the builder call")]` and `[Ignore("Task 6 adds the run loop call")]`, and remove each attribute in its task, so that Tasks 3 and 4 stay green.
 - `OrchestrationRunLoop.cs` contains `ConversationOwnerMessages(state)` (same note: active from Task 6).
 - A sample proves the scan finds `MessageSegmentKind.Pasted`.
 
@@ -515,7 +515,7 @@ public const string QuoteEllipsis = "…";
 
 `MemorySelectedBlock.cs`: builds the heading plus one line per included match in rank order. A line: `SelectedBlockPastedLine` for origin `PastedByCommand`, else `SelectedBlockLine`; kind as `item.Kind.ToString()`; text and quote through `MemoryQuote.Normalize`; the quote cut to `SourceQuoteMaxChars` plus `QuoteEllipsis` when longer; the date `item.CreatedUtc.ToString(MemoryTexts.SourceDateFormat, CultureInfo.InvariantCulture)`; each line ends with a line break. Lines are added in order while the sum of the included lines' lengths plus the next one stays within `maxLineChars`; a line that does not fit is skipped and the next may still fit. `Capped` is true when a match was skipped. With nothing included `Text` is empty (no heading). The count cap is not applied here (the matches come capped from `Select`).
 
-- [ ] **Step 4: Run** the four classes — Expected: PASS (the Task-6 halves of the guard are ignored).
+- [ ] **Step 4: Run** the four classes — Expected: PASS (the builder-call test waits for Task 5, the run-loop tests for Task 6, both ignored).
 - [ ] **Step 5: Commit and push** `feat(memory): keyword selection, pasted hint and the selected prompt block`.
 
 ### Task 4: Store (keywords, kind change, caps per group, counts per kind), always-on filter in the run loop, `KeywordsInvalid` mapping
@@ -541,7 +541,7 @@ public const string QuoteEllipsis = "…";
 - `Change_of_kind_to_rule_clears_keywords_and_checks_the_always_on_block` — a project changed to `Rule` without keywords: keywords empty, counted in the block (with a full block → `CapReached`, nothing changed).
 - `Change_of_kind_to_project_needs_keywords` — a rule changed to `Project` without keywords → `KeywordsInvalid`; with `["Atlas"]` → done.
 - `A_candidate_keeps_its_keywords` — `AddCandidateAsync` with keywords; the overview lists them.
-- `The_overview_counts_per_kind` — proposed/kept/rejected/expired per kind; the totals stay as in stage 1.
+- `The_overview_counts_per_kind` — proposed/kept/rejected/expired per kind; the totals stay as in stage 1; a `Decision` card kept as a `Rule` counts as kept under `Decision`.
 
 In `MemoryRunApiTests`: `An_active_project_never_stands_in_the_always_on_block` — an active project (inserted through the store); a run whose speech does not name it: the system prompt holds neither its text nor the selected heading, and `activeItems` does not list it. (Before Task 6 the run loop filters anchored items out completely; Task 6 adds the selection.)
 
@@ -550,7 +550,7 @@ In `MemoryRunApiTests`: `An_active_project_never_stands_in_the_always_on_block` 
   - `MemoryActivation`: `IReadOnlyList<string> Keywords` last; summary.
   - `MemoryOutcome`: `KeywordsInvalid = 7`.
   - `MemoryItemView`, `MemoryCandidateView`: `IReadOnlyList<string> Keywords` after `OriginQuote` (JSON `keywords`); `Of` copies the list.
-  - `MemoryKindCounts` record; `MemoryOverview` gets `IReadOnlyList<MemoryKindCounts> CountsByKind` (one entry per kind of `MemoryKind`, in enum order, zeros included); `OverviewAsync` computes it with the same rules as the totals (stage 1: candidates whose linked item has origin `OwnerCommand` are left out).
+  - `MemoryKindCounts` record; `MemoryOverview` gets `IReadOnlyList<MemoryKindCounts> CountsByKind` (one entry per kind of `MemoryKind`, in enum order, zeros included); `OverviewAsync` computes it with the same rules as the totals (stage 1: candidates whose linked item has origin `OwnerCommand` are left out), counted by the **candidate's proposed kind**, also when the owner kept it under another kind (the share measures the pass; design §10).
   - `IMemoryStore.ChangeItemAsync(int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken)`; summary: null keeps kind or keywords; a change to an always-on kind clears absent keywords.
   - `MemoryStore`, one private helper:
     ```csharp
@@ -583,7 +583,7 @@ In `MemoryRunApiTests`: `An_active_project_never_stands_in_the_always_on_block` 
 
 **Files:**
 - Modify: `Application/Memory/MemoryPassKind.cs`, `MemoryPassEntry.cs`, `MemoryPassParser.cs`, `MemoryPassInput.cs`, `MemoryPassInputBuilder.cs`, `MemoryPass.cs`, `MemoryTexts.cs`
-- Modify: `Klacks.Regista.Tests/Architecture/MemoryPassInputGuardTests.cs`
+- Modify: `Klacks.Regista.Tests/Architecture/MemoryPassInputGuardTests.cs`, `Klacks.Regista.Tests/Architecture/MemorySelectionGuardTests.cs` (remove the `Ignore` of the builder-call test from Task 3)
 - Test: `MemoryPassParserTests.cs` (also fix `:26`, `MemoryPassEntry` gets `Keywords: []`), `MemoryPassInputBuilderTests.cs`, `MemoryPassTests.cs`
 
 - [ ] **Step 1: Failing tests**
@@ -640,7 +640,7 @@ Pass (scripted pass model as in stage 1):
     - Proposals and commands pass the cleaned keywords into `MemoryCandidate.Keywords` and `MemoryActivation.Keywords`.
     - The outcome switch after `ActivateCommandAsync`: `MemoryOutcome.KeywordsInvalid => EntryOutcome.DiscardedCommand` beside `TextInvalid`.
   - `MemoryTexts.PassInstructions`: the kinds line adds `Project = a fact about one of the owner's projects (who, what, when, where); Decision = a decision the owner took, with its reason when given. A standing instruction is a Rule, not a Decision.`; add `A question is never an entry.`; add `keywords: only for Project and Decision, 1 to 8: every name as written (project, customer, person, product, place) and the words that distinguish this entry from others, both in the language of the owner's sentence and in English; never generic words that many entries share; for other kinds give [].`; extend the JSON example with `"keywords":[]` and the kind list `OneOff|Preference|Rule|Project|Decision`.
-- [ ] **Step 4: Run** the three classes, the guards, then the whole suite — Expected: PASS.
+- [ ] **Step 4: Run** the three classes, the guards (the builder-call test of `MemorySelectionGuardTests` now active), then the whole suite — Expected: PASS.
 - [ ] **Step 5: Commit and push** `feat(memory): the pass proposes projects and decisions with keywords`.
 
 ### Task 6: Selection at run start, second prompt block, run view
@@ -648,7 +648,7 @@ Pass (scripted pass model as in stage 1):
 **Files:**
 - Modify: `Application/Orchestration/ActiveItemView.cs`, `RunMemoryView.cs`, `OrchestrationRunState.cs`, `OrchestrationRunLoop.cs`, `OrchestrationSystemPrompt.cs`
 - Modify: callers of `OrchestrationSystemPrompt.Build` (`Orchestration/ConnectionNoticesTests.cs`, `Orchestration/SystemPromptMemoryBlockTests.cs`, `Memory/Golden/MemoryGoldenModelTests.cs:92` → pass `string.Empty`) and of `ActiveItemView` (`Memory/MemoryRunViewCurrentTests.cs:258` → `MemoryKind.Rule, []`)
-- Modify: `Architecture/MemorySelectionGuardTests.cs` (remove the `Ignore` of Task 3)
+- Modify: `Architecture/MemorySelectionGuardTests.cs` (remove the remaining `Ignore` of Task 3, the run-loop tests)
 - Test: `Orchestration/SystemPromptMemoryBlockTests.cs`, `Memory/MemoryRunApiTests.cs`, `Memory/MemoryRunViewCurrentTests.cs`
 
 - [ ] **Step 1: Failing tests**
