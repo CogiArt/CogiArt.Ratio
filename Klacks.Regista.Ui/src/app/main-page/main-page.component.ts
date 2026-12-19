@@ -26,6 +26,8 @@
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
  * @param decisions - The decision traces per run id, kept on the page because the run API returns only waiting cards
+ * @param lapsedRuns - Ids of the runs whose change card lapsed because its item changed; the notice stays under the run until the owner
+ * acts on that run's memory part, cancels it or sends a new message (a re-read when the page returns keeps it)
  * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
@@ -126,6 +128,7 @@ export class MainPageComponent {
   readonly runs = signal<RunView[]>([]);
   readonly busy = signal(false);
   readonly deciding = signal(false);
+  readonly lapsedRuns = signal<ReadonlySet<string>>(new Set());
   readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
   readonly errorKey = signal<string | null>(null);
   readonly draft = signal('');
@@ -233,6 +236,7 @@ export class MainPageComponent {
     const segments = messageSegments(this.segments(), this.draft());
     const previous = this.runs().at(-1)?.id ?? null;
     this.followEnd = true;
+    this.lapsedRuns.set(new Set());
     this.track(this.service.start(segments, previous), (view) => {
       this.runs.update((runs) => [...runs, view]);
       this.segments.set([]);
@@ -360,6 +364,7 @@ export class MainPageComponent {
       return;
     }
 
+    this.clearLapsed(run.id);
     this.track(this.service.cancel(run.id), (view) => this.replace(view));
   }
 
@@ -367,7 +372,20 @@ export class MainPageComponent {
     this.followEnd = true;
     this.runs.set([]);
     this.decisions.set({});
+    this.lapsedRuns.set(new Set());
     this.errorKey.set(null);
+  }
+
+  markLapsed(runId: string): void {
+    this.lapsedRuns.update((runs) => new Set(runs).add(runId));
+  }
+
+  clearLapsed(runId: string): void {
+    this.lapsedRuns.update((runs) => {
+      const rest = new Set(runs);
+      rest.delete(runId);
+      return rest;
+    });
   }
 
   private remember(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {

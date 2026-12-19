@@ -98,7 +98,7 @@
         @if (stopKey(run); as key) {
           <p class="regista-stop">{{ key | translate }}</p>
         }
-        <regista-run-memory class="regista-run-memory" [memory]="run.memory" (refresh)="reloadMemory(run.id)" />
+        <regista-run-memory class="regista-run-memory" [memory]="run.memory" [lapsedNotice]="lapsedRuns().has(run.id)" (refresh)="reloadMemory(run.id)" (lapse)="markLapsed(run.id)" (activity)="clearLapsed(run.id)" />
       } @empty {
         <p id="regista-chat-empty" class="regista-chat-empty">{{ 'regista.chat.empty' | translate }}</p>
       }

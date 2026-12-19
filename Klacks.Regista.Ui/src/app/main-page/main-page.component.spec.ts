@@ -1135,6 +1135,105 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('regista-memory-candidate-card')).toBeNull();
     });
 
+    describe('the lapse notice of a change card', () => {
+      const SECOND_CANDIDATE_ID = '55555555-5555-5555-5555-555555555555';
+      const LAPSE_NOTICE = '.regista-run-memory-lapsed';
+
+      function lapseFirstCard(): ReturnType<typeof render> {
+        const rendered = render();
+        rendered.fixture.componentInstance.runs.set([
+          answeredRun({
+            state: 'Done',
+            offered: [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Old text.' }), memoryCandidate({ id: SECOND_CANDIDATE_ID, proposedText: 'Second.' })],
+          }),
+        ]);
+        rendered.fixture.detectChanges();
+        (rendered.element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'ReplacedItemChanged' }, { status: 409, statusText: 'Conflict' });
+        controller
+          .expectOne('/api/memory')
+          .flush(memoryOverview([memoryItem({ text: 'Edited text.' })], [memoryCandidate({ id: SECOND_CANDIDATE_ID, proposedText: 'Second.' })], [memoryCandidate({ status: 'Expired' })]));
+        rendered.fixture.detectChanges();
+        return rendered;
+      }
+
+      it('stays under the run after the card vanished', () => {
+        const { element } = lapseFirstCard();
+
+        expect(element.querySelectorAll('regista-memory-candidate-card').length).toBe(1);
+        const notice = element.querySelector(LAPSE_NOTICE) as HTMLElement;
+        expect(notice.textContent).toContain('regista.memory.error.replaced-changed');
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.getAttribute('aria-live')).toBe('polite');
+      });
+
+      it('survives the return of the main page and its re-read', () => {
+        const { fixture, element } = lapseFirstCard();
+
+        fixture.componentRef.setInput('visible', false);
+        fixture.detectChanges();
+        fixture.componentRef.setInput('visible', true);
+        fixture.detectChanges();
+        TestBed.inject(HttpTestingController)
+          .expectOne((request) => request.url === `/api/runs/${RUN_ID}`)
+          .flush(answeredRun({ state: 'Done', offered: [memoryCandidate({ id: SECOND_CANDIDATE_ID, proposedText: 'Second.' })] }));
+        fixture.detectChanges();
+
+        expect(element.querySelector(LAPSE_NOTICE)).not.toBeNull();
+      });
+
+      it('goes when the owner acts on another card of the run', () => {
+        const { fixture, element } = lapseFirstCard();
+
+        (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${SECOND_CANDIDATE_ID}/decision`);
+        expect(element.querySelector(LAPSE_NOTICE)).toBeNull();
+      });
+
+      it('goes when a new run starts', () => {
+        const { fixture, element } = lapseFirstCard();
+
+        fixture.componentInstance.draft.set('Next');
+        fixture.componentInstance.send();
+        TestBed.inject(HttpTestingController)
+          .expectOne('/api/runs')
+          .flush({ ...answeredRun({ state: 'Done' }), id: 'second-run' });
+        fixture.detectChanges();
+
+        expect(element.querySelector(LAPSE_NOTICE)).toBeNull();
+      });
+
+      it('goes when the run is cancelled', () => {
+        const { fixture, element } = lapseFirstCard();
+        fixture.componentInstance.runs.update((runs) => runs.map((run) => ({ ...run, status: 'Working' })));
+        fixture.detectChanges();
+
+        fixture.componentInstance.cancel();
+        TestBed.inject(HttpTestingController).expectOne(`/api/runs/${RUN_ID}/cancel`).flush(answeredRun({ state: 'Done' }));
+        fixture.detectChanges();
+
+        expect(element.querySelector(LAPSE_NOTICE)).toBeNull();
+      });
+
+      it.each(['NotAllowed', 'Duplicate'])('is not created by a %s refusal', (code) => {
+        const { fixture, element } = render();
+        fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);
+        fixture.detectChanges();
+
+        (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code }, { status: 409, statusText: 'Conflict' });
+        controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
+        fixture.detectChanges();
+
+        expect(element.querySelector(LAPSE_NOTICE)).toBeNull();
+        expect(element.querySelector('regista-memory-candidate-card .regista-memory-error')).not.toBeNull();
+      });
+    });
+
     describe('when the main page returns', () => {
       function backToMain(fixture: ReturnType<typeof render>['fixture']): void {
         fixture.componentRef.setInput('visible', false);

@@ -13,6 +13,12 @@
   color: var(--colorSubHeadline);
 }
 
+.regista-run-memory-lapsed {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorInvalid);
+}
+
 .regista-memory-text,
 .regista-memory-original {
   display: block;

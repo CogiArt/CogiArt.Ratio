@@ -9,6 +9,7 @@
  * @param undo - True under a run, where withdrawing is the undo of a direct command
  * @param changed - Emits the overview the server answered with after a change
  * @param refused - Emits after a refusal (HTTP 409), so a card under a run can read its run's memory part again
+ * @param started - Emits when a change is sent, so a run can drop an earlier lapse notice
  * @param editing - True while the owner writes a new text
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param busy - True while a change is on its way
@@ -41,6 +42,7 @@ export class MemoryItemCardComponent {
   readonly undo = input(false);
   readonly changed = output<MemoryOverview>();
   readonly refused = output<void>();
+  readonly started = output<void>();
   readonly editing = signal(false);
   readonly draft = signal('');
   readonly busy = signal(false);
@@ -78,6 +80,7 @@ export class MemoryItemCardComponent {
   }
 
   private send(request: Observable<MemoryOverview>): void {
+    this.started.emit();
     this.busy.set(true);
     this.errorKey.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

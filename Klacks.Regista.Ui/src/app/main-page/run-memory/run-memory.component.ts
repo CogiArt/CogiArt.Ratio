@@ -10,6 +10,9 @@
  * @param offered - The offered candidates still undecided
  * @param stored - The items stored by command, as the last overview showed them
  * @param refresh - Emits when a card was refused (HTTP 409), so the page reads this run's memory part again
+ * @param lapsedNotice - True while the notice stays that a change card lapsed because its item changed; the page owns it per run
+ * @param lapse - Emits when a card lapsed because its replaced item changed
+ * @param activity - Emits when the owner starts any action on a card or item of this run
  */
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
@@ -29,7 +32,10 @@ import { RunMemory } from '../../memory/run-memory.interface';
 })
 export class RunMemoryComponent {
   readonly memory = input.required<RunMemory>();
+  readonly lapsedNotice = input(false);
   readonly refresh = output<void>();
+  readonly lapse = output<void>();
+  readonly activity = output<void>();
   readonly offered = linkedSignal(() => this.memory().offered);
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly pending = computed(() => this.memory().state === MEMORY_PENDING);

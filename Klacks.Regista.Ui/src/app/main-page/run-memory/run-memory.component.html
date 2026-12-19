@@ -23,7 +23,7 @@
   <section class="regista-run-memory-section">
     <h3 class="regista-run-memory-title">{{ 'regista.memory.stored.title' | translate }}</h3>
     @for (item of stored(); track item.id) {
-      <regista-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" (refused)="refresh.emit()" />
+      <regista-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" (refused)="refresh.emit()" (started)="activity.emit()" />
       @if (contradiction(item.id); as old) {
         <p class="regista-run-memory-contradiction" role="status">
           {{ 'regista.memory.may-contradict' | translate }} <q>{{ old.oldText }}</q> {{ 'regista.memory.may-contradict-hint' | translate }}
@@ -35,8 +35,11 @@
 @for (candidate of offered(); track candidate.id) {
   <section class="regista-run-memory-section">
     <h3 class="regista-run-memory-title">{{ 'regista.memory.candidate.title' | translate }}</h3>
-    <regista-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" />
+    <regista-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
   </section>
+}
+@if (lapsedNotice()) {
+  <p class="regista-run-memory-lapsed" role="status" aria-live="polite">{{ 'regista.memory.error.replaced-changed' | translate }}</p>
 }
 @if (memory().activeItems.length > 0) {
   <details class="regista-run-memory-active">

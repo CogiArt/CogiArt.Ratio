@@ -180,6 +180,35 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
   });
 
+  it.each([
+    [{ code: 'ReplacedItemChanged' }, 409, 1],
+    [{ code: 'MemoryFull' }, 409, 0],
+    [{ code: 'NotAllowed' }, 409, 0],
+    [{ code: 'Duplicate' }, 409, 0],
+    [null, 500, 0],
+  ])('emits lapsed only when the replaced item changed: %j with status %i emits %i', (body, status, expected) => {
+    const { element, fixture } = render();
+    let lapsed = 0;
+    fixture.componentInstance.lapsed.subscribe(() => lapsed++);
+    (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+
+    const controller = TestBed.inject(HttpTestingController);
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(body, { status, statusText: 'Error' });
+    controller.match('/api/memory');
+    expect(lapsed).toBe(expected);
+  });
+
+  it('emits started when a decision is sent', () => {
+    const { element, fixture } = render();
+    let started = 0;
+    fixture.componentInstance.started.subscribe(() => started++);
+
+    (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+
+    expect(started).toBe(1);
+    TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+  });
+
   it('does not reload the overview after other refusals, but reports every other 409 as refused', () => {
     const { element, fixture } = render();
     let refused = 0;

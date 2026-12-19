@@ -10,6 +10,8 @@
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
  * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
  * @param refused - Emits after any other refusal (HTTP 409), so a card under a run can read its run's memory part again
+ * @param lapsed - Emits when the decision was refused because the replaced item changed, so a run keeps the notice after the card is gone
+ * @param started - Emits when a decision is sent, so a run can drop an earlier lapse notice
  * @param editing - True while the owner writes their own text
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param busy - True while a decision is on its way
@@ -42,6 +44,8 @@ export class MemoryCandidateCardComponent {
   readonly changed = output<MemoryOverview>();
   readonly reloaded = output<MemoryOverview>();
   readonly refused = output<void>();
+  readonly lapsed = output<void>();
+  readonly started = output<void>();
   readonly editing = signal(false);
   readonly draft = signal('');
   readonly busy = signal(false);
@@ -83,6 +87,7 @@ export class MemoryCandidateCardComponent {
   }
 
   private send(request: Observable<MemoryOverview>): void {
+    this.started.emit();
     this.busy.set(true);
     this.errorKey.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -96,6 +101,7 @@ export class MemoryCandidateCardComponent {
         const key = this.errorKeyOf(error);
         this.errorKey.set(key);
         if (key === MEMORY_ERROR_KEYS.ReplacedItemChanged) {
+          this.lapsed.emit();
           this.reload();
         } else if (isRefusal(error)) {
           this.refused.emit();
