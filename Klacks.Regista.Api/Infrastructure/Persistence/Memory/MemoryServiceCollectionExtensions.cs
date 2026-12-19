@@ -5,7 +5,7 @@ using Klacks.Regista.Api.Application.Memory;
 namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 
 /// <summary>
-/// Registers the memory: the store (scoped, one database context).
+/// Registers the memory: the store (scoped, one database context) and the pass (scoped).
 /// </summary>
 public static class MemoryServiceCollectionExtensions
 {
@@ -13,6 +13,7 @@ public static class MemoryServiceCollectionExtensions
     public static IServiceCollection AddRegistaMemory(this IServiceCollection services)
     {
         services.AddScoped<IMemoryStore, MemoryStore>();
+        services.AddScoped<MemoryPass>();
         return services;
     }
 }

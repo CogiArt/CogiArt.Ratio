@@ -3,6 +3,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Klacks.Common.Api.Llm.Providers;
+using Klacks.Regista.Api.Domain.Constants;
 
 namespace Klacks.Regista.Tests.Orchestration;
 
@@ -10,10 +11,12 @@ namespace Klacks.Regista.Tests.Orchestration;
 /// A language model for the tests that never leaves the process: it answers each request with the next scripted step (or the text
 /// <see cref="DefaultAnswer"/> when none is left) and keeps every request it got as one text (system prompt, history, message and
 /// tool names), so a test can check what reached the model. It is also the provider factory, so no real provider can be resolved.
+/// A test can give it a second scripted model for the task <c>memory-pass</c> (<see cref="PassModel"/>); without one every task gets this model.
 /// </summary>
 internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 {
     internal const string DefaultAnswer = "done";
+    internal const string EmptyPassAnswer = "{\"entries\":[]}";
     internal const string ModelId = "scripted-model";
     private const int StepInputTokens = 10;
     private const int StepOutputTokens = 5;
@@ -25,6 +28,12 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
     public bool IsEnabled => true;
 
     internal bool HasModel { get; set; } = true;
+
+    /// <summary>The answer when no scripted step is left.</summary>
+    internal string DefaultText { get; init; } = DefaultAnswer;
+
+    /// <summary>The model of the memory pass, or null to answer that task with this model too.</summary>
+    internal ScriptedLlm? PassModel { get; init; }
 
     internal ConcurrentQueue<Func<LLMProviderRequest, LLMProviderResponse>> Steps { get; } = new();
 
@@ -65,14 +74,15 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
             Requests.Add(request);
         }
 
-        return Task.FromResult(Steps.TryDequeue(out var step) ? step(request) : Text(DefaultAnswer));
+        return Task.FromResult(Steps.TryDequeue(out var step) ? step(request) : Text(DefaultText));
     }
 
     public Task<bool> ValidateApiKeyAsync(string apiKey) => Task.FromResult(true);
 
     public Task<ConfiguredLlm?> ResolveDefaultAsync(CancellationToken cancellationToken) => Resolve();
 
-    public Task<ConfiguredLlm?> ResolveForTaskAsync(string taskKey, CancellationToken cancellationToken) => Resolve();
+    public Task<ConfiguredLlm?> ResolveForTaskAsync(string taskKey, CancellationToken cancellationToken) =>
+        PassModel is not null && string.Equals(taskKey, RegistaLlmTaskKeys.MemoryPass, StringComparison.Ordinal) ? PassModel.Resolve() : Resolve();
 
-    private Task<ConfiguredLlm?> Resolve() => Task.FromResult(HasModel ? new ConfiguredLlm(this, ModelId) : null);
+    internal Task<ConfiguredLlm?> Resolve() => Task.FromResult(HasModel ? new ConfiguredLlm(this, ModelId) : null);
 }

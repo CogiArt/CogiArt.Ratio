@@ -50,6 +50,9 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
 
     internal ScriptedLlm Llm { get; }
 
+    /// <summary>The model of the memory pass; it answers an empty entry list unless a test scripts it.</summary>
+    internal ScriptedLlm PassLlm => Llm.PassModel!;
+
     internal FakeAppPeer? Peer { get; private set; }
 
     internal static string Key(string tool) => ConnectionKey + "__" + tool;
@@ -64,7 +67,7 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         int? callDeadlineSeconds = null, Action<IServiceCollection>? services = null)
     {
         await TestDatabase.ResetAsync();
-        var llm = new ScriptedLlm();
+        var llm = new ScriptedLlm { PassModel = new ScriptedLlm { DefaultText = ScriptedLlm.EmptyPassAnswer } };
         var factory = new RegistaApiFactory(settings, collection =>
         {
             collection.RemoveAll<ILlmProviderFactory>();
