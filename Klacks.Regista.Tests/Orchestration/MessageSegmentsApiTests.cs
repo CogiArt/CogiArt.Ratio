@@ -96,6 +96,20 @@ public class MessageSegmentsApiTests
     }
 
     [Test]
+    public async Task A_kind_given_as_a_number_is_refused_and_never_becomes_speech()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+
+        foreach (var number in new[] { 0, 1, 2 })
+        {
+            (await bed.Client.PostAsJsonAsync(OrchestrationTestBed.RunsPath, new { segments = new object[] { new { kind = number, text = "a" } } }))
+                .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        bed.Llm.Requests.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task The_cap_applies_to_all_segments_together_and_a_message_needs_text()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
