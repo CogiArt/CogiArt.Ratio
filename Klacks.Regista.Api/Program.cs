@@ -59,6 +59,7 @@ app.MapRegistaHealth();
 app.MapRegistaCommon();
 app.MapRegistaRuns();
 app.MapRegistaOwnerConfirmation();
+app.MapRegistaMemory();
 app.MapRegistaFallbacks(uiFiles);
 
 await app.RunAsync();
