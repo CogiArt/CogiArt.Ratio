@@ -52,6 +52,16 @@ public class MemoryPassParserTests
     [TestCase("{\"entries\":[{\"kind\":\"Rule\",\"text\":\"a\",\"quote\":\"q\",\"command\":false,\"replacesItemId\":\"not-a-guid\"}]}")]
     [TestCase("{\"entries\":[{\"kind\":\"Rule\",\"text\":\"a\",\"quote\":\"q\",\"command\":true,\"pastedMarker\":0}]}")]
     [TestCase("{\"entries\":[{\"kind\":\"Rule\",\"text\":\"a\",\"quote\":\"q\",\"command\":true,\"pastedMarker\":1.5}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\" Rule\",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\"Rule \",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\"rule\",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\"1\",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\"2\",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\" 1\",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\"Rule, Preference\",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\"Rule\",\"text\":\"a\",\"quote\":\"q\",\"command\":false,\"command\":true}]}")]
+    [TestCase("{\"entries\":[{\"kind\":\"Rule\",\"kind\":\"Rule\",\"text\":\"a\",\"quote\":\"q\",\"command\":false}]}")]
+    [TestCase("{\"entries\":[],\"entries\":[]}")]
     public void Anything_else_discards_the_whole_output(string? content)
     {
         MemoryPassParser.Parse(content).ShouldBeNull();

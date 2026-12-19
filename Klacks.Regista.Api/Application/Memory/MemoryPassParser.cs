@@ -8,7 +8,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// <summary>
 /// Parses the pass output strictly: the root holds only <c>entries</c>; each entry only <c>kind</c>, <c>text</c>, <c>quote</c>,
 /// <c>command</c> (required) and <c>replacesItemId</c>, <c>pastedMarker</c> (optional, may be null); at most
-/// <see cref="MemoryLimits.PassMaxEntries"/> entries; a preference or rule without a pasted marker needs a text. Anything else gives
+/// <see cref="MemoryLimits.PassMaxEntries"/> entries; a preference or rule without a pasted marker needs a text. Anything else (also an unknown or padded kind, numeric kind text, or a key twice in an object) gives
 /// null: the whole output is discarded, never a part. One surrounding code fence is removed first.
 /// </summary>
 public static class MemoryPassParser
@@ -21,6 +21,7 @@ public static class MemoryPassParser
     private const string ReplacesKey = "replacesItemId";
     private const string CommandKey = "command";
     private const string MarkerKey = "pastedMarker";
+    private static readonly string[] KindNames = Enum.GetNames<MemoryPassKind>();
     private static readonly HashSet<string> EntryKeys = [KindKey, TextKey, QuoteKey, ReplacesKey, CommandKey, MarkerKey];
 
     /// <param name="content">The model's answer</param>
@@ -63,10 +64,9 @@ public static class MemoryPassParser
 
     private static MemoryPassEntry? Entry(JsonElement element)
     {
-        if (element.ValueKind != JsonValueKind.Object || element.EnumerateObject().Any(property => !EntryKeys.Contains(property.Name))
+        if (element.ValueKind != JsonValueKind.Object || element.EnumerateObject().Any(property => !EntryKeys.Contains(property.Name)) || HasDuplicateName(element)
             || !element.TryGetProperty(KindKey, out var kindValue) || kindValue.ValueKind != JsonValueKind.String
-            || !Enum.TryParse<MemoryPassKind>(kindValue.GetString(), ignoreCase: false, out var kind) || !Enum.IsDefined(kind)
-            || int.TryParse(kindValue.GetString(), out _)
+            || !TryKind(kindValue.GetString(), out var kind)
             || !element.TryGetProperty(TextKey, out var textValue) || textValue.ValueKind != JsonValueKind.String
             || !element.TryGetProperty(QuoteKey, out var quoteValue) || quoteValue.ValueKind != JsonValueKind.String
             || !element.TryGetProperty(CommandKey, out var commandValue) || commandValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
@@ -84,6 +84,19 @@ public static class MemoryPassParser
         }
 
         return new MemoryPassEntry(kind, text, quote, replaces, commandValue.GetBoolean(), marker);
+    }
+
+    private static bool TryKind(string? name, out MemoryPassKind kind)
+    {
+        kind = default;
+        return name is not null && Array.Exists(KindNames, known => string.Equals(known, name, StringComparison.Ordinal))
+            && Enum.TryParse(name, ignoreCase: false, out kind);
+    }
+
+    private static bool HasDuplicateName(JsonElement element)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        return element.EnumerateObject().Any(property => !names.Add(property.Name));
     }
 
     private static bool TryReplaces(JsonElement element, out Guid? replaces)
