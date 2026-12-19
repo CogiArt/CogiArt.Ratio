@@ -2,8 +2,9 @@
 
 /**
  * The values of Regista's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
- * decisions, the routes, the poll interval while a run works in the background, the i18n keys each value is shown with, the settings
- * section each connection notice leads to, and how close to the end the conversation must be scrolled to follow new messages.
+ * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll interval while a run works
+ * in the background, the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
+ * the end the conversation must be scrolled to follow new messages.
  */
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from '../regista.constants';
 
@@ -72,6 +73,11 @@ export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
   NewConfirmationNeeded: 'regista.call.new-confirmation-needed',
   Refused: 'regista.call.refused',
   RepeatedWriteRefused: 'regista.call.repeated-write-refused',
+};
+
+export const DECISION_TRACE_KEYS: Readonly<Record<ConfirmationDecision, string>> = {
+  Approve: 'regista.decided.approved',
+  Decline: 'regista.decided.declined',
 };
 
 export const ERROR_BUSY_KEY = 'regista.error.busy';

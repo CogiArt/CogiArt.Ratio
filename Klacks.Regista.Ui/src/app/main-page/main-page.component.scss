@@ -15,7 +15,7 @@
   width: 100%;
   max-width: 60rem;
   margin: 0 auto;
-  padding: var(--spaceXl) var(--spaceXl) var(--spaceLg);
+  padding: var(--spaceXl) var(--spaceXl) var(--space3xl);
 }
 
 .regista-main-headline {
@@ -68,7 +68,8 @@
 
 .regista-chat-input:disabled {
   color: var(--standartTextColor);
-  background-color: var(--standartTextBackgroundReadOnly);
+  background-color: var(--standartTextBackground);
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
@@ -236,6 +237,13 @@
 .regista-chat-actions {
   display: flex;
   gap: var(--spaceSm);
+}
+
+.regista-decision-trace {
+  align-self: center;
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorSubHeadline);
 }
 
 .regista-call-notice {

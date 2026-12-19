@@ -124,14 +124,18 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 - **Disabled textarea not themed.** `standard-controls.scss` themes `input`/`select` `:disabled` and `textarea:read-only`, but not
   `textarea:disabled` (nor `textarea.form-control`), and Bootstrap's `--bs-secondary-bg` is not mapped, so a disabled
   `textarea.form-control` turns light grey in the dark theme. Regista styles its chat input itself (`.regista-chat-input:disabled`
-  with `--standartTextBackgroundReadOnly`); a library rule would make that local rule unnecessary.
+  with the normal `--standartTextBackground`, reduced opacity and a not-allowed cursor; `--standartTextBackgroundReadOnly` is
+  `dimgray` in the dark theme and glares); a library rule would make that local rule unnecessary.
 
 ## Main page layout
 
 - The shell (`app.component`) fills the window (`100dvh`); the bar stays, the page area scrolls. The main page fills it: notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
   conversation as the only scroller (follows new content while the owner reads within `FOLLOW_END_THRESHOLD_PX` of the end), the
-  composer pinned below it with the working indicator.
+  composer pinned below it with the working indicator, kept off the window's bottom edge (`--space3xl`).
+- A decided card leaves a one-line trace ("Erlaubt/Abgelehnt: app · tool") at the point of the conversation where it was decided.
+  The run API returns only waiting cards, so the page keeps these traces itself (`decisions`, per run id, recorded only when the
+  decision request succeeded, cleared by "Neues Gespräch"); what an allowed call came to stays with the server's call notices.
 - The run view has no phase (model, tool, Pennino job wait), so the indicator only tells "Regista arbeitet" from "the confirmed call
   runs". Telling the phases apart needs a new field in `RunView` (proposal, not built).
 - The confirmation card shows the raw tool name, plus the app's display name only when it differs; the arguments are the exact

@@ -41,6 +41,8 @@
   "regista.confirm.expires": "Puoi decidere fino alle {{time}}.",
   "regista.confirm.title": "Regista vuole usare uno strumento che scrive",
   "regista.confirm.tool": "Strumento",
+  "regista.decided.approved": "Consentito: {{app}} · {{tool}}",
+  "regista.decided.declined": "Rifiutato: {{app}} · {{tool}}",
   "regista.error.busy": "Un’altra richiesta è ancora in corso. Aspetta un momento.",
   "regista.error.failed": "Regista non ha potuto elaborare la richiesta.",
   "regista.error.message-invalid": "La richiesta è vuota o troppo lunga.",

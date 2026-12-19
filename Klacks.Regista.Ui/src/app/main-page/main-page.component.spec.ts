@@ -128,6 +128,53 @@ describe('MainPageComponent', () => {
     next.flush({ ...waitingRun(), id: 'other', pending: [] });
   });
 
+  it('leaves a trace of the allowed call where the conversation stood, kept while the run is polled', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([waitingRun()]);
+      fixture.detectChanges();
+
+      (element.querySelector('.regista-confirm-approve') as HTMLButtonElement).click();
+      const controller = TestBed.inject(HttpTestingController);
+      controller.expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`).flush({ ...waitingRun(), status: 'Working', pending: [] });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(1000);
+      controller
+        .expectOne((request) => request.url === `/api/runs/${RUN_ID}`)
+        .flush({ ...waitingRun(), status: 'Answered', pending: [], messages: [{ role: 'Assistant', text: 'Done' }], messageCount: 3 });
+      fixture.detectChanges();
+
+      const items = Array.from(element.querySelectorAll('.regista-message-text, .regista-decision-trace')).map((node) => node.textContent?.trim());
+      expect(items).toEqual(['Draft a letter', '<b>I prepared it</b>', 'regista.decided.approved', 'Done']);
+      expect(element.querySelector('.regista-confirm-card')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves a trace of the declined call and forgets it with a new conversation', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+
+    (element.querySelector('.regista-confirm-decline') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`)
+      .flush({ ...waitingRun(), status: 'Answered', pending: [] });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.decisions()[RUN_ID]).toEqual([{ afterMessage: 2, decision: 'Decline', app: 'Pennino', tool: 'create_draft' }]);
+    expect(element.querySelector('.regista-decision-trace')?.textContent).toContain('regista.decided.declined');
+
+    (element.querySelector('#regista-chat-new') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.decisions()).toEqual({});
+    expect(element.querySelector('.regista-decision-trace')).toBeNull();
+  });
+
   it('drops the cards of a run whose call has expired (404), so the owner can go on', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([waitingRun()]);
@@ -397,5 +444,6 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.regista-confirm-card')).toBeNull();
     expect(element.querySelector('.regista-call-notice')?.textContent).toContain('regista.call.outcome-unknown');
     expect(element.querySelector('#regista-chat-error')?.textContent).toContain('regista.error.failed');
+    expect(element.querySelector('.regista-decision-trace')).toBeNull();
   });
 });

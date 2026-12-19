@@ -11,11 +11,14 @@
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
- * scrolls into view, otherwise the scroll position stays. A small indicator shows while Regista works (or a confirmed call runs);
- * each notice about a connection or the model has a button that opens the settings section where the owner fixes it.
+ * scrolls into view, otherwise the scroll position stays. Each card the owner decided leaves a one-line trace (allowed or declined, app
+ * and tool) where the conversation stood when it was decided; the run API keeps no decided cards, so the page keeps these traces per run
+ * until "New conversation". What an allowed call came to stays with the call notices. A small indicator shows while Regista works (or a
+ * confirmed call runs); each notice about a connection or the model has a button that opens the settings section where the owner fixes it.
  * @param runs - The runs of this conversation, oldest first
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
+ * @param decisions - The decision traces per run id, kept on the page because the run API returns only waiting cards
  * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
@@ -44,6 +47,7 @@ import {
   AWAITING_CONFIRMATION,
   CALL_NOTICE_KEYS,
   ConfirmationDecision,
+  DECISION_TRACE_KEYS,
   DECLINE,
   ERROR_BUSY_KEY,
   ERROR_FAILED_KEY,
@@ -70,6 +74,7 @@ import {
 import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
 import { ConnectionNotice } from './connection-notice.interface';
+import { DecisionTrace } from './decision-trace.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
 import { RunView } from './run-view.interface';
 import { RunsService } from './runs.service';
@@ -93,6 +98,7 @@ export class MainPageComponent {
   readonly runs = signal<RunView[]>([]);
   readonly busy = signal(false);
   readonly deciding = signal(false);
+  readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
   readonly errorKey = signal<string | null>(null);
   readonly draft = signal('');
   readonly ownerRole = OWNER_ROLE;
@@ -113,7 +119,13 @@ export class MainPageComponent {
   });
   private readonly itemCount = computed(() =>
     this.runs().reduce(
-      (count, run) => count + run.messages.length + run.pending.length + run.callNotices.length + (run.status === STOPPED ? 1 : 0),
+      (count, run) =>
+        count +
+        run.messages.length +
+        run.pending.length +
+        run.callNotices.length +
+        (this.decisions()[run.id]?.length ?? 0) +
+        (run.status === STOPPED ? 1 : 0),
       0,
     ),
   );
@@ -149,6 +161,14 @@ export class MainPageComponent {
 
   callNoticeKey(notice: CallNotice): string {
     return CALL_NOTICE_KEYS[notice.kind];
+  }
+
+  tracesAt(run: RunView, position: number): readonly DecisionTrace[] {
+    return (this.decisions()[run.id] ?? []).filter((trace) => trace.afterMessage === position);
+  }
+
+  traceKey(trace: DecisionTrace): string {
+    return DECISION_TRACE_KEYS[trace.decision];
   }
 
   stopKey(run: RunView): string | null {
@@ -188,6 +208,7 @@ export class MainPageComponent {
     this.errorKey.set(null);
     this.service.decide(run.id, pending.id, decision).subscribe({
       next: (view) => {
+        this.remember(run, pending, decision);
         this.replace(view);
         this.deciding.set(false);
         this.pollWhileWorking(view);
@@ -217,7 +238,13 @@ export class MainPageComponent {
   startOver(): void {
     this.followEnd = true;
     this.runs.set([]);
+    this.decisions.set({});
     this.errorKey.set(null);
+  }
+
+  private remember(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
+    const trace: DecisionTrace = { afterMessage: run.messages.length, decision, app: pending.connectionName, tool: pending.toolName };
+    this.decisions.update((decisions) => ({ ...decisions, [run.id]: [...(decisions[run.id] ?? []), trace] }));
   }
 
   private resync(runId: string): void {

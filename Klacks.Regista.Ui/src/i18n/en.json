@@ -41,6 +41,8 @@
   "regista.confirm.expires": "You can decide until {{time}}.",
   "regista.confirm.title": "Regista wants to use a tool that writes",
   "regista.confirm.tool": "Tool",
+  "regista.decided.approved": "Allowed: {{app}} · {{tool}}",
+  "regista.decided.declined": "Declined: {{app}} · {{tool}}",
   "regista.error.busy": "Another request is still being worked on. Wait a moment.",
   "regista.error.failed": "Regista could not process the request.",
   "regista.error.message-invalid": "The request is empty or too long.",

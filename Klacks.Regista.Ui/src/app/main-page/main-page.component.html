@@ -28,6 +28,9 @@
             }}</span>
             <p class="regista-message-text">{{ message.text }}</p>
           </div>
+          @for (trace of tracesAt(run, $index + 1); track $index) {
+            <p class="regista-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: trace.tool } }}</p>
+          }
         }
 
         @for (pending of run.pending; track pending.id) {
