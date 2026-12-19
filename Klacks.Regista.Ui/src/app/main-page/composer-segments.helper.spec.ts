@@ -12,13 +12,20 @@ describe('composer segments', () => {
     'deleteContentBackward',
     'deleteCompositionText',
     'deleteByComposition',
-    'historyUndo',
-    'historyRedo',
   ])('counts %s as typed', (inputType) => {
     expect(isTypedInput(inputType)).toBe(true);
   });
 
-  it.each(['insertFromPaste', 'insertFromDrop', 'insertReplacementText', 'insertFromYank', 'insertFromPasteAsQuotation', ''])(
+  it.each([
+    'insertFromPaste',
+    'insertFromDrop',
+    'insertReplacementText',
+    'insertFromYank',
+    'insertFromPasteAsQuotation',
+    'historyUndo',
+    'historyRedo',
+    '',
+  ])(
     'counts %s as pasted',
     (inputType) => {
       expect(isTypedInput(inputType)).toBe(false);

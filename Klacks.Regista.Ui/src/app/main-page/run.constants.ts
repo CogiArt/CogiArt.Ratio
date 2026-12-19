@@ -31,8 +31,6 @@ export const TYPED_INPUT_TYPES: ReadonlySet<string> = new Set([
   'insertFromComposition',
   'insertLineBreak',
   'insertParagraph',
-  'historyUndo',
-  'historyRedo',
 ]);
 export const TYPED_DELETE_PREFIX = 'delete';
 export const TEXT_PLAIN = 'text/plain';

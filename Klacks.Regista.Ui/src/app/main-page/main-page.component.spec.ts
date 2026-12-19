@@ -543,6 +543,23 @@ describe('MainPageComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('日本語');
     });
 
+    it.each(['historyUndo', 'historyRedo'])('fails closed: text that %s brings back becomes a pasted block, never speech', (inputType) => {
+      const { fixture, element } = render();
+      type(element, 'My words ');
+      const input = chatInput(element);
+      const history = beforeInput(inputType);
+      input.dispatchEvent(history);
+      input.value = 'My words Restored';
+      input.dispatchEvent(inputEvent(inputType));
+      fixture.detectChanges();
+
+      expect(history.defaultPrevented).toBe(true);
+      const segments = fixture.componentInstance.segments();
+      expect(segments.filter((segment) => segment.kind === 'Speech').map((segment) => segment.text)).toEqual(['My words ']);
+      expect(segments.filter((segment) => segment.kind === 'Pasted').every((segment) => segment.text.endsWith('Restored'))).toBe(true);
+      expect(fixture.componentInstance.draft()).toBe('');
+    });
+
     it('fails closed: text that arrives without a typed beforeinput becomes a pasted block', () => {
       const { fixture, element } = render();
       type(element, 'My words ');
