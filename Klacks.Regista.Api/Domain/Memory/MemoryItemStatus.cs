@@ -7,6 +7,6 @@ namespace Klacks.Regista.Api.Domain.Memory;
 /// </summary>
 public enum MemoryItemStatus
 {
-    Active = 0,
-    Withdrawn = 1,
+    Withdrawn = 0,
+    Active = 1,
 }
