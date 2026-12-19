@@ -17,13 +17,16 @@ namespace Klacks.Regista.Tests.Memory;
 /// The pass against the database with a scripted pass model: a proposal becomes a waiting candidate and is offered; an explicit command
 /// in speech is stored active at once; an entry whose quote is not in the owner's newest speech is dropped; a command about pasted text
 /// becomes a card with the pasted text verbatim (or empty above 300 characters), offered at once; an invalid output notes nothing; a
-/// message without speech makes no model call; a duplicate of an active item, a waiting or a rejected candidate is dropped; the pass
-/// never gets the run's model history.
+/// message without speech makes no model call; a proposal that duplicates an active item, a waiting or a rejected candidate is dropped;
+/// a command that duplicates an active item stores nothing, one that duplicates a waiting candidate activates it and accepts that
+/// candidate, one that duplicates a rejected candidate activates it and leaves the rejection; a command refused by the cap says so; the
+/// pass never gets the run's model history.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
 public class MemoryPassTests
 {
+    private const int FillPrefixChars = 4;
     private static readonly Guid Conversation = Guid.NewGuid();
 
     [Test]
@@ -144,6 +147,73 @@ public class MemoryPassTests
         await CountsAsync(items: 0, candidates: 2);
     }
 
+    [Test]
+    public async Task A_command_that_duplicates_an_active_item_stores_nothing()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await CommandAsync(bed, "Address customers formally.");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "address customers  formally.", "per Sie", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: per Sie.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Stored.ShouldBeEmpty();
+        result.CapReached.ShouldBeFalse();
+        await CountsAsync(items: 1, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_command_that_duplicates_a_waiting_candidate_activates_it_and_accepts_the_candidate()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var waiting = await SeedCandidateAsync("Use metric units.", MemoryCandidateStatus.Waiting);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "use metric  units.", "metrisch", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: metrisch.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        var stored = result.Stored.ShouldHaveSingleItem();
+        stored.Origin.ShouldBe(MemoryItemOrigin.OwnerCommand);
+        stored.Status.ShouldBe(MemoryItemStatus.Active);
+        result.Offered.ShouldBeEmpty();
+        var candidate = await CandidateAsync(waiting);
+        candidate.Status.ShouldBe(MemoryCandidateStatus.Accepted);
+        candidate.DecidedUtc.ShouldNotBeNull();
+        await CountsAsync(items: 1, candidates: 1);
+    }
+
+    [Test]
+    public async Task A_command_that_duplicates_a_rejected_candidate_activates_it_and_keeps_the_rejection()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var rejected = await SeedCandidateAsync("Sign with full name.", MemoryCandidateStatus.Rejected);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Sign with full name.", "voller Name", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: voller Name.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Stored.ShouldHaveSingleItem().Origin.ShouldBe(MemoryItemOrigin.OwnerCommand);
+        (await CandidateAsync(rejected)).Status.ShouldBe(MemoryCandidateStatus.Rejected);
+        await CountsAsync(items: 1, candidates: 1);
+    }
+
+    [Test]
+    public async Task A_command_that_duplicates_a_waiting_candidate_on_a_full_memory_reports_the_cap_and_keeps_the_candidate()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var filled = await FillToCapAsync(bed);
+        var waiting = await SeedCandidateAsync("Use metric units.", MemoryCandidateStatus.Waiting);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Use metric units.", "metrisch", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: metrisch.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.CapReached.ShouldBeTrue();
+        result.Stored.ShouldBeEmpty();
+        (await CandidateAsync(waiting)).Status.ShouldBe(MemoryCandidateStatus.Waiting);
+        await CountsAsync(items: filled, candidates: 1);
+    }
+
     private static async Task<MemoryPassResult> PassAsync(OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages)
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();
@@ -163,17 +233,47 @@ public class MemoryPassTests
 
     private static string Output(params string[] entries) => "{\"entries\":[" + string.Join(",", entries) + "]}";
 
-    private static async Task SeedCandidateAsync(string text, MemoryCandidateStatus status)
+    private static async Task<MemoryActivationResult> CommandAsync(OrchestrationTestBed bed, string text)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+            CancellationToken.None);
+    }
+
+    private static async Task<int> FillToCapAsync(OrchestrationTestBed bed)
+    {
+        var stored = 0;
+        foreach (var filler in new[] { MemoryLimits.ItemMaxChars - FillPrefixChars, 0 })
+        {
+            while ((await CommandAsync(bed, $"{stored:D3} " + new string('y', filler))).Outcome == MemoryOutcome.Done)
+            {
+                stored++;
+            }
+        }
+
+        return stored;
+    }
+
+    private static async Task<MemoryCandidate> CandidateAsync(Guid id)
+    {
+        await using var context = TestDatabase.CreateContext();
+        return await context.Set<MemoryCandidate>().AsNoTracking().SingleAsync(candidate => candidate.Id == id);
+    }
+
+    private static async Task<Guid> SeedCandidateAsync(string text, MemoryCandidateStatus status)
     {
         var now = DateTime.UtcNow;
+        var id = Guid.NewGuid();
         await using var context = TestDatabase.CreateContext();
         context.Add(new MemoryCandidate
         {
-            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "q",
+            Id = id, OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "q",
             Origin = MemoryCandidateOrigin.Proposed, ConversationId = Guid.NewGuid(), Status = status, CreatedUtc = now,
             DecidedUtc = status == MemoryCandidateStatus.Waiting ? null : now, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
         });
         await context.SaveChangesAsync();
+        return id;
     }
 
     private static async Task CountsAsync(int items, int candidates)

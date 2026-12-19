@@ -13,8 +13,9 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// message: no call. An invalid output or a failed call notes nothing. An entry survives only when its quote stands in the newest
 /// speech and its replacement is an active item; a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>); a command in speech is stored active at once
-/// (the second of the two places that activate); anything else becomes a waiting candidate. The waiting proposals are offered at the
-/// end, also when nothing was noted.
+/// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it) or a rejected one
+/// (the rejection stays), but never twice; anything else that repeats a known text is dropped or becomes a waiting candidate. The
+/// waiting proposals are offered at the end, also when nothing was noted.
 /// </summary>
 /// <param name="memory">The owner's memory</param>
 /// <param name="llms">Resolves the model of the pass</param>
@@ -42,14 +43,23 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             }
             else
             {
-                var seen = active.Select(item => item.Text)
-                    .Concat(rejections.Select(candidate => candidate.ProposedText))
-                    .Concat((await memory.WaitingCandidatesAsync(request.OwnerId, cancellationToken)).Select(candidate => candidate.ProposedText))
-                    .Select(MemoryQuote.DuplicateKey)
-                    .ToHashSet();
+                var waiting = await memory.WaitingCandidatesAsync(request.OwnerId, cancellationToken);
+                var activeKeys = active.Select(item => MemoryQuote.DuplicateKey(item.Text)).ToHashSet();
+                var known = new Dictionary<string, Guid?>();
+                foreach (var (text, candidateId) in waiting.Select(candidate => (candidate.ProposedText, (Guid?)candidate.Id))
+                    .Concat(rejections.Select(candidate => (candidate.ProposedText, (Guid?)null))))
+                {
+                    var key = MemoryQuote.DuplicateKey(text);
+                    if (!activeKeys.Contains(key))
+                    {
+                        known.TryAdd(key, candidateId);
+                    }
+                }
+
+                var seen = activeKeys.Concat(known.Keys).ToHashSet();
                 foreach (var entry in entries)
                 {
-                    capReached |= await ApplyAsync(request, input, entry, seen, stored, cards, cancellationToken);
+                    capReached |= await ApplyAsync(request, input, entry, seen, known, stored, cards, cancellationToken);
                 }
             }
         }
@@ -92,10 +102,12 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         }
     }
 
+    /// <param name="seen">Duplicate keys of the active items, the known candidates and what this pass already handled</param>
+    /// <param name="known">Keys of the waiting candidates (their id) and the recent rejections (null) a command still stores</param>
     /// <returns>True when a command was refused because the memory is full</returns>
     private async Task<bool> ApplyAsync(
-        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, HashSet<string> seen, List<MemoryItemView> stored,
-        List<MemoryCandidateView> cards, CancellationToken cancellationToken)
+        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, HashSet<string> seen, Dictionary<string, Guid?> known,
+        List<MemoryItemView> stored, List<MemoryCandidateView> cards, CancellationToken cancellationToken)
     {
         if (entry.Kind == MemoryPassKind.OneOff || !MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech)
             || (entry.ReplacesItemId is { } replaces && !input.ActiveItemIds.Contains(replaces)))
@@ -118,7 +130,9 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             return false;
         }
 
-        if (!seen.Add(MemoryQuote.DuplicateKey(entry.Text)))
+        var key = MemoryQuote.DuplicateKey(entry.Text);
+        var repeatsCandidate = known.TryGetValue(key, out var candidateId);
+        if (!seen.Add(key) && !(entry.Command && repeatsCandidate))
         {
             return false;
         }
@@ -130,10 +144,13 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         }
 
         var result = await memory.ActivateItemAsync(
-            new MemoryActivation(request.OwnerId, kind, entry.Text, entry.Quote, MemoryItemOrigin.OwnerCommand, null, null, entry.ReplacesItemId),
+            new MemoryActivation(
+                request.OwnerId, kind, entry.Text, entry.Quote, MemoryItemOrigin.OwnerCommand, candidateId,
+                candidateId is null ? null : MemoryCandidateStatus.Accepted, entry.ReplacesItemId),
             cancellationToken);
         if (result is { Outcome: MemoryOutcome.Done, Item: { } item })
         {
+            known.Remove(key);
             stored.Add(MemoryItemView.Of(item));
         }
 
