@@ -57,6 +57,15 @@ describe('Regista language files', () => {
     expect(mentions(text)).toBe(mentions(catalogue['regista.memory.error.full']) - 1);
   });
 
+  it.each([
+    ['de', 'Der Vorschlag entfällt, weil sich die Vorgabe inzwischen geändert hat.'],
+    ['en', 'This proposal no longer applies because the item has changed in the meantime.'],
+    ['fr', 'Cette proposition n’est plus valable, car la consigne a changé entre-temps.'],
+    ['it', 'Questa proposta decade perché l’indicazione è cambiata nel frattempo.'],
+  ])('%s says that a change proposal lapses when its item changed meanwhile', (language, text) => {
+    expect(CATALOGUES[language]['regista.memory.error.replaced-changed']).toBe(text);
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());

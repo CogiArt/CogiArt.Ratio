@@ -4,7 +4,7 @@
  * A memory candidate as a card, used under a run and on the memory page: the kind, the English text Regista would store (or, for a
  * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
  * buttons Keep, Change (an editor whose text is stored exactly as written) and Reject; a rejected or expired candidate offers only Delete. The
- * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the card reads the overview again and emits it as reloaded, so the card shows the current old text.
+ * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
  * @param changed - Emits the overview the server answered with after a decision
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed

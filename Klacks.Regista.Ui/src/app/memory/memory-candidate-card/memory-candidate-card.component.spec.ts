@@ -163,7 +163,7 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.not-allowed');
   });
 
-  it('reloads the overview after the replaced item changed meanwhile and shows the new text of the refusal', () => {
+  it('reloads the overview after the replaced item changed meanwhile and shows that the proposal lapses', () => {
     const { fixture, element, changed, reloaded } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Old text.' }));
     const fresh = memoryOverview([memoryItem({ text: 'Edited text.' })], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.' })]);
     (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();

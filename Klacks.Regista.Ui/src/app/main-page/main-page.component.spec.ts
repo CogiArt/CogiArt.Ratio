@@ -1119,7 +1119,7 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('regista-memory-candidate-card')).toBeNull();
     });
 
-    it('keeps the offered candidate and shows its current old text when the replaced item changed meanwhile', () => {
+    it('drops the offered candidate that lapsed because the replaced item changed meanwhile', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Old text.' })] })]);
       fixture.detectChanges();
@@ -1129,11 +1129,10 @@ describe('MainPageComponent', () => {
       controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'ReplacedItemChanged' }, { status: 409, statusText: 'Conflict' });
       controller
         .expectOne('/api/memory')
-        .flush(memoryOverview([memoryItem({ text: 'Edited text.' })], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.' })]));
+        .flush(memoryOverview([memoryItem({ text: 'Edited text.' })], [], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.', status: 'Expired' })]));
       fixture.detectChanges();
 
-      expect(element.querySelector('regista-memory-candidate-card .regista-memory-replaces')?.textContent).toContain('Edited text.');
-      expect(element.querySelector('regista-memory-candidate-card .regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
+      expect(element.querySelector('regista-memory-candidate-card')).toBeNull();
     });
 
     describe('when the main page returns', () => {

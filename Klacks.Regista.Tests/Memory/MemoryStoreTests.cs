@@ -265,7 +265,7 @@ public class MemoryStoreTests
             .Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
 
         (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text).ShouldBe(["Keep answers short."]);
-        await AssertCandidateWaitingAsync(candidate.Id);
+        await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Expired);
     }
 
     [Test]
@@ -306,11 +306,13 @@ public class MemoryStoreTests
 
         (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text).ShouldBe(
             ["Answer in four sentences.", "Keep answers very short."], ignoreOrder: true);
-        await AssertCandidateWaitingAsync(candidate.Id);
+        await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Expired);
     }
 
     [Test]
-    public async Task A_candidate_whose_replaced_item_was_changed_after_the_card_is_refused_and_nothing_changes()
+    [TestCase(MemoryCandidateStatus.Accepted)]
+    [TestCase(MemoryCandidateStatus.Changed)]
+    public async Task A_candidate_whose_replaced_item_was_changed_after_the_card_lapses_and_nothing_changes(MemoryCandidateStatus decision)
     {
         var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
         var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
@@ -318,14 +320,31 @@ public class MemoryStoreTests
         await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", CancellationToken.None);
 
         (await Store().ActivateItemAsync(
-                FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None))
-            .Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
-        (await Store().ActivateItemAsync(
-                FromCandidate(candidate, "Answer briefly.", MemoryCandidateStatus.Changed) with { ReplacesItemId = old.Id }, CancellationToken.None))
+                FromCandidate(candidate, decision == MemoryCandidateStatus.Changed ? "Answer briefly." : candidate.ProposedText, decision) with { ReplacesItemId = old.Id },
+                CancellationToken.None))
             .Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
 
         (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text).ShouldBe(["Answer in four sentences."]);
-        await AssertCandidateWaitingAsync(candidate.Id);
+        await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Expired);
+        (await Store().FindWaitingCandidateAsync(Owner, candidate.Id, CancellationToken.None)).ShouldBeNull();
+        (await Store().OverviewAsync(Owner, CancellationToken.None)).Expired.Select(row => row.Id).ShouldBe([candidate.Id]);
+    }
+
+    [Test]
+    public async Task A_lapsed_change_card_does_not_block_the_same_text_and_is_not_a_recent_rejection()
+    {
+        var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
+        var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
+        _clock.Now = _clock.Now.AddMinutes(5);
+        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", CancellationToken.None);
+        await Store().ActivateItemAsync(
+            FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None);
+
+        (await Store().RecentRejectionsAsync(Owner, MemoryLimits.PassMaxRejections, CancellationToken.None)).ShouldBeEmpty();
+        var again = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
+
+        again.ShouldNotBeNull();
+        again.Status.ShouldBe(MemoryCandidateStatus.Waiting);
     }
 
     [Test]
@@ -362,10 +381,10 @@ public class MemoryStoreTests
         (await context.Set<MemoryCandidate>().Select(row => row.Id).ToListAsync()).ShouldBe([waiting.Id]);
     }
 
-    private static async Task AssertCandidateWaitingAsync(Guid candidateId)
+    private static async Task AssertCandidateStatusAsync(Guid candidateId, MemoryCandidateStatus status)
     {
         await using var context = TestDatabase.CreateContext();
-        (await context.Set<MemoryCandidate>().SingleAsync(row => row.Id == candidateId)).Status.ShouldBe(MemoryCandidateStatus.Waiting);
+        (await context.Set<MemoryCandidate>().SingleAsync(row => row.Id == candidateId)).Status.ShouldBe(status);
     }
 
     private MemoryStore Store() => new(TestDatabase.CreateContext(), _clock, _locks);

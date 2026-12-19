@@ -114,7 +114,7 @@ describe('MemoryPageComponent', () => {
     expect(element.querySelector('#regista-memory-active .regista-memory-text')?.textContent).toContain('Address customers formally.');
   });
 
-  it('shows the current old text on the card after the replaced item changed meanwhile', () => {
+  it('moves the card into the expired region after the replaced item changed meanwhile', () => {
     const { fixture, element, controller } = render();
     controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Old text.' })]));
     fixture.detectChanges();
@@ -122,12 +122,12 @@ describe('MemoryPageComponent', () => {
     (element.querySelector('#regista-memory-waiting .regista-memory-accept') as HTMLButtonElement).click();
     controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'ReplacedItemChanged' }, { status: 409, statusText: 'Conflict' });
     controller.expectOne('/api/memory').flush(
-      memoryOverview([memoryItem({ text: 'Edited text.' })], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.' })]),
+      memoryOverview([memoryItem({ text: 'Edited text.' })], [], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.', status: 'Expired' })]),
     );
     fixture.detectChanges();
 
-    expect(element.querySelector('#regista-memory-waiting .regista-memory-replaces')?.textContent).toContain('Edited text.');
-    expect(element.querySelector('#regista-memory-waiting .regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
+    expect(element.querySelector('#regista-memory-waiting')).toBeNull();
+    expect(element.querySelector('#regista-memory-expired .regista-memory-text')?.textContent).toContain('Keep answers short.');
   });
 
   it('shows the full-memory text without the pointer to the memory page when a proposal is refused because the memory is full', () => {

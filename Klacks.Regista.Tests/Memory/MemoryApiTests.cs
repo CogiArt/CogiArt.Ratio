@@ -132,21 +132,26 @@ public class MemoryApiTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var edited = await SeedItemAsync("Answer in three sentences.", MemoryItemStatus.Active);
+        var alsoEdited = await SeedItemAsync("Never name the price.", MemoryItemStatus.Active);
         var withdrawn = await SeedItemAsync("Greet by first name.", MemoryItemStatus.Active);
         var editedCard = await SeedCandidateAsync("Answer in two sentences.", "zwei Sätze", replaces: edited);
+        var changedCard = await SeedCandidateAsync("Name the price on request.", "Preis", replaces: alsoEdited);
         var withdrawnCard = await SeedCandidateAsync("Greet formally.", "förmlich", replaces: withdrawn);
         await Task.Delay(50);
         await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{edited}", new { text = "Answer in four sentences." }));
+        await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{alsoEdited}", new { text = "Never name any price." }));
         await OkAsync(await bed.Client.PostAsync($"{Overview}/items/{withdrawn}/withdraw", null));
 
         await ProblemAsync(await DecideAsync(bed, editedCard, new { decision = "Accept" }), HttpStatusCode.Conflict, "ReplacedItemChanged");
-        await ProblemAsync(await DecideAsync(bed, editedCard, new { decision = "Change", text = "Answer briefly." }), HttpStatusCode.Conflict, "ReplacedItemChanged");
+        await ProblemAsync(await DecideAsync(bed, changedCard, new { decision = "Change", text = "Answer briefly." }), HttpStatusCode.Conflict, "ReplacedItemChanged");
         await ProblemAsync(await DecideAsync(bed, withdrawnCard, new { decision = "Accept" }), HttpStatusCode.Conflict, "ReplacedItemChanged");
 
         var overview = await OkAsync(await bed.Client.GetAsync(Overview));
-        overview.GetProperty("candidates").EnumerateArray().Select(row => row.GetProperty("status").GetString())
-            .ShouldAllBe(status => status == nameof(MemoryCandidateStatus.Waiting));
-        overview.GetProperty("candidates").GetArrayLength().ShouldBe(2);
+        overview.GetProperty("candidates").GetArrayLength().ShouldBe(0);
+        overview.GetProperty("expired").EnumerateArray().Select(row => row.GetProperty("id").GetGuid())
+            .ShouldBe([editedCard, changedCard, withdrawnCard], ignoreOrder: true);
+        overview.GetProperty("expired").EnumerateArray().Select(row => row.GetProperty("status").GetString())
+            .ShouldAllBe(status => status == nameof(MemoryCandidateStatus.Expired));
         overview.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == edited)
             .GetProperty("text").GetString().ShouldBe("Answer in four sentences.");
     }
