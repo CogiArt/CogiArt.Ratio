@@ -36,13 +36,25 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
    fixed notice (also a draft cut before its mark: fail closed). Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
 5. Only apps on this PC: McpClient `AllowedHttpsHosts` stays empty (http to loopback only). Pinned by `AreaSwitchTests`.
+6. **Only the owner's speech becomes memory, and only the owner's act makes it active.** A message is a list of segments; the UI sets
+   the kind by the input event (typed or dictated = `Speech`, anything else or unclassified = `Pasted`), never by the content, and the
+   API counts a missing or unknown kind inside `segments` as `Pasted`; the old request shape (only `message`) becomes a server-only
+   `Unclassified` segment that reaches the model as plain text, exactly as before, and is never speech. The memory pass gets only the speech segments of the
+   conversation (pasted text as `[pasted text N]`), the active items and recent rejections, never the model history or tool results.
+   An item becomes active in exactly two places: the owner's memory route and the pass for an explicit command in the owner's own
+   speech. Remembered items stand in the system prompt after the hard rules and never lift one. Guards: `MemoryPassInputGuardTests`,
+   `MemoryActivationGuardTests`, `SystemPromptMemoryBlockTests`, `MemoryMigrationGuardTests` (no `vector`, no `CREATE EXTENSION`).
+7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
+   check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
+   and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
+   route). Only the opt-in golden set (`Memory/Golden`) measures language behaviour.
 
 ## Areas of Klacks.Common in use
 
 | Area | State | Notes |
 | --- | --- | --- |
 | Preferences (theme, language) | on | UI languages de, en, fr, it |
-| LLM | on | own keys (purpose `Klacks.Regista.Llm.Keys.v1`), tasks `orchestration` and `summary` |
+| LLM | on | own keys (purpose `Klacks.Regista.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass` |
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `Klacks.Regista.McpClient.Tokens.v1`, no https host |
 | Speech, MCP server, Devices | off | pinned by `AreaSwitchTests` |
@@ -53,7 +65,13 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 - API on `http://127.0.0.1:5100`, database `regista` on `localhost:5434` (`RegistaDatabaseName` refuses a name not starting with `regista`). Health
   route: `GET`/`HEAD /health` (anonymous, `Healthy`/`Unhealthy`); `GET /api/session` (anonymous) is the session state of the Auth area.
 - Tests use only `regista_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live
-  Klacks.Stt (speech off) or a real MCP server (no stored connection).
+  Klacks.Stt (speech off) or a real MCP server (no stored connection). One exception: the golden-set real-model test
+  (`MemoryGoldenModelTests`) calls a real provider only when `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY` and
+  `REGISTA_GOLDEN_MODEL` (or `REGISTA_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped.
+- Migrations on a machine without `dotnet-ef` (nothing is installed): `dotnet build Klacks.Regista.Api -m:1`, then run the tool from the
+  NuGet package cache: `dotnet exec <nuget-packages>/dotnet-ef/<version>/tools/net8.0/any/dotnet-ef.dll migrations add <Name>
+  --project Klacks.Regista.Api --startup-project Klacks.Regista.Api --output-dir Infrastructure/Persistence/Migrations --no-build`.
+  Keep the `ProductVersion` in the model snapshot unchanged.
 - `scripts/start-regista.ps1` / `stop-regista.ps1` manage only Regista's own process (pid file with identity check); never stop
   Pennino (5090), Klacks.Stt (5095) or Distill.
 - The machine has 16 GB RAM shared with other sessions: build with `-m:1`, no parallel heavy builds.
@@ -130,7 +148,7 @@ Musts for the setup (same as Pennino's security review of 2026-12-18):
 
 ## Orchestration (S2, S2b)
 
-- Runs work in the background. `POST api/runs` (`{message, continueRunId?}`) answers at once with the run's view (status `Working`);
+- Runs work in the background. `POST api/runs` (`{segments, continueRunId?}`, see "Memory, stage 1") answers at once with the run's view (status `Working`);
   `OrchestrationRunner` (singleton, hosted service) works the run with `OrchestrationRunLoop` in a service scope of its own (own database context, library run
   handle via `FindRun`), never in the request. The UI polls `GET api/runs/{runId}?after=n` every second while the run works (`messages`
   from the cursor `n` on, `messageCount` is the next cursor, plus status and waiting calls). `POST api/runs/{runId}/cancel` is the
@@ -182,6 +200,56 @@ Musts for the setup (same as Pennino's security review of 2026-12-18):
 - Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
   carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
 
+## Memory, stage 1: preferences and rules (2026-12-19)
+
+Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `docs/plans/2026-12-19-memory-preferences-and-rules.md`.
+
+- **Request:** `POST api/runs` takes `{segments: [{kind: Speech|Pasted, text}], continueRunId?}`; the old `{message}` alone still works
+  exactly as before (one server-only `Unclassified` segment: plain text to the model, never speech, no pass); `message` together with
+  `segments` is refused with 400. The cap (`MaxMessageChars`) applies to all segments together; one segment needs text. The run's model
+  gets speech as it is and each pasted segment between `<<pasted-text CODE>>` markers with a per-message random code and the fixed
+  notice (`PastedTextWrapper`, texts in `OrchestrationTexts`). The first run's id is the conversation id; a continued run keeps it.
+- **Tables:** `memory_items` and `memory_candidates` (Regista's first own tables, owner id on every row, enums as text, no vector).
+  Candidates expire lazily after 90 days (set when listed, no background job); rejected ones stay as the do-not-propose list.
+- **Pass:** after an `Answered` run only, in the background (`MemoryPassRunner`, singleton + hosted service), after the owner's work
+  gate is released and outside the run caps: one call of the task `memory-pass` (own model setting, falls back to the default model),
+  60 s timeout, 800 output tokens, input at most 12,000 characters. Output is strict JSON (`MemoryPassParser`, at most 3 entries);
+  anything invalid is discarded whole; an entry whose quote is not in the newest message's speech is dropped. A command in speech is
+  stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
+  300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. At most two proposals are
+  offered per conversation (the oldest unoffered); pasted-command cards do not count. Rejected pasted-command cards are never listed
+  in the pass input. A direct command wins over a waiting or rejected duplicate: the waiting candidate becomes `Accepted`, a rejection stays.
+- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached}`. A stopped run
+  says `NotNoted` (it gets no pass). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout); after that it shows the UI-only state `Late` ("the check takes longer, see the memory page").
+- **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
+  most 300 characters, the block at most 6,000; a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
+  dropped. The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database
+  itself is down the run stops as it does today.
+- **Owner routes** (cookie scheme, recovery gate, no-store, writes with the guard header): `GET api/memory` (items, candidates,
+  counts); `POST api/memory/candidates/{id}/decision` `{decision: Accept|Change|Reject, text?}` (an undefined `decision` value is
+  refused with 400); `DELETE api/memory/candidates/{id}` (rejected or expired only); `PUT api/memory/items/{id}` `{text}`;
+  `POST api/memory/items/{id}/withdraw` (also the undo of a direct command); `DELETE api/memory/items/{id}` (withdrawn only). Every
+  success answers the new overview; refusals carry a problem `code` (`TextInvalid` 400; `MemoryFull`, `Duplicate`, `NotAllowed` 409).
+- **UI:** the composer keeps typed text as speech and turns paste, drop and every `beforeinput` outside the allow-list
+  (`insertText`, `insertCompositionText`, `insertFromComposition`, `insertLineBreak`, `insertParagraph`, `delete*`) into a read-only,
+  marked block with a remove button; undo and redo (`historyUndo`, `historyRedo`) count as pasted, the browser's restoration is
+  prevented, and any restored text appears only as pasted blocks. An `input` without a typed `beforeinput` before it counts as
+  pasted too (fail closed). Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
+  (folded) and the notices. Memory page next to the main page and the settings. Every card shows the stored text and the owner's
+  original sentence. The memory page shows dates as year-month-day because the app registers no locale data.
+- **Golden set:** `Klacks.Regista.Tests/Memory/Golden/memory-golden-set.json`; a new language needs JSON entries only. The real-model
+  measurement runs only with `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY`, `REGISTA_GOLDEN_MODEL` (and
+  `REGISTA_GOLDEN_WEAK_MODEL`); it reports hit rates per language and never fails on quality.
+- **Known limit (accepted):** if the owner decides a card while the background pass handles a direct command on that same card, the
+  store answers "not found" and the command is dropped without a notice.
+- **To check in a real browser** (jsdom cannot show it; the expected behaviour is the safe one, nothing becomes speech by accident):
+  dictation (`inputType` of the system dictation: typed only if it is in the allow-list, otherwise a pasted block); autofill (its
+  `inputType`: a pasted block); spell-check replacement (`insertReplacementText` cuts at the caret, the replacement becomes a pasted
+  block, fail closed); IME composition together with the `[value]` binding in Safari (counts as typed through the composition
+  types); undo and redo (pasted, see above).
+- **Not in stage 1:** keyword anchors, vector search, projects and decisions, procedures, the shared selection component in the
+  library, limits on tools while pasted text is part of a run, what happens at the review date.
+
 ## Wishes for Klacks.Common (PC 2 builds them; Regista does not change the library)
 
 - **LLM readiness warning ignores the task models.** `defaultModelProblem` (`Klacks.Common.Ui/src/llm/shared/default-model-readiness.helper.ts`,
@@ -213,6 +281,7 @@ Musts for the setup (same as Pennino's security review of 2026-12-18):
 
 ## Next slices
 
+- **Memory stage 1 (preferences and rules):** built (see "Memory, stage 1"). Open: the owner's review of the golden-set measurement, the cost of the pass per run, the e2e script still sends the old field `message` (unchanged behaviour for the model; no speech, so no pass runs there).
 - **S3:** per-call trace and audit view in the chat; live test against Distill (the live test against a real, throwaway Pennino is
   `scripts/e2e-pennino.ps1`, first green 2026-12-18).
 

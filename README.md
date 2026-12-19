@@ -59,12 +59,23 @@ Einstellung). Fehlt als Dienst etwas davon, startet Regista nicht und sagt, welc
 - Alles, was in einer anderen App schreibt (z. B. einen Entwurf in Pennino anlegen), wartet auf **deinen Klick**. Das Sprachmodell kann
   diesen Klick nie selbst auslösen.
 - Ein Pennino-Entwurf, in den du schon echte Namen eingesetzt hast, geht nie an ein Sprachmodell.
+- Regista merkt sich nur, was **du selbst** gesagt hast, und nur, was du **übernimmst** (oder ausdrücklich mit „merk dir …“ verlangst).
+  Eingefügter Text, Mails, Entwürfe und Antworten anderer Apps werden nie zu einer Vorgabe. Eine gemerkte Vorgabe hebt keine der
+  Regeln oben auf.
+
+## Gedächtnis (Stufe 1: Vorlieben und Regeln)
+
+Was du tippst oder diktierst, ist deine Rede; was du einfügst oder hineinziehst, steht als markierter Block im Eingabefeld. Nach einer
+Antwort schlägt Regista höchstens zwei Vorgaben pro Gespräch vor („Soll Regista sich das merken?“): übernehmen, ändern oder ablehnen.
+Mit „merk dir: …“ speicherst du eine Vorgabe sofort; Regista zeigt dir den gespeicherten Satz mit „Rückgängig“. Jede Vorgabe steht auf
+Englisch, dein Originalsatz daneben; was du selbst schreibst, bleibt, wie du es schreibst. Auf der Seite „Gedächtnis“ siehst, änderst
+und nimmst du alles zurück; unbeantwortete Vorschläge verfallen nach 90 Tagen.
 
 ## Aufbau
 
 | Ordner | Inhalt |
 | --- | --- |
-| `Klacks.Regista.Api` | .NET-10-API (Port 5100), Datenbank `regista`, Bereiche von Klacks.Common: Einstellungen, LLM, Anmeldung, McpClient |
+| `Klacks.Regista.Api` | .NET-10-API (Port 5100), Datenbank `regista`, Bereiche von Klacks.Common: Einstellungen, LLM, Anmeldung, McpClient, eigene Tabellen für das Gedächtnis (`memory_items`, `memory_candidates`) |
 | `Klacks.Regista.Ui` | Angular-Oberfläche, wird nach `Klacks.Regista.Api/wwwroot` gebaut |
 | `Klacks.Regista.Tests` | NUnit-Tests (Datenbank `regista_test`) inklusive Wächter-Tests |
 | `common/Klacks.Common` | gemeinsame Bibliothek als Git-Submodul |
