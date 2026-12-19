@@ -92,4 +92,19 @@ public class MemorySelectedBlockTests
         result.Included[^1].ShouldBe(small);
         result.Capped.ShouldBeTrue();
     }
+
+    [Test]
+    public void The_quote_is_cut_at_a_rune_boundary_and_the_stored_quote_stays_whole()
+    {
+        var astral = char.ConvertFromUtf32(0x1F600);
+        var quote = new string('a', MemoryLimits.SourceQuoteMaxChars - 1) + astral + "tail";
+        var match = Match(MemoryKind.Decision, "No post", quote);
+
+        var text = MemorySelectedBlock.Build([match], MemoryLimits.SelectedBlockMaxChars).Text;
+
+        var shown = text[(text.IndexOf('"') + 1)..text.LastIndexOf('"')];
+        shown.ShouldBe(new string('a', MemoryLimits.SourceQuoteMaxChars - 1) + astral + MemoryTexts.QuoteEllipsis);
+        shown.ToCharArray().Count(char.IsSurrogate).ShouldBe(2);
+        match.Item.OriginQuote.ShouldBe(quote);
+    }
 }
