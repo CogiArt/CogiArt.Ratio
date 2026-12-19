@@ -241,11 +241,24 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (status is stored as text, no migration). A recovery-restricted session gets no memory part in the run view. A null segment in the
   request gives 400. The activation of a change card reads the replaced item fresh (it detaches unchanged tracked entities) and
   refuses with `409` `ReplacedItemChanged` if the item changed after the card was created (`item.ChangedUtc > candidate.CreatedUtc`)
-  or is no longer active: nothing is activated or withdrawn, the card stays waiting and the UI reloads the overview.
+  or is no longer active: nothing is activated or withdrawn and the UI reloads the overview. The card lapses on that first attempt
+  (accept or change): the store sets it to `Expired` (not `Rejected`, so the text can be proposed again) and answers `409`
+  `ReplacedItemChanged`; it leaves the run view and shows in the collapsed expired region of the memory page, and the UI text says the
+  proposal lapses. On the main page the owner mostly sees the card just disappear (the reload removes it, the text is visible only
+  briefly): known limit. A card the pass writes is dated at the moment the pass read the active items (before the model call), so an
+  item edited during the model call counts as changed after the card was made; the expiry shifts by at most the model call duration
+  (about 60 s).
   `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
   names).
-- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached}`. A stopped run
-  says `NotNoted` (it gets no pass). Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
+- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded}`. A stopped run
+  says `NotNoted` (it gets no pass). `commandDiscarded` is true when the owner's command could not be noted although the pass noted
+  something else (state `Done`); in the `NotNoted` state it stays false (that state already tells the owner); the run view then shows
+  `regista.memory.command-discarded`. The memory part of a run is a snapshot of ids; every read of a run (`GET api/runs/{id}`, cancel)
+  brings it up to date through one owner-filtered store read (`IMemoryStore.CurrentAsync`, `RunMemoryCurrent`): offered cards only
+  while they still wait, stored items only while still active (with their current text), `activeItems` only while active (snapshot
+  text), contradiction hints only while both items are active. A failing read makes the part `Unavailable`; a recovery-restricted
+  session gets no memory part and no store read; the decision route's view is not filtered. Guards: `MemoryRunViewCurrentTests`, UI
+  contract spec `main-page.memory-contract.spec.ts`. Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
   item it would replace). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it shows the UI-only state `Late` ("the check takes longer, see the memory page").
 - **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
   most 300 characters, the block at most 6,000; a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
@@ -275,7 +288,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
   it (runs, cards and the draft survive), the memory and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
   its memory part read once (no polling). Requests of the main page and of the cards end with the component (no polling after logout).
-  Any other `409` refusal on a card in the run view makes the page re-read that run's memory part. Hiding the main page may lose the
+  Any other `409` refusal on a card in the run view makes the page re-read that run's memory part; the re-read gives current data
+  because the server filters it (see "Run view"). Hiding the main page may lose the
   scroll position of the conversation (not measured). The memory page shows the share of kept proposals (kept ÷
   proposed over proposals only, "no proposals yet" at zero) and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
   the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Cards are `role="group"` with accessible
@@ -287,6 +301,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   measurement runs only with `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY`, `REGISTA_GOLDEN_MODEL` (and
   `REGISTA_GOLDEN_WEAK_MODEL`); it reports hit rates per language and never fails on quality.
 - **Known limit (not measured):** the golden-set model tests have never run against a real model.
+- **Known limit (weak check):** `QuoteMinChars` = 4 is a weak check (a short quote can match by accident); to be measured with the golden
+  run against a real model, which has never been run.
+- **Known limit (counts):** deleting an item for good lowers the counts (proposed/kept), because the linked candidate row is deleted
+  with it; the success measure therefore understates after deletions.
 - **Known limit (accepted):** if the owner decides a card while the background pass handles a direct command on that same card, the
   store answers "not found" and the command is stored as a new item instead (no longer dropped); the owner's decision on the card stands.
 - **To check in a real browser** (jsdom cannot show it; the expected behaviour is the safe one, nothing becomes speech by accident):

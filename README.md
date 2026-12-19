@@ -69,7 +69,7 @@ Was du tippst oder diktierst, ist deine Rede; was du einfügst oder hineinziehst
 Antwort schlägt Regista höchstens zwei Vorgaben pro Gespräch vor („Soll Regista sich das merken?“): übernehmen, ändern oder ablehnen.
 Mit „merk dir: …“ speicherst du eine Vorgabe sofort; Regista zeigt dir den gespeicherten Satz mit „Rückgängig“. Ein solcher Befehl ersetzt nie eine bestehende Vorgabe; widerspricht er einer, zeigt Regista darauf hin und du entscheidest auf der Seite „Gedächtnis“. Jede Vorgabe steht auf
 Englisch, dein Originalsatz daneben; was du selbst schreibst, bleibt, wie du es schreibst. Auf der Seite „Gedächtnis“ siehst, änderst
-und nimmst du alles zurück; unbeantwortete Vorschläge verfallen nach 90 Tagen. Schreib-Erweiterungen des Browsers (z. B. Grammarly, LanguageTool) schaltest du im
+und nimmst du alles zurück; unbeantwortete Vorschläge verfallen nach 90 Tagen. Ein Änderungsvorschlag verfällt auch, wenn du die Vorgabe, die er ersetzen soll, inzwischen selbst geändert oder zurückgenommen hast; er erscheint dann unter „Abgelaufen“ und kann später neu vorgeschlagen werden. Schreib-Erweiterungen des Browsers (z. B. Grammarly, LanguageTool) schaltest du im
 Regista-Tab aus: Regista kann nicht erkennen, dass ein Text von ihnen stammt, und zählt ihn als deine Rede.
 
 ## Aufbau
