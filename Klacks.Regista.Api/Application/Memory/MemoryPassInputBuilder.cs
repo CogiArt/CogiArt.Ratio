@@ -11,8 +11,8 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// <summary>
 /// Builds the pass input from the owner's own segments only (guard <c>MemoryPassInputGuardTests</c>): speech as written, every pasted
 /// segment replaced by a marker numbered across the conversation; the newest message is the source, earlier messages are context, the
-/// oldest dropped first while the input passes <see cref="MemoryLimits.PassMaxInputChars"/>; then the active items with ids and the
-/// recent rejections of proposals (a rejected card of pasted text carries that text and is never listed).
+/// oldest dropped first while the input passes <see cref="MemoryLimits.PassMaxInputChars"/>; then the active items with ids (never an
+/// item of origin pasted text: pasted words cannot steer the pass, so such an id is no valid replacement) and the recent rejections of proposals (a rejected card of pasted text carries that text and is never listed).
 /// </summary>
 public static class MemoryPassInputBuilder
 {
@@ -24,6 +24,7 @@ public static class MemoryPassInputBuilder
     public static MemoryPassInput Build(
         IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, IReadOnlyList<MemoryItem> activeItems, IReadOnlyList<MemoryCandidate> rejections)
     {
+        var listed = activeItems.Where(item => item.Origin != MemoryItemOrigin.PastedByCommand).ToList();
         var marker = 0;
         var rendered = new List<string>();
         var currentPasted = new Dictionary<int, string>();
@@ -63,7 +64,7 @@ public static class MemoryPassInputBuilder
 
         var newest = rendered.Count > 0 ? rendered[^1] : string.Empty;
         var earlier = rendered.Take(Math.Max(0, rendered.Count - 1)).ToList();
-        var lists = Lists(activeItems, rejections);
+        var lists = Lists(listed, rejections);
         while (earlier.Count > 0 && Length(earlier, newest, lists) > MemoryLimits.PassMaxInputChars)
         {
             earlier.RemoveAt(0);
@@ -80,7 +81,7 @@ public static class MemoryPassInputBuilder
             text.ToString(),
             MemoryQuote.Normalize(string.Join(LineBreak, currentSpeech)),
             currentPasted,
-            activeItems.Select(item => item.Id).ToHashSet());
+            listed.Select(item => item.Id).ToHashSet());
     }
 
     private static int Length(List<string> earlier, string newest, string lists) =>

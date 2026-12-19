@@ -26,7 +26,7 @@ public class MemoryPassRunApiTests
     public async Task An_answered_run_gets_its_offered_candidate()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Keep answers short.", "bitte kurz", false))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Keep answers short.", "Antworte bitte kurz", false))));
 
         var run = await bed.RunAsync("Antworte bitte kurz.");
         var view = await bed.MemorySettledAsync(Id(run));
@@ -35,7 +35,7 @@ public class MemoryPassRunApiTests
         memory.GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.Done));
         var offered = memory.GetProperty("offered").EnumerateArray().Single();
         offered.GetProperty("proposedText").GetString().ShouldBe("Keep answers short.");
-        offered.GetProperty("originQuote").GetString().ShouldBe("bitte kurz");
+        offered.GetProperty("originQuote").GetString().ShouldBe("Antworte bitte kurz");
     }
 
     [Test]
@@ -129,9 +129,9 @@ public class MemoryPassRunApiTests
     public async Task A_conversation_is_offered_two_proposals_and_a_new_conversation_the_next()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("One.", "eins", false), Entry("Two.", "zwei", false), Entry("Three.", "drei", false))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("One.", "die erste Regel", false), Entry("Two.", "die zweite Regel", false), Entry("Three.", "die dritte Regel", false))));
 
-        var first = await bed.RunAsync("eins zwei drei");
+        var first = await bed.RunAsync("die erste Regel die zweite Regel die dritte Regel");
         var firstView = await bed.MemorySettledAsync(Id(first));
         var continued = await bed.RunAsync("weiter", Id(first));
         var continuedView = await bed.MemorySettledAsync(Id(continued));

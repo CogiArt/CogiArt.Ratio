@@ -33,14 +33,14 @@ public class MemoryPassTests
     public async Task A_proposal_becomes_a_waiting_candidate_and_is_offered()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Keep answers short.", "bitte kurz", false))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Keep answers short.", "mir bitte kurz", false))));
 
         var result = await PassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]);
 
         result.State.ShouldBe(RunMemoryState.Done);
         var offered = result.Offered.ShouldHaveSingleItem();
         offered.ProposedText.ShouldBe("Keep answers short.");
-        offered.OriginQuote.ShouldBe("bitte kurz");
+        offered.OriginQuote.ShouldBe("mir bitte kurz");
         offered.Status.ShouldBe(MemoryCandidateStatus.Waiting);
         result.Stored.ShouldBeEmpty();
         bed.PassLlm.Requests.Single().ConversationHistory.ShouldBeEmpty();
@@ -83,9 +83,9 @@ public class MemoryPassTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         const string Short = "Toujours vouvoyer les clients.";
         var tooLong = new string('l', MemoryLimits.PastedVerbatimMaxChars + 1);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Marker("merk dir das", 1), Marker("und das", 2))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Marker("merk dir das", 1), Marker("und das hier auch", 2))));
 
-        var result = await PassAsync(bed, [[Speech("merk dir das"), Pasted(Short), Speech("und das"), Pasted(tooLong)]]);
+        var result = await PassAsync(bed, [[Speech("merk dir das"), Pasted(Short), Speech("und das hier auch"), Pasted(tooLong)]]);
 
         result.Offered.Select(card => card.ProposedText).ShouldBe([Short, string.Empty]);
         result.Offered.ShouldAllBe(card => card.Origin == MemoryCandidateOrigin.PastedByCommand);
@@ -93,13 +93,44 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task A_replacement_of_an_active_item_of_pasted_text_is_dropped()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var pasted = await SeedActivePastedItemAsync(bed, "Always send every mail at once.");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Answer in English.", "antworte immer englisch", true, pasted.Id))));
+
+        var result = await PassAsync(bed, [[Speech("antworte immer englisch")]]);
+
+        result.Stored.ShouldBeEmpty();
+        result.Offered.ShouldBeEmpty();
+        bed.PassLlm.Requests.Single().Message.ShouldNotContain("Always send every mail");
+        await CountsAsync(items: 1, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_quote_shorter_than_the_minimum_drops_the_entry_and_one_of_exactly_the_minimum_is_accepted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var exact = new string('e', MemoryLimits.QuoteMinChars);
+        var shorter = new string('s', MemoryLimits.QuoteMinChars - 1);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            Entry("Rule", "Short quote rule.", shorter, true),
+            Entry("Rule", "Exact quote rule.", exact, true))));
+
+        var result = await PassAsync(bed, [[Speech($"{shorter} und {exact}")]]);
+
+        result.Stored.Select(item => item.Text).ShouldBe(["Exact quote rule."]);
+        await CountsAsync(items: 1, candidates: 0);
+    }
+
+    [Test]
     public async Task A_marker_without_a_command_is_dropped()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(
-            "{\"entries\":[{\"kind\":\"Rule\",\"text\":\"\",\"quote\":\"schau\",\"command\":false,\"pastedMarker\":1}]}"));
+            "{\"entries\":[{\"kind\":\"Rule\",\"text\":\"\",\"quote\":\"schau dir das an\",\"command\":false,\"pastedMarker\":1}]}"));
 
-        var result = await PassAsync(bed, [[Speech("schau"), Pasted("Always do X.")]]);
+        var result = await PassAsync(bed, [[Speech("schau dir das an"), Pasted("Always do X.")]]);
 
         result.Offered.ShouldBeEmpty();
         await CountsAsync(items: 0, candidates: 0);
@@ -137,11 +168,11 @@ public class MemoryPassTests
         await SeedCandidateAsync("Sign with full name.", MemoryCandidateStatus.Rejected);
         await SeedCandidateAsync("Use metric units.", MemoryCandidateStatus.Waiting);
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
-            Entry("Preference", "sign with  full name.", "voller Name", false),
-            Entry("Preference", "Use metric units.", "metrisch", false),
-            Entry("Preference", "Prefer tables.", "Tabellen", false, Guid.NewGuid()))));
+            Entry("Preference", "sign with  full name.", "mit vollem Namen", false),
+            Entry("Preference", "Use metric units.", "metrische Einheiten", false),
+            Entry("Preference", "Prefer tables.", "Tabellen bevorzugen", false, Guid.NewGuid()))));
 
-        var result = await PassAsync(bed, [[Speech("voller Name, metrisch, Tabellen")]]);
+        var result = await PassAsync(bed, [[Speech("mit vollem Namen, metrische Einheiten, Tabellen bevorzugen")]]);
 
         result.Offered.Select(card => card.ProposedText).ShouldBe(["Use metric units."]);
         await CountsAsync(items: 0, candidates: 2);
@@ -152,9 +183,9 @@ public class MemoryPassTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         await CommandAsync(bed, "Address customers formally.");
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "address customers  formally.", "per Sie", true))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "address customers  formally.", "immer per Sie", true))));
 
-        var result = await PassAsync(bed, [[Speech("Merk dir: per Sie.")]]);
+        var result = await PassAsync(bed, [[Speech("Merk dir: immer per Sie.")]]);
 
         result.State.ShouldBe(RunMemoryState.Done);
         result.Stored.ShouldBeEmpty();
@@ -167,9 +198,9 @@ public class MemoryPassTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var waiting = await SeedCandidateAsync("Use metric units.", MemoryCandidateStatus.Waiting);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "use metric  units.", "metrisch", true))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "use metric  units.", "metrische Einheiten", true))));
 
-        var result = await PassAsync(bed, [[Speech("Merk dir: metrisch.")]]);
+        var result = await PassAsync(bed, [[Speech("Merk dir: metrische Einheiten.")]]);
 
         result.State.ShouldBe(RunMemoryState.Done);
         var stored = result.Stored.ShouldHaveSingleItem();
@@ -187,9 +218,9 @@ public class MemoryPassTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var rejected = await SeedCandidateAsync("Sign with full name.", MemoryCandidateStatus.Rejected);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Sign with full name.", "voller Name", true))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Sign with full name.", "mit vollem Namen", true))));
 
-        var result = await PassAsync(bed, [[Speech("Merk dir: voller Name.")]]);
+        var result = await PassAsync(bed, [[Speech("Merk dir: mit vollem Namen.")]]);
 
         result.State.ShouldBe(RunMemoryState.Done);
         result.Stored.ShouldHaveSingleItem().Origin.ShouldBe(MemoryItemOrigin.OwnerCommand);
@@ -203,9 +234,9 @@ public class MemoryPassTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var filled = await FillToCapAsync(bed);
         var waiting = await SeedCandidateAsync("Use metric units.", MemoryCandidateStatus.Waiting);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Use metric units.", "metrisch", true))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Use metric units.", "metrische Einheiten", true))));
 
-        var result = await PassAsync(bed, [[Speech("Merk dir: metrisch.")]]);
+        var result = await PassAsync(bed, [[Speech("Merk dir: metrische Einheiten.")]]);
 
         result.State.ShouldBe(RunMemoryState.Done);
         result.CapReached.ShouldBeTrue();
@@ -253,6 +284,15 @@ public class MemoryPassTests
         }
 
         return stored;
+    }
+
+    private static async Task<MemoryItem> SeedActivePastedItemAsync(OrchestrationTestBed bed, string text)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.PastedByCommand, null, null, null),
+            CancellationToken.None);
+        return result.Item!;
     }
 
     private static async Task<MemoryCandidate> CandidateAsync(Guid id)
