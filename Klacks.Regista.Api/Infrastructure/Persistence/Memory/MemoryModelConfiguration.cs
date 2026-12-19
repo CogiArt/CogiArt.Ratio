@@ -8,7 +8,7 @@ namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 
 /// <summary>
 /// Maps the memory to Regista's own tables <c>memory_items</c> and <c>memory_candidates</c>: enums as text, the text and quote caps of
-/// <see cref="MemoryLimits"/>, an index on owner and status. No vector column, no extension (stage 1).
+/// <see cref="MemoryLimits"/>, an index on owner and status, the keywords as <c>text[]</c> with an empty default. No vector column, no extension (stage 1).
 /// </summary>
 internal static class MemoryModelConfiguration
 {
@@ -24,6 +24,7 @@ internal static class MemoryModelConfiguration
             entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(MemoryLimits.EnumMaxLength);
             entity.Property(item => item.Text).HasMaxLength(MemoryLimits.ItemMaxChars);
             entity.Property(item => item.OriginQuote).HasMaxLength(MemoryLimits.QuoteMaxChars);
+            entity.Property(item => item.Keywords).HasColumnType(MemoryTables.KeywordsColumnType).IsRequired().HasDefaultValueSql(MemoryTables.KeywordsDefaultSql);
             entity.HasIndex(item => new { item.OwnerId, item.Status }).HasDatabaseName(MemoryTables.ItemsOwnerStatusIndex);
         });
 
@@ -36,6 +37,7 @@ internal static class MemoryModelConfiguration
             entity.Property(candidate => candidate.Status).HasConversion<string>().HasMaxLength(MemoryLimits.EnumMaxLength);
             entity.Property(candidate => candidate.ProposedText).HasMaxLength(MemoryLimits.ItemMaxChars);
             entity.Property(candidate => candidate.OriginQuote).HasMaxLength(MemoryLimits.QuoteMaxChars);
+            entity.Property(candidate => candidate.Keywords).HasColumnType(MemoryTables.KeywordsColumnType).IsRequired().HasDefaultValueSql(MemoryTables.KeywordsDefaultSql);
             entity.HasIndex(candidate => new { candidate.OwnerId, candidate.Status }).HasDatabaseName(MemoryTables.CandidatesOwnerStatusIndex);
         });
     }

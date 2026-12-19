@@ -3,8 +3,8 @@
 namespace Klacks.Regista.Api.Domain.Memory;
 
 /// <summary>
-/// One confirmed preference or rule of an owner (table <c>memory_items</c>): the English sentence that enters the system prompt, the
-/// owner's original sentence it rests on, where it came from, whether it applies, and its dates.
+/// One confirmed preference, rule, project or decision of an owner (table <c>memory_items</c>): the English sentence that enters the system prompt, the
+/// owner's original sentence it rests on, where it came from, whether it applies, its keywords, and its dates.
 /// </summary>
 public sealed class MemoryItem
 {
@@ -29,4 +29,6 @@ public sealed class MemoryItem
     public DateTime ReviewUtc { get; set; }
 
     public Guid? CandidateId { get; set; }
+
+    public List<string> Keywords { get; set; } = [];
 }

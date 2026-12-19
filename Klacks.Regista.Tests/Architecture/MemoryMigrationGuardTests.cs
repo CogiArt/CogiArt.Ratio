@@ -14,16 +14,26 @@ public class MemoryMigrationGuardTests
 {
     private const string MigrationsFolder = "Infrastructure/Persistence/Migrations";
     private const string MigrationPattern = "*_MemoryStage1.cs";
+    private const string Stage2Pattern = "*_MemoryStage2.cs";
     private const string SnapshotFile = "RegistaDbContextModelSnapshot.cs";
     private static readonly string[] ForbiddenTokens = ["vector", "CREATE EXTENSION", "PostgresExtension"];
 
     [Test]
     public void The_stage_one_migration_creates_both_tables_without_vector_or_extension()
     {
-        var source = File.ReadAllText(MigrationFile());
+        var source = File.ReadAllText(MigrationFile(MigrationPattern));
 
         source.ShouldContain("\"memory_items\"");
         source.ShouldContain("\"memory_candidates\"");
+        ForbiddenTokens.Where(token => source.Contains(token, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void The_stage_two_migration_adds_keywords_without_vector_or_extension()
+    {
+        var source = File.ReadAllText(MigrationFile(Stage2Pattern));
+
+        source.ShouldContain("\"keywords\"");
         ForbiddenTokens.Where(token => source.Contains(token, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
     }
 
@@ -35,7 +45,7 @@ public class MemoryMigrationGuardTests
         ForbiddenTokens.Where(token => source.Contains(token, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
     }
 
-    private static string MigrationFile() =>
-        Directory.GetFiles(Path.Combine(RepositoryPaths.ApiRoot(), MigrationsFolder), MigrationPattern)
+    private static string MigrationFile(string pattern) =>
+        Directory.GetFiles(Path.Combine(RepositoryPaths.ApiRoot(), MigrationsFolder), pattern)
             .Single(path => !path.EndsWith(".Designer.cs", StringComparison.Ordinal));
 }
