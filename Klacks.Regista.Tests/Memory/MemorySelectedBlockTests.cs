@@ -79,6 +79,19 @@ public class MemorySelectedBlockTests
     }
 
     [Test]
+    public void Six_full_lines_of_supplementary_plane_quotes_fit_because_the_cap_counts_runes()
+    {
+        var astralQuote = string.Concat(Enumerable.Repeat(char.ConvertFromUtf32(0x1F600), LongQuoteChars));
+        var matches = Enumerable.Range(0, SixLines)
+            .Select(_ => Match(MemoryKind.Decision, new string('t', LongTextChars), astralQuote, MemoryItemOrigin.PastedByCommand)).ToList();
+
+        var result = MemorySelectedBlock.Build(matches, MemoryLimits.SelectedBlockMaxChars);
+
+        result.Included.Count.ShouldBe(SixLines);
+        result.Capped.ShouldBeFalse();
+    }
+
+    [Test]
     public void Skips_a_line_over_the_character_cap_and_keeps_a_smaller_one()
     {
         var longMatches = Enumerable.Range(0, FiveLongLinesFit + 1)

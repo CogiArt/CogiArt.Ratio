@@ -11,29 +11,32 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// The second memory block of the system prompt (design 8): the fixed heading, then one line per selected item with its kind, text,
 /// source date and quote (an item of pasted origin says so). White space in text and quote becomes one space, so an item never leaves
 /// its line; the quote is cut to <see cref="MemoryLimits.SourceQuoteMaxChars"/> runes (never inside a surrogate pair) with an ellipsis. Lines are added in rank
-/// order while they fit the character cap; a line that does not fit is skipped and a later, shorter one may still fit.
+/// order while they fit the rune cap; a line that does not fit is skipped and a later, shorter one may still fit.
 /// </summary>
 public static class MemorySelectedBlock
 {
     private const char LineBreak = '\n';
 
     /// <param name="matches">The ranked matches from the selection</param>
-    /// <param name="maxLineChars">The most characters all lines together may take, the heading not counted</param>
+    /// <param name="maxLineChars">The most runes all lines together may take, the heading not counted</param>
     public static MemorySelectedBlockResult Build(IReadOnlyList<MemorySelectionMatch> matches, int maxLineChars)
     {
         var lines = new StringBuilder();
         var included = new List<MemorySelectionMatch>();
         var capped = false;
+        var runes = 0;
         foreach (var match in matches)
         {
             var line = Line(match.Item);
-            if (lines.Length + line.Length > maxLineChars)
+            var lineRunes = MemoryRunes.Count(line);
+            if (runes + lineRunes > maxLineChars)
             {
                 capped = true;
                 continue;
             }
 
             lines.Append(line);
+            runes += lineRunes;
             included.Add(match);
         }
 
