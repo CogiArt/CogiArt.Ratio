@@ -102,8 +102,8 @@ segment under the same rule, with `Pasted` as the default.
 Three tables in Regista's database, the first of Regista's own. Every row carries the owner id, so that several owners stay
 separate later. No vector column.
 
-**`memory_items`**: id, owner id, kind (`Preference` or `Rule`), text (one sentence, at most 300 characters), origin quote (the
-owner's original sentence), origin (`Proposed`, `OwnerCommand` or `PastedByCommand`), status (`Active` or `Withdrawn`), created at,
+**`memory_items`**: id, owner id, kind (`Preference` or `Rule`), text (one sentence **in English**, at most 300 characters), origin quote (the
+owner's original sentence in his own language), origin (`Proposed`, `OwnerCommand` or `PastedByCommand`), status (`Active` or `Withdrawn`), created at,
 changed at, review at, the candidate it came from.
 
 **`memory_candidates`**: id, owner id, kind, proposed text, origin quote, the conversation it came from, status (`Waiting`,
@@ -152,12 +152,22 @@ The pass sorts what it finds into three kinds:
 - a **personal preference** ("I like short answers"): candidate,
 - a **rule** ("customers always formally"): candidate.
 
+**Language of an item.** The pass writes the text of every entry **in English**, whatever language the owner spoke. English is the
+working language of the memory: the fixed texts for the model are English, a weaker model follows English instructions more
+reliably, and items stay readable when several people with different languages use the memory later. The quote stays the owner's
+original sentence, word for word and untranslated. The pass keeps names, product names, quoted words and terms of a language as
+they are, and a rule about a language stays a rule about that language ("in German texts write ss instead of ß").
+
 ### 7.4 How candidates reach the owner
 
 - New candidates are written with the status `Waiting`.
 - The UI shows **at most two waiting candidates per conversation**, below the finished run. Further ones wait and are offered in
   the next conversation or on the memory page.
-- The owner answers each with accept, change (edit the sentence, then accept) or reject.
+- Each candidate is shown with both: the English text that would be stored, and next to it the owner's original sentence it
+  rests on. The owner confirms a sentence he did not write word for word; the original beside it is the check against a wrong
+  translation.
+- The owner answers each with accept, change (edit the sentence, then accept) or reject. A text the owner edits himself is stored
+  as he wrote it; no model translates it afterwards.
 - A candidate without an answer expires after **90 days**.
 - A rejection is remembered (section 6).
 
@@ -172,6 +182,9 @@ When the owner says in his **speech** "remember this: …", his command is the c
   length of an item, otherwise it asks the owner to write the sentence himself. One click activates it (origin `PastedByCommand`).
   No model reads the pasted text for this.
 - **The words "remember this" inside pasted text:** not a command. The pass never sees them.
+
+A directly stored item is shown with its English text and the owner's original sentence. The pasted text of the second case is
+taken over as it is, in whatever language it is; no model reads or translates it.
 
 The direct command counts neither towards the limit of two candidates nor against the measure of success. It is subject to the
 size cap and to the duplicate check like every item.
@@ -202,9 +215,10 @@ A page next to the main page and the settings:
 - withdrawn items and rejected candidates, collapsed; delete for good,
 - the count: proposed, kept, rejected, expired.
 
-Texts in the four UI languages (German, English, French, Italian) as everywhere in Regista, with sorted, identical keys. An item's
-text stays in the language the owner used; it is never translated. The fixed texts for the model stay English, as today. An item
-in one language also applies when the owner writes in another; that the model handles this is checked with the golden set.
+Texts in the four UI languages (German, English, French, Italian) as everywhere in Regista, with sorted, identical keys. The text of
+an item is English (section 7.3) and is shown as it is stored, in every UI language, always together with the owner's original
+sentence. The fixed texts for the model stay English, as today. An item applies whatever language the owner writes in; that the
+model handles this is checked with the golden set.
 
 ## 10. Routes and where an item can become active
 
@@ -251,7 +265,8 @@ Checked regularly against a weaker model (section 13), because a later local mod
 - **Unit and API tests** with the fake model, as the existing tests: a segment without a kind counts as pasted; the pass (valid,
   invalid, quote not found in speech, duplicate, rejected before); the direct command in its three cases; the routes, the cap,
   expiry, undo, the run without database; the wrapper of pasted text cannot be closed from inside.
-- **A small golden set** of owner sentences in German, English, French and Italian with the expected kind, including a rule stated
+- **A small golden set** of owner sentences in German, English, French and Italian with the expected kind and the check that the stored text is
+  English and keeps names and quoted words, including a rule stated
   in one language and used in a run in another, and sentences that look like a
   command and are none. It is run against a real model, and against a weaker one, and reports how often the sorting is right. This
   is the first test of Regista against a real model. It is a measurement, not a gate.
@@ -260,6 +275,9 @@ Checked regularly against a weaker model (section 13), because a later local mod
 ## 14. Open points
 
 - The cost of the pass per run is not measured.
+- The English text is a translation by a model and can shift the meaning. The original sentence beside it is the only check, and
+  it helps only a reader who understands English. For users who do not, a display in their language is needed; that belongs to the
+  design for several users, not to stage 1.
 - How well the pass separates a one-off wish from a rule, and a command from a remark, is unknown until the golden set and the
   count show it.
 - Whether every browser reports paste, drop and fill-in reliably enough has not been tested on Regista's UI. The fail-closed
