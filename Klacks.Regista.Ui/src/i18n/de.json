@@ -93,6 +93,7 @@
   "regista.memory.page.intro": "Hier steht, was Regista sich auf deinen Wunsch merkt. Es gilt nur, was du übernimmst. Jede Vorgabe steht auf Englisch, dein Originalsatz daneben.",
   "regista.memory.page.kept-share": "Du hast {{percent}} % der Vorschläge übernommen",
   "regista.memory.page.kept-share-kind": "{{kind}}: {{percent}} % behalten",
+  "regista.memory.page.kept-share-kind-none": "{{kind}}: Noch keine Vorschläge",
   "regista.memory.page.kept-share-none": "Noch keine Vorschläge",
   "regista.memory.page.rejected": "Abgelehnt",
   "regista.memory.page.title": "Gedächtnis",

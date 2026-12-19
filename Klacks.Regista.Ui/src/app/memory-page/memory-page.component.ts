@@ -4,7 +4,7 @@
  * The memory page: what Regista remembers at the owner's wish. It loads the overview and shows the waiting proposals, the items that
  * apply now, and, collapsed, the withdrawn items and the rejected proposals (with the expired ones under their own heading, each deletable), each as a card with the stored (English) text and the owner's original
  * sentence beside it, plus the counts (proposed, kept, rejected, expired) and the share of kept proposals (kept divided by proposed, the
- * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so). Every card sends its change itself; the page takes the
+ * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so; none of these lines while the whole memory has no proposals). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
  * @param overview - The last overview, or null before it loaded
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed

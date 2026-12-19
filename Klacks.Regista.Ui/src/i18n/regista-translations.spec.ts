@@ -93,6 +93,10 @@ describe('Regista language files', () => {
     expect(catalogue['regista.memory.error.keywords-invalid']).toContain('40');
   });
 
+  it.each(LANGUAGES)('%s names the kind in the per-kind line of a kind without proposals', (language) => {
+    expect(CATALOGUES[language]['regista.memory.page.kept-share-kind-none']).toContain('{{kind}}');
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());

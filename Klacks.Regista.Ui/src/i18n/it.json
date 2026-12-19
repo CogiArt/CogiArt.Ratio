@@ -93,6 +93,7 @@
   "regista.memory.page.intro": "Qui c’è ciò che Regista ricorda su tua richiesta. Vale solo ciò che tieni. Ogni indicazione è salvata in inglese, con la tua frase originale accanto.",
   "regista.memory.page.kept-share": "Tenuto il {{percent}} % delle proposte",
   "regista.memory.page.kept-share-kind": "{{kind}}: {{percent}} % mantenute",
+  "regista.memory.page.kept-share-kind-none": "{{kind}}: ancora nessuna proposta",
   "regista.memory.page.kept-share-none": "Ancora nessuna proposta",
   "regista.memory.page.rejected": "Rifiutate",
   "regista.memory.page.title": "Memoria",

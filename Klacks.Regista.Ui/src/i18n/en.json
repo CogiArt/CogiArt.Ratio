@@ -93,6 +93,7 @@
   "regista.memory.page.intro": "This is what Regista remembers at your wish. Only what you keep applies. Every item is stored in English, with your original sentence beside it.",
   "regista.memory.page.kept-share": "Kept {{percent}} % of the proposals",
   "regista.memory.page.kept-share-kind": "{{kind}}: {{percent}} % kept",
+  "regista.memory.page.kept-share-kind-none": "{{kind}}: No proposals yet",
   "regista.memory.page.kept-share-none": "No proposals yet",
   "regista.memory.page.rejected": "Rejected",
   "regista.memory.page.title": "Memory",

@@ -89,12 +89,20 @@ describe('MemoryPageComponent', () => {
         'regista.memory.kind.rule': 'Rule',
         'regista.memory.kind.project': 'Project',
         'regista.memory.kind.decision': 'Decision',
+        'regista.memory.page.kept-share': 'Kept {{percent}} % of the proposals',
         'regista.memory.page.kept-share-kind': '{{kind}}: {{percent}} % kept',
+        'regista.memory.page.kept-share-kind-none': '{{kind}}: No proposals yet',
         'regista.memory.page.kept-share-none': 'No proposals yet',
       });
       await firstValueFrom(translate.use('en'));
       const { fixture, element, controller } = render();
-      controller.expectOne('/api/memory').flush({ ...memoryOverview(), countsByKind: kindCounts(counts) });
+      const byKind = kindCounts(counts);
+      const total = (field: 'proposed' | 'kept' | 'rejected' | 'expired') => byKind.reduce((sum, entry) => sum + entry[field], 0);
+      controller.expectOne('/api/memory').flush({
+        ...memoryOverview(),
+        counts: { proposed: total('proposed'), kept: total('kept'), rejected: total('rejected'), expired: total('expired') },
+        countsByKind: byKind,
+      });
       fixture.detectChanges();
       return Array.from(element.querySelectorAll('#regista-memory-kept-share-kinds .regista-memory-counts')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim());
     }
@@ -102,14 +110,17 @@ describe('MemoryPageComponent', () => {
     it('shows one line per kind with the rounded share and the empty text for a kind without proposals', async () => {
       const lines = await renderWithKinds({ Preference: { proposed: 3, kept: 1 }, Project: { proposed: 2, kept: 2, rejected: 0 }, Decision: { proposed: 4, kept: 1, rejected: 3 } });
 
-      expect(lines).toEqual(['Preference: 33 % kept', 'Rule No proposals yet', 'Project: 100 % kept', 'Decision: 25 % kept']);
+      expect(lines).toEqual(['Preference: 33 % kept', 'Rule: No proposals yet', 'Project: 100 % kept', 'Decision: 25 % kept']);
     });
 
-    it('shows the empty text, never NaN, for every kind while nothing was proposed', async () => {
+    it('shows one line, not four, while nothing was proposed, and never NaN', async () => {
       const lines = await renderWithKinds({});
+      const element = document.querySelector('#regista-memory-kept-share');
 
-      expect(lines).toEqual(['Preference No proposals yet', 'Rule No proposals yet', 'Project No proposals yet', 'Decision No proposals yet']);
-      expect(lines.join(' ')).not.toMatch(/NaN|Infinity/);
+      expect(lines).toEqual([]);
+      expect(document.querySelector('#regista-memory-kept-share-kinds')).toBeNull();
+      expect(element?.textContent?.trim()).toBe('No proposals yet');
+      expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
     });
   });
 
