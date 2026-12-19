@@ -7,7 +7,7 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// <summary>
 /// Brings the memory part of a run's view up to date: the run keeps only the ids of what its pass offered, stored and read; on every
 /// read the offered cards stay only while they still wait, the stored and read items only while they are still active (a stored item
-/// shows its current text), and a contradiction hint only while both its items are active. State, cap, incomplete and command-discarded flags stay as the pass left them.
+/// shows its current text), and a contradiction hint only while both its items are active. Cap, incomplete and command-discarded flags stay as the pass left them. When the store cannot be read, <see cref="Unavailable"/> keeps those flags and drops what cannot be checked.
 /// </summary>
 public static class RunMemoryCurrent
 {
@@ -35,4 +35,9 @@ public static class RunMemoryCurrent
                 .Where(hint => active.ContainsKey(hint.StoredItemId) && active.ContainsKey(hint.OldItemId)).ToList(),
         };
     }
+
+    /// <summary>The part when the store could not be read: state Unavailable, the flags of the pass kept, every card, item and hint dropped (none can be verified).</summary>
+    /// <param name="memory">The memory part as the run holds it</param>
+    public static RunMemoryView Unavailable(RunMemoryView memory) =>
+        memory with { State = RunMemoryState.Unavailable, ActiveItems = [], Offered = [], Stored = [], MayContradict = [] };
 }

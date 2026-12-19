@@ -89,7 +89,7 @@ public sealed class OrchestrationService(
 
     /// <summary>
     /// The owner's run from the cursor on, or null. The memory part is brought up to date against the store (<see cref="RunMemoryCurrent"/>)
-    /// by one read of the ids it names; when that read fails, the part says the memory is not available.
+    /// by one read of the ids it names; when that read fails, the part says the memory is not available and keeps the notices of the pass (<see cref="RunMemoryCurrent.Unavailable"/>).
     /// </summary>
     /// <param name="runId">The run</param>
     /// <param name="after">How many messages the reader already has</param>
@@ -197,7 +197,7 @@ public sealed class OrchestrationService(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Orchestration run {RunId}: the memory part could not be brought up to date", view.Id);
-            return view with { Memory = new RunMemoryView(RunMemoryState.Unavailable, [], [], [], false, []) };
+            return view with { Memory = RunMemoryCurrent.Unavailable(view.Memory) };
         }
     }
 

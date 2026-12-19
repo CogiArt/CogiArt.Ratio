@@ -4,11 +4,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Klacks.Common.Api.Core;
+using Klacks.Common.Api.McpClient;
 using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Memory;
 using Klacks.Regista.Tests.Orchestration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Shouldly;
 
 namespace Klacks.Regista.Tests.Memory;
@@ -210,6 +213,36 @@ public class MemoryRunViewCurrentTests
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         ActiveIds(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement).ShouldBeEmpty();
+    }
+    [Test]
+    public async Task A_failed_memory_read_keeps_the_notices_of_the_pass_and_drops_what_cannot_be_checked()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await ActivateAsync(bed, "Use metric units.");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Answer briefly.", "Merk dir: kurz", true), Entry("Never send mail.", "nie senden", true))));
+        var run = Id(await bed.RunAsync("Merk dir: kurz."));
+        var settled = await bed.MemorySettledAsync(run);
+        Stored(settled).Count.ShouldBe(1);
+        ActiveIds(settled).Count.ShouldBe(1);
+        settled.GetProperty("memory").GetProperty("commandDiscarded").GetBoolean().ShouldBeTrue();
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var logger = new CapturingLogger<OrchestrationService>();
+        var service = new OrchestrationService(
+            services.GetRequiredService<IKcMcpClientService>(), services.GetRequiredService<ICurrentOwnerId>(),
+            services.GetRequiredService<OrchestrationRunStore>(), services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
+            services.GetRequiredService<IOptions<RegistaOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
+
+        var view = await service.FindAsync(run, 0, true, CancellationToken.None);
+
+        var memory = view.ShouldNotBeNull().Memory;
+        memory.State.ShouldBe(RunMemoryState.Unavailable);
+        memory.CommandDiscarded.ShouldBeTrue();
+        memory.Offered.ShouldBeEmpty();
+        memory.Stored.ShouldBeEmpty();
+        memory.ActiveItems.ShouldBeEmpty();
+        memory.MayContradict.ShouldBeEmpty();
+        logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning && entry.ExceptionType == typeof(InvalidOperationException));
     }
     private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
 
