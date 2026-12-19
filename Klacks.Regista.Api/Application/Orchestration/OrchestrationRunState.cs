@@ -298,7 +298,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             _status = OrchestrationRunStatus.Answered;
             if (_memoryState != RunMemoryState.Unavailable)
             {
-                _memoryState = RunMemoryState.Done;
+                _memoryState = OwnerSegments.Any(segment => segment.Kind == MessageSegmentKind.Speech)
+                    ? RunMemoryState.Pending
+                    : RunMemoryState.Done;
             }
         }
     }
@@ -340,6 +342,34 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         return true;
     }
 
+    /// <param name="result">What the memory pass came to</param>
+    internal void FinishMemory(MemoryPassResult result)
+    {
+        lock (_sync)
+        {
+            if (_memoryState != RunMemoryState.Pending)
+            {
+                return;
+            }
+
+            _memoryState = result.State;
+            _offered = result.Offered;
+            _stored = result.Stored;
+            _capReached = result.CapReached;
+        }
+    }
+
+    internal void MemoryNotNoted()
+    {
+        lock (_sync)
+        {
+            if (_memoryState == RunMemoryState.Pending)
+            {
+                _memoryState = RunMemoryState.NotNoted;
+            }
+        }
+    }
+
     /// <param name="maxMessages">The most messages carried over, newest kept</param>
     internal List<LLMMessage> HistorySnapshot(int maxMessages)
     {
@@ -369,6 +399,10 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         _slots = [];
         _status = OrchestrationRunStatus.Stopped;
         _stopReason = reason;
+        if (_memoryState == RunMemoryState.None)
+        {
+            _memoryState = RunMemoryState.NotNoted;
+        }
     }
 
     private bool IsFinal => _status is OrchestrationRunStatus.Answered or OrchestrationRunStatus.Stopped;

@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Collections.Concurrent;
+using Klacks.Regista.Api.Application.Memory;
 
 namespace Klacks.Regista.Api.Application.Orchestration;
 
@@ -9,11 +10,13 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// own database context and library run handle, never the request's) with an <see cref="OrchestrationRunLoop"/>, the run's
 /// cancellation, and the owner's work gate, which it releases as soon as the work ended (before the scope is disposed, so a client that
 /// saw the run's status finds the gate free). A failure that escapes the work stops a run still working, so a run is never left working. On shutdown every run is
-/// cancelled and awaited before the services go away.
+/// cancelled and awaited before the services go away. When the work ended and the gate is free, an answered run's memory pass starts
+/// (outside the gate and the run's caps).
 /// </summary>
 /// <param name="scopes">Creates the scope of each piece of work</param>
+/// <param name="memory">Starts the memory pass of an answered run once the work released the gate</param>
 /// <param name="logger">Run ids and exception types only</param>
-public sealed class OrchestrationRunner(IServiceScopeFactory scopes, ILogger<OrchestrationRunner> logger) : IHostedService
+public sealed class OrchestrationRunner(IServiceScopeFactory scopes, MemoryPassRunner memory, ILogger<OrchestrationRunner> logger) : IHostedService
 {
     private readonly ConcurrentDictionary<Guid, (OrchestrationRunState State, Task Work)> _working = new();
 
@@ -44,6 +47,7 @@ public sealed class OrchestrationRunner(IServiceScopeFactory scopes, ILogger<Orc
             {
                 _working.TryRemove(state.Id, out _);
                 lease.Dispose();
+                memory.Launch(state);
                 await DisposeQuietlyAsync(scope, state.Id);
             }
         });

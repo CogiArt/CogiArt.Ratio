@@ -131,6 +131,23 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         }
     }
 
+    /// <summary>Polls the run until its memory part is no longer pending and returns its whole view.</summary>
+    internal async Task<JsonElement> MemorySettledAsync(Guid runId)
+    {
+        var deadline = DateTime.UtcNow + SettleTimeout;
+        while (true)
+        {
+            var view = await ReadAsync(runId);
+            if (view.GetProperty("memory").GetProperty("state").GetString() != nameof(RunMemoryState.Pending))
+            {
+                return view;
+            }
+
+            DateTime.UtcNow.ShouldBeLessThan(deadline, "the memory pass still runs");
+            await Task.Delay(PollInterval);
+        }
+    }
+
     internal async Task<JsonElement> ReadAsync(Guid runId, int after = 0) =>
         JsonDocument.Parse(await Client.GetStringAsync($"{RunsPath}/{runId}?after={after}")).RootElement.Clone();
 

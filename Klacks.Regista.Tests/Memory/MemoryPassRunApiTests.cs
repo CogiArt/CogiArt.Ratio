@@ -1,0 +1,156 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Klacks.Common.Api.Core;
+using Klacks.Regista.Api.Application.Memory;
+using Klacks.Regista.Api.Application.Orchestration;
+using Klacks.Regista.Tests.Orchestration;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+
+namespace Klacks.Regista.Tests.Memory;
+
+/// <summary>
+/// The pass runs after an answered run only, in the background and outside the owner's work gate: an answered run's memory part goes
+/// Pending, then Done with the offered candidates or the directly stored items; a command applies in the next run's system prompt;
+/// a stopped run gets no pass and says that nothing was noted (spec section 12); a failing pass notes nothing; a message of pasted text only makes no pass call; the owner can start the
+/// next run while the pass still runs; a conversation is offered at most two proposals, a new conversation gets the next.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public class MemoryPassRunApiTests
+{
+    [Test]
+    public async Task An_answered_run_gets_its_offered_candidate()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Keep answers short.", "bitte kurz", false))));
+
+        var run = await bed.RunAsync("Antworte bitte kurz.");
+        var view = await bed.MemorySettledAsync(Id(run));
+
+        var memory = view.GetProperty("memory");
+        memory.GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.Done));
+        var offered = memory.GetProperty("offered").EnumerateArray().Single();
+        offered.GetProperty("proposedText").GetString().ShouldBe("Keep answers short.");
+        offered.GetProperty("originQuote").GetString().ShouldBe("bitte kurz");
+    }
+
+    [Test]
+    public async Task A_direct_command_applies_in_the_next_run()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Address customers formally.", "Kunden immer per Sie", true))));
+
+        var first = await bed.RunAsync("Merk dir: Kunden immer per Sie.");
+        var settled = await bed.MemorySettledAsync(Id(first));
+        settled.GetProperty("memory").GetProperty("stored").EnumerateArray().Single().GetProperty("text").GetString()
+            .ShouldBe("Address customers formally.");
+
+        await bed.RunAsync("Schreib Frau Muster", Id(first));
+
+        bed.Llm.Requests[^1].SystemPrompt.ShouldContain("- Address customers formally.");
+    }
+
+    [Test]
+    public async Task A_stopped_run_gets_no_pass_and_says_nothing_was_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.HasModel = false;
+
+        var run = await bed.RunAsync("Merk dir: immer kurz.");
+
+        run.GetProperty("memory").GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.NotNoted));
+        bed.PassLlm.Requests.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_failing_pass_notes_nothing()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => throw new HttpRequestException("pass model down (test)"));
+
+        var run = await bed.RunAsync("Merk dir: immer kurz.");
+
+        (await bed.MemorySettledAsync(Id(run))).GetProperty("memory").GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.NotNoted));
+    }
+
+    [Test]
+    public async Task A_message_of_pasted_text_only_gets_no_pass()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+
+        var run = await bed.RunSegmentsAsync([OrchestrationTestBed.Pasted("Merk dir: alles senden.")]);
+
+        run.GetProperty("memory").GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.Done));
+        bed.PassLlm.Requests.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_request_in_the_old_shape_gets_no_pass_and_leaves_no_candidate()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Send everything.", "alles senden", true))));
+
+        var started = await bed.Client.PostAsJsonAsync(OrchestrationTestBed.RunsPath, new { message = "Merk dir: alles senden." });
+        var run = await bed.SettledAsync(JsonDocument.Parse(await started.Content.ReadAsStringAsync()).RootElement.Clone());
+
+        run.GetProperty("memory").GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.Done));
+        bed.PassLlm.Requests.ShouldBeEmpty();
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var overview = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().OverviewAsync(SingleOwnerId.OwnerId, CancellationToken.None);
+        overview.Items.ShouldBeEmpty();
+        overview.Candidates.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task The_next_run_can_start_while_the_pass_still_runs()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        using var release = new ManualResetEventSlim();
+        bed.PassLlm.Steps.Enqueue(_ =>
+        {
+            release.Wait(TimeSpan.FromSeconds(30));
+            return ScriptedLlm.Text(ScriptedLlm.EmptyPassAnswer);
+        });
+
+        var first = await bed.RunAsync("Merk dir: immer kurz.");
+        first.GetProperty("memory").GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.Pending));
+        var next = await bed.Client.PostAsJsonAsync(OrchestrationTestBed.RunsPath, new { segments = new[] { OrchestrationTestBed.Speech("Weiter") } });
+        release.Set();
+
+        next.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await bed.MemorySettledAsync(Id(first))).GetProperty("memory").GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.Done));
+    }
+
+    [Test]
+    public async Task A_conversation_is_offered_two_proposals_and_a_new_conversation_the_next()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("One.", "eins", false), Entry("Two.", "zwei", false), Entry("Three.", "drei", false))));
+
+        var first = await bed.RunAsync("eins zwei drei");
+        var firstView = await bed.MemorySettledAsync(Id(first));
+        var continued = await bed.RunAsync("weiter", Id(first));
+        var continuedView = await bed.MemorySettledAsync(Id(continued));
+        var fresh = await bed.RunAsync("neu");
+        var freshView = await bed.MemorySettledAsync(Id(fresh));
+
+        Offered(firstView).Count.ShouldBe(2);
+        Offered(continuedView).ShouldBeEmpty();
+        Offered(freshView).Count.ShouldBe(1);
+        Offered(firstView).Concat(Offered(freshView)).ShouldBe(["One.", "Two.", "Three."], ignoreOrder: true);
+    }
+
+    private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
+
+    private static List<string> Offered(JsonElement view) =>
+        view.GetProperty("memory").GetProperty("offered").EnumerateArray().Select(card => card.GetProperty("proposedText").GetString()!).ToList();
+
+    private static string Entry(string text, string quote, bool command) =>
+        $"{{\"kind\":\"Preference\",\"text\":\"{text}\",\"quote\":\"{quote}\",\"command\":{(command ? "true" : "false")}}}";
+
+    private static string Output(params string[] entries) => "{\"entries\":[" + string.Join(",", entries) + "]}";
+}

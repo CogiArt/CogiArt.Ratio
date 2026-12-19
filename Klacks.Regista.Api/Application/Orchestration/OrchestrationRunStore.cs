@@ -42,6 +42,15 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<KlacksCom
         return state;
     }
 
+    /// <summary>The segments of the owner's messages of the run's conversation still in memory, up to and including the run, oldest first.</summary>
+    /// <param name="state">The run</param>
+    public IReadOnlyList<IReadOnlyList<MessageSegment>> ConversationOwnerMessages(OrchestrationRunState state) =>
+        _runs.Values
+            .Where(run => run.OwnerId == state.OwnerId && run.ConversationId == state.ConversationId && run.Sequence <= state.Sequence)
+            .OrderBy(run => run.Sequence)
+            .Select(run => run.OwnerSegments)
+            .ToList();
+
     /// <summary>The owner's work gate, or null while another run of the owner works.</summary>
     public async Task<OwnerWorkLease?> TryEnterAsync(int ownerId)
     {
