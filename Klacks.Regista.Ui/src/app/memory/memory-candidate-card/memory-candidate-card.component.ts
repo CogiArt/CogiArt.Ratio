@@ -17,7 +17,8 @@
  * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
  * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
  * @param needsKeywords - True for a project or decision without keywords: Keep would be refused, so the owner writes keywords first; a pasted command's card opens its editor at once
- * @param canSave - True when the text is not empty and an anchored kind has at least one keyword
+ * @param keywordsProblem - The i18n key of the keyword limit the draft breaks (more than eight, or a keyword that is too short, too long or without a letter or digit), or null
+ * @param canSave - True when the text is not empty and an anchored kind has one to eight valid keywords
  * @param busy - True while a decision is on its way
  * @param errorKey - The i18n key of the last refusal, or null
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
@@ -29,7 +30,7 @@ import { Observable } from 'rxjs';
 import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_FULL_ON_PAGE_KEY, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../memory.constants';
 import { MemoryCandidate } from '../memory-candidate.interface';
 import { isRefusal, memoryErrorKey } from '../memory-error.helper';
-import { isAnchoredKind, joinKeywords, splitKeywords } from '../memory-keywords.helper';
+import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../memory-keywords.helper';
 import { MemoryOverview } from '../memory-overview.interface';
 import { MemoryService } from '../memory.service';
 
@@ -66,7 +67,10 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly keywordLine = computed(() => joinKeywords(this.candidate().keywords));
   readonly needsKeywords = computed(() => isAnchoredKind(this.candidate().kind) && this.candidate().keywords.length === 0);
   readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));
-  readonly canSave = computed(() => this.draft().trim().length > 0 && (!this.anchoredDraft() || splitKeywords(this.keywordsDraft()).length > 0));
+  readonly keywordsProblem = computed(() => (this.anchoredDraft() ? keywordsProblemKey(splitKeywords(this.keywordsDraft())) : null));
+  readonly canSave = computed(
+    () => this.draft().trim().length > 0 && (!this.anchoredDraft() || (splitKeywords(this.keywordsDraft()).length > 0 && this.keywordsProblem() === null)),
+  );
   readonly cardLabel = computed(() => this.candidate().proposedText.trim() || this.candidate().originQuote);
 
   ngOnInit(): void {

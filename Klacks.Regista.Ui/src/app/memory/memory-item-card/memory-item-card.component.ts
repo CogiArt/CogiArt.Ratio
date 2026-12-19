@@ -14,7 +14,8 @@
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
  * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
- * @param canSave - True when the text is not empty and an anchored kind has at least one keyword
+ * @param keywordsProblem - The i18n key of the keyword limit the draft breaks (more than eight, or a keyword that is too short, too long or without a letter or digit), or null
+ * @param canSave - True when the text is not empty and an anchored kind has one to eight valid keywords
  * @param busy - True while a change is on its way
  * @param errorKey - The i18n key of the last refusal, or null
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text
@@ -26,7 +27,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../memory.constants';
 import { isRefusal, memoryErrorKey } from '../memory-error.helper';
-import { isAnchoredKind, joinKeywords, splitKeywords } from '../memory-keywords.helper';
+import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../memory-keywords.helper';
 import { MemoryItem } from '../memory-item.interface';
 import { MemoryOverview } from '../memory-overview.interface';
 import { MemoryService } from '../memory.service';
@@ -61,7 +62,10 @@ export class MemoryItemCardComponent {
   readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.item().kind]);
   readonly keywordLine = computed(() => joinKeywords(this.item().keywords));
   readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));
-  readonly canSave = computed(() => this.draft().trim().length > 0 && (!this.anchoredDraft() || splitKeywords(this.keywordsDraft()).length > 0));
+  readonly keywordsProblem = computed(() => (this.anchoredDraft() ? keywordsProblemKey(splitKeywords(this.keywordsDraft())) : null));
+  readonly canSave = computed(
+    () => this.draft().trim().length > 0 && (!this.anchoredDraft() || (splitKeywords(this.keywordsDraft()).length > 0 && this.keywordsProblem() === null)),
+  );
   readonly cardLabel = computed(() => this.item().text);
 
   startEdit(): void {

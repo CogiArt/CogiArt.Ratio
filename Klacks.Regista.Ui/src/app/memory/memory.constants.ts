@@ -4,7 +4,7 @@
  * The values of Regista's memory API as the UI uses them: kinds, origins and states of items and candidates, the memory state of a run,
  * the owner's three decisions on a candidate, the problem codes of a refusal with their texts, the routes, how often the page reads a
  * run again while its memory pass runs, the longest text an item may have, the percent base, the four kinds (the two anchored ones are
- * selected by keywords), how the keyword field is split and joined, and the empty memory part of a run.
+ * selected by keywords), how the keyword field is split and joined, the keyword limits with their two message keys, and the empty memory part of a run.
  */
 import { RunMemory } from './run-memory.interface';
 
@@ -44,6 +44,14 @@ export const MEMORY_KINDS: readonly MemoryKind[] = ['Preference', 'Rule', 'Proje
 export const ANCHORED_KINDS: readonly MemoryKind[] = ['Project', 'Decision'];
 export const KEYWORD_SEPARATOR_PATTERN = /[,\n]/;
 export const KEYWORD_JOINER = ', ';
+export const KEYWORDS_MAX_PER_ITEM = 8;
+export const KEYWORD_MIN_CHARS = 2;
+export const KEYWORD_MAX_CHARS = 40;
+export const KEYWORD_WORD_CHAR_PATTERN = /[\p{L}\p{Nd}\p{Mn}\p{Mc}\p{Me}]/u;
+export const KEYWORD_WHITESPACE_PATTERN = /\s+/g;
+export const KEYWORD_SPACE = ' ';
+export const KEYWORDS_TOO_MANY_KEY = 'regista.memory.keywords.too-many';
+export const KEYWORDS_BAD_KEYWORD_KEY = 'regista.memory.keywords.bad-keyword';
 
 export const MEMORY_KIND_KEYS: Readonly<Record<MemoryKind, string>> = {
   Preference: 'regista.memory.kind.preference',

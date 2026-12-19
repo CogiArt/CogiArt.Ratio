@@ -235,5 +235,63 @@ describe('MemoryItemCardComponent', () => {
 
       expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.keywords-invalid');
     });
+
+    describe('keyword limits', () => {
+      const problem = (element: HTMLElement) => element.querySelector('#regista-memory-item-keywords-problem-' + ITEM_ID);
+      const eight = 'one, two, three, four, five, six, seven, eight';
+
+      it('refuses a ninth keyword: Save stays disabled and the message stands at the field', () => {
+        const { fixture, element } = openChange();
+        const save = element.querySelector('.regista-memory-save') as HTMLButtonElement;
+
+        expect(problem(element)).toBeNull();
+        type(element, eight + ', nine', fixture);
+        expect(save.disabled).toBe(true);
+        expect(problem(element)?.textContent).toContain('regista.memory.keywords.too-many');
+        type(element, eight, fixture);
+        expect(save.disabled).toBe(false);
+        expect(problem(element)).toBeNull();
+      });
+
+      it.each([['x'.repeat(41)], ['a'], ['Atlas, --']])('refuses the keyword field "%s" with the message for a bad keyword', (value) => {
+        const { fixture, element } = openChange();
+        type(element, value, fixture);
+
+        expect((element.querySelector('.regista-memory-save') as HTMLButtonElement).disabled).toBe(true);
+        expect(problem(element)?.textContent).toContain('regista.memory.keywords.bad-keyword');
+      });
+
+      it('shows no message while the field is empty, only a disabled Save', () => {
+        const { fixture, element } = openChange();
+        type(element, ' , ', fixture);
+
+        expect((element.querySelector('.regista-memory-save') as HTMLButtonElement).disabled).toBe(true);
+        expect(problem(element)).toBeNull();
+      });
+
+      it('sends eight keywords of 40 characters at most', () => {
+        const longest = 'y'.repeat(40);
+        const { fixture, element } = openChange();
+        type(element, eight.replace('eight', longest), fixture);
+        (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+
+        const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
+        expect(request.request.body.keywords).toHaveLength(8);
+        expect(request.request.body.keywords[7]).toBe(longest);
+        request.flush(memoryOverview());
+      });
+
+      it('does not check keywords for an always-on kind', () => {
+        const { fixture, element } = openChange();
+        type(element, eight + ', nine', fixture);
+        const kind = field(element, '.regista-memory-kind-choice');
+        kind.value = 'Rule';
+        kind.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+
+        expect((element.querySelector('.regista-memory-save') as HTMLButtonElement).disabled).toBe(false);
+        expect(problem(element)).toBeNull();
+      });
+    });
   });
 });

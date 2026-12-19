@@ -19,6 +19,9 @@
         (input)="onKeywords($event)"
       ></textarea>
       <p class="regista-memory-hint" [attr.id]="'regista-memory-item-keywords-hint-' + item().id">{{ 'regista.memory.keywords.hint' | translate }}</p>
+      @if (keywordsProblem(); as problemKey) {
+        <p class="regista-memory-error" role="alert" [attr.id]="'regista-memory-item-keywords-problem-' + item().id">{{ problemKey | translate }}</p>
+      }
     }
     <label class="regista-memory-edit-label" [attr.for]="'regista-memory-item-edit-' + item().id">{{ 'regista.memory.edit-label' | translate }}</label>
     <textarea

@@ -75,6 +75,24 @@ describe('Regista language files', () => {
     expect(CATALOGUES[language]['regista.memory.command-discarded']).toBe(text);
   });
 
+  it.each([
+    ['de', '1 bis 8, je 2 bis 40 Zeichen, durch Komma getrennt'],
+    ['en', '1 to 8, each 2 to 40 characters, separated by commas'],
+    ['fr', '1 à 8, chacun de 2 à 40 caractères, séparés par des virgules'],
+    ['it', 'da 1 a 8, ciascuna di 2–40 caratteri, separate da virgole'],
+  ])('%s states the keyword limits in the hint', (language, text) => {
+    expect(CATALOGUES[language]['regista.memory.keywords.hint']).toBe(text);
+  });
+
+  it.each(LANGUAGES)('%s has the two keyword limit messages and a keywords-invalid text that names the limits', (language) => {
+    const catalogue = CATALOGUES[language];
+
+    expect(catalogue['regista.memory.keywords.too-many']).toContain('8');
+    expect(catalogue['regista.memory.keywords.bad-keyword']).toContain('40');
+    expect(catalogue['regista.memory.error.keywords-invalid']).toContain('8');
+    expect(catalogue['regista.memory.error.keywords-invalid']).toContain('40');
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());
