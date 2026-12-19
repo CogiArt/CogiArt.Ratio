@@ -38,7 +38,7 @@ public static class MemoryEndpoints
         Guid candidateId, HttpContext http, IMemoryStore memory, ICurrentOwnerId owner, IOptions<JsonOptions> json, CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<MemoryDecisionInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
-        if (input?.Decision is not { } decision)
+        if (input?.Decision is not { } decision || !Enum.IsDefined(decision))
         {
             return RunEndpointConventions.BodyInvalid();
         }

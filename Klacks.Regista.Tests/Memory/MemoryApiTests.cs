@@ -114,6 +114,16 @@ public class MemoryApiTests
     }
 
     [Test]
+    public async Task An_undefined_decision_is_refused_and_activates_nothing()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var candidate = await SeedCandidateAsync("Keep answers short.", "kurz");
+
+        (await DecideAsync(bed, candidate, new { decision = 7 })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await OkAsync(await bed.Client.GetAsync(Overview))).GetProperty("items").GetArrayLength().ShouldBe(0);
+    }
+
+    [Test]
     public async Task Unknown_entries_give_404_and_writes_need_the_guard_header()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
