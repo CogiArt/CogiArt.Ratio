@@ -22,6 +22,7 @@ public class MemoryStoreConcurrencyTests
     private const int Owner = 1;
     private const int Rounds = 8;
     private const int Contenders = 4;
+    private static readonly TimeSpan ReaderGrace = TimeSpan.FromMilliseconds(500);
     private static readonly DateTimeOffset Start = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
     private readonly MemoryOwnerLocks _locks = new();
     private ManualClock _clock = null!;
@@ -67,6 +68,42 @@ public class MemoryStoreConcurrencyTests
             await using var context = TestDatabase.CreateContext();
             (await context.Set<MemoryItem>().CountAsync(item => item.CandidateId == candidate.Id)).ShouldBe(1);
         }
+    }
+
+    [Test]
+    public async Task Expiry_writes_of_the_listing_reads_wait_for_the_owner_lock()
+    {
+        var candidate = await AddCandidateAsync("Prefer bullet points.");
+        _clock.Now = Start.AddDays(MemoryLimits.CandidateExpiryDays + 1);
+        var release = new TaskCompletionSource();
+        var held = new TaskCompletionSource();
+        var holder = _locks.RunAsync(Owner, async () =>
+        {
+            held.SetResult();
+            await release.Task;
+            return true;
+        }, CancellationToken.None);
+        await held.Task;
+
+        var readers = new Task[]
+        {
+            Store().WaitingCandidatesAsync(Owner, CancellationToken.None),
+            Store().FindWaitingCandidateAsync(Owner, candidate.Id, CancellationToken.None),
+            Store().OverviewAsync(Owner, CancellationToken.None),
+        };
+        await Task.Delay(ReaderGrace);
+
+        readers.ShouldAllBe(reader => !reader.IsCompleted);
+        await using (var context = TestDatabase.CreateContext())
+        {
+            (await context.Set<MemoryCandidate>().SingleAsync()).Status.ShouldBe(MemoryCandidateStatus.Waiting);
+        }
+
+        release.SetResult();
+        await holder;
+        await Task.WhenAll(readers);
+        await using var after = TestDatabase.CreateContext();
+        (await after.Set<MemoryCandidate>().SingleAsync()).Status.ShouldBe(MemoryCandidateStatus.Expired);
     }
 
     [Test]

@@ -11,7 +11,7 @@ namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 /// The memory tables of Regista's database (scoped, one database context) and the only code that sets an item active: text 1-300
 /// characters, no duplicate of an active text (over every kind), the always-on items (preference, rule) within the items block cap and the anchored items (project, decision) within their own count cap, keywords that fit the kind, a waiting candidate marked Accepted or Changed, a
 /// replaced item withdrawn, all in one save. A change proposal whose replaced item was edited or withdrawn after the card was made is
-/// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired whenever candidates are listed, found or
+/// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired (under the owner lock) whenever candidates are listed, found, offered or the overview is read;
 /// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
 /// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
 /// </summary>
@@ -35,7 +35,7 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
 
     public async Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken)
     {
-        await ExpireAsync(ownerId, cancellationToken);
+        await ExpireUnderLockAsync(ownerId, cancellationToken);
         return await db.Set<MemoryCandidate>().AsNoTracking()
             .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting)
             .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
@@ -44,7 +44,7 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
 
     public async Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
     {
-        await ExpireAsync(ownerId, cancellationToken);
+        await ExpireUnderLockAsync(ownerId, cancellationToken);
         return await db.Set<MemoryCandidate>().AsNoTracking().SingleOrDefaultAsync(
             candidate => candidate.Id == candidateId && candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting,
             cancellationToken);
@@ -341,7 +341,7 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
 
     public async Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken)
     {
-        await ExpireAsync(ownerId, cancellationToken);
+        await ExpireUnderLockAsync(ownerId, cancellationToken);
         var items = await db.Set<MemoryItem>().AsNoTracking()
             .Where(item => item.OwnerId == ownerId)
             .OrderBy(item => item.CreatedUtc).ThenBy(item => item.Id)
@@ -403,6 +403,13 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             entry.State = EntityState.Detached;
         }
     }
+
+    private Task<bool> ExpireUnderLockAsync(int ownerId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, async () =>
+        {
+            await ExpireAsync(ownerId, cancellationToken);
+            return true;
+        }, cancellationToken);
 
     private async Task ExpireAsync(int ownerId, CancellationToken cancellationToken)
     {
