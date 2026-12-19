@@ -53,6 +53,17 @@ describe('MemoryCandidateCardComponent', () => {
     expect(changed.length).toBe(1);
   });
 
+  it('cancels the pending decision when the card is destroyed', () => {
+    const { fixture, element, changed } = render();
+    (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+    expect(changed.length).toBe(0);
+  });
+
   it('changes the text and sends exactly what the owner wrote', () => {
     const { fixture, element } = render();
     (element.querySelector('.regista-memory-change') as HTMLButtonElement).click();

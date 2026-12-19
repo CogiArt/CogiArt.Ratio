@@ -15,7 +15,8 @@
  * @param errorKey - The i18n key of the last refusal, or null
  */
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS } from '../memory.constants';
@@ -33,6 +34,7 @@ import { MemoryService } from '../memory.service';
 })
 export class MemoryItemCardComponent {
   private readonly service = inject(MemoryService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly item = input.required<MemoryItem>();
   readonly undo = input(false);
@@ -76,7 +78,7 @@ export class MemoryItemCardComponent {
   private send(request: Observable<MemoryOverview>): void {
     this.busy.set(true);
     this.errorKey.set(null);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (overview) => {
         this.busy.set(false);
         this.editing.set(false);

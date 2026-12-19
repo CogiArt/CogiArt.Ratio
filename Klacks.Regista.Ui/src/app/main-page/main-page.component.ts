@@ -331,24 +331,27 @@ export class MainPageComponent {
 
     this.deciding.set(true);
     this.errorKey.set(null);
-    this.service.decide(run.id, pending.id, decision).subscribe({
-      next: (view) => {
-        this.remember(run, pending, decision);
-        this.replace(view);
-        this.deciding.set(false);
-        this.pollWhileWorking(view);
-      },
-      error: (error: unknown) => {
-        this.errorKey.set(this.errorKeyOf(error));
-        this.deciding.set(false);
-        if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
-          this.runs.update((runs) => runs.map((existing) => (existing.id === run.id ? { ...existing, pending: [] } : existing)));
-          return;
-        }
+    this.service
+      .decide(run.id, pending.id, decision)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.remember(run, pending, decision);
+          this.replace(view);
+          this.deciding.set(false);
+          this.pollWhileWorking(view);
+        },
+        error: (error: unknown) => {
+          this.errorKey.set(this.errorKeyOf(error));
+          this.deciding.set(false);
+          if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
+            this.runs.update((runs) => runs.map((existing) => (existing.id === run.id ? { ...existing, pending: [] } : existing)));
+            return;
+          }
 
-        this.resync(run.id);
-      },
-    });
+          this.resync(run.id);
+        },
+      });
   }
 
   cancel(): void {
@@ -528,7 +531,7 @@ export class MainPageComponent {
   private track(request: Observable<RunView>, done: (view: RunView) => void): void {
     this.busy.set(true);
     this.errorKey.set(null);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (view) => {
         done(view);
         this.busy.set(false);

@@ -14,7 +14,8 @@
  * @param busy - True while a decision is on its way
  * @param errorKey - The i18n key of the last refusal, or null
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ACCEPT, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, REJECT } from '../memory.constants';
@@ -32,6 +33,7 @@ import { MemoryService } from '../memory.service';
 })
 export class MemoryCandidateCardComponent {
   private readonly service = inject(MemoryService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly candidate = input.required<MemoryCandidate>();
   readonly changed = output<MemoryOverview>();
@@ -79,7 +81,7 @@ export class MemoryCandidateCardComponent {
   private send(request: Observable<MemoryOverview>): void {
     this.busy.set(true);
     this.errorKey.set(null);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (overview) => {
         this.busy.set(false);
         this.editing.set(false);
@@ -99,6 +101,9 @@ export class MemoryCandidateCardComponent {
   }
 
   private reload(): void {
-    this.service.overview().subscribe({ next: (overview) => this.reloaded.emit(overview) });
+    this.service
+      .overview()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (overview) => this.reloaded.emit(overview) });
   }
 }

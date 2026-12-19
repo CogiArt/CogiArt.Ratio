@@ -36,6 +36,16 @@ describe('MemoryItemCardComponent', () => {
     request.flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
   });
 
+  it('cancels the pending request when the card is destroyed', () => {
+    const { fixture, element } = render(memoryItem(), true);
+    (element.querySelector('.regista-memory-withdraw') as HTMLButtonElement).click();
+    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}/withdraw`);
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
+
   it.each([
     [409, 1],
     [404, 0],

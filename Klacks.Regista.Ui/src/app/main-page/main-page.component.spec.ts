@@ -97,6 +97,35 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('#regista-notices')?.textContent).toContain('regista.notice.not-connected');
   });
 
+  it('cancels a pending send when the page is destroyed and starts no poll', async () => {
+    const { fixture, element } = render();
+    type(element, 'Draft a letter');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    (element.querySelector('#regista-chat-send') as HTMLButtonElement).click();
+    const controller = TestBed.inject(HttpTestingController);
+    const request = controller.expectOne('/api/runs');
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+    controller.expectNone((candidate) => candidate.method === 'GET');
+  });
+
+  it('cancels a pending decision when the page is destroyed and starts no poll', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+    (element.querySelector('.regista-confirm-approve') as HTMLButtonElement).click();
+    const controller = TestBed.inject(HttpTestingController);
+    const request = controller.expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`);
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+    controller.expectNone((candidate) => candidate.method === 'GET');
+  });
+
   it('posts the owner click on the card and replaces the run with the answer', async () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([waitingRun()]);
