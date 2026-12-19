@@ -26,7 +26,7 @@ internal sealed class ChangeBeforeActivateMemoryStore(IMemoryStore inner, Func<T
     public Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
         inner.FindWaitingCandidateAsync(ownerId, candidateId, cancellationToken);
 
-    public Task<MemoryCandidate> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
+    public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
         inner.AddCandidateAsync(candidate, cancellationToken);
 
     public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>

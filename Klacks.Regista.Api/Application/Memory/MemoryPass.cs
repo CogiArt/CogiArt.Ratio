@@ -145,7 +145,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 var card = await AddCandidateAsync(
                     request, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry,
                     MemoryCandidateOrigin.PastedByCommand, cancellationToken);
-                cards.Add(MemoryCandidateView.Of(card, active.ToDictionary(item => item.Id, item => item.Text)));
+                cards.Add(MemoryCandidateView.Of(card!, active.ToDictionary(item => item.Id, item => item.Text)));
             }
 
             return false;
@@ -191,7 +191,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 candidateId is null ? null : MemoryCandidateStatus.Accepted, null),
             cancellationToken);
 
-    private Task<MemoryCandidate> AddCandidateAsync(
+    private Task<MemoryCandidate?> AddCandidateAsync(
         MemoryPassRequest request, MemoryKind kind, string text, MemoryPassEntry entry, MemoryCandidateOrigin origin, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;

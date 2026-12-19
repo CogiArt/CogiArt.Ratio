@@ -19,7 +19,7 @@ public interface IMemoryStore
 
     Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken);
 
-    Task<MemoryCandidate> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken);
+    Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken);
 

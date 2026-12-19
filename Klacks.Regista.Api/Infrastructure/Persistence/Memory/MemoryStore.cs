@@ -50,11 +50,37 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             cancellationToken);
     }
 
-    public async Task<MemoryCandidate> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
+    public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
+        locks.RunAsync(candidate.OwnerId, () => AddCandidateCoreAsync(candidate, cancellationToken), cancellationToken);
+
+    private async Task<MemoryCandidate?> AddCandidateCoreAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
     {
+        if (candidate.Origin == MemoryCandidateOrigin.Proposed && await IsKnownTextAsync(candidate.OwnerId, candidate.ProposedText, cancellationToken))
+        {
+            return null;
+        }
+
         db.Add(candidate);
         await db.SaveChangesAsync(cancellationToken);
         return candidate;
+    }
+
+    private async Task<bool> IsKnownTextAsync(int ownerId, string text, CancellationToken cancellationToken)
+    {
+        await ExpireAsync(ownerId, cancellationToken);
+        var key = MemoryQuote.DuplicateKey(text);
+        var candidates = db.Set<MemoryCandidate>().AsNoTracking().Where(candidate => candidate.OwnerId == ownerId);
+        var texts = await db.Set<MemoryItem>().AsNoTracking()
+            .Where(item => item.OwnerId == ownerId && item.Status == MemoryItemStatus.Active)
+            .Select(item => item.Text)
+            .Concat(candidates.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting).Select(candidate => candidate.ProposedText))
+            .ToListAsync(cancellationToken);
+        var rejected = await candidates.Where(candidate => candidate.Status == MemoryCandidateStatus.Rejected)
+            .OrderByDescending(candidate => candidate.DecidedUtc).ThenBy(candidate => candidate.Id)
+            .Take(MemoryLimits.PassMaxRejections)
+            .Select(candidate => candidate.ProposedText)
+            .ToListAsync(cancellationToken);
+        return texts.Concat(rejected).Any(known => string.Equals(MemoryQuote.DuplicateKey(known), key, StringComparison.Ordinal));
     }
 
     public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>

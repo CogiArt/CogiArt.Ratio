@@ -24,7 +24,7 @@ internal sealed class FailingMemoryStore : IMemoryStore
     public Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
         Fail<MemoryCandidate?>();
 
-    public Task<MemoryCandidate> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) => Fail<MemoryCandidate>();
+    public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) => Fail<MemoryCandidate?>();
 
     public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
         Fail<IReadOnlyList<MemoryCandidate>>();
