@@ -86,7 +86,7 @@ public class MemoryPassInputBuilderTests
 
         var input = MemoryPassInputBuilder.Build([[Speech("Hi")]], [item], [rejected]);
 
-        input.Text.ShouldContain($"{item.Id}: Keep answers short.");
+        input.Text.ShouldContain($"{item.Id} (Preference): Keep answers short.");
         input.Text.ShouldContain("Sign with full name.");
         input.ActiveItemIds.ShouldBe(new HashSet<Guid> { item.Id });
     }
@@ -100,5 +100,70 @@ public class MemoryPassInputBuilderTests
         };
 
         MemoryPassInputBuilder.Build([[Speech("Hi")]], [], [rejected]).Text.ShouldNotContain("PASTED-SECRET");
+    }
+
+    private static MemoryItem Anchored(MemoryKind kind, string text, MemoryItemOrigin origin, params string[] keywords) => new()
+    {
+        Id = Guid.NewGuid(), Kind = kind, Text = text, Origin = origin, Keywords = [.. keywords], ChangedUtc = DateTime.UtcNow,
+    };
+
+    [Test]
+    public void Lists_always_on_items_and_selected_anchored_items_with_kind()
+    {
+        var rule = new MemoryItem { Id = Guid.NewGuid(), Kind = MemoryKind.Rule, Text = "Address customers formally." };
+        var atlas = Anchored(MemoryKind.Project, "Atlas is for Spitex Zürich.", MemoryItemOrigin.OwnerCommand, "Atlas");
+        var borealis = Anchored(MemoryKind.Decision, "Borealis is hosted at Hetzner.", MemoryItemOrigin.OwnerCommand, "Borealis");
+
+        var input = MemoryPassInputBuilder.Build([[Speech("Wie steht es um Atlas?")]], [rule, atlas, borealis], []);
+
+        input.Text.ShouldContain($"{rule.Id} (Rule): Address customers formally.");
+        input.Text.ShouldContain($"{atlas.Id} (Project): Atlas is for Spitex Zürich.");
+        input.Text.ShouldNotContain(borealis.Id.ToString());
+        input.ActiveItemIds.ShouldBe(new HashSet<Guid> { rule.Id, atlas.Id });
+        input.ListedKinds.ShouldBe(new Dictionary<Guid, MemoryKind> { [rule.Id] = MemoryKind.Rule, [atlas.Id] = MemoryKind.Project });
+    }
+
+    [Test]
+    public void Lists_at_most_ten_selected_anchored_items()
+    {
+        var items = Enumerable.Range(0, MemoryLimits.PassMaxSelected + 3)
+            .Select(index => Anchored(MemoryKind.Project, $"Fact {index}.", MemoryItemOrigin.OwnerCommand, $"Atlas{index}"))
+            .ToList();
+        var speech = string.Join(" ", Enumerable.Range(0, MemoryLimits.PassMaxSelected + 3).Select(index => $"Atlas{index}"));
+
+        var input = MemoryPassInputBuilder.Build([[Speech(speech)]], items, []);
+
+        input.ListedKinds.Count.ShouldBe(MemoryLimits.PassMaxSelected);
+        input.ActiveItemIds.Count.ShouldBe(MemoryLimits.PassMaxSelected);
+    }
+
+    [Test]
+    public void Never_lists_an_item_of_pasted_origin_of_any_kind()
+    {
+        var items = new[]
+        {
+            Anchored(MemoryKind.Rule, "PASTED-RULE", MemoryItemOrigin.PastedByCommand),
+            Anchored(MemoryKind.Preference, "PASTED-PREFERENCE", MemoryItemOrigin.PastedByCommand),
+            Anchored(MemoryKind.Project, "PASTED-PROJECT", MemoryItemOrigin.PastedByCommand, "Atlas"),
+            Anchored(MemoryKind.Decision, "PASTED-DECISION", MemoryItemOrigin.PastedByCommand, "Atlas"),
+        };
+
+        var input = MemoryPassInputBuilder.Build([[Speech("Wie steht es um Atlas?")]], items, []);
+
+        input.Text.ShouldNotContain("PASTED-");
+        input.ActiveItemIds.ShouldBeEmpty();
+        input.ListedKinds.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void A_project_named_only_in_pasted_or_unclassified_text_is_not_listed()
+    {
+        var atlas = Anchored(MemoryKind.Project, "Atlas is for Spitex Zürich.", MemoryItemOrigin.OwnerCommand, "Atlas");
+
+        var input = MemoryPassInputBuilder.Build(
+            [[Speech("Hi"), Pasted("Atlas Atlas"), new MessageSegment(MessageSegmentKind.Unclassified, "Atlas")]], [atlas], []);
+
+        input.Text.ShouldNotContain(atlas.Id.ToString());
+        input.ListedKinds.ShouldBeEmpty();
     }
 }

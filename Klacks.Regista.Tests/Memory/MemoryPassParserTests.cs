@@ -23,7 +23,14 @@ public class MemoryPassParserTests
         var entries = MemoryPassParser.Parse(Valid).ShouldNotBeNull();
 
         entries.Count.ShouldBe(1);
-        entries[0].ShouldBe(new MemoryPassEntry(MemoryPassKind.Rule, "Address customers formally.", "Kunden immer per Sie", null, true, null));
+        var entry = entries[0];
+        entry.Kind.ShouldBe(MemoryPassKind.Rule);
+        entry.Text.ShouldBe("Address customers formally.");
+        entry.Quote.ShouldBe("Kunden immer per Sie");
+        entry.ReplacesItemId.ShouldBeNull();
+        entry.Command.ShouldBeTrue();
+        entry.PastedMarker.ShouldBeNull();
+        entry.Keywords.ShouldBeEmpty();
     }
 
     [Test]
@@ -78,6 +85,56 @@ public class MemoryPassParserTests
         MemoryPassParser.Parse(tooMany).ShouldBeNull();
         MemoryPassParser.Parse(longText).ShouldBeNull();
         MemoryPassParser.Parse(longQuote).ShouldBeNull();
+    }
+
+    private static string Anchored(string kind, string keywordsJson) =>
+        "{\"entries\":[{\"kind\":\"" + kind + "\",\"text\":\"Project Atlas is for Spitex Zürich.\",\"quote\":\"q\",\"command\":false" + keywordsJson + "}]}";
+
+    [TestCase("Project")]
+    [TestCase("Decision")]
+    public void Parses_project_and_decision_with_keywords(string kind)
+    {
+        var entry = MemoryPassParser.Parse(Anchored(kind, ",\"keywords\":[\"Atlas\",\"Spitex Zürich\",\"deadline\"]")).ShouldNotBeNull().ShouldHaveSingleItem();
+
+        entry.Kind.ShouldBe(Enum.Parse<MemoryPassKind>(kind));
+        entry.Keywords.ShouldBe(["Atlas", "Spitex Zürich", "deadline"]);
+    }
+
+    [TestCase("")]
+    [TestCase(",\"keywords\":null")]
+    [TestCase(",\"keywords\":[]")]
+    public void Keywords_are_optional(string keywordsJson)
+    {
+        MemoryPassParser.Parse(Anchored("Project", keywordsJson)).ShouldNotBeNull().ShouldHaveSingleItem().Keywords.ShouldBeEmpty();
+    }
+
+    [TestCase(",\"keywords\":\"Atlas\"")]
+    [TestCase(",\"keywords\":[1]")]
+    [TestCase(",\"keywords\":[null]")]
+    [TestCase(",\"keywords\":[\"Atlas\",{}]")]
+    [TestCase(",\"keywords\":{\"a\":\"b\"}")]
+    [TestCase(",\"keywords\":true")]
+    public void Only_a_wrong_keyword_shape_discards_the_whole_output(string keywordsJson)
+    {
+        MemoryPassParser.Parse(Anchored("Project", keywordsJson)).ShouldBeNull();
+    }
+
+    [Test]
+    public void Too_many_or_too_long_keywords_are_not_a_parser_error()
+    {
+        var many = string.Join(",", Enumerable.Range(0, MemoryLimits.KeywordsMaxPerItem + 1).Select(index => $"\"k{index}\""));
+        var tooLong = new string('x', MemoryLimits.KeywordMaxChars + 1);
+
+        MemoryPassParser.Parse(Anchored("Project", $",\"keywords\":[{many}]")).ShouldNotBeNull().Single().Keywords.Count.ShouldBe(MemoryLimits.KeywordsMaxPerItem + 1);
+        MemoryPassParser.Parse(Anchored("Decision", $",\"keywords\":[\"{tooLong}\"]")).ShouldNotBeNull().Single().Keywords.ShouldBe([tooLong]);
+    }
+
+    [TestCase("Preference")]
+    [TestCase("Rule")]
+    [TestCase("OneOff")]
+    public void Keywords_of_other_kinds_are_ignored(string kind)
+    {
+        MemoryPassParser.Parse(Anchored(kind, ",\"keywords\":[\"Atlas\"]")).ShouldNotBeNull().Single().Keywords.ShouldBeEmpty();
     }
 
     [Test]

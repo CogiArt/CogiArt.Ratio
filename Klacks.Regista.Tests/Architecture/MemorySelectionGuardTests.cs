@@ -58,7 +58,6 @@ public class MemorySelectionGuardTests
     }
 
     [Test]
-    [Ignore("Task 5 adds the builder call")]
     public void The_builder_calls_the_selection()
     {
         Source(BuilderFile).ShouldContain(SelectCall);

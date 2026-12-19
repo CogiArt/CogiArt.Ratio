@@ -21,6 +21,8 @@ public class MemoryPassInputGuardTests
         "Application/Memory/MemoryPassInputBuilder.cs",
         "Application/Memory/MemoryPass.cs",
         "Application/Memory/MemoryPassRunner.cs",
+        "Application/Memory/MemorySelection.cs",
+        "Application/Memory/MemoryKeywordMatch.cs",
     ];
 
     private static readonly string[] ForbiddenTokens =
@@ -45,7 +47,7 @@ public class MemoryPassInputGuardTests
     [Test]
     public void The_builder_and_the_pass_exist()
     {
-        PassFiles.Take(2).ShouldAllBe(file => File.Exists(Path.Combine(RepositoryPaths.ApiRoot(), file)));
+        PassFiles.ShouldAllBe(file => File.Exists(Path.Combine(RepositoryPaths.ApiRoot(), file)));
     }
 
     [Test]
@@ -56,6 +58,28 @@ public class MemoryPassInputGuardTests
 
         parameters.ShouldBe([
             typeof(IReadOnlyList<IReadOnlyList<MessageSegment>>), typeof(IReadOnlyList<MemoryItem>), typeof(IReadOnlyList<MemoryCandidate>)]);
+    }
+
+    [TestCase(MemoryKind.Preference)]
+    [TestCase(MemoryKind.Rule)]
+    [TestCase(MemoryKind.Project)]
+    [TestCase(MemoryKind.Decision)]
+    public void Pasted_command_items_never_reach_the_pass_input(MemoryKind kind)
+    {
+        var pasted = new MemoryItem
+        {
+            Id = Guid.NewGuid(), Kind = kind, Text = "PASTED-COMMAND-TEXT", Origin = MemoryItemOrigin.PastedByCommand, Keywords = ["Atlas"],
+            ChangedUtc = DateTime.UtcNow,
+        };
+        var own = new MemoryItem { Id = Guid.NewGuid(), Kind = MemoryKind.Rule, Text = "Own rule.", Origin = MemoryItemOrigin.OwnerCommand };
+
+        var input = MemoryPassInputBuilder.Build([[new MessageSegment(MessageSegmentKind.Speech, "What about Atlas?")]], [pasted, own], []);
+
+        input.Text.ShouldNotContain(pasted.Id.ToString());
+        input.Text.ShouldNotContain("PASTED-COMMAND-TEXT");
+        input.ActiveItemIds.ShouldNotContain(pasted.Id);
+        input.ListedKinds.ShouldNotContainKey(pasted.Id);
+        input.ListedKinds.ShouldContainKey(own.Id);
     }
 
     [Test]

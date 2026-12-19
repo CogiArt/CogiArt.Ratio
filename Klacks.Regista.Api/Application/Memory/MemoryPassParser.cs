@@ -7,7 +7,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 
 /// <summary>
 /// Parses the pass output strictly: the root holds only <c>entries</c>; each entry only <c>kind</c>, <c>text</c>, <c>quote</c>,
-/// <c>command</c> (required) and <c>replacesItemId</c>, <c>pastedMarker</c> (optional, may be null); at most
+/// <c>command</c> (required) and <c>replacesItemId</c>, <c>pastedMarker</c>, <c>keywords</c> (optional, may be null; keywords an array of strings, kept only for a project or decision, never counted or measured here: the pass cleans them); at most
 /// <see cref="MemoryLimits.PassMaxEntries"/> entries; a preference or rule without a pasted marker needs a text. Anything else (also an unknown or padded kind, numeric kind text, or a key twice in an object) gives
 /// null: the whole output is discarded, never a part. One surrounding code fence is removed first.
 /// </summary>
@@ -22,8 +22,9 @@ public static class MemoryPassParser
     private const string ReplacesKey = "replacesItemId";
     private const string CommandKey = "command";
     private const string MarkerKey = "pastedMarker";
+    private const string KeywordsKey = "keywords";
     private static readonly string[] KindNames = Enum.GetNames<MemoryPassKind>();
-    private static readonly HashSet<string> EntryKeys = [KindKey, TextKey, QuoteKey, ReplacesKey, CommandKey, MarkerKey];
+    private static readonly HashSet<string> EntryKeys = [KindKey, TextKey, QuoteKey, ReplacesKey, CommandKey, MarkerKey, KeywordsKey];
 
     /// <param name="content">The model's answer</param>
     public static IReadOnlyList<MemoryPassEntry>? Parse(string? content)
@@ -78,13 +79,14 @@ public static class MemoryPassParser
         var text = textValue.GetString()!.Trim();
         var quote = quoteValue.GetString()!.Trim();
         if (text.Length > MemoryLimits.ItemMaxChars || quote.Length == 0 || quote.Length > MemoryLimits.QuoteMaxChars
-            || !TryReplaces(element, out var replaces) || !TryMarker(element, out var marker)
+            || !TryReplaces(element, out var replaces) || !TryMarker(element, out var marker) || !TryKeywords(element, out var keywords)
             || (kind != MemoryPassKind.OneOff && marker is null && text.Length == 0))
         {
             return null;
         }
 
-        return new MemoryPassEntry(kind, text, quote, replaces, commandValue.GetBoolean(), marker);
+        var anchored = kind is MemoryPassKind.Project or MemoryPassKind.Decision;
+        return new MemoryPassEntry(kind, text, quote, replaces, commandValue.GetBoolean(), marker, anchored ? keywords : []);
     }
 
     private static bool TryKind(string? name, out MemoryPassKind kind)
@@ -132,6 +134,23 @@ public static class MemoryPassParser
         }
 
         return false;
+    }
+
+    private static bool TryKeywords(JsonElement element, out IReadOnlyList<string> keywords)
+    {
+        keywords = [];
+        if (!element.TryGetProperty(KeywordsKey, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        if (value.ValueKind != JsonValueKind.Array || value.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String))
+        {
+            return false;
+        }
+
+        keywords = value.EnumerateArray().Select(item => item.GetString()!.Trim()).ToList();
+        return true;
     }
 
     private static string Unfenced(string content)

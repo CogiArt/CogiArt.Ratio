@@ -596,6 +596,191 @@ public class MemoryPassTests
             .RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
     }
 
+    private static readonly string[] AtlasKeywords = ["Atlas", "Spitex Zürich"];
+
+    [TestCase("Project")]
+    [TestCase("Decision")]
+    public async Task A_project_proposal_becomes_a_card_with_cleaned_keywords(string kind)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry(kind, "Atlas is for Spitex Zurich.", "Atlas ist fuer die Spitex", false, ["Atlas", "  Spitex   Zürich ", "atlas", "X", "deadline"]))));
+
+        var result = await PassAsync(bed, [[Speech("Atlas ist fuer die Spitex")]]);
+
+        var card = result.Offered.ShouldHaveSingleItem();
+        var stored = await CandidateAsync(card.Id);
+        stored.Kind.ShouldBe(Enum.Parse<MemoryKind>(kind));
+        stored.Keywords.ShouldBe(["Atlas", "Spitex Zürich", "deadline"]);
+        stored.Origin.ShouldBe(MemoryCandidateOrigin.Proposed);
+        result.Stored.ShouldBeEmpty();
+    }
+
+    [TestCase("Project")]
+    [TestCase("Decision")]
+    public async Task A_project_command_is_stored_active_with_keywords(string kind)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry(kind, "Atlas is for Spitex Zurich.", "Merk dir: Atlas ist fuer die Spitex", true, AtlasKeywords))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: Atlas ist fuer die Spitex")]]);
+
+        var item = await ItemAsync(result.Stored.ShouldHaveSingleItem().Id);
+        item.Kind.ShouldBe(Enum.Parse<MemoryKind>(kind));
+        item.Status.ShouldBe(MemoryItemStatus.Active);
+        item.Origin.ShouldBe(MemoryItemOrigin.OwnerCommand);
+        item.Keywords.ShouldBe(AtlasKeywords);
+    }
+
+    [Test]
+    public async Task A_project_is_never_stored_as_a_preference()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Atlas is for Spitex Zurich.", "Atlas ist fuer die Spitex", false, AtlasKeywords),
+            AnchoredEntry("Decision", "Hosting is at Hetzner.", "Hosting bei Hetzner", true, ["Hetzner", "hosting"]))));
+
+        var result = await PassAsync(bed, [[Speech("Atlas ist fuer die Spitex. Merk dir: Hosting bei Hetzner")]]);
+
+        (await CandidateAsync(result.Offered.ShouldHaveSingleItem().Id)).Kind.ShouldBe(MemoryKind.Project);
+        (await ItemAsync(result.Stored.ShouldHaveSingleItem().Id)).Kind.ShouldBe(MemoryKind.Decision);
+        await using var context = TestDatabase.CreateContext();
+        (await context.Set<MemoryItem>().CountAsync(item => item.Kind == MemoryKind.Preference || item.Kind == MemoryKind.Rule)).ShouldBe(0);
+        (await context.Set<MemoryCandidate>().CountAsync(candidate => candidate.Kind == MemoryKind.Preference || candidate.Kind == MemoryKind.Rule)).ShouldBe(0);
+    }
+
+    [TestCase("X")]
+    [TestCase("")]
+    public async Task An_anchored_proposal_whose_keywords_clean_to_nothing_is_dropped_alone(string keyword)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        string[] keywords = keyword.Length == 0 ? [] : [keyword];
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Atlas is for Spitex Zurich.", "Atlas ist fuer die Spitex", false, keywords),
+            Entry("Preference", "Keep answers short.", "mir bitte kurz", false))));
+
+        var result = await PassAsync(bed, [[Speech("Atlas ist fuer die Spitex. Antworte mir bitte kurz.")]]);
+
+        result.Offered.Select(card => card.ProposedText).ShouldBe(["Keep answers short."]);
+        await CountsAsync(items: 0, candidates: 1);
+    }
+
+    [Test]
+    public async Task An_anchored_command_whose_keywords_clean_to_nothing_is_reported_as_not_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Atlas is for Spitex Zurich.", "Atlas ist fuer die Spitex", true, ["X"]))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: Atlas ist fuer die Spitex")]]);
+
+        result.State.ShouldBe(RunMemoryState.NotNoted);
+        result.CommandDiscarded.ShouldBeFalse();
+        await CountsAsync(items: 0, candidates: 0);
+    }
+
+    [Test]
+    public async Task An_anchored_command_without_keywords_flags_the_discard_when_something_else_was_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Decision", "Hosting is at Hetzner.", "Hosting bei Hetzner", true, []),
+            Entry("Rule", "Address customers formally.", "Kunden immer per Sie", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: Hosting bei Hetzner. Merk dir: Kunden immer per Sie.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.CommandDiscarded.ShouldBeTrue();
+        result.Stored.ShouldHaveSingleItem().Text.ShouldBe("Address customers formally.");
+        await CountsAsync(items: 1, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_store_refusal_for_keywords_reports_the_command_as_discarded()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Atlas is for Spitex Zurich.", "Atlas ist fuer die Spitex", true, AtlasKeywords))));
+
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var pass = new MemoryPass(
+            new KeywordsInvalidMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<MemoryPass>>());
+        var result = await pass.RunAsync(
+            new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, [[Speech("Merk dir: Atlas ist fuer die Spitex")]]), CancellationToken.None);
+
+        result.State.ShouldBe(RunMemoryState.NotNoted);
+        result.Stored.ShouldBeEmpty();
+        await CountsAsync(items: 0, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_replacement_across_groups_is_discarded()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var rule = (await CommandAsync(bed, "Address customers formally.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Decision", "Hosting is at Hetzner.", "Hosting bei Hetzner", false, ["Hetzner"], rule.Id))));
+
+        var proposal = await PassAsync(bed, [[Speech("Hosting bei Hetzner")]]);
+
+        proposal.Offered.ShouldBeEmpty();
+        await CountsAsync(items: 1, candidates: 0);
+
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Decision", "Hosting is at Hetzner.", "Hosting bei Hetzner", true, ["Hetzner"], rule.Id))));
+
+        var command = await PassAsync(bed, [[Speech("Merk dir: Hosting bei Hetzner")]]);
+
+        command.Stored.ShouldHaveSingleItem().Text.ShouldBe("Hosting is at Hetzner.");
+        command.MayContradict.ShouldBeEmpty();
+        (await ItemAsync(rule.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+    }
+
+    [Test]
+    public async Task A_replacement_inside_the_anchored_group_names_the_selected_item()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var atlas = await ProjectAsync(bed, "Atlas is for Spitex Zurich.", "Atlas");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Atlas is for Spitex Bern.", "Atlas ist jetzt fuer die Spitex Bern", false, ["Atlas", "Bern"], atlas.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Atlas ist jetzt fuer die Spitex Bern")]]);
+
+        (await CandidateAsync(result.Offered.ShouldHaveSingleItem().Id)).ReplacesItemId.ShouldBe(atlas.Id);
+        bed.PassLlm.Requests.Single().Message.ShouldContain($"{atlas.Id} (Project): Atlas is for Spitex Zurich.");
+    }
+
+    [Test]
+    public async Task A_pasted_command_of_an_anchored_kind_gives_a_card_without_keywords()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            $"{{\"kind\":\"Project\",\"text\":\"\",\"quote\":\"merk dir das\",\"command\":true,\"pastedMarker\":1,\"keywords\":[\"Atlas\"]}}")));
+
+        var result = await PassAsync(bed, [[Speech("merk dir das"), Pasted("Atlas is for Spitex Zurich.")]]);
+
+        var card = await CandidateAsync(result.Offered.ShouldHaveSingleItem().Id);
+        card.Kind.ShouldBe(MemoryKind.Project);
+        card.Origin.ShouldBe(MemoryCandidateOrigin.PastedByCommand);
+        card.ProposedText.ShouldBe("Atlas is for Spitex Zurich.");
+        card.Keywords.ShouldBeEmpty();
+    }
+
+    private static async Task<MemoryItem> ProjectAsync(OrchestrationTestBed bed, string text, params string[] keywords)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Project, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null, keywords),
+            CancellationToken.None);
+        return result.Item!;
+    }
+
+    private static string AnchoredEntry(string kind, string text, string quote, bool command, string[] keywords, Guid? replaces = null) =>
+        $"{{\"kind\":\"{kind}\",\"text\":\"{text}\",\"quote\":\"{quote}\",\"replacesItemId\":{(replaces is { } id ? $"\"{id}\"" : "null")},\"command\":{(command ? "true" : "false")},\"keywords\":[{string.Join(",", keywords.Select(keyword => $"\"{keyword}\""))}]}}";
+
     private static MessageSegment Speech(string text) => new(MessageSegmentKind.Speech, text);
 
     private static MessageSegment Pasted(string text) => new(MessageSegmentKind.Pasted, text);

@@ -18,7 +18,9 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// (the rejection stays), but never twice; a command never withdraws anything: a replaced item named by the model stays active and the result
 /// only names it as a possible contradiction (an unknown or foreign one is ignored); anything else that repeats a known text is dropped or becomes a waiting candidate. The
 /// waiting proposals are offered at the end, also when nothing was noted. A card the pass writes is dated at the moment the pass read the
-/// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made.
+/// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made. The five pass kinds are mapped
+/// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid only for a listed item of the same group (always-on or anchored); the keywords of a
+/// project or decision are cleaned with <see cref="MemoryKeywords"/>, an anchored entry without a pasted marker whose keywords clean to nothing is dropped alone, and a card made from pasted text has none.
 /// </summary>
 /// <param name="memory">The owner's memory</param>
 /// <param name="llms">Resolves the model of the pass</param>
@@ -143,7 +145,21 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             return Dropped(entry);
         }
 
-        if (entry.ReplacesItemId is { } replaces && !input.ActiveItemIds.Contains(replaces))
+        MemoryKind? mapped = entry.Kind switch
+        {
+            MemoryPassKind.Preference => MemoryKind.Preference,
+            MemoryPassKind.Rule => MemoryKind.Rule,
+            MemoryPassKind.Project => MemoryKind.Project,
+            MemoryPassKind.Decision => MemoryKind.Decision,
+            _ => null,
+        };
+        if (mapped is not { } kind)
+        {
+            return Dropped(entry);
+        }
+
+        if (entry.ReplacesItemId is { } replaces
+            && !(input.ListedKinds.TryGetValue(replaces, out var listedKind) && MemoryKinds.IsAnchored(listedKind) == MemoryKinds.IsAnchored(kind)))
         {
             if (!entry.Command)
             {
@@ -153,7 +169,6 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             entry = entry with { ReplacesItemId = null };
         }
 
-        var kind = entry.Kind == MemoryPassKind.Rule ? MemoryKind.Rule : MemoryKind.Preference;
         if (entry.PastedMarker is { } marker)
         {
             if (entry.Command && input.CurrentPasted.TryGetValue(marker, out var pasted))
@@ -161,11 +176,17 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 var verbatim = pasted.Trim();
                 var card = await AddCandidateAsync(
                     request, readUtc, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry with { ReplacesItemId = null },
-                    MemoryCandidateOrigin.PastedByCommand, cancellationToken);
+                    [], MemoryCandidateOrigin.PastedByCommand, cancellationToken);
                 cards.Add(MemoryCandidateView.Of(card!, active.ToDictionary(item => item.Id, item => item.Text)));
                 return EntryOutcome.Noted;
             }
 
+            return Dropped(entry);
+        }
+
+        var keywords = MemoryKinds.IsAnchored(kind) ? MemoryKeywords.Clean(entry.Keywords) : [];
+        if (MemoryKinds.IsAnchored(kind) && keywords.Count == 0)
+        {
             return Dropped(entry);
         }
 
@@ -178,7 +199,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
 
         if (!entry.Command)
         {
-            if (await AddCandidateAsync(request, readUtc, kind, entry.Text, entry, MemoryCandidateOrigin.Proposed, cancellationToken) is not { } proposal)
+            if (await AddCandidateAsync(request, readUtc, kind, entry.Text, entry, keywords, MemoryCandidateOrigin.Proposed, cancellationToken) is not { } proposal)
             {
                 return EntryOutcome.Ignored;
             }
@@ -187,10 +208,10 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             return EntryOutcome.Noted;
         }
 
-        var result = await ActivateCommandAsync(request, kind, entry, candidateId, cancellationToken);
+        var result = await ActivateCommandAsync(request, kind, entry, keywords, candidateId, cancellationToken);
         if (result.Outcome == MemoryOutcome.NotFound && candidateId is not null)
         {
-            result = await ActivateCommandAsync(request, kind, entry, null, cancellationToken);
+            result = await ActivateCommandAsync(request, kind, entry, keywords, null, cancellationToken);
         }
 
         if (result is { Outcome: MemoryOutcome.Done, Item: { } item })
@@ -208,7 +229,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         return result.Outcome switch
         {
             MemoryOutcome.CapReached => EntryOutcome.CapReached,
-            MemoryOutcome.TextInvalid => EntryOutcome.DiscardedCommand,
+            MemoryOutcome.TextInvalid or MemoryOutcome.KeywordsInvalid => EntryOutcome.DiscardedCommand,
             _ => EntryOutcome.Ignored,
         };
     }
@@ -224,15 +245,16 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
     }
 
     private Task<MemoryActivationResult> ActivateCommandAsync(
-        MemoryPassRequest request, MemoryKind kind, MemoryPassEntry entry, Guid? candidateId, CancellationToken cancellationToken) =>
+        MemoryPassRequest request, MemoryKind kind, MemoryPassEntry entry, IReadOnlyList<string> keywords, Guid? candidateId, CancellationToken cancellationToken) =>
         memory.ActivateItemAsync(
             new MemoryActivation(
                 request.OwnerId, kind, entry.Text, entry.Quote, MemoryItemOrigin.OwnerCommand, candidateId,
-                candidateId is null ? null : MemoryCandidateStatus.Accepted, null, []),
+                candidateId is null ? null : MemoryCandidateStatus.Accepted, null, keywords),
             cancellationToken);
 
     private Task<MemoryCandidate?> AddCandidateAsync(
-        MemoryPassRequest request, DateTime readUtc, MemoryKind kind, string text, MemoryPassEntry entry, MemoryCandidateOrigin origin, CancellationToken cancellationToken) =>
+        MemoryPassRequest request, DateTime readUtc, MemoryKind kind, string text, MemoryPassEntry entry, IReadOnlyList<string> keywords,
+        MemoryCandidateOrigin origin, CancellationToken cancellationToken) =>
         memory.AddCandidateAsync(
             new MemoryCandidate
             {
@@ -248,6 +270,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 OfferedInConversation = origin == MemoryCandidateOrigin.PastedByCommand ? request.ConversationId : null,
                 CreatedUtc = readUtc,
                 ExpiresUtc = readUtc.AddDays(MemoryLimits.CandidateExpiryDays),
+                Keywords = keywords.ToList(),
             },
             cancellationToken);
 }
