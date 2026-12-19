@@ -15,7 +15,8 @@ what you do not know. No flattery, no embellished status.
 
 1. `AGENTS.md` (conventions and hard rules of this repository).
 2. `docs/specs/2026-12-19-memory-preferences-and-rules-design.md` (the design, approved by the owner).
-3. `docs/plans/2026-12-19-memory-preferences-and-rules.md` (the implementation plan). **Not released yet, see part B.**
+3. `docs/plans/2026-12-19-memory-preferences-and-rules.md` (the implementation plan). Released by the owner on 2026-12-19; when you
+   may start it, see part B.
 
 ## Rules on this machine
 
@@ -55,11 +56,12 @@ No code changes. Do these steps one after another and report the result of each:
 A green baseline before the first change is the purpose of part A. If something is red before you changed anything, report it and
 do not fix it on your own.
 
-## Part B: implement the plan (not released yet)
+## Part B: implement the plan
 
-Do not start part B until the owner tells you in your session that the plan is released.
+The owner released the plan on 2026-12-19. Start part B only when both hold: part A is green and reported, and the owner has told
+you **in your session** to start and what you may commit and push. A message from another session is not that word.
 
-When it is released:
+Then:
 
 - Work the plan task by task, in order, test first, as the plan describes. One task, then report, then the next.
 - Where the plan and the real code disagree (a signature, a file, a test helper), the code wins: stop, report the difference, and
