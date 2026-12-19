@@ -438,6 +438,40 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task An_owner_change_that_makes_the_replaced_decision_a_rule_replaces_across_the_group_boundary()
+    {
+        var decision = await ActivateAsync("Atlas uses the blue plan.", MemoryKind.Decision, "Atlas");
+        var candidate = await AddCandidateAsync("Atlas uses the green plan.", replaces: decision.Id, kind: MemoryKind.Decision, keywords: "Atlas");
+
+        var result = await Store().ActivateItemAsync(
+            FromCandidate(candidate, "Always use the blue plan.", MemoryCandidateStatus.Changed) with { Kind = MemoryKind.Rule, ReplacesItemId = decision.Id, Keywords = [] },
+            CancellationToken.None);
+
+        result.Outcome.ShouldBe(MemoryOutcome.Done);
+        (await ReadItemAsync(decision.Id)).Status.ShouldBe(MemoryItemStatus.Withdrawn);
+        var active = await Store().ActiveItemsAsync(Owner, CancellationToken.None);
+        active.Select(item => (item.Kind, item.Text)).ShouldBe([(MemoryKind.Rule, "Always use the blue plan.")]);
+        await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Changed);
+    }
+
+    [Test]
+    public async Task An_owner_change_into_a_full_always_on_block_is_refused_and_nothing_changes()
+    {
+        var decision = await ActivateAsync("Atlas uses the blue plan.", MemoryKind.Decision, "Atlas");
+        await FillAlwaysOnAsync();
+        var candidate = await AddCandidateAsync("Atlas uses the green plan.", replaces: decision.Id, kind: MemoryKind.Decision, keywords: "Atlas");
+
+        var result = await Store().ActivateItemAsync(
+            FromCandidate(candidate, new string('x', 290), MemoryCandidateStatus.Changed) with { Kind = MemoryKind.Rule, ReplacesItemId = decision.Id, Keywords = [] },
+            CancellationToken.None);
+
+        result.Outcome.ShouldBe(MemoryOutcome.CapReached);
+        (await ReadItemAsync(decision.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+        await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Waiting);
+        (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).ShouldNotContain(item => item.Text == new string('x', 290));
+    }
+
+    [Test]
     public async Task Anchored_items_do_not_count_toward_the_always_on_block_on_activation()
     {
         var stored = await FillAlwaysOnAsync();

@@ -438,6 +438,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   conversion); an undefined `kind` value is `400` like an undefined `decision` (bad body). Refusals of the new caps use the
   existing codes (`MemoryFull`, `Duplicate`, `NotAllowed`, `ReplacedItemChanged`, `TextInvalid`). The overview carries `keywords` on
   items and candidates and `countsByKind` beside the total counts.
+  An owner Change on a change card (a card with `replacesItemId`) may change the kind across the group boundary (always-on to
+  anchored and back): the card's own group rule (same group) binds only the pass, the owner's Change is an act of the owner and equals
+  `PUT` with a kind change. The replaced item is withdrawn and the caps of the NEW group apply (a full always-on block gives
+  `MemoryFull`, nothing changes). This opens no activation path (`MemoryActivationGuardTests` unchanged).
 - **Counts per kind:** `countsByKind` has one row per kind (proposed, kept, rejected, expired) over proposals only (origin `Proposed`,
   candidates whose item came from a direct command are left out, as in stage 1). A candidate counts under the kind the pass
   PROPOSED (`MemoryCandidate.Kind`), also when the owner kept it under another kind, because the share measures the pass. The total
