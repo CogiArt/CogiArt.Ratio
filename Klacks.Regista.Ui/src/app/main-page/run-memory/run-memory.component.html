@@ -32,7 +32,7 @@
 @for (candidate of offered(); track candidate.id) {
   <section class="regista-run-memory-section">
     <h3 class="regista-run-memory-title">{{ 'regista.memory.candidate.title' | translate }}</h3>
-    <regista-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" />
+    <regista-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (reloaded)="refreshOffered($event)" />
   </section>
 }
 @if (memory().activeItems.length > 0) {

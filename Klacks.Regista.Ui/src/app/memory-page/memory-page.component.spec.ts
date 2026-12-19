@@ -4,7 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
-import { CANDIDATE_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
+import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { MemoryPageComponent } from './memory-page.component';
 
@@ -88,6 +88,22 @@ describe('MemoryPageComponent', () => {
 
     expect(element.querySelector('#regista-memory-waiting')).toBeNull();
     expect(element.querySelector('#regista-memory-active .regista-memory-text')?.textContent).toContain('Address customers formally.');
+  });
+
+  it('shows the current old text on the card after the replaced item changed meanwhile', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Old text.' })]));
+    fixture.detectChanges();
+
+    (element.querySelector('#regista-memory-waiting .regista-memory-accept') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'ReplacedItemChanged' }, { status: 409, statusText: 'Conflict' });
+    controller.expectOne('/api/memory').flush(
+      memoryOverview([memoryItem({ text: 'Edited text.' })], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.' })]),
+    );
+    fixture.detectChanges();
+
+    expect(element.querySelector('#regista-memory-waiting .regista-memory-replaces')?.textContent).toContain('Edited text.');
+    expect(element.querySelector('#regista-memory-waiting .regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
   });
 
   it('cancels the first load when the page is destroyed while it is pending', () => {

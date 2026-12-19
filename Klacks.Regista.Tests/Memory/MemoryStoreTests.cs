@@ -224,19 +224,50 @@ public class MemoryStoreTests
     }
 
     [Test]
-    public async Task A_candidate_whose_replaced_item_is_withdrawn_withdraws_nothing_else()
+    public async Task A_candidate_whose_replaced_item_is_withdrawn_is_refused_and_nothing_changes()
     {
         var gone = (await Store().ActivateItemAsync(Command("Greet by first name."), CancellationToken.None)).Item!;
-        var other = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
+        await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None);
         await Store().WithdrawItemAsync(Owner, gone.Id, CancellationToken.None);
         var candidate = await AddCandidateAsync("Greet formally.", replaces: gone.Id);
 
         (await Store().ActivateItemAsync(
                 FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = gone.Id }, CancellationToken.None))
-            .Outcome.ShouldBe(MemoryOutcome.Done);
+            .Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
 
-        (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text)
-            .ShouldBe(["Keep answers short.", "Greet formally."], ignoreOrder: true);
+        (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text).ShouldBe(["Keep answers short."]);
+        await AssertCandidateWaitingAsync(candidate.Id);
+    }
+
+    [Test]
+    public async Task A_candidate_whose_replaced_item_was_changed_after_the_card_is_refused_and_nothing_changes()
+    {
+        var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
+        var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
+        _clock.Now = _clock.Now.AddMinutes(5);
+        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", CancellationToken.None);
+
+        (await Store().ActivateItemAsync(
+                FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
+        (await Store().ActivateItemAsync(
+                FromCandidate(candidate, "Answer briefly.", MemoryCandidateStatus.Changed) with { ReplacesItemId = old.Id }, CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
+
+        (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text).ShouldBe(["Answer in four sentences."]);
+        await AssertCandidateWaitingAsync(candidate.Id);
+    }
+
+    [Test]
+    public async Task A_candidate_without_a_replaced_item_is_unaffected_by_changes_to_other_items()
+    {
+        var other = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
+        var candidate = await AddCandidateAsync("Greet formally.");
+        _clock.Now = _clock.Now.AddMinutes(5);
+        await Store().ChangeItemAsync(Owner, other.Id, "Keep answers very short.", CancellationToken.None);
+
+        (await Store().ActivateItemAsync(FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.Done);
     }
 
     [Test]
@@ -259,6 +290,12 @@ public class MemoryStoreTests
         await using var context = TestDatabase.CreateContext();
         (await context.Set<MemoryItem>().CountAsync()).ShouldBe(0);
         (await context.Set<MemoryCandidate>().Select(row => row.Id).ToListAsync()).ShouldBe([waiting.Id]);
+    }
+
+    private static async Task AssertCandidateWaitingAsync(Guid candidateId)
+    {
+        await using var context = TestDatabase.CreateContext();
+        (await context.Set<MemoryCandidate>().SingleAsync(row => row.Id == candidateId)).Status.ShouldBe(MemoryCandidateStatus.Waiting);
     }
 
     private MemoryStore Store() => new(TestDatabase.CreateContext(), _clock, _locks);

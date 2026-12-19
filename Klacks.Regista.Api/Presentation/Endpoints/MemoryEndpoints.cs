@@ -98,6 +98,7 @@ public static class MemoryEndpoints
             MemoryOutcome.CapReached => Problem(StatusCodes.Status409Conflict, MemoryRoutes.MemoryFullTitle, MemoryRoutes.MemoryFullCode),
             MemoryOutcome.NotAllowed => Problem(StatusCodes.Status409Conflict, MemoryRoutes.NotAllowedTitle, MemoryRoutes.NotAllowedCode),
             MemoryOutcome.Duplicate => Problem(StatusCodes.Status409Conflict, MemoryRoutes.DuplicateTitle, MemoryRoutes.DuplicateCode),
+            MemoryOutcome.ReplacedItemChanged => Problem(StatusCodes.Status409Conflict, MemoryRoutes.ReplacedItemChangedTitle, MemoryRoutes.ReplacedItemChangedCode),
             _ => Results.NotFound(),
         };
 

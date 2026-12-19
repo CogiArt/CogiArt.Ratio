@@ -30,7 +30,7 @@
       <section id="regista-memory-waiting" class="regista-memory-section">
         <h2 class="regista-memory-section-title">{{ 'regista.memory.page.waiting' | translate }}</h2>
         @for (candidate of waiting(); track candidate.id) {
-          <regista-memory-candidate-card [candidate]="candidate" (changed)="take($event)" />
+          <regista-memory-candidate-card [candidate]="candidate" (changed)="take($event)" (reloaded)="take($event)" />
         }
       </section>
     }

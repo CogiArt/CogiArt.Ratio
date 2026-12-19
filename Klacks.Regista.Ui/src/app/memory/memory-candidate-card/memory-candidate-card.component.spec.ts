@@ -3,7 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MemoryOverview } from '../memory-overview.interface';
-import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryOverview } from '../../testing/memory-fixtures.testing';
+import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../../testing/regista-test-providers.testing';
 import { MemoryCandidateCardComponent } from './memory-candidate-card.component';
 
@@ -20,7 +20,9 @@ describe('MemoryCandidateCardComponent', () => {
     const changed: MemoryOverview[] = [];
     fixture.componentInstance.changed.subscribe((overview) => changed.push(overview));
     fixture.detectChanges();
-    return { fixture, element: fixture.nativeElement as HTMLElement, changed };
+    const reloaded: MemoryOverview[] = [];
+    fixture.componentInstance.reloaded.subscribe((overview) => reloaded.push(overview));
+    return { fixture, element: fixture.nativeElement as HTMLElement, changed, reloaded };
   }
 
   it('shows the English text and the owner original sentence beside it', () => {
@@ -95,6 +97,32 @@ describe('MemoryCandidateCardComponent', () => {
 
     expect(changed.length).toBe(0);
     expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.not-allowed');
+  });
+
+  it('reloads the overview after the replaced item changed meanwhile and shows the new text of the refusal', () => {
+    const { fixture, element, changed, reloaded } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Old text.' }));
+    const fresh = memoryOverview([memoryItem({ text: 'Edited text.' })], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.' })]);
+    (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+
+    const controller = TestBed.inject(HttpTestingController);
+    controller
+      .expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`)
+      .flush({ code: 'ReplacedItemChanged' }, { status: 409, statusText: 'Conflict' });
+    controller.expectOne('/api/memory').flush(fresh);
+    fixture.detectChanges();
+
+    expect(changed.length).toBe(0);
+    expect(reloaded).toEqual([fresh]);
+    expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
+  });
+
+  it('does not reload the overview after other refusals', () => {
+    const { element } = render();
+    (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+
+    TestBed.inject(HttpTestingController)
+      .expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`)
+      .flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
   });
 
   it('asks the owner to write the text of an empty pasted-command card and hides Keep', () => {

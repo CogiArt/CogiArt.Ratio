@@ -14,7 +14,7 @@ export type MemoryCandidateOrigin = 'Proposed' | 'PastedByCommand';
 export type MemoryCandidateStatus = 'Waiting' | 'Accepted' | 'Changed' | 'Rejected' | 'Expired';
 export type RunMemoryState = 'None' | 'Pending' | 'Done' | 'NotNoted' | 'Unavailable' | 'Late';
 export type MemoryDecision = 'Accept' | 'Change' | 'Reject';
-export type MemoryProblemCode = 'TextInvalid' | 'MemoryFull' | 'NotAllowed' | 'Duplicate';
+export type MemoryProblemCode = 'TextInvalid' | 'MemoryFull' | 'NotAllowed' | 'Duplicate' | 'ReplacedItemChanged';
 
 export const ACCEPT: MemoryDecision = 'Accept';
 export const CHANGE: MemoryDecision = 'Change';
@@ -48,6 +48,7 @@ export const MEMORY_ERROR_KEYS: Readonly<Record<MemoryProblemCode, string>> = {
   MemoryFull: 'regista.memory.error.full',
   NotAllowed: 'regista.memory.error.not-allowed',
   Duplicate: 'regista.memory.error.duplicate',
+  ReplacedItemChanged: 'regista.memory.error.replaced-changed',
 };
 
 export const MEMORY_ERROR_NOT_FOUND_KEY = 'regista.memory.error.not-found';

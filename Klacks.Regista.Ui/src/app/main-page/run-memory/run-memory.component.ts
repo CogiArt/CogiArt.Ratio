@@ -4,7 +4,8 @@
  * The memory part under one run: while the pass runs a short note; nothing noted, the memory full (a command was not saved) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
  * under the run (Keep, Change, Reject; a decided card leaves); and, folded, the items that applied to this answer. Decided cards and
- * undone items are kept here, so the run view needs no new read.
+ * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
+ * overview the card reads again.
  * @param memory - The run's memory part from the run API
  * @param offered - The offered candidates still undecided
  * @param stored - The items stored by command, as the last overview showed them
@@ -40,6 +41,15 @@ export class RunMemoryComponent {
 
   dropCandidate(candidateId: string): void {
     this.offered.update((candidates) => candidates.filter((candidate) => candidate.id !== candidateId));
+  }
+
+  refreshOffered(overview: MemoryOverview): void {
+    this.offered.update((candidates) =>
+      candidates.flatMap((candidate) => {
+        const fresh = overview.candidates.find((entry) => entry.id === candidate.id);
+        return fresh ? [fresh] : [];
+      }),
+    );
   }
 
   refreshStored(overview: MemoryOverview): void {

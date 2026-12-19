@@ -65,6 +65,7 @@
   "regista.memory.error.full": "Der Speicher ist voll. Welche Vorgabe kann weg? Nimm sie auf der Seite Gedächtnis zurück oder kürze sie, dann versuch es noch einmal.",
   "regista.memory.error.not-allowed": "Das geht in diesem Zustand nicht.",
   "regista.memory.error.not-found": "Diesen Eintrag gibt es nicht mehr.",
+  "regista.memory.error.replaced-changed": "Die Vorgabe hat sich inzwischen geändert, bitte neu prüfen.",
   "regista.memory.error.text-invalid": "Der Text muss 1 bis 300 Zeichen lang sein.",
   "regista.memory.incomplete": "Der Rest dieses Gesprächs konnte nicht geprüft werden.",
   "regista.memory.kind.preference": "Vorliebe",

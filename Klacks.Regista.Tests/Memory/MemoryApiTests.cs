@@ -15,7 +15,7 @@ namespace Klacks.Regista.Tests.Memory;
 /// <summary>
 /// The owner's memory routes: the overview with counts; accept, change-and-accept and reject a candidate; change, withdraw and delete an
 /// item; delete a rejected candidate. Every change answers with the new overview. A text the owner writes is stored exactly as written,
-/// with no model call. Refusals carry a problem code: TextInvalid (400), MemoryFull, NotAllowed, Duplicate (409); unknown entries 404;
+/// with no model call. Refusals carry a problem code: TextInvalid (400), MemoryFull, NotAllowed, Duplicate, ReplacedItemChanged (409); unknown entries 404;
 /// a write without the guard header 403.
 /// </summary>
 [TestFixture]
@@ -114,6 +114,43 @@ public class MemoryApiTests
     }
 
     [Test]
+    public async Task A_change_card_is_refused_when_the_replaced_item_changed_or_was_withdrawn_meanwhile()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var edited = await SeedItemAsync("Answer in three sentences.", MemoryItemStatus.Active);
+        var withdrawn = await SeedItemAsync("Greet by first name.", MemoryItemStatus.Active);
+        var editedCard = await SeedCandidateAsync("Answer in two sentences.", "zwei Sätze", replaces: edited);
+        var withdrawnCard = await SeedCandidateAsync("Greet formally.", "förmlich", replaces: withdrawn);
+        await Task.Delay(50);
+        await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{edited}", new { text = "Answer in four sentences." }));
+        await OkAsync(await bed.Client.PostAsync($"{Overview}/items/{withdrawn}/withdraw", null));
+
+        await ProblemAsync(await DecideAsync(bed, editedCard, new { decision = "Accept" }), HttpStatusCode.Conflict, "ReplacedItemChanged");
+        await ProblemAsync(await DecideAsync(bed, editedCard, new { decision = "Change", text = "Answer briefly." }), HttpStatusCode.Conflict, "ReplacedItemChanged");
+        await ProblemAsync(await DecideAsync(bed, withdrawnCard, new { decision = "Accept" }), HttpStatusCode.Conflict, "ReplacedItemChanged");
+
+        var overview = await OkAsync(await bed.Client.GetAsync(Overview));
+        overview.GetProperty("candidates").EnumerateArray().Select(row => row.GetProperty("status").GetString())
+            .ShouldAllBe(status => status == nameof(MemoryCandidateStatus.Waiting));
+        overview.GetProperty("candidates").GetArrayLength().ShouldBe(2);
+        overview.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == edited)
+            .GetProperty("text").GetString().ShouldBe("Answer in four sentences.");
+    }
+
+    [Test]
+    public async Task A_change_card_with_an_unchanged_replaced_item_replaces_it()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await SeedItemAsync("Answer in three sentences.", MemoryItemStatus.Active);
+        var card = await SeedCandidateAsync("Answer in two sentences.", "zwei Sätze", replaces: old);
+
+        var overview = await OkAsync(await DecideAsync(bed, card, new { decision = "Accept" }));
+
+        overview.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == old)
+            .GetProperty("status").GetString().ShouldBe(nameof(MemoryItemStatus.Withdrawn));
+    }
+
+    [Test]
     public async Task An_undefined_decision_is_refused_and_activates_nothing()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
@@ -157,14 +194,14 @@ public class MemoryApiTests
     }
 
     private static async Task<Guid> SeedCandidateAsync(
-        string text, string quote, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed)
+        string text, string quote, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? replaces = null)
     {
         var now = DateTime.UtcNow;
         var candidate = new MemoryCandidate
         {
             Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = quote,
             Origin = origin, ConversationId = Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting, CreatedUtc = now,
-            ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
+            ReplacesItemId = replaces, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
         };
         await using var context = TestDatabase.CreateContext();
         context.Add(candidate);

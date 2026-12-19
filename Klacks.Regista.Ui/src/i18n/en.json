@@ -65,6 +65,7 @@
   "regista.memory.error.full": "The memory is full. Which item can go? Withdraw or shorten it on the Memory page, then try again.",
   "regista.memory.error.not-allowed": "This is not possible in its current state.",
   "regista.memory.error.not-found": "This entry no longer exists.",
+  "regista.memory.error.replaced-changed": "The item has changed in the meantime, please review it again.",
   "regista.memory.error.text-invalid": "The text must be 1 to 300 characters long.",
   "regista.memory.incomplete": "The rest of this conversation could not be checked.",
   "regista.memory.kind.preference": "Preference",

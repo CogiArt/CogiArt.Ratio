@@ -10,7 +10,8 @@ namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 /// <summary>
 /// The memory tables of Regista's database (scoped, one database context) and the only code that sets an item active: text 1-300
 /// characters, no duplicate of an active text, the items block within its cap, a waiting candidate marked Accepted or Changed, a
-/// replaced item withdrawn, all in one save. Candidates past their expiry are set Expired whenever candidates are listed, found or
+/// replaced item withdrawn, all in one save. A change proposal whose replaced item was edited or withdrawn after the card was made is
+/// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn. Candidates past their expiry are set Expired whenever candidates are listed, found or
 /// offered. Every operation that reads, checks and then writes runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
 /// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
 /// </summary>
@@ -112,6 +113,11 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
 
         var active = await ActiveTrackedAsync(activation.OwnerId, cancellationToken);
         var replaced = active.FirstOrDefault(item => item.Id == activation.ReplacesItemId);
+        if (activation.ReplacesItemId is not null && (replaced is null || (candidate is not null && replaced.ChangedUtc > candidate.CreatedUtc)))
+        {
+            return new MemoryActivationResult(MemoryOutcome.ReplacedItemChanged, null);
+        }
+
         var remaining = active.Where(item => item != replaced).ToList();
         if (remaining.Any(item => SameText(item.Text, text)))
         {

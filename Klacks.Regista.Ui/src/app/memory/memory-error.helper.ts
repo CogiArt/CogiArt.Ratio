@@ -1,7 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The text of a failed memory request: the server's problem code (text invalid, memory full, not allowed, duplicate), not found on
+ * The text of a failed memory request: the server's problem code (text invalid, memory full, not allowed, duplicate, replaced item changed), not found on
  * 404, otherwise a general failure.
  * @param error - What the request failed with
  */

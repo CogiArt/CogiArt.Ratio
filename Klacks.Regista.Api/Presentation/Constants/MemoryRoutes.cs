@@ -17,8 +17,10 @@ public static class MemoryRoutes
     public const string MemoryFullCode = "MemoryFull";
     public const string NotAllowedCode = "NotAllowed";
     public const string DuplicateCode = "Duplicate";
+    public const string ReplacedItemChangedCode = "ReplacedItemChanged";
     public const string TextInvalidTitle = "The text is empty or longer than 300 characters.";
     public const string MemoryFullTitle = "The memory is full. Withdraw or shorten an item first.";
     public const string NotAllowedTitle = "This entry cannot be changed in its current state.";
     public const string DuplicateTitle = "The same text already applies.";
+    public const string ReplacedItemChangedTitle = "The item this proposal replaces has changed in the meantime.";
 }

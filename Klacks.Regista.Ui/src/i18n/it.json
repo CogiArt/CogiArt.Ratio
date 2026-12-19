@@ -65,6 +65,7 @@
   "regista.memory.error.full": "La memoria è piena. Quale indicazione può andare? Ritirala o accorciala nella pagina Memoria, poi riprova.",
   "regista.memory.error.not-allowed": "Non è possibile in questo stato.",
   "regista.memory.error.not-found": "Questa voce non esiste più.",
+  "regista.memory.error.replaced-changed": "L’indicazione è cambiata nel frattempo, controllala di nuovo.",
   "regista.memory.error.text-invalid": "Il testo deve avere da 1 a 300 caratteri.",
   "regista.memory.incomplete": "Il resto di questa conversazione non ha potuto essere controllato.",
   "regista.memory.kind.preference": "Preferenza",

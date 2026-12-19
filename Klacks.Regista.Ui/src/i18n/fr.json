@@ -65,6 +65,7 @@
   "regista.memory.error.full": "La mémoire est pleine. Quelle consigne peut partir ? Retire-la ou raccourcis-la sur la page Mémoire, puis réessaie.",
   "regista.memory.error.not-allowed": "Ce n’est pas possible dans cet état.",
   "regista.memory.error.not-found": "Cette entrée n’existe plus.",
+  "regista.memory.error.replaced-changed": "La consigne a changé entre-temps, merci de la vérifier à nouveau.",
   "regista.memory.error.text-invalid": "Le texte doit compter de 1 à 300 caractères.",
   "regista.memory.incomplete": "Le reste de cette conversation n’a pas pu être vérifié.",
   "regista.memory.kind.preference": "Préférence",
