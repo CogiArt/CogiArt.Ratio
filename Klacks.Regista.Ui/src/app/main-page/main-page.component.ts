@@ -82,7 +82,7 @@ import {
 import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
 import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
-import { hasContent, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
+import { hasContent, isTypedChange, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
 import { MessageSegment } from './message-segment.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { DecisionTrace } from './decision-trace.interface';
@@ -229,14 +229,16 @@ export class MainPageComponent {
 
   onInput(event: Event): void {
     const input = event.target as HTMLTextAreaElement;
-    const typed = this.typedPending && isTypedInput((event as InputEvent).inputType ?? '');
+    const inputEvent = event as InputEvent;
+    const inputType = inputEvent.inputType ?? '';
+    const typedEvent = this.typedPending && isTypedInput(inputType);
     this.typedPending = false;
-    if (typed) {
+    const insertion = splitInsertion(this.draft(), input.value);
+    if (typedEvent && isTypedChange(inputType, inputEvent.data ?? null, insertion.inserted)) {
       this.draft.set(input.value);
       return;
     }
 
-    const insertion = splitInsertion(this.draft(), input.value);
     if (insertion.inserted.length === 0) {
       this.draft.set(input.value);
       return;

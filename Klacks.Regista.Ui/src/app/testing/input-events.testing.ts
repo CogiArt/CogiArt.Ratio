@@ -16,9 +16,10 @@ export function beforeInput(inputType: string, data: string | null = null): Even
   return event;
 }
 
-export function inputEvent(inputType: string): Event {
+export function inputEvent(inputType: string, data: string | null = null): Event {
   const event = new Event('input', { bubbles: true });
   Object.defineProperty(event, 'inputType', { value: inputType });
+  Object.defineProperty(event, 'data', { value: data });
   return event;
 }
 

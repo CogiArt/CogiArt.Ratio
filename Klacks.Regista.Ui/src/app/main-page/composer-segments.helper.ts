@@ -4,7 +4,9 @@
  * The composer's segment rules: which input types count as typed (speech), how a text that arrived another way is split from the
  * owner's words around it, how a pasted block closes the speech before it, and the segments a message is sent with (the open draft
  * last, empty segments dropped). The kind comes from the input event only, never from the text.
- * @param inputType - The input type of a beforeinput event
+ * @param inputType - The input type of an input event
+ * @param data - The text the input event reports as inserted, or null
+ * @param inserted - The part of the input's text that the change inserted
  * @param previous - The input's text before the change
  * @param next - The input's text after the change
  * @param segments - The closed segments of the message, in order
@@ -13,11 +15,36 @@
  * @param draft - The owner's open words in the input
  */
 import { MessageSegment } from './message-segment.interface';
-import { PASTED, SPEECH, TYPED_DELETE_PREFIX, TYPED_INPUT_TYPES } from './run.constants';
+import {
+  COMPOSITION_INPUT_TYPES,
+  INSERT_TEXT_INPUT_TYPE,
+  LINE_BREAK,
+  LINE_BREAK_INPUT_TYPES,
+  PASTED,
+  SPEECH,
+  TYPED_DELETE_PREFIX,
+  TYPED_INPUT_TYPES,
+} from './run.constants';
 import { TextInsertion } from './text-insertion.interface';
 
 export function isTypedInput(inputType: string): boolean {
   return TYPED_INPUT_TYPES.has(inputType) || inputType.startsWith(TYPED_DELETE_PREFIX);
+}
+
+export function isTypedChange(inputType: string, data: string | null, inserted: string): boolean {
+  if (inputType === INSERT_TEXT_INPUT_TYPE) {
+    return data !== null && inserted === data;
+  }
+
+  if (LINE_BREAK_INPUT_TYPES.has(inputType)) {
+    return inserted === LINE_BREAK;
+  }
+
+  if (COMPOSITION_INPUT_TYPES.has(inputType)) {
+    return inserted.length === 0 || inserted === data;
+  }
+
+  return inputType.startsWith(TYPED_DELETE_PREFIX) && inserted.length === 0;
 }
 
 export function splitInsertion(previous: string, next: string): TextInsertion {

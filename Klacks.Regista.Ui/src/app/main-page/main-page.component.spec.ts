@@ -63,7 +63,7 @@ describe('MainPageComponent', () => {
     const input = chatInput(element);
     input.dispatchEvent(beforeInput('insertText', text));
     input.value = text;
-    input.dispatchEvent(inputEvent('insertText'));
+    input.dispatchEvent(inputEvent('insertText', text));
   }
 
   it('shows the empty chat with an enabled input and a disabled send button', () => {
@@ -535,7 +535,7 @@ describe('MainPageComponent', () => {
       }
 
       input.value = '日本語';
-      input.dispatchEvent(inputEvent('insertFromComposition'));
+      input.dispatchEvent(inputEvent('insertFromComposition', '日本語'));
       fixture.detectChanges();
 
       expect(events.map((event) => event.defaultPrevented)).toEqual([false, false, false, false]);
@@ -611,6 +611,135 @@ describe('MainPageComponent', () => {
 
       expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Autofilled' }]);
       expect(fixture.componentInstance.draft()).toBe('');
+    });
+
+    function typeOn(input: HTMLTextAreaElement, inputType: string, value: string, data: string | null, beforeData: string | null = data): void {
+      input.dispatchEvent(beforeInput(inputType, beforeData));
+      input.value = value;
+      input.dispatchEvent(inputEvent(inputType, data));
+    }
+
+    it('keeps normal typing as speech, one character after another', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'a', 'a');
+      typeOn(input, 'insertText', 'ab', 'b');
+
+      expect(fixture.componentInstance.segments()).toEqual([]);
+      expect(fixture.componentInstance.draft()).toBe('ab');
+    });
+
+    it('turns text that changed the value without an input event into a pasted block, never speech', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'a', 'a');
+      typeOn(input, 'insertText', 'ab', 'b');
+      input.value = 'abFOREIGN';
+      typeOn(input, 'insertText', 'abFOREIGNc', 'c');
+
+      const segments = fixture.componentInstance.segments();
+      expect(segments).toEqual([
+        { kind: 'Speech', text: 'ab' },
+        { kind: 'Pasted', text: 'FOREIGNc' },
+      ]);
+      expect(segments.filter((segment) => segment.kind === 'Speech').some((segment) => segment.text.includes('FOREIGN'))).toBe(false);
+      expect(fixture.componentInstance.draft()).toBe('');
+      expect(input.value).toBe('');
+    });
+
+    it('turns an insertText whose inserted part differs from the event data into a pasted block', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'Hello', 'H');
+
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Hello' }]);
+      expect(fixture.componentInstance.draft()).toBe('');
+    });
+
+    it('turns an insertText without event data into a pasted block', () => {
+      const { fixture, element } = render();
+      typeOn(chatInput(element), 'insertText', 'x', null, 'x');
+
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'x' }]);
+    });
+
+    it.each(['insertLineBreak', 'insertParagraph'])('counts exactly a line break from %s as speech', (inputType) => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'a', 'a');
+      typeOn(input, inputType, 'a\n', null);
+
+      expect(fixture.componentInstance.segments()).toEqual([]);
+      expect(fixture.componentInstance.draft()).toBe('a\n');
+    });
+
+    it.each(['insertLineBreak', 'insertParagraph'])('turns other text arriving with %s into a pasted block', (inputType) => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'a', 'a');
+      typeOn(input, inputType, 'a\nSECRET', null);
+
+      expect(fixture.componentInstance.segments()).toEqual([
+        { kind: 'Speech', text: 'a' },
+        { kind: 'Pasted', text: '\nSECRET' },
+      ]);
+      expect(fixture.componentInstance.draft()).toBe('');
+    });
+
+    it('counts a pure deletion as speech', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'abc', 'abc');
+      typeOn(input, 'deleteContentBackward', 'ab', null);
+
+      expect(fixture.componentInstance.segments()).toEqual([]);
+      expect(fixture.componentInstance.draft()).toBe('ab');
+    });
+
+    it('turns a deletion that comes with an insertion into a pasted block', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'abc', 'abc');
+      typeOn(input, 'deleteContentBackward', 'abFOREIGN', null);
+
+      expect(fixture.componentInstance.segments()).toEqual([
+        { kind: 'Speech', text: 'ab' },
+        { kind: 'Pasted', text: 'FOREIGN' },
+      ]);
+      expect(fixture.componentInstance.draft()).toBe('');
+    });
+
+    it.each(['insertCompositionText', 'insertFromComposition'])('counts %s with matching data as speech', (inputType) => {
+      const { fixture, element } = render();
+      typeOn(chatInput(element), inputType, 'こん', 'こん');
+
+      expect(fixture.componentInstance.segments()).toEqual([]);
+      expect(fixture.componentInstance.draft()).toBe('こん');
+    });
+
+    it.each(['insertCompositionText', 'insertFromComposition'])('turns %s with non-matching data into a pasted block', (inputType) => {
+      const { fixture, element } = render();
+      typeOn(chatInput(element), inputType, 'こん', 'x');
+
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'こん' }]);
+      expect(fixture.componentInstance.draft()).toBe('');
+    });
+
+    it('resets the typed flag after a rejected change: a following normal keystroke is speech again', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      typeOn(input, 'insertText', 'Hello', 'H');
+      typeOn(input, 'insertText', 'x', 'x');
+
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Hello' }]);
+      expect(fixture.componentInstance.draft()).toBe('x');
+      input.value = 'xy';
+      input.dispatchEvent(new Event('input'));
+      expect(fixture.componentInstance.segments()).toEqual([
+        { kind: 'Pasted', text: 'Hello' },
+        { kind: 'Speech', text: 'x' },
+        { kind: 'Pasted', text: 'y' },
+      ]);
     });
 
     it('removes a block with its button and sends only pasted text when nothing was typed', () => {
