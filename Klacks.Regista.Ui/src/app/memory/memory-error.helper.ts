@@ -3,10 +3,15 @@
 /**
  * The text of a failed memory request: the server's problem code (text invalid, memory full, not allowed, duplicate, replaced item changed), not found on
  * 404, otherwise a general failure.
+ * isRefusal tells whether the request was refused with HTTP 409.
  * @param error - What the request failed with
  */
 import { HttpErrorResponse } from '@angular/common/http';
-import { MEMORY_ERROR_FAILED_KEY, MEMORY_ERROR_KEYS, MEMORY_ERROR_NOT_FOUND_KEY, MEMORY_HTTP_NOT_FOUND, MemoryProblemCode, PROBLEM_CODE_FIELD } from './memory.constants';
+import { MEMORY_ERROR_FAILED_KEY, MEMORY_ERROR_KEYS, MEMORY_ERROR_NOT_FOUND_KEY, MEMORY_HTTP_CONFLICT, MEMORY_HTTP_NOT_FOUND, MemoryProblemCode, PROBLEM_CODE_FIELD } from './memory.constants';
+
+export function isRefusal(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === MEMORY_HTTP_CONFLICT;
+}
 
 export function memoryErrorKey(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {

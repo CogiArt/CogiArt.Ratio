@@ -36,6 +36,20 @@ describe('MemoryItemCardComponent', () => {
     request.flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
   });
 
+  it.each([
+    [409, 1],
+    [404, 0],
+    [500, 0],
+  ])('reports a refusal only for a 409 (status %i: %i report)', (status, reports) => {
+    const { fixture, element } = render(memoryItem(), true);
+    let refused = 0;
+    fixture.componentInstance.refused.subscribe(() => refused++);
+    (element.querySelector('.regista-memory-withdraw') as HTMLButtonElement).click();
+
+    TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}/withdraw`).flush({ code: 'NotAllowed' }, { status, statusText: 'Error' });
+    expect(refused).toBe(reports);
+  });
+
   it('changes an active item with the owner text as written', () => {
     const { fixture, element } = render();
     (element.querySelector('.regista-memory-change') as HTMLButtonElement).click();

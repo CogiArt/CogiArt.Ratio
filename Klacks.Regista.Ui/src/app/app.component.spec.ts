@@ -10,6 +10,7 @@ import { AppComponent } from './app.component';
 import { EMPTY_RUN_MEMORY } from './memory/memory.constants';
 import { MainPageComponent } from './main-page/main-page.component';
 import { RunView } from './main-page/run-view.interface';
+import { memoryCandidate } from './testing/memory-fixtures.testing';
 import { registaTestProviders } from './testing/regista-test-providers.testing';
 
 interface FakeState {
@@ -161,6 +162,23 @@ describe('AppComponent', () => {
       expect(after.draft()).toBe('unsent words');
       expect(after.runs()[0].id).toBe(RUN_ID);
       expect(element.querySelector('.regista-confirm-app')).not.toBeNull();
+    });
+
+    it('reads the memory part of a run with a card once when the owner returns from the memory page', () => {
+      const { fixture, main, go } = signedIn();
+      const http = TestBed.inject(HttpTestingController);
+      const page = main().componentInstance as MainPageComponent;
+      const offered = { ...run('Answered', [], 1), memory: { ...emptyMemory, state: 'Done' as const, offered: [memoryCandidate()] } };
+      page.runs.set([offered]);
+      fixture.detectChanges();
+
+      go('#regista-nav-memory');
+      http.expectOne('/api/memory').flush({ items: [], candidates: [], counts: { proposed: 0, kept: 0, rejected: 0, expired: 0 } });
+      http.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
+
+      go('#regista-nav-main');
+      http.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush({ ...offered, memory: emptyMemory });
+      expect(page.runs()[0].memory.offered).toEqual([]);
     });
 
     it('keeps polling a working run while the main page is hidden and starts no second poll chain on return', () => {

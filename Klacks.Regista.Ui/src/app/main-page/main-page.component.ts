@@ -13,7 +13,8 @@
  * run stops), a warning on a card whose tool had an earlier call with an unknown outcome, and why a run stopped. Under an answered run
  * the page shows its memory part (<regista-run-memory>): it reads the run again every second while the memory pass runs, at most
  * MEMORY_POLL_LIMIT times (longer than the pass's 60-second timeout); after that, or when a read still fails after POLL_RETRIES retries
- * (like the run poll), it says the check is late (UI-only state Late). Cancel stays usable
+ * (like the run poll), it says the check is late (UI-only state Late). A refused card (HTTP 409) makes the page read that run's memory part
+ * again, keeping the card's error text. Cancel stays usable
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
@@ -31,6 +32,8 @@
  * names its block by kind and its number among the blocks of that kind, and the input points to the list with aria-describedby while it exists
  * @param draft - The owner's open words in the input
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
+ * @param visible - False while the shell shows another page (the main page stays alive, only hidden); when it turns true again, every
+ * run that is not working and has cards or items in its memory part is read once, and only its memory part is replaced (no polling)
  * @param openSettings - Emits the settings section a notice's button opens
  */
 import { DatePipe } from '@angular/common';
@@ -41,10 +44,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
+  input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -112,7 +118,9 @@ export class MainPageComponent {
   private shownItems = 0;
   private typedPending = false;
   private composition: CompositionState | null = null;
+  private wasHidden = false;
 
+  readonly visible = input(true);
   readonly openSettings = output<SettingsSection>();
 
   readonly runs = signal<RunView[]>([]);
@@ -155,6 +163,15 @@ export class MainPageComponent {
   );
 
   constructor() {
+    effect(() => {
+      const visible = this.visible();
+      const returned = visible && this.wasHidden;
+      this.wasHidden = !visible;
+      if (returned) {
+        untracked(() => this.reloadShownMemory());
+      }
+    });
+
     afterRenderEffect(() => {
       const count = this.itemCount();
       const grew = count > this.shownItems;
@@ -457,6 +474,34 @@ export class MainPageComponent {
         },
         error: () => this.markMemoryLate(view.id),
       });
+  }
+
+  reloadMemory(runId: string): void {
+    const run = this.runs().find((existing) => existing.id === runId);
+    if (!run || run.status === WORKING) {
+      return;
+    }
+
+    this.service
+      .read(runId, run.messageCount)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (fresh) => {
+          const current = this.runs().find((existing) => existing.id === runId);
+          if (current) {
+            this.replace({ ...current, memory: fresh.memory });
+          }
+        },
+        error: () => undefined,
+      });
+  }
+
+  private reloadShownMemory(): void {
+    for (const run of this.runs()) {
+      if (run.memory.offered.length > 0 || run.memory.stored.length > 0) {
+        this.reloadMemory(run.id);
+      }
+    }
   }
 
   private markMemoryLate(runId: string): void {

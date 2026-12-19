@@ -9,8 +9,9 @@
  * @param memory - The run's memory part from the run API
  * @param offered - The offered candidates still undecided
  * @param stored - The items stored by command, as the last overview showed them
+ * @param refresh - Emits when a card was refused (HTTP 409), so the page reads this run's memory part again
  */
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
@@ -28,6 +29,7 @@ import { RunMemory } from '../../memory/run-memory.interface';
 })
 export class RunMemoryComponent {
   readonly memory = input.required<RunMemory>();
+  readonly refresh = output<void>();
   readonly offered = linkedSignal(() => this.memory().offered);
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly pending = computed(() => this.memory().state === MEMORY_PENDING);

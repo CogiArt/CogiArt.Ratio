@@ -116,13 +116,32 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
   });
 
-  it('does not reload the overview after other refusals', () => {
-    const { element } = render();
+  it('does not reload the overview after other refusals, but reports every other 409 as refused', () => {
+    const { element, fixture } = render();
+    let refused = 0;
+    fixture.componentInstance.refused.subscribe(() => refused++);
     (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
 
     TestBed.inject(HttpTestingController)
       .expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`)
       .flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+    expect(refused).toBe(1);
+  });
+
+  it.each([
+    [{ code: 'ReplacedItemChanged' }, 409],
+    [null, 404],
+    [null, 500],
+  ])('does not report a refusal for %j with status %i', (body, status) => {
+    const { element, fixture } = render();
+    let refused = 0;
+    fixture.componentInstance.refused.subscribe(() => refused++);
+    (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+
+    const controller = TestBed.inject(HttpTestingController);
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(body, { status, statusText: 'Error' });
+    controller.match('/api/memory');
+    expect(refused).toBe(0);
   });
 
   it('asks the owner to write the text of an empty pasted-command card and hides Keep', () => {

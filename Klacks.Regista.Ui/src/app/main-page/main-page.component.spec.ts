@@ -1107,6 +1107,124 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('regista-memory-candidate-card .regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
     });
 
+    describe('when the main page returns', () => {
+      function backToMain(fixture: ReturnType<typeof render>['fixture']): void {
+        fixture.componentRef.setInput('visible', false);
+        fixture.detectChanges();
+        fixture.componentRef.setInput('visible', true);
+        fixture.detectChanges();
+      }
+
+      function runReads(): (request: { url: string }) => boolean {
+        return (request) => request.url === `/api/runs/${RUN_ID}`;
+      }
+
+      it('reads the memory part of a run with cards once and replaces the card list with the fresh one', () => {
+        const { fixture, element } = render();
+        fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);
+        fixture.detectChanges();
+        expect(element.querySelectorAll('regista-memory-candidate-card').length).toBe(1);
+
+        backToMain(fixture);
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne(runReads()).flush(answeredRun({ state: 'Done', offered: [] }));
+        fixture.detectChanges();
+
+        expect(element.querySelector('regista-memory-candidate-card')).toBeNull();
+        expect(fixture.componentInstance.runs()[0].messages.length).toBe(2);
+
+        backToMain(fixture);
+        controller.expectNone(runReads());
+      });
+
+      it('reads the memory part of a run with a stored item', () => {
+        const { fixture } = render();
+        fixture.componentInstance.runs.set([answeredRun({ state: 'Done', stored: [memoryItem()] })]);
+        fixture.detectChanges();
+
+        backToMain(fixture);
+        TestBed.inject(HttpTestingController).expectOne(runReads()).flush(answeredRun({ state: 'Done', stored: [] }));
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.runs()[0].memory.stored).toEqual([]);
+      });
+
+      it('reads nothing for a run without cards or items, and nothing when the page was never hidden', () => {
+        const { fixture } = render();
+        fixture.componentInstance.runs.set([answeredRun({ state: 'Done' })]);
+        fixture.detectChanges();
+
+        backToMain(fixture);
+        fixture.componentRef.setInput('visible', true);
+        fixture.detectChanges();
+
+        TestBed.inject(HttpTestingController).expectNone(runReads());
+      });
+
+      it('leaves a working run to its own poll and starts no polling of its own', () => {
+        vi.useFakeTimers();
+        try {
+          const { fixture } = render();
+          fixture.componentInstance.runs.set([{ ...answeredRun({ state: 'Done', offered: [memoryCandidate()] }), status: 'Working' }]);
+          fixture.detectChanges();
+
+          backToMain(fixture);
+          const controller = TestBed.inject(HttpTestingController);
+          controller.expectNone(runReads());
+
+          fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);
+          backToMain(fixture);
+          controller.expectOne(runReads()).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
+          vi.advanceTimersByTime(5000);
+          controller.expectNone(runReads());
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it.each(['NotAllowed', 'MemoryFull', 'Duplicate'])('reads the memory part of the run again after a %s refusal and keeps the error text', (code) => {
+        const { fixture, element } = render();
+        fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);
+        fixture.detectChanges();
+
+        (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code }, { status: 409, statusText: 'Conflict' });
+        controller.expectOne(runReads()).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()], capReached: true }));
+        fixture.detectChanges();
+
+        expect(element.querySelector('regista-memory-candidate-card .regista-memory-error')).not.toBeNull();
+        expect(element.querySelector('.regista-run-memory-notice')?.textContent).toContain('regista.memory.cap-reached');
+        controller.expectNone(runReads());
+      });
+
+      it('drops the card after a refusal when the fresh memory part no longer offers it', () => {
+        const { fixture, element } = render();
+        fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);
+        fixture.detectChanges();
+
+        (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'NotAllowed' }, { status: 409, statusText: 'Conflict' });
+        controller.expectOne(runReads()).flush(answeredRun({ state: 'Done', offered: [] }));
+        fixture.detectChanges();
+
+        expect(element.querySelector('regista-memory-candidate-card')).toBeNull();
+      });
+
+      it('reads the run only after a 409, not after another failure', () => {
+        const { fixture, element } = render();
+        fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);
+        fixture.detectChanges();
+
+        (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(null, { status: 500, statusText: 'Server Error' });
+
+        controller.expectNone(runReads());
+      });
+    });
+
     it('shows a directly stored item with Undo, the active items of the run and the notices', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([

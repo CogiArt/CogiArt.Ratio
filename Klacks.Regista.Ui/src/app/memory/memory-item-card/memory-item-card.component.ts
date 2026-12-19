@@ -8,6 +8,7 @@
  * @param item - The item shown
  * @param undo - True under a run, where withdrawing is the undo of a direct command
  * @param changed - Emits the overview the server answered with after a change
+ * @param refused - Emits after a refusal (HTTP 409), so a card under a run can read its run's memory part again
  * @param editing - True while the owner writes a new text
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param busy - True while a change is on its way
@@ -18,7 +19,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS } from '../memory.constants';
-import { memoryErrorKey } from '../memory-error.helper';
+import { isRefusal, memoryErrorKey } from '../memory-error.helper';
 import { MemoryItem } from '../memory-item.interface';
 import { MemoryOverview } from '../memory-overview.interface';
 import { MemoryService } from '../memory.service';
@@ -36,6 +37,7 @@ export class MemoryItemCardComponent {
   readonly item = input.required<MemoryItem>();
   readonly undo = input(false);
   readonly changed = output<MemoryOverview>();
+  readonly refused = output<void>();
   readonly editing = signal(false);
   readonly draft = signal('');
   readonly busy = signal(false);
@@ -83,6 +85,9 @@ export class MemoryItemCardComponent {
       error: (error: unknown) => {
         this.busy.set(false);
         this.errorKey.set(memoryErrorKey(error));
+        if (isRefusal(error)) {
+          this.refused.emit();
+        }
       },
     });
   }

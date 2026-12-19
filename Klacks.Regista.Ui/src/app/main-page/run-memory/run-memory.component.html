@@ -20,7 +20,7 @@
   <section class="regista-run-memory-section">
     <h3 class="regista-run-memory-title">{{ 'regista.memory.stored.title' | translate }}</h3>
     @for (item of stored(); track item.id) {
-      <regista-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" />
+      <regista-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" (refused)="refresh.emit()" />
       @if (contradiction(item.id); as old) {
         <p class="regista-run-memory-contradiction" role="status">
           {{ 'regista.memory.may-contradict' | translate }} <q>{{ old.oldText }}</q> {{ 'regista.memory.may-contradict-hint' | translate }}
@@ -32,7 +32,7 @@
 @for (candidate of offered(); track candidate.id) {
   <section class="regista-run-memory-section">
     <h3 class="regista-run-memory-title">{{ 'regista.memory.candidate.title' | translate }}</h3>
-    <regista-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (reloaded)="refreshOffered($event)" />
+    <regista-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" />
   </section>
 }
 @if (memory().activeItems.length > 0) {
