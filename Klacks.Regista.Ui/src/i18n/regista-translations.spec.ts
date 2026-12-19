@@ -34,6 +34,29 @@ describe('Regista language files', () => {
     }
   });
 
+  it('German memory texts say Gedächtnis, never Speicher', () => {
+    const offending = Object.entries(deTexts).filter(([key, text]) => key.startsWith('regista.memory.') && /\bSpeicher\b/.test(text));
+
+    expect(offending).toEqual([]);
+  });
+
+  it('French memory texts use one apostrophe style, the typographic one the file uses', () => {
+    const memoryTexts = Object.entries(frTexts).filter(([key]) => key.startsWith('regista.memory.'));
+
+    expect(memoryTexts.filter(([, text]) => text.includes("'"))).toEqual([]);
+    expect(Object.values(frTexts).filter((text) => text.includes("'"))).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s has a full-memory text for the memory page that asks which item can go and does not point to the memory page', (language) => {
+    const catalogue = CATALOGUES[language];
+    const text = catalogue['regista.memory.error.full-on-page'];
+
+    expect(text).toContain('?');
+    const pageName = catalogue['regista.nav.memory'].toLowerCase();
+    const mentions = (value: string) => value.toLowerCase().split(pageName).length - 1;
+    expect(mentions(text)).toBe(mentions(catalogue['regista.memory.error.full']) - 1);
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());

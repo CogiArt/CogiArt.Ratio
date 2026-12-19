@@ -106,6 +106,18 @@ describe('MemoryPageComponent', () => {
     expect(element.querySelector('#regista-memory-waiting .regista-memory-error')?.textContent).toContain('regista.memory.error.replaced-changed');
   });
 
+  it('shows the full-memory text without the pointer to the memory page when a proposal is refused because the memory is full', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([], [memoryCandidate()]));
+    fixture.detectChanges();
+
+    (element.querySelector('#regista-memory-waiting .regista-memory-accept') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('#regista-memory-waiting .regista-memory-error')?.textContent).toContain('regista.memory.error.full-on-page');
+  });
+
   it('cancels the first load when the page is destroyed while it is pending', () => {
     const { fixture, controller } = render();
     const request = controller.expectOne('/api/memory');

@@ -64,6 +64,7 @@
   "regista.memory.error.duplicate": "Questa indicazione vale già.",
   "regista.memory.error.failed": "Non ha funzionato. Riprova.",
   "regista.memory.error.full": "La memoria è piena. Quale indicazione può andare? Ritirala o accorciala nella pagina Memoria, poi riprova.",
+  "regista.memory.error.full-on-page": "La memoria è piena. Quale indicazione può andare? Ritirala o accorciala, poi riprova.",
   "regista.memory.error.not-allowed": "Non è possibile in questo stato.",
   "regista.memory.error.not-found": "Questa voce non esiste più.",
   "regista.memory.error.replaced-changed": "L’indicazione è cambiata nel frattempo, controllala di nuovo.",

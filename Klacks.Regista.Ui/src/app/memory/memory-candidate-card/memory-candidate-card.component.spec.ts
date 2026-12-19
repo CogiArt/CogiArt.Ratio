@@ -89,6 +89,23 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.querySelector('.regista-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Keep answers short.');
   });
 
+  it('shows the full-memory text with the pointer under a run and the text without it on the memory page', () => {
+    const shown = (onPage: boolean) => {
+      const { fixture, element } = render();
+      fixture.componentRef.setInput('onPage', onPage);
+      fixture.detectChanges();
+      (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+      TestBed.inject(HttpTestingController)
+        .expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`)
+        .flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+      return element.querySelector('.regista-memory-error')?.textContent?.trim();
+    };
+
+    expect(shown(false)).toBe('regista.memory.error.full');
+    expect(shown(true)).toBe('regista.memory.error.full-on-page');
+  });
+
   it('cancels the pending decision when the card is destroyed', () => {
     const { fixture, element, changed } = render();
     (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();

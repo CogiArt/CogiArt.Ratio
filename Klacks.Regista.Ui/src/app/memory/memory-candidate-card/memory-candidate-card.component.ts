@@ -8,6 +8,7 @@
  * @param candidate - The candidate shown
  * @param changed - Emits the overview the server answered with after a decision
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
+ * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
  * @param refused - Emits after any other refusal (HTTP 409), so a card under a run can read its run's memory part again
  * @param editing - True while the owner writes their own text
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
@@ -19,7 +20,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { ACCEPT, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, REJECT } from '../memory.constants';
+import { ACCEPT, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_FULL_ON_PAGE_KEY, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, REJECT } from '../memory.constants';
 import { MemoryCandidate } from '../memory-candidate.interface';
 import { isRefusal, memoryErrorKey } from '../memory-error.helper';
 import { MemoryOverview } from '../memory-overview.interface';
@@ -37,6 +38,7 @@ export class MemoryCandidateCardComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly candidate = input.required<MemoryCandidate>();
+  readonly onPage = input(false);
   readonly changed = output<MemoryOverview>();
   readonly reloaded = output<MemoryOverview>();
   readonly refused = output<void>();
@@ -91,7 +93,7 @@ export class MemoryCandidateCardComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        const key = memoryErrorKey(error);
+        const key = this.errorKeyOf(error);
         this.errorKey.set(key);
         if (key === MEMORY_ERROR_KEYS.ReplacedItemChanged) {
           this.reload();
@@ -100,6 +102,11 @@ export class MemoryCandidateCardComponent {
         }
       },
     });
+  }
+
+  private errorKeyOf(error: unknown): string {
+    const key = memoryErrorKey(error);
+    return key === MEMORY_ERROR_KEYS.MemoryFull && this.onPage() ? MEMORY_ERROR_FULL_ON_PAGE_KEY : key;
   }
 
   private reload(): void {

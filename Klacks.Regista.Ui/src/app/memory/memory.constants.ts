@@ -51,6 +51,7 @@ export const MEMORY_ERROR_KEYS: Readonly<Record<MemoryProblemCode, string>> = {
   ReplacedItemChanged: 'regista.memory.error.replaced-changed',
 };
 
+export const MEMORY_ERROR_FULL_ON_PAGE_KEY = 'regista.memory.error.full-on-page';
 export const MEMORY_ERROR_NOT_FOUND_KEY = 'regista.memory.error.not-found';
 export const MEMORY_ERROR_FAILED_KEY = 'regista.memory.error.failed';
 export const MEMORY_HTTP_NOT_FOUND = 404;
