@@ -112,6 +112,31 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 - Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
   carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
 
+## Wishes for Klacks.Common (PC 2 builds them; Regista does not change the library)
+
+- **LLM readiness warning ignores the task models.** `defaultModelProblem` (`Klacks.Common.Ui/src/llm/shared/default-model-readiness.helper.ts`,
+  used by `kc-llm-settings-section`) looks only at the default model, while the API's `LlmProviderFactory.ResolveForTaskAsync` first
+  takes the task's own model and falls back to the default only when that is not usable and the task allows the fallback. Seen on
+  2026-12-18: no default model, a usable model for `orchestration`, runs answered, the section still warned "kein Modell als Standard".
+  Wish: warn only when at least one declared task has no usable model of its own and falls back to an unusable default (the task card
+  already knows `providerCanAnswer`; the task list's effective model would be the source). Until then Regista's own texts
+  `ai-settings.readiness.lead` and `ai-settings.model.no-default` say that a task with its own model still answers.
+- **Disabled textarea not themed.** `standard-controls.scss` themes `input`/`select` `:disabled` and `textarea:read-only`, but not
+  `textarea:disabled` (nor `textarea.form-control`), and Bootstrap's `--bs-secondary-bg` is not mapped, so a disabled
+  `textarea.form-control` turns light grey in the dark theme. Regista styles its chat input itself (`.regista-chat-input:disabled`
+  with `--standartTextBackgroundReadOnly`); a library rule would make that local rule unnecessary.
+
+## Main page layout
+
+- The shell (`app.component`) fills the window (`100dvh`); the bar stays, the page area scrolls. The main page fills it: notices as
+  quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
+  conversation as the only scroller (follows new content while the owner reads within `FOLLOW_END_THRESHOLD_PX` of the end), the
+  composer pinned below it with the working indicator.
+- The run view has no phase (model, tool, Pennino job wait), so the indicator only tells "Regista arbeitet" from "the confirmed call
+  runs". Telling the phases apart needs a new field in `RunView` (proposal, not built).
+- The confirmation card shows the raw tool name, plus the app's display name only when it differs; the arguments are the exact
+  stored string in a monospace block (never parsed or reformatted, pinned by a spec).
+
 ## Next slices
 
 - **S3:** per-call trace and audit view in the chat; live test against Distill (the live test against a real, throwaway Pennino is
