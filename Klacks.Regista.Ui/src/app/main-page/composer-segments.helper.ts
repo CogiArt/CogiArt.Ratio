@@ -13,7 +13,10 @@
  * @param speechBefore - The owner's words before a pasted block
  * @param pasted - The pasted text
  * @param draft - The owner's open words in the input
+ * @param composition - The owner's words before and after the composition, as they were at compositionstart
+ * @param compositionText - The whole composition text an input event reports so far
  */
+import { CompositionState } from './composition-state.interface';
 import { MessageSegment } from './message-segment.interface';
 import {
   COMPOSITION_INPUT_TYPES,
@@ -45,6 +48,10 @@ export function isTypedChange(inputType: string, data: string | null, inserted: 
   }
 
   return inputType.startsWith(TYPED_DELETE_PREFIX) && inserted.length === 0;
+}
+
+export function compositionValue(composition: CompositionState, compositionText: string): string {
+  return composition.before + compositionText + composition.after;
 }
 
 export function splitInsertion(previous: string, next: string): TextInsertion {

@@ -38,6 +38,12 @@ export const TYPED_DELETE_PREFIX = 'delete';
 export const INSERT_TEXT_INPUT_TYPE = 'insertText';
 export const LINE_BREAK_INPUT_TYPES: ReadonlySet<string> = new Set(['insertLineBreak', 'insertParagraph']);
 export const COMPOSITION_INPUT_TYPES: ReadonlySet<string> = new Set(['insertCompositionText', 'insertFromComposition']);
+export const COMPOSITION_EVENT_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'insertCompositionText',
+  'insertFromComposition',
+  'deleteCompositionText',
+  'deleteByComposition',
+]);
 export const LINE_BREAK = '\n';
 export const TEXT_PLAIN = 'text/plain';
 export const RUNS_PATH = '/api/runs';

@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
 import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
-import { beforeInput, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
+import { beforeInput, compositionEnd, compositionStart, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
 import { POLL_RETRIES } from './run.constants';
 import { MessageSegment } from './message-segment.interface';
@@ -579,6 +579,111 @@ describe('MainPageComponent', () => {
       expect(events.map((event) => event.defaultPrevented)).toEqual([false, false, false, false]);
       expect(fixture.componentInstance.segments()).toEqual([]);
       expect(fixture.componentInstance.draft()).toBe('日本語');
+    });
+
+    describe('composition (Chrome and Gboard deliver the whole composition text in every step)', () => {
+      function compose(input: HTMLTextAreaElement, before: string, after: string, steps: string[]): void {
+        input.dispatchEvent(compositionStart());
+        for (const data of steps) {
+          typeOn(input, 'insertCompositionText', before + data + after, data);
+        }
+        input.dispatchEvent(compositionEnd(steps[steps.length - 1]));
+      }
+
+      it('counts a multi-step composition (k, ka, the final kana) as speech with no block', () => {
+        const { fixture, element } = render();
+        const input = chatInput(element);
+        compose(input, '', '', ['k', 'ka', 'か']);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.segments()).toEqual([]);
+        expect(fixture.componentInstance.draft()).toBe('か');
+        expect(input.value).toBe('か');
+      });
+
+      it('counts a composition in the middle of the draft as speech', () => {
+        const { fixture, element } = render();
+        const input = chatInput(element);
+        typeOn(input, 'insertText', 'Hello world', 'Hello world');
+        input.setSelectionRange(6, 6);
+        compose(input, 'Hello ', 'world', ['k', 'ka', 'か']);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.segments()).toEqual([]);
+        expect(fixture.componentInstance.draft()).toBe('Hello かworld');
+      });
+
+      it('counts a composition that replaces a selection as speech', () => {
+        const { fixture, element } = render();
+        const input = chatInput(element);
+        typeOn(input, 'insertText', 'Hello world', 'Hello world');
+        input.setSelectionRange(0, 5);
+        compose(input, '', ' world', ['k', 'か']);
+
+        expect(fixture.componentInstance.segments()).toEqual([]);
+        expect(fixture.componentInstance.draft()).toBe('か world');
+      });
+
+      it('turns foreign text added in a composition step into a pasted block and keeps the owner words as speech', () => {
+        const { fixture, element } = render();
+        const input = chatInput(element);
+        input.dispatchEvent(compositionStart());
+        typeOn(input, 'insertCompositionText', 'k', 'k');
+        typeOn(input, 'insertCompositionText', 'kaFOREIGN', 'ka');
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.segments()).toEqual([
+          { kind: 'Speech', text: 'ka' },
+          { kind: 'Pasted', text: 'FOREIGN' },
+        ]);
+        expect(fixture.componentInstance.draft()).toBe('');
+        expect(input.value).toBe('');
+      });
+
+      it('applies the normal rules again after compositionend', () => {
+        const { fixture, element } = render();
+        const input = chatInput(element);
+        compose(input, '', '', ['k', 'か']);
+        typeOn(input, 'insertText', 'かx', 'x');
+
+        expect(fixture.componentInstance.segments()).toEqual([]);
+        expect(fixture.componentInstance.draft()).toBe('かx');
+
+        typeOn(input, 'insertText', 'かxSNEAK', 'y');
+        expect(fixture.componentInstance.segments()).toEqual([
+          { kind: 'Speech', text: 'かx' },
+          { kind: 'Pasted', text: 'SNEAK' },
+        ]);
+      });
+
+      it('counts several consecutive compositions (dictation) as speech', () => {
+        const { fixture, element } = render();
+        const input = chatInput(element);
+        let text = '';
+        for (const phrase of ['hello', 'hello there', 'hello there friend']) {
+          input.dispatchEvent(compositionStart());
+          typeOn(input, 'insertCompositionText', text + phrase.slice(0, 2), phrase.slice(0, 2));
+          typeOn(input, 'insertCompositionText', text + phrase, phrase);
+          input.dispatchEvent(compositionEnd(phrase));
+          text += phrase;
+        }
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.segments()).toEqual([]);
+        expect(fixture.componentInstance.draft()).toBe('hellohello therehello there friend');
+      });
+
+      it('keeps a Safari-style final insertFromComposition after compositionend as speech', () => {
+        const { fixture, element } = render();
+        const input = chatInput(element);
+        input.dispatchEvent(compositionStart());
+        typeOn(input, 'insertCompositionText', 'か', 'か');
+        input.dispatchEvent(compositionEnd('か'));
+        typeOn(input, 'insertFromComposition', 'か', 'か');
+
+        expect(fixture.componentInstance.segments()).toEqual([]);
+        expect(fixture.componentInstance.draft()).toBe('か');
+      });
     });
 
     it.each([

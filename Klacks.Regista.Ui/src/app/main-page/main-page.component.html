@@ -153,6 +153,8 @@
         [value]="draft()"
         (beforeinput)="onBeforeInput($event)"
         (input)="onInput($event)"
+        (compositionstart)="onCompositionStart($event)"
+        (compositionend)="onCompositionEnd($event)"
         (paste)="onPaste($event)"
         (drop)="onDrop($event)"
         (keydown.control.enter)="send()"

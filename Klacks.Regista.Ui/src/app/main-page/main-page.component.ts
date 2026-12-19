@@ -54,6 +54,7 @@ import {
   APPROVE,
   AWAITING_CONFIRMATION,
   CALL_NOTICE_KEYS,
+  COMPOSITION_EVENT_INPUT_TYPES,
   ConfirmationDecision,
   DECISION_TRACE_KEYS,
   DECLINE,
@@ -86,7 +87,8 @@ import {
 import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
 import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
-import { hasContent, isTypedChange, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
+import { CompositionState } from './composition-state.interface';
+import { compositionValue, hasContent, isTypedChange, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
 import { MessageSegment } from './message-segment.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { DecisionTrace } from './decision-trace.interface';
@@ -109,6 +111,7 @@ export class MainPageComponent {
   private followEnd = true;
   private shownItems = 0;
   private typedPending = false;
+  private composition: CompositionState | null = null;
 
   readonly openSettings = output<SettingsSection>();
 
@@ -231,25 +234,56 @@ export class MainPageComponent {
     this.takePasted(event, input.data ?? input.dataTransfer?.getData(TEXT_PLAIN) ?? '');
   }
 
+  onCompositionStart(event: Event): void {
+    const input = event.target as HTMLTextAreaElement;
+    const text = this.draft();
+    const start = input.selectionStart ?? text.length;
+    const end = input.selectionEnd ?? text.length;
+    this.composition = { before: text.slice(0, start), after: text.slice(end) };
+  }
+
+  onCompositionEnd(event: Event): void {
+    const input = event.target as HTMLTextAreaElement;
+    const composition = this.composition;
+    this.composition = null;
+    if (composition === null || input.value === this.draft()) {
+      return;
+    }
+
+    const expected = compositionValue(composition, (event as CompositionEvent).data ?? '');
+    if (input.value === expected) {
+      this.draft.set(expected);
+      return;
+    }
+
+    this.takeInsertion(input, expected);
+  }
+
   onInput(event: Event): void {
     const input = event.target as HTMLTextAreaElement;
     const inputEvent = event as InputEvent;
     const inputType = inputEvent.inputType ?? '';
     const typedEvent = this.typedPending && isTypedInput(inputType);
     this.typedPending = false;
+    if (typedEvent && this.composition !== null && COMPOSITION_EVENT_INPUT_TYPES.has(inputType)) {
+      const expected = compositionValue(this.composition, inputEvent.data ?? '');
+      if (input.value === expected) {
+        this.draft.set(expected);
+        return;
+      }
+
+      this.composition = null;
+      this.takeInsertion(input, expected);
+      return;
+    }
+
     const insertion = splitInsertion(this.draft(), input.value);
     if (typedEvent && isTypedChange(inputType, inputEvent.data ?? null, insertion.inserted)) {
       this.draft.set(input.value);
       return;
     }
 
-    if (insertion.inserted.length === 0) {
-      this.draft.set(input.value);
-      return;
-    }
-
-    this.segments.update((segments) => withPasted(segments, insertion.before, insertion.inserted));
-    this.setDraft(input, insertion.after);
+    this.takeInsertion(input, this.draft());
   }
 
   onPaste(event: Event): void {
@@ -321,6 +355,17 @@ export class MainPageComponent {
     this.decisions.update((decisions) => ({ ...decisions, [run.id]: [...(decisions[run.id] ?? []), trace] }));
   }
 
+  private takeInsertion(input: HTMLTextAreaElement, previous: string): void {
+    const insertion = splitInsertion(previous, input.value);
+    if (insertion.inserted.length === 0) {
+      this.draft.set(input.value);
+      return;
+    }
+
+    this.segments.update((segments) => withPasted(segments, insertion.before, insertion.inserted));
+    this.setDraft(input, insertion.after);
+  }
+
   private takePasted(event: Event, pasted: string): void {
     event.preventDefault();
     if (pasted.length === 0) {
@@ -328,6 +373,7 @@ export class MainPageComponent {
     }
 
     this.typedPending = false;
+    this.composition = null;
     const input = event.target as HTMLTextAreaElement;
     const text = this.draft();
     const start = input.selectionStart ?? text.length;
