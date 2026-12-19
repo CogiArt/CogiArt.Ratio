@@ -353,7 +353,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `MemoryKinds.IsAnchored`; in a run's prompt only when the owner's speech names one of their keywords). Same two tables, same
   lifecycle, same two places that activate (Night decision 2); the kind column is text, no migration for the values. The owner can
   change the kind on a candidate (Change) and on an item (`PUT api/memory/items/{id}`), any of the four (Night decision 22): the
-  keyword rules and the caps of the NEW group apply. Anchored to always-on clears the keywords (given keywords are refused);
+  keyword rules and the caps of the NEW group apply. Anchored to always-on clears the keywords (non-empty keywords are refused, absent or empty keywords clear them);
   always-on to anchored needs keywords in the same request; an item that stays anchored needs no free slot. The pass maps its five
   kinds completely (OneOff stores nothing, there is no default branch, a project never becomes a preference; Night decision 19).
   The pass instructions say a standing instruction is a `Rule`, not a `Decision`, and a question is never an entry.
