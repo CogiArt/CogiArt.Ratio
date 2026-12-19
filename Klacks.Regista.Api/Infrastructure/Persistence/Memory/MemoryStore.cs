@@ -11,11 +11,13 @@ namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 /// The memory tables of Regista's database (scoped, one database context) and the only code that sets an item active: text 1-300
 /// characters, no duplicate of an active text, the items block within its cap, a waiting candidate marked Accepted or Changed, a
 /// replaced item withdrawn, all in one save. Candidates past their expiry are set Expired whenever candidates are listed, found or
-/// offered. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
+/// offered. Every operation that reads, checks and then writes runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
+/// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
 /// </summary>
 /// <param name="db">Regista's database context</param>
 /// <param name="clock">The time source</param>
-public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemoryStore
+/// <param name="locks">Serialises the writing operations of one owner</param>
+public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryOwnerLocks locks) : IMemoryStore
 {
     public async Task<IReadOnlyList<MemoryItem>> ActiveItemsAsync(int ownerId, CancellationToken cancellationToken) =>
         await db.Set<MemoryItem>().AsNoTracking()
@@ -54,7 +56,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
         return candidate;
     }
 
-    public async Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => OfferCoreAsync(ownerId, conversationId, cancellationToken), cancellationToken);
+
+    private async Task<IReadOnlyList<MemoryCandidate>> OfferCoreAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken)
     {
         await ExpireAsync(ownerId, cancellationToken);
         var proposals = db.Set<MemoryCandidate>().Where(candidate => candidate.OwnerId == ownerId
@@ -80,7 +85,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
         return offered;
     }
 
-    public async Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken)
+    public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>
+        locks.RunAsync(activation.OwnerId, () => ActivateItemCoreAsync(activation, cancellationToken), cancellationToken);
+
+    private async Task<MemoryActivationResult> ActivateItemCoreAsync(MemoryActivation activation, CancellationToken cancellationToken)
     {
         var text = activation.Text.Trim();
         var quote = activation.OriginQuote.Trim();
@@ -147,7 +155,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
         return new MemoryActivationResult(MemoryOutcome.Done, stored);
     }
 
-    public async Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
+    public Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => RejectCandidateCoreAsync(ownerId, candidateId, cancellationToken), cancellationToken);
+
+    private async Task<MemoryOutcome> RejectCandidateCoreAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
     {
         await ExpireAsync(ownerId, cancellationToken);
         var candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
@@ -163,7 +174,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
         return MemoryOutcome.Done;
     }
 
-    public async Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken)
+    public Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => ChangeItemCoreAsync(ownerId, itemId, text, cancellationToken), cancellationToken);
+
+    private async Task<MemoryOutcome> ChangeItemCoreAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken)
     {
         var active = await ActiveTrackedAsync(ownerId, cancellationToken);
         var item = active.FirstOrDefault(row => row.Id == itemId);
@@ -195,7 +209,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
         return MemoryOutcome.Done;
     }
 
-    public async Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken)
+    public Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => WithdrawItemCoreAsync(ownerId, itemId, cancellationToken), cancellationToken);
+
+    private async Task<MemoryOutcome> WithdrawItemCoreAsync(int ownerId, Guid itemId, CancellationToken cancellationToken)
     {
         var item = (await ActiveTrackedAsync(ownerId, cancellationToken)).FirstOrDefault(row => row.Id == itemId);
         if (item is null)
@@ -209,7 +226,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
         return MemoryOutcome.Done;
     }
 
-    public async Task<MemoryOutcome> DeleteItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken)
+    public Task<MemoryOutcome> DeleteItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => DeleteItemCoreAsync(ownerId, itemId, cancellationToken), cancellationToken);
+
+    private async Task<MemoryOutcome> DeleteItemCoreAsync(int ownerId, Guid itemId, CancellationToken cancellationToken)
     {
         var item = await db.Set<MemoryItem>().SingleOrDefaultAsync(row => row.Id == itemId && row.OwnerId == ownerId, cancellationToken);
         if (item is null)
@@ -227,7 +247,10 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock) : IMemo
         return MemoryOutcome.Done;
     }
 
-    public async Task<MemoryOutcome> DeleteCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
+    public Task<MemoryOutcome> DeleteCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => DeleteCandidateCoreAsync(ownerId, candidateId, cancellationToken), cancellationToken);
+
+    private async Task<MemoryOutcome> DeleteCandidateCoreAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
     {
         await ExpireAsync(ownerId, cancellationToken);
         var candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(

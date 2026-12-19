@@ -22,6 +22,7 @@ public class MemoryStoreTests
     private const int Owner = 1;
     private static readonly DateTimeOffset Start = new(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
     private ManualClock _clock = null!;
+    private readonly MemoryOwnerLocks _locks = new();
 
     [SetUp]
     public async Task SetUp()
@@ -221,7 +222,7 @@ public class MemoryStoreTests
         (await context.Set<MemoryCandidate>().Select(row => row.Id).ToListAsync()).ShouldBe([waiting.Id]);
     }
 
-    private MemoryStore Store() => new(TestDatabase.CreateContext(), _clock);
+    private MemoryStore Store() => new(TestDatabase.CreateContext(), _clock, _locks);
 
     private static MemoryActivation Command(string text) =>
         new(Owner, MemoryKind.Rule, text, "Kunden immer per Sie.", MemoryItemOrigin.OwnerCommand, null, null, null);
