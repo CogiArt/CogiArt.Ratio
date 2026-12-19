@@ -41,6 +41,13 @@ public class MessageSegmentsApiTests
     }
 
     [Test]
+    public void The_zero_value_of_the_segment_kind_is_pasted_and_never_speech()
+    {
+        default(MessageSegmentKind).ShouldBe(MessageSegmentKind.Pasted);
+        ((int)MessageSegmentKind.Speech).ShouldNotBe(0);
+    }
+
+    [Test]
     public async Task The_old_message_field_together_with_segments_is_refused()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
