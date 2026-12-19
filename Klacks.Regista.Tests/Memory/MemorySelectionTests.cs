@@ -157,4 +157,40 @@ public class MemorySelectionTests
         result.Matches[0].Item.ChangedUtc.ShouldBe(newer);
         result.Matches[1].Item.ChangedUtc.ShouldBe(older);
     }
+
+    [Test]
+    public void Consecutive_speech_segments_of_one_message_form_one_text()
+    {
+        var project = Item(MemoryKind.Project, "p", BaseDate, "Spitex Zürich");
+        IReadOnlyList<IReadOnlyList<MessageSegment>> messages =
+        [
+            [new MessageSegment(MessageSegmentKind.Speech, "Spitex"), new MessageSegment(MessageSegmentKind.Speech, "Zürich")],
+        ];
+
+        MemorySelection.Select([project], messages, DefaultMax).Matches.Count.ShouldBe(1);
+    }
+
+    [Test]
+    public void A_pasted_segment_between_speech_segments_keeps_them_apart()
+    {
+        var project = Item(MemoryKind.Project, "p", BaseDate, "Spitex Zürich");
+        IReadOnlyList<IReadOnlyList<MessageSegment>> messages =
+        [
+            [
+                new MessageSegment(MessageSegmentKind.Speech, "Spitex"),
+                new MessageSegment(MessageSegmentKind.Pasted, "x"),
+                new MessageSegment(MessageSegmentKind.Speech, "Zürich"),
+            ],
+        ];
+
+        MemorySelection.Select([project], messages, DefaultMax).Matches.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Speech_of_different_messages_is_never_joined()
+    {
+        var project = Item(MemoryKind.Project, "p", BaseDate, "Spitex Zürich");
+
+        MemorySelection.Select([project], Speech("Spitex", "Zürich"), DefaultMax).Matches.ShouldBeEmpty();
+    }
 }
