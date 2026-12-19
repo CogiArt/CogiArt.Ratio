@@ -7,7 +7,7 @@ using Klacks.Regista.Api.Domain.Constants;
 namespace Klacks.Regista.Api.Application.Memory;
 
 /// <summary>
-/// The block of the owner's active items in the system prompt: the fixed heading, then one line per item; empty without items. The
+/// The block of the owner's active items in the system prompt: the fixed heading, then one line per item (every white-space run, line breaks and U+2028/U+2029 included, becomes one space, so an item can never leave its line); empty without items. The
 /// whole block may hold at most <see cref="MemoryLimits.BlockMaxChars"/> characters; a new or changed item that would pass it is
 /// refused (nothing is dropped silently).
 /// </summary>
@@ -27,7 +27,7 @@ public static class MemoryPromptBlock
         var block = new StringBuilder().Append(MemoryTexts.PromptBlockHeading).Append(LineBreak);
         foreach (var text in lines)
         {
-            block.Append(string.Format(CultureInfo.InvariantCulture, MemoryTexts.PromptBlockLine, text)).Append(LineBreak);
+            block.Append(string.Format(CultureInfo.InvariantCulture, MemoryTexts.PromptBlockLine, MemoryQuote.Normalize(text))).Append(LineBreak);
         }
 
         return block.ToString();
