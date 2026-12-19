@@ -120,6 +120,17 @@ public class MemorySelectionTests
     }
 
     [Test]
+    public void Exactly_max_matches_are_not_capped()
+    {
+        var items = Enumerable.Range(0, DefaultMax).Select(index => Item(MemoryKind.Project, "p" + index, BaseDate.AddMinutes(index), Atlas)).ToList();
+
+        var result = MemorySelection.Select(items, Speech(Atlas), DefaultMax);
+
+        result.Matches.Count.ShouldBe(DefaultMax);
+        result.Capped.ShouldBeFalse();
+    }
+
+    [Test]
     public void No_messages_select_nothing()
     {
         var result = MemorySelection.Select([Item(MemoryKind.Project, "p", BaseDate, Atlas)], [], DefaultMax);
