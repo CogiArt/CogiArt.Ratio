@@ -14,6 +14,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 public static class MemoryPassParser
 {
     private const string Fence = "```";
+    private const char LineBreak = '\n';
     private const string EntriesKey = "entries";
     private const string KindKey = "kind";
     private const string TextKey = "text";
@@ -140,7 +141,7 @@ public static class MemoryPassParser
             return content;
         }
 
-        var firstLineEnd = content.IndexOf('\n');
+        var firstLineEnd = content.IndexOf(LineBreak);
         return firstLineEnd < 0 ? content : content[(firstLineEnd + 1)..^Fence.Length];
     }
 }
