@@ -41,6 +41,18 @@ public class MemoryRunApiTests
     }
 
     [Test]
+    public async Task The_view_names_the_owners_original_sentence_of_each_active_item()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await AddItemAsync("Address customers formally.", MemoryItemStatus.Active);
+
+        var run = await bed.RunAsync("Write to Mrs Muster");
+
+        var item = run.GetProperty("memory").GetProperty("activeItems").EnumerateArray().Single();
+        item.GetProperty("originQuote").GetString().ShouldBe("Original: Address customers formally.");
+    }
+
+    [Test]
     public async Task Without_the_memory_the_run_answers_without_the_block_and_says_so()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(

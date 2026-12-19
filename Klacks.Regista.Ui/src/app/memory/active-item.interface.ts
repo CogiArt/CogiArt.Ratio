@@ -3,4 +3,5 @@
 export interface ActiveItem {
   id: string;
   text: string;
+  originQuote: string;
 }

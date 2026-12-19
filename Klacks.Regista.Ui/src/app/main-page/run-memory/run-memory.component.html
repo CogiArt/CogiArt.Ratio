@@ -40,7 +40,13 @@
     <summary>{{ 'regista.memory.active-in-run' | translate: { count: memory().activeItems.length } }}</summary>
     <ul>
       @for (item of memory().activeItems; track item.id) {
-        <li>{{ item.text }}</li>
+        <li>
+          <span class="regista-memory-text">{{ item.text }}</span>
+          <span class="regista-memory-original">
+            <span class="regista-memory-original-label">{{ 'regista.memory.original' | translate }}</span>
+            {{ item.originQuote }}
+          </span>
+        </li>
       }
     </ul>
   </details>

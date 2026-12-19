@@ -151,7 +151,7 @@ public sealed class OrchestrationRunLoop(
         try
         {
             var items = await memory.ActiveItemsAsync(state.OwnerId, cancellationToken);
-            return items.Select(item => new ActiveItemView(item.Id, item.Text)).ToList();
+            return items.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote)).ToList();
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

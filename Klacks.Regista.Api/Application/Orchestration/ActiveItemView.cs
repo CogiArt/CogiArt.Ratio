@@ -7,4 +7,5 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// </summary>
 /// <param name="Id">The item</param>
 /// <param name="Text">Its sentence as it stood in the system prompt</param>
-public sealed record ActiveItemView(Guid Id, string Text);
+/// <param name="OriginQuote">The owner's original sentence it came from</param>
+public sealed record ActiveItemView(Guid Id, string Text, string OriginQuote);

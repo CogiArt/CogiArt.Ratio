@@ -13,6 +13,17 @@
   color: var(--colorSubHeadline);
 }
 
+.regista-memory-text,
+.regista-memory-original {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.regista-memory-original-label {
+  color: var(--colorLabel);
+}
+
 .regista-run-memory-section {
   display: flex;
   flex-direction: column;

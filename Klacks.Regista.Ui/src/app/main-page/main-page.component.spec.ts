@@ -873,14 +873,16 @@ describe('MainPageComponent', () => {
     it('shows a directly stored item with Undo, the active items of the run and the notices', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([
-        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [{ id: 'a', text: 'Keep answers short.' }], capReached: true }),
+        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [{ id: 'a', text: 'Keep answers short.', originQuote: 'Antworte immer kurz.' }], capReached: true }),
         { ...answeredRun({ state: 'Unavailable' }), id: 'second' },
       ]);
       fixture.detectChanges();
 
       expect(element.querySelector('regista-memory-item-card .regista-memory-withdraw')?.textContent).toContain('regista.memory.undo');
       expect(element.querySelector('.regista-run-memory-active summary')?.textContent).toContain('regista.memory.active-in-run');
-      expect(element.querySelector('.regista-run-memory-active li')?.textContent).toContain('Keep answers short.');
+      expect(element.querySelector('.regista-run-memory-active li .regista-memory-text')?.textContent).toContain('Keep answers short.');
+      expect(element.querySelector('.regista-run-memory-active li .regista-memory-original')?.textContent).toContain('Antworte immer kurz.');
+      expect(element.querySelector('.regista-run-memory-active li .regista-memory-original-label')?.textContent).toContain('regista.memory.original');
       const notices = Array.from(element.querySelectorAll('.regista-run-memory-notice')).map((node) => node.textContent?.trim());
       expect(notices).toEqual(['regista.memory.not-noted', 'regista.memory.cap-reached', 'regista.memory.unavailable']);
       expect(element.querySelector('.regista-run-memory-contradiction')).toBeNull();
