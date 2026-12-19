@@ -52,6 +52,23 @@ describe('MemoryItemCardComponent', () => {
     request.flush(memoryOverview([memoryItem({ text: 'Sieze Kundinnen und Kunden.' })]));
   });
 
+  it('counts the characters of the edit field against the limit and ties the count to the field', () => {
+    const { fixture, element } = render();
+    (element.querySelector('.regista-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const edit = element.querySelector('.regista-memory-edit') as HTMLTextAreaElement;
+    const counter = element.querySelector('.regista-memory-counter') as HTMLElement;
+
+    expect(counter.textContent?.trim()).toBe('27 / 300');
+    expect(edit.getAttribute('maxlength')).toBe('300');
+    expect(edit.getAttribute('aria-describedby')).toContain(counter.id);
+    edit.value = 'Short.';
+    edit.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(counter.textContent?.trim()).toBe('6 / 300');
+    expect(counter.hasAttribute('aria-live')).toBe(false);
+  });
+
   it('offers only Delete for a withdrawn item', () => {
     const { element } = render(memoryItem({ status: 'Withdrawn' }));
 

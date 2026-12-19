@@ -7,9 +7,11 @@
       rows="2"
       [attr.id]="'regista-memory-item-edit-' + item().id"
       [attr.maxlength]="maxChars"
+      [attr.aria-describedby]="'regista-memory-item-count-' + item().id"
       [value]="draft()"
       (input)="onDraft($event)"
     ></textarea>
+    <p class="regista-memory-counter" [attr.id]="'regista-memory-item-count-' + item().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="regista-memory-hint">{{ 'regista.memory.text-hint' | translate }}</p>
   } @else {
     <p class="regista-memory-text">{{ item().text }}</p>

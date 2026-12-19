@@ -8,7 +8,7 @@
  * @param candidate - The candidate shown
  * @param changed - Emits the overview the server answered with after a decision
  * @param editing - True while the owner writes their own text
- * @param draft - The owner's text in the editor
+ * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param busy - True while a decision is on its way
  * @param errorKey - The i18n key of the last refusal, or null
  */

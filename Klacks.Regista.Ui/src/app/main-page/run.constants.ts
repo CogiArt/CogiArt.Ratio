@@ -25,6 +25,8 @@ export const OUTCOME_UNKNOWN: CallNoticeKind = 'OutcomeUnknown';
 export type MessageSegmentKind = 'Speech' | 'Pasted' | 'Unclassified';
 export const SPEECH: MessageSegmentKind = 'Speech';
 export const PASTED: MessageSegmentKind = 'Pasted';
+export const SEGMENT_REMOVE_PASTED_KEY = 'regista.chat.segment-remove-pasted';
+export const SEGMENT_REMOVE_SPEECH_KEY = 'regista.chat.segment-remove-speech';
 export const TYPED_INPUT_TYPES: ReadonlySet<string> = new Set([
   'insertText',
   'insertCompositionText',

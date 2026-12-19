@@ -27,7 +27,8 @@
  * @param decisions - The decision traces per run id, kept on the page because the run API returns only waiting cards
  * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
- * @param segments - The closed segments of the message being written (the open draft follows them as speech)
+ * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
+ * names its block by kind and its number among the blocks of that kind, and the input points to the list with aria-describedby while it exists
  * @param draft - The owner's open words in the input
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param openSettings - Emits the settings section a notice's button opens
@@ -73,6 +74,8 @@ import {
   PASTED,
   POLL_INTERVAL_MS,
   POLL_RETRIES,
+  SEGMENT_REMOVE_PASTED_KEY,
+  SEGMENT_REMOVE_SPEECH_KEY,
   STOP_REASON_KEYS,
   STOPPED,
   TEXT_PLAIN,
@@ -255,6 +258,15 @@ export class MainPageComponent {
 
   onDrop(event: Event): void {
     this.takePasted(event, (event as DragEvent).dataTransfer?.getData(TEXT_PLAIN) ?? '');
+  }
+
+  removeLabelKey(segment: MessageSegment): string {
+    return segment.kind === PASTED ? SEGMENT_REMOVE_PASTED_KEY : SEGMENT_REMOVE_SPEECH_KEY;
+  }
+
+  ordinal(index: number): number {
+    const segments = this.segments();
+    return segments.slice(0, index + 1).filter((segment) => segment.kind === segments[index].kind).length;
   }
 
   removeSegment(index: number): void {

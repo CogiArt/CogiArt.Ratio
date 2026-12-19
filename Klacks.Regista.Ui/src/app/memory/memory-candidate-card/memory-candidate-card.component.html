@@ -7,9 +7,11 @@
       rows="2"
       [attr.id]="'regista-memory-candidate-edit-' + candidate().id"
       [attr.maxlength]="maxChars"
+      [attr.aria-describedby]="'regista-memory-candidate-count-' + candidate().id"
       [value]="draft()"
       (input)="onDraft($event)"
     ></textarea>
+    <p class="regista-memory-counter" [attr.id]="'regista-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="regista-memory-hint">{{ 'regista.memory.text-hint' | translate }}</p>
   } @else if (hasText()) {
     <p class="regista-memory-text">{{ candidate().proposedText }}</p>

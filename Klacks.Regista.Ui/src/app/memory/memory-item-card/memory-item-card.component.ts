@@ -9,7 +9,7 @@
  * @param undo - True under a run, where withdrawing is the undo of a direct command
  * @param changed - Emits the overview the server answered with after a change
  * @param editing - True while the owner writes a new text
- * @param draft - The owner's text in the editor
+ * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param busy - True while a change is on its way
  * @param errorKey - The i18n key of the last refusal, or null
  */

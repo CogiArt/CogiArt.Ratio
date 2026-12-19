@@ -32,6 +32,8 @@
   "regista.chat.role.assistant": "Regista",
   "regista.chat.role.owner": "Tu",
   "regista.chat.segment-remove": "Rimuovi",
+  "regista.chat.segment-remove-pasted": "Rimuovi il testo incollato {{n}}",
+  "regista.chat.segment-remove-speech": "Rimuovi il testo scritto {{n}}",
   "regista.chat.send": "Invia",
   "regista.chat.working": "Regista sta lavorando …",
   "regista.chat.working-confirmed": "La chiamata confermata è in corso …",

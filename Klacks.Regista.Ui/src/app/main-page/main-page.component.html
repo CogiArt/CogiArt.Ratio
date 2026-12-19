@@ -128,7 +128,13 @@
                 <span class="regista-chat-segment-label">{{ 'regista.chat.pasted-label' | translate }}</span>
               }
               <span class="regista-chat-segment-text">{{ segment.text }}</span>
-              <button type="button" class="btn btn-secondary btn-sm regista-chat-segment-remove" [disabled]="busy()" (click)="removeSegment($index)">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm regista-chat-segment-remove"
+                [disabled]="busy()"
+                [attr.aria-label]="removeLabelKey(segment) | translate: { n: ordinal($index) }"
+                (click)="removeSegment($index)"
+              >
                 {{ 'regista.chat.segment-remove' | translate }}
               </button>
             </li>
@@ -141,6 +147,7 @@
         id="regista-chat-input"
         class="form-control regista-chat-input"
         rows="3"
+        [attr.aria-describedby]="segments().length > 0 ? 'regista-chat-segments' : null"
         [disabled]="busy() || working() || waiting()"
         [placeholder]="'regista.chat.placeholder' | translate"
         [value]="draft()"

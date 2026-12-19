@@ -11,6 +11,7 @@ import { registaTestProviders } from '../testing/regista-test-providers.testing'
 import { beforeInput, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
 import { POLL_RETRIES } from './run.constants';
+import { MessageSegment } from './message-segment.interface';
 import { RunView } from './run-view.interface';
 
 const RUN_ID = '11111111-1111-1111-1111-111111111111';
@@ -458,6 +459,42 @@ describe('MainPageComponent', () => {
   });
 
   describe('composer', () => {
+    async function renderWithBlocks(segments: MessageSegment[]) {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        'regista.chat.segment-remove-pasted': 'Remove pasted text {{n}}',
+        'regista.chat.segment-remove-speech': 'Remove written text {{n}}',
+      });
+      await firstValueFrom(translate.use('en'));
+      const { fixture, element } = render();
+      fixture.componentInstance.segments.set(segments);
+      fixture.detectChanges();
+      return { element };
+    }
+
+    it('names each block in the aria-label of its remove button by kind and its number among the blocks of that kind', async () => {
+      const { element } = await renderWithBlocks([
+        { kind: 'Speech', text: 'Summarise this: ' },
+        { kind: 'Pasted', text: 'First figures' },
+        { kind: 'Speech', text: 'and ' },
+        { kind: 'Pasted', text: 'Second figures' },
+      ]);
+
+      const labels = Array.from(element.querySelectorAll('.regista-chat-segment-remove')).map((button) => button.getAttribute('aria-label'));
+      expect(labels).toEqual(['Remove written text 1', 'Remove pasted text 1', 'Remove written text 2', 'Remove pasted text 2']);
+    });
+
+    it('ties the textarea to the block list with aria-describedby only while the list exists', async () => {
+      const { element } = await renderWithBlocks([]);
+      expect(chatInput(element).hasAttribute('aria-describedby')).toBe(false);
+      expect(element.querySelector('#regista-chat-segments')).toBeNull();
+
+      const withBlocks = await renderWithBlocks([{ kind: 'Pasted', text: 'Figures' }]);
+      const describedBy = chatInput(withBlocks.element).getAttribute('aria-describedby');
+      expect(describedBy).toBe('regista-chat-segments');
+      expect(withBlocks.element.querySelector(`#${describedBy}`)).not.toBeNull();
+    });
+
     it('turns pasted text into a marked block and sends the segments in order', () => {
       const { fixture, element } = render();
       type(element, 'Summarise this: ');
