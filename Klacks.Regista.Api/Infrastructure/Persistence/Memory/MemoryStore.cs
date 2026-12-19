@@ -354,11 +354,11 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
     public async Task<MemoryCurrent> CurrentAsync(
         int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken)
     {
-        await ExpireAsync(ownerId, cancellationToken);
+        var now = Now();
         var waiting = candidateIds.Count == 0
             ? []
             : await db.Set<MemoryCandidate>().AsNoTracking()
-                .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting && candidateIds.Contains(candidate.Id))
+                .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting && candidate.ExpiresUtc > now && candidateIds.Contains(candidate.Id))
                 .Select(candidate => candidate.Id)
                 .ToListAsync(cancellationToken);
         var active = itemIds.Count == 0

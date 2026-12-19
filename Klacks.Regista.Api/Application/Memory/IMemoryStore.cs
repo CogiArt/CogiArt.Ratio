@@ -7,7 +7,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// <summary>
 /// The memory's storage, per owner. Activation is the only way an item becomes active; it is called only by the owner's memory route
 /// (the owner's click) and by the pass for an explicit command in the owner's speech (<c>MemoryActivationGuardTests</c>). Every method
-/// that lists, finds or offers candidates first sets candidates past their expiry to Expired (no background job).
+/// that lists, finds or offers candidates first sets candidates past their expiry to Expired (no background job); <c>CurrentAsync</c>, the read of a run view, writes nothing and only leaves overdue cards out.
 /// </summary>
 public interface IMemoryStore
 {

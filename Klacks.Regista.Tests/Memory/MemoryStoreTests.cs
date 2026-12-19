@@ -133,6 +133,21 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task The_current_read_leaves_an_overdue_card_out_without_writing_and_the_overview_still_expires_it()
+    {
+        var candidate = await AddCandidateAsync("Prefer bullet points.");
+        _clock.Now = Start.AddDays(MemoryLimits.CandidateExpiryDays + 1);
+
+        var current = await Store().CurrentAsync(Owner, [candidate.Id], [], CancellationToken.None);
+
+        current.WaitingCandidateIds.ShouldBeEmpty();
+        await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Waiting);
+        (await Single<MemoryCandidate>()).DecidedUtc.ShouldBeNull();
+
+        (await Store().OverviewAsync(Owner, CancellationToken.None)).Counts.Expired.ShouldBe(1);
+        await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Expired);
+    }
+    [Test]
     public async Task A_candidate_past_its_expiry_is_set_expired_when_candidates_are_listed()
     {
         var candidate = await AddCandidateAsync("Prefer bullet points.");

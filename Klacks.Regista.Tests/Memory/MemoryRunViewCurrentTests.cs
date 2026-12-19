@@ -180,7 +180,7 @@ public class MemoryRunViewCurrentTests
     }
 
     [Test]
-    public async Task The_decision_route_returns_the_run_view_filtered_like_the_read()
+    public async Task The_decision_route_returns_the_snapshot_of_a_working_run_without_reading_the_store()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
         var item = await ActivateAsync(bed, "Address customers formally.");
@@ -195,9 +195,10 @@ public class MemoryRunViewCurrentTests
         var response = await bed.DecideAsync(runId, pendingId, "Decline");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        ActiveIds(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement).ShouldBeEmpty();
+        var view = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        view.GetProperty("memory").GetProperty("state").GetString().ShouldBeOneOf(nameof(RunMemoryState.None), nameof(RunMemoryState.Pending));
+        ActiveIds(view).ShouldBe([item]);
     }
-
     [Test]
     public async Task The_cancel_route_returns_the_run_view_filtered_like_the_read()
     {
@@ -243,6 +244,33 @@ public class MemoryRunViewCurrentTests
         memory.ActiveItems.ShouldBeEmpty();
         memory.MayContradict.ShouldBeEmpty();
         logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning && entry.ExceptionType == typeof(InvalidOperationException));
+    }
+    [Test]
+    public async Task A_run_whose_pass_has_not_finished_is_read_without_touching_the_store()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var owner = services.GetRequiredService<ICurrentOwnerId>();
+        var runId = Guid.NewGuid();
+        var state = new OrchestrationRunState(runId, owner.Value, runId, [], DateTime.UtcNow);
+        state.AddOwnerMessage([new MessageSegment(MessageSegmentKind.Speech, "Merk dir: kurz.")]);
+        var item = new ActiveItemView(Guid.NewGuid(), "Address customers formally.", "q");
+        state.Prepare(OrchestrationToolset.Empty, "system", [], [item]);
+        state.Answer("Done.");
+        services.GetRequiredService<OrchestrationRunStore>().Add(state);
+        var logger = new CapturingLogger<OrchestrationService>();
+        var service = new OrchestrationService(
+            services.GetRequiredService<IKcMcpClientService>(), owner, services.GetRequiredService<OrchestrationRunStore>(),
+            services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
+            services.GetRequiredService<IOptions<RegistaOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
+
+        var view = await service.FindAsync(runId, 0, true, CancellationToken.None);
+
+        var memory = view.ShouldNotBeNull().Memory;
+        memory.State.ShouldBe(RunMemoryState.Pending);
+        memory.ActiveItems.ShouldBe([item]);
+        logger.Entries.ShouldBeEmpty();
     }
     private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
 

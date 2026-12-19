@@ -89,7 +89,7 @@ public sealed class OrchestrationService(
 
     /// <summary>
     /// The owner's run from the cursor on, or null. The memory part is brought up to date against the store (<see cref="RunMemoryCurrent"/>)
-    /// by one read of the ids it names; when that read fails, the part says the memory is not available and keeps the notices of the pass (<see cref="RunMemoryCurrent.Unavailable"/>).
+    /// by one read of the ids it names (a read that writes nothing; while the pass has not finished, state None or Pending, the store is not touched at all); when that read fails, the part says the memory is not available and keeps the notices of the pass (<see cref="RunMemoryCurrent.Unavailable"/>).
     /// </summary>
     /// <param name="runId">The run</param>
     /// <param name="after">How many messages the reader already has</param>
@@ -183,6 +183,11 @@ public sealed class OrchestrationService(
 
     private async Task<RunView> CurrentAsync(RunView view, CancellationToken cancellationToken)
     {
+        if (view.Memory.State is RunMemoryState.None or RunMemoryState.Pending)
+        {
+            return view;
+        }
+
         var (candidateIds, itemIds) = RunMemoryCurrent.Names(view.Memory);
         if (candidateIds.Count == 0 && itemIds.Count == 0)
         {
