@@ -26,7 +26,20 @@
             <span class="regista-message-role">{{
               (message.role === ownerRole ? 'regista.chat.role.owner' : 'regista.chat.role.assistant') | translate
             }}</span>
-            <p class="regista-message-text">{{ message.text }}</p>
+            @if (message.segments.length > 0) {
+              @for (segment of message.segments; track $index) {
+                @if (segment.kind === pasted) {
+                  <blockquote class="regista-message-pasted">
+                    <span class="regista-message-pasted-label">{{ 'regista.chat.pasted-label' | translate }}</span>
+                    <span class="regista-message-text">{{ segment.text }}</span>
+                  </blockquote>
+                } @else {
+                  <p class="regista-message-text">{{ segment.text }}</p>
+                }
+              }
+            } @else {
+              <p class="regista-message-text">{{ message.text }}</p>
+            }
           </div>
           @for (trace of tracesAt(run, $index + 1); track $index) {
             <p class="regista-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: trace.tool } }}</p>
@@ -106,6 +119,22 @@
         <p id="regista-chat-error" class="regista-chat-error" role="alert">{{ key | translate }}</p>
       }
 
+      @if (segments().length > 0) {
+        <ol id="regista-chat-segments" class="regista-chat-segments">
+          @for (segment of segments(); track $index) {
+            <li class="regista-chat-segment" [class.regista-chat-segment-pasted]="segment.kind === pasted">
+              @if (segment.kind === pasted) {
+                <span class="regista-chat-segment-label">{{ 'regista.chat.pasted-label' | translate }}</span>
+              }
+              <span class="regista-chat-segment-text">{{ segment.text }}</span>
+              <button type="button" class="btn btn-secondary btn-sm regista-chat-segment-remove" [disabled]="busy()" (click)="removeSegment($index)">
+                {{ 'regista.chat.segment-remove' | translate }}
+              </button>
+            </li>
+          }
+        </ol>
+      }
+
       <label class="sr-only" for="regista-chat-input">{{ 'regista.chat.input-label' | translate }}</label>
       <textarea
         id="regista-chat-input"
@@ -113,8 +142,11 @@
         rows="3"
         [disabled]="busy() || working() || waiting()"
         [placeholder]="'regista.chat.placeholder' | translate"
-        [ngModel]="draft()"
-        (ngModelChange)="draft.set($event)"
+        [value]="draft()"
+        (beforeinput)="onBeforeInput($event)"
+        (input)="onInput($event)"
+        (paste)="onPaste($event)"
+        (drop)="onDrop($event)"
         (keydown.control.enter)="send()"
       ></textarea>
       <div class="regista-chat-actions">

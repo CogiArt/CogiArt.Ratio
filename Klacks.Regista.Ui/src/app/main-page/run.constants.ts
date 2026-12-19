@@ -4,7 +4,7 @@
  * The values of Regista's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
  * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll interval while a run works
  * in the background, the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
- * the end the conversation must be scrolled to follow new messages.
+ * the end the conversation must be scrolled to follow new messages, the kinds of a message segment and the input types that count as typed.
  */
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from '../regista.constants';
 
@@ -22,6 +22,20 @@ export const STOPPED: RunStatus = 'Stopped';
 export const WORKING: RunStatus = 'Working';
 export const AWAITING_CONFIRMATION: RunStatus = 'AwaitingConfirmation';
 export const OUTCOME_UNKNOWN: CallNoticeKind = 'OutcomeUnknown';
+export type MessageSegmentKind = 'Speech' | 'Pasted' | 'Unclassified';
+export const SPEECH: MessageSegmentKind = 'Speech';
+export const PASTED: MessageSegmentKind = 'Pasted';
+export const TYPED_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'insertText',
+  'insertCompositionText',
+  'insertFromComposition',
+  'insertLineBreak',
+  'insertParagraph',
+  'historyUndo',
+  'historyRedo',
+]);
+export const TYPED_DELETE_PREFIX = 'delete';
+export const TEXT_PLAIN = 'text/plain';
 export const RUNS_PATH = '/api/runs';
 export const CONFIRMATIONS_SEGMENT = 'confirmations';
 export const CANCEL_SEGMENT = 'cancel';

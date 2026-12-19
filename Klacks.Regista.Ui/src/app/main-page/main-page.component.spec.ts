@@ -6,6 +6,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
+import { beforeInput, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
 import { RunView } from './run-view.interface';
 
@@ -18,8 +19,8 @@ function waitingRun(): RunView {
     status: 'AwaitingConfirmation',
     stopReason: 'None',
     messages: [
-      { role: 'Owner', text: 'Draft a letter' },
-      { role: 'Assistant', text: '<b>I prepared it</b>' },
+      { role: 'Owner', text: 'Draft a letter', segments: [] },
+      { role: 'Assistant', text: '<b>I prepared it</b>', segments: [] },
     ],
     messageCount: 2,
     pending: [
@@ -51,10 +52,15 @@ describe('MainPageComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
+  function chatInput(element: HTMLElement): HTMLTextAreaElement {
+    return element.querySelector('#regista-chat-input') as HTMLTextAreaElement;
+  }
+
   function type(element: HTMLElement, text: string): void {
-    const input = element.querySelector('#regista-chat-input') as HTMLTextAreaElement;
+    const input = chatInput(element);
+    input.dispatchEvent(beforeInput('insertText', text));
     input.value = text;
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(inputEvent('insertText'));
   }
 
   it('shows the empty chat with an enabled input and a disabled send button', () => {
@@ -74,7 +80,7 @@ describe('MainPageComponent', () => {
 
     const request = TestBed.inject(HttpTestingController).expectOne('/api/runs');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ message: 'Draft a letter', continueRunId: null });
+    expect(request.request.body).toEqual({ segments: [{ kind: 'Speech', text: 'Draft a letter' }], continueRunId: null });
     request.flush(waitingRun());
     fixture.detectChanges();
 
@@ -95,7 +101,7 @@ describe('MainPageComponent', () => {
 
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`);
     expect(request.request.body).toEqual({ decision: 'Approve' });
-    request.flush({ ...waitingRun(), status: 'Answered', pending: [], messages: [...waitingRun().messages, { role: 'Assistant', text: 'Done' }] });
+    request.flush({ ...waitingRun(), status: 'Answered', pending: [], messages: [...waitingRun().messages, { role: 'Assistant', text: 'Done', segments: [] }] });
     fixture.detectChanges();
 
     expect(element.querySelector('.regista-confirm-card')).toBeNull();
@@ -124,7 +130,7 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.draft.set('And now?');
     fixture.componentInstance.send();
     const next = controller.expectOne('/api/runs');
-    expect(next.request.body).toEqual({ message: 'And now?', continueRunId: RUN_ID });
+    expect(next.request.body).toEqual({ segments: [{ kind: 'Speech', text: 'And now?' }], continueRunId: RUN_ID });
     next.flush({ ...waitingRun(), id: 'other', pending: [] });
   });
 
@@ -143,7 +149,7 @@ describe('MainPageComponent', () => {
       vi.advanceTimersByTime(1000);
       controller
         .expectOne((request) => request.url === `/api/runs/${RUN_ID}`)
-        .flush({ ...waitingRun(), status: 'Answered', pending: [], messages: [{ role: 'Assistant', text: 'Done' }], messageCount: 3 });
+        .flush({ ...waitingRun(), status: 'Answered', pending: [], messages: [{ role: 'Assistant', text: 'Done', segments: [] }], messageCount: 3 });
       fixture.detectChanges();
 
       const items = Array.from(element.querySelectorAll('.regista-message-text, .regista-decision-trace')).map((node) => node.textContent?.trim());
@@ -203,7 +209,7 @@ describe('MainPageComponent', () => {
         status: 'Working',
         pending: [],
         notices: [],
-        messages: [{ role: 'Owner', text: 'Hello' }],
+        messages: [{ role: 'Owner', text: 'Hello', segments: [] }],
         messageCount: 1,
       });
       fixture.detectChanges();
@@ -214,7 +220,7 @@ describe('MainPageComponent', () => {
       vi.advanceTimersByTime(1000);
       const poll = controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`);
       expect(poll.request.params.get('after')).toBe('1');
-      poll.flush({ ...waitingRun(), status: 'Answered', pending: [], notices: [], messages: [{ role: 'Assistant', text: 'Hi' }], messageCount: 2 });
+      poll.flush({ ...waitingRun(), status: 'Answered', pending: [], notices: [], messages: [{ role: 'Assistant', text: 'Hi', segments: [] }], messageCount: 2 });
       fixture.detectChanges();
 
       const texts = Array.from(element.querySelectorAll('.regista-message-text')).map((node) => node.textContent);
@@ -445,5 +451,156 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.regista-call-notice')?.textContent).toContain('regista.call.outcome-unknown');
     expect(element.querySelector('#regista-chat-error')?.textContent).toContain('regista.error.failed');
     expect(element.querySelector('.regista-decision-trace')).toBeNull();
+  });
+
+  describe('composer', () => {
+    it('turns pasted text into a marked block and sends the segments in order', () => {
+      const { fixture, element } = render();
+      type(element, 'Summarise this: ');
+      const input = chatInput(element);
+      input.setSelectionRange(input.value.length, input.value.length);
+      const paste = pasteEvent('Quarterly figures');
+      input.dispatchEvent(paste);
+      fixture.detectChanges();
+
+      expect(paste.defaultPrevented).toBe(true);
+      expect(input.value).toBe('');
+      expect(element.querySelector('.regista-chat-segment-pasted .regista-chat-segment-text')?.textContent).toBe('Quarterly figures');
+      expect(element.querySelector('.regista-chat-segment-pasted .regista-chat-segment-label')?.textContent).toContain('regista.chat.pasted-label');
+      expect(element.querySelector('.regista-chat-segment-pasted textarea, .regista-chat-segment-pasted input, .regista-chat-segment-pasted [contenteditable]')).toBeNull();
+
+      type(element, 'Thanks');
+      fixture.detectChanges();
+      (element.querySelector('#regista-chat-send') as HTMLButtonElement).click();
+      const request = TestBed.inject(HttpTestingController).expectOne('/api/runs');
+      expect(request.request.body).toEqual({
+        segments: [
+          { kind: 'Speech', text: 'Summarise this: ' },
+          { kind: 'Pasted', text: 'Quarterly figures' },
+          { kind: 'Speech', text: 'Thanks' },
+        ],
+        continueRunId: null,
+      });
+      request.flush({ ...waitingRun(), pending: [] });
+      fixture.detectChanges();
+      expect(element.querySelector('#regista-chat-segments')).toBeNull();
+    });
+
+    it('keeps the text after the caret in the input when pasting in the middle', () => {
+      const { fixture, element } = render();
+      type(element, 'Before after');
+      const input = chatInput(element);
+      input.setSelectionRange(7, 7);
+      input.dispatchEvent(pasteEvent('PASTE'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.segments()).toEqual([
+        { kind: 'Speech', text: 'Before ' },
+        { kind: 'Pasted', text: 'PASTE' },
+      ]);
+      expect(fixture.componentInstance.draft()).toBe('after');
+    });
+
+    it('turns dropped text into a pasted block', () => {
+      const { fixture, element } = render();
+      const drop = dropEvent('Dragged text');
+      chatInput(element).dispatchEvent(drop);
+      fixture.detectChanges();
+
+      expect(drop.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Dragged text' }]);
+    });
+
+    it('turns an input type outside the allow-list into a pasted block', () => {
+      const { fixture, element } = render();
+      const replacement = beforeInput('insertReplacementText', 'the');
+      chatInput(element).dispatchEvent(replacement);
+      fixture.detectChanges();
+
+      expect(replacement.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'the' }]);
+    });
+
+    it('counts text from an input method editor (Safari composition events) as typed', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      const events = ['insertFromComposition', 'deleteCompositionText', 'deleteByComposition', 'insertCompositionText'].map((inputType) =>
+        beforeInput(inputType, null),
+      );
+      for (const event of events) {
+        input.dispatchEvent(event);
+      }
+
+      input.value = '日本語';
+      input.dispatchEvent(inputEvent('insertFromComposition'));
+      fixture.detectChanges();
+
+      expect(events.map((event) => event.defaultPrevented)).toEqual([false, false, false, false]);
+      expect(fixture.componentInstance.segments()).toEqual([]);
+      expect(fixture.componentInstance.draft()).toBe('日本語');
+    });
+
+    it('fails closed: text that arrives without a typed beforeinput becomes a pasted block', () => {
+      const { fixture, element } = render();
+      type(element, 'My words ');
+      const input = chatInput(element);
+      input.value = 'My words Autofilled';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.segments()).toEqual([
+        { kind: 'Speech', text: 'My words ' },
+        { kind: 'Pasted', text: 'Autofilled' },
+      ]);
+      expect(fixture.componentInstance.draft()).toBe('');
+    });
+
+    it('fails closed after a typed beforeinput that brought no input: the next untyped input is a pasted block', () => {
+      const { fixture, element } = render();
+      const input = chatInput(element);
+      input.dispatchEvent(beforeInput('deleteContentBackward'));
+      input.value = 'Autofilled';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Autofilled' }]);
+      expect(fixture.componentInstance.draft()).toBe('');
+    });
+
+    it('removes a block with its button and sends only pasted text when nothing was typed', () => {
+      const { fixture, element } = render();
+      chatInput(element).dispatchEvent(pasteEvent('First'));
+      chatInput(element).dispatchEvent(pasteEvent('Second'));
+      fixture.detectChanges();
+
+      (element.querySelector('.regista-chat-segment-remove') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Second' }]);
+      expect((element.querySelector('#regista-chat-send') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('marks the pasted segments of an owner message in the conversation', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([
+        {
+          ...waitingRun(),
+          pending: [],
+          messages: [
+            {
+              role: 'Owner',
+              text: 'Look\n\nPASTED',
+              segments: [
+                { kind: 'Speech', text: 'Look' },
+                { kind: 'Pasted', text: 'PASTED' },
+              ],
+            },
+          ],
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.regista-message-pasted .regista-message-text')?.textContent).toBe('PASTED');
+      expect(Array.from(element.querySelectorAll('.regista-message-text')).map((node) => node.textContent)).toEqual(['Look', 'PASTED']);
+    });
   });
 });

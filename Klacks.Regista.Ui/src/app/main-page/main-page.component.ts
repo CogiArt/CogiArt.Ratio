@@ -1,7 +1,10 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Main page "Regista": the conversation with the orchestrator. The owner types a request; the run works in the background and the
+ * Main page "Regista": the conversation with the orchestrator. The owner writes a request: what the owner types or dictates is
+ * speech; anything pasted, dropped or entered another way becomes a marked, read-only block with a remove button (the kind comes from
+ * the input event, never from the text; an input the page cannot classify counts as pasted); the request is sent as these segments in
+ * order, and the conversation marks the pasted segments of the owner's messages; the run works in the background and the
  * page polls it every second while it works (only the new messages, from the run's message cursor), with a Cancel button. It shows the
  * owner's and Regista's messages run by run, a confirmation card for every tool call that waits (app, tool, exactly the stored
  * arguments, until when; buttons Allow and Decline, the only way a waiting call runs, enabled only while the run waits; a new request
@@ -21,6 +24,8 @@
  * @param decisions - The decision traces per run id, kept on the page because the run API returns only waiting cards
  * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
+ * @param segments - The closed segments of the message being written (the open draft follows them as speech)
+ * @param draft - The owner's open words in the input
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param openSettings - Emits the settings section a notice's button opens
  */
@@ -39,7 +44,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, retry, switchMap, timer } from 'rxjs';
 import {
@@ -63,16 +67,20 @@ import {
   NOTICE_SECTIONS,
   OUTCOME_UNKNOWN,
   OWNER_ROLE,
+  PASTED,
   POLL_INTERVAL_MS,
   POLL_RETRIES,
   STOP_REASON_KEYS,
   STOPPED,
+  TEXT_PLAIN,
   WORKING,
   WORKING_CONFIRMED_KEY,
   WORKING_KEY,
 } from './run.constants';
 import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
+import { hasContent, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
+import { MessageSegment } from './message-segment.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { DecisionTrace } from './decision-trace.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
@@ -81,7 +89,7 @@ import { RunsService } from './runs.service';
 
 @Component({
   selector: 'regista-main-page',
-  imports: [TranslateModule, FormsModule, DatePipe],
+  imports: [TranslateModule, DatePipe],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,6 +100,7 @@ export class MainPageComponent {
   private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
   private followEnd = true;
   private shownItems = 0;
+  private typedPending = false;
 
   readonly openSettings = output<SettingsSection>();
 
@@ -101,6 +110,8 @@ export class MainPageComponent {
   readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
   readonly errorKey = signal<string | null>(null);
   readonly draft = signal('');
+  readonly segments = signal<MessageSegment[]>([]);
+  readonly pasted = PASTED;
   readonly ownerRole = OWNER_ROLE;
   readonly approve = APPROVE;
   readonly decline = DECLINE;
@@ -109,7 +120,7 @@ export class MainPageComponent {
   readonly notices = computed<ConnectionNotice[]>(() => this.runs().at(-1)?.notices ?? []);
   readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
   readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
-  readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.draft().trim().length > 0);
+  readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && hasContent(this.segments(), this.draft()));
   readonly activityKey = computed(() => {
     if (this.deciding()) {
       return WORKING_CONFIRMED_KEY;
@@ -185,18 +196,60 @@ export class MainPageComponent {
   }
 
   send(): void {
-    const message = this.draft().trim();
     if (!this.canSend()) {
       return;
     }
 
+    const segments = messageSegments(this.segments(), this.draft());
     const previous = this.runs().at(-1)?.id ?? null;
     this.followEnd = true;
-    this.track(this.service.start(message, previous), (view) => {
+    this.track(this.service.start(segments, previous), (view) => {
       this.runs.update((runs) => [...runs, view]);
+      this.segments.set([]);
       this.draft.set('');
       this.pollWhileWorking(view);
     });
+  }
+
+  onBeforeInput(event: Event): void {
+    const input = event as InputEvent;
+    if (isTypedInput(input.inputType)) {
+      this.typedPending = true;
+      return;
+    }
+
+    this.takePasted(event, input.data ?? input.dataTransfer?.getData(TEXT_PLAIN) ?? '');
+  }
+
+  onInput(event: Event): void {
+    const input = event.target as HTMLTextAreaElement;
+    const typed = this.typedPending && isTypedInput((event as InputEvent).inputType ?? '');
+    this.typedPending = false;
+    if (typed) {
+      this.draft.set(input.value);
+      return;
+    }
+
+    const insertion = splitInsertion(this.draft(), input.value);
+    if (insertion.inserted.length === 0) {
+      this.draft.set(input.value);
+      return;
+    }
+
+    this.segments.update((segments) => withPasted(segments, insertion.before, insertion.inserted));
+    this.setDraft(input, insertion.after);
+  }
+
+  onPaste(event: Event): void {
+    this.takePasted(event, (event as ClipboardEvent).clipboardData?.getData(TEXT_PLAIN) ?? '');
+  }
+
+  onDrop(event: Event): void {
+    this.takePasted(event, (event as DragEvent).dataTransfer?.getData(TEXT_PLAIN) ?? '');
+  }
+
+  removeSegment(index: number): void {
+    this.segments.update((segments) => segments.filter((_, position) => position !== index));
   }
 
   decide(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
@@ -245,6 +298,22 @@ export class MainPageComponent {
   private remember(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
     const trace: DecisionTrace = { afterMessage: run.messages.length, decision, app: pending.connectionName, tool: pending.toolName };
     this.decisions.update((decisions) => ({ ...decisions, [run.id]: [...(decisions[run.id] ?? []), trace] }));
+  }
+
+  private takePasted(event: Event, pasted: string): void {
+    event.preventDefault();
+    this.typedPending = false;
+    const input = event.target as HTMLTextAreaElement;
+    const text = this.draft();
+    const start = input.selectionStart ?? text.length;
+    const end = input.selectionEnd ?? text.length;
+    this.segments.update((segments) => withPasted(segments, text.slice(0, start), pasted));
+    this.setDraft(input, text.slice(end));
+  }
+
+  private setDraft(input: HTMLTextAreaElement, text: string): void {
+    this.draft.set(text);
+    input.value = text;
   }
 
   private resync(runId: string): void {

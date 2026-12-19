@@ -1,7 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Talks to Regista's run routes: starts a run with the owner's message (optionally continuing the conversation of an earlier run),
+ * Talks to Regista's run routes: starts a run with the owner's message segments (speech and pasted, in order; optionally continuing the conversation of an earlier run),
  * reads a run from a message cursor on, cancels a run and sends the owner's click on a confirmation card. Starting and deciding answer
  * at once with the run's view while the run works on in the background; the page polls with read. The request guard header is added
  * by the app's interceptor.
@@ -10,14 +10,15 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { AFTER_PARAM, CANCEL_SEGMENT, ConfirmationDecision, CONFIRMATIONS_SEGMENT, RUNS_PATH } from './run.constants';
+import { MessageSegment } from './message-segment.interface';
 import { RunView } from './run-view.interface';
 
 @Injectable({ providedIn: 'root' })
 export class RunsService {
   private readonly http = inject(HttpClient);
 
-  start(message: string, continueRunId: string | null): Observable<RunView> {
-    return this.http.post<RunView>(RUNS_PATH, { message, continueRunId });
+  start(segments: MessageSegment[], continueRunId: string | null): Observable<RunView> {
+    return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId });
   }
 
   read(runId: string, after: number): Observable<RunView> {

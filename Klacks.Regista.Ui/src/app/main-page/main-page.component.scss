@@ -263,3 +263,41 @@
   border: var(--borderWidthThin) solid var(--colorWarning);
   border-radius: var(--radiusMd);
 }
+
+.regista-chat-segments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+  max-height: 10rem;
+  margin: 0 0 var(--spaceSm);
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.regista-chat-segment {
+  display: flex;
+  gap: var(--spaceSm);
+  align-items: flex-start;
+}
+
+.regista-chat-segment-text {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.regista-chat-segment-pasted,
+.regista-message-pasted {
+  margin: var(--spaceXs) 0;
+  padding: var(--spaceXs) var(--spaceSm);
+  border-left: var(--borderWidthThin) solid var(--cardBorderColor);
+  background: var(--backgroundColorSubCards);
+}
+
+.regista-chat-segment-label,
+.regista-message-pasted-label {
+  display: block;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
