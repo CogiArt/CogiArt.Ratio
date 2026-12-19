@@ -2,6 +2,7 @@
 
 using System.Text.Json.Nodes;
 using Klacks.Common.Api.Llm.Providers;
+using Klacks.Regista.Api.Application.Memory;
 
 namespace Klacks.Regista.Api.Application.Orchestration;
 
@@ -35,6 +36,11 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private OrchestrationStopReason _stopReason = OrchestrationStopReason.None;
     private bool _cancelRequested;
     private const string OwnerTextSeparator = "\n\n";
+    private IReadOnlyList<ActiveItemView>? _activeItems;
+    private RunMemoryState _memoryState = RunMemoryState.None;
+    private IReadOnlyList<MemoryCandidateView> _offered = [];
+    private IReadOnlyList<MemoryItemView> _stored = [];
+    private bool _capReached;
 
     public Guid Id { get; } = id;
 
@@ -47,6 +53,17 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
     /// <summary>The segments of the owner's message of this run (empty until the run took it).</summary>
     public IReadOnlyList<MessageSegment> OwnerSegments { get; private set; } = [];
+
+    public RunMemoryState MemoryState
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _memoryState;
+            }
+        }
+    }
 
     public OrchestrationToolset Toolset { get; private set; } = OrchestrationToolset.Empty;
 
@@ -115,13 +132,20 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <param name="toolset">The tools offered to the model</param>
     /// <param name="systemPrompt">The system prompt of every round</param>
     /// <param name="notices">The notices about missing connections or model</param>
-    internal void Prepare(OrchestrationToolset toolset, string systemPrompt, IReadOnlyList<ConnectionNotice> notices)
+    /// <param name="activeItems">The owner's items in the system prompt, or null when the memory was not available</param>
+    internal void Prepare(
+        OrchestrationToolset toolset, string systemPrompt, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<ActiveItemView>? activeItems)
     {
         Toolset = toolset;
         SystemPrompt = systemPrompt;
         lock (_sync)
         {
             _notices = notices;
+            _activeItems = activeItems;
+            if (activeItems is null)
+            {
+                _memoryState = RunMemoryState.Unavailable;
+            }
         }
     }
 
@@ -272,6 +296,10 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
             _messages.Add(new RunMessageView(RunMessageRole.Assistant, text, []));
             _status = OrchestrationRunStatus.Answered;
+            if (_memoryState != RunMemoryState.Unavailable)
+            {
+                _memoryState = RunMemoryState.Done;
+            }
         }
     }
 
@@ -329,7 +357,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             var from = Math.Clamp(after, 0, _messages.Count);
-            return new RunView(Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList());
+            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached);
+            return new RunView(
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory);
         }
     }
 

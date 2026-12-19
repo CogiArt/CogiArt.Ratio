@@ -86,7 +86,7 @@ public class ConnectionNoticesTests
         var notices = ConnectionNotices.Of(catalog, KnownAppConnections.From([Summary(pennino, RegistaKnownApps.PenninoServerName)]));
 
         notices.ShouldBe([new ConnectionNotice(ConnectionNoticeKind.NotConnected, "Distill"), new ConnectionNotice(ConnectionNoticeKind.NeedsAttention, "Pennino")]);
-        OrchestrationSystemPrompt.Build(catalog, notices).ShouldContain("- Distill: not connected");
+        OrchestrationSystemPrompt.Build(catalog, notices, []).ShouldContain("- Distill: not connected");
     }
 
     private static McpClientCatalog Catalog(params McpClientConnectionState[] connections) => new([], connections);

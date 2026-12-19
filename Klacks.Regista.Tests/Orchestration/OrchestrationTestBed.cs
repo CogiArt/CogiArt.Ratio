@@ -58,20 +58,23 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     /// <param name="connectPeer">True to connect a fake Pennino</param>
     /// <param name="peerServerName">The server name the fake app reports</param>
     /// <param name="callDeadlineSeconds">The library's call deadline, or null for its default</param>
+    /// <param name="services">Further test services, registered after the bed's own (for example a failing memory store)</param>
     internal static async Task<OrchestrationTestBed> StartAsync(
         IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true, string peerServerName = FakeAppPeer.ServerName,
-        int? callDeadlineSeconds = null)
+        int? callDeadlineSeconds = null, Action<IServiceCollection>? services = null)
     {
         await TestDatabase.ResetAsync();
         var llm = new ScriptedLlm();
-        var factory = new RegistaApiFactory(settings, services =>
+        var factory = new RegistaApiFactory(settings, collection =>
         {
-            services.RemoveAll<ILlmProviderFactory>();
-            services.AddSingleton<ILlmProviderFactory>(llm);
+            collection.RemoveAll<ILlmProviderFactory>();
+            collection.AddSingleton<ILlmProviderFactory>(llm);
             if (callDeadlineSeconds is { } deadline)
             {
-                services.PostConfigure<KlacksCommonOptions>(options => options.McpClient.CallDeadlineSeconds = deadline);
+                collection.PostConfigure<KlacksCommonOptions>(options => options.McpClient.CallDeadlineSeconds = deadline);
             }
+
+            services?.Invoke(collection);
         });
         var client = factory.CreateGuardedClient();
         (await client.PostAsJsonAsync(SetupPath, new { password = OwnerPassword })).StatusCode.ShouldBe(HttpStatusCode.NoContent);

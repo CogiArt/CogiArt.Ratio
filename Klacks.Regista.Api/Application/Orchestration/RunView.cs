@@ -4,9 +4,10 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 
 /// <summary>
 /// The state of one run as the UI gets it: status, stop reason, the conversation from a cursor on (<see cref="MessageCount"/> is the
-/// cursor of the next read), the calls waiting for the owner, the notices about missing connections and the notices about writing calls
-/// (unknown outcome, not run, refused, repeat refused), which stay when the run stops.
+/// cursor of the next read), the calls waiting for the owner, the notices about missing connections, the notices about writing calls
+/// (unknown outcome, not run, refused, repeat refused), which stay when the run stops, and the memory part.
 /// </summary>
 public sealed record RunView(
     Guid Id, OrchestrationRunStatus Status, OrchestrationStopReason StopReason, IReadOnlyList<RunMessageView> Messages, int MessageCount,
-    IReadOnlyList<PendingConfirmationView> Pending, IReadOnlyList<ConnectionNotice> Notices, IReadOnlyList<CallNoticeView> CallNotices);
+    IReadOnlyList<PendingConfirmationView> Pending, IReadOnlyList<ConnectionNotice> Notices, IReadOnlyList<CallNoticeView> CallNotices,
+    RunMemoryView Memory);

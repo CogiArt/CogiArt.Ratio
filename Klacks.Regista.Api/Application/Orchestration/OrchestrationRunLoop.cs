@@ -9,6 +9,7 @@ using Klacks.Common.Api.Llm.Providers;
 using Klacks.Common.Api.McpClient;
 using Klacks.Common.Api.McpClient.Run;
 using Klacks.Common.Api.McpClient.Service;
+using Klacks.Regista.Api.Application.Memory;
 using Klacks.Regista.Api.Domain.Constants;
 using Microsoft.Extensions.Options;
 
@@ -22,17 +23,19 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// runs, the loop waits for it with Pennino's result tool itself (<see cref="PenninoJobStatus"/>), without asking the model; those waits
 /// have their own cap. Caps: rounds (no tools on the last one), tool calls, job waits, working time and tokens
 /// (<see cref="RegistaOrchestrationOptions"/>). A failure of the model or of a call stops the run (never left working). Logs only run
-/// ids, counts, outcomes and exception types, never a message or tool content.
+/// ids, counts, outcomes and exception types, never a message or tool content. At run start the owner's active items are read and put
+/// into the system prompt; when the memory cannot be read, the run works without them.
 /// </summary>
 /// <param name="mcp">The library's McpClient area of the current owner</param>
 /// <param name="connections">The library's connection list (the server names that tell which app a connection is)</param>
 /// <param name="llms">The library's model resolution</param>
+/// <param name="memory">The owner's memory (its active items at run start)</param>
 /// <param name="options">The caps</param>
 /// <param name="clock">The time source</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
 public sealed class OrchestrationRunLoop(
-    IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IOptions<RegistaOrchestrationOptions> options,
-    TimeProvider clock, ILogger<OrchestrationRunLoop> logger)
+    IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory,
+    IOptions<RegistaOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationRunLoop> logger)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -50,6 +53,7 @@ public sealed class OrchestrationRunLoop(
     public Task WorkAsync(OrchestrationRunState state, CancellationToken cancellation) =>
         TimedAsync(state, cancellation, async token =>
         {
+            var activeItems = await ReadActiveItemsAsync(state, token);
             var catalog = await mcp.GetCatalogAsync(McpClientCatalogMode.Refresh, token);
             var apps = KnownAppConnections.From(await connections.ListAsync(token));
             var llm = await llms.ResolveForTaskAsync(RegistaLlmTaskKeys.Orchestration, token);
@@ -59,7 +63,8 @@ public sealed class OrchestrationRunLoop(
                 notices.Add(new ConnectionNotice(ConnectionNoticeKind.NoModel, string.Empty));
             }
 
-            state.Prepare(OrchestrationToolset.From(catalog, apps), OrchestrationSystemPrompt.Build(catalog, notices), notices);
+            var memoryTexts = activeItems?.Select(item => item.Text).ToList() ?? [];
+            state.Prepare(OrchestrationToolset.From(catalog, apps), OrchestrationSystemPrompt.Build(catalog, notices, memoryTexts), notices, activeItems);
             if (llm is null)
             {
                 state.Stop(OrchestrationStopReason.NoModel);
@@ -139,6 +144,21 @@ public sealed class OrchestrationRunLoop(
             { Result: { } result } => ToolResultForModel.Of(name, result),
             _ => ToolResultForModel.Plain(name, McpClientCallOutcome.PendingNotFound.ToString(), McpClientCallTexts.PendingNotFound),
         };
+
+    /// <summary>The owner's active items, or null when the memory cannot be read (the run works on without them; never fails because of it).</summary>
+    private async Task<IReadOnlyList<ActiveItemView>?> ReadActiveItemsAsync(OrchestrationRunState state, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var items = await memory.ActiveItemsAsync(state.OwnerId, cancellationToken);
+            return items.Select(item => new ActiveItemView(item.Id, item.Text)).ToList();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Orchestration run {RunId}: memory not available ({ExceptionType})", state.Id, exception.GetType().Name);
+            return null;
+        }
+    }
 
     private async Task TimedAsync(OrchestrationRunState state, CancellationToken cancellation, Func<CancellationToken, Task> work)
     {

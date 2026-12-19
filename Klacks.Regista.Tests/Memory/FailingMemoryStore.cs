@@ -1,0 +1,48 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using Klacks.Regista.Api.Application.Memory;
+using Klacks.Regista.Api.Domain.Memory;
+
+namespace Klacks.Regista.Tests.Memory;
+
+/// <summary>
+/// A memory store whose every call fails, as the store does when the database cannot be reached; the run must work on without the
+/// items block and say that the memory was not available.
+/// </summary>
+internal sealed class FailingMemoryStore : IMemoryStore
+{
+    private const string Unreachable = "The memory database cannot be reached (test).";
+
+    public Task<IReadOnlyList<MemoryItem>> ActiveItemsAsync(int ownerId, CancellationToken cancellationToken) => Fail<IReadOnlyList<MemoryItem>>();
+
+    public Task<IReadOnlyList<MemoryCandidate>> RecentRejectionsAsync(int ownerId, int limit, CancellationToken cancellationToken) =>
+        Fail<IReadOnlyList<MemoryCandidate>>();
+
+    public Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken) =>
+        Fail<IReadOnlyList<MemoryCandidate>>();
+
+    public Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
+        Fail<MemoryCandidate?>();
+
+    public Task<MemoryCandidate> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) => Fail<MemoryCandidate>();
+
+    public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
+        Fail<IReadOnlyList<MemoryCandidate>>();
+
+    public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>
+        Fail<MemoryActivationResult>();
+
+    public Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
+
+    public Task<MemoryOutcome> ChangeItemAsync(int ownerId, Guid itemId, string text, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
+
+    public Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
+
+    public Task<MemoryOutcome> DeleteItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
+
+    public Task<MemoryOutcome> DeleteCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) => Fail<MemoryOutcome>();
+
+    public Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken) => Fail<MemoryOverview>();
+
+    private static Task<T> Fail<T>() => Task.FromException<T>(new InvalidOperationException(Unreachable));
+}
