@@ -1281,6 +1281,20 @@ describe('MainPageComponent', () => {
       expect(notices).toEqual(['regista.memory.incomplete']);
     });
 
+    it('says that a command could not be noted next to what was noted, and says nothing without the flag', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([answeredRun({ state: 'Done', stored: [memoryItem()], commandDiscarded: true })]);
+      fixture.detectChanges();
+
+      const notices = () => Array.from(element.querySelectorAll('.regista-run-memory-notice')).map((node) => node.textContent?.trim());
+      expect(notices()).toEqual(['regista.memory.command-discarded']);
+
+      fixture.componentInstance.runs.set([answeredRun({ state: 'Done', stored: [memoryItem()] })]);
+      fixture.detectChanges();
+
+      expect(notices()).toEqual([]);
+    });
+
     it('names the old item a directly stored item may contradict and points to the Memory page', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([

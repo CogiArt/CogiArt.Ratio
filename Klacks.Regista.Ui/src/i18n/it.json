@@ -58,6 +58,7 @@
   "regista.memory.candidate.title": "Regista deve ricordarselo?",
   "regista.memory.cap-reached": "La memoria è piena; la tua istruzione non è stata salvata. Quale indicazione può andare? Ritirala o accorciala nella pagina Memoria, poi ripetila.",
   "regista.memory.change": "Modifica",
+  "regista.memory.command-discarded": "Il tuo comando non ha potuto essere annotato.",
   "regista.memory.created": "Dal {{date}}",
   "regista.memory.delete": "Elimina",
   "regista.memory.edit-label": "Testo dell’indicazione",

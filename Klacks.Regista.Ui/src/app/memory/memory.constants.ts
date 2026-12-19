@@ -58,4 +58,4 @@ export const MEMORY_ERROR_FAILED_KEY = 'regista.memory.error.failed';
 export const MEMORY_HTTP_NOT_FOUND = 404;
 export const MEMORY_HTTP_CONFLICT = 409;
 
-export const EMPTY_RUN_MEMORY: RunMemory = { state: 'None', activeItems: [], offered: [], stored: [], capReached: false, mayContradict: [], incomplete: false };
+export const EMPTY_RUN_MEMORY: RunMemory = { state: 'None', activeItems: [], offered: [], stored: [], capReached: false, mayContradict: [], incomplete: false, commandDiscarded: false };

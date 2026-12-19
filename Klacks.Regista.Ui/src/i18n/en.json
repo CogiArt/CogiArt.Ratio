@@ -58,6 +58,7 @@
   "regista.memory.candidate.title": "Should Regista remember this?",
   "regista.memory.cap-reached": "The memory is full; your instruction was not saved. Which item can go? Withdraw or shorten it on the Memory page, then say it again.",
   "regista.memory.change": "Change",
+  "regista.memory.command-discarded": "Your command could not be noted.",
   "regista.memory.created": "Since {{date}}",
   "regista.memory.delete": "Delete",
   "regista.memory.edit-label": "Text of the item",

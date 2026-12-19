@@ -49,6 +49,7 @@ public class RestrictedSessionRunViewTests
         restricted.GetProperty("mayContradict").GetArrayLength().ShouldBe(0);
         restricted.GetProperty("capReached").GetBoolean().ShouldBeFalse();
         restricted.GetProperty("incomplete").GetBoolean().ShouldBeFalse();
+        restricted.GetProperty("commandDiscarded").GetBoolean().ShouldBeFalse();
     }
 
     private static async Task AddActiveItemAsync(string text)

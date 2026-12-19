@@ -58,6 +58,7 @@
   "regista.memory.candidate.title": "Regista doit-il retenir ceci ?",
   "regista.memory.cap-reached": "La mémoire est pleine ; ta consigne n’a pas été enregistrée. Quelle consigne peut partir ? Retire-la ou raccourcis-la sur la page Mémoire, puis redis-le.",
   "regista.memory.change": "Modifier",
+  "regista.memory.command-discarded": "Ta commande n’a pas pu être notée.",
   "regista.memory.created": "Depuis le {{date}}",
   "regista.memory.delete": "Supprimer",
   "regista.memory.edit-label": "Texte de la consigne",

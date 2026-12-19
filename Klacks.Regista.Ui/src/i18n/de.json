@@ -58,6 +58,7 @@
   "regista.memory.candidate.title": "Soll Regista sich das merken?",
   "regista.memory.cap-reached": "Das Gedächtnis ist voll; deine Anweisung wurde nicht gespeichert. Welche Vorgabe kann weg? Nimm sie auf der Seite Gedächtnis zurück oder kürze sie, dann sag es noch einmal.",
   "regista.memory.change": "Ändern",
+  "regista.memory.command-discarded": "Dein Befehl konnte nicht vermerkt werden.",
   "regista.memory.created": "Seit {{date}}",
   "regista.memory.delete": "Löschen",
   "regista.memory.edit-label": "Text der Vorgabe",

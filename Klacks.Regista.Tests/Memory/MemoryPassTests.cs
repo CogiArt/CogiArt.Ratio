@@ -196,6 +196,7 @@ public class MemoryPassTests
         var result = await PassAsync(bed, [[Speech("Merk dir Si")]]);
 
         result.State.ShouldBe(RunMemoryState.NotNoted);
+        result.CommandDiscarded.ShouldBeFalse();
         result.Stored.ShouldBeEmpty();
         await CountsAsync(items: 0, candidates: 0);
     }
@@ -236,6 +237,37 @@ public class MemoryPassTests
 
         result.State.ShouldBe(RunMemoryState.Done);
         result.Stored.ShouldHaveSingleItem();
+        result.CommandDiscarded.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task A_discarded_command_next_to_an_offered_proposal_is_reported_and_the_state_stays_done()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            Entry("Preference", "Keep answers short.", "mir bitte kurz", false),
+            Entry("Rule", "Never send mail.", "nie senden", true))));
+
+        var result = await PassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Offered.ShouldHaveSingleItem();
+        result.CommandDiscarded.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task A_clean_pass_and_a_discarded_proposal_do_not_report_a_discarded_command()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            Entry("Rule", "Address customers formally.", "per Sie", true),
+            Entry("Preference", "Keep answers short.", "nicht im Text", false))));
+
+        var result = await PassAsync(bed, [[Speech("Kunden per Sie")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Stored.ShouldHaveSingleItem();
+        result.CommandDiscarded.ShouldBeFalse();
     }
 
     [Test]

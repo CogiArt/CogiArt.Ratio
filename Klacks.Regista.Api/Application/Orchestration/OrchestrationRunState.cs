@@ -43,6 +43,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private IReadOnlyList<MemoryContradictionView> _mayContradict = [];
     private bool _capReached;
     private bool _incomplete;
+    private bool _commandDiscarded;
 
     public Guid Id { get; } = id;
 
@@ -360,6 +361,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             _mayContradict = result.MayContradict;
             _capReached = result.CapReached;
             _incomplete = result.Incomplete;
+            _commandDiscarded = result.CommandDiscarded;
         }
     }
 
@@ -391,7 +393,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             var from = Math.Clamp(after, 0, _messages.Count);
-            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete);
+            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded);
             return new RunView(
                 Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory);
         }

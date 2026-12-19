@@ -10,6 +10,9 @@
 @if (memory().capReached) {
   <p class="regista-run-memory-notice" role="alert">{{ 'regista.memory.cap-reached' | translate }}</p>
 }
+@if (memory().commandDiscarded) {
+  <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.command-discarded' | translate }}</p>
+}
 @if (unavailable()) {
   <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.unavailable' | translate }}</p>
 }

@@ -14,4 +14,5 @@ export interface RunMemory {
   capReached: boolean;
   mayContradict: MemoryContradiction[];
   incomplete: boolean;
+  commandDiscarded: boolean;
 }

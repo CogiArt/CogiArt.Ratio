@@ -7,7 +7,7 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// <summary>
 /// Brings the memory part of a run's view up to date: the run keeps only the ids of what its pass offered, stored and read; on every
 /// read the offered cards stay only while they still wait, the stored and read items only while they are still active (a stored item
-/// shows its current text), and a contradiction hint only while both its items are active. State, cap and incomplete flags stay as the pass left them.
+/// shows its current text), and a contradiction hint only while both its items are active. State, cap, incomplete and command-discarded flags stay as the pass left them.
 /// </summary>
 public static class RunMemoryCurrent
 {

@@ -1,7 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The memory part under one run: while the pass runs a short note; nothing noted, the memory full (a command was not saved) or the
+ * The memory part under one run: while the pass runs a short note; nothing noted, the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
  * under the run (Keep, Change, Reject; a decided card leaves); and, folded, the items that applied to this answer. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the

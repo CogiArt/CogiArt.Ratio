@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Klacks.Common.Api.Core;
 using Klacks.Regista.Api.Application.Memory;
+using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Domain.Memory;
 using Klacks.Regista.Tests.Orchestration;
 using Microsoft.Extensions.DependencyInjection;
@@ -141,6 +142,38 @@ public class MemoryRunViewCurrentTests
             new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null),
             CancellationToken.None);
         return result.Item!.Id;
+    }
+
+    [Test]
+    public async Task A_discarded_command_next_to_a_stored_one_is_reported_in_the_run_view_and_stays_when_it_is_read_again()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Answer briefly.", "Merk dir: kurz", true), Entry("Never send mail.", "nie senden", true))));
+        var run = Id(await bed.RunAsync("Merk dir: kurz."));
+
+        var settled = await bed.MemorySettledAsync(run);
+
+        settled.GetProperty("memory").GetProperty("state").GetString().ShouldBe(nameof(RunMemoryState.Done));
+        settled.GetProperty("memory").GetProperty("commandDiscarded").GetBoolean().ShouldBeTrue();
+        var stored = Stored(settled).Single();
+        (await bed.Client.PostAsync($"{Overview}/items/{stored.Id}/withdraw", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var again = await bed.ReadAsync(run);
+
+        Stored(again).ShouldBeEmpty();
+        again.GetProperty("memory").GetProperty("commandDiscarded").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task A_run_without_a_discarded_command_reports_none()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Answer briefly.", "Merk dir: kurz", true))));
+        var run = Id(await bed.RunAsync("Merk dir: kurz."));
+
+        var settled = await bed.MemorySettledAsync(run);
+
+        settled.GetProperty("memory").GetProperty("commandDiscarded").GetBoolean().ShouldBeFalse();
     }
 
     private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();

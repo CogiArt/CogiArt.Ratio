@@ -66,6 +66,15 @@ describe('Regista language files', () => {
     expect(CATALOGUES[language]['regista.memory.error.replaced-changed']).toBe(text);
   });
 
+  it.each([
+    ['de', 'Dein Befehl konnte nicht vermerkt werden.'],
+    ['en', 'Your command could not be noted.'],
+    ['fr', 'Ta commande n’a pas pu être notée.'],
+    ['it', 'Il tuo comando non ha potuto essere annotato.'],
+  ])('%s tells the owner that a command could not be noted', (language, text) => {
+    expect(CATALOGUES[language]['regista.memory.command-discarded']).toBe(text);
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());
