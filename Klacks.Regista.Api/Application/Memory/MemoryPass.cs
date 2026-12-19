@@ -10,7 +10,8 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// <summary>
 /// The memory pass after an answered run (scoped): one call of the model of the task <c>memory-pass</c> on the owner's own words only
 /// (<see cref="MemoryPassInputBuilder"/>), with its own timeout and output cap and without the run's history. No speech in the newest
-/// message: no call. An invalid output or a failed call notes nothing. An entry survives only when its quote stands in the newest
+/// message: no call. An invalid output or a failed call notes nothing, and so does a pass in which a command entry was discarded (quote not in the speech
+/// or shorter than <see cref="MemoryLimits.QuoteMinChars"/>, unknown pasted marker) and nothing else was stored, offered or refused for a full memory: the state is then NotNoted (a discarded proposal stays silent). An entry survives only when its quote stands in the newest
 /// speech and its replacement is an active item listed in the pass input (never one of pasted text); a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>); a command in speech is stored active at once
 /// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it; when that card is gone by the write, the command is stored without it) or a rejected one
@@ -62,9 +63,19 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                     }
 
                     var seen = activeKeys.Concat(known.Keys).ToHashSet();
+                    var noted = false;
+                    var discardedCommand = false;
                     foreach (var entry in entries)
                     {
-                        capReached |= await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, cancellationToken);
+                        var outcome = await ApplyAsync(request, input, entry, active, seen, known, stored, mayContradict, cards, cancellationToken);
+                        capReached |= outcome == EntryOutcome.CapReached;
+                        noted |= outcome == EntryOutcome.Noted;
+                        discardedCommand |= outcome == EntryOutcome.DiscardedCommand;
+                    }
+
+                    if (discardedCommand && !noted && !capReached)
+                    {
+                        state = RunMemoryState.NotNoted;
                     }
                 }
             }
@@ -115,22 +126,22 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
 
     /// <param name="seen">Duplicate keys of the active items, the known candidates and what this pass already handled</param>
     /// <param name="known">Keys of the waiting proposals (their id), the waiting pasted cards (null, a command leaves them waiting) and the recent rejections (null) a command still stores</param>
-    /// <returns>True when a command was refused because the memory is full</returns>
-    private async Task<bool> ApplyAsync(
+    /// <returns>What came of the entry: ignored, a command discarded as unusable, something stored or offered, or a command refused because the memory is full</returns>
+    private async Task<EntryOutcome> ApplyAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, IReadOnlyList<MemoryItem> active, HashSet<string> seen,
         Dictionary<string, Guid?> known, List<MemoryItemView> stored, List<MemoryContradictionView> mayContradict, List<MemoryCandidateView> cards,
         CancellationToken cancellationToken)
     {
         if (entry.Kind == MemoryPassKind.OneOff || !MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech))
         {
-            return false;
+            return Dropped(entry);
         }
 
         if (entry.ReplacesItemId is { } replaces && !input.ActiveItemIds.Contains(replaces))
         {
             if (!entry.Command)
             {
-                return false;
+                return EntryOutcome.Ignored;
             }
 
             entry = entry with { ReplacesItemId = null };
@@ -146,22 +157,24 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                     request, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry,
                     MemoryCandidateOrigin.PastedByCommand, cancellationToken);
                 cards.Add(MemoryCandidateView.Of(card!, active.ToDictionary(item => item.Id, item => item.Text)));
+                return EntryOutcome.Noted;
             }
 
-            return false;
+            return Dropped(entry);
         }
 
         var key = MemoryQuote.DuplicateKey(entry.Text);
         var repeatsCandidate = known.TryGetValue(key, out var candidateId);
         if (!seen.Add(key) && !(entry.Command && repeatsCandidate))
         {
-            return false;
+            return EntryOutcome.Ignored;
         }
 
         if (!entry.Command)
         {
-            await AddCandidateAsync(request, kind, entry.Text, entry, MemoryCandidateOrigin.Proposed, cancellationToken);
-            return false;
+            return await AddCandidateAsync(request, kind, entry.Text, entry, MemoryCandidateOrigin.Proposed, cancellationToken) is null
+                ? EntryOutcome.Ignored
+                : EntryOutcome.Noted;
         }
 
         var result = await ActivateCommandAsync(request, kind, entry, candidateId, cancellationToken);
@@ -178,9 +191,26 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             {
                 mayContradict.Add(new MemoryContradictionView(item.Id, old.Id, old.Text));
             }
+
+            return EntryOutcome.Noted;
         }
 
-        return result.Outcome == MemoryOutcome.CapReached;
+        return result.Outcome switch
+        {
+            MemoryOutcome.CapReached => EntryOutcome.CapReached,
+            MemoryOutcome.TextInvalid => EntryOutcome.DiscardedCommand,
+            _ => EntryOutcome.Ignored,
+        };
+    }
+
+    private static EntryOutcome Dropped(MemoryPassEntry entry) => entry.Command ? EntryOutcome.DiscardedCommand : EntryOutcome.Ignored;
+
+    private enum EntryOutcome
+    {
+        Ignored,
+        DiscardedCommand,
+        Noted,
+        CapReached,
     }
 
     private Task<MemoryActivationResult> ActivateCommandAsync(

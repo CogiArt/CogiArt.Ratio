@@ -11,7 +11,7 @@ public static class MemoryLimits
 {
     public const int ItemMaxChars = 300;
     public const int QuoteMaxChars = 1_000;
-    public const int QuoteMinChars = 12;
+    public const int QuoteMinChars = 4;
     public const int BlockMaxChars = 6_000;
     public const int CandidateExpiryDays = 90;
     public const int ReviewAfterDays = 180;

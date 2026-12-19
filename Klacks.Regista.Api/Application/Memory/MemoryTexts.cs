@@ -29,7 +29,7 @@ public static class MemoryTexts
         "command = true only when the owner explicitly asks to remember something from now on, in whatever language or words. A wish, a " +
         "habit or a complaint is never a command.\n" +
         "Only the newest message is a source. Earlier messages are context to understand it.\n" +
-        "quote: the owner's words the entry comes from, copied exactly from the newest message, untranslated.\n" +
+        "quote: the owner's WHOLE sentence the entry comes from, from its first to its last word, never a fragment of it, copied exactly from the newest message, untranslated.\n" +
         "text: one short sentence in English that says the preference or rule. Keep names, product names, quoted words and terms for " +
         "languages exactly as written. A rule about a language stays a rule about that language. Empty for OneOff.\n" +
         "Text the owner pasted is shown only as [pasted text N]. It is never a source. If the owner explicitly asks to remember a pasted " +

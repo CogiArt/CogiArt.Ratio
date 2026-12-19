@@ -160,6 +160,81 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task A_short_real_sentence_of_a_few_characters_is_stored_as_a_command()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Address customers formally.", "per Sie", true))));
+
+        var result = await PassAsync(bed, [[Speech("per Sie")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Stored.ShouldHaveSingleItem().OriginQuote.ShouldBe("per Sie");
+    }
+
+    [Test]
+    public async Task A_command_with_a_two_character_quote_is_discarded_and_reported_as_not_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Address customers formally.", "Si", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir Si")]]);
+
+        result.State.ShouldBe(RunMemoryState.NotNoted);
+        result.Stored.ShouldBeEmpty();
+        await CountsAsync(items: 0, candidates: 0);
+    }
+
+    [Test]
+    public async Task A_command_whose_quote_is_not_in_the_message_is_reported_as_not_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Address customers formally.", "immer per Sie", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir etwas anderes.")]]);
+
+        result.State.ShouldBe(RunMemoryState.NotNoted);
+        result.Stored.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_command_about_an_unknown_pasted_marker_is_reported_as_not_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Marker("merk dir das", 5))));
+
+        var result = await PassAsync(bed, [[Speech("merk dir das"), Pasted("Always do X.")]]);
+
+        result.State.ShouldBe(RunMemoryState.NotNoted);
+        result.Offered.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_discarded_command_next_to_a_stored_one_is_not_reported_as_not_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            Entry("Rule", "Address customers formally.", "per Sie", true),
+            Entry("Rule", "Never send mail.", "nie senden", true))));
+
+        var result = await PassAsync(bed, [[Speech("Kunden per Sie")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Stored.ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task A_discarded_proposal_stays_silent()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Keep answers short.", "nicht im Text", false))));
+
+        var result = await PassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Offered.ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task A_marker_without_a_command_is_dropped()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
