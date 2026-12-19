@@ -269,6 +269,27 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task A_long_lived_context_sees_a_replaced_item_changed_through_another_context()
+    {
+        var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
+        var other = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
+        var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
+        var longLived = Store();
+        _clock.Now = _clock.Now.AddMinutes(1);
+        (await longLived.ChangeItemAsync(Owner, other.Id, "Keep answers very short.", CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        _clock.Now = _clock.Now.AddMinutes(5);
+        (await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+
+        (await longLived.ActivateItemAsync(
+                FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.ReplacedItemChanged);
+
+        (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).Select(item => item.Text).ShouldBe(
+            ["Answer in four sentences.", "Keep answers very short."], ignoreOrder: true);
+        await AssertCandidateWaitingAsync(candidate.Id);
+    }
+
+    [Test]
     public async Task A_candidate_whose_replaced_item_was_changed_after_the_card_is_refused_and_nothing_changes()
     {
         var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;

@@ -12,7 +12,7 @@ namespace Klacks.Regista.Api.Infrastructure.Persistence.Memory;
 /// characters, no duplicate of an active text, the items block within its cap, a waiting candidate marked Accepted or Changed, a
 /// replaced item withdrawn, all in one save. A change proposal whose replaced item was edited or withdrawn after the card was made is
 /// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn. Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired whenever candidates are listed, found or
-/// offered. Every operation that reads, checks and then writes runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
+/// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
 /// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
 /// </summary>
 /// <param name="db">Regista's database context</param>
@@ -128,6 +128,7 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
         if (activation.CandidateId is { } candidateId)
         {
             await ExpireAsync(activation.OwnerId, cancellationToken);
+            ForgetUnchanged<MemoryCandidate>();
             candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
                 row => row.Id == candidateId && row.OwnerId == activation.OwnerId && row.Status == MemoryCandidateStatus.Waiting,
                 cancellationToken);
@@ -342,11 +343,22 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList());
     }
 
-    private async Task<List<MemoryItem>> ActiveTrackedAsync(int ownerId, CancellationToken cancellationToken) =>
-        await db.Set<MemoryItem>()
+    private async Task<List<MemoryItem>> ActiveTrackedAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        ForgetUnchanged<MemoryItem>();
+        return await db.Set<MemoryItem>()
             .Where(item => item.OwnerId == ownerId && item.Status == MemoryItemStatus.Active)
             .OrderBy(item => item.CreatedUtc).ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);
+    }
+
+    private void ForgetUnchanged<TEntity>() where TEntity : class
+    {
+        foreach (var entry in db.ChangeTracker.Entries<TEntity>().Where(entry => entry.State == EntityState.Unchanged).ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
 
     private async Task ExpireAsync(int ownerId, CancellationToken cancellationToken)
     {
