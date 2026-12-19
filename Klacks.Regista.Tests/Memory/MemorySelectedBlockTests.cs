@@ -120,4 +120,23 @@ public class MemorySelectedBlockTests
         shown.ToCharArray().Count(char.IsSurrogate).ShouldBe(2);
         match.Item.OriginQuote.ShouldBe(quote);
     }
+
+    [Test]
+    [TestCase("\U0001F468\u200D\U0001F469\u200D\U0001F467", 198, "")]
+    [TestCase("\U0001F1E8\U0001F1ED", 199, "")]
+    [TestCase("e\u0301", 199, "")]
+    [TestCase("e\u0301", 198, "e\u0301")]
+    [TestCase("\U0001F468\u200D\U0001F469\u200D\U0001F467", 195, "\U0001F468\u200D\U0001F469\u200D\U0001F467")]
+    public void The_quote_is_cut_at_a_text_element_boundary_and_the_stored_quote_stays_whole(string element, int leadingChars, string keptElement)
+    {
+        var quote = new string('a', leadingChars) + element + "tail";
+        var match = Match(MemoryKind.Decision, "No post", quote);
+
+        var text = MemorySelectedBlock.Build([match], MemoryLimits.SelectedBlockMaxChars).Text;
+
+        var shown = text[(text.IndexOf('"') + 1)..text.LastIndexOf('"')];
+        shown.ShouldBe(new string('a', leadingChars) + keptElement + MemoryTexts.QuoteEllipsis);
+        MemoryRunes.Count(shown[..^MemoryTexts.QuoteEllipsis.Length]).ShouldBeLessThanOrEqualTo(MemoryLimits.SourceQuoteMaxChars);
+        match.Item.OriginQuote.ShouldBe(quote);
+    }
 }

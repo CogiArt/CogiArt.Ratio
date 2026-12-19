@@ -10,7 +10,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 /// <summary>
 /// The second memory block of the system prompt (design 8): the fixed heading, then one line per selected item with its kind, text,
 /// source date and quote (an item of pasted origin says so). White space in text and quote becomes one space, so an item never leaves
-/// its line; the quote is cut to <see cref="MemoryLimits.SourceQuoteMaxChars"/> runes (never inside a surrogate pair) with an ellipsis. Lines are added in rank
+/// its line; the quote is cut to <see cref="MemoryLimits.SourceQuoteMaxChars"/> runes (never inside a text element) with an ellipsis. Lines are added in rank
 /// order while they fit the rune cap; a line that does not fit is skipped and a later, shorter one may still fit.
 /// </summary>
 public static class MemorySelectedBlock
