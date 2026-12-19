@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using Klacks.Common.Api.Auth;
+using Klacks.Common.Api.Auth.Web;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Presentation.Constants;
 using Microsoft.Extensions.Options;
@@ -43,14 +44,19 @@ public static class RunEndpoints
         return started.View is { } view ? Results.Ok(view) : RunEndpointConventions.Refused(started.Refusal);
     }
 
-    private static IResult Read(Guid runId, int? after, OrchestrationService orchestration)
+    private static IResult Read(Guid runId, int? after, HttpContext http, OrchestrationService orchestration)
     {
         if (after is < 0)
         {
             return RunEndpointConventions.BodyInvalid();
         }
 
-        return orchestration.Find(runId, after ?? 0) is { } view ? Results.Ok(view) : Results.NotFound();
+        if (orchestration.Find(runId, after ?? 0) is not { } view)
+        {
+            return Results.NotFound();
+        }
+
+        return Results.Ok(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true } ? view.WithoutMemory() : view);
     }
 
     private static IResult Cancel(Guid runId, OrchestrationService orchestration) =>
