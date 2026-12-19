@@ -378,7 +378,7 @@ public class MemoryStoreTests
 
     private async Task<MemoryCandidate> AddCandidateAsync(
         string text, Guid? replaces = null, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? offeredIn = null) =>
-        await Store().AddCandidateAsync(
+        (await Store().AddCandidateAsync(
             new MemoryCandidate
             {
                 Id = Guid.NewGuid(), OwnerId = Owner, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "original " + text,
@@ -386,7 +386,7 @@ public class MemoryStoreTests
                 OfferedInConversation = offeredIn, CreatedUtc = _clock.Now.UtcDateTime,
                 ExpiresUtc = _clock.Now.UtcDateTime.AddDays(MemoryLimits.CandidateExpiryDays),
             },
-            CancellationToken.None);
+            CancellationToken.None))!;
 
     private static async Task<T> Single<T>() where T : class
     {

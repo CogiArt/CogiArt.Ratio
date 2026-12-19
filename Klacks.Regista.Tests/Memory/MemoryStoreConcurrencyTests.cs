@@ -110,12 +110,12 @@ public class MemoryStoreConcurrencyTests
     }
 
     private async Task<MemoryCandidate> AddCandidateAsync(string text) =>
-        await Store().AddCandidateAsync(
+        (await Store().AddCandidateAsync(
             new MemoryCandidate
             {
                 Id = Guid.NewGuid(), OwnerId = Owner, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "original " + text,
                 Origin = MemoryCandidateOrigin.Proposed, ConversationId = Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting,
                 CreatedUtc = _clock.Now.UtcDateTime, ExpiresUtc = _clock.Now.UtcDateTime.AddDays(MemoryLimits.CandidateExpiryDays),
             },
-            CancellationToken.None);
+            CancellationToken.None))!;
 }
