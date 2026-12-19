@@ -4,6 +4,7 @@ using Klacks.Common.Api.Core;
 using Klacks.Common.Api.Llm.Providers;
 using Klacks.Common.Api.McpClient;
 using Klacks.Common.Api.McpClient.Run;
+using Klacks.Regista.Api.Application.Memory;
 using Microsoft.Extensions.Options;
 
 namespace Klacks.Regista.Api.Application.Orchestration;
@@ -19,11 +20,12 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// <param name="owner">The current owner</param>
 /// <param name="store">The runs in memory</param>
 /// <param name="runner">Works runs in the background</param>
+/// <param name="memory">The memory store: a read of a run brings its memory part up to date</param>
 /// <param name="options">The caps</param>
 /// <param name="clock">The time source</param>
 /// <param name="logger">Ids only</param>
 public sealed class OrchestrationService(
-    IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner,
+    IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
     IOptions<RegistaOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
 {
     private RegistaOrchestrationOptions Settings => options.Value;
@@ -85,14 +87,28 @@ public sealed class OrchestrationService(
         }
     }
 
-    /// <summary>The owner's run from the cursor on, or null.</summary>
+    /// <summary>
+    /// The owner's run from the cursor on, or null. The memory part is brought up to date against the store (<see cref="RunMemoryCurrent"/>)
+    /// by one read of the ids it names; when that read fails, the part says the memory is not available.
+    /// </summary>
     /// <param name="runId">The run</param>
     /// <param name="after">How many messages the reader already has</param>
-    public RunView? Find(Guid runId, int after) => store.Find(runId, owner.Value)?.View(after);
+    /// <param name="withMemory">False for a session that must not see the memory: the part is left out and the store is not read</param>
+    /// <param name="cancellationToken">Cancels the store read</param>
+    public async Task<RunView?> FindAsync(Guid runId, int after, bool withMemory, CancellationToken cancellationToken)
+    {
+        if (store.Find(runId, owner.Value)?.View(after) is not { } view)
+        {
+            return null;
+        }
+
+        return withMemory ? await CurrentAsync(view, cancellationToken) : view.WithoutMemory();
+    }
 
     /// <summary>The owner's cancel of a run: see <see cref="OrchestrationRunState.Cancel"/>. Null when the run is unknown to this owner.</summary>
     /// <param name="runId">The run</param>
-    public RunView? Cancel(Guid runId)
+    /// <param name="cancellationToken">Cancels the store read of the memory part</param>
+    public async Task<RunView?> CancelAsync(Guid runId, CancellationToken cancellationToken)
     {
         if (store.Find(runId, owner.Value) is not { } state)
         {
@@ -104,7 +120,7 @@ public sealed class OrchestrationService(
             logger.LogInformation("Orchestration run {RunId}: cancel requested by the owner", state.Id);
         }
 
-        return state.View();
+        return await CurrentAsync(state.View(), cancellationToken);
     }
 
     /// <summary>
@@ -159,6 +175,26 @@ public sealed class OrchestrationService(
 
         runner.Launch(state, lease.HandOver(), (loop, cancellation) => loop.DecidedAsync(state, pending, decision, cancellation));
         return state.View();
+    }
+
+    private async Task<RunView> CurrentAsync(RunView view, CancellationToken cancellationToken)
+    {
+        var (candidateIds, itemIds) = RunMemoryCurrent.Names(view.Memory);
+        if (candidateIds.Count == 0 && itemIds.Count == 0)
+        {
+            return view;
+        }
+
+        try
+        {
+            var current = await memory.CurrentAsync(owner.Value, candidateIds, itemIds, cancellationToken);
+            return view with { Memory = RunMemoryCurrent.Apply(view.Memory, current) };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Orchestration run {RunId}: the memory part could not be brought up to date", view.Id);
+            return view with { Memory = new RunMemoryView(RunMemoryState.Unavailable, [], [], [], false, []) };
+        }
     }
 
     private DateTime Now() => clock.GetUtcNow().UtcDateTime;

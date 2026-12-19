@@ -44,5 +44,9 @@ internal sealed class FailingMemoryStore : IMemoryStore
 
     public Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken) => Fail<MemoryOverview>();
 
+    public Task<MemoryCurrent> CurrentAsync(
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken) =>
+        Fail<MemoryCurrent>();
+
     private static Task<T> Fail<T>() => Task.FromException<T>(new InvalidOperationException(Unreachable));
 }

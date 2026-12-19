@@ -1,0 +1,162 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Klacks.Common.Api.Core;
+using Klacks.Regista.Api.Application.Memory;
+using Klacks.Regista.Api.Domain.Memory;
+using Klacks.Regista.Tests.Orchestration;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+
+namespace Klacks.Regista.Tests.Memory;
+
+/// <summary>
+/// The memory part of a run read again follows the store: an offered card is listed only while it still waits (accepted, changed,
+/// rejected or expired cards are gone), a stored or read item only while it is active (a stored item with its current text), a contradiction
+/// hint only while both its items are active; the store reads only the named owner's rows.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public class MemoryRunViewCurrentTests
+{
+    private const string Overview = "/api/memory";
+    private const int OtherOwnerId = 987654;
+
+    [Test]
+    public async Task An_accepted_card_is_no_longer_offered_when_the_run_is_read_again()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await OfferOneAsync(bed, "Keep answers short.", "Antworte bitte kurz");
+        var card = Offered(await bed.ReadAsync(run)).Single();
+
+        (await bed.Client.PostAsJsonAsync($"{Overview}/candidates/{card}/decision", new { decision = "Accept" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        Offered(await bed.ReadAsync(run)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_rejected_card_is_no_longer_offered_when_the_run_is_read_again()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await OfferOneAsync(bed, "Keep answers short.", "Antworte bitte kurz");
+        var card = Offered(await bed.ReadAsync(run)).Single();
+
+        (await bed.Client.PostAsJsonAsync($"{Overview}/candidates/{card}/decision", new { decision = "Reject" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        Offered(await bed.ReadAsync(run)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_card_that_still_waits_stays_offered()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await OfferOneAsync(bed, "Keep answers short.", "Antworte bitte kurz");
+
+        var first = Offered(await bed.ReadAsync(run));
+        var second = Offered(await bed.ReadAsync(run));
+
+        first.Count.ShouldBe(1);
+        second.ShouldBe(first);
+    }
+
+    [Test]
+    public async Task A_withdrawn_stored_item_is_no_longer_listed_and_a_kept_one_shows_its_current_text()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Answer briefly.", "Merk dir: kurz", true), Entry("Use metric units.", "Merk dir: metrisch", true))));
+        var started = await bed.RunAsync("Merk dir: kurz. Merk dir: metrisch.");
+        var run = Id(started);
+        var stored = Stored(await bed.MemorySettledAsync(run));
+        stored.Count.ShouldBe(2);
+
+        (await bed.Client.PostAsync($"{Overview}/items/{stored[0].Id}/withdraw", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await bed.Client.PutAsJsonAsync($"{Overview}/items/{stored[1].Id}", new { text = "Use metric units only." })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var after = Stored(await bed.ReadAsync(run));
+        after.Select(item => item.Id).ShouldBe([stored[1].Id]);
+        after.Single().Text.ShouldBe("Use metric units only.");
+    }
+
+    [Test]
+    public async Task An_item_withdrawn_after_the_run_is_no_longer_listed_as_active_in_it()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var item = await ActivateAsync(bed, "Address customers formally.");
+        var other = await ActivateAsync(bed, "Use metric units.");
+        var run = Id(await bed.RunAsync("Write to Mrs Muster"));
+        ActiveIds(await bed.ReadAsync(run)).ShouldBe([item, other], ignoreOrder: true);
+
+        (await bed.Client.PostAsync($"{Overview}/items/{item}/withdraw", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        ActiveIds(await bed.ReadAsync(run)).ShouldBe([other]);
+    }
+
+    [Test]
+    public async Task A_contradiction_hint_goes_when_the_old_item_is_withdrawn()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await ActivateAsync(bed, "Address customers formally.");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            "{\"kind\":\"Preference\",\"text\":\"Address customers informally.\",\"quote\":\"Kunden per Du\",\"replacesItemId\":\"" + old + "\",\"command\":true}")));
+        var run = Id(await bed.RunAsync("Merk dir: Kunden per Du."));
+        (await bed.MemorySettledAsync(run)).GetProperty("memory").GetProperty("mayContradict").GetArrayLength().ShouldBe(1);
+
+        (await bed.Client.PostAsync($"{Overview}/items/{old}/withdraw", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var memory = (await bed.ReadAsync(run)).GetProperty("memory");
+        memory.GetProperty("mayContradict").GetArrayLength().ShouldBe(0);
+        memory.GetProperty("stored").GetArrayLength().ShouldBe(1);
+    }
+
+    [Test]
+    public async Task The_store_reads_only_the_named_owners_rows()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var item = await ActivateAsync(bed, "Address customers formally.");
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IMemoryStore>();
+
+        var own = await store.CurrentAsync(SingleOwnerId.OwnerId, [], [item], CancellationToken.None);
+        var foreign = await store.CurrentAsync(OtherOwnerId, [], [item], CancellationToken.None);
+
+        own.ActiveItems.Select(row => row.Id).ShouldBe([item]);
+        foreign.ActiveItems.ShouldBeEmpty();
+        foreign.WaitingCandidateIds.ShouldBeEmpty();
+    }
+
+    private static async Task<Guid> OfferOneAsync(OrchestrationTestBed bed, string text, string quote)
+    {
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry(text, quote, false))));
+        var run = Id(await bed.RunAsync(quote + "."));
+        await bed.MemorySettledAsync(run);
+        return run;
+    }
+
+    private static async Task<Guid> ActivateAsync(OrchestrationTestBed bed, string text)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActivateItemAsync(
+            new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Rule, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null),
+            CancellationToken.None);
+        return result.Item!.Id;
+    }
+
+    private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
+
+    private static List<Guid> Offered(JsonElement view) =>
+        view.GetProperty("memory").GetProperty("offered").EnumerateArray().Select(card => card.GetProperty("id").GetGuid()).ToList();
+
+    private static List<Guid> ActiveIds(JsonElement view) =>
+        view.GetProperty("memory").GetProperty("activeItems").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ToList();
+
+    private static List<(Guid Id, string Text)> Stored(JsonElement view) =>
+        view.GetProperty("memory").GetProperty("stored").EnumerateArray()
+            .Select(item => (item.GetProperty("id").GetGuid(), item.GetProperty("text").GetString()!)).ToList();
+
+    private static string Entry(string text, string quote, bool command) =>
+        $"{{\"kind\":\"Preference\",\"text\":\"{text}\",\"quote\":\"{quote}\",\"command\":{(command ? "true" : "false")}}}";
+
+    private static string Output(params string[] entries) => "{\"entries\":[" + string.Join(",", entries) + "]}";
+}

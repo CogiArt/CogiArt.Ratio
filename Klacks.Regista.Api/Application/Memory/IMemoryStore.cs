@@ -36,4 +36,6 @@ public interface IMemoryStore
     Task<MemoryOutcome> DeleteCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken);
 
     Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken);
+
+    Task<MemoryCurrent> CurrentAsync(int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken);
 }

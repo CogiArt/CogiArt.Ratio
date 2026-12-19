@@ -59,4 +59,8 @@ internal sealed class ChangeBeforeActivateMemoryStore(IMemoryStore inner, Func<T
         inner.DeleteCandidateAsync(ownerId, candidateId, cancellationToken);
 
     public Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken) => inner.OverviewAsync(ownerId, cancellationToken);
+
+    public Task<MemoryCurrent> CurrentAsync(
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken) =>
+        inner.CurrentAsync(ownerId, candidateIds, itemIds, cancellationToken);
 }

@@ -21,8 +21,8 @@ public static class RunEndpoints
     public static IEndpointRouteBuilder MapRegistaRuns(this IEndpointRouteBuilder app)
     {
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.Runs, StartAsync));
-        RunEndpointConventions.Owner(app.MapGet(RunRoutes.Run, Read)).AllowRecoveryRestrictedSession();
-        RunEndpointConventions.Owner(app.MapPost(RunRoutes.Cancel, Cancel));
+        RunEndpointConventions.Owner(app.MapGet(RunRoutes.Run, ReadAsync)).AllowRecoveryRestrictedSession();
+        RunEndpointConventions.Owner(app.MapPost(RunRoutes.Cancel, CancelAsync));
         return app;
     }
 
@@ -44,21 +44,17 @@ public static class RunEndpoints
         return started.View is { } view ? Results.Ok(view) : RunEndpointConventions.Refused(started.Refusal);
     }
 
-    private static IResult Read(Guid runId, int? after, HttpContext http, OrchestrationService orchestration)
+    private static async Task<IResult> ReadAsync(Guid runId, int? after, HttpContext http, OrchestrationService orchestration)
     {
         if (after is < 0)
         {
             return RunEndpointConventions.BodyInvalid();
         }
 
-        if (orchestration.Find(runId, after ?? 0) is not { } view)
-        {
-            return Results.NotFound();
-        }
-
-        return Results.Ok(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true } ? view.WithoutMemory() : view);
+        var withMemory = OwnerSessionFeature.Of(http) is not { RecoveryRestricted: true };
+        return await orchestration.FindAsync(runId, after ?? 0, withMemory, http.RequestAborted) is { } view ? Results.Ok(view) : Results.NotFound();
     }
 
-    private static IResult Cancel(Guid runId, OrchestrationService orchestration) =>
-        orchestration.Cancel(runId) is { } view ? Results.Ok(view) : Results.NotFound();
+    private static async Task<IResult> CancelAsync(Guid runId, HttpContext http, OrchestrationService orchestration) =>
+        await orchestration.CancelAsync(runId, http.RequestAborted) is { } view ? Results.Ok(view) : Results.NotFound();
 }
