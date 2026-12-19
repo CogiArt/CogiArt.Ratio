@@ -123,6 +123,9 @@ Musts for the setup (same as Pennino's security review of 2026-12-18):
   (`UiRootSafety` only refuses folders with `appsettings*.json` or the application folder); leave it unset (`wwwroot`).
 - After the install the setup opens `http://127.0.0.1:5100` for the installing user and reports "done" only once the owner is set up
   (`GET /api/session` no longer answers `SetupRequired`); `/health` says nothing about the owner.
+- Register the event log source before the first start (as administrator, e.g. `New-EventLog -LogName Application -Source
+  Klacks.Regista.Api`; `AddWindowsService` uses the application name as the source): the virtual account cannot create it itself, so
+  the service's warnings and errors may otherwise not reach the event log (not verified on a real service yet).
 - Not handled by the API: UNC paths count as absolute.
 
 ## Orchestration (S2, S2b)
