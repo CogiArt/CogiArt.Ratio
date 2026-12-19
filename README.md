@@ -67,7 +67,7 @@ Einstellung). Fehlt als Dienst etwas davon, startet Regista nicht und sagt, welc
 
 Was du tippst oder diktierst, ist deine Rede; was du einfügst oder hineinziehst, steht als markierter Block im Eingabefeld. Nach einer
 Antwort schlägt Regista höchstens zwei Vorgaben pro Gespräch vor („Soll Regista sich das merken?“): übernehmen, ändern oder ablehnen.
-Mit „merk dir: …“ speicherst du eine Vorgabe sofort; Regista zeigt dir den gespeicherten Satz mit „Rückgängig“. Jede Vorgabe steht auf
+Mit „merk dir: …“ speicherst du eine Vorgabe sofort; Regista zeigt dir den gespeicherten Satz mit „Rückgängig“. Ein solcher Befehl ersetzt nie eine bestehende Vorgabe; widerspricht er einer, zeigt Regista darauf hin und du entscheidest auf der Seite „Gedächtnis“. Jede Vorgabe steht auf
 Englisch, dein Originalsatz daneben; was du selbst schreibst, bleibt, wie du es schreibst. Auf der Seite „Gedächtnis“ siehst, änderst
 und nimmst du alles zurück; unbeantwortete Vorschläge verfallen nach 90 Tagen.
 

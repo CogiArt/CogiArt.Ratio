@@ -214,13 +214,30 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **Pass:** after an `Answered` run only, in the background (`MemoryPassRunner`, singleton + hosted service), after the owner's work
   gate is released and outside the run caps: one call of the task `memory-pass` (own model setting, falls back to the default model),
   60 s timeout, 800 output tokens, input at most 12,000 characters. Output is strict JSON (`MemoryPassParser`, at most 3 entries);
-  anything invalid is discarded whole; an entry whose quote is not in the newest message's speech is dropped. A command in speech is
+  anything invalid is discarded whole (the parser takes only exact kind names: ordinal, no trim, no numbers; duplicate keys are
+  refused); an entry whose quote is not in the newest message's speech, or is shorter than `MemoryLimits.QuoteMinChars` (12)
+  characters after normalisation, is dropped. The input lists the active items except those of origin `PastedByCommand`; a proposal
+  whose `replacesItemId` points at an unlisted item is discarded. A command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
   300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. At most two proposals are
   offered per conversation (the oldest unoffered); pasted-command cards do not count. Rejected pasted-command cards are never listed
-  in the pass input. A direct command wins over a waiting or rejected duplicate: the waiting candidate becomes `Accepted`, a rejection stays.
+  in the pass input. `PassMaxInputChars` (12,000) only drops EARLIER messages of the conversation; the newest message (at most
+  4,000 characters), the active items block (at most 6,000) and up to 20 recent rejections can still exceed it, so the input is
+  bounded by those other caps. Duplicates are compared with `MemoryQuote.DuplicateKey` in the store and in the pass.
+- **Direct command:** a command never withdraws an item: a `replacesItemId` on a command is not executed, the old item stays active
+  and the run view lists it under `mayContradict` with a pointer to the memory page. A command that repeats a waiting PROPOSED
+  candidate accepts it; a waiting pasted card stays untouched and a rejected card keeps its rejection. If the repeated card is gone,
+  the command is stored as a new item; a duplicate of an active item stores nothing.
+- **Partial pass:** a pass that fails after it stored something returns a partial result (`Done`, incomplete): the stored items stay
+  in the view with their undo, plus the notice that the rest could not be checked. With nothing stored it still ends as `NotNoted`.
+- **Concurrency and storage:** writing memory operations of one owner are serialised by `MemoryOwnerLocks` (one lock per owner in
+  the process, Regista runs as one process; never held across a model call). `MemoryItemStatus.Active` is not the zero value
+  (status is stored as text, no migration). A recovery-restricted session gets no memory part in the run view. A null segment in the
+  request gives 400.
 - **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached}`. A stopped run
-  says `NotNoted` (it gets no pass). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout); after that it shows the UI-only state `Late` ("the check takes longer, see the memory page").
+  says `NotNoted` (it gets no pass). Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
+  item it would replace). Known edge: if the owner edits the replaced item after the card was loaded and then accepts, the item is
+  withdrawn while the card shows the old text (a text check at accept time is not built). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it shows the UI-only state `Late` ("the check takes longer, see the memory page").
 - **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
   most 300 characters, the block at most 6,000; a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
   dropped. The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database
@@ -232,21 +249,35 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   success answers the new overview; refusals carry a problem `code` (`TextInvalid` 400; `MemoryFull`, `Duplicate`, `NotAllowed` 409).
 - **UI:** the composer keeps typed text as speech and turns paste, drop and every `beforeinput` outside the allow-list
   (`insertText`, `insertCompositionText`, `insertFromComposition`, `insertLineBreak`, `insertParagraph`, `delete*`) into a read-only,
-  marked block with a remove button; undo and redo (`historyUndo`, `historyRedo`) count as pasted, the browser's restoration is
-  prevented, and any restored text appears only as pasted blocks. An `input` without a typed `beforeinput` before it counts as
-  pasted too (fail closed). Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
-  (folded) and the notices. Memory page next to the main page and the settings. Every card shows the stored text and the owner's
+  marked block with a remove button. A typed input counts as speech only if the change matches the event: `insertText` = the inserted
+  part equals the event's data; line break types = exactly a newline; `delete*` = a pure deletion; composition types = the inserted
+  part is empty or equals the event's data; otherwise the inserted part becomes a pasted block (fail closed). An input whose text to
+  take over is empty (undo, redo, transpose, a drop without text) only cancels the browser's action: nothing is cut, frozen or
+  deleted, so undo and redo are effectively switched off in the composer. An `input` without a typed `beforeinput` before it counts
+  as pasted too (fail closed). Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
+  (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
+  it (runs, cards and the draft survive), the memory and settings pages come and go, polls keep running while hidden; the scroll
+  position of the conversation may be lost on hiding (not measured). The memory page shows the share of kept proposals (kept ÷
+  proposed, "no proposals yet" at zero) and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
+  the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Every card shows the stored text and the owner's
   original sentence. The memory page shows dates as year-month-day because the app registers no locale data.
 - **Golden set:** `Klacks.Regista.Tests/Memory/Golden/memory-golden-set.json`; a new language needs JSON entries only. The real-model
   measurement runs only with `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY`, `REGISTA_GOLDEN_MODEL` (and
   `REGISTA_GOLDEN_WEAK_MODEL`); it reports hit rates per language and never fails on quality.
 - **Known limit (accepted):** if the owner decides a card while the background pass handles a direct command on that same card, the
-  store answers "not found" and the command is dropped without a notice.
+  store answers "not found" and the command is stored as a new item instead (no longer dropped); the owner's decision on the card stands.
 - **To check in a real browser** (jsdom cannot show it; the expected behaviour is the safe one, nothing becomes speech by accident):
   dictation (`inputType` of the system dictation: typed only if it is in the allow-list, otherwise a pasted block); autofill (its
   `inputType`: a pasted block); spell-check replacement (`insertReplacementText` cuts at the caret, the replacement becomes a pasted
   block, fail closed); IME composition together with the `[value]` binding in Safari (counts as typed through the composition
-  types); undo and redo (pasted, see above).
+  types); undo and redo (they only cancel the browser's action and change nothing, see above).
+  Open points: (I2) a browser that reports `data` as null on composition input would make IME text pasted. (I5) The Gboard
+  clipboard chip in Android Chrome and browser writing helpers ("Help me write", Copilot rewrite) might arrive as `insertText` or
+  `insertCompositionText` and then count as speech; the data-equality rule narrows this but does not provably close it. Check: in
+  Android Chrome with Gboard and in desktop Edge/Chrome, log the `beforeinput` events (`inputType`, `data`, `isComposing`) while using
+  the clipboard chip and the writing helper, and compare. (M2) Word correction with a bare caret: `insertReplacementText` is cut at
+  the caret, not at the word, so the wrong word stays in the speech and the correction becomes a pasted block (the word appears
+  doubled); this is on the safe side but looks odd.
 - **Not in stage 1:** keyword anchors, vector search, projects and decisions, procedures, the shared selection component in the
   library, limits on tools while pasted text is part of a run, what happens at the review date.
 
