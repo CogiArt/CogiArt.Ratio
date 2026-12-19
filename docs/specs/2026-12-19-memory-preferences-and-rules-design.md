@@ -202,7 +202,9 @@ A page next to the main page and the settings:
 - withdrawn items and rejected candidates, collapsed; delete for good,
 - the count: proposed, kept, rejected, expired.
 
-Texts in the four UI languages as everywhere in Regista. An item's text stays in the language the owner used.
+Texts in the four UI languages (German, English, French, Italian) as everywhere in Regista, with sorted, identical keys. An item's
+text stays in the language the owner used; it is never translated. The fixed texts for the model stay English, as today. An item
+in one language also applies when the owner writes in another; that the model handles this is checked with the golden set.
 
 ## 10. Routes and where an item can become active
 
@@ -249,7 +251,8 @@ Checked regularly against a weaker model (section 13), because a later local mod
 - **Unit and API tests** with the fake model, as the existing tests: a segment without a kind counts as pasted; the pass (valid,
   invalid, quote not found in speech, duplicate, rejected before); the direct command in its three cases; the routes, the cap,
   expiry, undo, the run without database; the wrapper of pasted text cannot be closed from inside.
-- **A small golden set** of owner sentences in German and English with the expected kind, including sentences that look like a
+- **A small golden set** of owner sentences in German, English, French and Italian with the expected kind, including a rule stated
+  in one language and used in a run in another, and sentences that look like a
   command and are none. It is run against a real model, and against a weaker one, and reports how often the sorting is right. This
   is the first test of Regista against a real model. It is a measurement, not a gate.
 - **In use:** the count on the memory page (kept divided by proposed).
