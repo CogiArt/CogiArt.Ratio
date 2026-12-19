@@ -740,6 +740,27 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task An_always_on_entry_naming_a_listed_anchored_item_is_discarded_for_a_proposal_and_stored_plain_for_a_command()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var atlas = await ProjectAsync(bed, "Atlas is for Spitex Zurich.", "Atlas");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Answer Atlas questions briefly.", "Atlas bitte kurz", false, atlas.Id))));
+
+        var proposal = await PassAsync(bed, [[Speech("Atlas bitte kurz")]]);
+
+        proposal.Offered.ShouldBeEmpty();
+        await CountsAsync(items: 1, candidates: 0);
+
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Answer Atlas questions briefly.", "Atlas bitte kurz", true, atlas.Id))));
+
+        var command = await PassAsync(bed, [[Speech("Merk dir: Atlas bitte kurz")]]);
+
+        command.Stored.ShouldHaveSingleItem().Text.ShouldBe("Answer Atlas questions briefly.");
+        command.MayContradict.ShouldBeEmpty();
+        (await ItemAsync(atlas.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+    }
+
+    [Test]
     public async Task A_replacement_inside_the_anchored_group_names_the_selected_item()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
