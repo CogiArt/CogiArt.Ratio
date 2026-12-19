@@ -6,7 +6,7 @@ namespace Klacks.Regista.Api.Application.Memory;
 
 /// <summary>
 /// Cleans a keyword list in one place (design 6.2), each keyword on its own: trimmed with white-space runs collapsed; dropped when it has no
-/// token, when its tokens hold fewer than <see cref="MemoryLimits.KeywordMinChars"/> characters together, when it is longer than
+/// token, when its tokens hold fewer than <see cref="MemoryLimits.KeywordMinChars"/> characters (runes) together, when it is longer than
 /// <see cref="MemoryLimits.KeywordMaxChars"/>, or when its match key repeats an earlier one; at most <see cref="MemoryLimits.KeywordsMaxPerItem"/>
 /// kept, in the given order. Dropping one keyword never invalidates the others.
 /// </summary>
@@ -26,8 +26,8 @@ public static class MemoryKeywords
 
             var keyword = MemoryQuote.Normalize(raw);
             var tokens = MemoryKeywordMatch.Tokens(keyword);
-            if (tokens.Count == 0 || tokens.Sum(token => token.Length) < MemoryLimits.KeywordMinChars
-                || keyword.Length > MemoryLimits.KeywordMaxChars || !keys.Add(MemoryKeywordMatch.Key(keyword)))
+            if (tokens.Count == 0 || tokens.Sum(MemoryRunes.Count) < MemoryLimits.KeywordMinChars
+                || MemoryRunes.Count(keyword) > MemoryLimits.KeywordMaxChars || !keys.Add(MemoryKeywordMatch.Key(keyword)))
             {
                 continue;
             }

@@ -65,7 +65,7 @@ public static class MemoryKeywordMatch
                 var keyword = keywordTokens[index];
                 var token = textTokens[start + index];
                 matched = string.Equals(keyword, token, StringComparison.Ordinal)
-                    || (index == keywordTokens.Count - 1 && keyword.Length >= MemoryLimits.KeywordPrefixMinChars
+                    || (index == keywordTokens.Count - 1 && MemoryRunes.Count(keyword) >= MemoryLimits.KeywordPrefixMinChars
                         && token.StartsWith(keyword, StringComparison.Ordinal));
             }
 

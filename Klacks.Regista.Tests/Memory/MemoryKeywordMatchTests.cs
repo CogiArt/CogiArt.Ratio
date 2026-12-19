@@ -49,4 +49,14 @@ public class MemoryKeywordMatchTests
     {
         MemoryKeywordMatch.Key("  Spitex   ZÜRICH! ").ShouldBe("spitex zürich");
     }
+
+    [TestCase(3, false)]
+    [TestCase(4, true)]
+    public void The_prefix_minimum_counts_runes(int keywordRunes, bool expected)
+    {
+        var letter = char.ConvertFromUtf32(0x20000);
+        var keyword = string.Concat(Enumerable.Repeat(letter, keywordRunes));
+
+        MemoryKeywordMatch.Matches(MemoryKeywordMatch.Tokens(keyword), MemoryKeywordMatch.Tokens(keyword + "x")).ShouldBe(expected);
+    }
 }
