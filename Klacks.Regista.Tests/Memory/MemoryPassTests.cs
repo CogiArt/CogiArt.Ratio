@@ -250,6 +250,23 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task A_command_that_repeats_a_waiting_pasted_card_stores_the_item_and_leaves_the_card_waiting()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Use metric units.", MemoryCandidateStatus.Waiting, MemoryCandidateOrigin.PastedByCommand);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Use metric units.", "metrische Einheiten", true))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: metrische Einheiten.")]]);
+
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.Stored.ShouldHaveSingleItem().Origin.ShouldBe(MemoryItemOrigin.OwnerCommand);
+        var candidate = await CandidateAsync(card);
+        candidate.Status.ShouldBe(MemoryCandidateStatus.Waiting);
+        candidate.DecidedUtc.ShouldBeNull();
+        await CountsAsync(items: 1, candidates: 1);
+    }
+
+    [Test]
     public async Task A_command_that_duplicates_a_rejected_candidate_activates_it_and_keeps_the_rejection()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
@@ -376,7 +393,8 @@ public class MemoryPassTests
         return await context.Set<MemoryCandidate>().AsNoTracking().SingleAsync(candidate => candidate.Id == id);
     }
 
-    private static async Task<Guid> SeedCandidateAsync(string text, MemoryCandidateStatus status)
+    private static async Task<Guid> SeedCandidateAsync(
+        string text, MemoryCandidateStatus status, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed)
     {
         var now = DateTime.UtcNow;
         var id = Guid.NewGuid();
@@ -384,7 +402,7 @@ public class MemoryPassTests
         context.Add(new MemoryCandidate
         {
             Id = id, OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "q",
-            Origin = MemoryCandidateOrigin.Proposed, ConversationId = Guid.NewGuid(), Status = status, CreatedUtc = now,
+            Origin = origin, ConversationId = Guid.NewGuid(), Status = status, CreatedUtc = now,
             DecidedUtc = status == MemoryCandidateStatus.Waiting ? null : now, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
         });
         await context.SaveChangesAsync();

@@ -50,7 +50,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                     var waiting = await memory.WaitingCandidatesAsync(request.OwnerId, cancellationToken);
                     var activeKeys = active.Select(item => MemoryQuote.DuplicateKey(item.Text)).ToHashSet();
                     var known = new Dictionary<string, Guid?>();
-                    foreach (var (text, candidateId) in waiting.Select(candidate => (candidate.ProposedText, (Guid?)candidate.Id))
+                    foreach (var (text, candidateId) in waiting.Select(candidate => (candidate.ProposedText, candidate.Origin == MemoryCandidateOrigin.Proposed ? (Guid?)candidate.Id : null))
                         .Concat(rejections.Select(candidate => (candidate.ProposedText, (Guid?)null))))
                     {
                         var key = MemoryQuote.DuplicateKey(text);
@@ -113,7 +113,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
     }
 
     /// <param name="seen">Duplicate keys of the active items, the known candidates and what this pass already handled</param>
-    /// <param name="known">Keys of the waiting candidates (their id) and the recent rejections (null) a command still stores</param>
+    /// <param name="known">Keys of the waiting proposals (their id), the waiting pasted cards (null, a command leaves them waiting) and the recent rejections (null) a command still stores</param>
     /// <returns>True when a command was refused because the memory is full</returns>
     private async Task<bool> ApplyAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, IReadOnlyList<MemoryItem> active, HashSet<string> seen,
