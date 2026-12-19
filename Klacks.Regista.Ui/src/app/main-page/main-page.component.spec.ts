@@ -678,6 +678,31 @@ describe('MainPageComponent', () => {
       }
     });
 
+    it.each([
+      ['an expired run (404)', { status: 404, statusText: 'Not Found' }],
+      ['a network error', { status: 0, statusText: 'Unknown Error' }],
+    ])('says the check is late and stops polling when the memory read fails with %s', (_label, failure) => {
+      vi.useFakeTimers();
+      try {
+        const { fixture, element } = render();
+        fixture.componentInstance.draft.set('Hallo');
+        fixture.componentInstance.send();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
+
+        vi.advanceTimersByTime(1000);
+        controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(null, failure);
+        fixture.detectChanges();
+
+        expect(element.querySelector('.regista-run-memory-pending')).toBeNull();
+        expect(element.querySelector('.regista-run-memory-notice')?.textContent).toContain('regista.memory.pending-late');
+        vi.advanceTimersByTime(5000);
+        controller.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('drops an offered candidate once the owner kept it', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);

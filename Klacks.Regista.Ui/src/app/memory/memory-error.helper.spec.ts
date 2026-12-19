@@ -18,4 +18,8 @@ describe('memoryErrorKey', () => {
     expect(memoryErrorKey(new HttpErrorResponse({ status: 500, error: { code: 'Other' } }))).toBe('regista.memory.error.failed');
     expect(memoryErrorKey(new Error('x'))).toBe('regista.memory.error.failed');
   });
+
+  it('maps an inherited property name used as a problem code to failed', () => {
+    expect(memoryErrorKey(new HttpErrorResponse({ status: 409, error: { code: 'constructor' } }))).toBe('regista.memory.error.failed');
+  });
 });

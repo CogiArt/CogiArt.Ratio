@@ -19,5 +19,5 @@ export function memoryErrorKey(error: unknown): string {
 
   const body: unknown = error.error;
   const code = typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[PROBLEM_CODE_FIELD] : null;
-  return typeof code === 'string' && code in MEMORY_ERROR_KEYS ? MEMORY_ERROR_KEYS[code as MemoryProblemCode] : MEMORY_ERROR_FAILED_KEY;
+  return typeof code === 'string' && Object.hasOwn(MEMORY_ERROR_KEYS, code) ? MEMORY_ERROR_KEYS[code as MemoryProblemCode] : MEMORY_ERROR_FAILED_KEY;
 }
