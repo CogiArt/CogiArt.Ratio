@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { MemoryOverview } from '../memory-overview.interface';
-import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../testing/memory-fixtures.testing';
+import { anchoredCandidate, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../../testing/regista-test-providers.testing';
 import { MemoryCandidateCardComponent } from './memory-candidate-card.component';
 
@@ -129,7 +129,7 @@ describe('MemoryCandidateCardComponent', () => {
     (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
 
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
-    expect(request.request.body).toEqual({ decision: 'Change', text: 'Antworte höchstens in drei Sätzen.' });
+    expect(request.request.body).toEqual({ decision: 'Change', text: 'Antworte höchstens in drei Sätzen.', kind: 'Preference' });
     request.flush(memoryOverview());
   });
 
@@ -262,5 +262,164 @@ describe('MemoryCandidateCardComponent', () => {
     expect(request.request.method).toBe('DELETE');
     request.flush(memoryOverview());
     expect(element.querySelector('.regista-memory-accept')).toBeNull();
+  });
+
+  describe('kinds and keywords', () => {
+    const field = (element: HTMLElement, selector: string) => element.querySelector(selector) as HTMLTextAreaElement & HTMLSelectElement;
+
+    function openChange(candidate = anchoredCandidate()) {
+      const rendered = render(candidate);
+      (rendered.element.querySelector('.regista-memory-change') as HTMLButtonElement).click();
+      rendered.fixture.detectChanges();
+      return rendered;
+    }
+
+    function type(element: HTMLElement, selector: string, value: string, fixture: { detectChanges: () => void }) {
+      const target = field(element, selector);
+      target.value = value;
+      target.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('shows the kind label and the keywords of an anchored candidate as one line', () => {
+      const { element } = render(anchoredCandidate());
+
+      expect(element.querySelector('.regista-memory-kind')?.textContent).toContain('regista.memory.kind.project');
+      const line = element.querySelector('.regista-memory-hint');
+      expect(line?.textContent).toContain('regista.memory.keywords.label');
+      expect(line?.textContent).toContain('Atlas, Ende März, end of March');
+    });
+
+    it('shows no keyword line for a preference card', () => {
+      const { element } = render();
+
+      expect(element.querySelector('.regista-memory-hint')).toBeNull();
+    });
+
+    it('offers the four kinds and a keyword field prefilled with the keywords joined by a comma', () => {
+      const { element } = openChange();
+
+      const kind = field(element, '.regista-memory-kind-choice');
+      expect(kind.classList.contains('form-control')).toBe(true);
+      expect(Array.from(kind.options).map((option) => option.value)).toEqual(['Preference', 'Rule', 'Project', 'Decision']);
+      expect(kind.value).toBe('Project');
+      expect(element.querySelector('.regista-memory-edit-label[for="' + kind.id + '"]')?.textContent).toContain('regista.memory.kind.label');
+      const keywords = field(element, '.regista-memory-keywords');
+      expect(keywords.classList.contains('form-control')).toBe(true);
+      expect(keywords.value).toBe('Atlas, Ende März, end of March');
+      expect(element.querySelector('.regista-memory-edit-label[for="' + keywords.id + '"]')?.textContent).toContain('regista.memory.keywords.label');
+    });
+
+    it('requires a keyword for an anchored kind and hides the field for an always-on kind', () => {
+      const { fixture, element } = openChange();
+      const save = element.querySelector('.regista-memory-save') as HTMLButtonElement;
+
+      expect(save.disabled).toBe(false);
+      type(element, '.regista-memory-keywords', ' , \n , ', fixture);
+      expect(save.disabled).toBe(true);
+      type(element, '.regista-memory-keywords', 'Atlas', fixture);
+      expect(save.disabled).toBe(false);
+
+      const kind = field(element, '.regista-memory-kind-choice');
+      kind.value = 'Rule';
+      kind.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(element.querySelector('.regista-memory-keywords')).toBeNull();
+      expect(save.disabled).toBe(false);
+    });
+
+    it('sends the kind and the keywords split on commas and line breaks, trimmed, empty parts dropped', () => {
+      const { fixture, element } = openChange();
+      type(element, '.regista-memory-keywords', ' Atlas ,, Spitex Zürich\n\n end of March ,', fixture);
+      (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+      expect(request.request.body).toEqual({
+        decision: 'Change',
+        text: 'Project Atlas is due at the end of March.',
+        kind: 'Project',
+        keywords: ['Atlas', 'Spitex Zürich', 'end of March'],
+      });
+      request.flush(memoryOverview());
+    });
+
+    it('sends no keywords when the owner changes an anchored candidate to an always-on kind', () => {
+      const { fixture, element } = openChange();
+      const kind = field(element, '.regista-memory-kind-choice');
+      kind.value = 'Decision';
+      kind.dispatchEvent(new Event('change'));
+      kind.value = 'Rule';
+      kind.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+      expect(request.request.body).toEqual({ decision: 'Change', text: 'Project Atlas is due at the end of March.', kind: 'Rule' });
+      expect('keywords' in request.request.body).toBe(false);
+      request.flush(memoryOverview());
+    });
+
+    it('lets the owner turn a preference into a project with keywords', () => {
+      const { fixture, element } = openChange(memoryCandidate());
+      expect(element.querySelector('.regista-memory-keywords')).toBeNull();
+      const kind = field(element, '.regista-memory-kind-choice');
+      kind.value = 'Project';
+      kind.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      const save = element.querySelector('.regista-memory-save') as HTMLButtonElement;
+      expect(save.disabled).toBe(true);
+      type(element, '.regista-memory-keywords', 'Atlas', fixture);
+      save.click();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+      expect(request.request.body).toEqual({ decision: 'Change', text: 'Keep answers short.', kind: 'Project', keywords: ['Atlas'] });
+      request.flush(memoryOverview());
+    });
+
+    it('sends nothing but the decision when an anchored candidate is kept as shown', () => {
+      const { element } = render(anchoredCandidate());
+      (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+      expect(request.request.body).toEqual({ decision: 'Accept', text: null });
+      request.flush(memoryOverview());
+    });
+
+    it('shows the keyword field of a pasted anchored card at once, without Keep', () => {
+      const { element } = render(anchoredCandidate({ origin: 'PastedByCommand', keywords: [] }));
+
+      expect(element.querySelector('.regista-memory-keywords')).not.toBeNull();
+      expect((element.querySelector('.regista-memory-keywords') as HTMLTextAreaElement).value).toBe('');
+      expect((element.querySelector('.regista-memory-save') as HTMLButtonElement).disabled).toBe(true);
+      expect(element.querySelector('.regista-memory-accept')).toBeNull();
+    });
+
+    it('keeps a pasted anchored card with the keywords the owner wrote', () => {
+      const { fixture, element } = render(anchoredCandidate({ origin: 'PastedByCommand', keywords: [] }));
+      type(element, '.regista-memory-keywords', 'Atlas', fixture);
+      (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+      expect(request.request.body).toEqual({ decision: 'Change', text: 'Project Atlas is due at the end of March.', kind: 'Project', keywords: ['Atlas'] });
+      request.flush(memoryOverview());
+    });
+
+    it('does not open the editor for a pasted card of an always-on kind', () => {
+      const { element } = render(memoryCandidate({ origin: 'PastedByCommand' }));
+
+      expect(element.querySelector('.regista-memory-keywords')).toBeNull();
+      expect(element.querySelector('.regista-memory-accept')).not.toBeNull();
+    });
+
+    it('shows the refusal KeywordsInvalid with its text', () => {
+      const { fixture, element } = openChange();
+      (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+      TestBed.inject(HttpTestingController)
+        .expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`)
+        .flush({ code: 'KeywordsInvalid' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+
+      expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.keywords-invalid');
+    });
   });
 });

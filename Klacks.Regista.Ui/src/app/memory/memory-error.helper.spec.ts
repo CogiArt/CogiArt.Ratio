@@ -10,6 +10,7 @@ describe('memoryErrorKey', () => {
     ['NotAllowed', 409, 'regista.memory.error.not-allowed'],
     ['Duplicate', 409, 'regista.memory.error.duplicate'],
     ['ReplacedItemChanged', 409, 'regista.memory.error.replaced-changed'],
+    ['KeywordsInvalid', 400, 'regista.memory.error.keywords-invalid'],
   ])('maps the problem code %s to its text', (code, status, key) => {
     expect(memoryErrorKey(new HttpErrorResponse({ status, error: { code } }))).toBe(key);
   });

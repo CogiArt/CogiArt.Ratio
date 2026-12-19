@@ -22,6 +22,19 @@
       }
     </p>
 
+    <div id="regista-memory-kept-share-kinds" class="regista-memory-kind-shares">
+      @for (share of keptShareByKind(); track share.kind) {
+        <p class="regista-memory-counts">
+          @if (share.percent !== null) {
+            {{ 'regista.memory.page.kept-share-kind' | translate: { kind: (share.kindKey | translate), percent: share.percent } }}
+          } @else {
+            <span class="regista-memory-kind">{{ share.kindKey | translate }}</span>
+            {{ 'regista.memory.page.kept-share-none' | translate }}
+          }
+        </p>
+      }
+    </div>
+
     @if (empty()) {
       <p id="regista-memory-empty" class="regista-memory-empty">{{ 'regista.memory.page.empty' | translate }}</p>
     }

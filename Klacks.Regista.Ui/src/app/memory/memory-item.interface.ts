@@ -7,6 +7,7 @@ export interface MemoryItem {
   kind: MemoryKind;
   text: string;
   originQuote: string;
+  keywords: string[];
   origin: MemoryItemOrigin;
   status: MemoryItemStatus;
   createdUtc: string;

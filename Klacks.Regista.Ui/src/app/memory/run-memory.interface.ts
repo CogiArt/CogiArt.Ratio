@@ -15,4 +15,6 @@ export interface RunMemory {
   mayContradict: MemoryContradiction[];
   incomplete: boolean;
   commandDiscarded: boolean;
+  selectionCapped: boolean;
+  pastedKeywordsSkipped: boolean;
 }

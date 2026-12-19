@@ -1,6 +1,25 @@
 <article class="regista-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'regista-memory-item-' + item().id">
   <p class="regista-memory-kind">{{ kindKey() | translate }}</p>
   @if (editing()) {
+    <label class="regista-memory-edit-label" [attr.for]="'regista-memory-item-kind-' + item().id">{{ 'regista.memory.kind.label' | translate }}</label>
+    <select class="form-control regista-memory-kind-choice" [attr.id]="'regista-memory-item-kind-' + item().id" (change)="onKind($event)">
+      @for (kind of kinds; track kind) {
+        <option [value]="kind" [selected]="kind === kindDraft()">{{ kindKeys[kind] | translate }}</option>
+      }
+    </select>
+    @if (anchoredDraft()) {
+      <label class="regista-memory-edit-label" [attr.for]="'regista-memory-item-keywords-' + item().id">{{ 'regista.memory.keywords.label' | translate }}</label>
+      <textarea
+        class="form-control regista-memory-keywords"
+        rows="2"
+        required
+        [attr.id]="'regista-memory-item-keywords-' + item().id"
+        [attr.aria-describedby]="'regista-memory-item-keywords-hint-' + item().id"
+        [value]="keywordsDraft()"
+        (input)="onKeywords($event)"
+      ></textarea>
+      <p class="regista-memory-hint" [attr.id]="'regista-memory-item-keywords-hint-' + item().id">{{ 'regista.memory.keywords.hint' | translate }}</p>
+    }
     <label class="regista-memory-edit-label" [attr.for]="'regista-memory-item-edit-' + item().id">{{ 'regista.memory.edit-label' | translate }}</label>
     <textarea
       class="form-control regista-memory-edit"
@@ -15,6 +34,9 @@
     <p class="regista-memory-hint">{{ 'regista.memory.text-hint' | translate }}</p>
   } @else {
     <p class="regista-memory-text">{{ item().text }}</p>
+  }
+  @if (!editing() && item().keywords.length > 0) {
+    <p class="regista-memory-hint">{{ 'regista.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
   <p class="regista-memory-original">
     <span class="regista-memory-original-label">{{ 'regista.memory.original' | translate }}</span>
@@ -36,7 +58,7 @@
         {{ 'regista.memory.delete' | translate }}
       </button>
     } @else if (editing()) {
-      <button type="button" class="btn btn-primary btn-sm regista-memory-save" [disabled]="busy() || draft().trim().length === 0" (click)="save()"
+      <button type="button" class="btn btn-primary btn-sm regista-memory-save" [disabled]="busy() || !canSave()" (click)="save()"
         [attr.aria-label]="'regista.memory.action-for' | translate: { action: ('regista.memory.save' | translate), text: cardLabel() }"
       >
         {{ 'regista.memory.save' | translate }}

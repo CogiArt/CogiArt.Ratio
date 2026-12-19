@@ -7,6 +7,7 @@ export interface MemoryCandidate {
   kind: MemoryKind;
   proposedText: string;
   originQuote: string;
+  keywords: string[];
   origin: MemoryCandidateOrigin;
   status: MemoryCandidateStatus;
   replacesItemId: string | null;

@@ -6,7 +6,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
-import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
+import { activeItem, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { beforeInput, compositionEnd, compositionStart, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
@@ -1355,7 +1355,7 @@ describe('MainPageComponent', () => {
     it('shows a directly stored item with Undo, the active items of the run and the notices', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([
-        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [{ id: 'a', text: 'Keep answers short.', originQuote: 'Antworte immer kurz.' }], capReached: true }),
+        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [activeItem()], capReached: true }),
         { ...answeredRun({ state: 'Unavailable' }), id: 'second' },
       ]);
       fixture.detectChanges();
@@ -1368,6 +1368,45 @@ describe('MainPageComponent', () => {
       const notices = Array.from(element.querySelectorAll('.regista-run-memory-notice')).map((node) => node.textContent?.trim());
       expect(notices).toEqual(['regista.memory.not-noted', 'regista.memory.cap-reached', 'regista.memory.unavailable']);
       expect(element.querySelector('.regista-run-memory-contradiction')).toBeNull();
+    });
+
+    it('shows the kind before each known item and the matched keywords after a selected item', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([
+        answeredRun({
+          state: 'Done',
+          activeItems: [
+            activeItem(),
+            activeItem({ id: 'b', text: 'Project Atlas is due at the end of March.', originQuote: 'Projekt Atlas muss Ende März fertig sein.', kind: 'Project', matchedKeywords: ['Atlas', 'Ende März'] }),
+          ],
+        }),
+      ]);
+      fixture.detectChanges();
+
+      const rows = Array.from(element.querySelectorAll('.regista-run-memory-active li'));
+      expect(rows.length).toBe(2);
+      expect(rows[0].querySelector('.regista-memory-kind')?.textContent).toContain('regista.memory.kind.preference');
+      expect(rows[0].querySelector('.regista-memory-hint')).toBeNull();
+      expect(rows[1].querySelector('.regista-memory-kind')?.textContent).toContain('regista.memory.kind.project');
+      expect(rows[1].querySelector('.regista-memory-hint')?.textContent).toContain('regista.memory.keywords.matched');
+      expect(rows[1].querySelector('.regista-memory-hint')?.textContent).toContain('Atlas, Ende März');
+      const order = Array.from(rows[1].children).map((child) => child.className.split(' ')[0]);
+      expect(order.indexOf('regista-memory-kind')).toBeLessThan(order.indexOf('regista-memory-text'));
+      expect(order.indexOf('regista-memory-hint')).toBeGreaterThan(order.indexOf('regista-memory-text'));
+    });
+
+    it('says when more projects and decisions matched than fit and when pasted text named known ones, each as a status notice', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([answeredRun({ state: 'Done', selectionCapped: true, pastedKeywordsSkipped: true })]);
+      fixture.detectChanges();
+
+      const notices = Array.from(element.querySelectorAll('.regista-run-memory-notice'));
+      expect(notices.map((node) => node.textContent?.trim())).toEqual(['regista.memory.selection-capped', 'regista.memory.pasted-keywords-skipped']);
+      expect(notices.map((node) => node.getAttribute('role'))).toEqual(['status', 'status']);
+
+      fixture.componentInstance.runs.set([answeredRun({ state: 'Done' })]);
+      fixture.detectChanges();
+      expect(element.querySelectorAll('.regista-run-memory-notice').length).toBe(0);
     });
 
     it('keeps the stored item with Undo and says the rest of the conversation could not be checked', () => {

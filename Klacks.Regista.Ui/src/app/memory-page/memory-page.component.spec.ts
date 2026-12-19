@@ -4,7 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
-import { CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
+import { anchoredCandidate, anchoredItem, CANDIDATE_ID, ITEM_ID, kindCounts, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { MemoryPageComponent } from './memory-page.component';
 
@@ -27,6 +27,7 @@ describe('MemoryPageComponent', () => {
       items: [memoryItem(), memoryItem({ id: 'w', text: 'Old rule.', status: 'Withdrawn' })],
       candidates: [memoryCandidate(), memoryCandidate({ id: 'r', proposedText: 'Sign with full name.', status: 'Rejected' })],
       counts: { proposed: 4, kept: 1, rejected: 1, expired: 2 },
+      countsByKind: kindCounts(),
     });
     fixture.detectChanges();
 
@@ -66,6 +67,49 @@ describe('MemoryPageComponent', () => {
 
       expect(text).toBe('No proposals yet');
       expect(text).not.toMatch(/NaN|Infinity/);
+    });
+  });
+
+  it('shows the kind labels and the keywords of a project and a decision', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([anchoredItem()], [anchoredCandidate()]));
+    fixture.detectChanges();
+
+    expect(element.querySelector('#regista-memory-waiting .regista-memory-kind')?.textContent).toContain('regista.memory.kind.project');
+    expect(element.querySelector('#regista-memory-waiting .regista-memory-hint')?.textContent).toContain('Atlas, Ende März, end of March');
+    expect(element.querySelector('#regista-memory-active .regista-memory-kind')?.textContent).toContain('regista.memory.kind.decision');
+    expect(element.querySelector('#regista-memory-active .regista-memory-hint')?.textContent).toContain('Hosting, Hetzner');
+  });
+
+  describe('share of kept proposals per kind', () => {
+    async function renderWithKinds(counts: Parameters<typeof kindCounts>[0]) {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        'regista.memory.kind.preference': 'Preference',
+        'regista.memory.kind.rule': 'Rule',
+        'regista.memory.kind.project': 'Project',
+        'regista.memory.kind.decision': 'Decision',
+        'regista.memory.page.kept-share-kind': '{{kind}}: {{percent}} % kept',
+        'regista.memory.page.kept-share-none': 'No proposals yet',
+      });
+      await firstValueFrom(translate.use('en'));
+      const { fixture, element, controller } = render();
+      controller.expectOne('/api/memory').flush({ ...memoryOverview(), countsByKind: kindCounts(counts) });
+      fixture.detectChanges();
+      return Array.from(element.querySelectorAll('#regista-memory-kept-share-kinds .regista-memory-counts')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim());
+    }
+
+    it('shows one line per kind with the rounded share and the empty text for a kind without proposals', async () => {
+      const lines = await renderWithKinds({ Preference: { proposed: 3, kept: 1 }, Project: { proposed: 2, kept: 2, rejected: 0 }, Decision: { proposed: 4, kept: 1, rejected: 3 } });
+
+      expect(lines).toEqual(['Preference: 33 % kept', 'Rule No proposals yet', 'Project: 100 % kept', 'Decision: 25 % kept']);
+    });
+
+    it('shows the empty text, never NaN, for every kind while nothing was proposed', async () => {
+      const lines = await renderWithKinds({});
+
+      expect(lines).toEqual(['Preference No proposals yet', 'Rule No proposals yet', 'Project No proposals yet', 'Decision No proposals yet']);
+      expect(lines.join(' ')).not.toMatch(/NaN|Infinity/);
     });
   });
 

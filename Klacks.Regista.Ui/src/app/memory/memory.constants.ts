@@ -3,24 +3,26 @@
 /**
  * The values of Regista's memory API as the UI uses them: kinds, origins and states of items and candidates, the memory state of a run,
  * the owner's three decisions on a candidate, the problem codes of a refusal with their texts, the routes, how often the page reads a
- * run again while its memory pass runs, the longest text an item may have, the percent base and the empty memory part of a run.
+ * run again while its memory pass runs, the longest text an item may have, the percent base, the four kinds (the two anchored ones are
+ * selected by keywords), how the keyword field is split and joined, and the empty memory part of a run.
  */
 import { RunMemory } from './run-memory.interface';
 
-export type MemoryKind = 'Preference' | 'Rule';
+export type MemoryKind = 'Preference' | 'Rule' | 'Project' | 'Decision';
 export type MemoryItemOrigin = 'Proposed' | 'OwnerCommand' | 'PastedByCommand';
 export type MemoryItemStatus = 'Active' | 'Withdrawn';
 export type MemoryCandidateOrigin = 'Proposed' | 'PastedByCommand';
 export type MemoryCandidateStatus = 'Waiting' | 'Accepted' | 'Changed' | 'Rejected' | 'Expired';
 export type RunMemoryState = 'None' | 'Pending' | 'Done' | 'NotNoted' | 'Unavailable' | 'Late';
 export type MemoryDecision = 'Accept' | 'Change' | 'Reject';
-export type MemoryProblemCode = 'TextInvalid' | 'MemoryFull' | 'NotAllowed' | 'Duplicate' | 'ReplacedItemChanged';
+export type MemoryProblemCode = 'TextInvalid' | 'MemoryFull' | 'NotAllowed' | 'Duplicate' | 'ReplacedItemChanged' | 'KeywordsInvalid';
 
 export const ACCEPT: MemoryDecision = 'Accept';
 export const CHANGE: MemoryDecision = 'Change';
 export const REJECT: MemoryDecision = 'Reject';
 export const ITEM_ACTIVE: MemoryItemStatus = 'Active';
 export const ITEM_WITHDRAWN: MemoryItemStatus = 'Withdrawn';
+export const ORIGIN_PASTED: MemoryCandidateOrigin = 'PastedByCommand';
 export const CANDIDATE_WAITING: MemoryCandidateStatus = 'Waiting';
 export const CANDIDATE_REJECTED: MemoryCandidateStatus = 'Rejected';
 export const CANDIDATE_EXPIRED: MemoryCandidateStatus = 'Expired';
@@ -38,10 +40,16 @@ export const DECISION_SEGMENT = 'decision';
 export const ITEMS_SEGMENT = 'items';
 export const WITHDRAW_SEGMENT = 'withdraw';
 export const PROBLEM_CODE_FIELD = 'code';
+export const MEMORY_KINDS: readonly MemoryKind[] = ['Preference', 'Rule', 'Project', 'Decision'];
+export const ANCHORED_KINDS: readonly MemoryKind[] = ['Project', 'Decision'];
+export const KEYWORD_SEPARATOR_PATTERN = /[,\n]/;
+export const KEYWORD_JOINER = ', ';
 
 export const MEMORY_KIND_KEYS: Readonly<Record<MemoryKind, string>> = {
   Preference: 'regista.memory.kind.preference',
   Rule: 'regista.memory.kind.rule',
+  Project: 'regista.memory.kind.project',
+  Decision: 'regista.memory.kind.decision',
 };
 
 export const MEMORY_ERROR_KEYS: Readonly<Record<MemoryProblemCode, string>> = {
@@ -50,6 +58,7 @@ export const MEMORY_ERROR_KEYS: Readonly<Record<MemoryProblemCode, string>> = {
   NotAllowed: 'regista.memory.error.not-allowed',
   Duplicate: 'regista.memory.error.duplicate',
   ReplacedItemChanged: 'regista.memory.error.replaced-changed',
+  KeywordsInvalid: 'regista.memory.error.keywords-invalid',
 };
 
 export const MEMORY_ERROR_FULL_ON_PAGE_KEY = 'regista.memory.error.full-on-page';
@@ -58,4 +67,4 @@ export const MEMORY_ERROR_FAILED_KEY = 'regista.memory.error.failed';
 export const MEMORY_HTTP_NOT_FOUND = 404;
 export const MEMORY_HTTP_CONFLICT = 409;
 
-export const EMPTY_RUN_MEMORY: RunMemory = { state: 'None', activeItems: [], offered: [], stored: [], capReached: false, mayContradict: [], incomplete: false, commandDiscarded: false };
+export const EMPTY_RUN_MEMORY: RunMemory = { state: 'None', activeItems: [], offered: [], stored: [], capReached: false, mayContradict: [], incomplete: false, commandDiscarded: false, selectionCapped: false, pastedKeywordsSkipped: false };

@@ -2,6 +2,7 @@
 
 import { MemoryCandidate } from './memory-candidate.interface';
 import { MemoryCounts } from './memory-counts.interface';
+import { MemoryKindCounts } from './memory-kind-counts.interface';
 import { MemoryItem } from './memory-item.interface';
 
 export interface MemoryOverview {
@@ -9,4 +10,5 @@ export interface MemoryOverview {
   candidates: MemoryCandidate[];
   counts: MemoryCounts;
   expired: MemoryCandidate[];
+  countsByKind: MemoryKindCounts[];
 }

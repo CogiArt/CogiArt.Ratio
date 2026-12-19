@@ -4,7 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
-import { ITEM_ID, memoryItem, memoryOverview } from '../../testing/memory-fixtures.testing';
+import { anchoredItem, ITEM_ID, memoryItem, memoryOverview } from '../../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../../testing/regista-test-providers.testing';
 import { MemoryItemCardComponent } from './memory-item-card.component';
 
@@ -100,7 +100,7 @@ describe('MemoryItemCardComponent', () => {
 
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ text: 'Sieze Kundinnen und Kunden.' });
+    expect(request.request.body).toEqual({ text: 'Sieze Kundinnen und Kunden.', kind: 'Rule' });
     request.flush(memoryOverview([memoryItem({ text: 'Sieze Kundinnen und Kunden.' })]));
   });
 
@@ -145,5 +145,95 @@ describe('MemoryItemCardComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('.regista-memory-dates')?.textContent).toContain('Depuis le 2026-12-19');
     expect(element.querySelector('.regista-memory-dates')?.textContent).toContain('À revoir le 2027-06-17');
+  });
+
+  describe('kinds and keywords', () => {
+    const field = (element: HTMLElement, selector: string) => element.querySelector(selector) as HTMLTextAreaElement & HTMLSelectElement;
+
+    function openChange(item = anchoredItem()) {
+      const rendered = render(item);
+      (rendered.element.querySelector('.regista-memory-change') as HTMLButtonElement).click();
+      rendered.fixture.detectChanges();
+      return rendered;
+    }
+
+    function type(element: HTMLElement, value: string, fixture: { detectChanges: () => void }) {
+      const target = field(element, '.regista-memory-keywords');
+      target.value = value;
+      target.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('shows the kind label and the keywords of an anchored item as one line, and no line for a rule', () => {
+      const { element } = render(anchoredItem());
+
+      expect(element.querySelector('.regista-memory-kind')?.textContent).toContain('regista.memory.kind.decision');
+      expect(element.querySelector('.regista-memory-hint')?.textContent).toContain('Hosting, Hetzner');
+      expect(render().element.querySelector('.regista-memory-hint')).toBeNull();
+    });
+
+    it('offers the four kinds and a keyword field prefilled with the keywords joined by a comma', () => {
+      const { element } = openChange();
+
+      const kind = field(element, '.regista-memory-kind-choice');
+      expect(kind.classList.contains('form-control')).toBe(true);
+      expect(Array.from(kind.options).map((option) => option.value)).toEqual(['Preference', 'Rule', 'Project', 'Decision']);
+      expect(kind.value).toBe('Decision');
+      expect(element.querySelector('.regista-memory-edit-label[for="' + kind.id + '"]')?.textContent).toContain('regista.memory.kind.label');
+      expect(field(element, '.regista-memory-keywords').value).toBe('Hosting, Hetzner');
+    });
+
+    it('requires a keyword for an anchored kind and hides the field for an always-on kind', () => {
+      const { fixture, element } = openChange();
+      const save = element.querySelector('.regista-memory-save') as HTMLButtonElement;
+
+      type(element, '\n , ', fixture);
+      expect(save.disabled).toBe(true);
+      type(element, 'Hosting', fixture);
+      expect(save.disabled).toBe(false);
+      const kind = field(element, '.regista-memory-kind-choice');
+      kind.value = 'Preference';
+      kind.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(element.querySelector('.regista-memory-keywords')).toBeNull();
+      expect(save.disabled).toBe(false);
+      expect(openChange(memoryItem()).element.querySelector('.regista-memory-keywords')).toBeNull();
+    });
+
+    it('sends the kind and the split keywords', () => {
+      const { fixture, element } = openChange();
+      type(element, 'Hosting,\n Hetzner Cloud , ,', fixture);
+      (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ text: 'Hosting stays with Hetzner.', kind: 'Decision', keywords: ['Hosting', 'Hetzner Cloud'] });
+      request.flush(memoryOverview());
+    });
+
+    it('sends no keywords for an always-on result and moves a rule to a project only with keywords', () => {
+      const { fixture, element } = openChange(memoryItem());
+      const kind = field(element, '.regista-memory-kind-choice');
+      kind.value = 'Project';
+      kind.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      const save = element.querySelector('.regista-memory-save') as HTMLButtonElement;
+      expect(save.disabled).toBe(true);
+      type(element, 'Atlas', fixture);
+      save.click();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
+      expect(request.request.body).toEqual({ text: 'Address customers formally.', kind: 'Project', keywords: ['Atlas'] });
+      request.flush(memoryOverview());
+    });
+
+    it('shows the refusal KeywordsInvalid with its text', () => {
+      const { fixture, element } = openChange();
+      (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+      TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`).flush({ code: 'KeywordsInvalid' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+
+      expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.keywords-invalid');
+    });
   });
 });

@@ -4,10 +4,11 @@
  * The memory page: what Regista remembers at the owner's wish. It loads the overview and shows the waiting proposals, the items that
  * apply now, and, collapsed, the withdrawn items and the rejected proposals (with the expired ones under their own heading, each deletable), each as a card with the stored (English) text and the owner's original
  * sentence beside it, plus the counts (proposed, kept, rejected, expired) and the share of kept proposals (kept divided by proposed, the
- * measure of success; none while nothing was proposed). Every card sends its change itself; the page takes the
+ * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
  * @param overview - The last overview, or null before it loaded
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed
+ * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
  * @param errorKey - The i18n key of a failed load, or null
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
@@ -15,7 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from '../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../memory/memory-item-card/memory-item-card.component';
-import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, PERCENT } from '../memory/memory.constants';
+import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT } from '../memory/memory.constants';
 import { memoryErrorKey } from '../memory/memory-error.helper';
 import { MemoryOverview } from '../memory/memory-overview.interface';
 import { MemoryService } from '../memory/memory.service';
@@ -42,6 +43,13 @@ export class MemoryPageComponent implements OnInit {
     const counts = this.overview()?.counts;
     return counts && counts.proposed > 0 ? Math.round((counts.kept / counts.proposed) * PERCENT) : null;
   });
+  readonly keptShareByKind = computed(() =>
+    (this.overview()?.countsByKind ?? []).map((counts) => ({
+      kind: counts.kind,
+      kindKey: MEMORY_KIND_KEYS[counts.kind],
+      percent: counts.proposed > 0 ? Math.round((counts.kept / counts.proposed) * PERCENT) : null,
+    })),
+  );
   readonly empty = computed(() => this.waiting().length + this.rejected().length + this.expired().length + this.active().length + this.withdrawn().length === 0);
 
   ngOnInit(): void {

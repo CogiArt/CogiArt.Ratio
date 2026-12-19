@@ -14,17 +14,22 @@
  * @param started - Emits when a decision is sent, so a run can drop an earlier lapse notice
  * @param editing - True while the owner writes their own text
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
+ * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
+ * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
+ * @param needsKeywords - True for a project or decision without keywords: Keep would be refused, so the owner writes keywords first; a pasted command's card opens its editor at once
+ * @param canSave - True when the text is not empty and an anchored kind has at least one keyword
  * @param busy - True while a decision is on its way
  * @param errorKey - The i18n key of the last refusal, or null
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_FULL_ON_PAGE_KEY, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, REJECT } from '../memory.constants';
+import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_FULL_ON_PAGE_KEY, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../memory.constants';
 import { MemoryCandidate } from '../memory-candidate.interface';
 import { isRefusal, memoryErrorKey } from '../memory-error.helper';
+import { isAnchoredKind, joinKeywords, splitKeywords } from '../memory-keywords.helper';
 import { MemoryOverview } from '../memory-overview.interface';
 import { MemoryService } from '../memory.service';
 
@@ -35,7 +40,7 @@ import { MemoryService } from '../memory.service';
   styleUrl: './memory-candidate-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MemoryCandidateCardComponent {
+export class MemoryCandidateCardComponent implements OnInit {
   private readonly service = inject(MemoryService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -48,13 +53,27 @@ export class MemoryCandidateCardComponent {
   readonly started = output<void>();
   readonly editing = signal(false);
   readonly draft = signal('');
+  readonly kindDraft = signal<MemoryKind>('Preference');
+  readonly keywordsDraft = signal('');
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly maxChars = MEMORY_ITEM_MAX_CHARS;
+  readonly kinds = MEMORY_KINDS;
+  readonly kindKeys = MEMORY_KIND_KEYS;
   readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED || this.candidate().status === CANDIDATE_EXPIRED);
   readonly hasText = computed(() => this.candidate().proposedText.trim().length > 0);
   readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.candidate().kind]);
+  readonly keywordLine = computed(() => joinKeywords(this.candidate().keywords));
+  readonly needsKeywords = computed(() => isAnchoredKind(this.candidate().kind) && this.candidate().keywords.length === 0);
+  readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));
+  readonly canSave = computed(() => this.draft().trim().length > 0 && (!this.anchoredDraft() || splitKeywords(this.keywordsDraft()).length > 0));
   readonly cardLabel = computed(() => this.candidate().proposedText.trim() || this.candidate().originQuote);
+
+  ngOnInit(): void {
+    if (!this.rejected() && this.needsKeywords() && this.candidate().origin === ORIGIN_PASTED) {
+      this.startEdit();
+    }
+  }
 
   accept(): void {
     this.send(this.service.decide(this.candidate().id, ACCEPT, null));
@@ -62,6 +81,8 @@ export class MemoryCandidateCardComponent {
 
   startEdit(): void {
     this.draft.set(this.candidate().proposedText);
+    this.kindDraft.set(this.candidate().kind);
+    this.keywordsDraft.set(joinKeywords(this.candidate().keywords));
     this.errorKey.set(null);
     this.editing.set(true);
   }
@@ -74,8 +95,17 @@ export class MemoryCandidateCardComponent {
     this.draft.set((event.target as HTMLTextAreaElement).value);
   }
 
+  onKind(event: Event): void {
+    this.kindDraft.set((event.target as HTMLSelectElement).value as MemoryKind);
+  }
+
+  onKeywords(event: Event): void {
+    this.keywordsDraft.set((event.target as HTMLTextAreaElement).value);
+  }
+
   save(): void {
-    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft()));
+    const keywords = this.anchoredDraft() ? { keywords: splitKeywords(this.keywordsDraft()) } : {};
+    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), ...keywords }));
   }
 
   reject(): void {

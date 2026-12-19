@@ -19,6 +19,13 @@
   color: var(--colorInvalid);
 }
 
+.regista-memory-kind,
+.regista-memory-hint {
+  display: block;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
 .regista-memory-text,
 .regista-memory-original {
   display: block;

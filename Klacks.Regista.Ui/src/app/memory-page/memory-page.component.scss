@@ -18,6 +18,12 @@
   color: var(--colorSubHeadline);
 }
 
+.regista-memory-kind-shares {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
+
 .regista-memory-page-error {
   margin: 0;
   color: var(--colorInvalid);

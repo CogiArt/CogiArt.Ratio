@@ -12,6 +12,9 @@
  * @param started - Emits when a change is sent, so a run can drop an earlier lapse notice
  * @param editing - True while the owner writes a new text
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
+ * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
+ * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
+ * @param canSave - True when the text is not empty and an anchored kind has at least one keyword
  * @param busy - True while a change is on its way
  * @param errorKey - The i18n key of the last refusal, or null
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text
@@ -21,8 +24,9 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS } from '../memory.constants';
+import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../memory.constants';
 import { isRefusal, memoryErrorKey } from '../memory-error.helper';
+import { isAnchoredKind, joinKeywords, splitKeywords } from '../memory-keywords.helper';
 import { MemoryItem } from '../memory-item.interface';
 import { MemoryOverview } from '../memory-overview.interface';
 import { MemoryService } from '../memory.service';
@@ -45,16 +49,25 @@ export class MemoryItemCardComponent {
   readonly started = output<void>();
   readonly editing = signal(false);
   readonly draft = signal('');
+  readonly kindDraft = signal<MemoryKind>('Preference');
+  readonly keywordsDraft = signal('');
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly maxChars = MEMORY_ITEM_MAX_CHARS;
+  readonly kinds = MEMORY_KINDS;
+  readonly kindKeys = MEMORY_KIND_KEYS;
   readonly dateFormat = MEMORY_DATE_FORMAT;
   readonly active = computed(() => this.item().status === ITEM_ACTIVE);
   readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.item().kind]);
+  readonly keywordLine = computed(() => joinKeywords(this.item().keywords));
+  readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));
+  readonly canSave = computed(() => this.draft().trim().length > 0 && (!this.anchoredDraft() || splitKeywords(this.keywordsDraft()).length > 0));
   readonly cardLabel = computed(() => this.item().text);
 
   startEdit(): void {
     this.draft.set(this.item().text);
+    this.kindDraft.set(this.item().kind);
+    this.keywordsDraft.set(joinKeywords(this.item().keywords));
     this.errorKey.set(null);
     this.editing.set(true);
   }
@@ -67,8 +80,17 @@ export class MemoryItemCardComponent {
     this.draft.set((event.target as HTMLTextAreaElement).value);
   }
 
+  onKind(event: Event): void {
+    this.kindDraft.set((event.target as HTMLSelectElement).value as MemoryKind);
+  }
+
+  onKeywords(event: Event): void {
+    this.keywordsDraft.set((event.target as HTMLTextAreaElement).value);
+  }
+
   save(): void {
-    this.send(this.service.changeItem(this.item().id, this.draft()));
+    const keywords = this.anchoredDraft() ? { keywords: splitKeywords(this.keywordsDraft()) } : {};
+    this.send(this.service.changeItem(this.item().id, this.draft(), { kind: this.kindDraft(), ...keywords }));
   }
 
   withdraw(): void {

@@ -19,6 +19,12 @@
 @if (late()) {
   <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.pending-late' | translate }}</p>
 }
+@if (memory().selectionCapped) {
+  <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.selection-capped' | translate }}</p>
+}
+@if (memory().pastedKeywordsSkipped) {
+  <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.pasted-keywords-skipped' | translate }}</p>
+}
 @if (stored().length > 0) {
   <section class="regista-run-memory-section">
     <h3 class="regista-run-memory-title">{{ 'regista.memory.stored.title' | translate }}</h3>
@@ -47,7 +53,11 @@
     <ul>
       @for (item of memory().activeItems; track item.id) {
         <li>
+          <span class="regista-memory-kind">{{ kindKeys[item.kind] | translate }}</span>
           <span class="regista-memory-text">{{ item.text }}</span>
+          @if (item.matchedKeywords.length > 0) {
+            <span class="regista-memory-hint">{{ 'regista.memory.keywords.matched' | translate }} {{ keywordLine(item.matchedKeywords) }}</span>
+          }
           <span class="regista-memory-original">
             <span class="regista-memory-original-label">{{ 'regista.memory.original' | translate }}</span>
             {{ item.originQuote }}
