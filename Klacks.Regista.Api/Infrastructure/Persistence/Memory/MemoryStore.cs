@@ -330,7 +330,8 @@ public sealed class MemoryStore(RegistaDbContext db, TimeProvider clock, MemoryO
             .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
             .ToListAsync(cancellationToken);
         var proposals = db.Set<MemoryCandidate>()
-            .Where(candidate => candidate.OwnerId == ownerId && candidate.Origin == MemoryCandidateOrigin.Proposed);
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Origin == MemoryCandidateOrigin.Proposed
+                && !db.Set<MemoryItem>().Any(item => item.CandidateId == candidate.Id && item.Origin == MemoryItemOrigin.OwnerCommand));
         var counts = new MemoryCounts(
             await proposals.CountAsync(cancellationToken),
             await proposals.CountAsync(

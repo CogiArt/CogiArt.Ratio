@@ -269,6 +269,26 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task A_command_that_accepts_a_waiting_proposal_does_not_count_but_the_owners_click_does()
+    {
+        var byCommand = await AddCandidateAsync("Keep answers short.");
+        var byClick = await AddCandidateAsync("Greet formally.");
+
+        (await Store().OverviewAsync(Owner, CancellationToken.None)).Counts.ShouldBe(new MemoryCounts(2, 0, 0, 0));
+
+        (await Store().ActivateItemAsync(
+                FromCandidate(byCommand, byCommand.ProposedText, MemoryCandidateStatus.Accepted) with { Origin = MemoryItemOrigin.OwnerCommand },
+                CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.Done);
+        (await Store().OverviewAsync(Owner, CancellationToken.None)).Counts.ShouldBe(new MemoryCounts(1, 0, 0, 0));
+
+        (await Store().ActivateItemAsync(
+                FromCandidate(byClick, byClick.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None))
+            .Outcome.ShouldBe(MemoryOutcome.Done);
+        (await Store().OverviewAsync(Owner, CancellationToken.None)).Counts.ShouldBe(new MemoryCounts(1, 1, 0, 0));
+    }
+
+    [Test]
     public async Task A_long_lived_context_sees_a_replaced_item_changed_through_another_context()
     {
         var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
