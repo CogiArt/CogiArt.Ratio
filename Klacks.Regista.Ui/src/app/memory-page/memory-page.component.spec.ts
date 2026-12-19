@@ -90,6 +90,15 @@ describe('MemoryPageComponent', () => {
     expect(element.querySelector('#regista-memory-active .regista-memory-text')?.textContent).toContain('Address customers formally.');
   });
 
+  it('cancels the first load when the page is destroyed while it is pending', () => {
+    const { fixture, controller } = render();
+    const request = controller.expectOne('/api/memory');
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
+
   it('shows a failed load', () => {
     const { fixture, element, controller } = render();
     controller.expectOne('/api/memory').flush(null, { status: 500, statusText: 'Server Error' });

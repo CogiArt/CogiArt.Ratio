@@ -5,12 +5,13 @@
  * apply now, and, collapsed, the withdrawn items and the rejected proposals, each as a card with the stored (English) text and the owner's original
  * sentence beside it, plus the counts (proposed, kept, rejected, expired) and the share of kept proposals (kept divided by proposed, the
  * measure of success; none while nothing was proposed). Every card sends its change itself; the page takes the
- * overview the card answered with.
+ * overview the card answered with. The first load ends with the page.
  * @param overview - The last overview, or null before it loaded
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed
  * @param errorKey - The i18n key of a failed load, or null
  */
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from '../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../memory/memory-item-card/memory-item-card.component';
@@ -28,6 +29,7 @@ import { MemoryService } from '../memory/memory.service';
 })
 export class MemoryPageComponent implements OnInit {
   private readonly service = inject(MemoryService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly overview = signal<MemoryOverview | null>(null);
   readonly errorKey = signal<string | null>(null);
@@ -42,10 +44,13 @@ export class MemoryPageComponent implements OnInit {
   readonly empty = computed(() => this.waiting().length + this.rejected().length + this.active().length + this.withdrawn().length === 0);
 
   ngOnInit(): void {
-    this.service.overview().subscribe({
-      next: (overview) => this.overview.set(overview),
-      error: (error: unknown) => this.errorKey.set(memoryErrorKey(error)),
-    });
+    this.service
+      .overview()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (overview) => this.overview.set(overview),
+        error: (error: unknown) => this.errorKey.set(memoryErrorKey(error)),
+      });
   }
 
   take(overview: MemoryOverview): void {
