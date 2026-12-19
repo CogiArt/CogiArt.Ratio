@@ -308,6 +308,10 @@ export class MainPageComponent {
 
   private takePasted(event: Event, pasted: string): void {
     event.preventDefault();
+    if (pasted.length === 0) {
+      return;
+    }
+
     this.typedPending = false;
     const input = event.target as HTMLTextAreaElement;
     const text = this.draft();

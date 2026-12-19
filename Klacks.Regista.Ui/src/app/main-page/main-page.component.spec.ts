@@ -543,21 +543,47 @@ describe('MainPageComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('日本語');
     });
 
-    it.each(['historyUndo', 'historyRedo'])('fails closed: text that %s brings back becomes a pasted block, never speech', (inputType) => {
+    it.each([
+      ['historyUndo', 3, 8],
+      ['historyRedo', 3, 8],
+      ['insertTranspose', 3, 8],
+      ['historyUndo', 5, 5],
+      ['historyRedo', 5, 5],
+      ['insertTranspose', 5, 5],
+    ])('does nothing but cancel for %s with no text (selection %i-%i): no block, no cut, no deletion', (inputType, start, end) => {
       const { fixture, element } = render();
-      type(element, 'My words ');
+      type(element, 'My words here');
       const input = chatInput(element);
+      input.setSelectionRange(start, end);
+      const segmentsBefore = fixture.componentInstance.segments();
       const history = beforeInput(inputType);
       input.dispatchEvent(history);
-      input.value = 'My words Restored';
-      input.dispatchEvent(inputEvent(inputType));
       fixture.detectChanges();
 
       expect(history.defaultPrevented).toBe(true);
-      const segments = fixture.componentInstance.segments();
-      expect(segments.filter((segment) => segment.kind === 'Speech').map((segment) => segment.text)).toEqual(['My words ']);
-      expect(segments.filter((segment) => segment.kind === 'Pasted').every((segment) => segment.text.endsWith('Restored'))).toBe(true);
-      expect(fixture.componentInstance.draft()).toBe('');
+      expect(fixture.componentInstance.segments()).toBe(segmentsBefore);
+      expect(fixture.componentInstance.segments()).toEqual([]);
+      expect(fixture.componentInstance.draft()).toBe('My words here');
+      expect(input.value).toBe('My words here');
+      expect(input.selectionStart).toBe(start);
+      expect(input.selectionEnd).toBe(end);
+    });
+
+    it('does nothing but cancel for a drop without text: the draft and the selection stay', () => {
+      const { fixture, element } = render();
+      type(element, 'My words here');
+      const input = chatInput(element);
+      input.setSelectionRange(3, 8);
+      const drop = dropEvent('');
+      input.dispatchEvent(drop);
+      fixture.detectChanges();
+
+      expect(drop.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.segments()).toEqual([]);
+      expect(fixture.componentInstance.draft()).toBe('My words here');
+      expect(input.value).toBe('My words here');
+      expect(input.selectionStart).toBe(3);
+      expect(input.selectionEnd).toBe(8);
     });
 
     it('fails closed: text that arrives without a typed beforeinput becomes a pasted block', () => {
