@@ -75,10 +75,13 @@ The UI decides it, by the input event, not by the content:
 - paste from the clipboard, drag and drop, automatic fill-in, text replaced by a tool: `Pasted`,
 - **anything the UI cannot classify: `Pasted`** (fail closed).
 
-Typing inside a pasted segment does not turn it into speech; the segment stays pasted. Text typed before, between or after pasted
-segments is speech. The owner sees the difference while writing: pasted text stands in a marked block.
+A pasted segment is a read-only block with a remove button: the owner cannot type into it, so it can never turn into speech. Text
+typed before, between or after pasted blocks is speech. The owner sees the difference while writing: pasted text stands in a
+marked block.
 
-The API takes the segments as the UI sends them. A segment without a kind counts as `Pasted`. The UI is the owner's own client and
+The API takes the segments as the UI sends them. A segment without a kind counts as `Pasted`. A request in the old shape (one
+`message` text without segments, as older clients and scripts send it) reaches the run's model unchanged, as today, and yields
+nothing for the memory: it is not speech. A request that carries both shapes is refused. The UI is the owner's own client and
 today the only one (the MCP server and the devices area are switched off). Any client added later must state the kind of each
 segment under the same rule, with `Pasted` as the default.
 
@@ -99,7 +102,7 @@ segment under the same rule, with `Pasted` as the default.
 
 ## 6. Data
 
-Three tables in Regista's database, the first of Regista's own. Every row carries the owner id, so that several owners stay
+Two tables in Regista's database, the first of Regista's own. Every row carries the owner id, so that several owners stay
 separate later. No vector column.
 
 **`memory_items`**: id, owner id, kind (`Preference` or `Rule`), text (one sentence **in English**, at most 300 characters), origin quote (the
@@ -208,7 +211,7 @@ badly. Its input is the owner's own speech only, the stored sentence is shown at
 
 ## 9. The memory page
 
-A page next to the main page and the settings:
+A page of the shell, next to the main page and the settings (the app has no router; it is a page like the settings page):
 
 - the active items with kind, text, origin quote, date and review date; change and withdraw,
 - the waiting candidates; accept, change, reject,
@@ -250,8 +253,9 @@ Checked regularly against a weaker model (section 13), because a later local mod
   when the pass did not run or was discarded ("nothing was noted from this conversation"), so that the owner never believes
   something was stored that was not.
 - The model returns something invalid: discarded as a whole, with the same notice.
-- The database is not reachable: the run works as today without the block of items, and the run view says that the memory was not
-  available. A run never fails because of the memory.
+- The memory store fails (its tables cannot be read): the run works as today without the block of items, and the run view says that
+  the memory was not available. A run never fails because of the memory. When the database itself is down, a run stops as it does
+  today, because the library reads the owner's connections from the same database first.
 - Two items contradict each other: the pass is asked to propose a change instead of a second item. If a contradiction slips
   through, both stand until the owner changes one; Regista does not decide between them.
 
@@ -260,8 +264,8 @@ Checked regularly against a weaker model (section 13), because a later local mod
 - **Guards:** the pass input is built only from speech segments, active items and rejections; activation only in the two places of
   section 10; the block of items stands after the hard rules and within the cap; no vector column and no extension in the stage-1
   migration.
-- **UI tests:** typing yields speech; paste, drop and fill-in yield pasted text; typing inside a pasted block keeps it pasted; an
-  unclassified input yields pasted text.
+- **UI tests:** typing yields speech; paste, drop and fill-in yield pasted text; a pasted block has nothing the owner can type
+  into; an unclassified input yields pasted text.
 - **Unit and API tests** with the fake model, as the existing tests: a segment without a kind counts as pasted; the pass (valid,
   invalid, quote not found in speech, duplicate, rejected before); the direct command in its three cases; the routes, the cap,
   expiry, undo, the run without database; the wrapper of pasted text cannot be closed from inside.
