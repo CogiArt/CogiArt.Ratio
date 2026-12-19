@@ -71,7 +71,7 @@ public static class OwnerConfirmationEndpoint
                 }
             }
 
-            return Results.Ok(orchestration.ContinueDecision(lease, new OwnerDecisionOutcome(approved, confirmed, interruption)));
+            return Results.Ok(await orchestration.ContinueDecisionAsync(lease, new OwnerDecisionOutcome(approved, confirmed, interruption), cancellationToken));
         }
     }
 }

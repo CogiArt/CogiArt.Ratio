@@ -14,7 +14,7 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// on a waiting call and hands the decision's outcome on. The work itself is <see cref="OrchestrationRunLoop"/>, run in the background by
 /// <see cref="OrchestrationRunner"/> in a scope of its own, so the HTTP request no longer bounds a run: its own caps do. It never
 /// confirms a waiting call itself: the owner's confirmation route does that and hands the library's result to
-/// <see cref="ContinueDecision"/>.
+/// <see cref="ContinueDecisionAsync"/>.
 /// </summary>
 /// <param name="mcp">The library's McpClient area of the current owner (begins and finds the library's runs)</param>
 /// <param name="owner">The current owner</param>
@@ -102,7 +102,7 @@ public sealed class OrchestrationService(
             return null;
         }
 
-        return withMemory ? await CurrentAsync(view, cancellationToken) : view.WithoutMemory();
+        return await ViewAsync(view, withMemory, cancellationToken);
     }
 
     /// <summary>The owner's cancel of a run: see <see cref="OrchestrationRunState.Cancel"/>. Null when the run is unknown to this owner.</summary>
@@ -120,13 +120,13 @@ public sealed class OrchestrationService(
             logger.LogInformation("Orchestration run {RunId}: cancel requested by the owner", state.Id);
         }
 
-        return await CurrentAsync(state.View(), cancellationToken);
+        return await ViewAsync(state.View(), true, cancellationToken);
     }
 
     /// <summary>
     /// Starts the owner's decision on a waiting call of a run: refused when the run or the call is unknown to this owner or already being
     /// decided, or while another run of the owner works. The caller (the owner's confirmation route only) confirms or declines on
-    /// <see cref="OrchestrationDecisionLease.Run"/> and then hands the outcome to <see cref="ContinueDecision"/>.
+    /// <see cref="OrchestrationDecisionLease.Run"/> and then hands the outcome to <see cref="ContinueDecisionAsync"/>.
     /// </summary>
     /// <param name="runId">The run</param>
     /// <param name="pendingId">The waiting call</param>
@@ -160,11 +160,12 @@ public sealed class OrchestrationService(
     /// not run with its confirmation used up, or refused; see <see cref="CallNotices.OfDecision"/>), so it is in the view this route
     /// answers with and stays even when a cancel stops the run; then the background work waits for a Pennino job the confirmed call
     /// started, records the result for the model and, once every waiting call of the round is decided, works the next rounds. Answers
-    /// at once with the run's view.
+    /// at once with the run's view, brought up to date against the memory store like every other read (<see cref="FindAsync"/>).
     /// </summary>
     /// <param name="lease">The decision started by <see cref="BeginDecisionAsync"/>; its gate passes to the background work</param>
     /// <param name="decision">The owner's decision and what it came to</param>
-    public RunView ContinueDecision(OrchestrationDecisionLease lease, OwnerDecisionOutcome decision)
+    /// <param name="cancellationToken">Cancels the store read of the memory part (the background work is not affected)</param>
+    public async Task<RunView> ContinueDecisionAsync(OrchestrationDecisionLease lease, OwnerDecisionOutcome decision, CancellationToken cancellationToken)
     {
         var state = lease.State;
         var pending = lease.Pending;
@@ -174,8 +175,11 @@ public sealed class OrchestrationService(
         }
 
         runner.Launch(state, lease.HandOver(), (loop, cancellation) => loop.DecidedAsync(state, pending, decision, cancellation));
-        return state.View();
+        return await ViewAsync(state.View(), true, cancellationToken);
     }
+
+    private async Task<RunView> ViewAsync(RunView view, bool withMemory, CancellationToken cancellationToken) =>
+        withMemory ? await CurrentAsync(view, cancellationToken) : view.WithoutMemory();
 
     private async Task<RunView> CurrentAsync(RunView view, CancellationToken cancellationToken)
     {

@@ -176,6 +176,41 @@ public class MemoryRunViewCurrentTests
         settled.GetProperty("memory").GetProperty("commandDiscarded").GetBoolean().ShouldBeFalse();
     }
 
+    [Test]
+    public async Task The_decision_route_returns_the_run_view_filtered_like_the_read()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        var item = await ActivateAsync(bed, "Address customers formally.");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool), new { text = "Dear team" }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("The draft is in Pennino."));
+        var run = await bed.RunAsync("Draft a letter");
+        var runId = Id(run);
+        var pendingId = run.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
+        ActiveIds(run).ShouldBe([item]);
+        (await bed.Client.PostAsync($"{Overview}/items/{item}/withdraw", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var response = await bed.DecideAsync(runId, pendingId, "Decline");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ActiveIds(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task The_cancel_route_returns_the_run_view_filtered_like_the_read()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        var item = await ActivateAsync(bed, "Address customers formally.");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool), new { text = "Dear team" }));
+        var run = await bed.RunAsync("Draft a letter");
+        var runId = Id(run);
+        ActiveIds(run).ShouldBe([item]);
+        (await bed.Client.PostAsync($"{Overview}/items/{item}/withdraw", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var response = await bed.CancelAsync(runId);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ActiveIds(JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement).ShouldBeEmpty();
+    }
     private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
 
     private static List<Guid> Offered(JsonElement view) =>
