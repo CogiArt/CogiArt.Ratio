@@ -95,6 +95,21 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task A_card_made_from_pasted_text_never_carries_a_replace_id()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Address customers formally.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(MarkerReplacing("merk dir das", 1, old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("merk dir das"), Pasted("Address customers informally.")]]);
+
+        var card = result.Offered.ShouldHaveSingleItem();
+        card.Origin.ShouldBe(MemoryCandidateOrigin.PastedByCommand);
+        (await CandidateAsync(card.Id)).ReplacesItemId.ShouldBeNull();
+        (await ItemAsync(old.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+    }
+
+    [Test]
     public async Task A_command_pointing_at_an_active_item_of_pasted_text_is_stored_without_a_notice_and_without_withdrawing_it()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
@@ -458,6 +473,9 @@ public class MemoryPassTests
 
     private static string Marker(string quote, int marker) =>
         $"{{\"kind\":\"Rule\",\"text\":\"\",\"quote\":\"{quote}\",\"command\":true,\"pastedMarker\":{marker}}}";
+
+    private static string MarkerReplacing(string quote, int marker, Guid replaces) =>
+        $"{{\"kind\":\"Rule\",\"text\":\"\",\"quote\":\"{quote}\",\"replacesItemId\":\"{replaces}\",\"command\":true,\"pastedMarker\":{marker}}}";
 
     private static string Output(params string[] entries) => "{\"entries\":[" + string.Join(",", entries) + "]}";
 
