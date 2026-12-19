@@ -215,8 +215,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   gate is released and outside the run caps: one call of the task `memory-pass` (own model setting, falls back to the default model),
   60 s timeout, 800 output tokens, input at most 12,000 characters. Output is strict JSON (`MemoryPassParser`, at most 3 entries);
   anything invalid is discarded whole (the parser takes only exact kind names: ordinal, no trim, no numbers; duplicate keys are
-  refused); an entry whose quote is not in the newest message's speech, or is shorter than `MemoryLimits.QuoteMinChars` (12)
-  characters after normalisation, is dropped. The input lists the active items except those of origin `PastedByCommand`; a proposal
+  refused); an entry whose quote is not in the newest message's speech, or is shorter than `MemoryLimits.QuoteMinChars` (4)
+  characters after normalisation, is dropped; the pass instructions demand the owner's WHOLE sentence as the quote. A pass in which a
+  command entry was discarded (quote too short or not found, unknown pasted marker, invalid text) and that stored, offered and refused
+  nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the active items except those of origin `PastedByCommand`; a proposal
   whose `replacesItemId` points at an unlisted item is discarded. A command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
   300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. At most two proposals are
@@ -224,60 +226,87 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   in the pass input. `PassMaxInputChars` (12,000) only drops EARLIER messages of the conversation; the newest message (at most
   4,000 characters), the active items block (at most 6,000) and up to 20 recent rejections can still exceed it, so the input is
   bounded by those other caps. Duplicates are compared with `MemoryQuote.DuplicateKey` in the store and in the pass.
+  `AddCandidateAsync` runs inside the owner lock and repeats the duplicate check (active items, waiting candidates, the 20 most recent
+  rejected ones) on fresh reads; a known proposal is not stored. A card made from pasted text never carries a `replacesItemId`.
 - **Direct command:** a command never withdraws an item: a `replacesItemId` on a command is not executed, the old item stays active
   and the run view lists it under `mayContradict` with a pointer to the memory page. A command that repeats a waiting PROPOSED
   candidate accepts it; a waiting pasted card stays untouched and a rejected card keeps its rejection. If the repeated card is gone,
-  the command is stored as a new item; a duplicate of an active item stores nothing.
-- **Partial pass:** a pass that fails after it stored something returns a partial result (`Done`, incomplete): the stored items stay
-  in the view with their undo, plus the notice that the rest could not be checked. With nothing stored it still ends as `NotNoted`.
+  the command is stored as a new item; a duplicate of an active item stores nothing. A command that accepts a waiting proposal counts
+  neither as proposed nor as kept (candidates whose linked item has origin `OwnerCommand` are left out of the counts, design 7.5).
+- **Partial pass:** a pass that fails after it stored something or wrote a waiting card (pasted or proposal) returns a partial result
+  (`Done`, incomplete): the stored items and cards stay in the view, plus the notice that the rest could not be checked. With nothing
+  stored or written it still ends as `NotNoted`.
 - **Concurrency and storage:** writing memory operations of one owner are serialised by `MemoryOwnerLocks` (one lock per owner in
   the process, Regista runs as one process; never held across a model call). `MemoryItemStatus.Active` is not the zero value
   (status is stored as text, no migration). A recovery-restricted session gets no memory part in the run view. A null segment in the
-  request gives 400.
+  request gives 400. The activation of a change card reads the replaced item fresh (it detaches unchanged tracked entities) and
+  refuses with `409` `ReplacedItemChanged` if the item changed after the card was created (`item.ChangedUtc > candidate.CreatedUtc`)
+  or is no longer active: nothing is activated or withdrawn, the card stays waiting and the UI reloads the overview.
+  `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
+  names).
 - **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached}`. A stopped run
   says `NotNoted` (it gets no pass). Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
-  item it would replace). Known edge: if the owner edits the replaced item after the card was loaded and then accepts, the item is
-  withdrawn while the card shows the old text (a text check at accept time is not built). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it shows the UI-only state `Late` ("the check takes longer, see the memory page").
+  item it would replace). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it shows the UI-only state `Late` ("the check takes longer, see the memory page").
 - **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
   most 300 characters, the block at most 6,000; a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
-  dropped. The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database
+  dropped; every item is one line (whitespace runs, including U+2028 and U+2029, become one space). The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database
   itself is down the run stops as it does today.
 - **Owner routes** (cookie scheme, recovery gate, no-store, writes with the guard header): `GET api/memory` (items, candidates,
   counts); `POST api/memory/candidates/{id}/decision` `{decision: Accept|Change|Reject, text?}` (an undefined `decision` value is
   refused with 400); `DELETE api/memory/candidates/{id}` (rejected or expired only); `PUT api/memory/items/{id}` `{text}`;
   `POST api/memory/items/{id}/withdraw` (also the undo of a direct command); `DELETE api/memory/items/{id}` (withdrawn only). Every
-  success answers the new overview; refusals carry a problem `code` (`TextInvalid` 400; `MemoryFull`, `Duplicate`, `NotAllowed` 409).
+  success answers the new overview; refusals carry a problem `code` (`TextInvalid` 400; `MemoryFull`, `Duplicate`, `NotAllowed`, `ReplacedItemChanged` 409). Deleting an item
+  for good also deletes its linked candidate (`MemoryItem.CandidateId`). The overview has an additive `expired` list, shown in the
+  collapsed rejected region with Delete.
 - **UI:** the composer keeps typed text as speech and turns paste, drop and every `beforeinput` outside the allow-list
   (`insertText`, `insertCompositionText`, `insertFromComposition`, `insertLineBreak`, `insertParagraph`, `delete*`) into a read-only,
   marked block with a remove button. A typed input counts as speech only if the change matches the event: `insertText` = the inserted
   part equals the event's data; line break types = exactly a newline; `delete*` = a pure deletion; composition types = the inserted
-  part is empty or equals the event's data; otherwise the inserted part becomes a pasted block (fail closed). An input whose text to
+  part is empty or equals the event's data; otherwise the inserted part becomes a pasted block (fail closed). At `compositionstart` the
+  draft and selection are remembered; during the composition the textarea value is compared against before + data + after (Chrome
+  sends the whole composition text each step), a deviation becomes a pasted block, and `compositionend` clears the state. Without
+  `compositionstart` (Safari order) the per-event rule above applies. A drop or paste never deletes text: the block lands at the START
+  of the selection and marked text stays behind it (a paste over a selection does not replace it; dragging own text inside the field
+  creates a block and the original stays, known behaviour). An insertion that is empty after trimming creates no block and changes
+  nothing. An input whose text to
   take over is empty (undo, redo, transpose, a drop without text) only cancels the browser's action: nothing is cut, frozen or
   deleted, so undo and redo are effectively switched off in the composer. An `input` without a typed `beforeinput` before it counts
   as pasted too (fail closed). Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
   (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
-  it (runs, cards and the draft survive), the memory and settings pages come and go, polls keep running while hidden; the scroll
-  position of the conversation may be lost on hiding (not measured). The memory page shows the share of kept proposals (kept ÷
-  proposed, "no proposals yet" at zero) and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
-  the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Every card shows the stored text and the owner's
-  original sentence. The memory page shows dates as year-month-day because the app registers no locale data.
+  it (runs, cards and the draft survive), the memory and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
+  its memory part read once (no polling). Requests of the main page and of the cards end with the component (no polling after logout).
+  Any other `409` refusal on a card in the run view makes the page re-read that run's memory part. Hiding the main page may lose the
+  scroll position of the conversation (not measured). The memory page shows the share of kept proposals (kept ÷
+  proposed over proposals only, "no proposals yet" at zero) and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
+  the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Cards are `role="group"` with accessible
+  names and every button has an aria-label including the card text. The request segment type `RequestSegmentKind` allows only
+  `Speech` and `Pasted` (the view type may keep `Unclassified`). The memory page has its own "memory full" text without the pointer to
+  itself (`error.full-on-page`); German uses "Gedächtnis" consistently. Every card shows the stored text and the owner's
+  original sentence. The memory page shows dates as year-month-day on purpose (ISO, because the app registers no locale data).
 - **Golden set:** `Klacks.Regista.Tests/Memory/Golden/memory-golden-set.json`; a new language needs JSON entries only. The real-model
   measurement runs only with `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY`, `REGISTA_GOLDEN_MODEL` (and
   `REGISTA_GOLDEN_WEAK_MODEL`); it reports hit rates per language and never fails on quality.
+- **Known limit (not measured):** the golden-set model tests have never run against a real model.
 - **Known limit (accepted):** if the owner decides a card while the background pass handles a direct command on that same card, the
   store answers "not found" and the command is stored as a new item instead (no longer dropped); the owner's decision on the card stands.
 - **To check in a real browser** (jsdom cannot show it; the expected behaviour is the safe one, nothing becomes speech by accident):
   dictation (`inputType` of the system dictation: typed only if it is in the allow-list, otherwise a pasted block); autofill (its
   `inputType`: a pasted block); spell-check replacement (`insertReplacementText` cuts at the caret, the replacement becomes a pasted
   block, fail closed); IME composition together with the `[value]` binding in Safari (counts as typed through the composition
-  types); undo and redo (they only cancel the browser's action and change nothing, see above).
+  types); undo and redo (they only cancel the browser's action and change nothing, see above); (U1, not verified in a real browser)
+  composition in Chrome/Android with Gboard, a Japanese or Chinese IME and dictation (Win+H, Gboard microphone): a multi-step
+  composition must stay speech, also mid-draft and over a selection; foreign text during a composition must become a block; Safari's
+  event order.
   Open points: (I2) a browser that reports `data` as null on composition input would make IME text pasted. (I5) The Gboard
   clipboard chip in Android Chrome and browser writing helpers ("Help me write", Copilot rewrite) might arrive as `insertText` or
   `insertCompositionText` and then count as speech; the data-equality rule narrows this but does not provably close it. Check: in
   Android Chrome with Gboard and in desktop Edge/Chrome, log the `beforeinput` events (`inputType`, `data`, `isComposing`) while using
   the clipboard chip and the writing helper, and compare. (M2) Word correction with a bare caret: `insertReplacementText` is cut at
   the caret, not at the word, so the wrong word stays in the speech and the correction becomes a pasted block (the word appears
-  doubled); this is on the safe side but looks odd.
+  doubled); this is on the safe side but looks odd. (U4) Writing extensions (Grammarly, LanguageTool) insert through
+  `execCommand('insertText')` with matching data and so count as speech, although design 5.2 says text replaced by a tool is pasted;
+  the UI cannot detect this. Check: with such an extension enabled, log the `beforeinput` events (`inputType`, `data`, `isComposing`)
+  while accepting a suggestion and compare.
 - **Not in stage 1:** keyword anchors, vector search, projects and decisions, procedures, the shared selection component in the
   library, limits on tools while pasted text is part of a run, what happens at the review date.
 
