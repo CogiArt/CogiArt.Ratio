@@ -10,7 +10,9 @@
  * arguments, until when; buttons Allow and Decline, the only way a waiting call runs, enabled only while the run waits; a new request
  * waits until every card is decided), the notices about missing connections or model, the notices about writing calls (may have been
  * carried out: check in the app; not run, a new confirmation is needed; refused; repeat refused; never with a retry button, kept when the
- * run stops), a warning on a card whose tool had an earlier call with an unknown outcome, and why a run stopped. Cancel stays usable
+ * run stops), a warning on a card whose tool had an earlier call with an unknown outcome, and why a run stopped. Under an answered run
+ * the page shows its memory part (<regista-run-memory>): it reads the run again every second while the memory pass runs, at most
+ * MEMORY_POLL_LIMIT times (longer than the pass's 60-second timeout); after that it says the check is late (UI-only state Late). Cancel stays usable
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
@@ -77,6 +79,7 @@ import {
   WORKING_CONFIRMED_KEY,
   WORKING_KEY,
 } from './run.constants';
+import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
 import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
 import { hasContent, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
@@ -86,10 +89,11 @@ import { DecisionTrace } from './decision-trace.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
 import { RunView } from './run-view.interface';
 import { RunsService } from './runs.service';
+import { RunMemoryComponent } from './run-memory/run-memory.component';
 
 @Component({
   selector: 'regista-main-page',
-  imports: [TranslateModule, DatePipe],
+  imports: [TranslateModule, DatePipe, RunMemoryComponent],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -136,6 +140,8 @@ export class MainPageComponent {
         run.pending.length +
         run.callNotices.length +
         (this.decisions()[run.id]?.length ?? 0) +
+        run.memory.offered.length +
+        run.memory.stored.length +
         (run.status === STOPPED ? 1 : 0),
       0,
     ),
@@ -331,6 +337,7 @@ export class MainPageComponent {
 
   private pollWhileWorking(view: RunView): void {
     if (view.status !== WORKING) {
+      this.pollMemory(view, MEMORY_POLL_LIMIT);
       return;
     }
 
@@ -354,6 +361,36 @@ export class MainPageComponent {
             this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? { ...existing, status: STOPPED, pending: [] } : existing)));
           }
         },
+      });
+  }
+
+  private pollMemory(view: RunView, remaining: number): void {
+    if (view.memory.state !== MEMORY_PENDING) {
+      return;
+    }
+
+    if (remaining <= 0) {
+      this.replace({ ...view, memory: { ...view.memory, state: MEMORY_LATE } });
+      return;
+    }
+
+    timer(POLL_INTERVAL_MS)
+      .pipe(
+        switchMap(() => this.service.read(view.id, view.messageCount)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (fresh) => {
+          const current = this.runs().find((run) => run.id === view.id);
+          if (!current) {
+            return;
+          }
+
+          const merged: RunView = { ...current, memory: fresh.memory };
+          this.replace(merged);
+          this.pollMemory(merged, remaining - 1);
+        },
+        error: () => undefined,
       });
   }
 

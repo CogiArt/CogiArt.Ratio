@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { RunMemory } from '../memory/run-memory.interface';
 import { CallNotice } from './call-notice.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
@@ -15,4 +16,5 @@ export interface RunView {
   pending: PendingConfirmation[];
   notices: ConnectionNotice[];
   callNotices: CallNotice[];
+  memory: RunMemory;
 }

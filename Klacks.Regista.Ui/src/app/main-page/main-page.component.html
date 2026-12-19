@@ -98,6 +98,7 @@
         @if (stopKey(run); as key) {
           <p class="regista-stop">{{ key | translate }}</p>
         }
+        <regista-run-memory class="regista-run-memory" [memory]="run.memory" />
       } @empty {
         <p id="regista-chat-empty" class="regista-chat-empty">{{ 'regista.chat.empty' | translate }}</p>
       }

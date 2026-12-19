@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
+import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
+import { CANDIDATE_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
 import { beforeInput, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
@@ -36,6 +38,7 @@ function waitingRun(): RunView {
     ],
     notices: [{ kind: 'NotConnected', app: 'Distill' }],
     callNotices: [],
+    memory: EMPTY_RUN_MEMORY,
   };
 }
 
@@ -601,6 +604,88 @@ describe('MainPageComponent', () => {
 
       expect(element.querySelector('.regista-message-pasted .regista-message-text')?.textContent).toBe('PASTED');
       expect(Array.from(element.querySelectorAll('.regista-message-text')).map((node) => node.textContent)).toEqual(['Look', 'PASTED']);
+    });
+  });
+
+  describe('memory under a run', () => {
+    function answeredRun(memory: Partial<RunView['memory']>): RunView {
+      return { ...waitingRun(), status: 'Answered', pending: [], notices: [], memory: { ...EMPTY_RUN_MEMORY, ...memory } };
+    }
+
+    it('polls the memory part of an answered run and shows the offered candidate with the original sentence', () => {
+      vi.useFakeTimers();
+      try {
+        const { fixture, element } = render();
+        fixture.componentInstance.draft.set('Antworte immer kurz.');
+        fixture.componentInstance.send();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
+        fixture.detectChanges();
+        expect(element.querySelector('.regista-run-memory-pending')?.textContent).toContain('regista.memory.pending');
+
+        vi.advanceTimersByTime(1000);
+        controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
+        fixture.detectChanges();
+
+        expect(element.querySelector('.regista-run-memory-pending')).toBeNull();
+        expect(element.querySelector('regista-memory-candidate-card .regista-memory-text')?.textContent).toContain('Keep answers short.');
+        expect(element.querySelector('regista-memory-candidate-card .regista-memory-original')?.textContent).toContain('Antworte immer kurz.');
+        vi.advanceTimersByTime(3000);
+        controller.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops polling the memory after the poll limit and says the check is late', () => {
+      vi.useFakeTimers();
+      try {
+        const { fixture, element } = render();
+        fixture.componentInstance.draft.set('Hallo');
+        fixture.componentInstance.send();
+        const controller = TestBed.inject(HttpTestingController);
+        controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
+
+        for (let poll = 0; poll < MEMORY_POLL_LIMIT; poll++) {
+          vi.advanceTimersByTime(1000);
+          controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Pending' }));
+        }
+
+        vi.advanceTimersByTime(5000);
+        controller.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
+        fixture.detectChanges();
+        expect(element.querySelector('.regista-run-memory-pending')).toBeNull();
+        expect(element.querySelector('.regista-run-memory-notice')?.textContent).toContain('regista.memory.pending-late');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('drops an offered candidate once the owner kept it', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([answeredRun({ state: 'Done', offered: [memoryCandidate()] })]);
+      fixture.detectChanges();
+
+      (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+      TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview([memoryItem()]));
+      fixture.detectChanges();
+
+      expect(element.querySelector('regista-memory-candidate-card')).toBeNull();
+    });
+
+    it('shows a directly stored item with Undo, the active items of the run and the notices', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([
+        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [{ id: 'a', text: 'Keep answers short.' }], capReached: true }),
+        { ...answeredRun({ state: 'Unavailable' }), id: 'second' },
+      ]);
+      fixture.detectChanges();
+
+      expect(element.querySelector('regista-memory-item-card .regista-memory-withdraw')?.textContent).toContain('regista.memory.undo');
+      expect(element.querySelector('.regista-run-memory-active summary')?.textContent).toContain('regista.memory.active-in-run');
+      expect(element.querySelector('.regista-run-memory-active li')?.textContent).toContain('Keep answers short.');
+      const notices = Array.from(element.querySelectorAll('.regista-run-memory-notice')).map((node) => node.textContent?.trim());
+      expect(notices).toEqual(['regista.memory.not-noted', 'regista.memory.cap-reached', 'regista.memory.unavailable']);
     });
   });
 });

@@ -1,0 +1,23 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The text of a failed memory request: the server's problem code (text invalid, memory full, not allowed, duplicate), not found on
+ * 404, otherwise a general failure.
+ * @param error - What the request failed with
+ */
+import { HttpErrorResponse } from '@angular/common/http';
+import { MEMORY_ERROR_FAILED_KEY, MEMORY_ERROR_KEYS, MEMORY_ERROR_NOT_FOUND_KEY, MEMORY_HTTP_NOT_FOUND, MemoryProblemCode, PROBLEM_CODE_FIELD } from './memory.constants';
+
+export function memoryErrorKey(error: unknown): string {
+  if (!(error instanceof HttpErrorResponse)) {
+    return MEMORY_ERROR_FAILED_KEY;
+  }
+
+  if (error.status === MEMORY_HTTP_NOT_FOUND) {
+    return MEMORY_ERROR_NOT_FOUND_KEY;
+  }
+
+  const body: unknown = error.error;
+  const code = typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[PROBLEM_CODE_FIELD] : null;
+  return typeof code === 'string' && code in MEMORY_ERROR_KEYS ? MEMORY_ERROR_KEYS[code as MemoryProblemCode] : MEMORY_ERROR_FAILED_KEY;
+}

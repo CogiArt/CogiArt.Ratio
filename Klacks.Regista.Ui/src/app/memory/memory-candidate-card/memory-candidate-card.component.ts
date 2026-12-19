@@ -1,0 +1,90 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * A memory candidate as a card, used under a run and on the memory page: the kind, the English text Regista would store (or, for a
+ * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
+ * buttons Keep, Change (an editor whose text is stored exactly as written) and Reject; a rejected candidate offers only Delete. The
+ * card sends the decision itself and emits the new overview; a refusal shows its text on the card.
+ * @param candidate - The candidate shown
+ * @param changed - Emits the overview the server answered with after a decision
+ * @param editing - True while the owner writes their own text
+ * @param draft - The owner's text in the editor
+ * @param busy - True while a decision is on its way
+ * @param errorKey - The i18n key of the last refusal, or null
+ */
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { Observable } from 'rxjs';
+import { ACCEPT, CANDIDATE_REJECTED, CHANGE, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, REJECT } from '../memory.constants';
+import { MemoryCandidate } from '../memory-candidate.interface';
+import { memoryErrorKey } from '../memory-error.helper';
+import { MemoryOverview } from '../memory-overview.interface';
+import { MemoryService } from '../memory.service';
+
+@Component({
+  selector: 'regista-memory-candidate-card',
+  imports: [TranslateModule],
+  templateUrl: './memory-candidate-card.component.html',
+  styleUrl: './memory-candidate-card.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MemoryCandidateCardComponent {
+  private readonly service = inject(MemoryService);
+
+  readonly candidate = input.required<MemoryCandidate>();
+  readonly changed = output<MemoryOverview>();
+  readonly editing = signal(false);
+  readonly draft = signal('');
+  readonly busy = signal(false);
+  readonly errorKey = signal<string | null>(null);
+  readonly maxChars = MEMORY_ITEM_MAX_CHARS;
+  readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED);
+  readonly hasText = computed(() => this.candidate().proposedText.trim().length > 0);
+  readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.candidate().kind]);
+
+  accept(): void {
+    this.send(this.service.decide(this.candidate().id, ACCEPT, null));
+  }
+
+  startEdit(): void {
+    this.draft.set(this.candidate().proposedText);
+    this.errorKey.set(null);
+    this.editing.set(true);
+  }
+
+  cancelEdit(): void {
+    this.editing.set(false);
+  }
+
+  onDraft(event: Event): void {
+    this.draft.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  save(): void {
+    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft()));
+  }
+
+  reject(): void {
+    this.send(this.service.decide(this.candidate().id, REJECT, null));
+  }
+
+  remove(): void {
+    this.send(this.service.deleteCandidate(this.candidate().id));
+  }
+
+  private send(request: Observable<MemoryOverview>): void {
+    this.busy.set(true);
+    this.errorKey.set(null);
+    request.subscribe({
+      next: (overview) => {
+        this.busy.set(false);
+        this.editing.set(false);
+        this.changed.emit(overview);
+      },
+      error: (error: unknown) => {
+        this.busy.set(false);
+        this.errorKey.set(memoryErrorKey(error));
+      },
+    });
+  }
+}

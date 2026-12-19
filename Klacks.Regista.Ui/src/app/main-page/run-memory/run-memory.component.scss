@@ -1,0 +1,25 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+}
+
+.regista-run-memory-pending,
+.regista-run-memory-notice,
+.regista-run-memory-active {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorSubHeadline);
+}
+
+.regista-run-memory-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
+
+.regista-run-memory-title {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}

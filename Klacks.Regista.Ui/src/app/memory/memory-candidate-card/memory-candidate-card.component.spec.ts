@@ -1,0 +1,91 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { MemoryOverview } from '../memory-overview.interface';
+import { CANDIDATE_ID, memoryCandidate, memoryOverview } from '../../testing/memory-fixtures.testing';
+import { registaTestProviders } from '../../testing/regista-test-providers.testing';
+import { MemoryCandidateCardComponent } from './memory-candidate-card.component';
+
+describe('MemoryCandidateCardComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [MemoryCandidateCardComponent], providers: registaTestProviders() });
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  function render(candidate = memoryCandidate()) {
+    const fixture = TestBed.createComponent(MemoryCandidateCardComponent);
+    fixture.componentRef.setInput('candidate', candidate);
+    const changed: MemoryOverview[] = [];
+    fixture.componentInstance.changed.subscribe((overview) => changed.push(overview));
+    fixture.detectChanges();
+    return { fixture, element: fixture.nativeElement as HTMLElement, changed };
+  }
+
+  it('shows the English text and the owner original sentence beside it', () => {
+    const { element } = render();
+
+    expect(element.querySelector('.regista-memory-text')?.textContent).toContain('Keep answers short.');
+    expect(element.querySelector('.regista-memory-original')?.textContent).toContain('Antworte immer kurz.');
+    expect(element.querySelector('.regista-memory-kind')?.textContent).toContain('regista.memory.kind.preference');
+  });
+
+  it('accepts the candidate text', () => {
+    const { element, changed } = render();
+    (element.querySelector('.regista-memory-accept') as HTMLButtonElement).click();
+
+    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ decision: 'Accept', text: null });
+    request.flush(memoryOverview());
+    expect(changed.length).toBe(1);
+  });
+
+  it('changes the text and sends exactly what the owner wrote', () => {
+    const { fixture, element } = render();
+    (element.querySelector('.regista-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const edit = element.querySelector('.regista-memory-edit') as HTMLTextAreaElement;
+    expect(edit.value).toBe('Keep answers short.');
+    edit.value = 'Antworte höchstens in drei Sätzen.';
+    edit.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+
+    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
+    expect(request.request.body).toEqual({ decision: 'Change', text: 'Antworte höchstens in drei Sätzen.' });
+    request.flush(memoryOverview());
+  });
+
+  it('rejects the candidate and shows the refusal text of the server', () => {
+    const { fixture, element, changed } = render();
+    (element.querySelector('.regista-memory-reject') as HTMLButtonElement).click();
+
+    TestBed.inject(HttpTestingController)
+      .expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`)
+      .flush({ code: 'NotAllowed' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(changed.length).toBe(0);
+    expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.not-allowed');
+  });
+
+  it('asks the owner to write the text of an empty pasted-command card and hides Keep', () => {
+    const { element } = render(memoryCandidate({ proposedText: '', origin: 'PastedByCommand' }));
+
+    expect(element.querySelector('.regista-memory-write-yourself')?.textContent).toContain('regista.memory.write-yourself');
+    expect(element.querySelector('.regista-memory-accept')).toBeNull();
+    expect(element.querySelector('.regista-memory-change')).not.toBeNull();
+  });
+
+  it('offers only Delete for a rejected candidate', () => {
+    const { element } = render(memoryCandidate({ status: 'Rejected' }));
+    (element.querySelector('.regista-memory-delete') as HTMLButtonElement).click();
+
+    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(memoryOverview());
+    expect(element.querySelector('.regista-memory-accept')).toBeNull();
+  });
+});

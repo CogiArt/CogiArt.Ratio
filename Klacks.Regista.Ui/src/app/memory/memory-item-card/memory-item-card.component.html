@@ -1,0 +1,50 @@
+<article class="regista-memory-card" [attr.id]="'regista-memory-item-' + item().id">
+  <p class="regista-memory-kind">{{ kindKey() | translate }}</p>
+  @if (editing()) {
+    <label class="regista-memory-edit-label" [attr.for]="'regista-memory-item-edit-' + item().id">{{ 'regista.memory.edit-label' | translate }}</label>
+    <textarea
+      class="form-control regista-memory-edit"
+      rows="2"
+      [attr.id]="'regista-memory-item-edit-' + item().id"
+      [attr.maxlength]="maxChars"
+      [value]="draft()"
+      (input)="onDraft($event)"
+    ></textarea>
+    <p class="regista-memory-hint">{{ 'regista.memory.text-hint' | translate }}</p>
+  } @else {
+    <p class="regista-memory-text">{{ item().text }}</p>
+  }
+  <p class="regista-memory-original">
+    <span class="regista-memory-original-label">{{ 'regista.memory.original' | translate }}</span>
+    {{ item().originQuote }}
+  </p>
+  <p class="regista-memory-dates">
+    {{ 'regista.memory.created' | translate: { date: (item().createdUtc | date: dateFormat) } }} ·
+    {{ 'regista.memory.review' | translate: { date: (item().reviewUtc | date: dateFormat) } }}
+  </p>
+  @if (errorKey(); as key) {
+    <p class="regista-memory-error" role="alert">{{ key | translate }}</p>
+  }
+  <div class="regista-memory-actions">
+    @if (!active()) {
+      <span class="regista-memory-kind">{{ 'regista.memory.page.withdrawn' | translate }}</span>
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-delete" [disabled]="busy()" (click)="remove()">
+        {{ 'regista.memory.delete' | translate }}
+      </button>
+    } @else if (editing()) {
+      <button type="button" class="btn btn-primary btn-sm regista-memory-save" [disabled]="busy() || draft().trim().length === 0" (click)="save()">
+        {{ 'regista.memory.save' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-cancel" [disabled]="busy()" (click)="cancelEdit()">
+        {{ 'regista.memory.cancel-edit' | translate }}
+      </button>
+    } @else {
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-change" [disabled]="busy()" (click)="startEdit()">
+        {{ 'regista.memory.change' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm regista-memory-withdraw" [disabled]="busy()" (click)="withdraw()">
+        {{ (undo() ? 'regista.memory.undo' : 'regista.memory.withdraw') | translate }}
+      </button>
+    }
+  </div>
+</article>

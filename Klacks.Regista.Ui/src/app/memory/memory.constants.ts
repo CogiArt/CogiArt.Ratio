@@ -1,0 +1,56 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The values of Regista's memory API as the UI uses them: kinds, origins and states of items and candidates, the memory state of a run,
+ * the owner's three decisions on a candidate, the problem codes of a refusal with their texts, the routes, how often the page reads a
+ * run again while its memory pass runs, the longest text an item may have and the empty memory part of a run.
+ */
+import { RunMemory } from './run-memory.interface';
+
+export type MemoryKind = 'Preference' | 'Rule';
+export type MemoryItemOrigin = 'Proposed' | 'OwnerCommand' | 'PastedByCommand';
+export type MemoryItemStatus = 'Active' | 'Withdrawn';
+export type MemoryCandidateOrigin = 'Proposed' | 'PastedByCommand';
+export type MemoryCandidateStatus = 'Waiting' | 'Accepted' | 'Changed' | 'Rejected' | 'Expired';
+export type RunMemoryState = 'None' | 'Pending' | 'Done' | 'NotNoted' | 'Unavailable' | 'Late';
+export type MemoryDecision = 'Accept' | 'Change' | 'Reject';
+export type MemoryProblemCode = 'TextInvalid' | 'MemoryFull' | 'NotAllowed' | 'Duplicate';
+
+export const ACCEPT: MemoryDecision = 'Accept';
+export const CHANGE: MemoryDecision = 'Change';
+export const REJECT: MemoryDecision = 'Reject';
+export const ITEM_ACTIVE: MemoryItemStatus = 'Active';
+export const ITEM_WITHDRAWN: MemoryItemStatus = 'Withdrawn';
+export const CANDIDATE_WAITING: MemoryCandidateStatus = 'Waiting';
+export const CANDIDATE_REJECTED: MemoryCandidateStatus = 'Rejected';
+export const MEMORY_PENDING: RunMemoryState = 'Pending';
+export const MEMORY_NOT_NOTED: RunMemoryState = 'NotNoted';
+export const MEMORY_UNAVAILABLE: RunMemoryState = 'Unavailable';
+export const MEMORY_LATE: RunMemoryState = 'Late';
+export const MEMORY_POLL_LIMIT = 90;
+export const MEMORY_ITEM_MAX_CHARS = 300;
+export const MEMORY_DATE_FORMAT = 'mediumDate';
+export const MEMORY_PATH = '/api/memory';
+export const CANDIDATES_SEGMENT = 'candidates';
+export const DECISION_SEGMENT = 'decision';
+export const ITEMS_SEGMENT = 'items';
+export const WITHDRAW_SEGMENT = 'withdraw';
+export const PROBLEM_CODE_FIELD = 'code';
+
+export const MEMORY_KIND_KEYS: Readonly<Record<MemoryKind, string>> = {
+  Preference: 'regista.memory.kind.preference',
+  Rule: 'regista.memory.kind.rule',
+};
+
+export const MEMORY_ERROR_KEYS: Readonly<Record<MemoryProblemCode, string>> = {
+  TextInvalid: 'regista.memory.error.text-invalid',
+  MemoryFull: 'regista.memory.error.full',
+  NotAllowed: 'regista.memory.error.not-allowed',
+  Duplicate: 'regista.memory.error.duplicate',
+};
+
+export const MEMORY_ERROR_NOT_FOUND_KEY = 'regista.memory.error.not-found';
+export const MEMORY_ERROR_FAILED_KEY = 'regista.memory.error.failed';
+export const MEMORY_HTTP_NOT_FOUND = 404;
+
+export const EMPTY_RUN_MEMORY: RunMemory = { state: 'None', activeItems: [], offered: [], stored: [], capReached: false };

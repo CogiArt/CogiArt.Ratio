@@ -1,0 +1,39 @@
+@if (pending()) {
+  <p class="regista-run-memory-pending" role="status">{{ 'regista.memory.pending' | translate }}</p>
+}
+@if (notNoted()) {
+  <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.not-noted' | translate }}</p>
+}
+@if (memory().capReached) {
+  <p class="regista-run-memory-notice" role="alert">{{ 'regista.memory.cap-reached' | translate }}</p>
+}
+@if (unavailable()) {
+  <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.unavailable' | translate }}</p>
+}
+@if (late()) {
+  <p class="regista-run-memory-notice" role="status">{{ 'regista.memory.pending-late' | translate }}</p>
+}
+@if (stored().length > 0) {
+  <section class="regista-run-memory-section">
+    <h3 class="regista-run-memory-title">{{ 'regista.memory.stored.title' | translate }}</h3>
+    @for (item of stored(); track item.id) {
+      <regista-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" />
+    }
+  </section>
+}
+@for (candidate of offered(); track candidate.id) {
+  <section class="regista-run-memory-section">
+    <h3 class="regista-run-memory-title">{{ 'regista.memory.candidate.title' | translate }}</h3>
+    <regista-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" />
+  </section>
+}
+@if (memory().activeItems.length > 0) {
+  <details class="regista-run-memory-active">
+    <summary>{{ 'regista.memory.active-in-run' | translate: { count: memory().activeItems.length } }}</summary>
+    <ul>
+      @for (item of memory().activeItems; track item.id) {
+        <li>{{ item.text }}</li>
+      }
+    </ul>
+  </details>
+}

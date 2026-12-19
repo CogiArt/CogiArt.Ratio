@@ -1,0 +1,48 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The memory part under one run: while the pass runs a short note; nothing noted, the memory full (a command was not saved) or the
+ * memory not available as notices; the items stored by the owner's command in this run (Undo and Change); the candidates offered
+ * under the run (Keep, Change, Reject; a decided card leaves); and, folded, the items that applied to this answer. Decided cards and
+ * undone items are kept here, so the run view needs no new read.
+ * @param memory - The run's memory part from the run API
+ * @param offered - The offered candidates still undecided
+ * @param stored - The items stored by command, as the last overview showed them
+ */
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
+import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
+import { MEMORY_LATE, MEMORY_NOT_NOTED, MEMORY_PENDING, MEMORY_UNAVAILABLE } from '../../memory/memory.constants';
+import { MemoryOverview } from '../../memory/memory-overview.interface';
+import { RunMemory } from '../../memory/run-memory.interface';
+
+@Component({
+  selector: 'regista-run-memory',
+  imports: [TranslateModule, MemoryCandidateCardComponent, MemoryItemCardComponent],
+  templateUrl: './run-memory.component.html',
+  styleUrl: './run-memory.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RunMemoryComponent {
+  readonly memory = input.required<RunMemory>();
+  readonly offered = linkedSignal(() => this.memory().offered);
+  readonly stored = linkedSignal(() => this.memory().stored);
+  readonly pending = computed(() => this.memory().state === MEMORY_PENDING);
+  readonly notNoted = computed(() => this.memory().state === MEMORY_NOT_NOTED);
+  readonly unavailable = computed(() => this.memory().state === MEMORY_UNAVAILABLE);
+  readonly late = computed(() => this.memory().state === MEMORY_LATE);
+
+  dropCandidate(candidateId: string): void {
+    this.offered.update((candidates) => candidates.filter((candidate) => candidate.id !== candidateId));
+  }
+
+  refreshStored(overview: MemoryOverview): void {
+    this.stored.update((items) =>
+      items.flatMap((item) => {
+        const fresh = overview.items.find((candidate) => candidate.id === item.id);
+        return fresh ? [fresh] : [];
+      }),
+    );
+  }
+}
