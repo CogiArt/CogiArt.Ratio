@@ -368,7 +368,7 @@ export class MainPageComponent {
 
   private takePasted(event: Event, pasted: string): void {
     event.preventDefault();
-    if (pasted.length === 0) {
+    if (pasted.trim().length === 0) {
       return;
     }
 

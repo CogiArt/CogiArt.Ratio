@@ -563,6 +563,29 @@ describe('MainPageComponent', () => {
       expect(input.value).toBe('MARKED after');
     });
 
+    it.each([
+      ['spaces', '   '],
+      ['line breaks', '\n\n'],
+      ['mixed whitespace', ' \t\n '],
+    ])('creates no block when only %s are inserted: nothing changes', (_name, text) => {
+      const { fixture, element } = render();
+      type(element, 'My words here');
+      const input = chatInput(element);
+      input.setSelectionRange(3, 8);
+      const segmentsBefore = fixture.componentInstance.segments();
+      for (const event of [pasteEvent(text), dropEvent(text)]) {
+        input.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.segments()).toBe(segmentsBefore);
+      expect(fixture.componentInstance.draft()).toBe('My words here');
+      expect(input.value).toBe('My words here');
+      expect(input.selectionStart).toBe(3);
+      expect(input.selectionEnd).toBe(8);
+    });
+
     it('turns dropped text into a pasted block', () => {
       const { fixture, element } = render();
       const drop = dropEvent('Dragged text');
