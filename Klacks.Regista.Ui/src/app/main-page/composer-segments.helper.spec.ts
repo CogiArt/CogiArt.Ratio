@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { RequestSegment } from './request-segment.interface';
 import { hasContent, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
 
 describe('composer segments', () => {
@@ -57,5 +58,15 @@ describe('composer segments', () => {
     expect(messageSegments([{ kind: 'Pasted', text: ' ' }], '  ')).toEqual([]);
     expect(hasContent([], ' ')).toBe(false);
     expect(hasContent([{ kind: 'Pasted', text: 'x' }], '')).toBe(true);
+  });
+
+  it('builds only speech and pasted segments for the request and the request type refuses unclassified', () => {
+    // @ts-expect-error the request type has no Unclassified kind
+    const refused: RequestSegment = { kind: 'Unclassified', text: 'x' };
+    expect(refused.text).toBe('x');
+
+    const built: RequestSegment[] = messageSegments(withPasted([], 'Look: ', 'B'), 'Thanks');
+    expect(built.length).toBe(3);
+    expect(built.every((segment) => segment.kind === 'Speech' || segment.kind === 'Pasted')).toBe(true);
   });
 });

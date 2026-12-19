@@ -11,7 +11,7 @@ import { registaTestProviders } from '../testing/regista-test-providers.testing'
 import { beforeInput, compositionEnd, compositionStart, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
 import { POLL_RETRIES } from './run.constants';
-import { MessageSegment } from './message-segment.interface';
+import { RequestSegment } from './request-segment.interface';
 import { RunView } from './run-view.interface';
 
 const RUN_ID = '11111111-1111-1111-1111-111111111111';
@@ -459,7 +459,7 @@ describe('MainPageComponent', () => {
   });
 
   describe('composer', () => {
-    async function renderWithBlocks(segments: MessageSegment[]) {
+    async function renderWithBlocks(segments: RequestSegment[]) {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', {
         'regista.chat.segment-remove-pasted': 'Remove pasted text {{n}}',

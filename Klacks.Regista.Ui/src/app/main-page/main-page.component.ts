@@ -95,7 +95,7 @@ import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
 import { CompositionState } from './composition-state.interface';
 import { compositionValue, hasContent, isTypedChange, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
-import { MessageSegment } from './message-segment.interface';
+import { RequestSegment } from './request-segment.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { DecisionTrace } from './decision-trace.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
@@ -129,7 +129,7 @@ export class MainPageComponent {
   readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
   readonly errorKey = signal<string | null>(null);
   readonly draft = signal('');
-  readonly segments = signal<MessageSegment[]>([]);
+  readonly segments = signal<RequestSegment[]>([]);
   readonly pasted = PASTED;
   readonly ownerRole = OWNER_ROLE;
   readonly approve = APPROVE;
@@ -311,7 +311,7 @@ export class MainPageComponent {
     this.takePasted(event, (event as DragEvent).dataTransfer?.getData(TEXT_PLAIN) ?? '');
   }
 
-  removeLabelKey(segment: MessageSegment): string {
+  removeLabelKey(segment: RequestSegment): string {
     return segment.kind === PASTED ? SEGMENT_REMOVE_PASTED_KEY : SEGMENT_REMOVE_SPEECH_KEY;
   }
 

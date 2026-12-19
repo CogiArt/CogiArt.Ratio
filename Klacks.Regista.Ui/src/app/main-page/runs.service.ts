@@ -10,14 +10,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { AFTER_PARAM, CANCEL_SEGMENT, ConfirmationDecision, CONFIRMATIONS_SEGMENT, RUNS_PATH } from './run.constants';
-import { MessageSegment } from './message-segment.interface';
+import { RequestSegment } from './request-segment.interface';
 import { RunView } from './run-view.interface';
 
 @Injectable({ providedIn: 'root' })
 export class RunsService {
   private readonly http = inject(HttpClient);
 
-  start(segments: MessageSegment[], continueRunId: string | null): Observable<RunView> {
+  start(segments: RequestSegment[], continueRunId: string | null): Observable<RunView> {
     return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId });
   }
 

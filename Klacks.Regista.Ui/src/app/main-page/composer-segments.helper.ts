@@ -17,7 +17,7 @@
  * @param compositionText - The whole composition text an input event reports so far
  */
 import { CompositionState } from './composition-state.interface';
-import { MessageSegment } from './message-segment.interface';
+import { RequestSegment } from './request-segment.interface';
 import {
   COMPOSITION_INPUT_TYPES,
   INSERT_TEXT_INPUT_TYPE,
@@ -68,7 +68,7 @@ export function splitInsertion(previous: string, next: string): TextInsertion {
   return { before: next.slice(0, start), inserted: next.slice(start, next.length - end), after: next.slice(next.length - end) };
 }
 
-export function withPasted(segments: readonly MessageSegment[], speechBefore: string, pasted: string): MessageSegment[] {
+export function withPasted(segments: readonly RequestSegment[], speechBefore: string, pasted: string): RequestSegment[] {
   const next = [...segments];
   if (speechBefore.trim().length > 0) {
     next.push({ kind: SPEECH, text: speechBefore });
@@ -81,10 +81,10 @@ export function withPasted(segments: readonly MessageSegment[], speechBefore: st
   return next;
 }
 
-export function messageSegments(segments: readonly MessageSegment[], draft: string): MessageSegment[] {
+export function messageSegments(segments: readonly RequestSegment[], draft: string): RequestSegment[] {
   return [...segments, { kind: SPEECH, text: draft }].filter((segment) => segment.text.trim().length > 0);
 }
 
-export function hasContent(segments: readonly MessageSegment[], draft: string): boolean {
+export function hasContent(segments: readonly RequestSegment[], draft: string): boolean {
   return messageSegments(segments, draft).length > 0;
 }
