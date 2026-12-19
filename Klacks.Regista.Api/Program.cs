@@ -14,12 +14,15 @@ using Klacks.Regista.Api.Presentation.Middleware;
 using Klacks.Regista.Api.Presentation.Security;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var isWindowsService = WindowsServiceHosting.IsWindowsService();
+var builder = WebApplication.CreateBuilder(WindowsServiceHosting.CreateOptions(args, isWindowsService, AppContext.BaseDirectory));
+builder.Services.AddRegistaWindowsService();
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddRegistaDatabase(builder.Configuration);
+builder.Services.AddRegistaDatabaseHealth();
 builder.Services.AddRegistaDataProtection(builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddKlacksCommon<RegistaDbContext>(RegistaCommonSettings.Apply);
@@ -46,6 +49,7 @@ app.UseMiddleware<RequestGuardMiddleware>();
 app.UseRegistaUiFiles(uiFiles);
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapRegistaHealth();
 app.MapRegistaCommon();
 app.MapRegistaRuns();
 app.MapRegistaOwnerConfirmation();

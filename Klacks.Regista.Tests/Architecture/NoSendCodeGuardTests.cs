@@ -10,6 +10,8 @@ namespace Klacks.Regista.Tests.Architecture;
 /// own. No API source file (Regista's and the compiled-in Klacks.Common library) names mail, chat or messenger code, and the API project
 /// references only allow-listed packages; the library project brings none outside the list. Regista may reach other apps only through the
 /// McpClient area of the library, whose writing tools always wait for the owner's click (<c>OwnerConfirmationGuardTests</c>).
+/// Microsoft.Extensions.Hosting.WindowsServices 10.0.16 (MIT, Windows service hosting for the installer, 2026-12-19, same version as
+/// Pennino and Distill) depends only on Microsoft.Extensions.Hosting, Logging.EventLog and System.ServiceProcess.ServiceController: no network.
 /// </summary>
 [TestFixture]
 public class NoSendCodeGuardTests
@@ -38,6 +40,7 @@ public class NoSendCodeGuardTests
         "Microsoft.EntityFrameworkCore",
         "Microsoft.EntityFrameworkCore.Design",
         "Microsoft.EntityFrameworkCore.Relational",
+        "Microsoft.Extensions.Hosting.WindowsServices",
         "ModelContextProtocol.AspNetCore",
         "Npgsql.EntityFrameworkCore.PostgreSQL",
     ];

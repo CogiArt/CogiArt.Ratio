@@ -9,9 +9,9 @@ using Shouldly;
 namespace Klacks.Regista.Tests.Api;
 
 /// <summary>
-/// The host starts against the migrated test database and answers its health route <c>GET api/session</c> (anonymous, the Auth area's
-/// session state): with no owner yet it asks for the setup. Owner routes refuse a caller without a session, and a write without the
-/// request guard header is refused before it reaches any route.
+/// The host starts against the migrated test database and answers its session route <c>GET api/session</c> (anonymous, the Auth
+/// area's session state; the health route is <c>/health</c>, <c>HealthEndpointTests</c>): with no owner yet it asks for the setup.
+/// Owner routes refuse a caller without a session, and a write without the request guard header is refused before it reaches any route.
 /// </summary>
 [TestFixture]
 public class HostStartTests
@@ -36,7 +36,7 @@ public class HostStartTests
     public void TearDown() => _factory?.Dispose();
 
     [Test]
-    public async Task The_health_route_answers_and_asks_for_the_owner_setup()
+    public async Task The_session_route_answers_and_asks_for_the_owner_setup()
     {
         var response = await _factory!.CreateClient().GetAsync(SessionPath);
 
