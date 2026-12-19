@@ -17,9 +17,10 @@ namespace Klacks.Regista.Api.Application.Orchestration;
 /// </summary>
 /// <param name="id">The library's run id</param>
 /// <param name="ownerId">The owner who started it</param>
+/// <param name="conversationId">The conversation: the id of its first run</param>
 /// <param name="history">The conversation carried over from an earlier run</param>
 /// <param name="nowUtc">The start time</param>
-public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage> history, DateTime nowUtc)
+public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversationId, List<LLMMessage> history, DateTime nowUtc)
 {
     private readonly object _sync = new();
     private readonly List<LLMMessage> _history = history;
@@ -33,10 +34,19 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
     private OrchestrationRunStatus _status = OrchestrationRunStatus.Working;
     private OrchestrationStopReason _stopReason = OrchestrationStopReason.None;
     private bool _cancelRequested;
+    private const string OwnerTextSeparator = "\n\n";
 
     public Guid Id { get; } = id;
 
     public int OwnerId { get; } = ownerId;
+
+    public Guid ConversationId { get; } = conversationId;
+
+    /// <summary>The order in which the run store took the run (a later run of a conversation has a higher number).</summary>
+    public long Sequence { get; internal set; }
+
+    /// <summary>The segments of the owner's message of this run (empty until the run took it).</summary>
+    public IReadOnlyList<MessageSegment> OwnerSegments { get; private set; } = [];
 
     public OrchestrationToolset Toolset { get; private set; } = OrchestrationToolset.Empty;
 
@@ -135,7 +145,17 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
     {
         lock (_sync)
         {
-            _messages.Add(new RunMessageView(role, text));
+            _messages.Add(new RunMessageView(role, text, []));
+        }
+    }
+
+    /// <param name="segments">The owner's segments of this run, already checked</param>
+    internal void AddOwnerMessage(IReadOnlyList<MessageSegment> segments)
+    {
+        lock (_sync)
+        {
+            OwnerSegments = segments.ToList();
+            _messages.Add(new RunMessageView(RunMessageRole.Owner, string.Join(OwnerTextSeparator, OwnerSegments.Select(segment => segment.Text)), OwnerSegments));
         }
     }
 
@@ -250,7 +270,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, List<LLMMessage>
                 return;
             }
 
-            _messages.Add(new RunMessageView(RunMessageRole.Assistant, text));
+            _messages.Add(new RunMessageView(RunMessageRole.Assistant, text, []));
             _status = OrchestrationRunStatus.Answered;
         }
     }

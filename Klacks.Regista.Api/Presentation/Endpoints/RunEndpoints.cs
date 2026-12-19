@@ -34,7 +34,12 @@ public static class RunEndpoints
             return RunEndpointConventions.BodyInvalid();
         }
 
-        var started = await orchestration.StartAsync(input.Message, input.ContinueRunId);
+        if (RunInputSegments.Of(input) is not { } segments)
+        {
+            return RunEndpointConventions.BodyInvalid();
+        }
+
+        var started = await orchestration.StartAsync(segments, input.ContinueRunId);
         return started.View is { } view ? Results.Ok(view) : RunEndpointConventions.Refused(started.Refusal);
     }
 

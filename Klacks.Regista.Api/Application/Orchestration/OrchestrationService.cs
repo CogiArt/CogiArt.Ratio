@@ -28,13 +28,19 @@ public sealed class OrchestrationService(
 {
     private RegistaOrchestrationOptions Settings => options.Value;
 
-    /// <summary>Takes the owner's request and starts its run in the background; answers at once with the run's view (status Working).</summary>
-    /// <param name="message">The owner's request</param>
+    /// <summary>
+    /// Takes the owner's request and starts its run in the background; answers at once with the run's view (status Working). Segments
+    /// without text are dropped; the message needs one segment with text and at most <see cref="RegistaOrchestrationOptions.MaxMessageChars"/>
+    /// characters in all segments together. The first run's id is the conversation id; a continued run keeps the conversation of the
+    /// run it continues. The model gets speech and unclassified text as they are and every pasted segment wrapped (<see cref="PastedTextWrapper"/>),
+    /// so a request in the old shape (one unclassified segment, already trimmed) reaches the model exactly as before.
+    /// </summary>
+    /// <param name="segments">The owner's segments in order</param>
     /// <param name="continueRunId">An earlier run whose conversation the model gets as history, or null</param>
-    public async Task<OrchestrationStart> StartAsync(string? message, Guid? continueRunId)
+    public async Task<OrchestrationStart> StartAsync(IReadOnlyList<MessageSegment> segments, Guid? continueRunId)
     {
-        var text = message?.Trim();
-        if (string.IsNullOrEmpty(text) || text.Length > Settings.MaxMessageChars)
+        var kept = segments.Where(segment => !string.IsNullOrWhiteSpace(segment.Text)).ToList();
+        if (kept.Count == 0 || kept.Sum(segment => segment.Text.Length) > Settings.MaxMessageChars)
         {
             return new OrchestrationStart(null, OrchestrationRefusal.MessageInvalid);
         }
@@ -49,9 +55,11 @@ public sealed class OrchestrationService(
         try
         {
             List<LLMMessage> history = [];
+            OrchestrationRunState? previous = null;
             if (continueRunId is { } previousId)
             {
-                if (store.Find(previousId, owner.Value) is not { } previous)
+                previous = store.Find(previousId, owner.Value);
+                if (previous is null)
                 {
                     return new OrchestrationStart(null, OrchestrationRefusal.NotFound);
                 }
@@ -59,9 +67,10 @@ public sealed class OrchestrationService(
                 history = previous.HistorySnapshot(Settings.MaxHistoryMessages);
             }
 
-            var state = new OrchestrationRunState(mcp.BeginRun().Id, owner.Value, history, Now());
-            state.AddMessage(RunMessageRole.Owner, text);
-            state.NextMessage = text;
+            var runId = mcp.BeginRun().Id;
+            var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, history, Now());
+            state.AddOwnerMessage(kept);
+            state.NextMessage = PastedTextWrapper.ForModel(kept);
             store.Add(state);
             runner.Launch(state, lease, (loop, cancellation) => loop.WorkAsync(state, cancellation));
             launched = true;

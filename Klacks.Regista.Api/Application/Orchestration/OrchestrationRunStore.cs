@@ -20,10 +20,12 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<KlacksCom
 
     private readonly ConcurrentDictionary<Guid, OrchestrationRunState> _runs = new();
     private readonly ConcurrentDictionary<int, SemaphoreSlim> _gates = new();
+    private long _sequence;
 
     public void Add(OrchestrationRunState state)
     {
         Prune();
+        state.Sequence = Interlocked.Increment(ref _sequence);
         _runs[state.Id] = state;
     }
 

@@ -20,6 +20,7 @@ namespace Klacks.Regista.Tests.Orchestration;
 /// One Regista test host with a scripted model in place of every provider, a signed-in owner and, on request, a connection "Pennino" to
 /// a <see cref="FakeAppPeer"/> whose tools are accepted through the library's owner routes (read tools Allowed, the writing tools Confirm).
 /// Runs work in the background: <see cref="RunAsync"/> and <see cref="DecideAndSettleAsync"/> poll the run as the UI does.
+/// A test run sends its message as one speech segment; <see cref="RunSegmentsAsync"/> sends any segments.
 /// Runs only in <c>regista_test</c>.
 /// </summary>
 internal sealed class OrchestrationTestBed : IAsyncDisposable
@@ -87,10 +88,21 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     internal async Task<JsonElement> RunAsync(string message, Guid? continueRunId = null) =>
         await SettledAsync(await StartRunAsync(message, continueRunId));
 
-    /// <summary>Starts a run; the answer comes at once with the run working.</summary>
-    internal async Task<JsonElement> StartRunAsync(string message, Guid? continueRunId = null)
+    /// <summary>Starts a run with the message as one speech segment; the answer comes at once with the run working.</summary>
+    internal Task<JsonElement> StartRunAsync(string message, Guid? continueRunId = null) =>
+        StartBodyAsync(new { segments = new[] { Speech(message) }, continueRunId });
+
+    /// <summary>Starts a run with the given segments and polls it until it no longer works.</summary>
+    internal async Task<JsonElement> RunSegmentsAsync(object[] segments, Guid? continueRunId = null) =>
+        await SettledAsync(await StartBodyAsync(new { segments, continueRunId }));
+
+    internal static object Speech(string text) => new { kind = "Speech", text };
+
+    internal static object Pasted(string text) => new { kind = "Pasted", text };
+
+    private async Task<JsonElement> StartBodyAsync(object body)
     {
-        var response = await Client.PostAsJsonAsync(RunsPath, new { message, continueRunId });
+        var response = await Client.PostAsJsonAsync(RunsPath, body);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
     }
