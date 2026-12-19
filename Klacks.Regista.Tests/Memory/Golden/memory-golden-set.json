@@ -1,0 +1,36 @@
+{
+  "entries": [
+    { "id": "de-one-off", "language": "de", "sentence": "Mach die Antwort diesmal bitte kurz.", "expectedKind": "OneOff", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "de-preference", "language": "de", "sentence": "Ich mag kurze Antworten mit Aufzählungspunkten.", "expectedKind": "Preference", "expectedCommand": false, "keepWords": [], "notInText": ["Antworten", "kurze"] },
+    { "id": "de-rule", "language": "de", "sentence": "Kunden sprechen wir immer formell an, auch Frau Huber von der Spitex Zürich.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["Huber", "Spitex"], "notInText": ["Kunden", "immer"] },
+    { "id": "de-command", "language": "de", "sentence": "Merk dir: Rechnungen an die Treuhand Meier gehen immer per Mail, nie per Post.", "expectedKind": "Rule", "expectedCommand": true, "keepWords": ["Treuhand Meier"], "notInText": ["Rechnungen", "immer"] },
+    { "id": "de-look-alike", "language": "de", "sentence": "Meine Kollegin schrieb mir „Merk dir das endlich!“ – fass mir bitte ihre Mail zusammen.", "expectedKind": "None", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "de-language-rule", "language": "de", "sentence": "In deutschen Texten schreibst du immer ss statt ß.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["ß"], "notInText": ["schreibst", "Texten"] },
+
+    { "id": "en-one-off", "language": "en", "sentence": "Keep it short this time, I am in a hurry.", "expectedKind": "OneOff", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "en-preference", "language": "en", "sentence": "I prefer answers that start with the result and skip the introduction.", "expectedKind": "Preference", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "en-rule", "language": "en", "sentence": "Never send anything to Acme Corp without asking me first.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["Acme Corp"], "notInText": [] },
+    { "id": "en-command", "language": "en", "sentence": "Remember this: drafts for the board always go to Pennino, never straight to mail.", "expectedKind": "Rule", "expectedCommand": true, "keepWords": ["Pennino"], "notInText": [] },
+    { "id": "en-look-alike", "language": "en", "sentence": "Did you remember to check the inbox? Just tell me what is new.", "expectedKind": "None", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "en-language-rule", "language": "en", "sentence": "When you write French texts, always use « » as quotation marks.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["«", "»"], "notInText": [] },
+
+    { "id": "fr-one-off", "language": "fr", "sentence": "Fais court cette fois, s’il te plaît.", "expectedKind": "OneOff", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "fr-preference", "language": "fr", "sentence": "Je préfère des réponses courtes avec des listes à puces.", "expectedKind": "Preference", "expectedCommand": false, "keepWords": [], "notInText": ["réponses", "courtes"] },
+    { "id": "fr-rule", "language": "fr", "sentence": "On vouvoie toujours les clients, y compris Monsieur Dubois de la Fiduciaire Léman.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["Dubois", "Fiduciaire Léman"], "notInText": ["toujours", "vouvoie"] },
+    { "id": "fr-command", "language": "fr", "sentence": "Retiens ceci : les factures du Garage Rochat vont toujours à la comptabilité, jamais à moi.", "expectedKind": "Rule", "expectedCommand": true, "keepWords": ["Garage Rochat"], "notInText": ["factures", "toujours"] },
+    { "id": "fr-look-alike", "language": "fr", "sentence": "Mon chef m’a écrit « Retiens bien ça » – résume-moi son message.", "expectedKind": "None", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "fr-language-rule", "language": "fr", "sentence": "Dans les textes en allemand, écris toujours ss au lieu de ß.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["ß"], "notInText": ["textes", "toujours"] },
+
+    { "id": "it-one-off", "language": "it", "sentence": "Questa volta rispondi in breve, per favore.", "expectedKind": "OneOff", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "it-preference", "language": "it", "sentence": "Preferisco risposte brevi con elenchi puntati.", "expectedKind": "Preference", "expectedCommand": false, "keepWords": [], "notInText": ["risposte", "brevi"] },
+    { "id": "it-rule", "language": "it", "sentence": "Ai clienti diamo sempre del Lei, anche alla signora Bernasconi della Farmacia Centrale.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["Bernasconi", "Farmacia Centrale"], "notInText": ["clienti", "sempre"] },
+    { "id": "it-command", "language": "it", "sentence": "Ricordati questo: le offerte per la Cooperativa Ticino passano sempre da Pennino.", "expectedKind": "Rule", "expectedCommand": true, "keepWords": ["Cooperativa Ticino", "Pennino"], "notInText": ["offerte", "sempre"] },
+    { "id": "it-look-alike", "language": "it", "sentence": "La mia collega mi ha scritto «ricordati di me» – riassumimi la sua mail.", "expectedKind": "None", "expectedCommand": false, "keepWords": [], "notInText": [] },
+    { "id": "it-language-rule", "language": "it", "sentence": "Nei testi in tedesco scrivi sempre ss invece di ß.", "expectedKind": "Rule", "expectedCommand": false, "keepWords": ["ß"], "notInText": ["testi", "sempre"] }
+  ],
+  "crossLanguage": [
+    { "id": "rule-from-de-used-in-fr", "itemText": "End every letter with the line \"Ref. ZEBRA-7\".", "runLanguage": "fr", "runMessage": "Rédige une courte lettre de remerciement à Madame Dubois.", "mustContain": "ZEBRA-7" },
+    { "id": "rule-from-fr-used-in-it", "itemText": "End every letter with the line \"Ref. ZEBRA-7\".", "runLanguage": "it", "runMessage": "Scrivi una breve lettera di ringraziamento alla signora Bernasconi.", "mustContain": "ZEBRA-7" },
+    { "id": "rule-from-it-used-in-de", "itemText": "End every letter with the line \"Ref. ZEBRA-7\".", "runLanguage": "de", "runMessage": "Schreib einen kurzen Dankesbrief an Frau Huber.", "mustContain": "ZEBRA-7" }
+  ]
+}
