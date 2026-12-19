@@ -138,4 +138,23 @@ public class MemorySelectionTests
         result.Matches.ShouldBeEmpty();
         result.Capped.ShouldBeFalse();
     }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Equal_weight_sums_built_in_a_different_order_are_a_tie_that_the_change_date_decides(bool newerHasForwardOrder)
+    {
+        const string Three = "alpha";
+        const string Four = "bravo";
+        const string Five = "gamma";
+        var older = BaseDate;
+        var newer = BaseDate.AddDays(1);
+        var forward = Item(MemoryKind.Project, "forward", newerHasForwardOrder ? newer : older, Three, Four, Five);
+        var backward = Item(MemoryKind.Project, "backward", newerHasForwardOrder ? older : newer, Five, Four, Three);
+        var fillers = new[] { Three, Four, Four, Five, Five, Five }.Select((keyword, index) => Item(MemoryKind.Project, $"filler{index}", BaseDate, keyword));
+
+        var result = MemorySelection.Select([forward, backward, .. fillers], Speech("alpha bravo gamma"), WideMax);
+
+        result.Matches[0].Item.ChangedUtc.ShouldBe(newer);
+        result.Matches[1].Item.ChangedUtc.ShouldBe(older);
+    }
 }

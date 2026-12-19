@@ -32,5 +32,6 @@ public static class MemoryLimits
     public const int SourceQuoteMaxChars = 200;
     public const int AnchoredMaxActive = 500;
     public const int PassMaxSelected = 10;
+    public const int WeightRoundingDecimals = 9;
     public const int EnumMaxLength = 20;
 }
