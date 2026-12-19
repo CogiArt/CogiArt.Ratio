@@ -8,7 +8,7 @@ namespace Klacks.Regista.Api.Presentation.Endpoints;
 /// Turns the request body into the owner's segments. Segments under the fail-closed rule: only a segment whose kind is exactly "Speech"
 /// is speech; a missing or any other kind (also "Unclassified") is pasted. The old shape (only <c>message</c>) becomes one server-only
 /// unclassified segment, trimmed as before, so the model gets exactly the text it got before segments existed. Both fields together are
-/// ambiguous: null (body invalid).
+/// ambiguous: null (body invalid); so is a null element in the segments.
 /// </summary>
 public static class RunInputSegments
 {
@@ -20,9 +20,10 @@ public static class RunInputSegments
             return input.Segments is null ? [new MessageSegment(MessageSegmentKind.Unclassified, message.Trim())] : null;
         }
 
-        return (input.Segments ?? [])
-            .Select(segment => new MessageSegment(KindOf(segment.Kind), segment.Text ?? string.Empty))
-            .ToList();
+        var elements = input.Segments ?? [];
+        return elements.Any(segment => segment is null)
+            ? null
+            : elements.Select(segment => new MessageSegment(KindOf(segment.Kind), segment.Text ?? string.Empty)).ToList();
     }
 
     private static MessageSegmentKind KindOf(string? kind) =>
