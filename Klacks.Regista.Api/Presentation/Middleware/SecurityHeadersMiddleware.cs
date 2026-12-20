@@ -7,7 +7,7 @@ using Microsoft.Net.Http.Headers;
 namespace Klacks.Regista.Api.Presentation.Middleware;
 
 /// <summary>
-/// Adds the security headers (and the permissions policy: microphone, camera and location off; Regista has no speech yet) to every
+/// Adds the security headers (and the permissions policy: microphone for the own page, camera and location off) to every
 /// response just before it starts (so error pages, refusals and files carry them too), and forbids
 /// caching of every API answer, because the conversation, the connections and the settings are private: an API answer gets <c>Cache-Control: no-store</c>, unless the
 /// endpoint already set a value that holds <c>no-store</c> itself; a value without

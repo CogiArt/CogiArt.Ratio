@@ -53,7 +53,9 @@ public class OwnerSignInTests
         var tasks = JsonDocument.Parse(await client.GetStringAsync(TasksPath)).RootElement.EnumerateArray()
             .Select(task => task.GetProperty(TaskKeyProperty).GetString())
             .ToList();
-        tasks.ShouldBe([RegistaLlmTasks.Orchestration, RegistaLlmTasks.Summary, RegistaLlmTasks.MemoryPass], ignoreOrder: true);
+        tasks.ShouldBe(
+            [RegistaLlmTasks.Orchestration, RegistaLlmTasks.Summary, RegistaLlmTasks.MemoryPass, RegistaLlmTasks.SpeechPostProcess],
+            ignoreOrder: true);
     }
 
     [Test]

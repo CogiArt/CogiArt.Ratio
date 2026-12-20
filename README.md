@@ -31,6 +31,10 @@ Distill mit einem Zugriffstoken, den du in der jeweiligen App anlegst.
 .\scripts\start-regista.ps1 -RebuildUi   # Oberfläche neu bauen, z. B. nach einem Update
 ```
 
+Das Mikrofon der Eingabeleiste braucht die lokale Spracherkennung Klacks.Stt auf diesem PC (Adresse `Speech:LocalSttUrl`, Standard
+`http://127.0.0.1:5095/`; ein Schlüssel kommt als `Speech__ApiKey`, nie in `appsettings.json`). Regista startet sie nicht; das Startskript
+warnt nur, wenn nichts antwortet.
+
 Das Protokoll steht in `regista-api.log`. Regista läuft nur auf diesem PC (127.0.0.1) und ist aus dem Netz nicht erreichbar.
 
 Passwort vergessen: Regista beenden, dann
@@ -65,7 +69,7 @@ Einstellung). Fehlt als Dienst etwas davon, startet Regista nicht und sagt, welc
 
 ## Gedächtnis (Stufe 1: Vorlieben und Regeln)
 
-Was du tippst oder diktierst, ist deine Rede; was du einfügst oder hineinziehst, steht als markierter Block im Eingabefeld. Nach einer
+Was du tippst oder diktierst, ist deine Rede (auch ein diktierter Text, den die KI geglättet hat, denn du siehst und korrigierst ihn vor dem Senden); was du einfügst, hineinziehst oder was ein Programm einsetzt, steht als markierter Block im Eingabefeld und wird nie zu deiner Rede. Nach einer
 Antwort schlägt Regista höchstens zwei Vorgaben pro Gespräch vor („Soll Regista sich das merken?“): übernehmen, ändern oder ablehnen.
 Mit „merk dir: …“ speicherst du eine Vorgabe sofort; Regista zeigt dir den gespeicherten Satz mit „Rückgängig“. Ein solcher Befehl ersetzt nie eine bestehende Vorgabe; widerspricht er einer, zeigt Regista darauf hin und du entscheidest auf der Seite „Gedächtnis“. Jede Vorgabe steht auf
 Englisch, dein Originalsatz daneben; was du selbst schreibst, bleibt, wie du es schreibst. Auf der Seite „Gedächtnis“ siehst, änderst
@@ -78,7 +82,7 @@ Stufe 2 merkt sich zusätzlich **Projekte** (Fakten zu einem deiner Projekte) un
 
 | Ordner | Inhalt |
 | --- | --- |
-| `Klacks.Regista.Api` | .NET-10-API (Port 5100), Datenbank `regista`, Bereiche von Klacks.Common: Einstellungen, LLM, Anmeldung, McpClient, eigene Tabellen für das Gedächtnis (`memory_items`, `memory_candidates`) |
+| `Klacks.Regista.Api` | .NET-10-API (Port 5100), Datenbank `regista`, Bereiche von Klacks.Common: Einstellungen, Sprache (Mikrofon über Klacks.Stt), LLM, Anmeldung, McpClient, eigene Tabellen für das Gedächtnis (`memory_items`, `memory_candidates`) |
 | `Klacks.Regista.Ui` | Angular-Oberfläche, wird nach `Klacks.Regista.Api/wwwroot` gebaut |
 | `Klacks.Regista.Tests` | NUnit-Tests (Datenbank `regista_test`) inklusive Wächter-Tests |
 | `common/Klacks.Common` | gemeinsame Bibliothek als Git-Submodul |

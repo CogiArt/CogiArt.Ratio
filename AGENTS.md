@@ -37,7 +37,9 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
 5. Only apps on this PC: McpClient `AllowedHttpsHosts` stays empty (http to loopback only). Pinned by `AreaSwitchTests`.
 6. **Only the owner's speech becomes memory, and only the owner's act makes it active.** A message is a list of segments; the UI sets
-   the kind by the input event (typed or dictated = `Speech`, anything else or unclassified = `Pasted`), never by the content, and the
+   the kind by the input event, never by the content (the UI knows three origins: typed and dictated text counts as the owner's speech
+   (`Speech`; dictation also when the AI smoothed it, because the owner sees and corrects the text before sending), pasted text, dropped
+   text and text inserted by code count as pasted (`Pasted`); text of foreign origin never becomes `Speech`; unclassified = `Pasted`), and the
    API counts a missing or unknown kind inside `segments` as `Pasted`; the old request shape (only `message`) becomes a server-only
    `Unclassified` segment that reaches the model as plain text, exactly as before, and is never speech. The memory pass gets only the speech segments of the
    conversation (pasted text as `[pasted text N]`), the active items and recent rejections, never the model history or tool results.
@@ -60,7 +62,8 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 | LLM | on | own keys (purpose `Klacks.Regista.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass` |
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `Klacks.Regista.McpClient.Tokens.v1`, no https host |
-| Speech, MCP server, Devices | off | pinned by `AreaSwitchTests` |
+| Speech | on | recognition and voice through Klacks.Stt; local only; pinned by `AreaSwitchTests` (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
+| MCP server, Devices | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Regista's request guard header `X-Regista-Request`; runs as the Windows service `KlacksRegista` (see "Hosting and installation settings") |
 
 ## Running and testing
@@ -68,7 +71,7 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 - API on `http://127.0.0.1:5100`, database `regista` on `localhost:5434` (`RegistaDatabaseName` refuses a name not starting with `regista`). Health
   route: `GET`/`HEAD /health` (anonymous, `Healthy`/`Unhealthy`); `GET /api/session` (anonymous) is the session state of the Auth area.
 - Tests use only `regista_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live
-  Klacks.Stt (speech off) or a real MCP server (no stored connection). One exception: the golden-set real-model test
+  Klacks.Stt (the test host points `Speech:LocalSttUrl` to the closed loopback port 9, `RegistaApiFactory`; no test sends a recording) or a real MCP server (no stored connection). One exception: the golden-set real-model test
   (`MemoryGoldenModelTests`) calls a real provider only when `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY` and
   `REGISTA_GOLDEN_MODEL` (or `REGISTA_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped.
 - Migrations on a machine without `dotnet-ef` (nothing is installed): `dotnet build Klacks.Regista.Api -m:1`, then run the tool from the
@@ -106,8 +109,8 @@ Unset, every setting below keeps the development behaviour. Taken from Pennino (
   secrets and app tokens must then be entered again.
 - **Secrets folder:** environment variable `REGISTA_SECRETS_DIRECTORY` names a folder with one file per setting (file name = setting
   with `__`), as Atrium's `register-app --secrets-out` writes it. A file wins over appsettings, the environment and the command line; a
-  trailing line break is removed; a named folder that does not exist stops the start. Files Regista does not use (`Atrium__BackupKey`,
-  `Speech__*`, speech is off) are loaded and never read or logged. The database name must still start with `regista`.
+  trailing line break is removed; a named folder that does not exist stops the start. Files Regista does not use (`Atrium__BackupKey`) are loaded and never
+  read or logged; `Speech__LocalSttUrl` and `Speech__ApiKey` are read (the library never logs the key). The database name must still start with `regista`.
 
 What an installer must provide (target layout `C:\ProgramData\KlacksRegista\{data,secrets,config}`):
 
@@ -119,6 +122,8 @@ What an installer must provide (target layout `C:\ProgramData\KlacksRegista\{dat
 | `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\KlacksRegista\config`, created by the setup (as Distill's `DistillInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
 | `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
+| `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Pennino, Atrium `register-app` is meant to write it; not verified for Regista); empty or missing: no local speech service, only cloud recognition models are offered | no local recognition; the microphone says the service is not reachable |
+| `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Regista); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
 | `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
 
 Musts for the setup (same as Pennino's security review of 2026-12-18):
@@ -286,10 +291,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **UI:** the composer is the library's shared bar (`kc-bar`, role `conduct`) around Regista's own textarea with the field directive
   `kcBarField` in diverting mode (`@klacks/common/bar`; the rules below live in the library, `src/bar/field` and `src/bar/provenance`).
   The directive gives every run of text an origin: `Typed` (typed through a matching input event), `Dictated` (announced by the page with
-  `adopt` after the bar's `dictated` event; every dictation from the library microphone counts, whatever the AI correction did, because the
-  owner sees and corrects the text before sending) or `Foreign` (paste, drop, an input type outside the allow-list, an input that does not
+  `adopt` after the bar's `dictated` event; every dictation from the library microphone counts as the owner's speech, whatever the AI
+  correction did (smoothed or raw), because the owner sees and corrects the text before sending) or `Foreign` (paste, drop, an input type outside the allow-list, an input that does not
   match its event, a write nobody announced: fail closed). `segmentKindOfOrigin` (`main-page/segment-kind-of-origin.helper.ts`) maps `Typed`
-  and `Dictated` to `Speech` and everything else to `Pasted`; the table must name exactly the library's origins (spec), so a new origin
+  and `Dictated` to `Speech` and everything else (pasted text and text inserted by code) to `Pasted`; `Foreign` never becomes `Speech`; the table must name exactly the library's origins (spec), so a new origin
   fails there until Regista decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after, beforeRuns, afterRuns }`: it becomes a
   read-only, marked block with a remove button, the draft becomes the text after it, and the owner's words before it keep the kind of their own
   origins (`beforeRuns`, delivered by the frame with the event, fail-closed Foreign there; the page keeps no runs of its own). The bar hides the controls Regista has no use for (`showGrip`, `showFold`, `showConversation` false) and its stop button is the only cancel (also while a run only waits for a decision). A drop or
@@ -321,7 +326,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **Known limit (accepted):** if the owner decides a card while the background pass handles a direct command on that same card, the
   store answers "not found" and the command is stored as a new item instead (no longer dropped); the owner's decision on the card stands.
 - **To check in a real browser** (jsdom cannot show it; the expected behaviour is the safe one, nothing becomes speech by accident):
-  dictation (`inputType` of the system dictation: typed only if it is in the allow-list, otherwise a pasted block); autofill (its
+  the library microphone of the bar (Speech area on since the shared-bar change; needs a running Klacks.Stt and the browser's
+  microphone permission; the recognised text must count as speech, also when the AI smoothed it, while pasted or code-inserted text
+  stays a block; not verified in a real browser); dictation (`inputType` of the system dictation:
+  typed only if it is in the allow-list, otherwise a pasted block); autofill (its
   `inputType`: a pasted block); spell-check replacement (`insertReplacementText` cuts at the caret, the replacement becomes a pasted
   block, fail closed); IME composition together with the `[value]` binding in Safari (counts as typed through the composition
   types); undo and redo (they only cancel the browser's action and change nothing, see above); (U1, not verified in a real browser)

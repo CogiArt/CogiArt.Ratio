@@ -13,8 +13,9 @@ namespace Klacks.Regista.Tests.Architecture;
 /// DelegatingHandlers: <c>McpClientSessionEndHandler.cs</c>, which bounds the session-ending DELETE to 2 s, and, since 46753af,
 /// <c>McpClientCallSendHandler.cs</c>, which only marks when a tool call's body begins to go out, for OutcomeUnknown), <see cref="LibraryTypeNamers"/>
 /// only name HTTP types. In Regista the McpClient area is ON, so <c>RemoteMcpServerClient</c> is a live caller: it calls only the
-/// connections the owner added (http to loopback only, no https host allowed, see <c>AreaSwitchTests</c>). The speech files are compiled
-/// in but never registered (speech off). Only the callers may make a call (<c>SendAsync</c>, <c>CreateClient</c>). A new library file
+/// connections the owner added (http to loopback only, no https host allowed, see <c>AreaSwitchTests</c>). The speech files are
+/// callers of the Speech area, which is ON (the local Klacks.Stt client on the owner's PC, address from the configuration; the test host points it
+/// to a closed loopback port). Only the callers may make a call (<c>SendAsync</c>, <c>CreateClient</c>). A new library file
 /// that names an HTTP type or makes a call fails here and needs a decision. Since the submodule pin 7e96bb5, the files under
 /// <c>Core/Outbound</c> and the two <c>Llm/Clients</c> files <c>OutboundAddressGuardHandlerFilter.cs</c> and <c>OutboundAddressGuardStartCheck.cs</c>
 /// belong to the library's opt-in protection against private or internal targets; they only name HTTP and socket types, and Regista does not enable it.

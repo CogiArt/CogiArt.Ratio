@@ -30,7 +30,7 @@ builder.Services.AddRegistaDatabase(builder.Configuration);
 builder.Services.AddRegistaDatabaseHealth();
 builder.Services.AddRegistaDataProtection(builder.Configuration);
 builder.Services.AddAuthorization();
-builder.Services.AddKlacksCommon<RegistaDbContext>(RegistaCommonSettings.Apply);
+builder.Services.AddKlacksCommon<RegistaDbContext>(options => RegistaCommonSettings.Apply(options, builder.Configuration));
 builder.Services.AddRegistaOrchestration(builder.Configuration);
 builder.Services.AddRegistaMemory();
 

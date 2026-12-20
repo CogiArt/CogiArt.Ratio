@@ -1,7 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using Klacks.Common.Api.Core;
+using Klacks.Common.Api.Llm;
 using Klacks.Common.Api.McpClient;
+using Klacks.Common.Api.Speech.PostProcess;
 using Klacks.Common.Api.Speech.Stt;
 using Klacks.Regista.Api.Application.Orchestration;
 using Klacks.Regista.Api.Infrastructure.Persistence;
@@ -15,15 +17,17 @@ namespace Klacks.Regista.Tests.Api;
 
 /// <summary>
 /// Pins which areas of Klacks.Common Regista runs: the McpClient area is on (Regista calls the tools of other apps) with its own token
-/// purpose and no https host (only apps on this PC over loopback), the Auth and LLM areas are on, and speech, the MCP server and Devices
-/// are off: none of their options is on, the model has none of their tables, and no speech client is registered, so a test host can
-/// never reach the owner's running Klacks.Stt.
+/// purpose and no https host (only apps on this PC over loopback), the Auth and LLM areas are on, and the MCP server and Devices are
+/// off: none of their options is on and the model has none of their tables. The Speech area is on for the microphone of the shared bar
+/// (local Klacks.Stt client, merged post-processing, the speech tables); the test host points the Stt address to a closed loopback port,
+/// so a test host can never reach the owner's running Klacks.Stt.
 /// </summary>
 [TestFixture]
 public class AreaSwitchTests
 {
     private const string CommonNamespace = "Klacks.Common.Api.";
-    private static readonly string[] OffAreaNamespaces = ["Speech", "Mcp", "Devices"];
+    private static readonly string[] OffAreaNamespaces = ["Mcp", "Devices"];
+    private static readonly string[] OnSpeechNamespaces = ["Speech"];
 
     private RegistaApiFactory? _factory;
 
@@ -63,21 +67,37 @@ public class AreaSwitchTests
     }
 
     [Test]
-    public void Speech_the_mcp_server_and_devices_are_off_and_register_nothing()
+    public void Mcp_server_and_devices_are_off_and_register_nothing()
     {
         var options = _factory!.Services.GetRequiredService<IOptions<KlacksCommonOptions>>().Value;
         using var scope = _factory.Services.CreateScope();
 
-        options.Speech.Enabled.ShouldBeFalse();
         options.Mcp.Enabled.ShouldBeFalse();
         options.Devices.Enabled.ShouldBeFalse();
-        _factory.Services.GetService<LocalSttClient>().ShouldBeNull();
         scope.ServiceProvider.GetRequiredService<RegistaDbContext>().Model.GetEntityTypes()
             .Select(entity => entity.ClrType.Namespace ?? string.Empty)
-            .Where(IsOffArea)
+            .Where(IsInArea(OffAreaNamespaces))
             .ShouldBeEmpty();
     }
 
-    private static bool IsOffArea(string ns) =>
-        OffAreaNamespaces.Any(area => ns == CommonNamespace + area || ns.StartsWith(CommonNamespace + area + ".", StringComparison.Ordinal));
+    [Test]
+    public void Speech_is_on_with_the_local_stt_client()
+    {
+        var options = _factory!.Services.GetRequiredService<IOptions<KlacksCommonOptions>>().Value;
+        using var scope = _factory.Services.CreateScope();
+
+        options.Speech.Enabled.ShouldBeTrue();
+        options.Speech.PostProcessing.ShouldBe(SpeechPostProcessingMode.Merged);
+        options.Speech.LocalSttAvailable.ShouldBeTrue();
+        options.Speech.LocalSttUrl.ShouldBe(RegistaApiFactory.UnusedLocalSttUrl);
+        _factory.Services.GetService<LocalSttClient>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<RegistaDbContext>().Model.GetEntityTypes()
+            .Select(entity => entity.ClrType.Namespace ?? string.Empty)
+            .Where(IsInArea(OnSpeechNamespaces))
+            .ShouldNotBeEmpty();
+        options.Llm.Tasks.ShouldContain(task => task.Key == LlmTaskKeys.SpeechPostProcess && !task.FallbackToDefault);
+    }
+
+    private static Func<string, bool> IsInArea(string[] areas) =>
+        ns => areas.Any(area => ns == CommonNamespace + area || ns.StartsWith(CommonNamespace + area + ".", StringComparison.Ordinal));
 }

@@ -7,14 +7,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Klacks.Regista.Api.Infrastructure.Persistence;
 
 /// <summary>
-/// Regista's database context: the library tables of the areas Regista switches on (<see cref="Areas"/>: preferences, LLM, Auth and
-/// McpClient; speech, the MCP server and Devices stay off) and Regista's own memory tables (<see cref="MemoryModelConfiguration"/>).
+/// Regista's database context: the library tables of the areas Regista switches on (<see cref="Areas"/>: preferences, speech, LLM, Auth and
+/// McpClient; the MCP server and Devices stay off) and Regista's own memory tables (<see cref="MemoryModelConfiguration"/>).
 /// </summary>
 /// <param name="options">Npgsql with snake_case names (<see cref="RegistaDatabaseSetup"/> and <see cref="RegistaDbContextFactory"/>)</param>
 public sealed class RegistaDbContext(DbContextOptions<RegistaDbContext> options) : DbContext(options)
 {
     public const KlacksCommonAreas Areas =
-        KlacksCommonAreas.Llm | KlacksCommonAreas.Auth | KlacksCommonAreas.McpClient | KlacksCommonAreas.WithoutSpeech;
+        KlacksCommonAreas.Llm | KlacksCommonAreas.Auth | KlacksCommonAreas.McpClient;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
