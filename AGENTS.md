@@ -81,6 +81,7 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
 - `scripts/start-regista.ps1` / `stop-regista.ps1` manage only Regista's own process (pid file with identity check); never stop
   Pennino (5090), Klacks.Stt (5095) or Distill.
 - The machine has 16 GB RAM shared with other sessions: build with `-m:1`, no parallel heavy builds.
+- UI initial bundle budget: warning at 1.25 MB (error 1.5 MB, `Klacks.Regista.Ui/angular.json`); the shared bar adds about 145 kB to main (angular-fontawesome, svg-core, own icons). Regista runs locally on 127.0.0.1, so the size is irrelevant there, and lazy loading was judged not worth the effort (owner/PC 1 decision 2026-12-20).
 
 ## Hosting and installation settings (2026-12-19)
 
