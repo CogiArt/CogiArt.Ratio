@@ -56,6 +56,8 @@ function fakeServer(initial: { cards: string[]; items: string[] }) {
       } else {
         request.flush(NOT_ALLOWED, CONFLICT);
       }
+    } else if (request.request.method === 'GET' && url === '/api/speech/status') {
+      request.error(new ProgressEvent('error'));
     } else {
       throw new Error(`Unexpected request ${request.request.method} ${url}`);
     }
@@ -75,7 +77,11 @@ describe('the memory part of a shown run follows the server', () => {
     TestBed.configureTestingModule({ imports: [MainPageComponent], providers: registaTestProviders() });
   });
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    const http = TestBed.inject(HttpTestingController);
+    http.match('/api/speech/status');
+    http.verify();
+  });
 
   function show(server: ReturnType<typeof fakeServer>) {
     const fixture = TestBed.createComponent(MainPageComponent);

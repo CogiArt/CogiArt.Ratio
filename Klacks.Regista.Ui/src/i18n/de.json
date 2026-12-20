@@ -131,6 +131,7 @@
   "regista.settings.section.appearance": "Darstellung",
   "regista.settings.section.mcp-client": "Andere Apps",
   "regista.settings.section.security": "Sicherheit",
+  "regista.settings.section.speech": "Sprache",
   "regista.settings.title": "Einstellungen",
   "regista.stop.cancelled": "Die Anfrage wurde abgebrochen.",
   "regista.stop.model-failed": "Das Sprachmodell gab keine brauchbare Antwort.",
@@ -141,5 +142,15 @@
   "regista.stop.token-budget": "Regista hat abgebrochen: Die Anfrage hat ihr Token-Budget aufgebraucht.",
   "regista.task.memory-pass": "Gedächtnis (Vorschläge zum Merken)",
   "regista.task.orchestration": "Orchestrierung",
-  "regista.task.summary": "Zusammenfassung"
+  "regista.task.summary": "Zusammenfassung",
+  "settings.speech.cleanup.not-configured": "Kein lokaler Glätt-Dienst eingerichtet. Der Sprachdienst des Computers, auf dem Regista läuft, wird in dessen Konfiguration gesetzt (Speech:LocalSttUrl).",
+  "settings.speech.glossary.intro": "Regista schreibt Namen nach der Spracherkennung richtig: Was hier als Verhörer steht, wird durch den Namen ersetzt, nur als ganzes Wort. Die Liste bleibt auf dem Computer, auf dem Regista läuft; nur mit der KI-Korrektur gehen die Namen zusammen mit dem erkannten Text an das Korrekturmodell.",
+  "settings.speech.glossary.mishearings-hint": "Mehrere mit Komma trennen, zum Beispiel: Mira Bell, Mirabel",
+  "settings.speech.microphone.hint": "Regista speichert die Aufnahme nicht. Sie geht an Regista und weiter an den Sprachdienst auf dem Computer, auf dem Regista läuft, der den erkannten Text zurückgibt.",
+  "settings.speech.privacy": "Regista schickt eine Aufnahme nur an den Sprachdienst auf dem Computer, auf dem Regista läuft; kein Cloud-Anbieter ist eingerichtet. Du trägst keine Adresse und keinen Schlüssel ein. Änderungen speichern sich sofort.",
+  "settings.speech.voice-privacy": "Regista kann Antworten vorlesen. Der Text geht nur an den Sprachdienst auf dem Computer, auf dem Regista läuft, nie an einen Cloud-Dienst. Das Audio wird nicht gespeichert.",
+  "settings.speech.voice-replies-hint": "Standardmässig an. Vorgelesen wird erst, wenn die Stimme bereit ist, und nur neue Antworten. Der vorgelesene Text geht an den Sprachdienst auf dem Computer, auf dem Regista läuft.",
+  "settings.speech.voice-unreachable": "Die Stimme antwortet nicht. Prüfe, ob der Sprachdienst auf dem Computer läuft, auf dem Regista läuft (Adresse: Speech:LocalSttUrl).",
+  "speech.status.unreachable": "Der Sprachdienst antwortet nicht. Prüfe, ob er auf dem Computer läuft, auf dem Regista läuft, und ob seine Adresse (Speech:LocalSttUrl) gesetzt ist.",
+  "speech.voice-error.voice-not-installed": "Der Sprachdienst des Computers, auf dem Regista läuft, bietet gerade keine Stimme an. Prüfe die dafür installierten Stimmen."
 }

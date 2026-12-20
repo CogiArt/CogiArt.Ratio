@@ -4,7 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { KcBarComponent, KcBarFieldDirective, KcBarOrigin } from '@klacks/common/bar';
-import { SpeechInputController } from '@klacks/common/speech';
+import { SpeechInputController, SpeechSettingsRevisionService } from '@klacks/common/speech';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
@@ -20,6 +20,8 @@ import { RunView } from './run-view.interface';
 const RUN_ID = '11111111-1111-1111-1111-111111111111';
 const PENDING_ID = '22222222-2222-2222-2222-222222222222';
 const SEND_BUTTON = '.kc-bar-send';
+const SPEECH_STATUS_URL = '/api/speech/status';
+const READY_STATUS = { engine: 'Local', ready: true, reason: null, chosenModel: 'Ready' };
 
 function waitingRun(): RunView {
   return {
@@ -53,7 +55,11 @@ describe('MainPageComponent', () => {
     TestBed.configureTestingModule({ imports: [MainPageComponent], providers: registaTestProviders() });
   });
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    const http = TestBed.inject(HttpTestingController);
+    http.match(SPEECH_STATUS_URL);
+    http.verify();
+  });
 
   function render() {
     const fixture = TestBed.createComponent(MainPageComponent);
@@ -120,7 +126,7 @@ describe('MainPageComponent', () => {
     fixture.destroy();
 
     expect(request.cancelled).toBe(true);
-    controller.expectNone((candidate) => candidate.method === 'GET');
+    controller.expectNone((candidate) => candidate.method === 'GET' && candidate.url !== SPEECH_STATUS_URL);
   });
 
   it('cancels a pending decision when the page is destroyed and starts no poll', () => {
@@ -134,7 +140,7 @@ describe('MainPageComponent', () => {
     fixture.destroy();
 
     expect(request.cancelled).toBe(true);
-    controller.expectNone((candidate) => candidate.method === 'GET');
+    controller.expectNone((candidate) => candidate.method === 'GET' && candidate.url !== SPEECH_STATUS_URL);
   });
 
   it('posts the owner click on the card and replaces the run with the answer', async () => {
@@ -701,6 +707,38 @@ describe('MainPageComponent', () => {
       expect(fixture.componentInstance.draft()).toBe('before the space');
     });
 
+    it('asks for the speech status when it opens and draws the microphone once the recognition is ready', () => {
+      const { fixture, element } = render();
+      const http = TestBed.inject(HttpTestingController);
+
+      http.expectOne(SPEECH_STATUS_URL).flush(READY_STATUS);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.speech.available()).toBe(true);
+      expect(element.querySelector('.kc-bar-microphone')).not.toBeNull();
+    });
+
+    it('draws no microphone when the speech service does not answer', () => {
+      const { fixture, element } = render();
+
+      TestBed.inject(HttpTestingController).expectOne(SPEECH_STATUS_URL).error(new ProgressEvent('error'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.speech.available()).toBe(false);
+      expect(element.querySelector('.kc-bar-microphone')).toBeNull();
+    });
+
+    it('asks for the speech status again after the speech settings changed', () => {
+      const { fixture } = render();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(SPEECH_STATUS_URL).flush({ ...READY_STATUS, ready: false });
+
+      TestBed.inject(SpeechSettingsRevisionService).changed();
+      fixture.detectChanges();
+
+      http.expectOne(SPEECH_STATUS_URL).flush(READY_STATUS);
+      expect(fixture.componentInstance.speech.available()).toBe(true);
+    });
     it('keeps the microphone out of the frame while the speech recognition is not available, and the page usable', () => {
       const { fixture, element } = render();
 

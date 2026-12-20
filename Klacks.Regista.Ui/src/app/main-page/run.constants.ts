@@ -58,7 +58,9 @@ export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
   NoModel: 'regista.notice.no-model',
 };
 
-export const NOTICE_SECTIONS: Readonly<Record<ConnectionNoticeKind, SettingsSection>> = {
+export type NoticeSection = Exclude<SettingsSection, 'speech'>;
+
+export const NOTICE_SECTIONS: Readonly<Record<ConnectionNoticeKind, NoticeSection>> = {
   NotConnected: SETTINGS_SECTION_MCP_CLIENT,
   Disabled: SETTINGS_SECTION_MCP_CLIENT,
   NeedsAttention: SETTINGS_SECTION_MCP_CLIENT,
@@ -67,7 +69,7 @@ export const NOTICE_SECTIONS: Readonly<Record<ConnectionNoticeKind, SettingsSect
   NoModel: SETTINGS_SECTION_AI,
 };
 
-export const NOTICE_LINK_KEYS: Readonly<Record<SettingsSection, string>> = {
+export const NOTICE_LINK_KEYS: Readonly<Record<NoticeSection, string>> = {
   ai: 'regista.notice.open-ai',
   'mcp-client': 'regista.notice.open-mcp-client',
 };

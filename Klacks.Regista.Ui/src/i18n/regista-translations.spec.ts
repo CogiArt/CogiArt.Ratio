@@ -4,6 +4,7 @@ import { missingAppKeys } from '@klacks/common/appearance';
 import { missingRequiredAppKeys, TranslationCatalogue } from '@klacks/common/core';
 import { LLM_REQUIRED_APP_KEYS } from '@klacks/common/llm';
 import { MCP_CLIENT_OPTIONAL_APP_KEYS, MCP_CLIENT_REQUIRED_APP_KEYS } from '@klacks/common/mcp-client';
+import { SPEECH_REQUIRED_APP_KEYS } from '@klacks/common/speech';
 import deTexts from './de.json';
 import enTexts from './en.json';
 import frTexts from './fr.json';
@@ -24,6 +25,10 @@ describe('Regista language files', () => {
 
   it.each(LANGUAGES)('%s brings every text the McpClient cards need, the optional connection hint included', (language) => {
     expect(missingRequiredAppKeys(CATALOGUES[language], [...MCP_CLIENT_REQUIRED_APP_KEYS, ...MCP_CLIENT_OPTIONAL_APP_KEYS])).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s brings every text the speech cards need and the name of the speech section', (language) => {
+    expect(missingRequiredAppKeys(CATALOGUES[language], [...SPEECH_REQUIRED_APP_KEYS, 'regista.settings.section.speech'])).toEqual([]);
   });
 
   it.each(LANGUAGES)('%s asks at the memory cap which item can go and names the memory page', (language) => {

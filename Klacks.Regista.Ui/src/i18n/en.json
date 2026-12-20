@@ -131,6 +131,7 @@
   "regista.settings.section.appearance": "Appearance",
   "regista.settings.section.mcp-client": "Other apps",
   "regista.settings.section.security": "Security",
+  "regista.settings.section.speech": "Speech",
   "regista.settings.title": "Settings",
   "regista.stop.cancelled": "The request was cancelled.",
   "regista.stop.model-failed": "The language model gave no usable answer.",
@@ -141,5 +142,15 @@
   "regista.stop.token-budget": "Regista stopped: the request used up its token budget.",
   "regista.task.memory-pass": "Memory (proposals to remember)",
   "regista.task.orchestration": "Orchestration",
-  "regista.task.summary": "Summary"
+  "regista.task.summary": "Summary",
+  "settings.speech.cleanup.not-configured": "No local smoothing service is set up. The speech service of the computer running Regista is set in its configuration (Speech:LocalSttUrl).",
+  "settings.speech.glossary.intro": "Regista spells names correctly after the speech recognition: what is listed here as a mishearing is replaced by the name, as a whole word only. The list stays on the computer running Regista; only with the AI correction do the names go along with the recognised text to the correction model.",
+  "settings.speech.glossary.mishearings-hint": "Separate several with commas, for example: Mira Bell, Mirabel",
+  "settings.speech.microphone.hint": "Regista does not store the recording. It goes to Regista and on to the speech service on the computer running Regista, which returns the recognised text.",
+  "settings.speech.privacy": "Regista sends a recording only to the speech service on the computer running Regista; no cloud provider is set up. You enter no address and no key. Changes are saved at once.",
+  "settings.speech.voice-privacy": "Regista can read answers aloud. The text goes only to the speech service on the computer running Regista, never to a cloud service. The audio is not stored.",
+  "settings.speech.voice-replies-hint": "On by default. Answers are read only once the voice is ready, and only new answers. The text that is read goes to the speech service on the computer running Regista.",
+  "settings.speech.voice-unreachable": "The voice does not answer. Check that the speech service runs on the computer running Regista (address: Speech:LocalSttUrl).",
+  "speech.status.unreachable": "The speech service does not answer. Check that it runs on the computer running Regista and that its address (Speech:LocalSttUrl) is set.",
+  "speech.voice-error.voice-not-installed": "The speech service of the computer running Regista offers no voice right now. Check the voices installed for it."
 }

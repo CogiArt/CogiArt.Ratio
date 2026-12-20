@@ -131,6 +131,7 @@
   "regista.settings.section.appearance": "Aspetto",
   "regista.settings.section.mcp-client": "Altre app",
   "regista.settings.section.security": "Sicurezza",
+  "regista.settings.section.speech": "Voce",
   "regista.settings.title": "Impostazioni",
   "regista.stop.cancelled": "La richiesta è stata annullata.",
   "regista.stop.model-failed": "Il modello linguistico non ha dato una risposta utilizzabile.",
@@ -141,5 +142,15 @@
   "regista.stop.token-budget": "Regista si è fermato: la richiesta ha esaurito il suo budget di token.",
   "regista.task.memory-pass": "Memoria (proposte da ricordare)",
   "regista.task.orchestration": "Orchestrazione",
-  "regista.task.summary": "Riassunto"
+  "regista.task.summary": "Riassunto",
+  "settings.speech.cleanup.not-configured": "Nessun servizio locale di rifinitura è configurato. Il servizio vocale del computer su cui gira Regista si imposta nella sua configurazione (Speech:LocalSttUrl).",
+  "settings.speech.glossary.intro": "Regista scrive correttamente i nomi dopo il riconoscimento vocale: ciò che qui è elencato come errore di ascolto viene sostituito dal nome, solo come parola intera. L’elenco resta sul computer su cui gira Regista; solo con la correzione dell’IA i nomi vanno, insieme al testo riconosciuto, al modello di correzione.",
+  "settings.speech.glossary.mishearings-hint": "Separa più voci con virgole, per esempio: Mira Bell, Mirabel",
+  "settings.speech.microphone.hint": "Regista non conserva la registrazione. Va a Regista e poi al servizio vocale del computer su cui gira Regista, che restituisce il testo riconosciuto.",
+  "settings.speech.privacy": "Regista invia una registrazione solo al servizio vocale del computer su cui gira Regista; nessun fornitore cloud è configurato. Non inserisci né indirizzo né chiave. Le modifiche vengono salvate subito.",
+  "settings.speech.voice-privacy": "Regista può leggere le risposte ad alta voce. Il testo va solo al servizio vocale del computer su cui gira Regista, mai a un servizio cloud. L’audio non viene conservato.",
+  "settings.speech.voice-replies-hint": "Attivo per impostazione predefinita. Le risposte vengono lette solo quando la voce è pronta, e solo le risposte nuove. Il testo letto va al servizio vocale del computer su cui gira Regista.",
+  "settings.speech.voice-unreachable": "La voce non risponde. Controlla che il servizio vocale giri sul computer su cui gira Regista (indirizzo: Speech:LocalSttUrl).",
+  "speech.status.unreachable": "Il servizio vocale non risponde. Controlla che giri sul computer su cui gira Regista e che il suo indirizzo (Speech:LocalSttUrl) sia impostato.",
+  "speech.voice-error.voice-not-installed": "Il servizio vocale del computer su cui gira Regista al momento non offre nessuna voce. Controlla le voci installate per esso."
 }

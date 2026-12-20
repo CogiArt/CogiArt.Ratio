@@ -18,7 +18,7 @@ describe('SettingsPageComponent', () => {
     TestBed.configureTestingModule({ imports: [SettingsPageComponent], providers: registaTestProviders() });
   });
 
-  it('renders the six library cards in their sections', () => {
+  it('renders the eight library cards in their sections', () => {
     const fixture = TestBed.createComponent(SettingsPageComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -26,7 +26,25 @@ describe('SettingsPageComponent', () => {
     for (const card of LIBRARY_CARDS) {
       expect(element.querySelector(card), card).not.toBeNull();
     }
-    expect(element.querySelectorAll('h2.regista-settings-section-heading').length).toBe(4);
+    expect(element.querySelectorAll('h2.regista-settings-section-heading').length).toBe(5);
+  });
+
+  it('brings the speech section into view when the speech hint opens it', () => {
+    const scrolled: string[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.id);
+    };
+    try {
+      const fixture = TestBed.createComponent(SettingsPageComponent);
+      fixture.componentRef.setInput('section', 'speech');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(scrolled).toEqual(['regista-settings-speech-heading']);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
   });
 
   it('brings the section a notice leads to into view', () => {

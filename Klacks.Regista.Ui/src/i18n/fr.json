@@ -131,6 +131,7 @@
   "regista.settings.section.appearance": "Apparence",
   "regista.settings.section.mcp-client": "Autres applications",
   "regista.settings.section.security": "Sécurité",
+  "regista.settings.section.speech": "Parole",
   "regista.settings.title": "Paramètres",
   "regista.stop.cancelled": "La demande a été annulée.",
   "regista.stop.model-failed": "Le modèle de langage n’a pas donné de réponse utilisable.",
@@ -141,5 +142,15 @@
   "regista.stop.token-budget": "Regista s’est arrêté : la demande a épuisé son budget de jetons.",
   "regista.task.memory-pass": "Mémoire (propositions à retenir)",
   "regista.task.orchestration": "Orchestration",
-  "regista.task.summary": "Résumé"
+  "regista.task.summary": "Résumé",
+  "settings.speech.cleanup.not-configured": "Aucun service local de lissage n’est configuré. Le service vocal de l’ordinateur sur lequel Regista fonctionne se règle dans sa configuration (Speech:LocalSttUrl).",
+  "settings.speech.glossary.intro": "Regista écrit correctement les noms après la reconnaissance vocale : ce qui figure ici comme erreur d’écoute est remplacé par le nom, uniquement comme mot entier. La liste reste sur l’ordinateur sur lequel Regista fonctionne ; seule la correction par l’IA envoie les noms, avec le texte reconnu, au modèle de correction.",
+  "settings.speech.glossary.mishearings-hint": "Sépare plusieurs entrées par des virgules, par exemple : Mira Bell, Mirabel",
+  "settings.speech.microphone.hint": "Regista ne conserve pas l’enregistrement. Il va à Regista, puis au service vocal de l’ordinateur sur lequel Regista fonctionne, qui renvoie le texte reconnu.",
+  "settings.speech.privacy": "Regista envoie un enregistrement uniquement au service vocal de l’ordinateur sur lequel Regista fonctionne ; aucun fournisseur cloud n’est configuré. Tu ne saisis ni adresse ni clé. Les modifications sont enregistrées immédiatement.",
+  "settings.speech.voice-privacy": "Regista peut lire les réponses à voix haute. Le texte va uniquement au service vocal de l’ordinateur sur lequel Regista fonctionne, jamais à un service cloud. L’audio n’est pas conservé.",
+  "settings.speech.voice-replies-hint": "Activé par défaut. Les réponses ne sont lues que lorsque la voix est prête, et seulement les nouvelles réponses. Le texte lu va au service vocal de l’ordinateur sur lequel Regista fonctionne.",
+  "settings.speech.voice-unreachable": "La voix ne répond pas. Vérifie que le service vocal fonctionne sur l’ordinateur sur lequel Regista fonctionne (adresse : Speech:LocalSttUrl).",
+  "speech.status.unreachable": "Le service vocal ne répond pas. Vérifie qu’il fonctionne sur l’ordinateur sur lequel Regista fonctionne et que son adresse (Speech:LocalSttUrl) est définie.",
+  "speech.voice-error.voice-not-installed": "Le service vocal de l’ordinateur sur lequel Regista fonctionne ne propose aucune voix pour le moment. Vérifie les voix installées pour lui."
 }

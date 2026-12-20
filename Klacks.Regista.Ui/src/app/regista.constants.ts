@@ -17,10 +17,12 @@ export const MAIN_PAGE: RegistaPage = 'main';
 export const MEMORY_PAGE: RegistaPage = 'memory';
 export const SETTINGS_PAGE: RegistaPage = 'settings';
 
-export type SettingsSection = 'ai' | 'mcp-client';
-export const SETTINGS_SECTION_AI: SettingsSection = 'ai';
-export const SETTINGS_SECTION_MCP_CLIENT: SettingsSection = 'mcp-client';
+export type SettingsSection = 'ai' | 'mcp-client' | 'speech';
+export const SETTINGS_SECTION_AI = 'ai' as const;
+export const SETTINGS_SECTION_MCP_CLIENT = 'mcp-client' as const;
+export const SETTINGS_SECTION_SPEECH = 'speech' as const;
 export const SETTINGS_SECTION_HEADING_IDS: Readonly<Record<SettingsSection, string>> = {
   ai: 'regista-settings-ai-heading',
   'mcp-client': 'regista-settings-mcp-client-heading',
+  speech: 'regista-settings-speech-heading',
 };

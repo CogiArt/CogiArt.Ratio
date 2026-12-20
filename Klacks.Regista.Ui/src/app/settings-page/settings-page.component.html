@@ -38,6 +38,19 @@
     </div>
   </section>
 
+  <section aria-labelledby="regista-settings-speech-heading">
+    <h2 id="regista-settings-speech-heading" class="regista-settings-section-heading">
+      {{ 'regista.settings.section.speech' | translate }}
+    </h2>
+
+    <div id="regista-settings-speech-row" class="container-profilline regista-settings-row">
+      <kc-speech-settings-card
+        id="regista-speech-settings-card"
+        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+      />
+      <kc-speech-microphone-test-card id="regista-speech-microphone-test-card" class="container-profile-small border-right-card border-bottom-card" />
+    </div>
+  </section>
   <section aria-labelledby="regista-settings-security-heading">
     <h2 id="regista-settings-security-heading" class="regista-settings-section-heading">
       {{ 'regista.settings.section.security' | translate }}

@@ -40,7 +40,11 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
     field = element.querySelector('#regista-chat-input') as HTMLTextAreaElement;
   });
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    const http = TestBed.inject(HttpTestingController);
+    http.match('/api/speech/status');
+    http.verify();
+  });
 
   function typeOn(inputType: string, value: string, data: string | null, beforeData: string | null = data): void {
     field.dispatchEvent(beforeInput(inputType, beforeData));

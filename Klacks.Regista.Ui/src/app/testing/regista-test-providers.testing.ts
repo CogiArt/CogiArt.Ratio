@@ -10,6 +10,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvironmentProviders, importProvidersFrom, Provider } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideKlacksCommon, UI_LANGUAGES } from '@klacks/common/core';
+import { provideSpeechSettingsOpener } from '../provide-speech-settings-opener';
 import { REGISTA_APP_NAME, REGISTA_FALLBACK_LANGUAGE, REGISTA_STORAGE_PREFIX } from '../regista.constants';
 import { RegistaNotifier } from '../regista-notifier';
 
@@ -24,6 +25,7 @@ export function registaTestProviders(): (Provider | EnvironmentProviders)[] {
       fallbackLanguage: REGISTA_FALLBACK_LANGUAGE,
       notifier: RegistaNotifier,
     }),
+    provideSpeechSettingsOpener(),
     importProvidersFrom(TranslateModule.forRoot()),
   ];
 }

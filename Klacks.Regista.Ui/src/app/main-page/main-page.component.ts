@@ -68,7 +68,7 @@ import {
   KcBarSubmission,
   KcBarTrailingDirective,
 } from '@klacks/common/bar';
-import { SpeechInputController } from '@klacks/common/speech';
+import { SpeechInputController, SpeechSettingsRevisionService } from '@klacks/common/speech';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, retry, switchMap, timer } from 'rxjs';
 import {
@@ -89,6 +89,7 @@ import {
   HTTP_CONFLICT,
   HTTP_NOT_FOUND,
   NOTICE_KEYS,
+  NoticeSection,
   NOTICE_LINK_KEYS,
   NOTICE_SECTIONS,
   OUTCOME_UNKNOWN,
@@ -190,6 +191,12 @@ export class MainPageComponent {
   );
 
   constructor() {
+    const speechSettings = inject(SpeechSettingsRevisionService);
+    effect(() => {
+      speechSettings.revision();
+      untracked(() => this.speech.refresh());
+    });
+
     effect(() => {
       const visible = this.visible();
       const returned = visible && this.wasHidden;
@@ -215,7 +222,7 @@ export class MainPageComponent {
     this.followEnd = log.scrollHeight - log.scrollTop - log.clientHeight <= FOLLOW_END_THRESHOLD_PX;
   }
 
-  noticeSection(notice: ConnectionNotice): SettingsSection {
+  noticeSection(notice: ConnectionNotice): NoticeSection {
     return NOTICE_SECTIONS[notice.kind];
   }
 
