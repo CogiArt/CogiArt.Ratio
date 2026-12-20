@@ -32,6 +32,7 @@
       "@angular/core/rxjs-interop": ["./node_modules/@angular/core/types/rxjs-interop"],
       "@fortawesome/angular-fontawesome": ["./node_modules/@fortawesome/angular-fontawesome/types/angular-fontawesome"],
       "@fortawesome/free-solid-svg-icons": ["./node_modules/@fortawesome/free-solid-svg-icons/index"],
+      "@fortawesome/fontawesome-svg-core": ["./node_modules/@fortawesome/fontawesome-svg-core/index"],
       "@angular/common/http": ["./node_modules/@angular/common/types/http"],
       "@ngx-translate/core": ["./node_modules/@ngx-translate/core/dist/index"],
       "@angular/forms": ["./node_modules/@angular/forms/types/forms"],

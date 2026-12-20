@@ -12,6 +12,7 @@
       "@angular/core/rxjs-interop": ["./node_modules/@angular/core/types/rxjs-interop", "./node_modules/@angular/core/fesm2022/rxjs-interop.mjs"],
       "@fortawesome/angular-fontawesome": ["./node_modules/@fortawesome/angular-fontawesome/types/angular-fontawesome", "./node_modules/@fortawesome/angular-fontawesome/fesm2022/angular-fontawesome.mjs"],
       "@fortawesome/free-solid-svg-icons": ["./node_modules/@fortawesome/free-solid-svg-icons/index", "./node_modules/@fortawesome/free-solid-svg-icons/index.mjs"],
+      "@fortawesome/fontawesome-svg-core": ["./node_modules/@fortawesome/fontawesome-svg-core/index", "./node_modules/@fortawesome/fontawesome-svg-core/index.mjs"],
       "@angular/common/http": ["./node_modules/@angular/common/types/http", "./node_modules/@angular/common/fesm2022/http.mjs"],
       "@ngx-translate/core": ["./node_modules/@ngx-translate/core/dist/index", "./node_modules/@ngx-translate/core/dist/fesm2022/ngx-translate-core.mjs"],
       "@angular/forms": ["./node_modules/@angular/forms/types/forms", "./node_modules/@angular/forms/fesm2022/forms.mjs"],
