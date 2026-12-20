@@ -484,13 +484,21 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `PastedByCommand` items) and in the run over all active anchored items, so a pasted-origin item can change the weights of the run
   only; (b) branched conversations (a follow-up that continues from an earlier run than the newest) are a known limit of
   `ConversationOwnerMessages`.
+- **Known limits of the UI (stage 2):** the UI interfaces (`MemoryOverview`, `MemoryCandidate`, `MemoryItem`, `RunMemory` and so on in
+  `src/app/memory/`) mirror the API's JSON by hand; there is no generated contract and no contract test between API and UI. The
+  spec fixtures (`src/app/testing/memory-fixtures.testing.ts`) were written from the C# records, so a field renamed on one side shows
+  up only in a real browser or in the spec an owner of that field remembers to change. The keyword limits are checked twice, in
+  `MemoryKeywords.Clean` and in `keywordsProblemKey` (`memory-keywords.helper.ts`), by hand; they can drift apart (the helper notes
+  the known differences: JavaScript's white-space class and lower-casing against .NET's, and duplicates, which the API merges and
+  the UI does not refuse).
 - **Open:** the three owner questions of design section 16 (the prefix rule; the selection in Regista instead of Klacks.Common;
   pasted text and the hint) are unanswered, and so are all other Night decisions until the owner reads them. The golden set, also its
   retrieval cases, has never run against a real model.
 - **To check in a real browser (stage 2, not verified):** the kind choice and the keyword field of the Change form (shown and
   required only for an anchored kind, hidden for an always-on kind, the pasted-command card's required field), the keyword line on
   cards, the kind and "found by" line in the folded list under a run, both notices (`selectionCapped`, `pastedKeywordsSkipped`), the
-  per-kind share on the memory page, the error text of `KeywordsInvalid`, the four languages.
+  per-kind share on the memory page, the error text of `KeywordsInvalid`, the four languages; the keyword limit hint and message and the
+  `aria-invalid`/`aria-describedby` of the keyword field with a screen reader (never heard).
 
 ## Styling (the rule of Distill and Pennino, owner 2026-12-13)
 
