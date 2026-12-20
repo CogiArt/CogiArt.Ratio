@@ -82,6 +82,70 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
     return segments;
   }
 
+  function pressEnter(init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+    field.dispatchEvent(event);
+    return event;
+  }
+
+  it('sends on Enter in the textarea with exactly one request', () => {
+    typeText('Draft a letter');
+    fixture.detectChanges();
+
+    const event = pressEnter();
+
+    expect(event.defaultPrevented).toBe(true);
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/runs');
+    expect((request.request.body as { segments: RequestSegment[] }).segments).toEqual([{ kind: 'Speech', text: 'Draft a letter' }]);
+    request.flush(answeredRun());
+  });
+
+  it('adds a line break typed as Speech on Shift+Enter and sends nothing', () => {
+    typeText('a');
+    fixture.detectChanges();
+
+    const event = pressEnter({ shiftKey: true });
+    typeOn('insertLineBreak', 'a\n', null);
+
+    expect(event.defaultPrevented).toBe(false);
+    TestBed.inject(HttpTestingController).expectNone('/api/runs');
+    expect(sent()).toEqual([{ kind: 'Speech', text: 'a\n' }]);
+  });
+
+  it('sends nothing on Ctrl+Enter', () => {
+    typeText('Draft');
+    fixture.detectChanges();
+
+    const event = pressEnter({ ctrlKey: true });
+
+    expect(event.defaultPrevented).toBe(false);
+    TestBed.inject(HttpTestingController).expectNone('/api/runs');
+  });
+
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])('never sends on Enter during an input method composition (%s)', (_name, init) => {
+    typeText('Draft');
+    fixture.detectChanges();
+
+    const event = pressEnter(init);
+
+    expect(event.defaultPrevented).toBe(false);
+    TestBed.inject(HttpTestingController).expectNone('/api/runs');
+  });
+
+  it('does nothing on Enter while canSend is false because the run works', () => {
+    typeText('Draft');
+    fixture.componentInstance.runs.set([{ ...answeredRun(), status: 'Working' }]);
+    fixture.detectChanges();
+
+    pressEnter();
+
+    TestBed.inject(HttpTestingController).expectNone('/api/runs');
+    expect(fixture.componentInstance.canSend()).toBe(false);
+  });
+
   it('sends typed text as Speech', () => {
     typeText('Draft a letter');
 

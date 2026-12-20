@@ -163,6 +163,18 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('#regista-chat-decide-first')).not.toBeNull();
   });
 
+  it('does nothing on Enter while a card waits', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    type(element, 'Something else');
+    fixture.detectChanges();
+
+    chatInput(element).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+    TestBed.inject(HttpTestingController).expectNone('/api/runs');
+    expect(fixture.componentInstance.draft()).toBe('Something else');
+  });
+
   it('sends Decline from the decline button and continues the conversation of the last run', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([waitingRun()]);
