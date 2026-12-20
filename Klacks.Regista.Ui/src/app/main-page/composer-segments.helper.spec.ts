@@ -2,7 +2,7 @@
 
 import { KcBarOrigin, KcBarRun } from '@klacks/common/bar';
 import { RequestSegment } from './request-segment.interface';
-import { hasContent, messageSegments, runsBefore, withForeign } from './composer-segments.helper';
+import { hasContent, messageSegments, liveRunsBefore, withForeign } from './composer-segments.helper';
 
 function run(origin: KcBarOrigin, text: string): KcBarRun {
   return { origin, text };
@@ -10,10 +10,8 @@ function run(origin: KcBarOrigin, text: string): KcBarRun {
 
 describe('composer segments', () => {
   it('keeps the kind of the owner words before a foreign block and puts the block after them', () => {
-    const known = [run('Typed', 'Hello '), run('Foreign', 'PREFILL')];
-    const before = runsBefore(known, 'Hello PREF', 'ILL');
+    const before = [run('Typed', 'Hello '), run('Foreign', 'PREF')];
 
-    expect(before).toEqual([run('Typed', 'Hello '), run('Foreign', 'PREF')]);
     expect(withForeign([{ kind: 'Pasted', text: 'A' }], before, 'B')).toEqual([
       { kind: 'Pasted', text: 'A' },
       { kind: 'Speech', text: 'Hello ' },
@@ -23,10 +21,12 @@ describe('composer segments', () => {
     expect(withForeign([], [run('Typed', '   ')], 'B')).toEqual([{ kind: 'Pasted', text: 'B' }]);
   });
 
-  it('counts the whole text before a foreign block as foreign when the remembered runs do not match the text', () => {
-    expect(runsBefore([run('Typed', 'abc')], 'xyz', '')).toEqual([run('Foreign', 'xyz')]);
-    expect(runsBefore([run('Typed', 'abc')], 'ab', 'zz')).toEqual([run('Foreign', 'ab')]);
-    expect(runsBefore([], '', '')).toEqual([]);
+  it('takes the runs before the caret from the live runs and counts a text they do not match as foreign', () => {
+    const live = [run('Typed', 'Hello '), run('Foreign', 'PREFILL')];
+
+    expect(liveRunsBefore(live, 'Hello PREF')).toEqual([run('Typed', 'Hello '), run('Foreign', 'PREF')]);
+    expect(liveRunsBefore([run('Typed', 'abc')], 'xyz')).toEqual([run('Foreign', 'xyz')]);
+    expect(liveRunsBefore([], '')).toEqual([]);
   });
 
   it('adds the runs of the open draft after the closed segments, the kind from the origin only', () => {

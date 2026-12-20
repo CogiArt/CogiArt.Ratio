@@ -63,7 +63,6 @@ import {
   KcBarDictation,
   KcBarFieldDirective,
   KcBarForeignInsertion,
-  KcBarRun,
   KcBarSegmentsDirective,
   KcBarStatusDirective,
   KcBarSubmission,
@@ -109,7 +108,7 @@ import {
 import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
 import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
-import { hasContent, messageSegments, runsBefore, withForeign } from './composer-segments.helper';
+import { hasContent, liveRunsBefore, messageSegments, withForeign } from './composer-segments.helper';
 import { RequestSegment } from './request-segment.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { DecisionTrace } from './decision-trace.interface';
@@ -140,7 +139,6 @@ export class MainPageComponent {
   private readonly service = inject(RunsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
-  private knownRuns: readonly KcBarRun[] = [];
   private followEnd = true;
   private shownItems = 0;
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
@@ -199,11 +197,6 @@ export class MainPageComponent {
       if (returned) {
         untracked(() => this.reloadShownMemory());
       }
-    });
-
-    afterRenderEffect(() => {
-      this.draft();
-      untracked(() => this.rememberRuns());
     });
 
     afterRenderEffect(() => {
@@ -278,14 +271,11 @@ export class MainPageComponent {
 
   typed(text: string): void {
     this.draft.set(text);
-    this.rememberRuns();
   }
 
   takeForeign(insertion: KcBarForeignInsertion): void {
-    const before = runsBefore(this.knownRuns, insertion.before, insertion.after);
-    this.segments.update((segments) => withForeign(segments, before, insertion.inserted));
+    this.segments.update((segments) => withForeign(segments, insertion.beforeRuns, insertion.inserted));
     this.draft.set(insertion.after);
-    this.rememberRuns();
   }
 
   restored(text: string): void {
@@ -302,7 +292,7 @@ export class MainPageComponent {
     const start = input.selectionStart ?? text.length;
     const end = input.selectionEnd ?? text.length;
     if (segmentKindOfOrigin(dictation.origin) === PASTED) {
-      const before = runsBefore(this.knownRuns, text.slice(0, start), text.slice(start));
+      const before = liveRunsBefore(this.field().runs(), text.slice(0, start));
       this.segments.update((segments) => withForeign(segments, before, dictation.text));
       this.draft.set(text.slice(start));
       return;
@@ -391,10 +381,6 @@ export class MainPageComponent {
   private remember(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
     const trace: DecisionTrace = { afterMessage: run.messages.length, decision, app: pending.connectionName, tool: pending.toolName };
     this.decisions.update((decisions) => ({ ...decisions, [run.id]: [...(decisions[run.id] ?? []), trace] }));
-  }
-
-  private rememberRuns(): void {
-    this.knownRuns = this.field().runs();
   }
 
   private resync(runId: string): void {
