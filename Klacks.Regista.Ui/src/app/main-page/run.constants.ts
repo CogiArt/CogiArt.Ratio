@@ -4,7 +4,7 @@
  * The values of Regista's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
  * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll interval while a run works
  * in the background, the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
- * the end the conversation must be scrolled to follow new messages, the kinds of a message segment and the input types that count as typed.
+ * the end the conversation must be scrolled to follow new messages, and the kinds of a message segment.
  */
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from '../regista.constants';
 
@@ -28,25 +28,8 @@ export const SPEECH: RequestSegmentKind = 'Speech';
 export const PASTED: RequestSegmentKind = 'Pasted';
 export const SEGMENT_REMOVE_PASTED_KEY = 'regista.chat.segment-remove-pasted';
 export const SEGMENT_REMOVE_SPEECH_KEY = 'regista.chat.segment-remove-speech';
-export const TYPED_INPUT_TYPES: ReadonlySet<string> = new Set([
-  'insertText',
-  'insertCompositionText',
-  'insertFromComposition',
-  'insertLineBreak',
-  'insertParagraph',
-]);
-export const TYPED_DELETE_PREFIX = 'delete';
-export const INSERT_TEXT_INPUT_TYPE = 'insertText';
-export const LINE_BREAK_INPUT_TYPES: ReadonlySet<string> = new Set(['insertLineBreak', 'insertParagraph']);
-export const COMPOSITION_INPUT_TYPES: ReadonlySet<string> = new Set(['insertCompositionText', 'insertFromComposition']);
-export const COMPOSITION_EVENT_INPUT_TYPES: ReadonlySet<string> = new Set([
-  'insertCompositionText',
-  'insertFromComposition',
-  'deleteCompositionText',
-  'deleteByComposition',
-]);
-export const LINE_BREAK = '\n';
-export const TEXT_PLAIN = 'text/plain';
+export const DICTATION_SEPARATOR = ' ';
+export const TRAILING_WHITESPACE = /\s$/;
 export const RUNS_PATH = '/api/runs';
 export const CONFIRMATIONS_SEGMENT = 'confirmations';
 export const CANCEL_SEGMENT = 'cancel';

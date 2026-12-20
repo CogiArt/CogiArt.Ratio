@@ -10,6 +10,7 @@ import { AppComponent } from './app.component';
 import { EMPTY_RUN_MEMORY } from './memory/memory.constants';
 import { MainPageComponent } from './main-page/main-page.component';
 import { RunView } from './main-page/run-view.interface';
+import { beforeInput, inputEvent } from './testing/input-events.testing';
 import { memoryCandidate } from './testing/memory-fixtures.testing';
 import { registaTestProviders } from './testing/regista-test-providers.testing';
 
@@ -186,9 +187,12 @@ describe('AppComponent', () => {
       try {
         const { fixture, main, go } = signedIn();
         const http = TestBed.inject(HttpTestingController);
-        const page = main().componentInstance as MainPageComponent;
-        page.draft.set('Hello');
-        page.send();
+        const field = main().nativeElement.querySelector('#regista-chat-input') as HTMLTextAreaElement;
+        field.dispatchEvent(beforeInput('insertText', 'Hello'));
+        field.value = 'Hello';
+        field.dispatchEvent(inputEvent('insertText', 'Hello'));
+        fixture.detectChanges();
+        (main().nativeElement.querySelector('.kc-bar-send') as HTMLButtonElement).click();
         http.expectOne('/api/runs').flush(run('Working', [], 1));
         fixture.detectChanges();
 

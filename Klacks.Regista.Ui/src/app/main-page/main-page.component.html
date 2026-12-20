@@ -104,24 +104,40 @@
       }
     </div>
 
-    <div class="regista-composer">
-      @if (activityKey(); as key) {
-        <p id="regista-chat-working" class="regista-chat-working" role="status">
-          <span class="spinner-border spinner-border-sm regista-chat-spinner" aria-hidden="true"></span>
-          {{ key | translate }}
-        </p>
-      }
+    <kc-bar
+      #bar
+      class="regista-composer"
+      role="conduct"
+      [roleName]="'regista.role' | translate"
+      [speech]="speech"
+      [canFold]="false"
+      [canSend]="canSend()"
+      [busy]="working()"
+      (submitted)="send($event)"
+      (stopRequested)="cancel()"
+      (dictated)="dictated($event)"
+    >
+      @if (activityKey() || waiting() || errorKey()) {
+        <div kcBarStatus class="regista-chat-status">
+          @if (activityKey(); as key) {
+            <p id="regista-chat-working" class="regista-chat-working" role="status">
+              <span class="spinner-border spinner-border-sm regista-chat-spinner" aria-hidden="true"></span>
+              {{ key | translate }}
+            </p>
+          }
 
-      @if (waiting()) {
-        <p id="regista-chat-decide-first" class="regista-chat-hint">{{ 'regista.chat.decide-first' | translate }}</p>
-      }
+          @if (waiting()) {
+            <p id="regista-chat-decide-first" class="regista-chat-hint">{{ 'regista.chat.decide-first' | translate }}</p>
+          }
 
-      @if (errorKey(); as key) {
-        <p id="regista-chat-error" class="regista-chat-error" role="alert">{{ key | translate }}</p>
+          @if (errorKey(); as key) {
+            <p id="regista-chat-error" class="regista-chat-error" role="alert">{{ key | translate }}</p>
+          }
+        </div>
       }
 
       @if (segments().length > 0) {
-        <ol id="regista-chat-segments" class="regista-chat-segments">
+        <ol kcBarSegments id="regista-chat-segments" class="regista-chat-segments">
           @for (segment of segments(); track $index) {
             <li class="regista-chat-segment" [class.regista-chat-segment-pasted]="segment.kind === pasted">
               @if (segment.kind === pasted) {
@@ -144,6 +160,7 @@
 
       <label class="sr-only" for="regista-chat-input">{{ 'regista.chat.input-label' | translate }}</label>
       <textarea
+        #chatInput
         id="regista-chat-input"
         class="form-control regista-chat-input"
         rows="3"
@@ -151,18 +168,15 @@
         [disabled]="busy() || working() || waiting()"
         [placeholder]="'regista.chat.placeholder' | translate"
         [value]="draft()"
-        (beforeinput)="onBeforeInput($event)"
-        (input)="onInput($event)"
-        (compositionstart)="onCompositionStart($event)"
-        (compositionend)="onCompositionEnd($event)"
-        (paste)="onPaste($event)"
-        (drop)="onDrop($event)"
-        (keydown.control.enter)="send()"
+        [kcBarField]="draft()"
+        kcBarForeign="divert"
+        [kcBarTalk]="bar.holdToTalk()"
+        (typedChange)="typed($event)"
+        (textRestored)="restored($event)"
+        (foreignDiverted)="takeForeign($event)"
       ></textarea>
-      <div class="regista-chat-actions">
-        <button type="button" class="btn btn-primary" id="regista-chat-send" [disabled]="!canSend()" (click)="send()">
-          {{ 'regista.chat.send' | translate }}
-        </button>
+
+      <span kcBarTrailing class="regista-chat-actions">
         @if (working() || waiting()) {
           <button type="button" class="btn btn-secondary" id="regista-chat-cancel" [disabled]="busy()" (click)="cancel()">
             {{ 'regista.chat.cancel' | translate }}
@@ -177,7 +191,7 @@
         >
           {{ 'regista.chat.new' | translate }}
         </button>
-      </div>
-    </div>
+      </span>
+    </kc-bar>
   </section>
 </main>

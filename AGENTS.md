@@ -283,20 +283,21 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   success answers the new overview; refusals carry a problem `code` (`TextInvalid` 400; `MemoryFull`, `Duplicate`, `NotAllowed`, `ReplacedItemChanged` 409). Deleting an item
   for good also deletes its linked candidate (`MemoryItem.CandidateId`). The overview has an additive `expired` list, shown in the
   collapsed rejected region with Delete.
-- **UI:** the composer keeps typed text as speech and turns paste, drop and every `beforeinput` outside the allow-list
-  (`insertText`, `insertCompositionText`, `insertFromComposition`, `insertLineBreak`, `insertParagraph`, `delete*`) into a read-only,
-  marked block with a remove button. A typed input counts as speech only if the change matches the event: `insertText` = the inserted
-  part equals the event's data; line break types = exactly a newline; `delete*` = a pure deletion; composition types = the inserted
-  part is empty or equals the event's data; otherwise the inserted part becomes a pasted block (fail closed). At `compositionstart` the
-  draft and selection are remembered; during the composition the textarea value is compared against before + data + after (Chrome
-  sends the whole composition text each step), a deviation becomes a pasted block, and `compositionend` clears the state. Without
-  `compositionstart` (Safari order) the per-event rule above applies. A drop or paste never deletes text: the block lands at the START
-  of the selection and marked text stays behind it (a paste over a selection does not replace it; dragging own text inside the field
-  creates a block and the original stays, known behaviour). An insertion that is empty after trimming creates no block and changes
-  nothing. An input whose text to
-  take over is empty (undo, redo, transpose, a drop without text) only cancels the browser's action: nothing is cut, frozen or
-  deleted, so undo and redo are effectively switched off in the composer. An `input` without a typed `beforeinput` before it counts
-  as pasted too (fail closed). Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
+- **UI:** the composer is the library's shared bar (`kc-bar`, role `conduct`) around Regista's own textarea with the field directive
+  `kcBarField` in diverting mode (`@klacks/common/bar`; the rules below live in the library, `src/bar/field` and `src/bar/provenance`).
+  The directive gives every run of text an origin: `Typed` (typed through a matching input event), `Dictated` (announced by the page with
+  `adopt` after the bar's `dictated` event; every dictation from the library microphone counts, whatever the AI correction did, because the
+  owner sees and corrects the text before sending) or `Foreign` (paste, drop, an input type outside the allow-list, an input that does not
+  match its event, a write nobody announced: fail closed). `segmentKindOfOrigin` (`main-page/segment-kind-of-origin.helper.ts`) maps `Typed`
+  and `Dictated` to `Speech` and everything else to `Pasted`; the table must name exactly the library's origins (spec), so a new origin
+  fails there until Regista decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after }`: it becomes a
+  read-only, marked block with a remove button, the draft becomes the text after it, and the owner's words before it keep the kind of their own
+  origins (the page keeps the runs of the field; if that memory does not match the text, all words before the block count as pasted). A drop or
+  paste never deletes text: the block lands at the START of the selection and marked text stays behind it. An insertion that is empty after
+  trimming creates no block and changes nothing. Undo and redo (and any input whose text to take over is empty) only cancel the browser's
+  action. Send builds the segments from the runs of the field only through `segmentKindOfOrigin`. Enter sends, Shift+Enter is a line break
+  (library; Ctrl+Enter does nothing special). The provenance cases run in the library (`src/bar/field`, `src/bar/provenance`); Regista's
+  `main-page.rule6-contract.spec.ts` drives the real page with the same events. Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
   (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
   it (runs, cards and the draft survive), the memory and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
   its memory part read once (no polling). Requests of the main page and of the cards end with the component (no polling after logout).

@@ -45,13 +45,19 @@
 }
 
 .regista-composer {
-  display: flex;
   flex: 0 0 auto;
+}
+
+.regista-chat-status {
+  display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
-  gap: var(--spaceSm);
+  gap: var(--spaceXs);
 }
 
 .regista-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
   resize: vertical;
   border-color: var(--inputBorderColor);
   color: var(--standartTextColor);
@@ -262,8 +268,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--spaceXs);
+  flex: 0 1 auto;
+  max-width: 40%;
   max-height: 10rem;
-  margin: 0 0 var(--spaceSm);
+  margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;

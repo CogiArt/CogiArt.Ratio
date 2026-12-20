@@ -2,13 +2,16 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { KcBarComponent, KcBarFieldDirective, KcBarOrigin } from '@klacks/common/bar';
+import { SpeechInputController } from '@klacks/common/speech';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
 import { activeItem, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
 import { registaTestProviders } from '../testing/regista-test-providers.testing';
-import { beforeInput, compositionEnd, compositionStart, dropEvent, inputEvent, pasteEvent } from '../testing/input-events.testing';
+import { beforeInput, inputEvent, pasteEvent } from '../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
 import { POLL_RETRIES } from './run.constants';
 import { RequestSegment } from './request-segment.interface';
@@ -16,6 +19,7 @@ import { RunView } from './run-view.interface';
 
 const RUN_ID = '11111111-1111-1111-1111-111111111111';
 const PENDING_ID = '22222222-2222-2222-2222-222222222222';
+const SEND_BUTTON = '.kc-bar-send';
 
 function waitingRun(): RunView {
   return {
@@ -68,12 +72,19 @@ describe('MainPageComponent', () => {
     input.dispatchEvent(inputEvent('insertText', text));
   }
 
+  function sendTyped(fixture: ReturnType<typeof render>['fixture'], text: string): void {
+    const element = fixture.nativeElement as HTMLElement;
+    type(element, text);
+    fixture.detectChanges();
+    (element.querySelector(SEND_BUTTON) as HTMLButtonElement).click();
+  }
+
   it('shows the empty chat with an enabled input and a disabled send button', () => {
     const { element } = render();
 
     expect(element.querySelector('#regista-chat-empty')?.textContent).toContain('regista.chat.empty');
     expect((element.querySelector('#regista-chat-input') as HTMLTextAreaElement).disabled).toBe(false);
-    expect((element.querySelector('#regista-chat-send') as HTMLButtonElement).disabled).toBe(true);
+    expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('sends the request and shows the messages, the confirmation card and the notices, model text as plain text', async () => {
@@ -81,7 +92,7 @@ describe('MainPageComponent', () => {
     type(element, 'Draft a letter');
     fixture.detectChanges();
     await fixture.whenStable();
-    (element.querySelector('#regista-chat-send') as HTMLButtonElement).click();
+    (element.querySelector(SEND_BUTTON) as HTMLButtonElement).click();
 
     const request = TestBed.inject(HttpTestingController).expectOne('/api/runs');
     expect(request.request.method).toBe('POST');
@@ -102,7 +113,7 @@ describe('MainPageComponent', () => {
     type(element, 'Draft a letter');
     fixture.detectChanges();
     await fixture.whenStable();
-    (element.querySelector('#regista-chat-send') as HTMLButtonElement).click();
+    (element.querySelector(SEND_BUTTON) as HTMLButtonElement).click();
     const controller = TestBed.inject(HttpTestingController);
     const request = controller.expectOne('/api/runs');
 
@@ -148,7 +159,7 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.draft.set('Something else');
     fixture.detectChanges();
 
-    expect((element.querySelector('#regista-chat-send') as HTMLButtonElement).disabled).toBe(true);
+    expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(true);
     expect(element.querySelector('#regista-chat-decide-first')).not.toBeNull();
   });
 
@@ -161,8 +172,7 @@ describe('MainPageComponent', () => {
     const controller = TestBed.inject(HttpTestingController);
     controller.expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`).flush({ ...waitingRun(), status: 'Answered', pending: [] });
 
-    fixture.componentInstance.draft.set('And now?');
-    fixture.componentInstance.send();
+    sendTyped(fixture, 'And now?');
     const next = controller.expectOne('/api/runs');
     expect(next.request.body).toEqual({ segments: [{ kind: 'Speech', text: 'And now?' }], continueRunId: RUN_ID });
     next.flush({ ...waitingRun(), id: 'other', pending: [] });
@@ -235,8 +245,7 @@ describe('MainPageComponent', () => {
     vi.useFakeTimers();
     try {
       const { fixture, element } = render();
-      fixture.componentInstance.draft.set('Hello');
-      fixture.componentInstance.send();
+      sendTyped(fixture, 'Hello');
       const controller = TestBed.inject(HttpTestingController);
       controller.expectOne('/api/runs').flush({
         ...waitingRun(),
@@ -294,8 +303,7 @@ describe('MainPageComponent', () => {
 
   it('shows the busy text on a 409', () => {
     const { fixture, element } = render();
-    fixture.componentInstance.draft.set('Hello');
-    fixture.componentInstance.send();
+    sendTyped(fixture, 'Hello');
 
     TestBed.inject(HttpTestingController).expectOne('/api/runs').flush(null, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
@@ -524,7 +532,7 @@ describe('MainPageComponent', () => {
       expect(withBlocks.element.querySelector(`#${describedBy}`)).not.toBeNull();
     });
 
-    it('turns pasted text into a marked block and sends the segments in order', () => {
+    it('turns pasted text into a marked read-only block and sends the segments in order', () => {
       const { fixture, element } = render();
       type(element, 'Summarise this: ');
       const input = chatInput(element);
@@ -541,7 +549,7 @@ describe('MainPageComponent', () => {
 
       type(element, 'Thanks');
       fixture.detectChanges();
-      (element.querySelector('#regista-chat-send') as HTMLButtonElement).click();
+      (element.querySelector(SEND_BUTTON) as HTMLButtonElement).click();
       const request = TestBed.inject(HttpTestingController).expectOne('/api/runs');
       expect(request.request.body).toEqual({
         segments: [
@@ -556,7 +564,7 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('#regista-chat-segments')).toBeNull();
     });
 
-    it('keeps the text after the caret in the input when pasting in the middle', () => {
+    it('keeps the text after the caret as the draft when a paste lands in the middle: the draft and the field stay equal', () => {
       const { fixture, element } = render();
       type(element, 'Before after');
       const input = chatInput(element);
@@ -569,393 +577,117 @@ describe('MainPageComponent', () => {
         { kind: 'Pasted', text: 'PASTE' },
       ]);
       expect(fixture.componentInstance.draft()).toBe('after');
+      expect(input.value).toBe('after');
     });
 
-    it.each([
-      ['a drop', dropEvent],
-      ['a paste', pasteEvent],
-    ])('keeps the marked text when %s lands on a selection: the block goes to the selection start', (_name, make) => {
+    it('sends the text that stayed after a diverted paste as Speech after the block', () => {
       const { fixture, element } = render();
-      type(element, 'Before MARKED after');
+      type(element, 'Before after');
       const input = chatInput(element);
-      input.setSelectionRange(7, 13);
-      const event = make('BLOCK');
-      input.dispatchEvent(event);
+      input.setSelectionRange(7, 7);
+      input.dispatchEvent(pasteEvent('PASTE'));
       fixture.detectChanges();
+      (element.querySelector(SEND_BUTTON) as HTMLButtonElement).click();
 
-      expect(event.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.segments()).toEqual([
-        { kind: 'Speech', text: 'Before ' },
-        { kind: 'Pasted', text: 'BLOCK' },
-      ]);
-      expect(fixture.componentInstance.draft()).toBe('MARKED after');
-      expect(input.value).toBe('MARKED after');
+      const request = TestBed.inject(HttpTestingController).expectOne('/api/runs');
+      expect(request.request.body).toEqual({
+        segments: [
+          { kind: 'Speech', text: 'Before ' },
+          { kind: 'Pasted', text: 'PASTE' },
+          { kind: 'Speech', text: 'after' },
+        ],
+        continueRunId: null,
+      });
+      request.flush({ ...waitingRun(), pending: [] });
     });
 
-    it.each([
-      ['spaces', '   '],
-      ['line breaks', '\n\n'],
-      ['mixed whitespace', ' \t\n '],
-    ])('creates no block when only %s are inserted: nothing changes', (_name, text) => {
-      const { fixture, element } = render();
-      type(element, 'My words here');
-      const input = chatInput(element);
-      input.setSelectionRange(3, 8);
-      const segmentsBefore = fixture.componentInstance.segments();
-      for (const event of [pasteEvent(text), dropEvent(text)]) {
-        input.dispatchEvent(event);
-        expect(event.defaultPrevented).toBe(true);
-      }
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.segments()).toBe(segmentsBefore);
-      expect(fixture.componentInstance.draft()).toBe('My words here');
-      expect(input.value).toBe('My words here');
-      expect(input.selectionStart).toBe(3);
-      expect(input.selectionEnd).toBe(8);
-    });
-
-    it('turns dropped text into a pasted block', () => {
-      const { fixture, element } = render();
-      const drop = dropEvent('Dragged text');
-      chatInput(element).dispatchEvent(drop);
-      fixture.detectChanges();
-
-      expect(drop.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Dragged text' }]);
-    });
-
-    it('turns an input type outside the allow-list into a pasted block', () => {
-      const { fixture, element } = render();
-      const replacement = beforeInput('insertReplacementText', 'the');
-      chatInput(element).dispatchEvent(replacement);
-      fixture.detectChanges();
-
-      expect(replacement.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'the' }]);
-    });
-
-    it('counts text from an input method editor (Safari composition events) as typed', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      const events = ['insertFromComposition', 'deleteCompositionText', 'deleteByComposition', 'insertCompositionText'].map((inputType) =>
-        beforeInput(inputType, null),
-      );
-      for (const event of events) {
-        input.dispatchEvent(event);
-      }
-
-      input.value = '日本語';
-      input.dispatchEvent(inputEvent('insertFromComposition', '日本語'));
-      fixture.detectChanges();
-
-      expect(events.map((event) => event.defaultPrevented)).toEqual([false, false, false, false]);
-      expect(fixture.componentInstance.segments()).toEqual([]);
-      expect(fixture.componentInstance.draft()).toBe('日本語');
-    });
-
-    describe('composition (Chrome and Gboard deliver the whole composition text in every step)', () => {
-      function compose(input: HTMLTextAreaElement, before: string, after: string, steps: string[]): void {
-        input.dispatchEvent(compositionStart());
-        for (const data of steps) {
-          typeOn(input, 'insertCompositionText', before + data + after, data);
-        }
-        input.dispatchEvent(compositionEnd(steps[steps.length - 1]));
-      }
-
-      it('counts a multi-step composition (k, ka, the final kana) as speech with no block', () => {
-        const { fixture, element } = render();
-        const input = chatInput(element);
-        compose(input, '', '', ['k', 'ka', 'か']);
+    describe('dictation announced by the bar', () => {
+      function dictate(fixture: ReturnType<typeof render>['fixture'], text: string, correction: 'skipped' | 'corrected' = 'skipped'): void {
+        fixture.debugElement.injector.get(SpeechInputController).transcripts.next({ text, beforeCleanup: null, correction });
         fixture.detectChanges();
+      }
 
+      it('inserts the text at the caret, keeps the draft and the field equal and adds a separating space after a word', () => {
+        const { fixture, element } = render();
+        type(element, 'Call Anna');
+        const input = chatInput(element);
+        input.setSelectionRange(9, 9);
+        dictate(fixture, 'tomorrow');
+
+        expect(fixture.componentInstance.draft()).toBe('Call Anna tomorrow');
+        expect(input.value).toBe('Call Anna tomorrow');
         expect(fixture.componentInstance.segments()).toEqual([]);
-        expect(fixture.componentInstance.draft()).toBe('か');
-        expect(input.value).toBe('か');
       });
 
-      it('counts a composition in the middle of the draft as speech', () => {
+      it('replaces the selection and keeps the text behind it', () => {
         const { fixture, element } = render();
+        type(element, 'Call X now');
         const input = chatInput(element);
-        typeOn(input, 'insertText', 'Hello world', 'Hello world');
-        input.setSelectionRange(6, 6);
-        compose(input, 'Hello ', 'world', ['k', 'ka', 'か']);
-        fixture.detectChanges();
+        input.setSelectionRange(5, 6);
+        dictate(fixture, 'Anna');
 
-        expect(fixture.componentInstance.segments()).toEqual([]);
-        expect(fixture.componentInstance.draft()).toBe('Hello かworld');
+        expect(fixture.componentInstance.draft()).toBe('Call Anna now');
+        expect(input.value).toBe('Call Anna now');
       });
 
-      it('counts a composition that replaces a selection as speech', () => {
+      it('inserts the first dictation without a separator and ignores a blank one', () => {
         const { fixture, element } = render();
-        const input = chatInput(element);
-        typeOn(input, 'insertText', 'Hello world', 'Hello world');
-        input.setSelectionRange(0, 5);
-        compose(input, '', ' world', ['k', 'か']);
+        dictate(fixture, '   ');
+        expect(fixture.componentInstance.draft()).toBe('');
 
-        expect(fixture.componentInstance.segments()).toEqual([]);
-        expect(fixture.componentInstance.draft()).toBe('か world');
+        dictate(fixture, 'Hello', 'corrected');
+        expect(fixture.componentInstance.draft()).toBe('Hello');
+        expect(chatInput(element).value).toBe('Hello');
       });
 
-      it('turns foreign text added in a composition step into a pasted block and keeps the owner words as speech', () => {
+      it('turns a dictation whose origin the table maps to Pasted into a block exactly like a paste', () => {
         const { fixture, element } = render();
+        type(element, 'Before after');
         const input = chatInput(element);
-        input.dispatchEvent(compositionStart());
-        typeOn(input, 'insertCompositionText', 'k', 'k');
-        typeOn(input, 'insertCompositionText', 'kaFOREIGN', 'ka');
+        input.setSelectionRange(7, 7);
+        const bar = fixture.debugElement.query(By.directive(KcBarComponent)).componentInstance as KcBarComponent;
+        bar.dictated.emit({ text: 'FOREIGN', origin: KcBarOrigin.FOREIGN, beforeCleanup: null });
         fixture.detectChanges();
 
         expect(fixture.componentInstance.segments()).toEqual([
-          { kind: 'Speech', text: 'ka' },
+          { kind: 'Speech', text: 'Before ' },
           { kind: 'Pasted', text: 'FOREIGN' },
         ]);
-        expect(fixture.componentInstance.draft()).toBe('');
-        expect(input.value).toBe('');
-      });
-
-      it('applies the normal rules again after compositionend', () => {
-        const { fixture, element } = render();
-        const input = chatInput(element);
-        compose(input, '', '', ['k', 'か']);
-        typeOn(input, 'insertText', 'かx', 'x');
-
-        expect(fixture.componentInstance.segments()).toEqual([]);
-        expect(fixture.componentInstance.draft()).toBe('かx');
-
-        typeOn(input, 'insertText', 'かxSNEAK', 'y');
-        expect(fixture.componentInstance.segments()).toEqual([
-          { kind: 'Speech', text: 'かx' },
-          { kind: 'Pasted', text: 'SNEAK' },
-        ]);
-      });
-
-      it('counts several consecutive compositions (dictation) as speech', () => {
-        const { fixture, element } = render();
-        const input = chatInput(element);
-        let text = '';
-        for (const phrase of ['hello', 'hello there', 'hello there friend']) {
-          input.dispatchEvent(compositionStart());
-          typeOn(input, 'insertCompositionText', text + phrase.slice(0, 2), phrase.slice(0, 2));
-          typeOn(input, 'insertCompositionText', text + phrase, phrase);
-          input.dispatchEvent(compositionEnd(phrase));
-          text += phrase;
-        }
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.segments()).toEqual([]);
-        expect(fixture.componentInstance.draft()).toBe('hellohello therehello there friend');
-      });
-
-      it('keeps a Safari-style final insertFromComposition after compositionend as speech', () => {
-        const { fixture, element } = render();
-        const input = chatInput(element);
-        input.dispatchEvent(compositionStart());
-        typeOn(input, 'insertCompositionText', 'か', 'か');
-        input.dispatchEvent(compositionEnd('か'));
-        typeOn(input, 'insertFromComposition', 'か', 'か');
-
-        expect(fixture.componentInstance.segments()).toEqual([]);
-        expect(fixture.componentInstance.draft()).toBe('か');
+        expect(fixture.componentInstance.draft()).toBe('after');
+        expect(input.value).toBe('after');
       });
     });
 
-    it.each([
-      ['historyUndo', 3, 8],
-      ['historyRedo', 3, 8],
-      ['insertTranspose', 3, 8],
-      ['historyUndo', 5, 5],
-      ['historyRedo', 5, 5],
-      ['insertTranspose', 5, 5],
-    ])('does nothing but cancel for %s with no text (selection %i-%i): no block, no cut, no deletion', (inputType, start, end) => {
-      const { fixture, element } = render();
-      type(element, 'My words here');
-      const input = chatInput(element);
-      input.setSelectionRange(start, end);
-      const segmentsBefore = fixture.componentInstance.segments();
-      const history = beforeInput(inputType);
-      input.dispatchEvent(history);
+    it('writes back the text the field asks for after a taken-back hold-to-talk space', () => {
+      const { fixture } = render();
+      const field = fixture.debugElement.query(By.directive(KcBarFieldDirective)).injector.get(KcBarFieldDirective);
+      field.textRestored.emit('before the space');
       fixture.detectChanges();
 
-      expect(history.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.segments()).toBe(segmentsBefore);
-      expect(fixture.componentInstance.segments()).toEqual([]);
-      expect(fixture.componentInstance.draft()).toBe('My words here');
-      expect(input.value).toBe('My words here');
-      expect(input.selectionStart).toBe(start);
-      expect(input.selectionEnd).toBe(end);
+      expect(fixture.componentInstance.draft()).toBe('before the space');
     });
 
-    it('does nothing but cancel for a drop without text: the draft and the selection stay', () => {
+    it('keeps the microphone out of the frame while the speech recognition is not available, and the page usable', () => {
       const { fixture, element } = render();
-      type(element, 'My words here');
-      const input = chatInput(element);
-      input.setSelectionRange(3, 8);
-      const drop = dropEvent('');
-      input.dispatchEvent(drop);
+
+      expect(fixture.componentInstance.speech.available()).toBe(false);
+      expect(element.querySelector('.kc-bar-microphone')).toBeNull();
+      type(element, 'Works without speech');
       fixture.detectChanges();
-
-      expect(drop.defaultPrevented).toBe(true);
-      expect(fixture.componentInstance.segments()).toEqual([]);
-      expect(fixture.componentInstance.draft()).toBe('My words here');
-      expect(input.value).toBe('My words here');
-      expect(input.selectionStart).toBe(3);
-      expect(input.selectionEnd).toBe(8);
+      expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(false);
     });
 
-    it('fails closed: text that arrives without a typed beforeinput becomes a pasted block', () => {
+    it('draws the frame as the conduct role with the Regista role name and keeps Ctrl+Enter from doing anything special', () => {
       const { fixture, element } = render();
-      type(element, 'My words ');
-      const input = chatInput(element);
-      input.value = 'My words Autofilled';
-      input.dispatchEvent(new Event('input'));
+      const row = element.querySelector('.kc-bar-row') as HTMLElement;
+
+      expect(row.classList.contains('kc-bar-role-conduct')).toBe(true);
+      expect(row.querySelector('.kc-bar-role-icon')?.getAttribute('title')).toBe('regista.role');
+      type(element, 'Draft');
       fixture.detectChanges();
-
-      expect(fixture.componentInstance.segments()).toEqual([
-        { kind: 'Speech', text: 'My words ' },
-        { kind: 'Pasted', text: 'Autofilled' },
-      ]);
-      expect(fixture.componentInstance.draft()).toBe('');
-    });
-
-    it('fails closed after a typed beforeinput that brought no input: the next untyped input is a pasted block', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      input.dispatchEvent(beforeInput('deleteContentBackward'));
-      input.value = 'Autofilled';
-      input.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Autofilled' }]);
-      expect(fixture.componentInstance.draft()).toBe('');
-    });
-
-    function typeOn(input: HTMLTextAreaElement, inputType: string, value: string, data: string | null, beforeData: string | null = data): void {
-      input.dispatchEvent(beforeInput(inputType, beforeData));
-      input.value = value;
-      input.dispatchEvent(inputEvent(inputType, data));
-    }
-
-    it('keeps normal typing as speech, one character after another', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'a', 'a');
-      typeOn(input, 'insertText', 'ab', 'b');
-
-      expect(fixture.componentInstance.segments()).toEqual([]);
-      expect(fixture.componentInstance.draft()).toBe('ab');
-    });
-
-    it('turns text that changed the value without an input event into a pasted block, never speech', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'a', 'a');
-      typeOn(input, 'insertText', 'ab', 'b');
-      input.value = 'abFOREIGN';
-      typeOn(input, 'insertText', 'abFOREIGNc', 'c');
-
-      const segments = fixture.componentInstance.segments();
-      expect(segments).toEqual([
-        { kind: 'Speech', text: 'ab' },
-        { kind: 'Pasted', text: 'FOREIGNc' },
-      ]);
-      expect(segments.filter((segment) => segment.kind === 'Speech').some((segment) => segment.text.includes('FOREIGN'))).toBe(false);
-      expect(fixture.componentInstance.draft()).toBe('');
-      expect(input.value).toBe('');
-    });
-
-    it('turns an insertText whose inserted part differs from the event data into a pasted block', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'Hello', 'H');
-
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Hello' }]);
-      expect(fixture.componentInstance.draft()).toBe('');
-    });
-
-    it('turns an insertText without event data into a pasted block', () => {
-      const { fixture, element } = render();
-      typeOn(chatInput(element), 'insertText', 'x', null, 'x');
-
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'x' }]);
-    });
-
-    it.each(['insertLineBreak', 'insertParagraph'])('counts exactly a line break from %s as speech', (inputType) => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'a', 'a');
-      typeOn(input, inputType, 'a\n', null);
-
-      expect(fixture.componentInstance.segments()).toEqual([]);
-      expect(fixture.componentInstance.draft()).toBe('a\n');
-    });
-
-    it.each(['insertLineBreak', 'insertParagraph'])('turns other text arriving with %s into a pasted block', (inputType) => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'a', 'a');
-      typeOn(input, inputType, 'a\nSECRET', null);
-
-      expect(fixture.componentInstance.segments()).toEqual([
-        { kind: 'Speech', text: 'a' },
-        { kind: 'Pasted', text: '\nSECRET' },
-      ]);
-      expect(fixture.componentInstance.draft()).toBe('');
-    });
-
-    it('counts a pure deletion as speech', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'abc', 'abc');
-      typeOn(input, 'deleteContentBackward', 'ab', null);
-
-      expect(fixture.componentInstance.segments()).toEqual([]);
-      expect(fixture.componentInstance.draft()).toBe('ab');
-    });
-
-    it('turns a deletion that comes with an insertion into a pasted block', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'abc', 'abc');
-      typeOn(input, 'deleteContentBackward', 'abFOREIGN', null);
-
-      expect(fixture.componentInstance.segments()).toEqual([
-        { kind: 'Speech', text: 'ab' },
-        { kind: 'Pasted', text: 'FOREIGN' },
-      ]);
-      expect(fixture.componentInstance.draft()).toBe('');
-    });
-
-    it.each(['insertCompositionText', 'insertFromComposition'])('counts %s with matching data as speech', (inputType) => {
-      const { fixture, element } = render();
-      typeOn(chatInput(element), inputType, 'こん', 'こん');
-
-      expect(fixture.componentInstance.segments()).toEqual([]);
-      expect(fixture.componentInstance.draft()).toBe('こん');
-    });
-
-    it.each(['insertCompositionText', 'insertFromComposition'])('turns %s with non-matching data into a pasted block', (inputType) => {
-      const { fixture, element } = render();
-      typeOn(chatInput(element), inputType, 'こん', 'x');
-
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'こん' }]);
-      expect(fixture.componentInstance.draft()).toBe('');
-    });
-
-    it('resets the typed flag after a rejected change: a following normal keystroke is speech again', () => {
-      const { fixture, element } = render();
-      const input = chatInput(element);
-      typeOn(input, 'insertText', 'Hello', 'H');
-      typeOn(input, 'insertText', 'x', 'x');
-
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Hello' }]);
-      expect(fixture.componentInstance.draft()).toBe('x');
-      input.value = 'xy';
-      input.dispatchEvent(new Event('input'));
-      expect(fixture.componentInstance.segments()).toEqual([
-        { kind: 'Pasted', text: 'Hello' },
-        { kind: 'Speech', text: 'x' },
-        { kind: 'Pasted', text: 'y' },
-      ]);
+      const ctrlEnter = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+      chatInput(element).dispatchEvent(ctrlEnter);
+      TestBed.inject(HttpTestingController).expectNone('/api/runs');
     });
 
     it('removes a block with its button and sends only pasted text when nothing was typed', () => {
@@ -967,7 +699,7 @@ describe('MainPageComponent', () => {
       (element.querySelector('.regista-chat-segment-remove') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Second' }]);
-      expect((element.querySelector('#regista-chat-send') as HTMLButtonElement).disabled).toBe(false);
+      expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('marks the pasted segments of an owner message in the conversation', () => {
@@ -1004,8 +736,7 @@ describe('MainPageComponent', () => {
       vi.useFakeTimers();
       try {
         const { fixture, element } = render();
-        fixture.componentInstance.draft.set('Antworte immer kurz.');
-        fixture.componentInstance.send();
+        sendTyped(fixture, 'Antworte immer kurz.');
         const controller = TestBed.inject(HttpTestingController);
         controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
         fixture.detectChanges();
@@ -1029,8 +760,7 @@ describe('MainPageComponent', () => {
       vi.useFakeTimers();
       try {
         const { fixture, element } = render();
-        fixture.componentInstance.draft.set('Hallo');
-        fixture.componentInstance.send();
+        sendTyped(fixture, 'Hallo');
         const controller = TestBed.inject(HttpTestingController);
         controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
 
@@ -1056,8 +786,7 @@ describe('MainPageComponent', () => {
       vi.useFakeTimers();
       try {
         const { fixture, element } = render();
-        fixture.componentInstance.draft.set('Hallo');
-        fixture.componentInstance.send();
+        sendTyped(fixture, 'Hallo');
         const controller = TestBed.inject(HttpTestingController);
         controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
 
@@ -1085,8 +814,7 @@ describe('MainPageComponent', () => {
       vi.useFakeTimers();
       try {
         const { fixture, element } = render();
-        fixture.componentInstance.draft.set('Hallo');
-        fixture.componentInstance.send();
+        sendTyped(fixture, 'Hallo');
         const controller = TestBed.inject(HttpTestingController);
         controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
 
@@ -1196,8 +924,7 @@ describe('MainPageComponent', () => {
       it('goes when a new run starts', () => {
         const { fixture, element } = lapseFirstCard();
 
-        fixture.componentInstance.draft.set('Next');
-        fixture.componentInstance.send();
+        sendTyped(fixture, 'Next');
         TestBed.inject(HttpTestingController)
           .expectOne('/api/runs')
           .flush({ ...answeredRun({ state: 'Done' }), id: 'second-run' });

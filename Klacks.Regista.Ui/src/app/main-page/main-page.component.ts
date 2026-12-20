@@ -4,7 +4,9 @@
  * Main page "Regista": the conversation with the orchestrator. The owner writes a request: what the owner types or dictates is
  * speech; anything pasted, dropped or entered another way becomes a marked, read-only block with a remove button (the kind comes from
  * the input event, never from the text; an input the page cannot classify counts as pasted); the request is sent as these segments in
- * order, and the conversation marks the pasted segments of the owner's messages; the run works in the background and the
+ * order, and the conversation marks the pasted segments of the owner's messages; the owner's field is Klacks.Common's bar field (the input
+ * event decides the origin of every run of text, Typed and Dictated count as speech, Foreign as pasted: segmentKindOfOrigin), and the page
+ * turns a foreign text the field diverts into a pasted block and a dictation announced by the bar into speech in the draft; the run works in the background and the
  * page polls it every second while it works (only the new messages, from the run's message cursor), with a Cancel button. It shows the
  * owner's and Regista's messages run by run, a confirmation card for every tool call that waits (app, tool, exactly the stored
  * arguments, until when; buttons Allow and Decline, the only way a waiting call runs, enabled only while the run waits; a new request
@@ -56,16 +58,28 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  KcBarComponent,
+  KcBarDictation,
+  KcBarFieldDirective,
+  KcBarForeignInsertion,
+  KcBarRun,
+  KcBarSegmentsDirective,
+  KcBarStatusDirective,
+  KcBarSubmission,
+  KcBarTrailingDirective,
+} from '@klacks/common/bar';
+import { SpeechInputController } from '@klacks/common/speech';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, retry, switchMap, timer } from 'rxjs';
 import {
   APPROVE,
   AWAITING_CONFIRMATION,
   CALL_NOTICE_KEYS,
-  COMPOSITION_EVENT_INPUT_TYPES,
   ConfirmationDecision,
   DECISION_TRACE_KEYS,
   DECLINE,
+  DICTATION_SEPARATOR,
   ERROR_BUSY_KEY,
   ERROR_FAILED_KEY,
   ERROR_MESSAGE_INVALID_KEY,
@@ -87,7 +101,7 @@ import {
   SEGMENT_REMOVE_SPEECH_KEY,
   STOP_REASON_KEYS,
   STOPPED,
-  TEXT_PLAIN,
+  TRAILING_WHITESPACE,
   WORKING,
   WORKING_CONFIRMED_KEY,
   WORKING_KEY,
@@ -95,8 +109,7 @@ import {
 import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../memory/memory.constants';
 import { SettingsSection } from '../regista.constants';
 import { CallNotice } from './call-notice.interface';
-import { CompositionState } from './composition-state.interface';
-import { compositionValue, hasContent, isTypedChange, isTypedInput, messageSegments, splitInsertion, withPasted } from './composer-segments.helper';
+import { hasContent, messageSegments, runsBefore, withForeign } from './composer-segments.helper';
 import { RequestSegment } from './request-segment.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { DecisionTrace } from './decision-trace.interface';
@@ -104,10 +117,21 @@ import { PendingConfirmation } from './pending-confirmation.interface';
 import { RunView } from './run-view.interface';
 import { RunsService } from './runs.service';
 import { RunMemoryComponent } from './run-memory/run-memory.component';
+import { segmentKindOfOrigin } from './segment-kind-of-origin.helper';
 
 @Component({
   selector: 'regista-main-page',
-  imports: [TranslateModule, DatePipe, RunMemoryComponent],
+  imports: [
+    TranslateModule,
+    DatePipe,
+    RunMemoryComponent,
+    KcBarComponent,
+    KcBarFieldDirective,
+    KcBarSegmentsDirective,
+    KcBarStatusDirective,
+    KcBarTrailingDirective,
+  ],
+  providers: [SpeechInputController],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -116,12 +140,14 @@ export class MainPageComponent {
   private readonly service = inject(RunsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
+  private knownRuns: readonly KcBarRun[] = [];
   private followEnd = true;
   private shownItems = 0;
-  private typedPending = false;
-  private composition: CompositionState | null = null;
+  private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
+  private readonly field = viewChild.required(KcBarFieldDirective);
   private wasHidden = false;
 
+  readonly speech = inject(SpeechInputController);
   readonly visible = input(true);
   readonly openSettings = output<SettingsSection>();
 
@@ -173,6 +199,11 @@ export class MainPageComponent {
       if (returned) {
         untracked(() => this.reloadShownMemory());
       }
+    });
+
+    afterRenderEffect(() => {
+      this.draft();
+      untracked(() => this.rememberRuns());
     });
 
     afterRenderEffect(() => {
@@ -228,12 +259,12 @@ export class MainPageComponent {
     return !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }
 
-  send(): void {
+  send(submission: KcBarSubmission): void {
     if (!this.canSend()) {
       return;
     }
 
-    const segments = messageSegments(this.segments(), this.draft());
+    const segments = messageSegments(this.segments(), submission.runs);
     const previous = this.runs().at(-1)?.id ?? null;
     this.followEnd = true;
     this.lapsedRuns.set(new Set());
@@ -245,74 +276,43 @@ export class MainPageComponent {
     });
   }
 
-  onBeforeInput(event: Event): void {
-    const input = event as InputEvent;
-    if (isTypedInput(input.inputType)) {
-      this.typedPending = true;
+  typed(text: string): void {
+    this.draft.set(text);
+    this.rememberRuns();
+  }
+
+  takeForeign(insertion: KcBarForeignInsertion): void {
+    const before = runsBefore(this.knownRuns, insertion.before, insertion.after);
+    this.segments.update((segments) => withForeign(segments, before, insertion.inserted));
+    this.draft.set(insertion.after);
+    this.rememberRuns();
+  }
+
+  restored(text: string): void {
+    this.draft.set(text);
+  }
+
+  dictated(dictation: KcBarDictation): void {
+    if (dictation.text.trim().length === 0) {
       return;
     }
 
-    this.takePasted(event, input.data ?? input.dataTransfer?.getData(TEXT_PLAIN) ?? '');
-  }
-
-  onCompositionStart(event: Event): void {
-    const input = event.target as HTMLTextAreaElement;
     const text = this.draft();
+    const input = this.chatInput().nativeElement;
     const start = input.selectionStart ?? text.length;
     const end = input.selectionEnd ?? text.length;
-    this.composition = { before: text.slice(0, start), after: text.slice(end) };
-  }
-
-  onCompositionEnd(event: Event): void {
-    const input = event.target as HTMLTextAreaElement;
-    const composition = this.composition;
-    this.composition = null;
-    if (composition === null || input.value === this.draft()) {
+    if (segmentKindOfOrigin(dictation.origin) === PASTED) {
+      const before = runsBefore(this.knownRuns, text.slice(0, start), text.slice(start));
+      this.segments.update((segments) => withForeign(segments, before, dictation.text));
+      this.draft.set(text.slice(start));
       return;
     }
 
-    const expected = compositionValue(composition, (event as CompositionEvent).data ?? '');
-    if (input.value === expected) {
-      this.draft.set(expected);
-      return;
-    }
-
-    this.takeInsertion(input, expected);
-  }
-
-  onInput(event: Event): void {
-    const input = event.target as HTMLTextAreaElement;
-    const inputEvent = event as InputEvent;
-    const inputType = inputEvent.inputType ?? '';
-    const typedEvent = this.typedPending && isTypedInput(inputType);
-    this.typedPending = false;
-    if (typedEvent && this.composition !== null && COMPOSITION_EVENT_INPUT_TYPES.has(inputType)) {
-      const expected = compositionValue(this.composition, inputEvent.data ?? '');
-      if (input.value === expected) {
-        this.draft.set(expected);
-        return;
-      }
-
-      this.composition = null;
-      this.takeInsertion(input, expected);
-      return;
-    }
-
-    const insertion = splitInsertion(this.draft(), input.value);
-    if (typedEvent && isTypedChange(inputType, inputEvent.data ?? null, insertion.inserted)) {
-      this.draft.set(input.value);
-      return;
-    }
-
-    this.takeInsertion(input, this.draft());
-  }
-
-  onPaste(event: Event): void {
-    this.takePasted(event, (event as ClipboardEvent).clipboardData?.getData(TEXT_PLAIN) ?? '');
-  }
-
-  onDrop(event: Event): void {
-    this.takePasted(event, (event as DragEvent).dataTransfer?.getData(TEXT_PLAIN) ?? '');
+    const before = text.slice(0, start);
+    const separator = before.length > 0 && !TRAILING_WHITESPACE.test(before) ? DICTATION_SEPARATOR : '';
+    const next = before + separator + dictation.text + text.slice(end);
+    this.field().adopt(next, dictation.origin);
+    this.draft.set(next);
   }
 
   removeLabelKey(segment: RequestSegment): string {
@@ -393,35 +393,8 @@ export class MainPageComponent {
     this.decisions.update((decisions) => ({ ...decisions, [run.id]: [...(decisions[run.id] ?? []), trace] }));
   }
 
-  private takeInsertion(input: HTMLTextAreaElement, previous: string): void {
-    const insertion = splitInsertion(previous, input.value);
-    if (insertion.inserted.length === 0) {
-      this.draft.set(input.value);
-      return;
-    }
-
-    this.segments.update((segments) => withPasted(segments, insertion.before, insertion.inserted));
-    this.setDraft(input, insertion.after);
-  }
-
-  private takePasted(event: Event, pasted: string): void {
-    event.preventDefault();
-    if (pasted.trim().length === 0) {
-      return;
-    }
-
-    this.typedPending = false;
-    this.composition = null;
-    const input = event.target as HTMLTextAreaElement;
-    const text = this.draft();
-    const start = input.selectionStart ?? text.length;
-    this.segments.update((segments) => withPasted(segments, text.slice(0, start), pasted));
-    this.setDraft(input, text.slice(start));
-  }
-
-  private setDraft(input: HTMLTextAreaElement, text: string): void {
-    this.draft.set(text);
-    input.value = text;
+  private rememberRuns(): void {
+    this.knownRuns = this.field().runs();
   }
 
   private resync(runId: string): void {
