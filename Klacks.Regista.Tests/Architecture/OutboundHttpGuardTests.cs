@@ -15,7 +15,9 @@ namespace Klacks.Regista.Tests.Architecture;
 /// only name HTTP types. In Regista the McpClient area is ON, so <c>RemoteMcpServerClient</c> is a live caller: it calls only the
 /// connections the owner added (http to loopback only, no https host allowed, see <c>AreaSwitchTests</c>). The speech files are compiled
 /// in but never registered (speech off). Only the callers may make a call (<c>SendAsync</c>, <c>CreateClient</c>). A new library file
-/// that names an HTTP type or makes a call fails here and needs a decision.
+/// that names an HTTP type or makes a call fails here and needs a decision. Since the submodule pin 7e96bb5, the files under
+/// <c>Core/Outbound</c> and the two <c>Llm/Clients</c> files <c>OutboundAddressGuardHandlerFilter.cs</c> and <c>OutboundAddressGuardStartCheck.cs</c>
+/// belong to the library's opt-in protection against private or internal targets; they only name HTTP and socket types, and Regista does not enable it.
 /// </summary>
 [TestFixture]
 public class OutboundHttpGuardTests
@@ -57,6 +59,11 @@ public class OutboundHttpGuardTests
     [
         CommonApi + "Auth/Throttle/AuthThrottleCounters.cs",
         CommonApi + "Core/Http/CappedContentReader.cs",
+        CommonApi + "Core/Outbound/KcAddressRanges.cs",
+        CommonApi + "Core/Outbound/KcCheckedConnector.cs",
+        CommonApi + "Core/Outbound/KcOutboundAddressGuard.cs",
+        CommonApi + "Core/Outbound/KcOutboundAddressGuardOptions.cs",
+        CommonApi + "Core/Outbound/KcOutboundAddressRule.cs",
         CommonApi + "Core/Tokens/KcClientAddress.cs",
         CommonApi + "Hosting/KcHostingConfigurationCheck.cs",
         CommonApi + "Llm/Clients/ILlmHttpClientCustomizer.cs",
@@ -65,6 +72,8 @@ public class OutboundHttpGuardTests
         CommonApi + "Llm/Clients/LlmHttpClientSetup.cs",
         CommonApi + "Llm/Clients/LlmStreamDeadline.cs",
         CommonApi + "Llm/Clients/NoLlmHttpClientCustomizer.cs",
+        CommonApi + "Llm/Clients/OutboundAddressGuardHandlerFilter.cs",
+        CommonApi + "Llm/Clients/OutboundAddressGuardStartCheck.cs",
         CommonApi + "Llm/LlmServiceCollectionExtensions.cs",
         CommonApi + "McpClient/Address/McpClientConnectRule.cs",
         CommonApi + "McpClient/McpClientServiceCollectionExtensions.cs",
