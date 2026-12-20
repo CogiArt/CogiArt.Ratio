@@ -14,7 +14,13 @@
         rows="2"
         required
         [attr.id]="'regista-memory-candidate-keywords-' + candidate().id"
-        [attr.aria-describedby]="'regista-memory-candidate-keywords-hint-' + candidate().id"
+        [attr.aria-invalid]="keywordsInvalid() ? 'true' : null"
+        [attr.aria-describedby]="
+          'regista-memory-candidate-keywords-hint-' +
+          candidate().id +
+          (keywordsProblem() ? ' regista-memory-candidate-keywords-problem-' + candidate().id : '') +
+          (keywordsRefused() ? ' regista-memory-candidate-error-' + candidate().id : '')
+        "
         [value]="keywordsDraft()"
         (input)="onKeywords($event)"
       ></textarea>
@@ -54,7 +60,7 @@
     </p>
   }
   @if (errorKey(); as key) {
-    <p class="regista-memory-error" role="alert">{{ key | translate }}</p>
+    <p class="regista-memory-error" role="alert" [attr.id]="'regista-memory-candidate-error-' + candidate().id">{{ key | translate }}</p>
   }
   <div class="regista-memory-actions">
     @if (rejected()) {

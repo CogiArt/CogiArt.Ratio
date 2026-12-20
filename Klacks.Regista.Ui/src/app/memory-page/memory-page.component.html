@@ -23,7 +23,7 @@
     </p>
 
     @if (keptShare() !== null) {
-      <div id="regista-memory-kept-share-kinds" class="regista-memory-kind-shares">
+      <div id="regista-memory-kept-share-kinds" class="regista-memory-kind-shares" role="group" [attr.aria-label]="'regista.memory.page.kept-share-kinds-label' | translate">
         @for (share of keptShareByKind(); track share.kind) {
           <p class="regista-memory-counts">
             @if (share.percent !== null) {

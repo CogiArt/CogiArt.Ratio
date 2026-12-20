@@ -16,6 +16,8 @@
  * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
  * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
  * @param keywordsProblem - The i18n key of the keyword limit the draft breaks (more than eight, or a keyword that is too short, too long or without a letter or digit), or null
+ * @param keywordsRefused - True when the last refusal was KeywordsInvalid
+ * @param keywordsInvalid - True while the keyword field breaks a limit or the server refused its keywords (shown to assistive technology as invalid)
  * @param canSave - True when the text is not empty and an anchored kind has one to eight valid keywords
  * @param busy - True while a change is on its way
  * @param errorKey - The i18n key of the last refusal, or null
@@ -26,7 +28,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../memory.constants';
+import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../memory.constants';
 import { isRefusal, memoryCardErrorKey } from '../memory-error.helper';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../memory-keywords.helper';
 import { MemoryItem } from '../memory-item.interface';
@@ -65,6 +67,8 @@ export class MemoryItemCardComponent {
   readonly keywordLine = computed(() => joinKeywords(this.item().keywords));
   readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));
   readonly keywordsProblem = computed(() => (this.anchoredDraft() ? keywordsProblemKey(splitKeywords(this.keywordsDraft())) : null));
+  readonly keywordsRefused = computed(() => this.errorKey() === MEMORY_ERROR_KEYS.KeywordsInvalid);
+  readonly keywordsInvalid = computed(() => this.keywordsProblem() !== null || this.keywordsRefused());
   readonly canSave = computed(
     () => this.draft().trim().length > 0 && (!this.anchoredDraft() || (splitKeywords(this.keywordsDraft()).length > 0 && this.keywordsProblem() === null)),
   );

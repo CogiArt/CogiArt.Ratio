@@ -130,6 +130,14 @@ describe('MemoryPageComponent', () => {
       expect(lines).toEqual(['Preference: 33 % kept', 'Rule: No proposals yet', 'Project: 100 % kept', 'Decision: 25 % kept']);
     });
 
+    it('names the block of the per-kind shares as a group', async () => {
+      await renderWithKinds({ Preference: { proposed: 1, kept: 1 } });
+      const block = document.querySelector('#regista-memory-kept-share-kinds') as HTMLElement;
+
+      expect(block.getAttribute('role')).toBe('group');
+      expect(block.getAttribute('aria-label')).toBe('regista.memory.page.kept-share-kinds-label');
+    });
+
     it('shows one line, not four, while nothing was proposed, and never NaN', async () => {
       const lines = await renderWithKinds({});
       const element = document.querySelector('#regista-memory-kept-share');

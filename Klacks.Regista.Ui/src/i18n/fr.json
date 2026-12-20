@@ -94,6 +94,7 @@
   "regista.memory.page.kept-share": "{{percent}} % des propositions conservées",
   "regista.memory.page.kept-share-kind": "{{kind}} : {{percent}} % conservées",
   "regista.memory.page.kept-share-kind-none": "{{kind}} : pas encore de propositions",
+  "regista.memory.page.kept-share-kinds-label": "Part des propositions conservées par type",
   "regista.memory.page.kept-share-none": "Pas encore de propositions",
   "regista.memory.page.rejected": "Refusées",
   "regista.memory.page.title": "Mémoire",

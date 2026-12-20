@@ -422,6 +422,46 @@ describe('MemoryCandidateCardComponent', () => {
       expect(element.querySelector('.regista-memory-error')?.textContent).toContain('regista.memory.error.keywords-invalid');
     });
 
+    describe('accessibility of the keyword field', () => {
+      const keywords = (element: HTMLElement) => element.querySelector('.regista-memory-keywords') as HTMLTextAreaElement;
+      const describedBy = (element: HTMLElement) => (keywords(element).getAttribute('aria-describedby') ?? '').split(' ');
+
+      it('is not invalid before anything went wrong and points to the hint', () => {
+        const { element } = openChange();
+
+        expect(keywords(element).hasAttribute('aria-invalid')).toBe(false);
+        expect(describedBy(element)).toEqual([element.querySelector('.regista-memory-hint')?.id]);
+      });
+
+      it('is invalid and points to the limit message while a limit is broken', () => {
+        const { fixture, element } = openChange();
+        type(element, '.regista-memory-keywords', 'a, b, c, d, e, f, g, h, i', fixture);
+
+        expect(keywords(element).getAttribute('aria-invalid')).toBe('true');
+        const message = element.querySelector('#regista-memory-candidate-keywords-problem-' + CANDIDATE_ID) as HTMLElement;
+        expect(describedBy(element)).toContain(message.id);
+        expect(describedBy(element)).toContain(element.querySelector('.regista-memory-hint')?.id);
+      });
+
+      it('is invalid and points to the error message after the refusal KeywordsInvalid, and not after another refusal', () => {
+        const { fixture, element } = openChange();
+        (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+        TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'KeywordsInvalid' }, { status: 400, statusText: 'Bad Request' });
+        fixture.detectChanges();
+
+        const error = element.querySelector('.regista-memory-error') as HTMLElement;
+        expect(error.id).not.toBe('');
+        expect(keywords(element).getAttribute('aria-invalid')).toBe('true');
+        expect(describedBy(element)).toContain(error.id);
+
+        (element.querySelector('.regista-memory-save') as HTMLButtonElement).click();
+        TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'Duplicate' }, { status: 409, statusText: 'Conflict' });
+        fixture.detectChanges();
+        expect(keywords(element).hasAttribute('aria-invalid')).toBe(false);
+        expect(describedBy(element)).toEqual([element.querySelector('.regista-memory-hint')?.id]);
+      });
+    });
+
     describe('keyword limits', () => {
       const problem = (element: HTMLElement) => element.querySelector('#regista-memory-candidate-keywords-problem-' + CANDIDATE_ID);
       const eight = 'one, two, three, four, five, six, seven, eight';

@@ -94,6 +94,7 @@
   "regista.memory.page.kept-share": "Tenuto il {{percent}} % delle proposte",
   "regista.memory.page.kept-share-kind": "{{kind}}: {{percent}} % tenute",
   "regista.memory.page.kept-share-kind-none": "{{kind}}: ancora nessuna proposta",
+  "regista.memory.page.kept-share-kinds-label": "Quota di proposte tenute per tipo",
   "regista.memory.page.kept-share-none": "Ancora nessuna proposta",
   "regista.memory.page.rejected": "Rifiutate",
   "regista.memory.page.title": "Memoria",

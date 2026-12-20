@@ -110,6 +110,15 @@ describe('Regista language files', () => {
     expect(catalogue['regista.memory.page.kept-share-kind']).toBe(kindShare);
   });
 
+  it.each([
+    ['de', 'Anteil übernommener Vorschläge je Art'],
+    ['en', 'Share of kept proposals by kind'],
+    ['fr', 'Part des propositions conservées par type'],
+    ['it', 'Quota di proposte tenute per tipo'],
+  ])('%s labels the block of the per-kind shares', (language, text) => {
+    expect(CATALOGUES[language]['regista.memory.page.kept-share-kinds-label']).toBe(text);
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());
