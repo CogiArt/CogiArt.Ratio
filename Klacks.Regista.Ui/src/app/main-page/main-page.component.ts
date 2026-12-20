@@ -265,6 +265,10 @@ export class MainPageComponent {
     }
 
     const segments = messageSegments(this.segments(), submission.runs);
+    if (segments.length === 0) {
+      return;
+    }
+
     const previous = this.runs().at(-1)?.id ?? null;
     this.followEnd = true;
     this.lapsedRuns.set(new Set());
@@ -278,6 +282,13 @@ export class MainPageComponent {
 
   typed(text: string): void {
     this.draft.set(text);
+  }
+
+  syncDraft(): void {
+    const text = this.chatInput().nativeElement.value;
+    if (text !== this.draft()) {
+      this.draft.set(text);
+    }
   }
 
   takeForeign(insertion: KcBarForeignInsertion): void {
@@ -294,14 +305,14 @@ export class MainPageComponent {
       return;
     }
 
-    const text = this.draft();
     const input = this.chatInput().nativeElement;
+    const text = input.value;
     const start = input.selectionStart ?? text.length;
     const end = input.selectionEnd ?? text.length;
     if (segmentKindOfOrigin(dictation.origin) === PASTED) {
       const before = liveRunsBefore(this.field().runs(), text.slice(0, start));
       this.segments.update((segments) => withForeign(segments, before, dictation.text));
-      this.draft.set(text.slice(start));
+      this.draft.set(text.slice(end));
       return;
     }
 

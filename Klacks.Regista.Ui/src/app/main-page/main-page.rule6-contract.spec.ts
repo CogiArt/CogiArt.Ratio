@@ -343,4 +343,30 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
       { kind: 'Pasted', text: 'SECRET' },
     ]);
   });
+
+  function emptyFieldWithoutTypedEvent(): void {
+    field.value = '';
+    field.dispatchEvent(inputEvent('deleteByCut', null));
+    fixture.detectChanges();
+  }
+
+  it('does not bring back text the field lost through a change the directive cannot explain when the owner dictates next', () => {
+    typeText('abc');
+    emptyFieldWithoutTypedEvent();
+
+    dictate('Please call Anna', SpeechCorrectionOutcome.SKIPPED);
+
+    expect(field.value).toBe('Please call Anna');
+    expect(fixture.componentInstance.draft()).toBe('Please call Anna');
+    expect(sent()).toEqual([{ kind: 'Speech', text: 'Please call Anna' }]);
+  });
+
+  it('cannot send an emptied field: canSend is false and the send does nothing', () => {
+    typeText('abc');
+    emptyFieldWithoutTypedEvent();
+
+    expect(fixture.componentInstance.canSend()).toBe(false);
+    fixture.componentInstance.send({ text: '', runs: [] } as never);
+    TestBed.inject(HttpTestingController).expectNone('/api/runs');
+  });
 });
