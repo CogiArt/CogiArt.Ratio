@@ -21,7 +21,6 @@
   "regista.call.outcome-unknown": "{{app}}: «{{tool}}» potrebbe essere stato eseguito – controlla in {{app}}. Il risultato è sconosciuto; Regista non ripete questa chiamata.",
   "regista.call.refused": "{{app}}: «{{tool}}» non è stato eseguito perché {{app}} ha rifiutato la chiamata o non era raggiungibile.",
   "regista.call.repeated-write-refused": "{{app}}: Regista non ha richiamato «{{tool}}» con gli stessi dati. Controlla prima in {{app}}; un nuovo tentativo lo confermi in una nuova richiesta.",
-  "regista.chat.cancel": "Annulla",
   "regista.chat.decide-first": "Decidi prima sulla chiamata in attesa.",
   "regista.chat.empty": "Di’ a Regista di cosa hai bisogno, per esempio: «Riassumi cosa è arrivato questa settimana dal gruppo Spitex e prepara una risposta.» Tutto ciò che scrive aspetta il tuo clic.",
   "regista.chat.input-label": "La tua richiesta",

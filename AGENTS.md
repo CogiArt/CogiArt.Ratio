@@ -290,9 +290,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   owner sees and corrects the text before sending) or `Foreign` (paste, drop, an input type outside the allow-list, an input that does not
   match its event, a write nobody announced: fail closed). `segmentKindOfOrigin` (`main-page/segment-kind-of-origin.helper.ts`) maps `Typed`
   and `Dictated` to `Speech` and everything else to `Pasted`; the table must name exactly the library's origins (spec), so a new origin
-  fails there until Regista decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after }`: it becomes a
+  fails there until Regista decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after, beforeRuns, afterRuns }`: it becomes a
   read-only, marked block with a remove button, the draft becomes the text after it, and the owner's words before it keep the kind of their own
-  origins (the page keeps the runs of the field; if that memory does not match the text, all words before the block count as pasted). A drop or
+  origins (`beforeRuns`, delivered by the frame with the event, fail-closed Foreign there; the page keeps no runs of its own). The bar hides the controls Regista has no use for (`showGrip`, `showFold`, `showConversation` false) and its stop button is the only cancel (also while a run only waits for a decision). A drop or
   paste never deletes text: the block lands at the START of the selection and marked text stays behind it. An insertion that is empty after
   trimming creates no block and changes nothing. Undo and redo (and any input whose text to take over is empty) only cancel the browser's
   action. Send builds the segments from the runs of the field only through `segmentKindOfOrigin`. Enter sends, Shift+Enter is a line break

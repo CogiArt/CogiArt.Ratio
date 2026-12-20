@@ -21,7 +21,6 @@
   "regista.call.outcome-unknown": "{{app}}: „{{tool}}“ wurde möglicherweise ausgeführt – bitte in {{app}} nachsehen. Das Ergebnis ist unbekannt; Regista wiederholt diesen Aufruf nicht.",
   "regista.call.refused": "{{app}}: „{{tool}}“ wurde nicht ausgeführt, weil {{app}} den Aufruf abgelehnt hat oder nicht erreichbar war.",
   "regista.call.repeated-write-refused": "{{app}}: Regista hat „{{tool}}“ mit denselben Angaben nicht noch einmal aufgerufen. Sieh zuerst in {{app}} nach; einen neuen Versuch bestätigst du in einem neuen Auftrag.",
-  "regista.chat.cancel": "Abbrechen",
   "regista.chat.decide-first": "Entscheide zuerst über den wartenden Aufruf.",
   "regista.chat.empty": "Sag Regista, was du brauchst, zum Beispiel: „Fass zusammen, was diese Woche von der Spitex-Gruppe kam, und entwirf eine Antwort.“ Alles, was schreibt, wartet auf deinen Klick.",
   "regista.chat.input-label": "Dein Auftrag",

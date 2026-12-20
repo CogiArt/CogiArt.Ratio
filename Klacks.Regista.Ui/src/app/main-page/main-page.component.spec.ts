@@ -159,7 +159,8 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.draft.set('Something else');
     fixture.detectChanges();
 
-    expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(true);
+    expect(fixture.componentInstance.canSend()).toBe(false);
+    expect(element.querySelector(SEND_BUTTON)).toBeNull();
     expect(element.querySelector('#regista-chat-decide-first')).not.toBeNull();
   });
 
@@ -269,7 +270,7 @@ describe('MainPageComponent', () => {
       });
       fixture.detectChanges();
       expect(element.querySelector('#regista-chat-working')).not.toBeNull();
-      expect(element.querySelector('#regista-chat-cancel')).not.toBeNull();
+      expect(element.querySelector('.kc-bar-stop')).not.toBeNull();
       expect(fixture.componentInstance.canSend()).toBe(false);
 
       vi.advanceTimersByTime(1000);
@@ -288,12 +289,33 @@ describe('MainPageComponent', () => {
     }
   });
 
+  it('shows no grip, fold or conversation control and no second cancel button, only the frame stop while a run works', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([{ ...waitingRun(), status: 'Working', pending: [] }]);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.kc-bar-grip')).toBeNull();
+    expect(element.querySelector('.kc-bar-fold')).toBeNull();
+    expect(element.querySelector('.kc-bar-conversation')).toBeNull();
+    expect(element.querySelectorAll('.kc-bar-stop').length).toBe(1);
+    expect(element.querySelector('#regista-chat-new')).not.toBeNull();
+    expect(Array.from(element.querySelectorAll('button')).some((button) => button.id === 'regista-chat-cancel')).toBe(false);
+  });
+
+  it('keeps the frame stop reachable while a run only waits for a decision', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.kc-bar-stop')).not.toBeNull();
+  });
+
   it('cancels the working run from the cancel button', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([{ ...waitingRun(), status: 'Working', pending: [] }]);
     fixture.detectChanges();
 
-    (element.querySelector('#regista-chat-cancel') as HTMLButtonElement).click();
+    (element.querySelector('.kc-bar-stop') as HTMLButtonElement).click();
 
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/runs/${RUN_ID}/cancel`);
     expect(request.request.method).toBe('POST');
@@ -301,7 +323,7 @@ describe('MainPageComponent', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('.regista-stop')?.textContent).toContain('regista.stop.cancelled');
-    expect(element.querySelector('#regista-chat-cancel')).toBeNull();
+    expect(element.querySelector('.kc-bar-stop')).toBeNull();
   });
 
   it('disables the card buttons while the run works on a decision', () => {
@@ -369,7 +391,7 @@ describe('MainPageComponent', () => {
 
     expect((element.querySelector('.regista-confirm-approve') as HTMLButtonElement).disabled).toBe(true);
     expect(element.querySelector('#regista-chat-working')).not.toBeNull();
-    const cancel = element.querySelector('#regista-chat-cancel') as HTMLButtonElement;
+    const cancel = element.querySelector('.kc-bar-stop') as HTMLButtonElement;
     expect(cancel.disabled).toBe(false);
     cancel.click();
     controller.expectOne(`/api/runs/${RUN_ID}/cancel`).flush({ ...waitingRun(), status: 'Working' });
@@ -384,7 +406,7 @@ describe('MainPageComponent', () => {
 
     expect(element.querySelector('.regista-call-notice')?.textContent).toContain('regista.call.outcome-unknown');
     expect(element.querySelector('.regista-stop')?.textContent).toContain('regista.stop.cancelled');
-    expect(element.querySelector('#regista-chat-cancel')).toBeNull();
+    expect(element.querySelector('.kc-bar-stop')).toBeNull();
   });
 
   it('warns on a card whose tool had an earlier call with an unknown outcome', () => {

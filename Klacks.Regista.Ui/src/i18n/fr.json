@@ -21,7 +21,6 @@
   "regista.call.outcome-unknown": "{{app}} : « {{tool}} » a peut-être été exécuté – vérifie dans {{app}}. Son résultat est inconnu ; Regista ne répète pas cet appel.",
   "regista.call.refused": "{{app}} : « {{tool}} » n’a pas été exécuté, car {{app}} a refusé l’appel ou n’était pas joignable.",
   "regista.call.repeated-write-refused": "{{app}} : Regista n’a pas rappelé « {{tool}} » avec les mêmes données. Vérifie d’abord dans {{app}} ; tu confirmes une nouvelle tentative dans une nouvelle demande.",
-  "regista.chat.cancel": "Annuler",
   "regista.chat.decide-first": "Décide d’abord de l’appel en attente.",
   "regista.chat.empty": "Dis à Regista ce dont tu as besoin, par exemple : « Résume ce que le groupe Spitex a envoyé cette semaine et prépare une réponse. » Tout ce qui écrit attend ton clic.",
   "regista.chat.input-label": "Ta demande",

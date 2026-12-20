@@ -111,8 +111,11 @@
       [roleName]="'regista.role' | translate"
       [speech]="speech"
       [canFold]="false"
+      [showGrip]="false"
+      [showFold]="false"
+      [showConversation]="false"
       [canSend]="canSend()"
-      [busy]="working()"
+      [busy]="working() || waiting()"
       (submitted)="send($event)"
       (stopRequested)="cancel()"
       (dictated)="dictated($event)"
@@ -177,11 +180,6 @@
       ></textarea>
 
       <span kcBarTrailing class="regista-chat-actions">
-        @if (working() || waiting()) {
-          <button type="button" class="btn btn-secondary" id="regista-chat-cancel" [disabled]="busy()" (click)="cancel()">
-            {{ 'regista.chat.cancel' | translate }}
-          </button>
-        }
         <button
           type="button"
           class="btn btn-secondary"

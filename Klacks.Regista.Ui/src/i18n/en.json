@@ -21,7 +21,6 @@
   "regista.call.outcome-unknown": "{{app}}: “{{tool}}” may have been carried out – please check in {{app}}. Its result is unknown; Regista does not repeat this call.",
   "regista.call.refused": "{{app}}: “{{tool}}” was not carried out because {{app}} refused the call or could not be reached.",
   "regista.call.repeated-write-refused": "{{app}}: Regista did not call “{{tool}}” again with the same details. Check in {{app}} first; you confirm a new attempt in a new request.",
-  "regista.chat.cancel": "Cancel",
   "regista.chat.decide-first": "Decide on the waiting call first.",
   "regista.chat.empty": "Tell Regista what you need, for example: “Summarise what came from the Spitex group this week and draft an answer.” Everything that writes waits for your click.",
   "regista.chat.input-label": "Your request",
