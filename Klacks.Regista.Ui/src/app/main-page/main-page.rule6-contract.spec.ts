@@ -298,6 +298,16 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
     expect(sent()).toEqual([{ kind: 'Speech', text: 'Please call Anna.' }]);
   });
 
+  it('never lets a dictation announcement cover a different text written in the same turn: the prefill stays Pasted', () => {
+    const speech = fixture.debugElement.injector.get(SpeechInputController);
+    speech.transcripts.next({ text: 'Please call Anna', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+    fixture.componentInstance.draft.set('Prefilled');
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(sent()).toEqual([{ kind: 'Pasted', text: 'Prefilled' }]);
+  });
+
   it('keeps the order of typed, pasted and typed text: Speech, Pasted, Speech', () => {
     typeText('Summarise this: ');
     caretAtEnd();
