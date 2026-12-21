@@ -1,0 +1,222 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { KC_SPEECH_SETTINGS_OPENER } from '@cogiart/common/core';
+import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
+import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { FakeSessionState } from '../../../testing/fake-session-state.testing';
+import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
+import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
+import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
+import { MainPageComponent } from '../../workplace/main/main-page.component';
+
+const RUN_ID = '33333333-3333-3333-3333-333333333333';
+const EMPTY_OVERVIEW = { items: [], candidates: [], counts: { proposed: 0, kept: 0, rejected: 0, expired: 0 } };
+
+function run(status: string, pending: RunView['pending'], messageCount: number): RunView {
+  return {
+    id: RUN_ID,
+    status: status as RunView['status'],
+    stopReason: 'None',
+    messages: [{ role: 'Owner', text: 'Hello', segments: [] }],
+    messageCount,
+    pending,
+    notices: [],
+    callNotices: [],
+    memory: EMPTY_RUN_MEMORY,
+  };
+}
+
+const signedIn = (url = '/ratio'): Promise<RatioApp> => mountRatioApp(new FakeSessionState('SignedIn'), url);
+const mainPage = (app: RatioApp) => app.fixture.debugElement.query((node) => node.name === 'ratio-main-page');
+const flushMemory = (): void => TestBed.inject(HttpTestingController).expectOne('/api/memory').flush(EMPTY_OVERVIEW);
+
+describe('ShellComponent', () => {
+  describe('frame', () => {
+    it('shows the app name as a link to the main page, the sign-out, the nav landmark and the footer', async () => {
+      const { element } = await signedIn();
+      const brand = element.querySelector('#ratio-brand') as HTMLAnchorElement;
+      expect(brand.textContent).toContain('ratio.app.name');
+      expect(brand.getAttribute('href')).toBe('/ratio');
+      expect(element.querySelector('header #ratio-sign-out')).not.toBeNull();
+      expect(element.querySelector('nav')?.getAttribute('aria-label')).toBe('ratio.nav.label');
+      expect(element.querySelectorAll('main:not([hidden] main)').length).toBe(1);
+      const source = element.querySelector('footer a') as HTMLAnchorElement;
+      expect(source.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(source.getAttribute('target')).toBe('_blank');
+    });
+
+    it('lists Ratio and the memory in the rail and puts the settings at its foot', async () => {
+      const { element } = await signedIn();
+      const hrefs = (selector: string) => Array.from(element.querySelectorAll(selector)).map((link) => link.getAttribute('href'));
+      expect(hrefs('.nav-main a')).toEqual(['/ratio', '/memory']);
+      expect(hrefs('.nav-bottom a')).toEqual(['/settings']);
+    });
+
+    it('marks only the link of the open page with aria-current', async () => {
+      const app = await signedIn();
+      const current = () => Array.from(app.element.querySelectorAll('nav a[aria-current="page"]')).map((link) => link.id);
+      expect(current()).toEqual(['ratio-nav-main']);
+      await app.go('/memory');
+      flushMemory();
+      expect(current()).toEqual(['ratio-nav-memory']);
+      await app.go('/settings');
+      expect(current()).toEqual(['ratio-nav-settings']);
+    });
+
+    it('opens the page of a nav link with a click', async () => {
+      const app = await signedIn();
+      (app.element.querySelector('#ratio-nav-settings') as HTMLAnchorElement).click();
+      await app.fixture.whenStable();
+      app.fixture.detectChanges();
+      expect(app.router.url).toBe('/settings');
+      expect(app.element.querySelector('ratio-settings-page')).not.toBeNull();
+    });
+
+    it('signs out and opens the sign-in page', async () => {
+      const app = await signedIn();
+      (app.element.querySelector('#ratio-sign-out') as HTMLButtonElement).click();
+      await app.fixture.whenStable();
+      app.fixture.detectChanges();
+      expect(app.router.url.startsWith('/login')).toBe(true);
+      expect(app.element.querySelector('kc-sign-in-card')).not.toBeNull();
+    });
+
+    it('lets the main page fill the area and the other pages scroll in padded area', async () => {
+      const app = await signedIn();
+      const area = () => app.element.querySelector('#ratio-shell-content') as HTMLElement;
+      expect(area().classList.contains('shell-main-fill')).toBe(true);
+      await app.go('/settings');
+      expect(area().classList.contains('shell-main-fill')).toBe(false);
+    });
+  });
+
+  describe('pages', () => {
+    it('loads the memory page and the settings only when they are opened', async () => {
+      const app = await signedIn();
+      expect(app.element.querySelector('ratio-memory-page')).toBeNull();
+      expect(app.element.querySelector('ratio-settings-page')).toBeNull();
+      await app.go('/memory');
+      expect(app.element.querySelector('ratio-memory-page')).not.toBeNull();
+      flushMemory();
+    });
+
+    it('opens the settings at a section when a notice on the main page asks for it', async () => {
+      const app = await signedIn();
+      mainPage(app).triggerEventHandler('openSettings', 'ai');
+      await app.fixture.whenStable();
+      app.fixture.detectChanges();
+      expect(app.router.url).toBe('/settings?section=ai');
+      expect(app.element.querySelector('ratio-settings-page')).not.toBeNull();
+      expect(app.element.querySelector('#ratio-nav-settings')?.getAttribute('aria-current')).toBe('page');
+    });
+
+    it('shows the settings at the speech section when the speech hint asks for it', async () => {
+      const app = await signedIn();
+      TestBed.inject(KC_SPEECH_SETTINGS_OPENER)();
+      TestBed.tick();
+      await app.fixture.whenStable();
+      app.fixture.detectChanges();
+      expect(app.router.url).toBe('/settings?section=speech');
+      expect(app.element.querySelector('ratio-settings-page')).not.toBeNull();
+      expect(app.element.querySelector('#ratio-settings-speech-heading')).not.toBeNull();
+    });
+  });
+
+  describe('main page kept alive', () => {
+    it('keeps the same main page with its draft, run and confirmation card while the memory page is open', async () => {
+      const app = await signedIn();
+      const before = mainPage(app).componentInstance as MainPageComponent;
+      before.draft.set('unsent words');
+      before.runs.set([
+        run('AwaitingConfirmation', [{ id: 'p1', connectionName: 'Dictor', toolName: 'create_draft', title: null, arguments: '{}', expiresUtc: '2026-12-18T12:00:00Z', earlierCallMayHaveRun: false }], 1),
+      ]);
+      app.fixture.detectChanges();
+      expect(app.element.querySelector('.ratio-confirm-app')).not.toBeNull();
+
+      await app.go('/memory');
+      flushMemory();
+      expect(app.element.querySelector('ratio-memory-page')).not.toBeNull();
+      expect(mainPage(app).nativeElement.hidden).toBe(true);
+
+      await app.go('/ratio');
+      const after = mainPage(app).componentInstance as MainPageComponent;
+      expect(after).toBe(before);
+      expect(mainPage(app).nativeElement.hidden).toBe(false);
+      expect(app.element.querySelector('ratio-memory-page')).toBeNull();
+      expect(after.draft()).toBe('unsent words');
+      expect(after.runs()[0].id).toBe(RUN_ID);
+      expect(app.element.querySelector('.ratio-confirm-app')).not.toBeNull();
+    });
+
+    it('keeps the draft over a visit to the settings and the unsent text stays in the field', async () => {
+      const app = await signedIn();
+      const page = mainPage(app).componentInstance as MainPageComponent;
+      page.draft.set('still here');
+      await app.go('/settings');
+      expect(mainPage(app).nativeElement.hidden).toBe(true);
+      await app.go('/ratio');
+      expect((mainPage(app).componentInstance as MainPageComponent).draft()).toBe('still here');
+    });
+
+    it('reads the memory part of a run with a card once when the owner returns from the memory page', async () => {
+      const app = await signedIn();
+      const http = TestBed.inject(HttpTestingController);
+      const page = mainPage(app).componentInstance as MainPageComponent;
+      const offered = { ...run('Answered', [], 1), memory: { ...EMPTY_RUN_MEMORY, state: 'Done' as const, offered: [memoryCandidate()] } };
+      page.runs.set([offered]);
+      app.fixture.detectChanges();
+
+      await app.go('/memory');
+      flushMemory();
+      http.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
+
+      await app.go('/ratio');
+      http.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush({ ...offered, memory: EMPTY_RUN_MEMORY });
+      expect(page.runs()[0].memory.offered).toEqual([]);
+    });
+
+    it('keeps polling a working run while the main page is hidden and starts no second poll chain on return', async () => {
+      const app = await signedIn();
+      await app.go('/memory');
+      flushMemory();
+      await app.go('/ratio');
+      vi.useFakeTimers();
+      try {
+        const http = TestBed.inject(HttpTestingController);
+        const field = mainPage(app).nativeElement.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
+        field.dispatchEvent(beforeInput('insertText', 'Hello'));
+        field.value = 'Hello';
+        field.dispatchEvent(inputEvent('insertText', 'Hello'));
+        app.fixture.detectChanges();
+        (mainPage(app).nativeElement.querySelector('.kc-bar-send') as HTMLButtonElement).click();
+        http.expectOne('/api/runs').flush(run('Working', [], 1));
+        app.fixture.detectChanges();
+
+        await app.go('/memory');
+        flushMemory();
+
+        const poll = () => http.match((request) => request.url === `/api/runs/${RUN_ID}`);
+        vi.advanceTimersByTime(1000);
+        let requests = poll();
+        expect(requests.length).toBe(1);
+        requests[0].flush(run('Working', [], 1));
+
+        await app.go('/ratio');
+        vi.advanceTimersByTime(1000);
+        requests = poll();
+        expect(requests.length).toBe(1);
+        requests[0].flush(run('Working', [], 1));
+        vi.advanceTimersByTime(1000);
+        requests = poll();
+        expect(requests.length).toBe(1);
+        requests[0].flush(run('Answered', [], 1));
+        vi.advanceTimersByTime(3000);
+        expect(poll().length).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+});

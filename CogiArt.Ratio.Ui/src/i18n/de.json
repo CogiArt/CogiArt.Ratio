@@ -49,6 +49,8 @@
   "ratio.error.failed": "Ratio konnte die Anfrage nicht bearbeiten.",
   "ratio.error.message-invalid": "Die Anfrage ist leer oder zu lang.",
   "ratio.error.not-found": "Dieses Gespräch oder dieser Aufruf ist abgelaufen. Beginne ein neues Gespräch.",
+  "ratio.footer.source-code": "Quellcode (AGPL-3.0)",
+  "ratio.header.home": "Zur Startseite von Ratio",
   "ratio.memory.accept": "Übernehmen",
   "ratio.memory.action-for": "{{action}}: {{text}}",
   "ratio.memory.active-in-run": "In dieser Antwort galten {{count}} Einträge des Gedächtnisses",

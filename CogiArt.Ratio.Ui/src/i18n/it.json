@@ -49,6 +49,8 @@
   "ratio.error.failed": "Ratio non ha potuto elaborare la richiesta.",
   "ratio.error.message-invalid": "La richiesta è vuota o troppo lunga.",
   "ratio.error.not-found": "Questa conversazione o questa chiamata è scaduta. Inizia una nuova conversazione.",
+  "ratio.footer.source-code": "Codice sorgente (AGPL-3.0)",
+  "ratio.header.home": "Vai alla pagina iniziale di Ratio",
   "ratio.memory.accept": "Tieni",
   "ratio.memory.action-for": "{{action}}: {{text}}",
   "ratio.memory.active-in-run": "In questa risposta valevano {{count}} elementi della memoria",

@@ -1,0 +1,15 @@
+<main class="ratio-auth-page" id="ratio-sign-in-page">
+  <h1 class="ratio-auth-title">{{ 'ratio.app.name' | translate }}</h1>
+  @if (session.state()?.state === 'SignedOut') {
+    <kc-sign-in-card id="ratio-sign-in-card" class="ratio-auth-card" />
+  } @else {
+    <div id="ratio-session-loading" role="status">
+      @if (session.errorKey(); as key) {
+        <p class="ratio-session-error">{{ key | translate }}</p>
+        <button type="button" class="btn btn-secondary" id="ratio-session-retry" (click)="reload()">{{ 'ratio.session.retry' | translate }}</button>
+      } @else {
+        {{ 'common.loading' | translate }}
+      }
+    </div>
+  }
+</main>

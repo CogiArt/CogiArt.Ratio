@@ -144,7 +144,7 @@ describe('look values come only from the global style tokens', () => {
   it('scans the stylesheets, templates and components under src but not the token definitions', () => {
     expect(files).toContain('src/styles.scss');
     expect(files).toContain('src/assets/standard-styles/standard-card.scss');
-    expect(files).toContain('src/app/app.component.scss');
+    expect(files).toContain('src/app/presentation/surface/shell/shell.component.scss');
     expect(files).toContain('src/app/app.component.ts');
     for (const definition of TOKEN_DEFINITION_FILES) {
       expect(existsSync(join(UI_ROOT, definition)), definition).toBe(true);

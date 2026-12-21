@@ -1,9 +1,25 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The three pages of Ratio's shell.
+ * The routes of Ratio and the URLs built from them.
+ * @param AppPaths - Path segments: the two auth pages, the main page "Ratio", the memory page and the settings
+ * @param RETURN_URL_PARAMETER - Query parameter of the sign-in page that carries the page the owner wanted
+ * @param SETTINGS_SECTION_PARAMETER - Query parameter of the settings page that names the section to bring into view
  */
-export type RatioPage = 'main' | 'memory' | 'settings';
-export const MAIN_PAGE: RatioPage = 'main';
-export const MEMORY_PAGE: RatioPage = 'memory';
-export const SETTINGS_PAGE: RatioPage = 'settings';
+export const AppPaths = {
+  LOGIN: 'login',
+  SETUP: 'setup',
+  RATIO: 'ratio',
+  MEMORY: 'memory',
+  SETTINGS: 'settings',
+} as const;
+
+export const ROOT_URL = '/';
+export const LOGIN_URL = `/${AppPaths.LOGIN}`;
+export const SETUP_URL = `/${AppPaths.SETUP}`;
+export const RATIO_URL = `/${AppPaths.RATIO}`;
+export const MEMORY_URL = `/${AppPaths.MEMORY}`;
+export const SETTINGS_URL = `/${AppPaths.SETTINGS}`;
+export const DEFAULT_SIGNED_IN_URL = RATIO_URL;
+export const RETURN_URL_PARAMETER = 'returnUrl';
+export const SETTINGS_SECTION_PARAMETER = 'section';

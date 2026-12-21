@@ -49,6 +49,8 @@
   "ratio.error.failed": "Ratio could not process the request.",
   "ratio.error.message-invalid": "The request is empty or too long.",
   "ratio.error.not-found": "This conversation or this call has expired. Start a new conversation.",
+  "ratio.footer.source-code": "Source code (AGPL-3.0)",
+  "ratio.header.home": "Go to the Ratio start page",
   "ratio.memory.accept": "Keep",
   "ratio.memory.action-for": "{{action}}: {{text}}",
   "ratio.memory.active-in-run": "{{count}} memory items applied to this answer",

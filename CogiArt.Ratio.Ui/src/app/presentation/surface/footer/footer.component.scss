@@ -1,0 +1,22 @@
+.ratio-footer {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-inline: var(--space3xl);
+  box-sizing: border-box;
+  font-size: var(--fontSizeSmall);
+}
+
+.source-link {
+  color: var(--colorLabel);
+  text-decoration: underline;
+}
+
+.source-link:hover {
+  color: var(--standartTextColor);
+}
+
+.source-link:focus-visible {
+  outline: var(--focusRingWidth) solid var(--colorFocus);
+  outline-offset: var(--focusRingOffset);
+}

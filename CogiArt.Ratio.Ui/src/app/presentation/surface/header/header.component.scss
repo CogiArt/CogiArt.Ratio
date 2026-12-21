@@ -1,0 +1,50 @@
+.ratio-header {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-inline: var(--spaceXl);
+  box-sizing: border-box;
+}
+
+.filler {
+  flex: 1 1 auto;
+}
+
+.product-logo {
+  font-size: var(--fontSizeHeadline);
+  font-weight: 600;
+  color: var(--colorHeadline);
+  text-decoration: none;
+  border-radius: var(--radiusMd);
+}
+
+.product-logo:hover {
+  opacity: 0.8;
+}
+
+.product-logo:focus-visible,
+.sign-out-button:focus-visible {
+  outline: var(--focusRingWidth) solid var(--colorFocus);
+  outline-offset: var(--focusRingOffset);
+}
+
+.sign-out-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spaceSm);
+  border: none;
+  border-radius: var(--radiusMd);
+  background: none;
+  color: var(--iconStandartColor);
+  cursor: pointer;
+}
+
+.sign-out-button:hover:not(:disabled) {
+  opacity: 0.8;
+}
+
+.sign-out-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

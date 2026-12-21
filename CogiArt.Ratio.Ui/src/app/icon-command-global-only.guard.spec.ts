@@ -12,7 +12,7 @@ import { BUILD_OUTPUT_FOLDERS, collectFiles } from './testing/source-files.testi
 
 const APP_ROOT = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(APP_ROOT, '..', '..');
-const APP_STYLESHEET = 'src/app/app.component.scss';
+const APP_STYLESHEET = 'src/app/presentation/surface/shell/shell.component.scss';
 const COMMON_STYLES = '../common/CogiArt.Common/CogiArt.Common.Ui/src/core/styles';
 const COMMON_GLOBAL_STYLESHEET = `${COMMON_STYLES}/kc-global.scss`;
 const ICON_COMMAND_PARTIAL = `${COMMON_STYLES}/standard-styles/standard-icon-command.scss`;

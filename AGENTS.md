@@ -556,7 +556,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 
 ## Main page layout
 
-- The shell (`app.component`) fills the window (`100dvh`); the bar stays, the page area scrolls. The main page fills it: notices as
+- The shell (`ShellComponent`, routed, behind `signedInGuard`) fills the window (`100dvh`): header, icon rail (Ratio, memory; settings at the foot), page area, footer. The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
   conversation as the only scroller (follows new content while the owner reads within `FOLLOW_END_THRESHOLD_PX` of the end), the
   composer pinned below it with the working indicator, kept off the window's bottom edge (`--space3xl`).

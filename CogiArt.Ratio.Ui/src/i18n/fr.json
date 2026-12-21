@@ -49,6 +49,8 @@
   "ratio.error.failed": "Ratio n’a pas pu traiter la demande.",
   "ratio.error.message-invalid": "La demande est vide ou trop longue.",
   "ratio.error.not-found": "Cette conversation ou cet appel a expiré. Commence une nouvelle conversation.",
+  "ratio.footer.source-code": "Code source (AGPL-3.0)",
+  "ratio.header.home": "Aller à la page d’accueil de Ratio",
   "ratio.memory.accept": "Garder",
   "ratio.memory.action-for": "{{action}} : {{text}}",
   "ratio.memory.active-in-run": "{{count}} éléments de la mémoire s’appliquaient à cette réponse",
