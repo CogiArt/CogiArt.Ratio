@@ -14,12 +14,12 @@ The Ratio UI (`CogiArt.Ratio.Ui`, Angular, standalone, signals) was rebuilt on t
 
 ## Numbers (stage 5 baseline, unchanged in stage 6: no UI code changed)
 
-- UI tests: 40 files, 552 tests. Bundle about 967 kB, budget 1.25 MB.
+- UI tests: 41 files, 557 tests (after open point 3d). Bundle about 968 kB, budget 1.25 MB.
 - Api tests: 523 total, 521 passed, 2 skipped (stage 6 changed no Api code).
 
 ## Guards (UI, `src/app/*.guard.spec.ts`)
 
-command-icons-vocabulary, cookie-only-session, copyright-header, i18n-catalogue, icon-command-global-only, layer-dependencies, mcp-token, no-autofill-secret-fields, one-class-interface-per-file, residue, rule6-speech-origin, style-tokens-only, text-contrast (shared with Common), toast-translated-text. Api guards: `CogiArt.Ratio.Tests/Architecture` (copyright header, one type per file, residue, memory activation/selection/pass input/migration, outbound http, owner confirmation, no send code, database name) and `Api/OwnerRouteGuardTests`.
+command-icons-vocabulary, cookie-only-session, copyright-header, i18n-catalogue, icon-command-global-only, layer-dependencies, mcp-token, no-autofill-secret-fields, one-class-interface-per-file, residue, rule6-speech-origin, shell-detection, style-tokens-only, text-contrast (shared with Common), toast-translated-text. Api guards: `CogiArt.Ratio.Tests/Architecture` (copyright header, one type per file, residue, memory activation/selection/pass input/migration, outbound http, owner confirmation, no send code, database name) and `Api/OwnerRouteGuardTests`.
 
 ## Runs API review (stage 6, part 1)
 
@@ -53,7 +53,7 @@ Only the two settings screens were verified for the select; other screens do not
 
 ## Open points
 
-- Client detection (`__KC_SHELL__`, `ShellSignalService`) waits for Common G2; nothing of it is in the UI yet.
+- Open point 3d (client detection) is done, pin CogiArt.Common 56dfd1b: the shell renders only the content area when `KcShellHostService.isHosted()` is true (no header, nav, footer; the main page stays mounted). Proven by spec only (provider stub); no host sets the marker yet. Tauri sub-frame behaviour is an open point for Ianus G4.3. Guard: `shell-detection.guard.spec.ts`.
 - Footer imprint and privacy link wait for the server-mode owner decision.
 - Candidate: lift the toast host into Common so all apps share it.
 - `--backgroundColorHover` is not covered by the text contrast guard.
