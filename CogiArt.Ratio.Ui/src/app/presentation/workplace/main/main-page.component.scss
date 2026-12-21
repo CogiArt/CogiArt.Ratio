@@ -13,16 +13,6 @@
   gap: var(--spaceLg);
   min-height: 0;
   width: 100%;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: var(--spaceXl) var(--spaceXl) var(--space3xl);
-}
-
-.ratio-main-headline {
-  margin: 0;
-  font-size: var(--fontSizeHeadline);
-  font-weight: 600;
-  color: var(--colorHeadline);
 }
 
 .ratio-chat {
@@ -96,7 +86,7 @@
 .ratio-chat-empty {
   margin: auto 0;
   text-align: center;
-  color: var(--colorSubHeadline);
+  color: var(--colorLabel);
 }
 
 .ratio-chat-working {
@@ -105,7 +95,7 @@
   gap: var(--spaceSm);
   margin: 0;
   font-size: var(--fontSizeSmall);
-  color: var(--colorSubHeadline);
+  color: var(--colorLabel);
 }
 
 .ratio-chat-spinner {
@@ -160,7 +150,7 @@
   align-items: baseline;
   gap: var(--spaceXs) var(--spaceMd);
   font-size: var(--fontSizeSmall);
-  color: var(--colorSubHeadline);
+  color: var(--colorLabel);
 }
 
 .ratio-notice-link {
@@ -260,7 +250,7 @@
   align-self: center;
   margin: 0;
   font-size: var(--fontSizeSmall);
-  color: var(--colorSubHeadline);
+  color: var(--colorLabel);
 }
 
 .ratio-call-notice {

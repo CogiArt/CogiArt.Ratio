@@ -2,8 +2,10 @@
   display: flex;
   align-items: center;
   height: 100%;
-  padding-inline: var(--space3xl);
+  padding-inline: var(--shellPaddingInline);
   box-sizing: border-box;
+  border-top: var(--borderWidthThin) solid var(--cardBorderColor);
+  background-color: var(--backgroundColorHeaderNav);
   font-size: var(--fontSizeSmall);
 }
 

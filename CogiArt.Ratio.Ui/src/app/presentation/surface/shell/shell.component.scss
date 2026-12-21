@@ -37,7 +37,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 0;
 }
 
 ratio-main-page[hidden] {
@@ -47,7 +46,7 @@ ratio-main-page[hidden] {
 .shell-footer {
   grid-area: footer;
   display: block;
-  background-color: var(--backgroundColorWorkplace);
+  min-width: 0;
 }
 
 @media (max-width: layout.$narrow-breakpoint) {

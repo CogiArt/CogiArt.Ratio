@@ -1,5 +1,3 @@
-@use "standard-home-page.scss";
-
 .container-headline {
   flex-direction: column;
   font-size: var(--fontSizeHeadline);
@@ -9,42 +7,22 @@
   margin: 0;
 }
 
-$breakpoint-medium: 1369px;
 $breakpoint-narrow: 1320px;
 $breakpoint-phone: 480px;
 
 .ratio-settings-row {
   flex-wrap: wrap;
   row-gap: var(--space2xl);
-  padding-inline-start: var(--pageInsetWide);
-
-  @media screen and (max-width: $breakpoint-medium) {
-    padding-inline-start: var(--cardInset);
-  }
-
-  @media screen and (max-width: $breakpoint-narrow) {
-    padding-inline-start: 0;
-  }
 }
 
 .ratio-settings-llm {
   display: block;
-  padding-inline-start: var(--pageInsetWide);
-
-  @media screen and (max-width: $breakpoint-medium) {
-    padding-inline-start: var(--cardInset);
-  }
-
-  @media screen and (max-width: $breakpoint-narrow) {
-    padding-inline-start: 0;
-  }
 }
 
 .ratio-settings-section-heading {
   box-sizing: border-box;
-  max-width: min(940px, calc(100% - var(--pageInsetWide)));
+  max-width: 940px;
   margin: var(--space6xl) 0 var(--space2xl);
-  margin-inline-start: var(--pageInsetWide);
   padding: 0 0 var(--spaceXs);
   border-bottom: var(--borderWidthThin) solid var(--cardBorderColor);
   font-size: var(--fontSizeCardHeader);
@@ -52,16 +30,6 @@ $breakpoint-phone: 480px;
   letter-spacing: var(--letterSpacingCaps);
   text-transform: uppercase;
   color: var(--colorWorkplaceHeadline);
-
-  @media screen and (max-width: $breakpoint-medium) {
-    max-width: min(940px, calc(100% - var(--cardInset)));
-    margin-inline-start: var(--cardInset);
-  }
-
-  @media screen and (max-width: $breakpoint-narrow) {
-    max-width: min(940px, 100%);
-    margin-inline-start: 0;
-  }
 }
 
 .first {
