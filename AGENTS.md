@@ -294,7 +294,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   The directive gives every run of text an origin: `Typed` (typed through a matching input event), `Dictated` (announced by the page with
   `adopt` after the bar's `dictated` event; every dictation from the library microphone counts as the owner's speech, whatever the AI
   correction did (smoothed or raw), because the owner sees and corrects the text before sending) or `Foreign` (paste, drop, an input type outside the allow-list, an input that does not
-  match its event, a write nobody announced: fail closed). `segmentKindOfOrigin` (`main-page/segment-kind-of-origin.helper.ts`) maps `Typed`
+  match its event, a write nobody announced: fail closed). `segmentKindOfOrigin` (`domain/helpers/segment-kind-of-origin.helper.ts`) maps `Typed`
   and `Dictated` to `Speech` and everything else (pasted text and text inserted by code) to `Pasted`; `Foreign` never becomes `Speech`; the table must name exactly the library's origins (spec), so a new origin
   fails there until Ratio decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after, beforeRuns, afterRuns }`: it becomes a
   read-only, marked block with a remove button, the draft becomes the text after it, and the owner's words before it keep the kind of their own

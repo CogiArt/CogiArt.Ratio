@@ -11,16 +11,16 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { kcTranslateLoader, provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
 import { LanguageService } from '@cogiart/common/language';
 import { ThemeService } from '@cogiart/common/theme';
-import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from './ratio.constants';
-import { RatioNotifier } from './ratio-notifier';
-import { ratioRequestInterceptor } from './ratio-request.interceptor';
-import { provideSpeechSettingsOpener } from './provide-speech-settings-opener';
-import { ratioSessionInterceptor } from './ratio-session.interceptor';
-import { RatioTranslateLoader } from './ratio-translate-loader';
+import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from './domain/constants/common.constants';
+import { RatioNotifier } from './presentation/toast/ratio-notifier';
+import { ratioRequestInterceptor } from './infrastructure/http/ratio-request.interceptor';
+import { provideSpeechSettingsOpener } from './application/speech/provide-speech-settings-opener';
+import { sessionExpiredInterceptor } from './application/session/session-expired.interceptor';
+import { RatioTranslateLoader } from './infrastructure/i18n/ratio-translate-loader';
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideHttpClient(withInterceptors([ratioRequestInterceptor, ratioSessionInterceptor])),
+    provideHttpClient(withInterceptors([ratioRequestInterceptor, sessionExpiredInterceptor])),
     provideCogiArtCommon({
       storagePrefix: RATIO_STORAGE_PREFIX,
       appName: RATIO_APP_NAME,

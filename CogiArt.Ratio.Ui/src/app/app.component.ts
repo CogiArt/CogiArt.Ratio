@@ -13,12 +13,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, s
 import { TranslateModule } from '@ngx-translate/core';
 import { PreferenceSyncService } from '@cogiart/common/appearance';
 import { KcSetupCardComponent, KcSignInCardComponent, SessionStateService } from '@cogiart/common/auth';
-import { MainPageComponent } from './main-page/main-page.component';
-import { MemoryPageComponent } from './memory-page/memory-page.component';
-import { MAIN_PAGE, MEMORY_PAGE, RatioPage, SETTINGS_PAGE, SettingsSection } from './ratio.constants';
-import { RatioNotifier } from './ratio-notifier';
-import { SettingsRequestService } from './settings-request.service';
-import { SettingsPageComponent } from './settings-page/settings-page.component';
+import { MainPageComponent } from './presentation/workplace/main/main-page.component';
+import { MemoryPageComponent } from './presentation/workplace/memory/memory-page.component';
+import { MAIN_PAGE, MEMORY_PAGE, RatioPage, SETTINGS_PAGE } from './domain/constants/app-paths.constants';
+import { SettingsSection } from './domain/constants/settings-sections.constants';
+import { RatioNotifier } from './presentation/toast/ratio-notifier';
+import { SettingsRequestService } from './application/speech/settings-request.service';
+import { SettingsPageComponent } from './presentation/workplace/settings/settings-page.component';
 
 @Component({
   selector: 'ratio-root',

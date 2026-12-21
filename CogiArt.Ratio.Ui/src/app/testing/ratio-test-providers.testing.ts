@@ -10,9 +10,9 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { EnvironmentProviders, importProvidersFrom, Provider } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
-import { provideSpeechSettingsOpener } from '../provide-speech-settings-opener';
-import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from '../ratio.constants';
-import { RatioNotifier } from '../ratio-notifier';
+import { provideSpeechSettingsOpener } from '../application/speech/provide-speech-settings-opener';
+import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from '../domain/constants/common.constants';
+import { RatioNotifier } from '../presentation/toast/ratio-notifier';
 
 export function ratioTestProviders(): (Provider | EnvironmentProviders)[] {
   return [

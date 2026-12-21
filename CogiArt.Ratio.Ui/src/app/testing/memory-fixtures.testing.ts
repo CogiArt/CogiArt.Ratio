@@ -6,12 +6,12 @@
  * holding given items and candidates with the counts per kind (one entry per kind).
  * @param changes - Fields that differ from the default
  */
-import { ActiveItem } from '../memory/active-item.interface';
-import { MemoryCandidate } from '../memory/memory-candidate.interface';
-import { MemoryItem } from '../memory/memory-item.interface';
-import { MemoryKindCounts } from '../memory/memory-kind-counts.interface';
-import { MemoryOverview } from '../memory/memory-overview.interface';
-import { MEMORY_KINDS, MemoryKind } from '../memory/memory.constants';
+import { ActiveItem } from '../domain/models/memory/active-item.interface';
+import { MemoryCandidate } from '../domain/models/memory/memory-candidate.interface';
+import { MemoryItem } from '../domain/models/memory/memory-item.interface';
+import { MemoryKindCounts } from '../domain/models/memory/memory-kind-counts.interface';
+import { MemoryOverview } from '../domain/models/memory/memory-overview.interface';
+import { MEMORY_KINDS, MemoryKind } from '../domain/constants/memory.constants';
 
 export const CANDIDATE_ID = '33333333-3333-3333-3333-333333333333';
 export const ITEM_ID = '44444444-4444-4444-4444-444444444444';

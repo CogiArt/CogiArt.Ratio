@@ -1,0 +1,20 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { RunMemory } from '../memory/run-memory.interface';
+import { CallNotice } from './call-notice.interface';
+import { ConnectionNotice } from './connection-notice.interface';
+import { PendingConfirmation } from './pending-confirmation.interface';
+import { RunMessage } from './run-message.interface';
+import { RunStatus, RunStopReason } from '../../constants/run.constants';
+
+export interface RunView {
+  id: string;
+  status: RunStatus;
+  stopReason: RunStopReason;
+  messages: RunMessage[];
+  messageCount: number;
+  pending: PendingConfirmation[];
+  notices: ConnectionNotice[];
+  callNotices: CallNotice[];
+  memory: RunMemory;
+}

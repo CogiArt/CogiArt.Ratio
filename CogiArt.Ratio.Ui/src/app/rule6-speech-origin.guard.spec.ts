@@ -10,7 +10,7 @@ import { readFileSync } from 'fs';
 import { basename, dirname, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { KcBarOrigin } from '@cogiart/common/bar';
-import { SEGMENT_KIND_OF_ORIGIN } from './main-page/segment-kind-of-origin.helper';
+import { SEGMENT_KIND_OF_ORIGIN } from './domain/helpers/segment-kind-of-origin.helper';
 import { BUILD_OUTPUT_FOLDERS, collectFiles } from './testing/source-files.testing';
 
 const APP_ROOT = dirname(fileURLToPath(import.meta.url));

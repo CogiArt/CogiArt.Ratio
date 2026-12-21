@@ -1,0 +1,99 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The values of Ratio's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
+ * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll interval while a run works
+ * in the background, the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
+ * the end the conversation must be scrolled to follow new messages, and the kinds of a message segment.
+ */
+import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from './settings-sections.constants';
+
+export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
+export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled';
+export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel';
+export type CallNoticeKind = 'OutcomeUnknown' | 'NewConfirmationNeeded' | 'Refused' | 'RepeatedWriteRefused';
+export type RunMessageRole = 'Owner' | 'Assistant';
+export type ConfirmationDecision = 'Approve' | 'Decline';
+
+export const APPROVE: ConfirmationDecision = 'Approve';
+export const DECLINE: ConfirmationDecision = 'Decline';
+export const OWNER_ROLE: RunMessageRole = 'Owner';
+export const STOPPED: RunStatus = 'Stopped';
+export const WORKING: RunStatus = 'Working';
+export const AWAITING_CONFIRMATION: RunStatus = 'AwaitingConfirmation';
+export const OUTCOME_UNKNOWN: CallNoticeKind = 'OutcomeUnknown';
+export type RequestSegmentKind = 'Speech' | 'Pasted';
+export type MessageSegmentKind = RequestSegmentKind | 'Unclassified';
+export const SPEECH: RequestSegmentKind = 'Speech';
+export const PASTED: RequestSegmentKind = 'Pasted';
+export const SEGMENT_REMOVE_PASTED_KEY = 'ratio.chat.segment-remove-pasted';
+export const SEGMENT_REMOVE_SPEECH_KEY = 'ratio.chat.segment-remove-speech';
+export const DICTATION_SEPARATOR = ' ';
+export const TRAILING_WHITESPACE = /\s$/;
+export const RUNS_PATH = '/api/runs';
+export const CONFIRMATIONS_SEGMENT = 'confirmations';
+export const CANCEL_SEGMENT = 'cancel';
+export const AFTER_PARAM = 'after';
+export const POLL_INTERVAL_MS = 1000;
+export const POLL_RETRIES = 3;
+export const EXPIRY_TIME_FORMAT = 'HH:mm';
+
+export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = {
+  None: null,
+  NoModel: 'ratio.stop.no-model',
+  ModelFailed: 'ratio.stop.model-failed',
+  RoundLimit: 'ratio.stop.round-limit',
+  TimeBudget: 'ratio.stop.time-budget',
+  TokenBudget: 'ratio.stop.token-budget',
+  RunExpired: 'ratio.stop.run-expired',
+  Cancelled: 'ratio.stop.cancelled',
+};
+
+export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
+  NotConnected: 'ratio.notice.not-connected',
+  Disabled: 'ratio.notice.disabled',
+  NeedsAttention: 'ratio.notice.needs-attention',
+  ToolsAwaitReview: 'ratio.notice.tools-await-review',
+  NoUsableTools: 'ratio.notice.no-usable-tools',
+  NoModel: 'ratio.notice.no-model',
+};
+
+export type NoticeSection = Exclude<SettingsSection, 'speech'>;
+
+export const NOTICE_SECTIONS: Readonly<Record<ConnectionNoticeKind, NoticeSection>> = {
+  NotConnected: SETTINGS_SECTION_MCP_CLIENT,
+  Disabled: SETTINGS_SECTION_MCP_CLIENT,
+  NeedsAttention: SETTINGS_SECTION_MCP_CLIENT,
+  ToolsAwaitReview: SETTINGS_SECTION_MCP_CLIENT,
+  NoUsableTools: SETTINGS_SECTION_MCP_CLIENT,
+  NoModel: SETTINGS_SECTION_AI,
+};
+
+export const NOTICE_LINK_KEYS: Readonly<Record<NoticeSection, string>> = {
+  ai: 'ratio.notice.open-ai',
+  'mcp-client': 'ratio.notice.open-mcp-client',
+};
+
+export const WORKING_KEY = 'ratio.chat.working';
+export const WORKING_CONFIRMED_KEY = 'ratio.chat.working-confirmed';
+export const FOLLOW_END_THRESHOLD_PX = 48;
+
+export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
+  OutcomeUnknown: 'ratio.call.outcome-unknown',
+  NewConfirmationNeeded: 'ratio.call.new-confirmation-needed',
+  Refused: 'ratio.call.refused',
+  RepeatedWriteRefused: 'ratio.call.repeated-write-refused',
+};
+
+export const DECISION_TRACE_KEYS: Readonly<Record<ConfirmationDecision, string>> = {
+  Approve: 'ratio.decided.approved',
+  Decline: 'ratio.decided.declined',
+};
+
+export const ERROR_BUSY_KEY = 'ratio.error.busy';
+export const ERROR_MESSAGE_INVALID_KEY = 'ratio.error.message-invalid';
+export const ERROR_NOT_FOUND_KEY = 'ratio.error.not-found';
+export const ERROR_FAILED_KEY = 'ratio.error.failed';
+export const HTTP_BAD_REQUEST = 400;
+export const HTTP_NOT_FOUND = 404;
+export const HTTP_CONFLICT = 409;
