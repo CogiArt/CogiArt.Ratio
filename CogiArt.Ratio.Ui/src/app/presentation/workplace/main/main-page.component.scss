@@ -52,54 +52,10 @@
   flex: 0 0 auto;
 }
 
-.ratio-chat-status {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  gap: var(--spaceXs);
-}
-
-.ratio-chat-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  resize: none;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: var(--standartTextColor);
-  caret-color: var(--standartTextCaretColor);
-}
-
-.ratio-chat-input:focus,
-.ratio-chat-input:disabled {
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  color: var(--standartTextColor);
-}
-
-.ratio-chat-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .ratio-chat-empty {
   margin: auto 0;
   text-align: center;
   color: var(--colorLabel);
-}
-
-.ratio-chat-working {
-  display: flex;
-  align-items: center;
-  gap: var(--spaceSm);
-  margin: 0;
-  font-size: var(--fontSizeSmall);
-  color: var(--colorLabel);
-}
-
-.ratio-chat-spinner {
-  color: var(--SpinnerColor);
 }
 
 .ratio-message {
@@ -230,15 +186,9 @@
 }
 
 .ratio-confirm-expires,
-.ratio-chat-hint,
 .ratio-stop {
   margin: 0;
   color: var(--colorWorkplaceHeadline);
-}
-
-.ratio-chat-error {
-  margin: 0;
-  color: var(--colorInvalid);
 }
 
 .ratio-confirm-actions {
@@ -269,32 +219,6 @@
   border-radius: var(--radiusMd);
 }
 
-.ratio-chat-segments {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spaceXs);
-  flex: 0 1 auto;
-  max-width: 40%;
-  max-height: 10rem;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.ratio-chat-segment {
-  display: flex;
-  gap: var(--spaceSm);
-  align-items: flex-start;
-}
-
-.ratio-chat-segment-text {
-  flex: 1;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.ratio-chat-segment-pasted,
 .ratio-message-pasted {
   margin: var(--spaceXs) 0;
   padding: var(--spaceXs) var(--spaceSm);
@@ -302,7 +226,6 @@
   background: var(--backgroundColorSubCards);
 }
 
-.ratio-chat-segment-label,
 .ratio-message-pasted-label {
   display: block;
   font-size: var(--fontSizeSmall);

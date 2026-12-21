@@ -2,9 +2,10 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SpeechCorrectionOutcome, SpeechInputController } from '@cogiart/common/speech';
+import { SpeechCorrectionOutcome } from '@cogiart/common/speech';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { beforeInput, inputEvent, pasteEvent } from '../../../testing/input-events.testing';
+import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { MainPageComponent } from './main-page.component';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
@@ -66,7 +67,7 @@ describe('Composer contract of the main page: what the owner writes, how it is s
   }
 
   function dictate(text: string): void {
-    const speech = fixture.debugElement.injector.get(SpeechInputController);
+    const speech = composerOf(fixture).speech;
     speech.transcripts.next({ text, beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
     TestBed.tick();
     fixture.detectChanges();

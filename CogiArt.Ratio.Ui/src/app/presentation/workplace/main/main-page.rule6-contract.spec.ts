@@ -2,9 +2,10 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SpeechCorrectionOutcome, SpeechInputController } from '@cogiart/common/speech';
+import { SpeechCorrectionOutcome } from '@cogiart/common/speech';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { beforeInput, compositionEnd, compositionStart, dropEvent, inputEvent, pasteEvent } from '../../../testing/input-events.testing';
+import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { MainPageComponent } from './main-page.component';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
@@ -69,7 +70,7 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
   }
 
   function dictate(text: string, correction: string): void {
-    const speech = fixture.debugElement.injector.get(SpeechInputController);
+    const speech = composerOf(fixture).speech;
     speech.transcripts.next({ text, beforeCleanup: null, correction: correction as typeof SpeechCorrectionOutcome.SKIPPED });
     TestBed.tick();
     fixture.detectChanges();
@@ -147,7 +148,7 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
     pressEnter();
 
     TestBed.inject(HttpTestingController).expectNone('/api/runs');
-    expect(fixture.componentInstance.canSend()).toBe(false);
+    expect(composerOf(fixture).canSend()).toBe(false);
   });
 
   it('sends typed text as Speech', () => {
@@ -181,14 +182,14 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
   });
 
   it('sends text set without any event, as a programmatic prefill, as Pasted and never as Speech', () => {
-    fixture.componentInstance.draft.set('Prefilled');
+    composerOf(fixture).draft.set('Prefilled');
 
     expect(sent()).toEqual([{ kind: 'Pasted', text: 'Prefilled' }]);
   });
 
   it('sends a prefill that follows typed text as Pasted and keeps the typed words as Speech', () => {
     typeText('Words ');
-    fixture.componentInstance.draft.set('Words PREFILL');
+    composerOf(fixture).draft.set('Words PREFILL');
 
     expect(sent()).toEqual([
       { kind: 'Speech', text: 'Words ' },
@@ -197,7 +198,7 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
   });
 
   it('never turns a programmatic prefill into Speech when a paste follows it', () => {
-    fixture.componentInstance.draft.set('Words PREFILL');
+    composerOf(fixture).draft.set('Words PREFILL');
     fixture.detectChanges();
     caretAtEnd();
     field.dispatchEvent(pasteEvent('X'));
@@ -208,7 +209,7 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
   });
 
   it('never turns a prefill into Speech when a paste lands before it', () => {
-    fixture.componentInstance.draft.set('PREFILL');
+    composerOf(fixture).draft.set('PREFILL');
     fixture.detectChanges();
     field.setSelectionRange(0, 0);
     field.dispatchEvent(pasteEvent('X'));
@@ -269,8 +270,8 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
     field.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(true);
-    expect(fixture.componentInstance.segments()).toEqual([]);
-    expect(fixture.componentInstance.draft()).toBe('My words here');
+    expect(composerOf(fixture).segments()).toEqual([]);
+    expect(composerOf(fixture).draft()).toBe('My words here');
     expect(field.value).toBe('My words here');
     expect(field.selectionStart).toBe(start);
     expect(field.selectionEnd).toBe(end);
@@ -290,7 +291,7 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
   it('inserts a raw dictation (correction skipped) into the draft and sends it as Speech', () => {
     dictate('Please call Anna', SpeechCorrectionOutcome.SKIPPED);
 
-    expect(fixture.componentInstance.draft()).toBe('Please call Anna');
+    expect(composerOf(fixture).draft()).toBe('Please call Anna');
     expect(field.value).toBe('Please call Anna');
     expect(sent()).toEqual([{ kind: 'Speech', text: 'Please call Anna' }]);
   });
@@ -298,14 +299,14 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
   it('sends a dictation the AI corrected as Speech too, because the owner sees and corrects it before sending', () => {
     dictate('Please call Anna.', SpeechCorrectionOutcome.CORRECTED);
 
-    expect(fixture.componentInstance.draft()).toBe('Please call Anna.');
+    expect(composerOf(fixture).draft()).toBe('Please call Anna.');
     expect(sent()).toEqual([{ kind: 'Speech', text: 'Please call Anna.' }]);
   });
 
   it('never lets a dictation announcement cover a different text written in the same turn: the prefill stays Pasted', () => {
-    const speech = fixture.debugElement.injector.get(SpeechInputController);
+    const speech = composerOf(fixture).speech;
     speech.transcripts.next({ text: 'Please call Anna', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
-    fixture.componentInstance.draft.set('Prefilled');
+    composerOf(fixture).draft.set('Prefilled');
     TestBed.tick();
     fixture.detectChanges();
 
@@ -357,7 +358,7 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
     dictate('Please call Anna', SpeechCorrectionOutcome.SKIPPED);
 
     expect(field.value).toBe('Please call Anna');
-    expect(fixture.componentInstance.draft()).toBe('Please call Anna');
+    expect(composerOf(fixture).draft()).toBe('Please call Anna');
     expect(sent()).toEqual([{ kind: 'Speech', text: 'Please call Anna' }]);
   });
 
@@ -365,8 +366,8 @@ describe('Rule 6 contract of the composer: the segments the page sends depend on
     typeText('abc');
     emptyFieldWithoutTypedEvent();
 
-    expect(fixture.componentInstance.canSend()).toBe(false);
-    fixture.componentInstance.send({ text: '', runs: [] } as never);
+    expect(composerOf(fixture).canSend()).toBe(false);
+    composerOf(fixture).send({ text: '', runs: [] } as never);
     TestBed.inject(HttpTestingController).expectNone('/api/runs');
   });
 });

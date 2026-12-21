@@ -1,0 +1,152 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The request composer of Ratio: CogiArt.Common's bar field with its dictation, the owner's open draft and the closed segments (pasted
+ * blocks and the owner's words before them). What the owner types or dictates is speech; anything pasted, dropped or entered another way
+ * becomes a marked, read-only block with a remove button (the kind comes from the input event, never from the text; an input the field
+ * cannot classify counts as pasted). The owner's field is the bar field (the input event decides the origin of every run of text, Typed and
+ * Dictated count as speech, Foreign as pasted: segmentKindOfOrigin); the composer turns a foreign text the field diverts into a pasted block
+ * and a dictation announced by the bar into speech in the draft. On submit it emits the segments in order; the page that owns the
+ * conversation sends them and calls clear() once the request was accepted. The composer owns the draft, so it keeps it while its page is only hidden.
+ * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
+ * @param working - True while a run works in the background or a decision is on its way (locks the field and the send button)
+ * @param waiting - True while a confirmation card waits (locks the field and the send button, shows the hint to decide first)
+ * @param activityKey - The i18n key of the working indicator, or null while nothing works
+ * @param errorKey - The i18n key of the last failure, or null
+ * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
+ * @param stopRequested - Emits when the owner presses the stop button of the frame
+ * @param draft - The owner's open words in the input
+ * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
+ * names its block by kind and its number among the blocks of that kind, and the input points to the list with aria-describedby while it exists
+ */
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import {
+  KcBarComponent,
+  KcBarDictation,
+  KcBarFieldDirective,
+  KcBarForeignInsertion,
+  KcBarSegmentsDirective,
+  KcBarStatusDirective,
+  KcBarSubmission,
+} from '@cogiart/common/bar';
+import { SpeechInputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
+import { TranslateModule } from '@ngx-translate/core';
+import {
+  DICTATION_SEPARATOR,
+  PASTED,
+  SEGMENT_REMOVE_PASTED_KEY,
+  SEGMENT_REMOVE_SPEECH_KEY,
+  TRAILING_WHITESPACE,
+} from '../../../domain/constants/run.constants';
+import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
+import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-origin.helper';
+import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
+
+@Component({
+  selector: 'ratio-request-composer',
+  imports: [TranslateModule, KcBarComponent, KcBarFieldDirective, KcBarSegmentsDirective, KcBarStatusDirective],
+  providers: [SpeechInputController],
+  templateUrl: './request-composer.component.html',
+  styleUrl: './request-composer.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RequestComposerComponent {
+  private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
+  private readonly field = viewChild.required(KcBarFieldDirective);
+
+  readonly speech = inject(SpeechInputController);
+  readonly busy = input(false);
+  readonly working = input(false);
+  readonly waiting = input(false);
+  readonly activityKey = input<string | null>(null);
+  readonly errorKey = input<string | null>(null);
+  readonly submitted = output<RequestSegment[]>();
+  readonly stopRequested = output<void>();
+
+  readonly draft = signal('');
+  readonly segments = signal<RequestSegment[]>([]);
+  readonly pasted = PASTED;
+  readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && hasContent(this.segments(), this.draft()));
+
+  constructor() {
+    const speechSettings = inject(SpeechSettingsRevisionService);
+    effect(() => {
+      speechSettings.revision();
+      untracked(() => this.speech.refresh());
+    });
+  }
+
+  send(submission: KcBarSubmission): void {
+    if (!this.canSend()) {
+      return;
+    }
+
+    const segments = messageSegments(this.segments(), submission.runs);
+    if (segments.length === 0) {
+      return;
+    }
+
+    this.submitted.emit(segments);
+  }
+
+  clear(): void {
+    this.segments.set([]);
+    this.draft.set('');
+  }
+
+  typed(text: string): void {
+    this.draft.set(text);
+  }
+
+  syncDraft(): void {
+    const text = this.chatInput().nativeElement.value;
+    if (text !== this.draft()) {
+      this.draft.set(text);
+    }
+  }
+
+  takeForeign(insertion: KcBarForeignInsertion): void {
+    this.segments.update((segments) => withForeign(segments, insertion.beforeRuns, insertion.inserted));
+    this.draft.set(insertion.after);
+  }
+
+  restored(text: string): void {
+    this.draft.set(text);
+  }
+
+  dictated(dictation: KcBarDictation): void {
+    if (dictation.text.trim().length === 0) {
+      return;
+    }
+
+    const input = this.chatInput().nativeElement;
+    const text = input.value;
+    const start = input.selectionStart ?? text.length;
+    const end = input.selectionEnd ?? text.length;
+    if (segmentKindOfOrigin(dictation.origin) === PASTED) {
+      const before = liveRunsBefore(this.field().runs(), text.slice(0, start));
+      this.segments.update((segments) => withForeign(segments, before, dictation.text));
+      this.draft.set(text.slice(end));
+      return;
+    }
+
+    const before = text.slice(0, start);
+    const separator = before.length > 0 && !TRAILING_WHITESPACE.test(before) ? DICTATION_SEPARATOR : '';
+    const next = before + separator + dictation.text + text.slice(end);
+    this.field().adopt(next, dictation.origin);
+    this.draft.set(next);
+  }
+
+  removeLabelKey(segment: RequestSegment): string {
+    return segment.kind === PASTED ? SEGMENT_REMOVE_PASTED_KEY : SEGMENT_REMOVE_SPEECH_KEY;
+  }
+
+  ordinal(index: number): number {
+    const segments = this.segments();
+    return segments.slice(0, index + 1).filter((segment) => segment.kind === segments[index].kind).length;
+  }
+
+  removeSegment(index: number): void {
+    this.segments.update((segments) => segments.filter((_, position) => position !== index));
+  }
+}

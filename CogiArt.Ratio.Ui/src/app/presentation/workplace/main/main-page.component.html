@@ -117,83 +117,15 @@
     </div>
     </div>
 
-    <kc-bar
-      #bar
+    <ratio-request-composer
       class="ratio-composer"
-      role="conduct"
-      [roleName]="'ratio.role' | translate"
-      [speech]="speech"
-      [canFold]="false"
-      [showGrip]="false"
-      [showFold]="false"
-      [showConversation]="false"
-      [multiline]="true"
-      [canSend]="canSend()"
-      [busy]="working() || waiting()"
+      [busy]="busy()"
+      [working]="working()"
+      [waiting]="waiting()"
+      [activityKey]="activityKey()"
+      [errorKey]="errorKey()"
       (submitted)="send($event)"
       (stopRequested)="cancel()"
-      (dictated)="dictated($event)"
-    >
-      @if (activityKey() || waiting() || errorKey()) {
-        <div kcBarStatus class="ratio-chat-status">
-          @if (activityKey(); as key) {
-            <p id="ratio-chat-working" class="ratio-chat-working" role="status">
-              <span class="spinner-border spinner-border-sm ratio-chat-spinner" aria-hidden="true"></span>
-              {{ key | translate }}
-            </p>
-          }
-
-          @if (waiting()) {
-            <p id="ratio-chat-decide-first" class="ratio-chat-hint">{{ 'ratio.chat.decide-first' | translate }}</p>
-          }
-
-          @if (errorKey(); as key) {
-            <p id="ratio-chat-error" class="ratio-chat-error" role="alert">{{ key | translate }}</p>
-          }
-        </div>
-      }
-
-      @if (segments().length > 0) {
-        <ol kcBarSegments id="ratio-chat-segments" class="ratio-chat-segments">
-          @for (segment of segments(); track $index) {
-            <li class="ratio-chat-segment" [class.ratio-chat-segment-pasted]="segment.kind === pasted">
-              @if (segment.kind === pasted) {
-                <span class="ratio-chat-segment-label">{{ 'ratio.chat.pasted-label' | translate }}</span>
-              }
-              <span class="ratio-chat-segment-text">{{ segment.text }}</span>
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm ratio-chat-segment-remove"
-                [disabled]="busy()"
-                [attr.aria-label]="removeLabelKey(segment) | translate: { n: ordinal($index) }"
-                (click)="removeSegment($index)"
-              >
-                {{ 'ratio.chat.segment-remove' | translate }}
-              </button>
-            </li>
-          }
-        </ol>
-      }
-
-      <label class="sr-only" for="ratio-chat-input">{{ 'ratio.chat.input-label' | translate }}</label>
-      <textarea
-        #chatInput
-        id="ratio-chat-input"
-        class="form-control ratio-chat-input"
-        rows="1"
-        kcBarGrow
-        [attr.aria-describedby]="segments().length > 0 ? 'ratio-chat-segments' : null"
-        [disabled]="busy() || working() || waiting()"
-        [placeholder]="'ratio.chat.placeholder' | translate"
-        [value]="draft()"
-        [kcBarField]="draft()"
-        kcBarForeign="divert"
-        [kcBarTalk]="bar.holdToTalk()"
-        (input)="syncDraft()"
-        (typedChange)="typed($event)"
-        (textRestored)="restored($event)"
-        (foreignDiverted)="takeForeign($event)"
-      ></textarea>
-    </kc-bar>
+    />
   </section>
 </main>

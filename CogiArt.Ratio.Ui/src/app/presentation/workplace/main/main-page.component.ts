@@ -1,12 +1,10 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Main page "Ratio": the conversation with the orchestrator. The owner writes a request: what the owner types or dictates is
- * speech; anything pasted, dropped or entered another way becomes a marked, read-only block with a remove button (the kind comes from
- * the input event, never from the text; an input the page cannot classify counts as pasted); the request is sent as these segments in
- * order, and the conversation marks the pasted segments of the owner's messages; the owner's field is CogiArt.Common's bar field (the input
- * event decides the origin of every run of text, Typed and Dictated count as speech, Foreign as pasted: segmentKindOfOrigin), and the page
- * turns a foreign text the field diverts into a pasted block and a dictation announced by the bar into speech in the draft; the run works in the background and the
+ * Main page "Ratio": the conversation with the orchestrator. The owner writes a request in the request composer (<ratio-request-composer>: what
+ * the owner types or dictates is speech, anything pasted or dropped a marked block; the composer owns the draft and the segments and emits
+ * them on submit; the page sends them and clears the composer once the request was accepted); the conversation marks the pasted segments of
+ * the owner's messages; the run works in the background and the
  * page polls it every second while it works (only the new messages, from the run's message cursor), with a Cancel button. It shows the
  * owner's and Ratio's messages run by run, a confirmation card for every tool call that waits (app, tool, exactly the stored
  * arguments, until when; buttons Allow and Decline, the only way a waiting call runs, enabled only while the run waits; a new request
@@ -32,9 +30,6 @@
  * acts on that run's memory part, cancels it or sends a new message (a re-read when the page returns keeps it)
  * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
- * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
- * names its block by kind and its number among the blocks of that kind, and the input points to the list with aria-describedby while it exists
- * @param draft - The owner's open words in the input
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param visible - False while the shell shows another page (the main page stays alive, only hidden); when it turns true again, every
  * run that is not working and has cards or items in its memory part is read once, and only its memory part is replaced (no polling)
@@ -58,16 +53,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  KcBarComponent,
-  KcBarDictation,
-  KcBarFieldDirective,
-  KcBarForeignInsertion,
-  KcBarSegmentsDirective,
-  KcBarStatusDirective,
-  KcBarSubmission,
-} from '@cogiart/common/bar';
-import { SpeechInputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, retry, switchMap, timer } from 'rxjs';
 import {
@@ -77,7 +62,6 @@ import {
   ConfirmationDecision,
   DECISION_TRACE_KEYS,
   DECLINE,
-  DICTATION_SEPARATOR,
   ERROR_BUSY_KEY,
   ERROR_FAILED_KEY,
   ERROR_MESSAGE_INVALID_KEY,
@@ -96,11 +80,8 @@ import {
   PASTED,
   POLL_INTERVAL_MS,
   POLL_RETRIES,
-  SEGMENT_REMOVE_PASTED_KEY,
-  SEGMENT_REMOVE_SPEECH_KEY,
   STOP_REASON_KEYS,
   STOPPED,
-  TRAILING_WHITESPACE,
   WORKING,
   WORKING_CONFIRMED_KEY,
   WORKING_KEY,
@@ -108,7 +89,6 @@ import {
 import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../../../domain/constants/memory.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
-import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
@@ -116,7 +96,7 @@ import { PendingConfirmation } from '../../../domain/models/runs/pending-confirm
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { RunsService } from '../../../application/runs/runs.service';
 import { RunMemoryComponent } from './run-memory/run-memory.component';
-import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-origin.helper';
+import { RequestComposerComponent } from '../../shared/request-composer/request-composer.component';
 
 @Component({
   selector: 'ratio-main-page',
@@ -124,12 +104,8 @@ import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-ori
     TranslateModule,
     DatePipe,
     RunMemoryComponent,
-    KcBarComponent,
-    KcBarFieldDirective,
-    KcBarSegmentsDirective,
-    KcBarStatusDirective,
+    RequestComposerComponent,
   ],
-  providers: [SpeechInputController],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -140,11 +116,9 @@ export class MainPageComponent {
   private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
   private followEnd = true;
   private shownItems = 0;
-  private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
-  private readonly field = viewChild.required(KcBarFieldDirective);
+  private readonly composer = viewChild.required(RequestComposerComponent);
   private wasHidden = false;
 
-  readonly speech = inject(SpeechInputController);
   readonly visible = input(true);
   readonly openSettings = output<SettingsSection>();
 
@@ -154,8 +128,6 @@ export class MainPageComponent {
   readonly lapsedRuns = signal<ReadonlySet<string>>(new Set());
   readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
   readonly errorKey = signal<string | null>(null);
-  readonly draft = signal('');
-  readonly segments = signal<RequestSegment[]>([]);
   readonly pasted = PASTED;
   readonly ownerRole = OWNER_ROLE;
   readonly approve = APPROVE;
@@ -165,7 +137,6 @@ export class MainPageComponent {
   readonly notices = computed<ConnectionNotice[]>(() => this.runs().at(-1)?.notices ?? []);
   readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
   readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
-  readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && hasContent(this.segments(), this.draft()));
   readonly activityKey = computed(() => {
     if (this.deciding()) {
       return WORKING_CONFIRMED_KEY;
@@ -189,12 +160,6 @@ export class MainPageComponent {
   );
 
   constructor() {
-    const speechSettings = inject(SpeechSettingsRevisionService);
-    effect(() => {
-      speechSettings.revision();
-      untracked(() => this.speech.refresh());
-    });
-
     effect(() => {
       const visible = this.visible();
       const returned = visible && this.wasHidden;
@@ -257,81 +222,15 @@ export class MainPageComponent {
     return !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }
 
-  send(submission: KcBarSubmission): void {
-    if (!this.canSend()) {
-      return;
-    }
-
-    const segments = messageSegments(this.segments(), submission.runs);
-    if (segments.length === 0) {
-      return;
-    }
-
+  send(segments: RequestSegment[]): void {
     const previous = this.runs().at(-1)?.id ?? null;
     this.followEnd = true;
     this.lapsedRuns.set(new Set());
     this.track(this.service.start(segments, previous), (view) => {
       this.runs.update((runs) => [...runs, view]);
-      this.segments.set([]);
-      this.draft.set('');
+      this.composer().clear();
       this.pollWhileWorking(view);
     });
-  }
-
-  typed(text: string): void {
-    this.draft.set(text);
-  }
-
-  syncDraft(): void {
-    const text = this.chatInput().nativeElement.value;
-    if (text !== this.draft()) {
-      this.draft.set(text);
-    }
-  }
-
-  takeForeign(insertion: KcBarForeignInsertion): void {
-    this.segments.update((segments) => withForeign(segments, insertion.beforeRuns, insertion.inserted));
-    this.draft.set(insertion.after);
-  }
-
-  restored(text: string): void {
-    this.draft.set(text);
-  }
-
-  dictated(dictation: KcBarDictation): void {
-    if (dictation.text.trim().length === 0) {
-      return;
-    }
-
-    const input = this.chatInput().nativeElement;
-    const text = input.value;
-    const start = input.selectionStart ?? text.length;
-    const end = input.selectionEnd ?? text.length;
-    if (segmentKindOfOrigin(dictation.origin) === PASTED) {
-      const before = liveRunsBefore(this.field().runs(), text.slice(0, start));
-      this.segments.update((segments) => withForeign(segments, before, dictation.text));
-      this.draft.set(text.slice(end));
-      return;
-    }
-
-    const before = text.slice(0, start);
-    const separator = before.length > 0 && !TRAILING_WHITESPACE.test(before) ? DICTATION_SEPARATOR : '';
-    const next = before + separator + dictation.text + text.slice(end);
-    this.field().adopt(next, dictation.origin);
-    this.draft.set(next);
-  }
-
-  removeLabelKey(segment: RequestSegment): string {
-    return segment.kind === PASTED ? SEGMENT_REMOVE_PASTED_KEY : SEGMENT_REMOVE_SPEECH_KEY;
-  }
-
-  ordinal(index: number): number {
-    const segments = this.segments();
-    return segments.slice(0, index + 1).filter((segment) => segment.kind === segments[index].kind).length;
-  }
-
-  removeSegment(index: number): void {
-    this.segments.update((segments) => segments.filter((_, position) => position !== index));
   }
 
   decide(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {

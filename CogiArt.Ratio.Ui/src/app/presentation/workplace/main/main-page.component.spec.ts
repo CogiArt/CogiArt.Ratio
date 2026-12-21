@@ -7,12 +7,13 @@ import { fileURLToPath } from 'url';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { KcBarComponent, KcBarFieldDirective, KcBarOrigin } from '@cogiart/common/bar';
-import { SpeechInputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
+import { SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../../../domain/constants/memory.constants';
 import { activeItem, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
+import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { beforeInput, inputEvent, pasteEvent } from '../../../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
@@ -90,7 +91,7 @@ describe('MainPageComponent', () => {
   }
 
   describe('uniform bar look', () => {
-    const stylesheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'main-page.component.scss'), 'utf8');
+    const stylesheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../shared/request-composer/request-composer.component.scss'), 'utf8');
 
     it('starts the field as one line in the multiline frame and lets it grow', () => {
       const { element } = render();
@@ -205,10 +206,10 @@ describe('MainPageComponent', () => {
   it('blocks a new request while a card waits', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([waitingRun()]);
-    fixture.componentInstance.draft.set('Something else');
+    composerOf(fixture).draft.set('Something else');
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.canSend()).toBe(false);
+    expect(composerOf(fixture).canSend()).toBe(false);
     expect(element.querySelector(SEND_BUTTON)).toBeNull();
     expect(element.querySelector('#ratio-chat-decide-first')).not.toBeNull();
   });
@@ -222,7 +223,7 @@ describe('MainPageComponent', () => {
     chatInput(element).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 
     TestBed.inject(HttpTestingController).expectNone('/api/runs');
-    expect(fixture.componentInstance.draft()).toBe('Something else');
+    expect(composerOf(fixture).draft()).toBe('Something else');
   });
 
   it('sends Decline from the decline button and continues the conversation of the last run', () => {
@@ -320,7 +321,7 @@ describe('MainPageComponent', () => {
       fixture.detectChanges();
       expect(element.querySelector('#ratio-chat-working')).not.toBeNull();
       expect(element.querySelector('.kc-bar-stop')).not.toBeNull();
-      expect(fixture.componentInstance.canSend()).toBe(false);
+      expect(composerOf(fixture).canSend()).toBe(false);
 
       vi.advanceTimersByTime(1000);
       const poll = controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`);
@@ -587,7 +588,7 @@ describe('MainPageComponent', () => {
       });
       await firstValueFrom(translate.use('en'));
       const { fixture, element } = render();
-      fixture.componentInstance.segments.set(segments);
+      composerOf(fixture).segments.set(segments);
       fixture.detectChanges();
       return { element };
     }
@@ -655,11 +656,11 @@ describe('MainPageComponent', () => {
       input.dispatchEvent(pasteEvent('PASTE'));
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.segments()).toEqual([
+      expect(composerOf(fixture).segments()).toEqual([
         { kind: 'Speech', text: 'Before ' },
         { kind: 'Pasted', text: 'PASTE' },
       ]);
-      expect(fixture.componentInstance.draft()).toBe('after');
+      expect(composerOf(fixture).draft()).toBe('after');
       expect(input.value).toBe('after');
     });
 
@@ -686,7 +687,7 @@ describe('MainPageComponent', () => {
 
     describe('dictation announced by the bar', () => {
       function dictate(fixture: ReturnType<typeof render>['fixture'], text: string, correction: 'skipped' | 'corrected' = 'skipped'): void {
-        fixture.debugElement.injector.get(SpeechInputController).transcripts.next({ text, beforeCleanup: null, correction });
+        composerOf(fixture).speech.transcripts.next({ text, beforeCleanup: null, correction });
         fixture.detectChanges();
       }
 
@@ -697,9 +698,9 @@ describe('MainPageComponent', () => {
         input.setSelectionRange(9, 9);
         dictate(fixture, 'tomorrow');
 
-        expect(fixture.componentInstance.draft()).toBe('Call Anna tomorrow');
+        expect(composerOf(fixture).draft()).toBe('Call Anna tomorrow');
         expect(input.value).toBe('Call Anna tomorrow');
-        expect(fixture.componentInstance.segments()).toEqual([]);
+        expect(composerOf(fixture).segments()).toEqual([]);
       });
 
       it('replaces the selection and keeps the text behind it', () => {
@@ -709,17 +710,17 @@ describe('MainPageComponent', () => {
         input.setSelectionRange(5, 6);
         dictate(fixture, 'Anna');
 
-        expect(fixture.componentInstance.draft()).toBe('Call Anna now');
+        expect(composerOf(fixture).draft()).toBe('Call Anna now');
         expect(input.value).toBe('Call Anna now');
       });
 
       it('inserts the first dictation without a separator and ignores a blank one', () => {
         const { fixture, element } = render();
         dictate(fixture, '   ');
-        expect(fixture.componentInstance.draft()).toBe('');
+        expect(composerOf(fixture).draft()).toBe('');
 
         dictate(fixture, 'Hello', 'corrected');
-        expect(fixture.componentInstance.draft()).toBe('Hello');
+        expect(composerOf(fixture).draft()).toBe('Hello');
         expect(chatInput(element).value).toBe('Hello');
       });
 
@@ -732,11 +733,11 @@ describe('MainPageComponent', () => {
         bar.dictated.emit({ text: 'FOREIGN', origin: KcBarOrigin.FOREIGN, beforeCleanup: null });
         fixture.detectChanges();
 
-        expect(fixture.componentInstance.segments()).toEqual([
+        expect(composerOf(fixture).segments()).toEqual([
           { kind: 'Speech', text: 'Before ' },
           { kind: 'Pasted', text: 'FOREIGN' },
         ]);
-        expect(fixture.componentInstance.draft()).toBe('after');
+        expect(composerOf(fixture).draft()).toBe('after');
         expect(input.value).toBe('after');
       });
     });
@@ -747,7 +748,7 @@ describe('MainPageComponent', () => {
       field.textRestored.emit('before the space');
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.draft()).toBe('before the space');
+      expect(composerOf(fixture).draft()).toBe('before the space');
     });
 
     it('asks for the speech status when it opens and draws the microphone once the recognition is ready', () => {
@@ -757,7 +758,7 @@ describe('MainPageComponent', () => {
       http.expectOne(SPEECH_STATUS_URL).flush(READY_STATUS);
       fixture.detectChanges();
 
-      expect(fixture.componentInstance.speech.available()).toBe(true);
+      expect(composerOf(fixture).speech.available()).toBe(true);
       expect(element.querySelector('.kc-bar-microphone')).not.toBeNull();
     });
 
@@ -769,7 +770,7 @@ describe('MainPageComponent', () => {
 
       const microphone = element.querySelector('.kc-bar-row .kc-bar-microphone') as HTMLButtonElement;
       const hint = element.querySelector('.kc-bar-speech-hint') as HTMLElement;
-      expect(fixture.componentInstance.speech.available()).toBe(false);
+      expect(composerOf(fixture).speech.available()).toBe(false);
       expect(microphone.getAttribute('aria-disabled')).toBe('true');
       expect(element.querySelector('.kc-bar-row > .kc-bar-speech-message')).toBeNull();
       expect(element.querySelector('.kc-bar-row > kc-speech-local-unreachable-hint')).toBeNull();
@@ -802,12 +803,12 @@ describe('MainPageComponent', () => {
       fixture.detectChanges();
 
       http.expectOne(SPEECH_STATUS_URL).flush(READY_STATUS);
-      expect(fixture.componentInstance.speech.available()).toBe(true);
+      expect(composerOf(fixture).speech.available()).toBe(true);
     });
     it('draws the microphone locked while the speech recognition is not available, and keeps the page usable', () => {
       const { fixture, element } = render();
 
-      expect(fixture.componentInstance.speech.available()).toBe(false);
+      expect(composerOf(fixture).speech.available()).toBe(false);
       expect(element.querySelector('.kc-bar-microphone')?.getAttribute('aria-disabled')).toBe('true');
       type(element, 'Works without speech');
       fixture.detectChanges();
@@ -835,7 +836,7 @@ describe('MainPageComponent', () => {
 
       (element.querySelector('.ratio-chat-segment-remove') as HTMLButtonElement).click();
       fixture.detectChanges();
-      expect(fixture.componentInstance.segments()).toEqual([{ kind: 'Pasted', text: 'Second' }]);
+      expect(composerOf(fixture).segments()).toEqual([{ kind: 'Pasted', text: 'Second' }]);
       expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(false);
     });
 

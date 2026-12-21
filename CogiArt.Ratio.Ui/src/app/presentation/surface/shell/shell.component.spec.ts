@@ -9,6 +9,7 @@ import { FakeSessionState } from '../../../testing/fake-session-state.testing';
 import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
 import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
+import { composerOf } from '../../../testing/request-composer.testing';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 
 const RUN_ID = '33333333-3333-3333-3333-333333333333';
@@ -128,7 +129,7 @@ describe('ShellComponent', () => {
     it('keeps the same main page with its draft, run and confirmation card while the memory page is open', async () => {
       const app = await signedIn();
       const before = mainPage(app).componentInstance as MainPageComponent;
-      before.draft.set('unsent words');
+      composerOf(app.fixture).draft.set('unsent words');
       before.runs.set([
         run('AwaitingConfirmation', [{ id: 'p1', connectionName: 'Dictor', toolName: 'create_draft', title: null, arguments: '{}', expiresUtc: '2026-12-18T12:00:00Z', earlierCallMayHaveRun: false }], 1),
       ]);
@@ -145,19 +146,18 @@ describe('ShellComponent', () => {
       expect(after).toBe(before);
       expect(mainPage(app).nativeElement.hidden).toBe(false);
       expect(app.element.querySelector('ratio-memory-page')).toBeNull();
-      expect(after.draft()).toBe('unsent words');
+      expect(composerOf(app.fixture).draft()).toBe('unsent words');
       expect(after.runs()[0].id).toBe(RUN_ID);
       expect(app.element.querySelector('.ratio-confirm-app')).not.toBeNull();
     });
 
     it('keeps the draft over a visit to the settings and the unsent text stays in the field', async () => {
       const app = await signedIn();
-      const page = mainPage(app).componentInstance as MainPageComponent;
-      page.draft.set('still here');
+      composerOf(app.fixture).draft.set('still here');
       await app.go('/settings');
       expect(mainPage(app).nativeElement.hidden).toBe(true);
       await app.go('/ratio');
-      expect((mainPage(app).componentInstance as MainPageComponent).draft()).toBe('still here');
+      expect(composerOf(app.fixture).draft()).toBe('still here');
     });
 
     it('reads the memory part of a run with a card once when the owner returns from the memory page', async () => {
