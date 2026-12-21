@@ -66,7 +66,6 @@ import {
   KcBarSegmentsDirective,
   KcBarStatusDirective,
   KcBarSubmission,
-  KcBarTrailingDirective,
 } from '@klacks/common/bar';
 import { SpeechInputController, SpeechSettingsRevisionService } from '@klacks/common/speech';
 import { TranslateModule } from '@ngx-translate/core';
@@ -129,7 +128,6 @@ import { segmentKindOfOrigin } from './segment-kind-of-origin.helper';
     KcBarFieldDirective,
     KcBarSegmentsDirective,
     KcBarStatusDirective,
-    KcBarTrailingDirective,
   ],
   providers: [SpeechInputController],
   templateUrl: './main-page.component.html',

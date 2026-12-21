@@ -15,6 +15,18 @@
   }
 
   <section id="regista-chat" class="regista-chat" [attr.aria-label]="'regista.chat.label' | translate">
+    <div id="regista-conversation" class="regista-conversation">
+      <div class="regista-conversation-tools">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          id="regista-chat-new"
+          [disabled]="busy() || working() || runs().length === 0"
+          (click)="startOver()"
+        >
+          {{ 'regista.chat.new' | translate }}
+        </button>
+      </div>
     <div id="regista-chat-log" #chatLog class="regista-chat-log card-outline" role="log" aria-live="polite" (scroll)="onLogScroll()">
       @for (run of runs(); track run.id) {
         @for (message of run.messages; track $index) {
@@ -103,6 +115,7 @@
         <p id="regista-chat-empty" class="regista-chat-empty">{{ 'regista.chat.empty' | translate }}</p>
       }
     </div>
+    </div>
 
     <kc-bar
       #bar
@@ -114,6 +127,7 @@
       [showGrip]="false"
       [showFold]="false"
       [showConversation]="false"
+      [multiline]="true"
       [canSend]="canSend()"
       [busy]="working() || waiting()"
       (submitted)="send($event)"
@@ -166,7 +180,8 @@
         #chatInput
         id="regista-chat-input"
         class="form-control regista-chat-input"
-        rows="3"
+        rows="1"
+        kcBarGrow
         [attr.aria-describedby]="segments().length > 0 ? 'regista-chat-segments' : null"
         [disabled]="busy() || working() || waiting()"
         [placeholder]="'regista.chat.placeholder' | translate"
@@ -179,18 +194,6 @@
         (textRestored)="restored($event)"
         (foreignDiverted)="takeForeign($event)"
       ></textarea>
-
-      <span kcBarTrailing class="regista-chat-actions">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          id="regista-chat-new"
-          [disabled]="busy() || working() || runs().length === 0"
-          (click)="startOver()"
-        >
-          {{ 'regista.chat.new' | translate }}
-        </button>
-      </span>
     </kc-bar>
   </section>
 </main>

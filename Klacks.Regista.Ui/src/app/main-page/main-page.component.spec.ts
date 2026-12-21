@@ -1,6 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { HttpTestingController } from '@angular/common/http/testing';
+import { readFileSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { KcBarComponent, KcBarFieldDirective, KcBarOrigin } from '@klacks/common/bar';
@@ -21,6 +24,7 @@ const RUN_ID = '11111111-1111-1111-1111-111111111111';
 const PENDING_ID = '22222222-2222-2222-2222-222222222222';
 const SEND_BUTTON = '.kc-bar-send';
 const SPEECH_STATUS_URL = '/api/speech/status';
+const UNREACHABLE_STATUS = { engine: 'Local', ready: false, reason: 'Unreachable', chosenModel: null };
 const READY_STATUS = { engine: 'Local', ready: true, reason: null, chosenModel: 'Ready' };
 
 function waitingRun(): RunView {
@@ -84,6 +88,45 @@ describe('MainPageComponent', () => {
     fixture.detectChanges();
     (element.querySelector(SEND_BUTTON) as HTMLButtonElement).click();
   }
+
+  describe('uniform bar look', () => {
+    const stylesheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'main-page.component.scss'), 'utf8');
+
+    it('starts the field as one line in the multiline frame and lets it grow', () => {
+      const { element } = render();
+      const field = chatInput(element);
+
+      expect(field.getAttribute('rows')).toBe('1');
+      expect(element.querySelector('.kc-bar-row')?.classList.contains('kc-bar-row-multiline')).toBe(true);
+      type(element, 'Hello');
+      expect(field.style.getPropertyValue('resize')).toBe('none');
+    });
+
+    it('has no resize handle in its stylesheet', () => {
+      expect(stylesheet).not.toMatch(/resize:\s*(vertical|both|horizontal)/);
+      expect(stylesheet).toMatch(/\.regista-chat-input\s*\{[^}]*resize:\s*none/);
+    });
+
+    it('keeps the new-conversation control out of the bar row and inside the conversation view', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([waitingRun()]);
+      fixture.detectChanges();
+      const control = element.querySelector('#regista-chat-new') as HTMLButtonElement;
+
+      expect(control).not.toBeNull();
+      expect(control.closest('kc-bar')).toBeNull();
+      expect(control.closest('.kc-bar-row')).toBeNull();
+      expect(control.closest('#regista-conversation')).not.toBeNull();
+      expect(control.closest('[role="log"]')).toBeNull();
+    });
+
+    it('shows the role icon of the conduct role, which Common draws in the full role colour', () => {
+      const { element } = render();
+      const icon = element.querySelector('.kc-bar-role-icon kc-icon-brain') as HTMLElement;
+
+      expect(icon.classList.contains('kc-icon-conduct')).toBe(true);
+    });
+  });
 
   it('shows the empty chat with an enabled input and a disabled send button', () => {
     const { element } = render();
@@ -718,14 +761,36 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.kc-bar-microphone')).not.toBeNull();
     });
 
-    it('draws no microphone when the speech service does not answer', () => {
+    it('keeps the microphone in the row, locked, when the speech service does not answer, and puts the hint in a closed popover instead of the row', () => {
       const { fixture, element } = render();
 
-      TestBed.inject(HttpTestingController).expectOne(SPEECH_STATUS_URL).error(new ProgressEvent('error'));
+      TestBed.inject(HttpTestingController).expectOne(SPEECH_STATUS_URL).flush(UNREACHABLE_STATUS);
       fixture.detectChanges();
 
+      const microphone = element.querySelector('.kc-bar-row .kc-bar-microphone') as HTMLButtonElement;
+      const hint = element.querySelector('.kc-bar-speech-hint') as HTMLElement;
       expect(fixture.componentInstance.speech.available()).toBe(false);
-      expect(element.querySelector('.kc-bar-microphone')).toBeNull();
+      expect(microphone.getAttribute('aria-disabled')).toBe('true');
+      expect(element.querySelector('.kc-bar-row > .kc-bar-speech-message')).toBeNull();
+      expect(element.querySelector('.kc-bar-row > kc-speech-local-unreachable-hint')).toBeNull();
+      expect(hint.classList.contains('kc-bar-speech-hint-open')).toBe(false);
+      expect(microphone.getAttribute('aria-describedby')).toBe(hint.id);
+    });
+
+    it('opens the hint on hover and on a click of the locked microphone', () => {
+      const { fixture, element } = render();
+      TestBed.inject(HttpTestingController).expectOne(SPEECH_STATUS_URL).flush(UNREACHABLE_STATUS);
+      fixture.detectChanges();
+      const hint = element.querySelector('.kc-bar-speech-hint') as HTMLElement;
+
+      (element.querySelector('.kc-bar-microphone-wrap') as HTMLElement).dispatchEvent(new Event('mouseenter'));
+      fixture.detectChanges();
+      expect(hint.classList.contains('kc-bar-speech-hint-open')).toBe(true);
+
+      (element.querySelector('.kc-bar-microphone-wrap') as HTMLElement).dispatchEvent(new Event('mouseleave'));
+      (element.querySelector('.kc-bar-microphone') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(hint.classList.contains('kc-bar-speech-hint-open')).toBe(true);
     });
 
     it('asks for the speech status again after the speech settings changed', () => {
@@ -739,11 +804,11 @@ describe('MainPageComponent', () => {
       http.expectOne(SPEECH_STATUS_URL).flush(READY_STATUS);
       expect(fixture.componentInstance.speech.available()).toBe(true);
     });
-    it('keeps the microphone out of the frame while the speech recognition is not available, and the page usable', () => {
+    it('draws the microphone locked while the speech recognition is not available, and keeps the page usable', () => {
       const { fixture, element } = render();
 
       expect(fixture.componentInstance.speech.available()).toBe(false);
-      expect(element.querySelector('.kc-bar-microphone')).toBeNull();
+      expect(element.querySelector('.kc-bar-microphone')?.getAttribute('aria-disabled')).toBe('true');
       type(element, 'Works without speech');
       fixture.detectChanges();
       expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(false);
