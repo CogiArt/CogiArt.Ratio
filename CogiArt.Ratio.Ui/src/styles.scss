@@ -2,3 +2,8 @@
 // (core/styles/kc-global.scss, listed before this file in angular.json); this file adds the looks that only Ratio has so far.
 
 @use "assets/standard-styles/standard-card.scss";
+
+html.ratio-bar-page,
+html.ratio-bar-page body {
+  background: transparent;
+}

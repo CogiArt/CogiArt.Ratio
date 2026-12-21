@@ -62,14 +62,8 @@ import {
   ConfirmationDecision,
   DECISION_TRACE_KEYS,
   DECLINE,
-  ERROR_BUSY_KEY,
-  ERROR_FAILED_KEY,
-  ERROR_MESSAGE_INVALID_KEY,
-  ERROR_NOT_FOUND_KEY,
   EXPIRY_TIME_FORMAT,
   FOLLOW_END_THRESHOLD_PX,
-  HTTP_BAD_REQUEST,
-  HTTP_CONFLICT,
   HTTP_NOT_FOUND,
   NOTICE_KEYS,
   NoticeSection,
@@ -94,6 +88,7 @@ import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { runErrorKey } from '../../../application/runs/run-error-key.helper';
 import { RunsService } from '../../../application/runs/runs.service';
 import { RunMemoryComponent } from './run-memory/run-memory.component';
 import { RequestComposerComponent } from '../../shared/request-composer/request-composer.component';
@@ -436,15 +431,6 @@ export class MainPageComponent {
   }
 
   private errorKeyOf(error: unknown): string {
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
-    if (status === HTTP_CONFLICT) {
-      return ERROR_BUSY_KEY;
-    }
-
-    if (status === HTTP_BAD_REQUEST) {
-      return ERROR_MESSAGE_INVALID_KEY;
-    }
-
-    return status === HTTP_NOT_FOUND ? ERROR_NOT_FOUND_KEY : ERROR_FAILED_KEY;
+    return runErrorKey(error);
   }
 }

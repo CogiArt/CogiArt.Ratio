@@ -1,0 +1,20 @@
+<main id="ratio-bar-page" class="ratio-bar">
+  <h1 id="ratio-bar-headline" class="sr-only">{{ 'ratio.bar.title' | translate }}</h1>
+
+  <ratio-request-composer
+    class="ratio-bar-composer"
+    [busy]="busy()"
+    [working]="false"
+    [waiting]="false"
+    [activityKey]="activityKey()"
+    [errorKey]="errorKey()"
+    (submitted)="send($event)"
+  />
+
+  @if (started()) {
+    <p id="ratio-bar-started" class="ratio-bar-started" role="status">
+      {{ 'ratio.bar.started' | translate }}
+      <a id="ratio-bar-open" class="ratio-bar-open" [routerLink]="ratioUrl">{{ 'ratio.bar.open-in-ratio' | translate }}</a>
+    </p>
+  }
+</main>

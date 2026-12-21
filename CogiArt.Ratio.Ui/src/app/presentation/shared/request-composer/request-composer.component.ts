@@ -89,6 +89,10 @@ export class RequestComposerComponent {
     this.submitted.emit(segments);
   }
 
+  focus(): void {
+    this.chatInput().nativeElement.focus();
+  }
+
   clear(): void {
     this.segments.set([]);
     this.draft.set('');
