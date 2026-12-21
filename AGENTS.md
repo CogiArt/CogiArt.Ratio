@@ -86,7 +86,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 ## Hosting and installation settings (2026-12-19)
 
 Unset, every setting below keeps the development behaviour. Taken from Dictor (`ca14b56`, `1029980`, `97e3d89`, `1349556`, review fix
-`45a905e`); Atrium spec `HeribertG/CogiArt.Atrium` `docs/specs/2026-12-18-atrium-design.md` (§8.6 `register-app --secrets-out`, §8.8
+`45a905e`); Atrium spec `CogiArt/CogiArt.Atrium` `docs/specs/2026-12-18-atrium-design.md` (§8.6 `register-app --secrets-out`, §8.8
 `Atrium__BackupKey`). The installer itself is not built.
 
 - **Windows service** `CogiArtRatio` (`AddWindowsService`; the content root becomes the application folder only then, so
