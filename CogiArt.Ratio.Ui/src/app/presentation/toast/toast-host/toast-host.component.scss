@@ -1,8 +1,10 @@
-.ratio-toast-stack {
+@use "../../surface/layout";
+
+:host {
   position: fixed;
-  inset-block-end: var(--spaceXl);
+  inset-block-start: calc(#{layout.$header-height} + var(--spaceXl));
   inset-inline-end: var(--spaceXl);
-  z-index: 1090;
+  z-index: 1200;
   display: flex;
   flex-direction: column;
   gap: var(--spaceSm);
@@ -12,16 +14,14 @@
 }
 
 .ratio-toast {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spaceMd);
-  padding: var(--spaceMd) var(--spaceLg);
+  width: 100%;
+  max-width: none;
+  pointer-events: auto;
   border: var(--borderWidthThin) solid var(--alertSuccessBorder);
   border-radius: var(--radiusMd);
   background-color: var(--alertSuccessBackground);
   color: var(--alertSuccessText);
   box-shadow: var(--shadowFloating);
-  pointer-events: auto;
 }
 
 .ratio-toast-error {
@@ -30,13 +30,19 @@
   color: var(--alertDangerText);
 }
 
-.ratio-toast-text {
+.toast-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spaceMd);
+}
+
+.toast-text {
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.ratio-toast-close {
+.toast-close {
   flex: 0 0 auto;
   padding: 0;
   border: 0;
@@ -47,10 +53,14 @@
   cursor: pointer;
 }
 
-@media (max-width: 36rem) {
-  .ratio-toast-stack {
+.toast-close:focus-visible {
+  outline: var(--focusRingWidth) solid currentcolor;
+  outline-offset: var(--focusRingOffset);
+}
+
+@media (max-width: layout.$narrow-breakpoint) {
+  :host {
     inset-inline: var(--spaceMd);
-    inset-block-end: var(--spaceMd);
     width: auto;
     max-width: none;
   }

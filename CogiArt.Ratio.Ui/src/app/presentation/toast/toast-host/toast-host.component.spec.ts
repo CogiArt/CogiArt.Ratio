@@ -18,7 +18,7 @@ describe('ToastHostComponent', () => {
     return { fixture, service: TestBed.inject(ToastService), host: fixture.nativeElement as HTMLElement };
   };
 
-  const toastElements = (host: HTMLElement): HTMLElement[] => Array.from(host.querySelectorAll<HTMLElement>('.ratio-toast'));
+  const toastElements = (host: HTMLElement): HTMLElement[] => Array.from(host.querySelectorAll<HTMLElement>('ngb-toast'));
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -53,6 +53,18 @@ describe('ToastHostComponent', () => {
     expect(toast.getAttribute('aria-live')).toBe('assertive');
   });
 
+  it('renders every toast as an ng-bootstrap toast with the toast classes of its kind', () => {
+    const { fixture, service, host } = create();
+    service.showSuccess('Gut');
+    service.showError('Schlecht');
+    fixture.detectChanges();
+    const [success, error] = toastElements(host);
+    expect(success.classList.contains('toast')).toBe(true);
+    expect(success.classList.contains('ratio-toast-error')).toBe(false);
+    expect(error.classList.contains('toast')).toBe(true);
+    expect(error.classList.contains('ratio-toast-error')).toBe(true);
+  });
+
   it('stacks several toasts in order', () => {
     const { fixture, service, host } = create();
     service.showSuccess('Erstes');
@@ -65,7 +77,7 @@ describe('ToastHostComponent', () => {
     const { fixture, service, host } = create();
     service.showSuccess('Weg');
     fixture.detectChanges();
-    const button = host.querySelector<HTMLButtonElement>('.ratio-toast button')!;
+    const button = host.querySelector<HTMLButtonElement>('ngb-toast button.toast-close')!;
     expect(button.getAttribute('aria-label')).toBe('common.close');
     button.click();
     fixture.detectChanges();

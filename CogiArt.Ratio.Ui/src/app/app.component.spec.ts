@@ -240,7 +240,7 @@ describe('AppComponent', () => {
       fixture.detectChanges();
 
       const element = fixture.nativeElement as HTMLElement;
-      const toasts = Array.from(element.querySelectorAll<HTMLElement>('.ratio-toast'));
+      const toasts = Array.from(element.querySelectorAll<HTMLElement>('ngb-toast'));
       expect(toasts.map((toast) => toast.getAttribute('role'))).toEqual(['status', 'alert']);
       expect(element.querySelector('#ratio-status')).toBeNull();
     });

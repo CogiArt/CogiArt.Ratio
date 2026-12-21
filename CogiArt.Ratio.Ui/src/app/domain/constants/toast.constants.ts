@@ -13,7 +13,3 @@ export const TOAST_ERROR_DISMISS_MS = 8000;
 export const TOAST_STACK_LIMIT = 4;
 export const TOAST_SIGNED_OUT_STATE = 'SignedOut';
 export const TOAST_CLOSE_KEY = 'common.close';
-export const TOAST_ROLE_STATUS = 'status';
-export const TOAST_ROLE_ALERT = 'alert';
-export const TOAST_LIVE_POLITE = 'polite';
-export const TOAST_LIVE_ASSERTIVE = 'assertive';
