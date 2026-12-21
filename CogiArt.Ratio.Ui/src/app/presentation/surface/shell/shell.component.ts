@@ -5,12 +5,14 @@
  * main area and the footer below it. The main page "Ratio" is part of the frame, not a routed page: it stays mounted and is only
  * hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a running run survive a visit to
  * another page (the old shell kept it the same way). A request from outside the shell to open the settings at a section (the speech
- * hint of the library's bar) navigates to the settings.
+ * hint of the library's bar) navigates to the settings. Hosted in the client shell (KcShellHostService), the frame renders only the
+ * content area: the client shell owns header, navigation and footer.
  * @param onMainPage - True while the router shows the main page
  */
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { KcShellHostService } from '@cogiart/common/core';
 import { filter, map } from 'rxjs';
 import { SettingsRequestService } from '../../../application/speech/settings-request.service';
 import { RATIO_URL, SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../../domain/constants/app-paths.constants';
@@ -31,6 +33,7 @@ const PATH_END = /[?#]/;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellComponent {
+  protected readonly host = inject(KcShellHostService);
   private readonly router = inject(Router);
   private readonly settingsRequests = inject(SettingsRequestService);
 

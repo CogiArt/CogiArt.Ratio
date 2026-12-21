@@ -33,9 +33,9 @@ export function ratioAppProviders(session: FakeSessionState, loadPreferences: Re
   ];
 }
 
-export async function mountRatioApp(session: FakeSessionState, url: string): Promise<RatioApp> {
+export async function mountRatioApp(session: FakeSessionState, url: string, extraProviders: Provider[] = []): Promise<RatioApp> {
   const loadPreferences = vi.fn();
-  TestBed.configureTestingModule({ imports: [AppComponent], providers: ratioAppProviders(session, loadPreferences) });
+  TestBed.configureTestingModule({ imports: [AppComponent], providers: [...ratioAppProviders(session, loadPreferences), ...extraProviders] });
   const fixture = TestBed.createComponent(AppComponent);
   const router = TestBed.inject(Router);
   const go = async (target: string): Promise<void> => {
