@@ -4,8 +4,7 @@
  * Guard for the language files of the four UI languages (German, English, French, Italian) in src/i18n: one file per language and no other,
  * the keys of German in every file, no empty text, the placeholders of English in every language, German in Swiss spelling (no "ß")
  * and with du, and every key written in the code exists. Keys are always written out in full in code (never built from pieces), so the
- * scan sees all of them. The sorted keys are pinned by ratio-translations.spec.ts. The two German texts that say "Sie" as the third person
- * (the pasted projects, the recording) are the only allowed exceptions to the ban on the formal address.
+ * scan sees all of them. The sorted keys are pinned by ratio-translations.spec.ts.
  */
 import { readdirSync, readFileSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
@@ -19,7 +18,6 @@ const I18N_FOLDER = join(UI_ROOT, 'src', 'i18n');
 const JSON_EXTENSION = '.json';
 const KNOWN_FILE = 'src/app/app.config.ts';
 const KEY_PREFIXES: readonly string[] = ['ai-settings', 'mcp-client', 'profile', 'ratio', 'settings', 'speech'];
-const THIRD_PERSON_SIE_KEYS: readonly string[] = ['ratio.memory.pasted-keywords-skipped', 'settings.speech.microphone.hint'];
 const PLACEHOLDER = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
 const QUOTED = /(['"`])([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)\1/g;
 const FORMAL_ADDRESS = /\b(?:Sie|Ihnen|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres)\b/;
@@ -83,7 +81,7 @@ describe('i18n catalogue', () => {
 
   it('writes German in Swiss spelling and with du', () => {
     const problems = Object.entries(de)
-      .filter(([key, text]) => typeof text === 'string' && (text.includes('ß') || (FORMAL_ADDRESS.test(text) && !THIRD_PERSON_SIE_KEYS.includes(key))))
+      .filter(([, text]) => typeof text === 'string' && (text.includes('ß') || FORMAL_ADDRESS.test(text)))
       .map(([key]) => key);
     expect(problems).toEqual([]);
   });
