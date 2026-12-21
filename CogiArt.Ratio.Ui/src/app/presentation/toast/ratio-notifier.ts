@@ -1,29 +1,25 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Ratio's notifier for the library: it keeps the i18n key of the last error or success text, which the shell shows in a status line.
- * @param message - The key of the last text, or null while there was none
- * @param isError - True when the last text was an error
+ * Ratio's notifier for the library: an error or success key becomes a toast in the current language. The library hands its texts as i18n keys, so the key is translated here.
+ * @param toast - Ratio's toast list
+ * @param translate - Translates the key into the current UI language
  */
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { KcNotifier } from '@cogiart/common/core';
+import { TranslateService } from '@ngx-translate/core';
+import { ToastService } from './toast.service';
 
 @Injectable({ providedIn: 'root' })
 export class RatioNotifier implements KcNotifier {
-  readonly message = signal<string | null>(null);
-  readonly isError = signal(false);
+  private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
 
   error(textKey: string): void {
-    this.isError.set(true);
-    this.message.set(textKey);
+    this.toast.showError(this.translate.instant(textKey));
   }
 
   success(textKey: string): void {
-    this.isError.set(false);
-    this.message.set(textKey);
-  }
-
-  clear(): void {
-    this.message.set(null);
+    this.toast.showSuccess(this.translate.instant(textKey));
   }
 }

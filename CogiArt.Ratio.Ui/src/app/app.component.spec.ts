@@ -8,6 +8,7 @@ import { PreferenceSyncService } from '@cogiart/common/appearance';
 import { SessionStateService } from '@cogiart/common/auth';
 import { AppComponent } from './app.component';
 import { EMPTY_RUN_MEMORY } from './domain/constants/memory.constants';
+import { RatioNotifier } from './presentation/toast/ratio-notifier';
 import { MainPageComponent } from './presentation/workplace/main/main-page.component';
 import { RunView } from './domain/models/runs/run-view.interface';
 import { beforeInput, inputEvent } from './testing/input-events.testing';
@@ -219,6 +220,29 @@ describe('AppComponent', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('toasts', () => {
+    it.each(['SignedIn', 'SignedOut', 'SetupRequired'])('mounts the toast host exactly once while the session is %s', (value) => {
+      const element = render({ state: value });
+      expect(element.querySelectorAll('ratio-toast-host').length).toBe(1);
+    });
+
+    it('shows a library confirmation as a polite status toast and an error as an alert, and has no status line any more', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      state.set({ state: 'SignedIn' });
+      fixture.detectChanges();
+      const notifier = TestBed.inject(RatioNotifier);
+
+      notifier.success('common.saved');
+      notifier.error('ratio.memory.error.failed');
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      const toasts = Array.from(element.querySelectorAll<HTMLElement>('.ratio-toast'));
+      expect(toasts.map((toast) => toast.getAttribute('role'))).toEqual(['status', 'alert']);
+      expect(element.querySelector('#ratio-status')).toBeNull();
     });
   });
 });

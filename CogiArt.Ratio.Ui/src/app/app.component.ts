@@ -5,7 +5,7 @@
  * (signed out) or the shell with its three pages, the main page "Ratio", the memory page and the settings, plus a sign-out button (signed in); a load
  * that failed shows its text and a retry. Each time the owner is signed in, the server preferences load again.
  * The shell fills the window: the bar on top, the page below it scrolls on its own (the main page fills it and scrolls its
- * conversation itself). A notice on the main page, or the speech hint of the bar, can open the settings at the section where the owner fixes it.
+ * conversation itself). Confirmations and errors show as toasts (the toast host is mounted once, for every session state). A notice on the main page, or the speech hint of the bar, can open the settings at the section where the owner fixes it.
  * @param page - The page the shell shows while signed in
  * @param settingsSection - The settings section to bring into view when the settings open, or null
  */
@@ -17,20 +17,19 @@ import { MainPageComponent } from './presentation/workplace/main/main-page.compo
 import { MemoryPageComponent } from './presentation/workplace/memory/memory-page.component';
 import { MAIN_PAGE, MEMORY_PAGE, RatioPage, SETTINGS_PAGE } from './domain/constants/app-paths.constants';
 import { SettingsSection } from './domain/constants/settings-sections.constants';
-import { RatioNotifier } from './presentation/toast/ratio-notifier';
 import { SettingsRequestService } from './application/speech/settings-request.service';
+import { ToastHostComponent } from './presentation/toast/toast-host/toast-host.component';
 import { SettingsPageComponent } from './presentation/workplace/settings/settings-page.component';
 
 @Component({
   selector: 'ratio-root',
-  imports: [TranslateModule, MainPageComponent, MemoryPageComponent, SettingsPageComponent, KcSetupCardComponent, KcSignInCardComponent],
+  imports: [TranslateModule, MainPageComponent, MemoryPageComponent, SettingsPageComponent, ToastHostComponent, KcSetupCardComponent, KcSignInCardComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent implements OnInit {
   protected readonly session = inject(SessionStateService);
-  protected readonly notifier = inject(RatioNotifier);
   protected readonly page = signal<RatioPage>(MAIN_PAGE);
   protected readonly settingsSection = signal<SettingsSection | null>(null);
   protected readonly mainPage = MAIN_PAGE;
@@ -61,7 +60,6 @@ export class AppComponent implements OnInit {
   }
 
   protected show(page: RatioPage): void {
-    this.notifier.clear();
     this.settingsSection.set(null);
     this.page.set(page);
   }

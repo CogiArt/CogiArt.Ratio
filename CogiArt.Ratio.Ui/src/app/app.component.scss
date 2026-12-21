@@ -41,16 +41,6 @@ ratio-main-page[hidden] {
   margin-inline-end: auto;
 }
 
-.ratio-status {
-  flex: 0 0 auto;
-  margin: var(--spaceMd) var(--spaceXl) 0;
-  color: var(--colorHeadline);
-}
-
-.ratio-status-error {
-  color: var(--colorInvalid);
-}
-
 .ratio-auth-page {
   display: flex;
   flex-direction: column;

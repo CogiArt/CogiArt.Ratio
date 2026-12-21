@@ -1,0 +1,8 @@
+<div class="ratio-toast-stack">
+  @for (toast of toasts(); track toast.id) {
+    <div class="ratio-toast" [class.ratio-toast-error]="toast.kind === errorKind" [attr.role]="roleOf(toast)" [attr.aria-live]="liveOf(toast)">
+      <span class="ratio-toast-text">{{ toast.text }}</span>
+      <button type="button" class="ratio-toast-close" [attr.aria-label]="closeKey | translate" (click)="close(toast)"><span aria-hidden="true">&times;</span></button>
+    </div>
+  }
+</div>

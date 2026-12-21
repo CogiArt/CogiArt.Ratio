@@ -1,0 +1,57 @@
+.ratio-toast-stack {
+  position: fixed;
+  inset-block-end: var(--spaceXl);
+  inset-inline-end: var(--spaceXl);
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+  width: 24rem;
+  max-width: calc(100vw - 2 * var(--spaceXl));
+  pointer-events: none;
+}
+
+.ratio-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spaceMd);
+  padding: var(--spaceMd) var(--spaceLg);
+  border: var(--borderWidthThin) solid var(--alertSuccessBorder);
+  border-radius: var(--radiusMd);
+  background-color: var(--alertSuccessBackground);
+  color: var(--alertSuccessText);
+  box-shadow: var(--shadowFloating);
+  pointer-events: auto;
+}
+
+.ratio-toast-error {
+  border-color: var(--alertDangerBorder);
+  background-color: var(--alertDangerBackground);
+  color: var(--alertDangerText);
+}
+
+.ratio-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ratio-toast-close {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font-size: var(--fontSizeHeadline);
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (max-width: 36rem) {
+  .ratio-toast-stack {
+    inset-inline: var(--spaceMd);
+    inset-block-end: var(--spaceMd);
+    width: auto;
+    max-width: none;
+  }
+}

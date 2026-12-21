@@ -43,10 +43,6 @@
         </button>
       </header>
 
-      @if (notifier.message(); as key) {
-        <p id="ratio-status" class="ratio-status" [class.ratio-status-error]="notifier.isError()" role="status">{{ key | translate }}</p>
-      }
-
       <div class="ratio-shell-content" [class.ratio-shell-content-fill]="page() === mainPage">
         <ratio-main-page [hidden]="page() !== mainPage" [visible]="page() === mainPage" (openSettings)="openSettings($event)" />
         @if (page() === settingsPage) {
@@ -80,3 +76,5 @@
     </main>
   }
 }
+
+<ratio-toast-host />
