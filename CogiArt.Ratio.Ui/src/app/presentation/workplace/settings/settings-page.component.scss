@@ -1,5 +1,8 @@
+@use "standard-home-page.scss";
+
 .container-headline {
   flex-direction: column;
+  padding: 0;
   font-size: var(--fontSizeHeadline);
   font-weight: 600;
   color: var(--colorHeadline);
