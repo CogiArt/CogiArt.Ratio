@@ -1,10 +1,10 @@
-# Hand-off: Regista memory stage 1 on the second PC
+# Hand-off: Ratio memory stage 1 on the second PC
 
 Date: 2026-12-19. For a new session on the owner's second PC. Read this file completely before doing anything.
 
 ## Who you are in this work
 
-You are the **only writer of Regista code** while this work runs. Another session on the first PC (name "Regista: Wissensstand und
+You are the **only writer of Ratio code** while this work runs. Another session on the first PC (name "Ratio: Wissensstand und
 Brainstorming") designed the feature with the owner, stays the owner's contact for the design and reviews your results. Report to
 it and to the owner.
 
@@ -20,9 +20,9 @@ what you do not know. No flattery, no embellished status.
 
 ## Rules on this machine
 
-- Work only in your own clone of this repository, outside any other project folder (suggestion: `C:\Repos\Klacks.Regista`), cloned
+- Work only in your own clone of this repository, outside any other project folder (suggestion: `C:\Repos\CogiArt.Ratio`), cloned
   with its submodule.
-- **Never change `common/Klacks.Common`** (the submodule) and never move its pin. The library has one writer, on the first PC. If you
+- **Never change `common/CogiArt.Common`** (the submodule) and never move its pin. The library has one writer, on the first PC. If you
   need something there, report it; do not work around it.
 - Another session on this machine builds the shared runtime of the app family and has priority. Never touch its files, services,
   ports, databases or processes. Do not use its PostgreSQL instance without the owner's word.
@@ -46,11 +46,11 @@ No code changes. Do these steps one after another and report the result of each:
 2. The tools and their versions: `git`, `dotnet` (.NET 10 SDK), `node` and `npm`.
 3. Clone the repository with its submodule and report the commit of `main` and of the submodule.
 4. Read `AGENTS.md`, section "Running and testing": find out whether the PostgreSQL the tests expect is reachable on this machine
-   (the tests use only the database `regista_test`; the connection can be set through the environment variable named in
-   `Klacks.Regista.Tests/Integration/TestDatabase.cs`). If no usable PostgreSQL exists, stop here and report; do not set one up.
+   (the tests use only the database `ratio_test`; the connection can be set through the environment variable named in
+   `CogiArt.Ratio.Tests/Integration/TestDatabase.cs`). If no usable PostgreSQL exists, stop here and report; do not set one up.
 5. Build the API with `-m:1`.
 6. Run the existing .NET tests once, with `-m:1`. Report passed, failed and skipped.
-7. In `Klacks.Regista.Ui`: `npm ci`, then the tests (`npm test`) and the lint (`npm run lint`). Report the results.
+7. In `CogiArt.Ratio.Ui`: `npm ci`, then the tests (`npm test`) and the lint (`npm run lint`). Report the results.
 8. Report: what works, what is missing, how long build and tests took, and how much memory they used at the peak.
 
 A green baseline before the first change is the purpose of part A. If something is red before you changed anything, report it and

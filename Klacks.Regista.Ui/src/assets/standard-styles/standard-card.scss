@@ -1,7 +1,0 @@
-/// Look shared by the bordered blocks of Regista (chat log, confirmation card, call notice, memory cards): a thin card border with
-/// the medium corner, as Distill draws its small cards. The component keeps its own spacing, background and border colour override.
-/// Candidate for Klacks.Common, see "Wishes for Klacks.Common" in AGENTS.md.
-.card-outline {
-  border: var(--borderWidthThin) solid var(--cardBorderColor);
-  border-radius: var(--radiusMd);
-}

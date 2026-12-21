@@ -1,8 +1,8 @@
-# Regista Memory Stage 2 (Projects and Decisions, Keyword Selection) Implementation Plan
+# Ratio Memory Stage 2 (Projects and Decisions, Keyword Selection) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Regista remembers facts about the owner's projects and the owner's decisions (with the owner's sentence and date as source) and puts such an item into a run's prompt only when the owner's speech in the conversation names one of its keywords.
+**Goal:** Ratio remembers facts about the owner's projects and the owner's decisions (with the owner's sentence and date as source) and puts such an item into a run's prompt only when the owner's speech in the conversation names one of its keywords.
 
 **Architecture:** Two new values of `MemoryKind` (`Project`, `Decision`) in the existing tables, plus a `keywords text[]` column on both tables. The existing pass writes them (with distinguishing keywords in the language of the owner's sentence and in English), the existing cards and the two existing activation places keep them, the owner can change kind and keywords. A new pure selection (`MemorySelection`, `MemoryKeywordMatch`) matches the keywords of the owner's active anchored items against the **speech** segments of the conversation and ranks by rarity (`1/df`); a second prompt block (`MemorySelectedBlock`) shows the selected items with their source after the always-on block. Memory code stays language-blind (rule 7): no language lists, no stemming, no database text search.
 
@@ -12,7 +12,7 @@
 
 ---
 
-> **Git note:** the executing session (PC 2) pushes after every green task, as in stage 1 (push release confirmed for the night). Selective staging only (`git add -- <paths>`), check `git diff --cached --name-only` before each commit. Never edit `common/Klacks.Common`. Build with `-m:1`.
+> **Git note:** the executing session (PC 2) pushes after every green task, as in stage 1 (push release confirmed for the night). Selective staging only (`git add -- <paths>`), check `git diff --cached --name-only` before each commit. Never edit `common/CogiArt.Common`. Build with `-m:1`.
 
 > **Not verified when this plan was written:** no code in this plan was compiled or run. Signatures were read at commit `7c290e7`; the UI after the style rework (`03ada8c`, `e3d55dd`). Treat a compile error or a moved file as a plan defect to fix in place, not as a reason to change the design.
 
@@ -22,7 +22,7 @@ As in the stage-1 plan, section "Conventions used in every task": copyright head
 
 ## File structure
 
-API (`Klacks.Regista.Api/`):
+API (`CogiArt.Ratio.Api/`):
 - `Domain/Memory/MemoryKind.cs` (modify) — add `Project = 2`, `Decision = 3`.
 - `Domain/Memory/MemoryKinds.cs` — `IsAnchored(MemoryKind)`.
 - `Domain/Memory/MemoryItem.cs`, `MemoryCandidate.cs` (modify) — `List<string> Keywords`.
@@ -40,12 +40,12 @@ API (`Klacks.Regista.Api/`):
 - `Application/Orchestration/ActiveItemView.cs`, `RunMemoryView.cs`, `OrchestrationRunState.cs`, `OrchestrationRunLoop.cs`, `OrchestrationSystemPrompt.cs` (modify).
 - `Presentation/Endpoints/MemoryDecisionInput.cs`, `MemoryTextInput.cs`, `MemoryEndpoints.cs`, `Presentation/Constants/MemoryRoutes.cs` (modify).
 
-Tests (`Klacks.Regista.Tests/`):
+Tests (`CogiArt.Ratio.Tests/`):
 - New: `Memory/MemoryKeywordMatchTests.cs`, `Memory/MemoryKeywordsTests.cs`, `Memory/MemorySelectionTests.cs`, `Memory/MemoryPastedHintTests.cs`, `Memory/MemorySelectedBlockTests.cs`, `Architecture/MemorySelectionGuardTests.cs`, `Memory/Golden/MemoryGoldenRetrievalCase.cs`.
 - Extend: `Memory/MemoryTablesTests.cs`, `Memory/MemoryStoreTests.cs`, `Memory/MemoryPassParserTests.cs`, `Memory/MemoryPassInputBuilderTests.cs`, `Memory/MemoryPassTests.cs`, `Memory/MemoryApiTests.cs`, `Memory/MemoryRunApiTests.cs`, `Memory/MemoryRunViewCurrentTests.cs`, `Orchestration/SystemPromptMemoryBlockTests.cs`, `Orchestration/ConnectionNoticesTests.cs`, `Architecture/MemoryMigrationGuardTests.cs`, `Architecture/MemoryPassInputGuardTests.cs`, `Memory/Golden/*`.
 - Callers that break by signature (fix in the task that changes the signature): `Memory/Golden/MemoryGoldenModelTests.cs:92` (`OrchestrationSystemPrompt.Build` gets `selectedBlock`), `Memory/MemoryRunViewCurrentTests.cs:258-259` (`ActiveItemView` gets `Kind` and `MatchedKeywords`), `Memory/MemoryPassParserTests.cs:26` (`MemoryPassEntry` gets `Keywords`), the test stores `Memory/*MemoryStore.cs` (`IMemoryStore.ChangeItemAsync`), every `new MemoryActivation(...)`.
 
-UI (`Klacks.Regista.Ui/src/`):
+UI (`CogiArt.Ratio.Ui/src/`):
 - `app/memory/memory.constants.ts` (`MemoryKind`, `MEMORY_KIND_KEYS`, `MemoryProblemCode`, `MEMORY_ERROR_KEYS`, `EMPTY_RUN_MEMORY`), `memory-item.interface.ts`, `memory-candidate.interface.ts`, `active-item.interface.ts`, `run-memory.interface.ts`, `memory-counts.interface.ts`, `memory-overview.interface.ts`, `memory.service.ts`, `memory-error.helper.ts` (+ spec).
 - `app/memory/memory-candidate-card/*`, `app/memory/memory-item-card/*`, `app/main-page/run-memory/run-memory.component.{ts,html}`, `app/memory-page/memory-page.component.{ts,html,spec.ts}`, `app/testing/memory-fixtures.testing.ts`.
 - `i18n/{de,en,fr,it}.json`.
@@ -89,20 +89,20 @@ Docs: `AGENTS.md`, `README.md` (last task).
 ### Task 1: Kinds, limits, keyword cleaning and matching
 
 **Files:**
-- Modify: `Klacks.Regista.Api/Domain/Memory/MemoryKind.cs`, `Klacks.Regista.Api/Domain/Constants/MemoryLimits.cs`
-- Create: `Klacks.Regista.Api/Domain/Memory/MemoryKinds.cs`, `Klacks.Regista.Api/Application/Memory/MemoryKeywordMatch.cs`, `Klacks.Regista.Api/Application/Memory/MemoryKeywords.cs`
-- Test: `Klacks.Regista.Tests/Memory/MemoryKeywordMatchTests.cs`, `Klacks.Regista.Tests/Memory/MemoryKeywordsTests.cs`
+- Modify: `CogiArt.Ratio.Api/Domain/Memory/MemoryKind.cs`, `CogiArt.Ratio.Api/Domain/Constants/MemoryLimits.cs`
+- Create: `CogiArt.Ratio.Api/Domain/Memory/MemoryKinds.cs`, `CogiArt.Ratio.Api/Application/Memory/MemoryKeywordMatch.cs`, `CogiArt.Ratio.Api/Application/Memory/MemoryKeywords.cs`
+- Test: `CogiArt.Ratio.Tests/Memory/MemoryKeywordMatchTests.cs`, `CogiArt.Ratio.Tests/Memory/MemoryKeywordsTests.cs`
 
 - [ ] **Step 1: Write the failing tests**
 
-`Klacks.Regista.Tests/Memory/MemoryKeywordMatchTests.cs`:
+`CogiArt.Ratio.Tests/Memory/MemoryKeywordMatchTests.cs`:
 ```csharp
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using Klacks.Regista.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Memory;
 using Shouldly;
 
-namespace Klacks.Regista.Tests.Memory;
+namespace CogiArt.Ratio.Tests.Memory;
 
 /// <summary>
 /// The keyword match of stage 2 (design 6.3): NFKC and invariant lower case, tokens of letters, digits and combining marks, whole tokens,
@@ -149,14 +149,14 @@ public class MemoryKeywordMatchTests
 }
 ```
 
-`Klacks.Regista.Tests/Memory/MemoryKeywordsTests.cs`:
+`CogiArt.Ratio.Tests/Memory/MemoryKeywordsTests.cs`:
 ```csharp
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using Klacks.Regista.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Memory;
 using Shouldly;
 
-namespace Klacks.Regista.Tests.Memory;
+namespace CogiArt.Ratio.Tests.Memory;
 
 /// <summary>Cleaning of a keyword list (design 6.2): each keyword on its own; trimmed and collapsed, at least one token, 2 to 40 characters, distinct by match key, at most eight, order kept.</summary>
 [TestFixture]
@@ -185,7 +185,7 @@ public class MemoryKeywordsTests
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail.** Run: `dotnet test Klacks.Regista.Tests/Klacks.Regista.Tests.csproj -m:1 --filter "FullyQualifiedName~MemoryKeyword"` — Expected: build error, `MemoryKeywordMatch` not found.
+- [ ] **Step 2: Run them to see them fail.** Run: `dotnet test CogiArt.Ratio.Tests/CogiArt.Ratio.Tests.csproj -m:1 --filter "FullyQualifiedName~MemoryKeyword"` — Expected: build error, `MemoryKeywordMatch` not found.
 
 - [ ] **Step 3: Implement**
 
@@ -195,7 +195,7 @@ public class MemoryKeywordsTests
 ```csharp
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-namespace Klacks.Regista.Api.Domain.Memory;
+namespace CogiArt.Ratio.Api.Domain.Memory;
 
 /// <summary>
 /// The two groups of memory kinds: always on (preference, rule: in every run's prompt) and anchored (project, decision: in a run's
@@ -216,9 +216,9 @@ public static class MemoryKinds
 
 using System.Globalization;
 using System.Text;
-using Klacks.Regista.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Constants;
 
-namespace Klacks.Regista.Api.Application.Memory;
+namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// The language-blind keyword match of the selection (design 6.3): a text is normalised (Unicode NFKC, invariant lower case) and cut into
@@ -301,9 +301,9 @@ public static class MemoryKeywordMatch
 ```csharp
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using Klacks.Regista.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Constants;
 
-namespace Klacks.Regista.Api.Application.Memory;
+namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// Cleans a keyword list in one place (design 6.2), each keyword on its own: trimmed with white-space runs collapsed; dropped when it has no
@@ -354,7 +354,7 @@ public static class MemoryKeywords
 - Modify: `Domain/Memory/MemoryItem.cs`, `Domain/Memory/MemoryCandidate.cs` (`public List<string> Keywords { get; set; } = [];`, summary mentions keywords), `Domain/Constants/MemoryTables.cs` (`KeywordsColumnType = "text[]"`, `KeywordsDefaultSql = "'{}'::text[]"`)
 - Modify: `Infrastructure/Persistence/Memory/MemoryModelConfiguration.cs`
 - Create: migration `MemoryStage2` (generated)
-- Modify: `Klacks.Regista.Tests/Architecture/MemoryMigrationGuardTests.cs`, `Klacks.Regista.Tests/Memory/MemoryTablesTests.cs`
+- Modify: `CogiArt.Ratio.Tests/Architecture/MemoryMigrationGuardTests.cs`, `CogiArt.Ratio.Tests/Memory/MemoryTablesTests.cs`
 
 - [ ] **Step 1: Failing guard and table tests**
 
@@ -383,7 +383,7 @@ In `MemoryTablesTests`:
 **Files:**
 - Create: `Application/Memory/MemorySelectionMatch.cs`, `MemorySelectionResult.cs`, `MemorySelection.cs`, `MemoryPastedHint.cs`, `MemorySelectedBlockResult.cs`, `MemorySelectedBlock.cs`
 - Modify: `Application/Memory/MemoryTexts.cs` (selected block texts)
-- Test: `Klacks.Regista.Tests/Memory/MemorySelectionTests.cs`, `MemoryPastedHintTests.cs`, `MemorySelectedBlockTests.cs`, `Klacks.Regista.Tests/Architecture/MemorySelectionGuardTests.cs`
+- Test: `CogiArt.Ratio.Tests/Memory/MemorySelectionTests.cs`, `MemoryPastedHintTests.cs`, `MemorySelectedBlockTests.cs`, `CogiArt.Ratio.Tests/Architecture/MemorySelectionGuardTests.cs`
 
 - [ ] **Step 1: Failing tests**
 
@@ -426,10 +426,10 @@ In `MemoryTablesTests`:
 ```csharp
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using Klacks.Regista.Api.Application.Orchestration;
-using Klacks.Regista.Api.Domain.Memory;
+using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Domain.Memory;
 
-namespace Klacks.Regista.Api.Application.Memory;
+namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// The keyword selection of stage 2 (design 7): the owner's active anchored items (project, decision) whose keywords occur in the owner's
@@ -525,8 +525,8 @@ public const string QuoteEllipsis = "…";
 - Modify: `Infrastructure/Persistence/Memory/MemoryStore.cs`
 - Modify: `Application/Orchestration/OrchestrationRunLoop.cs` (always-on filter only)
 - Modify: `Presentation/Endpoints/MemoryEndpoints.cs`, `Presentation/Constants/MemoryRoutes.cs` (`KeywordsInvalid` mapping only)
-- Modify: every caller of `new MemoryActivation(...)` and `ChangeItemAsync(...)` (pass, endpoints, the test stores `Klacks.Regista.Tests/Memory/*MemoryStore.cs`, tests)
-- Test: `Klacks.Regista.Tests/Memory/MemoryStoreTests.cs`, `Klacks.Regista.Tests/Memory/MemoryRunApiTests.cs`
+- Modify: every caller of `new MemoryActivation(...)` and `ChangeItemAsync(...)` (pass, endpoints, the test stores `CogiArt.Ratio.Tests/Memory/*MemoryStore.cs`, tests)
+- Test: `CogiArt.Ratio.Tests/Memory/MemoryStoreTests.cs`, `CogiArt.Ratio.Tests/Memory/MemoryRunApiTests.cs`
 
 - [ ] **Step 1: Failing tests** (in `MemoryStoreTests`, with the existing helpers):
 - `Activates_a_project_with_its_cleaned_keywords` — `[" Atlas ", "atlas", "Abgabe"]` stored as `["Atlas", "Abgabe"]`.
@@ -583,7 +583,7 @@ In `MemoryRunApiTests`: `An_active_project_never_stands_in_the_always_on_block` 
 
 **Files:**
 - Modify: `Application/Memory/MemoryPassKind.cs`, `MemoryPassEntry.cs`, `MemoryPassParser.cs`, `MemoryPassInput.cs`, `MemoryPassInputBuilder.cs`, `MemoryPass.cs`, `MemoryTexts.cs`
-- Modify: `Klacks.Regista.Tests/Architecture/MemoryPassInputGuardTests.cs`, `Klacks.Regista.Tests/Architecture/MemorySelectionGuardTests.cs` (remove the `Ignore` of the builder-call test from Task 3)
+- Modify: `CogiArt.Ratio.Tests/Architecture/MemoryPassInputGuardTests.cs`, `CogiArt.Ratio.Tests/Architecture/MemorySelectionGuardTests.cs` (remove the `Ignore` of the builder-call test from Task 3)
 - Test: `MemoryPassParserTests.cs` (also fix `:26`, `MemoryPassEntry` gets `Keywords: []`), `MemoryPassInputBuilderTests.cs`, `MemoryPassTests.cs`
 
 - [ ] **Step 1: Failing tests**
@@ -685,7 +685,7 @@ Pass (scripted pass model as in stage 1):
 
 **Files:**
 - Modify: `Presentation/Endpoints/MemoryDecisionInput.cs`, `MemoryTextInput.cs`, `MemoryEndpoints.cs`
-- Test: `Klacks.Regista.Tests/Memory/MemoryApiTests.cs`
+- Test: `CogiArt.Ratio.Tests/Memory/MemoryApiTests.cs`
 
 - [ ] **Step 1: Failing API tests**
 - `Accept_takes_the_candidates_kind_and_keywords`.
@@ -705,15 +705,15 @@ Pass (scripted pass model as in stage 1):
 ### Task 8: Golden set: projects, decisions and retrieval (structure always, real model opt-in)
 
 **Files:**
-- Modify: `Klacks.Regista.Tests/Memory/Golden/memory-golden-set.json`, `MemoryGoldenEntry.cs`, `MemoryGoldenSetFile.cs`, `MemoryGoldenSetTests.cs`, `MemoryGoldenModelTests.cs`
-- Create: `Klacks.Regista.Tests/Memory/Golden/MemoryGoldenRetrievalCase.cs` (one type per file)
+- Modify: `CogiArt.Ratio.Tests/Memory/Golden/memory-golden-set.json`, `MemoryGoldenEntry.cs`, `MemoryGoldenSetFile.cs`, `MemoryGoldenSetTests.cs`, `MemoryGoldenModelTests.cs`
+- Create: `CogiArt.Ratio.Tests/Memory/Golden/MemoryGoldenRetrievalCase.cs` (one type per file)
 
 - [ ] **Step 1: Extend the structure test first** (fails until the JSON is extended): every language of the set has at least one `Project`, one `Decision` and one anchored command entry; every retrieval case names an existing entry id of an anchored kind; every anchored entry has a non-empty `englishKeywords` list.
 - [ ] **Step 2: Extend the types and the JSON.**
   - `MemoryGoldenEntry`: `expectedKinds` (a list; the existing `expectedKind` stays readable, a single kind is a list of one; where both `Project` and `Decision` are defensible the list holds both) and `englishKeywords` (for anchored entries: English keywords of which at least one is expected among the returned ones).
   - Per language (de, en, fr, it): one project sentence, one decision sentence, one anchored command ("Merk dir: Projekt Atlas …"), one look-alike question ("what did we decide about …?" → `None`), and one case where the owner states a fact about somebody else's project as the owner's own knowledge (expected `Project`).
   - `retrieval` section, record `MemoryGoldenRetrievalCase(string Id, string EntryId, string QuestionLanguage, string Question, bool ExpectSelected)`: at least de→en, en→de, fr→de, it→en; one question that names the project only (expected), one that uses only an ordinary word in another language (measures recall, may miss).
-- [ ] **Step 3: Extend the opt-in measurement** (`REGISTA_GOLDEN_*`, unchanged switch): for anchored entries report the kind hit rate against `expectedKinds`, whether at least one **cleaned** keyword (`MemoryKeywords.Clean`) occurs in the owner's sentence (`MemoryKeywordMatch`), whether one of `englishKeywords` is among the returned keywords (key comparison, no translation in code), and the keyword count. For retrieval cases: run the pass on the entry sentence, `MemoryKeywords.Clean` the returned keywords, put them on a synthetic active item, then `MemorySelection.Select(item list, question as one speech message, MemoryLimits.SelectedMaxItems)`; report the hit rate. Never fails on quality.
+- [ ] **Step 3: Extend the opt-in measurement** (`RATIO_GOLDEN_*`, unchanged switch): for anchored entries report the kind hit rate against `expectedKinds`, whether at least one **cleaned** keyword (`MemoryKeywords.Clean`) occurs in the owner's sentence (`MemoryKeywordMatch`), whether one of `englishKeywords` is among the returned keywords (key comparison, no translation in code), and the keyword count. For retrieval cases: run the pass on the entry sentence, `MemoryKeywords.Clean` the returned keywords, put them on a synthetic active item, then `MemorySelection.Select(item list, question as one speech message, MemoryLimits.SelectedMaxItems)`; report the hit rate. Never fails on quality.
 - [ ] **Step 4: Run** the structure tests — Expected: PASS (the model tests stay skipped without the variables).
 - [ ] **Step 5: Commit and push** `test(memory): golden set for projects, decisions and retrieval`.
 
@@ -722,31 +722,31 @@ Pass (scripted pass model as in stage 1):
 **Files:** the UI files of the file structure list.
 
 - [ ] **Step 1: Failing specs**
-- `memory-candidate-card.component.spec.ts`: an anchored candidate shows its keywords as one line (in the element with `regista-memory-hint`); its kind label in `regista-memory-kind`; Change shows a kind choice (four kinds, `form-control`, labelled with `regista-memory-edit-label`) and a keyword field prefilled with the keywords joined by `, `; the keyword field is required for an anchored kind (Save disabled while it splits to nothing) and hidden for an always-on kind; a pasted anchored card shows the keyword field at once; the emitted change carries `kind` and `keywords` (split on commas and line breaks, trimmed, empty parts dropped); a preference card shows no keyword line.
+- `memory-candidate-card.component.spec.ts`: an anchored candidate shows its keywords as one line (in the element with `ratio-memory-hint`); its kind label in `ratio-memory-kind`; Change shows a kind choice (four kinds, `form-control`, labelled with `ratio-memory-edit-label`) and a keyword field prefilled with the keywords joined by `, `; the keyword field is required for an anchored kind (Save disabled while it splits to nothing) and hidden for an always-on kind; a pasted anchored card shows the keyword field at once; the emitted change carries `kind` and `keywords` (split on commas and line breaks, trimmed, empty parts dropped); a preference card shows no keyword line.
 - `memory-item-card.component.spec.ts`: the same for an item's Change.
-- `memory-error.helper.spec.ts`: `KeywordsInvalid` maps to `regista.memory.error.keywords-invalid`.
-- `main-page.component.spec.ts` (the run-memory part): the folded known items show each item's kind label and, for a selected item, its matched keywords; `selectionCapped` shows `regista.memory.selection-capped`; `pastedKeywordsSkipped` shows `regista.memory.pasted-keywords-skipped`; the summary uses the new `regista.memory.active-in-run` text.
+- `memory-error.helper.spec.ts`: `KeywordsInvalid` maps to `ratio.memory.error.keywords-invalid`.
+- `main-page.component.spec.ts` (the run-memory part): the folded known items show each item's kind label and, for a selected item, its matched keywords; `selectionCapped` shows `ratio.memory.selection-capped`; `pastedKeywordsSkipped` shows `ratio.memory.pasted-keywords-skipped`; the summary uses the new `ratio.memory.active-in-run` text.
 - `memory-page.component.spec.ts`: kind labels for project and decision; the kept share per kind (from `countsByKind`), "no proposals yet" for a kind without proposals.
 - [ ] **Step 2: Run** — Expected: FAIL.
 - [ ] **Step 3: Implement**
-  - `memory.constants.ts`: `MemoryKind = 'Preference' | 'Rule' | 'Project' | 'Decision'`; `MEMORY_KIND_KEYS` with `Project: 'regista.memory.kind.project'`, `Decision: 'regista.memory.kind.decision'`; `ANCHORED_KINDS: readonly MemoryKind[] = ['Project', 'Decision']`; `MemoryProblemCode` adds `'KeywordsInvalid'`; `MEMORY_ERROR_KEYS.KeywordsInvalid = 'regista.memory.error.keywords-invalid'`; `KEYWORD_SEPARATOR_PATTERN = /[,\n]/`; `KEYWORD_JOINER = ', '`; `EMPTY_RUN_MEMORY` gets `selectionCapped: false, pastedKeywordsSkipped: false`.
+  - `memory.constants.ts`: `MemoryKind = 'Preference' | 'Rule' | 'Project' | 'Decision'`; `MEMORY_KIND_KEYS` with `Project: 'ratio.memory.kind.project'`, `Decision: 'ratio.memory.kind.decision'`; `ANCHORED_KINDS: readonly MemoryKind[] = ['Project', 'Decision']`; `MemoryProblemCode` adds `'KeywordsInvalid'`; `MEMORY_ERROR_KEYS.KeywordsInvalid = 'ratio.memory.error.keywords-invalid'`; `KEYWORD_SEPARATOR_PATTERN = /[,\n]/`; `KEYWORD_JOINER = ', '`; `EMPTY_RUN_MEMORY` gets `selectionCapped: false, pastedKeywordsSkipped: false`.
   - Interfaces: `keywords: string[]` on item and candidate; `kind` and `matchedKeywords: string[]` on the active item; `selectionCapped`, `pastedKeywordsSkipped` on the run memory; `countsByKind: { kind: MemoryKind; proposed: number; kept: number; rejected: number; expired: number }[]` on the overview (its own interface file).
   - `memory.service.ts`: decision Change and item change send `kind` and `keywords` when the form gave them.
-  - Cards: reuse the existing classes (`regista-memory-kind`, `regista-memory-hint`, `regista-memory-edit-label`, `form-control regista-memory-edit`, `card-outline`); no new style values (the style guard).
-  - `run-memory.component.html`: in the folded list, the kind label (`MEMORY_KIND_KEYS[item.kind] | translate`) before the text, and the matched keywords after it for a selected item; the two notices beside the existing ones (`regista-run-memory-notice`, `role="status"`).
-  - `memory-page.component`: the per-kind share below the total (`regista-memory-counts`).
+  - Cards: reuse the existing classes (`ratio-memory-kind`, `ratio-memory-hint`, `ratio-memory-edit-label`, `form-control ratio-memory-edit`, `card-outline`); no new style values (the style guard).
+  - `run-memory.component.html`: in the folded list, the kind label (`MEMORY_KIND_KEYS[item.kind] | translate`) before the text, and the matched keywords after it for a selected item; the two notices beside the existing ones (`ratio-run-memory-notice`, `role="status"`).
+  - `memory-page.component`: the per-kind share below the total (`ratio-memory-counts`).
   - i18n (de/en/fr/it, sorted):
-    - `regista.memory.kind.project`: Projekt / Project / Projet / Progetto
-    - `regista.memory.kind.decision`: Entscheid / Decision / Décision / Decisione
-    - `regista.memory.kind.label`: Art / Kind / Type / Tipo
-    - `regista.memory.keywords.label`: Stichworte / Keywords / Mots-clés / Parole chiave
-    - `regista.memory.keywords.hint`: durch Komma getrennt / separated by commas / séparés par des virgules / separate da virgole
-    - `regista.memory.keywords.matched`: gefunden über / found by / trouvé par / trovato tramite
-    - `regista.memory.error.keywords-invalid`: Ein Projekt oder Entscheid braucht ein bis acht Stichworte mit 2 bis 40 Zeichen; eine Vorliebe oder Regel hat keine. / A project or decision needs one to eight keywords of 2 to 40 characters; a preference or rule has none. / Un projet ou une décision a besoin d'un à huit mots-clés de 2 à 40 caractères ; une préférence ou une règle n'en a pas. / Un progetto o una decisione ha bisogno da una a otto parole chiave di 2–40 caratteri; una preferenza o una regola non ne ha.
-    - `regista.memory.selection-capped`: Mehr Projekte und Entscheide passten, als Platz hatten. Frag genauer, wenn etwas fehlt. / More projects and decisions matched than fit. Ask more precisely if something is missing. / Plus de projets et de décisions correspondaient qu'il n'y avait de place. Précise ta demande s'il manque quelque chose. / Più progetti e decisioni corrispondevano di quanti ce ne stessero. Chiedi in modo più preciso se manca qualcosa.
-    - `regista.memory.pasted-keywords-skipped`: Eingefügter Text nannte bekannte Projekte oder Entscheide. Sie wurden nicht verwendet, weil nur deine eigenen Worte auswählen. / Pasted text named known projects or decisions. They were not used, because only your own words select. / Le texte collé mentionnait des projets ou des décisions connus. Ils n'ont pas été utilisés, car seuls tes propres mots sélectionnent. / Il testo incollato nominava progetti o decisioni noti. Non sono stati usati, perché scelgono solo le tue parole.
-    - `regista.memory.page.kept-share-kind`: {{kind}}: {{percent}} % behalten / {{kind}}: {{percent}} % kept / {{kind}} : {{percent}} % conservés / {{kind}}: {{percent}} % mantenute
-    - `regista.memory.active-in-run` (new wording, all four): In dieser Antwort galten {{count}} Einträge des Gedächtnisses / {{count}} memory items applied to this answer / {{count}} éléments de la mémoire s’appliquaient à cette réponse / In questa risposta valevano {{count}} elementi della memoria
+    - `ratio.memory.kind.project`: Projekt / Project / Projet / Progetto
+    - `ratio.memory.kind.decision`: Entscheid / Decision / Décision / Decisione
+    - `ratio.memory.kind.label`: Art / Kind / Type / Tipo
+    - `ratio.memory.keywords.label`: Stichworte / Keywords / Mots-clés / Parole chiave
+    - `ratio.memory.keywords.hint`: durch Komma getrennt / separated by commas / séparés par des virgules / separate da virgole
+    - `ratio.memory.keywords.matched`: gefunden über / found by / trouvé par / trovato tramite
+    - `ratio.memory.error.keywords-invalid`: Ein Projekt oder Entscheid braucht ein bis acht Stichworte mit 2 bis 40 Zeichen; eine Vorliebe oder Regel hat keine. / A project or decision needs one to eight keywords of 2 to 40 characters; a preference or rule has none. / Un projet ou une décision a besoin d'un à huit mots-clés de 2 à 40 caractères ; une préférence ou une règle n'en a pas. / Un progetto o una decisione ha bisogno da una a otto parole chiave di 2–40 caratteri; una preferenza o una regola non ne ha.
+    - `ratio.memory.selection-capped`: Mehr Projekte und Entscheide passten, als Platz hatten. Frag genauer, wenn etwas fehlt. / More projects and decisions matched than fit. Ask more precisely if something is missing. / Plus de projets et de décisions correspondaient qu'il n'y avait de place. Précise ta demande s'il manque quelque chose. / Più progetti e decisioni corrispondevano di quanti ce ne stessero. Chiedi in modo più preciso se manca qualcosa.
+    - `ratio.memory.pasted-keywords-skipped`: Eingefügter Text nannte bekannte Projekte oder Entscheide. Sie wurden nicht verwendet, weil nur deine eigenen Worte auswählen. / Pasted text named known projects or decisions. They were not used, because only your own words select. / Le texte collé mentionnait des projets ou des décisions connus. Ils n'ont pas été utilisés, car seuls tes propres mots sélectionnent. / Il testo incollato nominava progetti o decisioni noti. Non sono stati usati, perché scelgono solo le tue parole.
+    - `ratio.memory.page.kept-share-kind`: {{kind}}: {{percent}} % behalten / {{kind}}: {{percent}} % kept / {{kind}} : {{percent}} % conservés / {{kind}}: {{percent}} % mantenute
+    - `ratio.memory.active-in-run` (new wording, all four): In dieser Antwort galten {{count}} Einträge des Gedächtnisses / {{count}} memory items applied to this answer / {{count}} éléments de la mémoire s’appliquaient à cette réponse / In questa risposta valevano {{count}} elementi della memoria
   - `memory-fixtures.testing.ts`: an anchored item and candidate, an active item with matched keywords.
 - [ ] **Step 4: Run** `npm run lint`, `npm test`, the production build — Expected: PASS (style guards included).
 - [ ] **Step 5: Commit and push** `feat(ui): projects and decisions with keywords and kind`.
@@ -755,7 +755,7 @@ Pass (scripted pass model as in stage 1):
 
 **Files:** `AGENTS.md`, `README.md`
 
-- [ ] **Step 1:** In `AGENTS.md`, a new section "Memory, stage 2: projects and decisions (2026-12-20)" after the stage-1 section, written from the code as built: kinds and kind change, keywords (shape, cleaning, who writes them), the match (rules, the prefix deviation, known misses), the selection (speech only, tiers, `1/df`, caps, `selectionCapped`, `pastedKeywordsSkipped`, `matchedKeywords`), the selected block (newer-wins, pasted origin, the cap arithmetic), the pass changes (listing, no `PastedByCommand` of any kind, same-group replacement, output cap), the routes (`keywords`, `kind`, `KeywordsInvalid`), counts per kind, the night decisions with a pointer to the design, the known limits (design §14). Hard rule 6: add "the keyword selection reads only the owner's speech; no item of pasted origin reaches the pass" with the guard names. "Not in stage 1": remove what stage 2 covers. "Wishes for Klacks.Common": **the selection core (`MemoryKeywordMatch`, `MemoryKeywords`, `MemorySelection`) moves to the library's selection component with the next Common round** (design ND 11, a deviation from the stage-1 design and the direction; the owner's answer of the morning goes here). "Next slices": stage 2 built; open: golden run, real browser, the three owner questions.
+- [ ] **Step 1:** In `AGENTS.md`, a new section "Memory, stage 2: projects and decisions (2026-12-20)" after the stage-1 section, written from the code as built: kinds and kind change, keywords (shape, cleaning, who writes them), the match (rules, the prefix deviation, known misses), the selection (speech only, tiers, `1/df`, caps, `selectionCapped`, `pastedKeywordsSkipped`, `matchedKeywords`), the selected block (newer-wins, pasted origin, the cap arithmetic), the pass changes (listing, no `PastedByCommand` of any kind, same-group replacement, output cap), the routes (`keywords`, `kind`, `KeywordsInvalid`), counts per kind, the night decisions with a pointer to the design, the known limits (design §14). Hard rule 6: add "the keyword selection reads only the owner's speech; no item of pasted origin reaches the pass" with the guard names. "Not in stage 1": remove what stage 2 covers. "Wishes for CogiArt.Common": **the selection core (`MemoryKeywordMatch`, `MemoryKeywords`, `MemorySelection`) moves to the library's selection component with the next Common round** (design ND 11, a deviation from the stage-1 design and the direction; the owner's answer of the morning goes here). "Next slices": stage 2 built; open: golden run, real browser, the three owner questions.
 - [ ] **Step 2:** `README.md` (German owner section): two or three sentences on projects and decisions, keywords and kind on the card, and that a project is used when the owner's own words name it.
 - [ ] **Step 3: Commit and push** `docs: memory stage 2 in AGENTS and README`.
 

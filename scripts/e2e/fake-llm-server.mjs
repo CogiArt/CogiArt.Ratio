@@ -1,10 +1,10 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * A scripted fake of an OpenAI-compatible model server for the end-to-end test of Regista against a real Pennino
- * (scripts/e2e-pennino.ps1). No network beyond 127.0.0.1, no real model, no key. Two lanes, chosen by the request's model id:
- * the writing lane (Pennino's writing task) answers a fixed letter plan with the placeholder NAME-0001 and can be held until the test
- * releases it; the orchestration lane (Regista's orchestration task) answers the steps the test queued, one per request (a tool call
+ * A scripted fake of an OpenAI-compatible model server for the end-to-end test of Ratio against a real Dictor
+ * (scripts/e2e-dictor.ps1). No network beyond 127.0.0.1, no real model, no key. Two lanes, chosen by the request's model id:
+ * the writing lane (Dictor's writing task) answers a fixed letter plan with the placeholder NAME-0001 and can be held until the test
+ * releases it; the orchestration lane (Ratio's orchestration task) answers the steps the test queued, one per request (a tool call
  * by the suffix of the offered function name, or a text), and a fixed text when the queue is empty. Every chat request is recorded.
  * @param port - first command-line argument: the loopback port to listen on (further arguments are ignored; the test script passes
  * its work root so it can recognise its own process)

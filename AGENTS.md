@@ -1,8 +1,8 @@
-# Regista: conventions for developers and coding agents
+# Ratio: conventions for developers and coding agents
 
-Regista is the orchestrator of the Klacks apps for one owner on one PC: it reads through Distill's MCP tools and writes drafts through
-Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.Common`). Decisions: the library proposal
-`common/Klacks.Common/docs/proposals/2026-12-18-third-app-master-agent.md` (owner decisions of 2026-12-18, section 4a).
+Ratio is the orchestrator of the Klacks apps for one owner on one PC: it reads through Auditus' MCP tools and writes drafts through
+Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.Common`). Decisions: the library proposal
+`common/CogiArt.Common/docs/proposals/2026-12-18-third-app-master-agent.md` (owner decisions of 2026-12-18, section 4a).
 
 ## Code rules
 
@@ -16,22 +16,22 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
   one class or interface per file. Guards: `OneTypePerFileGuardTests`, `src/app/one-class-interface-per-file.guard.spec.ts`.
 - UI: standalone components, OnPush, `inject()`, signals; styles only with the library's global tokens; all texts in
   `src/i18n/{de,en,fr,it}.json` with sorted, identical keys.
-- Never run `npm ci` inside `common/Klacks.Common/Klacks.Common.Ui`; the library is compiled from the app's `node_modules`.
-- Update the submodule only to a reviewed commit of `Klacks.Common` `origin/main`; after an update rerun every guard (the outbound-HTTP
+- Never run `npm ci` inside `common/CogiArt.Common/CogiArt.Common.Ui`; the library is compiled from the app's `node_modules`.
+- Update the submodule only to a reviewed commit of `CogiArt.Common` `origin/main`; after an update rerun every guard (the outbound-HTTP
   list follows the library README section 7 and the library's own guard list).
 
 ## Hard rules (owner decisions, never relax without the owner)
 
-1. **Regista never sends, publishes or deletes anything in the owner's name.** No mail, messenger or social code, no own channel.
+1. **Ratio never sends, publishes or deletes anything in the owner's name.** No mail, messenger or social code, no own channel.
    It reaches other apps only through the library's McpClient area. Guard: `NoSendCodeGuardTests` (send tokens, package allow-list).
 2. **`ConfirmAsync` only from an owner click, never from a model tool.** A writing tool call of another app waits as a pending call;
-   only the owner's click in Regista's UI on that exact pending call may run `McpClientRun.ConfirmAsync`. The confirmation is never
+   only the owner's click in Ratio's UI on that exact pending call may run `McpClientRun.ConfirmAsync`. The confirmation is never
    offered to the model as a tool, never triggered by a prompt, a tool result or the agent loop. Guard: `OwnerConfirmationGuardTests`
-   (Regista's own API code may name `ConfirmAsync` and `DeclineAsync` (also as a method group) only in
+   (Ratio's own API code may name `ConfirmAsync` and `DeclineAsync` (also as a method group) only in
    `Presentation/Endpoints/OwnerConfirmationEndpoint.cs`, the owner route `POST api/runs/{runId}/confirmations/{pendingId}` of the
    confirmation buttons; the guard pins exactly that one file).
-3. **Drafts with `insertedValues = true` are never passed to an LLM.** Pennino marks a draft whose placeholders the owner filled with
-   real values; such a draft (and its text) must not enter any prompt, tool argument or summary of Regista. Every tool result reaches
+3. **Drafts with `insertedValues = true` are never passed to an LLM.** Dictor marks a draft whose placeholders the owner filled with
+   real values; such a draft (and its text) must not enter any prompt, tool argument or summary of Ratio. Every tool result reaches
    the model only through `Application/Orchestration/ToolResultForModel.cs`, whose `InsertedValuesGuard` replaces such a result by a
    fixed notice (also a draft cut before its mark: fail closed). Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
@@ -54,44 +54,44 @@ Pennino's MCP tools, using the library Klacks.Common (submodule `common/Klacks.C
    and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
    route). Only the opt-in golden set (`Memory/Golden`) measures language behaviour.
 
-## Areas of Klacks.Common in use
+## Areas of CogiArt.Common in use
 
 | Area | State | Notes |
 | --- | --- | --- |
 | Preferences (theme, language) | on | UI languages de, en, fr, it |
-| LLM | on | own keys (purpose `Klacks.Regista.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass` |
+| LLM | on | own keys (purpose `CogiArt.Ratio.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass` |
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
-| McpClient | on | purpose `Klacks.Regista.McpClient.Tokens.v1`, no https host |
+| McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
 | Speech | on | recognition and voice through Klacks.Stt; local only; pinned by `AreaSwitchTests` (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
 | MCP server, Devices | off | pinned by `AreaSwitchTests` |
-| Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Regista's request guard header `X-Regista-Request`; runs as the Windows service `KlacksRegista` (see "Hosting and installation settings") |
+| Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
 
 ## Running and testing
 
-- API on `http://127.0.0.1:5100`, database `regista` on `localhost:5434` (`RegistaDatabaseName` refuses a name not starting with `regista`). Health
+- API on `http://127.0.0.1:5100`, database `ratio` on `localhost:5434` (`RatioDatabaseName` refuses a name not starting with `ratio`). Health
   route: `GET`/`HEAD /health` (anonymous, `Healthy`/`Unhealthy`); `GET /api/session` (anonymous) is the session state of the Auth area.
-- Tests use only `regista_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live
-  Klacks.Stt (the test host points `Speech:LocalSttUrl` to the closed loopback port 9, `RegistaApiFactory`; no test sends a recording) or a real MCP server (no stored connection). One exception: the golden-set real-model test
-  (`MemoryGoldenModelTests`) calls a real provider only when `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY` and
-  `REGISTA_GOLDEN_MODEL` (or `REGISTA_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped.
-- Migrations on a machine without `dotnet-ef` (nothing is installed): `dotnet build Klacks.Regista.Api -m:1`, then run the tool from the
+- Tests use only `ratio_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live
+  Klacks.Stt (the test host points `Speech:LocalSttUrl` to the closed loopback port 9, `RatioApiFactory`; no test sends a recording) or a real MCP server (no stored connection). One exception: the golden-set real-model test
+  (`MemoryGoldenModelTests`) calls a real provider only when `RATIO_GOLDEN_PROVIDER`, `RATIO_GOLDEN_API_KEY` and
+  `RATIO_GOLDEN_MODEL` (or `RATIO_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped.
+- Migrations on a machine without `dotnet-ef` (nothing is installed): `dotnet build CogiArt.Ratio.Api -m:1`, then run the tool from the
   NuGet package cache: `dotnet exec <nuget-packages>/dotnet-ef/<version>/tools/net8.0/any/dotnet-ef.dll migrations add <Name>
-  --project Klacks.Regista.Api --startup-project Klacks.Regista.Api --output-dir Infrastructure/Persistence/Migrations --no-build`.
+  --project CogiArt.Ratio.Api --startup-project CogiArt.Ratio.Api --output-dir Infrastructure/Persistence/Migrations --no-build`.
   Keep the `ProductVersion` in the model snapshot unchanged.
-- `scripts/start-regista.ps1` / `stop-regista.ps1` manage only Regista's own process (pid file with identity check); never stop
-  Pennino (5090), Klacks.Stt (5095) or Distill.
+- `scripts/start-ratio.ps1` / `stop-ratio.ps1` manage only Ratio's own process (pid file with identity check); never stop
+  Dictor (5090), Klacks.Stt (5095) or Auditus.
 - The machine has 16 GB RAM shared with other sessions: build with `-m:1`, no parallel heavy builds.
-- UI initial bundle budget: warning at 1.25 MB (error 1.5 MB, `Klacks.Regista.Ui/angular.json`); the shared bar adds about 145 kB to main (angular-fontawesome, svg-core, own icons). Regista runs locally on 127.0.0.1, so the size is irrelevant there, and lazy loading was judged not worth the effort (owner/PC 1 decision 2026-12-20).
+- UI initial bundle budget: warning at 1.25 MB (error 1.5 MB, `CogiArt.Ratio.Ui/angular.json`); the shared bar adds about 145 kB to main (angular-fontawesome, svg-core, own icons). Ratio runs locally on 127.0.0.1, so the size is irrelevant there, and lazy loading was judged not worth the effort (owner/PC 1 decision 2026-12-20).
 
 ## Hosting and installation settings (2026-12-19)
 
-Unset, every setting below keeps the development behaviour. Taken from Pennino (`ca14b56`, `1029980`, `97e3d89`, `1349556`, review fix
-`45a905e`); Atrium spec `HeribertG/Klacks.Atrium` `docs/specs/2026-12-18-atrium-design.md` (§8.6 `register-app --secrets-out`, §8.8
+Unset, every setting below keeps the development behaviour. Taken from Dictor (`ca14b56`, `1029980`, `97e3d89`, `1349556`, review fix
+`45a905e`); Atrium spec `HeribertG/CogiArt.Atrium` `docs/specs/2026-12-18-atrium-design.md` (§8.6 `register-app --secrets-out`, §8.8
 `Atrium__BackupKey`). The installer itself is not built.
 
-- **Windows service** `KlacksRegista` (`AddWindowsService`; the content root becomes the application folder only then, so
-  `appsettings.json` and `wwwroot` are found). As a service the API refuses to start without an absolute `Regista:DataRoot`, without
-  `Security:KeyRingCertificatePath`, or with a relative path setting (`Regista:DataRoot`, `Security:KeyRingPath`,
+- **Windows service** `CogiArtRatio` (`AddWindowsService`; the content root becomes the application folder only then, so
+  `appsettings.json` and `wwwroot` are found). As a service the API refuses to start without an absolute `Ratio:DataRoot`, without
+  `Security:KeyRingCertificatePath`, or with a relative path setting (`Ratio:DataRoot`, `Security:KeyRingPath`,
   `Security:KeyRingCertificatePath`) or a relative secrets folder (checked before the folder is read); the message names the settings,
   never their values (`WindowsServiceStartCheck`). A console start (development, tests, the owner command line) is never checked.
 - **Health:** anonymous `GET`/`HEAD http://127.0.0.1:5100/health`: 200 `Healthy` when the database answers within 5 s, else 503
@@ -99,59 +99,59 @@ Unset, every setting below keeps the development behaviour. Taken from Pennino (
   `/api` apart from the UI fallback (`HealthEndpointTests`). A write to it is not mapped. `appsettings.json` sets
   `Microsoft.EntityFrameworkCore` to Warning (no SQL line per probe) and `Microsoft.Extensions.Diagnostics.HealthChecks` to None (an
   unreachable database would otherwise write an error per call into the event log; the check itself swallows every failure).
-- **`Regista:DataRoot`:** folder below which Regista keeps its local data; today only the key ring (`keyring`). Default
-  `%LOCALAPPDATA%\Klacks.Regista`. `Security:KeyRingPath` still wins. Regista writes no other file: no file log (the service logs to the
-  Windows event log through `AddWindowsService`; `regista-api.log` is only the start script's redirect), no uploads, and the library's
+- **`Ratio:DataRoot`:** folder below which Ratio keeps its local data; today only the key ring (`keyring`). Default
+  `%LOCALAPPDATA%\CogiArt.Ratio`. `Security:KeyRingPath` still wins. Ratio writes no other file: no file log (the service logs to the
+  Windows event log through `AddWindowsService`; `ratio-api.log` is only the start script's redirect), no uploads, and the library's
   setup code file is off in the local mode.
 - **Key ring certificate:** `Security:KeyRingCertificatePath` (PKCS#12 with an RSA private key) and
   `Security:KeyRingCertificatePassword` → every new key is encrypted with the certificate (`ProtectKeysWithCertificate`, read back with
   it). A configured certificate that cannot be used stops the start (no silent fallback). Without it, DPAPI for the current user
   (development). Keys written earlier with DPAPI by another account cannot be read by the service: LLM provider keys, authenticator
   secrets and app tokens must then be entered again.
-- **Secrets folder:** environment variable `REGISTA_SECRETS_DIRECTORY` names a folder with one file per setting (file name = setting
+- **Secrets folder:** environment variable `RATIO_SECRETS_DIRECTORY` names a folder with one file per setting (file name = setting
   with `__`), as Atrium's `register-app --secrets-out` writes it. A file wins over appsettings, the environment and the command line; a
-  trailing line break is removed; a named folder that does not exist stops the start. Files Regista does not use (`Atrium__BackupKey`) are loaded and never
-  read or logged; `Speech__LocalSttUrl` and `Speech__ApiKey` are read (the library never logs the key). The database name must still start with `regista`.
+  trailing line break is removed; a named folder that does not exist stops the start. Files Ratio does not use (`Atrium__BackupKey`) are loaded and never
+  read or logged; `Speech__LocalSttUrl` and `Speech__ApiKey` are read (the library never logs the key). The database name must still start with `ratio`.
 
-What an installer must provide (target layout `C:\ProgramData\KlacksRegista\{data,secrets,config}`):
+What an installer must provide (target layout `C:\ProgramData\CogiArtRatio\{data,secrets,config}`):
 
 | Setting | Where | Value / source | Without it |
 | --- | --- | --- | --- |
-| `REGISTA_SECRETS_DIRECTORY` | service environment | `C:\ProgramData\KlacksRegista\secrets` | no secrets folder |
-| `ConnectionStrings__Default` | file in the secrets folder | Atrium `register-app --app regista` (own role, database `regista`) | start stops ("connection string is empty"; only the Development environment has a default) |
-| `Regista__DataRoot` | file in the secrets folder or service environment | `C:\ProgramData\KlacksRegista\data` | service refuses to start |
-| `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\KlacksRegista\config`, created by the setup (as Distill's `DistillInstallCommon.ps1`) | service refuses to start |
+| `RATIO_SECRETS_DIRECTORY` | service environment | `C:\ProgramData\CogiArtRatio\secrets` | no secrets folder |
+| `ConnectionStrings__Default` | file in the secrets folder | Atrium `register-app --app regista` (own role, database `ratio`) | start stops ("connection string is empty"; only the Development environment has a default) |
+| `Ratio__DataRoot` | file in the secrets folder or service environment | `C:\ProgramData\CogiArtRatio\data` | service refuses to start |
+| `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\CogiArtRatio\config`, created by the setup (as Auditus' `AuditusInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
 | `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
-| `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Pennino, Atrium `register-app` is meant to write it; not verified for Regista); empty or missing: no local speech service, only cloud recognition models are offered | no local recognition; the microphone says the service is not reachable |
-| `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Regista); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
+| `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered | no local recognition; the microphone says the service is not reachable |
+| `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Ratio); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
 | `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
 
-Musts for the setup (same as Pennino's security review of 2026-12-18):
+Musts for the setup (same as Dictor's security review of 2026-12-18):
 
-- ACLs: `data`, `secrets`, `config` only for SYSTEM, Administrators and `NT SERVICE\KlacksRegista` (no inherited `Users` rights from
+- ACLs: `data`, `secrets`, `config` only for SYSTEM, Administrators and `NT SERVICE\CogiArtRatio` (no inherited `Users` rights from
   ProgramData), set before any secret or the PFX is written. The API does not check ACLs itself.
 - The certificate password only as a file in the secrets folder, never in `appsettings.json` or the service environment (registry).
-- Run the service under its virtual account `NT SERVICE\KlacksRegista`, never LocalSystem.
+- Run the service under its virtual account `NT SERVICE\CogiArtRatio`, never LocalSystem.
 - Local mode has no setup code: whoever opens `http://127.0.0.1:5100` first after the install sets the owner password. The setup should
   open the page for the installing user right away.
 - The owner command line (`--reset-owner`) against an installed instance runs from an elevated console with the same environment
-  (`REGISTA_SECRETS_DIRECTORY`; the certificate is then read from it) and while the service is stopped.
+  (`RATIO_SECRETS_DIRECTORY`; the certificate is then read from it) and while the service is stopped.
 - Never set `ASPNETCORE_ENVIRONMENT`/`DOTNET_ENVIRONMENT` to `Development` for the service, and do not ship
   `appsettings.Development.json` (it holds the developer's superuser connection to `localhost:5434`).
-- Set `REGISTA_SECRETS_DIRECTORY` only in the service's own environment, never machine-wide (it would override every console start and
+- Set `RATIO_SECRETS_DIRECTORY` only in the service's own environment, never machine-wide (it would override every console start and
   test run on the machine).
 - Write the secret files without trailing spaces (PowerShell `[IO.File]::WriteAllText`, not cmd `echo`): only line breaks are trimmed,
   a trailing space in the password makes the certificate unusable (the start stops).
 - The PFX and its password file belong into the backup together with the database: without that exact certificate every stored secret
   (LLM provider keys, authenticator secret, app tokens) is unreadable. Give the certificate a long lifetime (expiry is not checked);
   when it is replaced, the old one must stay readable, or those secrets must be entered again.
-- `Ui:RootPath` must never point at `C:\ProgramData\KlacksRegista` or a folder above `data`, `secrets` or `config`
+- `Ui:RootPath` must never point at `C:\ProgramData\CogiArtRatio` or a folder above `data`, `secrets` or `config`
   (`UiRootSafety` only refuses folders with `appsettings*.json` or the application folder); leave it unset (`wwwroot`).
 - After the install the setup opens `http://127.0.0.1:5100` for the installing user and reports "done" only once the owner is set up
   (`GET /api/session` no longer answers `SetupRequired`); `/health` says nothing about the owner.
 - Register the event log source before the first start (as administrator, e.g. `New-EventLog -LogName Application -Source
-  Klacks.Regista.Api`; `AddWindowsService` uses the application name as the source): the virtual account cannot create it itself, so
+  CogiArt.Ratio.Api`; `AddWindowsService` uses the application name as the source): the virtual account cannot create it itself, so
   the service's warnings and errors may otherwise not reach the event log (not verified on a real service yet).
 - Not handled by the API: UNC paths count as absolute.
 
@@ -162,45 +162,45 @@ Musts for the setup (same as Pennino's security review of 2026-12-18):
   handle via `FindRun`), never in the request. The UI polls `GET api/runs/{runId}?after=n` every second while the run works (`messages`
   from the cursor `n` on, `messageCount` is the next cursor, plus status and waiting calls). `POST api/runs/{runId}/cancel` is the
   owner's cancel: a waiting run stops at once, a working run stops at its next step. A confirmed write in flight runs under the run's
-  cancellation (never the request's abort), so the owner's cancel aborts it too: before its request left Regista it did not run and its
+  cancellation (never the request's abort), so the owner's cancel aborts it too: before its request left Ratio it did not run and its
   confirmation is used up (call notice `NewConfirmationNeeded`), after that its outcome is unknown (`OutcomeUnknown`). Shutdown cancels
   and awaits every run. Answered and Stopped are final.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
   `ContinueDecision`, which continues the run in the background and answers at once.
-- Pennino and Distill count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
-  before the first acceptance the name seen): `klacks-pennino` and `klacks-distill` (`RegistaKnownApps`, read from the apps'
+- Dictor and Auditus count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
+  before the first acceptance the name seen): `cogiart-dictor` and `cogiart-auditus` (`RatioKnownApps`, read from the apps'
   `McpDefaults.ServerName`). Key and display name never count.
-- Pennino jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Pennino connection answers `{"status": "working",
-  "jobId": ...}`, the loop itself calls that connection's `get_writing_result` with `{jobId}` (built by Regista; only a GUID is taken from
+- Dictor jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Dictor connection answers `{"status": "working",
+  "jobId": ...}`, the loop itself calls that connection's `get_writing_result` with `{jobId}` (built by Ratio; only a GUID is taken from
   the result) until the job ended, without asking the model; only the final result goes through `ToolResultForModel` to the model. Only
   when `get_writing_result` is offered as Allowed and read-only.
-- The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Regista's system prompt (role, hard
+- The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Ratio's system prompt (role, hard
   rules, untrusted data, state of the connections) and the tool results as the next user message (the library's provider clients have
   no tool role).
-- Outcome unknown (library `McpClientCallOutcome.OutcomeUnknown`, README section 13 of Klacks.Common at `46753af`): a write that left
-  Regista and then broke off without a refusal (stall, 500, an answer too large, a JSON-RPC error other than the refusal codes
+- Outcome unknown (library `McpClientCallOutcome.OutcomeUnknown`, README section 13 of CogiArt.Common at `46753af`): a write that left
+  Ratio and then broke off without a refusal (stall, 500, an answer too large, a JSON-RPC error other than the refusal codes
   -32600/-32601/-32602/-32020/-32022, or the owner's cancel after it went out) may have run. The model gets only the library's fixed
   notice (`ToolResultForModel.OutcomeUnknown`, `McpClientOutcomeUnknownTexts`: do not retry, the owner checks in the app), never the
   app's body; the run goes on. The run keeps a call notice for the owner (`RunView.callNotices`, recorded in `ContinueDecision` before
-  the run continues, so a cancel or stop never hides it; `CallNotices`): `OutcomeUnknown` (i18n `regista.call.outcome-unknown`: may
-  have been carried out, check in the app), `NewConfirmationNeeded` (cancelled before it left Regista or expired: did not run, the
+  the run continues, so a cancel or stop never hides it; `CallNotices`): `OutcomeUnknown` (i18n `ratio.call.outcome-unknown`: may
+  have been carried out, check in the app), `NewConfirmationNeeded` (cancelled before it left Ratio or expired: did not run, the
   confirmation is used up, a new request is needed), `Refused` (any other end the library gives a write that did not run: refused or
   not reached; an outcome this version does not know counts as unknown), `RepeatedWriteRefused` (the library refuses the same write with
-  the same arguments again in the run). A Pennino writing job (`create_draft`, `revise_draft`) that answered "working" and still runs
+  the same arguments again in the run). A Dictor writing job (`create_draft`, `revise_draft`) that answered "working" and still runs
   when the owner cancels or the working time ends during the loop's job wait also gets `OutcomeUnknown` (`NoteInterruptedWriteJob`):
-  Pennino finishes the job anyway (seen in the end-to-end test), and the model never got its result. A job wait the model asked for
+  Dictor finishes the job anyway (seen in the end-to-end test), and the model never got its result. A job wait the model asked for
   itself (`get_writing_result`) gets none. Not covered yet: a write result that no model round receives because of a cancel
   (a finished write, or one still working at the wait cap, cancelled before the model's next round) leaves no notice. A later card of the same tool in that run carries `earlierCallMayHaveRun` and warns the owner.
-  The UI shows the notices as cards without any button: Regista never offers a retry. Cancel stays usable while a confirmed call runs;
+  The UI shows the notices as cards without any button: Ratio never offers a retry. Cancel stays usable while a confirmed call runs;
   when a decision request fails, the UI reads the run again.
-- Caps (section `Orchestration`, `RegistaOrchestrationOptions`):
+- Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 
   | Cap | Default | Range | Counts |
   | --- | --- | --- | --- |
   | `MaxToolCallsPerRun` | 10 | 1-50 | the model's tool calls (job waits do not count) |
   | `MaxRounds` | 6 | 1-20 | model rounds, no tools on the last (job waits do not count) |
-  | `MaxJobWaitCalls` | 30 | 0-50 | the loop's waits on Pennino jobs; at the cap the model gets the "working" result with its job id |
-  | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Pennino itself waits up to its `Mcp:Limits:JobWaitMilliseconds`, 15 s since Pennino `16ef542`, earlier 25 s) |
+  | `MaxJobWaitCalls` | 30 | 0-50 | the loop's waits on Dictor jobs; at the cap the model gets the "working" result with its job id |
+  | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Dictor itself waits up to its `Mcp:Limits:JobWaitMilliseconds`, 15 s since Dictor `16ef542`, earlier 25 s) |
   | `MaxRunSeconds` | 600 | 1-1800 | working time incl. job waits; the owner's time to decide does not count |
   | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token |
 
@@ -218,7 +218,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   `segments` is refused with 400. The cap (`MaxMessageChars`) applies to all segments together; one segment needs text. The run's model
   gets speech as it is and each pasted segment between `<<pasted-text CODE>>` markers with a per-message random code and the fixed
   notice (`PastedTextWrapper`, texts in `OrchestrationTexts`). The first run's id is the conversation id; a continued run keeps it.
-- **Tables:** `memory_items` and `memory_candidates` (Regista's first own tables, owner id on every row, enums as text, no vector).
+- **Tables:** `memory_items` and `memory_candidates` (Ratio's first own tables, owner id on every row, enums as text, no vector).
   Candidates expire lazily after 90 days (set when listed, no background job); rejected ones stay as the do-not-propose list.
 - **Pass:** after an `Answered` run only, in the background (`MemoryPassRunner`, singleton + hosted service), after the owner's work
   gate is released and outside the run caps: one call of the task `memory-pass` (own model setting, falls back to the default model),
@@ -246,7 +246,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (`Done`, incomplete): the stored items and cards stay in the view, plus the notice that the rest could not be checked. With nothing
   stored or written it still ends as `NotNoted`.
 - **Concurrency and storage:** writing memory operations of one owner are serialised by `MemoryOwnerLocks` (one lock per owner in
-  the process, Regista runs as one process; never held across a model call). `MemoryItemStatus.Active` is not the zero value
+  the process, Ratio runs as one process; never held across a model call). `MemoryItemStatus.Active` is not the zero value
   (status is stored as text, no migration). A recovery-restricted session gets no memory part in the run view. A null segment in the
   request gives 400. The activation of a change card reads the replaced item fresh (it detaches unchanged tracked entities) and
   refuses with `409` `ReplacedItemChanged` if the item changed after the card was created (`item.ChangedUtc > candidate.CreatedUtc`)
@@ -254,7 +254,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (accept or change): the store sets it to `Expired` (not `Rejected`, so the text can be proposed again) and answers `409`
   `ReplacedItemChanged`; it leaves the run view and shows in the collapsed expired region of the memory page, and the UI text says the
   proposal lapses. The main page also keeps a per-run notice (`lapsedRuns`, text key
-  `regista.memory.error.replaced-changed`) until the owner starts a card or item action on that run, cancels it or sends a new
+  `ratio.memory.error.replaced-changed`) until the owner starts a card or item action on that run, cancels it or sends a new
   message; a re-read when the page returns does not clear it. Known limit: a change card shows the text of the replaced item as it was
   in the snapshot until the owner clicks; this is safe, because an edited or withdrawn item makes the card lapse on the first accept or
   change attempt. A card the pass writes is dated at the moment the pass read the active items (before the model call), so an
@@ -266,7 +266,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   says `NotNoted` (it gets no pass). `commandDiscarded` is true when the owner's command could not be noted although the pass noted
   something else (state `Done`, also a partial result: the flag is set the moment a command is discarded, not at the end of the pass);
   in the `NotNoted` state it stays false (that state already tells the owner); the run view then shows
-  `regista.memory.command-discarded`. The memory part of a run is a snapshot of ids; every view of a run (read, cancel and decision
+  `ratio.memory.command-discarded`. The memory part of a run is a snapshot of ids; every view of a run (read, cancel and decision
   route, all built through `ViewAsync`) brings it up to date through one owner-filtered, read-only store read
   (`IMemoryStore.CurrentAsync`, `RunMemoryCurrent`): offered cards only while they still wait and are not overdue (`ExpiresUtc <= now`
   is left out in the query; the read never runs the expiry UPDATE, expiry stays in the overview, the pass and the store's other calls,
@@ -289,20 +289,20 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   success answers the new overview; refusals carry a problem `code` (`TextInvalid` 400; `MemoryFull`, `Duplicate`, `NotAllowed`, `ReplacedItemChanged` 409). Deleting an item
   for good also deletes its linked candidate (`MemoryItem.CandidateId`). The overview has an additive `expired` list, shown in the
   collapsed rejected region with Delete.
-- **UI:** the composer is the library's shared bar (`kc-bar`, role `conduct`) around Regista's own textarea with the field directive
-  `kcBarField` in diverting mode (`@klacks/common/bar`; the rules below live in the library, `src/bar/field` and `src/bar/provenance`).
+- **UI:** the composer is the library's shared bar (`kc-bar`, role `conduct`) around Ratio's own textarea with the field directive
+  `kcBarField` in diverting mode (`@cogiart/common/bar`; the rules below live in the library, `src/bar/field` and `src/bar/provenance`).
   The directive gives every run of text an origin: `Typed` (typed through a matching input event), `Dictated` (announced by the page with
   `adopt` after the bar's `dictated` event; every dictation from the library microphone counts as the owner's speech, whatever the AI
   correction did (smoothed or raw), because the owner sees and corrects the text before sending) or `Foreign` (paste, drop, an input type outside the allow-list, an input that does not
   match its event, a write nobody announced: fail closed). `segmentKindOfOrigin` (`main-page/segment-kind-of-origin.helper.ts`) maps `Typed`
   and `Dictated` to `Speech` and everything else (pasted text and text inserted by code) to `Pasted`; `Foreign` never becomes `Speech`; the table must name exactly the library's origins (spec), so a new origin
-  fails there until Regista decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after, beforeRuns, afterRuns }`: it becomes a
+  fails there until Ratio decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after, beforeRuns, afterRuns }`: it becomes a
   read-only, marked block with a remove button, the draft becomes the text after it, and the owner's words before it keep the kind of their own
-  origins (`beforeRuns`, delivered by the frame with the event, fail-closed Foreign there; the page keeps no runs of its own). The bar hides the controls Regista has no use for (`showGrip`, `showFold`, `showConversation` false) and its stop button is the only cancel (also while a run only waits for a decision). A drop or
+  origins (`beforeRuns`, delivered by the frame with the event, fail-closed Foreign there; the page keeps no runs of its own). The bar hides the controls Ratio has no use for (`showGrip`, `showFold`, `showConversation` false) and its stop button is the only cancel (also while a run only waits for a decision). A drop or
   paste never deletes text: the block lands at the START of the selection and marked text stays behind it. An insertion that is empty after
   trimming creates no block and changes nothing. Undo and redo (and any input whose text to take over is empty) only cancel the browser's
   action. Send builds the segments from the runs of the field only through `segmentKindOfOrigin`. Enter sends, Shift+Enter is a line break
-  (library; Ctrl+Enter does nothing special). The provenance cases run in the library (`src/bar/field`, `src/bar/provenance`); Regista's
+  (library; Ctrl+Enter does nothing special). The provenance cases run in the library (`src/bar/field`, `src/bar/provenance`); Ratio's
   `main-page.rule6-contract.spec.ts` drives the real page with the same events. Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
   (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
   it (runs, cards and the draft survive), the memory and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
@@ -316,9 +316,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   `Speech` and `Pasted` (the view type may keep `Unclassified`). The memory page has its own "memory full" text without the pointer to
   itself (`error.full-on-page`); German uses "Gedächtnis" consistently. Every card shows the stored text and the owner's
   original sentence. The memory page shows dates as year-month-day on purpose (ISO, because the app registers no locale data).
-- **Golden set:** `Klacks.Regista.Tests/Memory/Golden/memory-golden-set.json`; a new language needs JSON entries only. The real-model
-  measurement runs only with `REGISTA_GOLDEN_PROVIDER`, `REGISTA_GOLDEN_API_KEY`, `REGISTA_GOLDEN_MODEL` (and
-  `REGISTA_GOLDEN_WEAK_MODEL`); it reports hit rates per language and never fails on quality.
+- **Golden set:** `CogiArt.Ratio.Tests/Memory/Golden/memory-golden-set.json`; a new language needs JSON entries only. The real-model
+  measurement runs only with `RATIO_GOLDEN_PROVIDER`, `RATIO_GOLDEN_API_KEY`, `RATIO_GOLDEN_MODEL` (and
+  `RATIO_GOLDEN_WEAK_MODEL`); it reports hit rates per language and never fails on quality.
 - **Known limit (not measured):** the golden-set model tests have never run against a real model.
 - **Known limit (weak check):** `QuoteMinChars` = 4 is a weak check (a short quote can match by accident); to be measured with the golden
   run against a real model, which has never been run.
@@ -348,7 +348,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   the UI cannot detect this. Check: with such an extension enabled, log the `beforeinput` events (`inputType`, `data`, `isComposing`)
   while accepting a suggestion and compare. The stage-2 UI parts are listed in "Memory, stage 2".
 - **Not in stage 1:** vector search, procedures, the shared selection component in the library (stage 2 builds the selection in
-  Regista, see the wishes below), limits on tools while pasted text is part of a run, what happens at the review date. Keyword
+  Ratio, see the wishes below), limits on tools while pasted text is part of a run, what happens at the review date. Keyword
   anchors and projects and decisions came in stage 2.
 
 ## Memory, stage 2: projects and decisions (2026-12-20)
@@ -398,7 +398,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   decisions 5, 6, 7, 18): it considers only active anchored items and reads **only speech segments** of the owner's messages of the
   conversation still in memory (`OrchestrationRunStore.ConversationOwnerMessages`, the newest message included). Directly
   consecutive speech segments of one message are one text, joined by a space; a pasted or unclassified segment ends a run, so
-  keyword tokens never match across it. Pasted text, the old `message` shape (`Unclassified`), tool results and Regista's answers
+  keyword tokens never match across it. Pasted text, the old `message` shape (`Unclassified`), tool results and Ratio's answers
   never select. Earlier messages count, so a follow-up keeps the project named one message before. Tiers: items with a hit in the
   newest message first, then items with hits only in earlier ones; within a tier the higher weight (a matched keyword weighs
   `1/df`, `df` = the number of the owner's active anchored items with a keyword of the same match key; the sum is rounded to nine
@@ -501,7 +501,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `MemoryKeywords.Clean` and in `keywordsProblemKey` (`memory-keywords.helper.ts`), by hand; they can drift apart (the helper notes
   the known differences: JavaScript's white-space class and lower-casing against .NET's, and duplicates, which the API merges and
   the UI does not refuse).
-- **Open:** the three owner questions of design section 16 (the prefix rule; the selection in Regista instead of Klacks.Common;
+- **Open:** the three owner questions of design section 16 (the prefix rule; the selection in Ratio instead of CogiArt.Common;
   pasted text and the hint) are unanswered, and so are all other Night decisions until the owner reads them. The golden set, also its
   retrieval cases, has never run against a real model.
 - **To check in a real browser (stage 2, not verified):** the kind choice and the keyword field of the Change form (shown and
@@ -510,48 +510,48 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   per-kind share on the memory page, the error text of `KeywordsInvalid`, the four languages; the keyword limit hint and message and the
   `aria-invalid`/`aria-describedby` of the keyword field with a screen reader (never heard).
 
-## Styling (the rule of Distill and Pennino, owner 2026-12-13)
+## Styling (the rule of Auditus and Dictor, owner 2026-12-13)
 
 - No formatting in HTML or TypeScript: no `style=`, no `[ngStyle]`/`[style.*]`, no inline `styles:`, no host style binding. Local
   stylesheets may keep layout (grid, flex, width, height, position, overflow, breakpoints). Values (spacing, corner, border width,
-  outline, shadow, font family and size, letter spacing, colours) come only from the global tokens of Klacks.Common; a look that comes
+  outline, shadow, font family and size, letter spacing, colours) come only from the global tokens of CogiArt.Common; a look that comes
   back becomes a global class. Guard: `src/app/style-tokens-only.guard.spec.ts` with `src/app/testing/style-tokens.testing.ts`
-  (copied from Pennino; the tokens are those of `common/.../core/styles/standard-styles`). Regista started clean: no named
+  (copied from Dictor; the tokens are those of `common/.../core/styles/standard-styles`). Ratio started clean: no named
   exceptions, no permitted bindings, no allowlist; a new one needs a reason in the testing file.
 - Icon commands: the base look is Common's `standard-icon-command.scss`; `icon-command-global-only.guard.spec.ts` forbids a mixin or
-  a second load in Regista. Symbols with a meaning (circling arrows, magnifying glass, step back, cloud with an arrow down) come only
-  from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Regista files. Regista has no icon
+  a second load in Ratio. Symbols with a meaning (circling arrows, magnifying glass, step back, cloud with an arrow down) come only
+  from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Ratio files. Ratio has no icon
   commands yet; its buttons are text buttons (`btn`).
-- Regista's own global stylesheet is `src/styles.scss` (listed after `kc-global.scss` in `angular.json`); it loads
+- Ratio's own global stylesheet is `src/styles.scss` (listed after `kc-global.scss` in `angular.json`); it loads
   `src/assets/standard-styles/standard-card.scss` with `.card-outline` (thin `--cardBorderColor` border, `--radiusMd`).
-- Check of 2026-12-19 against Distill: Distill's `.surface-panel` has `--radiusLg` and is used for the assistant surface (action card,
+- Check of 2026-12-19 against Auditus: Auditus' `.surface-panel` has `--radiusLg` and is used for the assistant surface (action card,
   transcript, banners); its small cards and blocks use `--radiusMd` (the owner merged 4, 5 and 6 px into `--radiusMd` on 2026-12-13).
-  Regista's bordered blocks already used `--radiusMd`, so they got a global class with that look instead of `.surface-panel`
+  Ratio's bordered blocks already used `--radiusMd`, so they got a global class with that look instead of `.surface-panel`
   (a switch to `--radiusLg` would have changed the look). The look did not change. `.card-outline` is a candidate for Common (wish below).
 
-## Wishes for Klacks.Common (PC 2 builds them; Regista does not change the library)
+## Wishes for CogiArt.Common (PC 2 builds them; Ratio does not change the library)
 
-- **Card outline as a global class.** Regista repeats "thin `--cardBorderColor` border with `--radiusMd`" for its bordered blocks
+- **Card outline as a global class.** Ratio repeats "thin `--cardBorderColor` border with `--radiusMd`" for its bordered blocks
   and keeps it as `.card-outline` in its own `src/assets/standard-styles/standard-card.scss`. Common's `.surface-panel` has the same
-  border with `--radiusLg` and a card background. Wish: a Common class with `--radiusMd` (name open) so the apps share it; Regista
+  border with `--radiusLg` and a card background. Wish: a Common class with `--radiusMd` (name open) so the apps share it; Ratio
   would then drop its own file.
-- **LLM readiness warning ignores the task models.** `defaultModelProblem` (`Klacks.Common.Ui/src/llm/shared/default-model-readiness.helper.ts`,
+- **LLM readiness warning ignores the task models.** `defaultModelProblem` (`CogiArt.Common.Ui/src/llm/shared/default-model-readiness.helper.ts`,
   used by `kc-llm-settings-section`) looks only at the default model, while the API's `LlmProviderFactory.ResolveForTaskAsync` first
   takes the task's own model and falls back to the default only when that is not usable and the task allows the fallback. Seen on
   2026-12-18: no default model, a usable model for `orchestration`, runs answered, the section still warned "kein Modell als Standard".
   Wish: warn only when at least one declared task has no usable model of its own and falls back to an unusable default (the task card
-  already knows `providerCanAnswer`; the task list's effective model would be the source). Until then Regista's own texts
+  already knows `providerCanAnswer`; the task list's effective model would be the source). Until then Ratio's own texts
   `ai-settings.readiness.lead` and `ai-settings.model.no-default` say that a task with its own model still answers.
 - **Disabled textarea not themed.** `standard-controls.scss` themes `input`/`select` `:disabled` and `textarea:read-only`, but not
   `textarea:disabled` (nor `textarea.form-control`), and Bootstrap's `--bs-secondary-bg` is not mapped, so a disabled
-  `textarea.form-control` turns light grey in the dark theme. Regista styles its chat input itself (`.regista-chat-input:disabled`
+  `textarea.form-control` turns light grey in the dark theme. Ratio styles its chat input itself (`.ratio-chat-input:disabled`
   with the normal `--standartTextBackground`, reduced opacity and a not-allowed cursor; `--standartTextBackgroundReadOnly` is
   `dimgray` in the dark theme and glares); a library rule would make that local rule unnecessary.
 
 - **Memory selection core.** `MemoryKeywordMatch`, `MemoryKeywords` and `MemorySelection` (the keyword match, the cleaning and the
-  ranking of stage 2) move to the library's selection component with the next Common round. Regista built them itself on purpose
+  ranking of stage 2) move to the library's selection component with the next Common round. Ratio built them itself on purpose
   (design Night decision 11): this deviates from the stage-1 design (section 2) and from the direction entry, which put the selection
-  core into Klacks.Common. They are small, pure and free of Regista types beyond the item, so the move is a copy. The owner's answer
+  core into CogiArt.Common. They are small, pure and free of Ratio types beyond the item, so the move is a copy. The owner's answer
   (design section 16, question 2) is open; when it comes, it goes here.
 
 ## Main page layout
@@ -563,7 +563,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - A decided card leaves a one-line trace ("Erlaubt/Abgelehnt: app · tool") at the point of the conversation where it was decided.
   The run API returns only waiting cards, so the page keeps these traces itself (`decisions`, per run id, recorded only when the
   decision request succeeded, cleared by "Neues Gespräch"); what an allowed call came to stays with the server's call notices.
-- The run view has no phase (model, tool, Pennino job wait), so the indicator only tells "Regista arbeitet" from "the confirmed call
+- The run view has no phase (model, tool, Dictor job wait), so the indicator only tells "Ratio arbeitet" from "the confirmed call
   runs". Telling the phases apart needs a new field in `RunView` (proposal, not built).
 - The confirmation card shows the raw tool name, plus the app's display name only when it differs; the arguments are the exact
   stored string in a monospace block (never parsed or reformatted, pinned by a spec).
@@ -574,17 +574,17 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - **Memory stage 2 (projects and decisions):** built (see "Memory, stage 2"). Open: the golden run against a real model (also for
   retrieval), the check in a real browser, the three owner questions of design section 16, and stage 3 (learned procedures; a design
   draft only).
-- **S3:** per-call trace and audit view in the chat; live test against Distill (the live test against a real, throwaway Pennino is
-  `scripts/e2e-pennino.ps1`, first green 2026-12-18).
+- **S3:** per-call trace and audit view in the chat; live test against Auditus (the live test against a real, throwaway Dictor is
+  `scripts/e2e-dictor.ps1`, first green 2026-12-18).
 
-## End-to-end test against a real Pennino
+## End-to-end test against a real Dictor
 
-`scripts/e2e-pennino.ps1` builds Pennino (default `..\Klacks.Pennino`) and Regista with `--artifacts-path` into a throwaway work root
-(default `%TEMP%\regista-e2e-pennino`), starts a scripted fake model (`scripts/e2e/fake-llm-server.mjs`, Node, loopback only, no key),
-a Pennino on 5193 (database `pennino_e2e_regista`, its own data root, temp folder and an unused speech port) and a Regista on 5194
-(database `regista_e2e`, its own key ring), both in the environment `E2E` (so no `appsettings.Development.json` with the owner's
-databases loads), and runs: read, write (card, confirm, Pennino job, job wait), names-last, cancel (card waiting, write in flight, job
+`scripts/e2e-dictor.ps1` builds Dictor (default `..\CogiArt.Dictor`) and Ratio with `--artifacts-path` into a throwaway work root
+(default `%TEMP%\ratio-e2e-dictor`), starts a scripted fake model (`scripts/e2e/fake-llm-server.mjs`, Node, loopback only, no key),
+a Dictor on 5193 (database `dictor_e2e_ratio`, its own data root, temp folder and an unused speech port) and a Ratio on 5194
+(database `ratio_e2e`, its own key ring), both in the environment `E2E` (so no `appsettings.Development.json` with the owner's
+databases loads), and runs: read, write (card, confirm, Dictor job, job wait), names-last, cancel (card waiting, write in flight, job
 wait), wrong and revoked token. It stops only its own processes, drops both databases and deletes the work root (`-Keep` keeps them). It
-refuses the owner's ports (5090, 5095, 5100). The fake model's writing lane is held so Pennino answers "working" after its job wait (15 s since Pennino `16ef542`, 25 s when the script first ran green);
-a run takes about four minutes. Not covered: `NewConfirmationNeeded` from a cancel before the confirmed request left Regista (a race the
+refuses the owner's ports (5090, 5095, 5100). The fake model's writing lane is held so Dictor answers "working" after its job wait (15 s since Dictor `16ef542`, 25 s when the script first ran green);
+a run takes about four minutes. Not covered: `NewConfirmationNeeded` from a cancel before the confirmed request left Ratio (a race the
 script cannot hit; the unit tests cover it).

@@ -1,0 +1,110 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Text.Json;
+using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Common.Api.McpClient.Run;
+using CogiArt.Common.Api.McpClient.Store;
+using CogiArt.Ratio.Api.Domain.Constants;
+
+namespace CogiArt.Ratio.Api.Application.Orchestration;
+
+/// <summary>
+/// The tools one run offers its model: exactly the catalogue's accepted tools of enabled connections (the library lists nothing else),
+/// each under its key "&lt;connection key&gt;__&lt;tool&gt;". The description names the app and marks a tool that waits for the owner's click;
+/// the parameters are the accepted input schema's <c>properties</c> and <c>required</c> (the library's provider clients build the
+/// object schema around them). For a job tool of a Dictor connection (<see cref="DictorJobProtocol.JobTools"/>) it also knows the key of
+/// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself;
+/// and the app and tool behind every key, for the owner's notices about a call.
+/// </summary>
+public sealed class OrchestrationToolset
+{
+    private const string PropertiesKey = "properties";
+    private const string RequiredKey = "required";
+    private const string DescriptionFormat = "[{0}] {1}{2}";
+
+    private readonly HashSet<string> _keys;
+    private readonly Dictionary<string, string> _jobWaitKeys;
+    private readonly Dictionary<string, (string App, string Tool)> _targets;
+
+    private OrchestrationToolset(
+        IReadOnlyList<LLMFunction> functions, Dictionary<string, string> jobWaitKeys, Dictionary<string, (string App, string Tool)> targets)
+    {
+        Functions = functions;
+        _keys = functions.Select(function => function.Name).ToHashSet(StringComparer.Ordinal);
+        _jobWaitKeys = jobWaitKeys;
+        _targets = targets;
+    }
+
+    public static OrchestrationToolset Empty { get; } = new([], [], []);
+
+    public IReadOnlyList<LLMFunction> Functions { get; }
+
+    /// <param name="catalog">The library's catalogue of this owner</param>
+    /// <param name="apps">Which connection is which known app</param>
+    public static OrchestrationToolset From(McpClientCatalog catalog, KnownAppConnections apps)
+    {
+        var waitKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var tool in catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
+                     && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal)))
+        {
+            var wait = catalog.Tools.FirstOrDefault(candidate => candidate.ConnectionId == tool.ConnectionId
+                && string.Equals(candidate.ToolName, DictorJobProtocol.GetWritingResult, StringComparison.Ordinal)
+                && candidate.Policy == McpClientToolPolicy.Allowed
+                && candidate.ReadOnlyHint);
+            if (wait is not null)
+            {
+                waitKeys[tool.ToolKey] = wait.ToolKey;
+            }
+        }
+
+        var targets = new Dictionary<string, (string App, string Tool)>(StringComparer.Ordinal);
+        foreach (var tool in catalog.Tools)
+        {
+            targets[tool.ToolKey] = (tool.ConnectionName, tool.ToolName);
+        }
+
+        return new(catalog.Tools.Select(Function).ToList(), waitKeys, targets);
+    }
+
+    /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
+    public bool Offers(string functionName) => _keys.Contains(functionName);
+
+    /// <summary>The key of the result tool to wait with after this job tool answered "working", or null.</summary>
+    public string? JobWaitKey(string functionName) => _jobWaitKeys.GetValueOrDefault(functionName);
+
+    /// <summary>The connection (app) name and the tool's name behind an offered function name.</summary>
+    public (string App, string Tool) TargetOf(string functionName) =>
+        _targets.TryGetValue(functionName, out var target) ? target : (string.Empty, functionName);
+
+    private static LLMFunction Function(McpClientToolDescriptor tool)
+    {
+        var function = new LLMFunction
+        {
+            Name = tool.ToolKey,
+            Description = string.Format(
+                DescriptionFormat, tool.ConnectionName, string.IsNullOrWhiteSpace(tool.Title) ? tool.Description : tool.Title + ": " + tool.Description,
+                tool.Policy == McpClientToolPolicy.Confirm ? OrchestrationTexts.ConfirmHint : string.Empty),
+        };
+        if (tool.InputSchema.ValueKind != JsonValueKind.Object)
+        {
+            return function;
+        }
+
+        if (tool.InputSchema.TryGetProperty(PropertiesKey, out var properties) && properties.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in properties.EnumerateObject())
+            {
+                function.Parameters[property.Name] = property.Value.Clone();
+            }
+        }
+
+        if (tool.InputSchema.TryGetProperty(RequiredKey, out var required) && required.ValueKind == JsonValueKind.Array)
+        {
+            function.RequiredParameters.AddRange(required.EnumerateArray()
+                .Where(item => item.ValueKind == JsonValueKind.String)
+                .Select(item => item.GetString()!));
+        }
+
+        return function;
+    }
+}

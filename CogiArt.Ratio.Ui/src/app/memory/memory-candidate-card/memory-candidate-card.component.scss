@@ -1,0 +1,37 @@
+.ratio-memory-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+  padding: var(--spaceMd);
+  background: var(--backgroundColorSubCards);
+}
+
+.ratio-memory-kind,
+.ratio-memory-original-label,
+.ratio-memory-dates,
+.ratio-memory-hint,
+.ratio-memory-counter {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-memory-text,
+.ratio-memory-write-yourself,
+.ratio-memory-original,
+.ratio-memory-replaces {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ratio-memory-error {
+  margin: 0;
+  color: var(--colorInvalid);
+}
+
+.ratio-memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spaceSm);
+}

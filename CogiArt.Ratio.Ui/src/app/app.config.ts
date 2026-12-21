@@ -1,0 +1,42 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Composition root of Ratio: HTTP client with the request guard header and the session interceptor (a 401 loads the session state
+ * again), translations (library texts merged with Ratio's own), the library configuration with the four UI languages, Ratio's
+ * notifier, the speech settings opener, and the start of theme and language. The first page waits until the language file is loaded.
+ */
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer } from '@angular/core';
+import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
+import { kcTranslateLoader, provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
+import { LanguageService } from '@cogiart/common/language';
+import { ThemeService } from '@cogiart/common/theme';
+import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from './ratio.constants';
+import { RatioNotifier } from './ratio-notifier';
+import { ratioRequestInterceptor } from './ratio-request.interceptor';
+import { provideSpeechSettingsOpener } from './provide-speech-settings-opener';
+import { ratioSessionInterceptor } from './ratio-session.interceptor';
+import { RatioTranslateLoader } from './ratio-translate-loader';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideHttpClient(withInterceptors([ratioRequestInterceptor, ratioSessionInterceptor])),
+    provideCogiArtCommon({
+      storagePrefix: RATIO_STORAGE_PREFIX,
+      appName: RATIO_APP_NAME,
+      supportedLanguages: UI_LANGUAGES,
+      fallbackLanguage: RATIO_FALLBACK_LANGUAGE,
+      notifier: RatioNotifier,
+    }),
+    provideSpeechSettingsOpener(),
+    importProvidersFrom(
+      TranslateModule.forRoot({
+        loader: { provide: TranslateLoader, useFactory: () => kcTranslateLoader(new RatioTranslateLoader()) },
+      }),
+    ),
+    provideAppInitializer(() => {
+      inject(ThemeService).start();
+      return inject(LanguageService).start();
+    }),
+  ],
+};

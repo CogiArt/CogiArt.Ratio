@@ -1,0 +1,7 @@
+/// Look shared by the bordered blocks of Ratio (chat log, confirmation card, call notice, memory cards): a thin card border with
+/// the medium corner, as Auditus draws its small cards. The component keeps its own spacing, background and border colour override.
+/// Candidate for CogiArt.Common, see "Wishes for CogiArt.Common" in AGENTS.md.
+.card-outline {
+  border: var(--borderWidthThin) solid var(--cardBorderColor);
+  border-radius: var(--radiusMd);
+}

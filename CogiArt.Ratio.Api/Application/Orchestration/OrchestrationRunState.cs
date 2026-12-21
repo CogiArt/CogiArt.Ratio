@@ -1,0 +1,422 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Text.Json.Nodes;
+using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Ratio.Api.Application.Memory;
+
+namespace CogiArt.Ratio.Api.Application.Orchestration;
+
+/// <summary>
+/// The in-memory state of one run (as the library's runs, a restart loses it): the owner, the offered tools, system prompt and notices
+/// (set when the run prepared itself in the background), the model conversation (tool results only as filtered by
+/// <see cref="ToolResultForModel"/>), the next model input, the conversation shown to the owner, the calls waiting for the owner, the
+/// notices about writing calls (kept when the run stops), the
+/// counters of the caps, the status and the run's own cancellation. One regime: only the background work that holds the owner's work
+/// gate (<see cref="OrchestrationRunStore.TryEnterAsync"/>) changes the conversation and the counters; every member that a reader or the
+/// owner's cancel can reach without the gate (the view, the status, the history snapshot, the last touch) is guarded by a private lock.
+/// Answered and Stopped are final: no later transition changes them.
+/// </summary>
+/// <param name="id">The library's run id</param>
+/// <param name="ownerId">The owner who started it</param>
+/// <param name="conversationId">The conversation: the id of its first run</param>
+/// <param name="history">The conversation carried over from an earlier run</param>
+/// <param name="nowUtc">The start time</param>
+public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversationId, List<LLMMessage> history, DateTime nowUtc)
+{
+    private readonly object _sync = new();
+    private readonly List<LLMMessage> _history = history;
+    private readonly List<RunMessageView> _messages = [];
+    private readonly List<PendingConfirmationView> _pending = [];
+    private readonly List<CallNoticeView> _callNotices = [];
+    private readonly CancellationTokenSource _cancellation = new();
+    private IReadOnlyList<ConnectionNotice> _notices = [];
+    private List<RoundSlot> _slots = [];
+    private DateTime _touchedUtc = nowUtc;
+    private OrchestrationRunStatus _status = OrchestrationRunStatus.Working;
+    private OrchestrationStopReason _stopReason = OrchestrationStopReason.None;
+    private bool _cancelRequested;
+    private const string OwnerTextSeparator = "\n\n";
+    private IReadOnlyList<ActiveItemView>? _activeItems;
+    private RunMemoryState _memoryState = RunMemoryState.None;
+    private IReadOnlyList<MemoryCandidateView> _offered = [];
+    private IReadOnlyList<MemoryItemView> _stored = [];
+    private IReadOnlyList<MemoryContradictionView> _mayContradict = [];
+    private bool _capReached;
+    private bool _incomplete;
+    private bool _commandDiscarded;
+    private bool _selectionCapped;
+    private bool _pastedKeywordsSkipped;
+
+    public Guid Id { get; } = id;
+
+    public int OwnerId { get; } = ownerId;
+
+    public Guid ConversationId { get; } = conversationId;
+
+    /// <summary>The order in which the run store took the run (a later run of a conversation has a higher number).</summary>
+    public long Sequence { get; internal set; }
+
+    /// <summary>The segments of the owner's message of this run (empty until the run took it).</summary>
+    public IReadOnlyList<MessageSegment> OwnerSegments { get; private set; } = [];
+
+    public RunMemoryState MemoryState
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _memoryState;
+            }
+        }
+    }
+
+    public OrchestrationToolset Toolset { get; private set; } = OrchestrationToolset.Empty;
+
+    public string SystemPrompt { get; private set; } = string.Empty;
+
+    public string? NextMessage { get; internal set; }
+
+    public OrchestrationRunStatus Status
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _status;
+            }
+        }
+    }
+
+    public OrchestrationStopReason StopReason
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _stopReason;
+            }
+        }
+    }
+
+    public int Rounds { get; internal set; }
+
+    public int ToolCalls { get; internal set; }
+
+    public int JobWaits { get; internal set; }
+
+    public long Tokens { get; internal set; }
+
+    public TimeSpan ActiveTime { get; internal set; }
+
+    /// <summary>Cancelled by the owner's cancel or the app's shutdown; the background work of the run observes it.</summary>
+    public CancellationToken Cancellation => _cancellation.Token;
+
+    public DateTime TouchedUtc
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _touchedUtc;
+            }
+        }
+
+        internal set
+        {
+            lock (_sync)
+            {
+                _touchedUtc = value;
+            }
+        }
+    }
+
+    public bool HasUnresolvedSlots => _slots.Any(slot => slot.Result is null);
+
+    public IReadOnlyList<RoundSlot> Slots => _slots;
+
+    /// <param name="toolset">The tools offered to the model</param>
+    /// <param name="systemPrompt">The system prompt of every round</param>
+    /// <param name="notices">The notices about missing connections or model</param>
+    /// <param name="activeItems">The owner's items in the system prompt, or null when the memory was not available</param>
+    /// <param name="selectionCapped">More project or decision items matched than fit the run</param>
+    /// <param name="pastedKeywordsSkipped">Pasted text named a keyword of an item that was not selected</param>
+    internal void Prepare(
+        OrchestrationToolset toolset, string systemPrompt, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<ActiveItemView>? activeItems,
+        bool selectionCapped = false, bool pastedKeywordsSkipped = false)
+    {
+        Toolset = toolset;
+        SystemPrompt = systemPrompt;
+        lock (_sync)
+        {
+            _notices = notices;
+            _activeItems = activeItems;
+            _selectionCapped = selectionCapped;
+            _pastedKeywordsSkipped = pastedKeywordsSkipped;
+            if (activeItems is null)
+            {
+                _memoryState = RunMemoryState.Unavailable;
+            }
+        }
+    }
+
+    internal void AddHistory(string role, string content)
+    {
+        lock (_sync)
+        {
+            _history.Add(new LLMMessage { Role = role, Content = content });
+        }
+    }
+
+    internal List<LLMMessage> HistoryForRequest()
+    {
+        lock (_sync)
+        {
+            return _history.ToList();
+        }
+    }
+
+    internal void AddMessage(RunMessageRole role, string text)
+    {
+        lock (_sync)
+        {
+            _messages.Add(new RunMessageView(role, text, []));
+        }
+    }
+
+    /// <param name="segments">The owner's segments of this run, already checked</param>
+    internal void AddOwnerMessage(IReadOnlyList<MessageSegment> segments)
+    {
+        lock (_sync)
+        {
+            OwnerSegments = segments.ToList();
+            _messages.Add(new RunMessageView(RunMessageRole.Owner, string.Join(OwnerTextSeparator, OwnerSegments.Select(segment => segment.Text)), OwnerSegments));
+        }
+    }
+
+    internal void BeginRound(List<RoundSlot> slots) => _slots = slots;
+
+    internal void AddPending(PendingConfirmationView pending)
+    {
+        lock (_sync)
+        {
+            if (_pending.All(waiting => waiting.Id != pending.Id))
+            {
+                _pending.Add(pending);
+            }
+        }
+    }
+
+    /// <summary>Records a notice about a writing call for the owner; it stays when the run stops.</summary>
+    internal void AddCallNotice(CallNoticeView notice)
+    {
+        lock (_sync)
+        {
+            _callNotices.Add(notice);
+        }
+    }
+
+    /// <summary>True when an earlier call of this tool in the run ended with an unknown outcome (it may have run).</summary>
+    /// <param name="app">The connection (app) name</param>
+    /// <param name="tool">The tool's name in that app</param>
+    internal bool HadUnknownOutcome(string app, string tool)
+    {
+        lock (_sync)
+        {
+            return _callNotices.Any(notice => notice.Kind == CallNoticeKind.OutcomeUnknown
+                && string.Equals(notice.App, app, StringComparison.Ordinal) && string.Equals(notice.Tool, tool, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>True when the run waits for the owner on this call and no other decision of it is in progress.</summary>
+    internal bool IsWaitingFor(Guid pendingId)
+    {
+        lock (_sync)
+        {
+            return _status == OrchestrationRunStatus.AwaitingConfirmation && _pending.Any(waiting => waiting.Id == pendingId);
+        }
+    }
+
+    /// <summary>
+    /// Takes the owner's decision on a waiting call: the run works again until the decision is handled. Returns the call's card, or null
+    /// when the run no longer waits for it.
+    /// </summary>
+    internal PendingConfirmationView? TryBeginDecision(Guid pendingId)
+    {
+        lock (_sync)
+        {
+            var pending = _pending.FirstOrDefault(waiting => waiting.Id == pendingId);
+            if (_status != OrchestrationRunStatus.AwaitingConfirmation || pending is null)
+            {
+                return null;
+            }
+
+            _status = OrchestrationRunStatus.Working;
+            return pending;
+        }
+    }
+
+    /// <summary>The name the model called for the waiting call, or null.</summary>
+    internal string? FunctionOf(Guid pendingId) => _slots.FirstOrDefault(slot => slot.PendingId == pendingId)?.FunctionName;
+
+    /// <summary>Stores the result of a decided call in every slot that waited for it, then drops its card.</summary>
+    /// <param name="pendingId">The decided call</param>
+    /// <param name="result">Builds the model's result for a slot from the name the model called</param>
+    internal void Resolve(Guid pendingId, Func<string, JsonObject> result)
+    {
+        foreach (var slot in _slots.Where(slot => slot.PendingId == pendingId && slot.Result is null))
+        {
+            slot.Result = result(slot.FunctionName);
+        }
+
+        lock (_sync)
+        {
+            _pending.RemoveAll(waiting => waiting.Id == pendingId);
+        }
+    }
+
+    /// <summary>The run waits for the owner; when the owner cancelled meanwhile, it stops instead.</summary>
+    internal void Await()
+    {
+        lock (_sync)
+        {
+            if (IsFinal)
+            {
+                return;
+            }
+
+            if (_cancelRequested)
+            {
+                StopLocked(OrchestrationStopReason.Cancelled);
+                return;
+            }
+
+            _status = OrchestrationRunStatus.AwaitingConfirmation;
+            _stopReason = OrchestrationStopReason.None;
+        }
+    }
+
+    internal void Answer(string text)
+    {
+        lock (_sync)
+        {
+            if (IsFinal)
+            {
+                return;
+            }
+
+            _messages.Add(new RunMessageView(RunMessageRole.Assistant, text, []));
+            _status = OrchestrationRunStatus.Answered;
+            if (_memoryState != RunMemoryState.Unavailable)
+            {
+                _memoryState = OwnerSegments.Any(segment => segment.Kind == MessageSegmentKind.Speech)
+                    ? RunMemoryState.Pending
+                    : RunMemoryState.Done;
+            }
+        }
+    }
+
+    internal void Stop(OrchestrationStopReason reason)
+    {
+        lock (_sync)
+        {
+            if (!IsFinal)
+            {
+                StopLocked(reason);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The owner's cancel: a run waiting for the owner stops at once (its waiting calls can no longer be confirmed through Ratio);
+    /// a working run is signalled and stops at its next step. A confirmed write in flight is aborted too: before it left Ratio it did
+    /// not run (its confirmation is used up), after that its outcome is unknown; either way the run keeps a notice for the owner. False
+    /// when it already ended.
+    /// </summary>
+    internal bool Cancel()
+    {
+        lock (_sync)
+        {
+            if (IsFinal)
+            {
+                return false;
+            }
+
+            _cancelRequested = true;
+            if (_status == OrchestrationRunStatus.AwaitingConfirmation)
+            {
+                StopLocked(OrchestrationStopReason.Cancelled);
+            }
+        }
+
+        _cancellation.Cancel();
+        return true;
+    }
+
+    /// <param name="result">What the memory pass came to</param>
+    internal void FinishMemory(MemoryPassResult result)
+    {
+        lock (_sync)
+        {
+            if (_memoryState != RunMemoryState.Pending)
+            {
+                return;
+            }
+
+            _memoryState = result.State;
+            _offered = result.Offered;
+            _stored = result.Stored;
+            _mayContradict = result.MayContradict;
+            _capReached = result.CapReached;
+            _incomplete = result.Incomplete;
+            _commandDiscarded = result.CommandDiscarded;
+        }
+    }
+
+    internal void MemoryNotNoted()
+    {
+        lock (_sync)
+        {
+            if (_memoryState == RunMemoryState.Pending)
+            {
+                _memoryState = RunMemoryState.NotNoted;
+            }
+        }
+    }
+
+    /// <param name="maxMessages">The most messages carried over, newest kept</param>
+    internal List<LLMMessage> HistorySnapshot(int maxMessages)
+    {
+        lock (_sync)
+        {
+            return _history.Skip(Math.Max(0, _history.Count - maxMessages))
+                .Select(message => new LLMMessage { Role = message.Role, Content = message.Content })
+                .ToList();
+        }
+    }
+
+    /// <param name="after">The cursor: how many messages the reader already has</param>
+    public RunView View(int after = 0)
+    {
+        lock (_sync)
+        {
+            var from = Math.Clamp(after, 0, _messages.Count);
+            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped);
+            return new RunView(
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory);
+        }
+    }
+
+    private void StopLocked(OrchestrationStopReason reason)
+    {
+        _pending.Clear();
+        _slots = [];
+        _status = OrchestrationRunStatus.Stopped;
+        _stopReason = reason;
+        if (_memoryState == RunMemoryState.None)
+        {
+            _memoryState = RunMemoryState.NotNoted;
+        }
+    }
+
+    private bool IsFinal => _status is OrchestrationRunStatus.Answered or OrchestrationRunStatus.Stopped;
+}

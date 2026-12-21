@@ -1,0 +1,135 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { missingAppKeys } from '@cogiart/common/appearance';
+import { missingRequiredAppKeys, TranslationCatalogue } from '@cogiart/common/core';
+import { LLM_REQUIRED_APP_KEYS } from '@cogiart/common/llm';
+import { MCP_CLIENT_OPTIONAL_APP_KEYS, MCP_CLIENT_REQUIRED_APP_KEYS } from '@cogiart/common/mcp-client';
+import { SPEECH_REQUIRED_APP_KEYS } from '@cogiart/common/speech';
+import deTexts from './de.json';
+import enTexts from './en.json';
+import frTexts from './fr.json';
+import itTexts from './it.json';
+
+const CATALOGUES: Readonly<Record<string, TranslationCatalogue>> = { de: deTexts, en: enTexts, fr: frTexts, it: itTexts };
+const TASK_LABEL_KEYS: readonly string[] = ['ratio.task.memory-pass', 'ratio.task.orchestration', 'ratio.task.summary'];
+const LANGUAGES = Object.keys(CATALOGUES).map((language) => [language]);
+
+describe('Ratio language files', () => {
+  it.each(LANGUAGES)('%s brings every text the appearance card needs from the app', (language) => {
+    expect(missingAppKeys(CATALOGUES[language])).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s brings every text the LLM section needs and the labels of the three tasks', (language) => {
+    expect(missingRequiredAppKeys(CATALOGUES[language], [...LLM_REQUIRED_APP_KEYS, ...TASK_LABEL_KEYS])).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s brings every text the McpClient cards need, the optional connection hint included', (language) => {
+    expect(missingRequiredAppKeys(CATALOGUES[language], [...MCP_CLIENT_REQUIRED_APP_KEYS, ...MCP_CLIENT_OPTIONAL_APP_KEYS])).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s brings every text the speech cards need and the name of the speech section', (language) => {
+    expect(missingRequiredAppKeys(CATALOGUES[language], [...SPEECH_REQUIRED_APP_KEYS, 'ratio.settings.section.speech'])).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s asks at the memory cap which item can go and names the memory page', (language) => {
+    const catalogue = CATALOGUES[language];
+    for (const key of ['ratio.memory.cap-reached', 'ratio.memory.error.full']) {
+      expect(catalogue[key], key).toContain('?');
+      expect(catalogue[key], key).toContain(catalogue['ratio.nav.memory']);
+    }
+  });
+
+  it('German memory texts say Gedächtnis, never Speicher', () => {
+    const offending = Object.entries(deTexts).filter(([key, text]) => key.startsWith('ratio.memory.') && /\bSpeicher\b/.test(text));
+
+    expect(offending).toEqual([]);
+  });
+
+  it('French memory texts use one apostrophe style, the typographic one the file uses', () => {
+    const memoryTexts = Object.entries(frTexts).filter(([key]) => key.startsWith('ratio.memory.'));
+
+    expect(memoryTexts.filter(([, text]) => text.includes("'"))).toEqual([]);
+    expect(Object.values(frTexts).filter((text) => text.includes("'"))).toEqual([]);
+  });
+
+  it.each(LANGUAGES)('%s has a full-memory text for the memory page that asks which item can go and does not point to the memory page', (language) => {
+    const catalogue = CATALOGUES[language];
+    const text = catalogue['ratio.memory.error.full-on-page'];
+
+    expect(text).toContain('?');
+    const pageName = catalogue['ratio.nav.memory'].toLowerCase();
+    const mentions = (value: string) => value.toLowerCase().split(pageName).length - 1;
+    expect(mentions(text)).toBe(mentions(catalogue['ratio.memory.error.full']) - 1);
+  });
+
+  it.each([
+    ['de', 'Der Vorschlag entfällt, weil sich die Vorgabe inzwischen geändert hat.'],
+    ['en', 'This proposal no longer applies because the item has changed in the meantime.'],
+    ['fr', 'Cette proposition n’est plus valable, car la consigne a changé entre-temps.'],
+    ['it', 'Questa proposta decade perché l’indicazione è cambiata nel frattempo.'],
+  ])('%s says that a change proposal lapses when its item changed meanwhile', (language, text) => {
+    expect(CATALOGUES[language]['ratio.memory.error.replaced-changed']).toBe(text);
+  });
+
+  it.each([
+    ['de', 'Dein Befehl konnte nicht vermerkt werden.'],
+    ['en', 'Your command could not be noted.'],
+    ['fr', 'Ta commande n’a pas pu être notée.'],
+    ['it', 'Il tuo comando non ha potuto essere annotato.'],
+  ])('%s tells the owner that a command could not be noted', (language, text) => {
+    expect(CATALOGUES[language]['ratio.memory.command-discarded']).toBe(text);
+  });
+
+  it.each([
+    ['de', '1 bis 8, je 2 bis 40 Zeichen, durch Komma getrennt'],
+    ['en', '1 to 8, each 2 to 40 characters, separated by commas'],
+    ['fr', '1 à 8, chacun de 2 à 40 caractères, séparés par des virgules'],
+    ['it', 'da 1 a 8, ciascuna di 2–40 caratteri, separate da virgole'],
+  ])('%s states the keyword limits in the hint', (language, text) => {
+    expect(CATALOGUES[language]['ratio.memory.keywords.hint']).toBe(text);
+  });
+
+  it.each(LANGUAGES)('%s has the two keyword limit messages and a keywords-invalid text that names the limits', (language) => {
+    const catalogue = CATALOGUES[language];
+
+    expect(catalogue['ratio.memory.keywords.too-many']).toContain('8');
+    expect(catalogue['ratio.memory.keywords.bad-keyword']).toContain('40');
+    expect(catalogue['ratio.memory.error.keywords-invalid']).toContain('8');
+    expect(catalogue['ratio.memory.error.keywords-invalid']).toContain('40');
+  });
+
+  it.each(LANGUAGES)('%s names the kind in the per-kind line of a kind without proposals', (language) => {
+    expect(CATALOGUES[language]['ratio.memory.page.kept-share-kind-none']).toContain('{{kind}}');
+  });
+
+  it.each([
+    ['de', 'Vorgeschlagen {{proposed}}, übernommen {{kept}}, abgelehnt {{rejected}}, abgelaufen {{expired}}', 'Du hast {{percent}} % der Vorschläge übernommen', '{{kind}}: {{percent}} % übernommen'],
+    ['en', 'Proposed {{proposed}}, kept {{kept}}, rejected {{rejected}}, expired {{expired}}', 'Kept {{percent}} % of the proposals', '{{kind}}: {{percent}} % kept'],
+    ['fr', 'Proposées {{proposed}}, conservées {{kept}}, refusées {{rejected}}, expirées {{expired}}', '{{percent}} % des propositions conservées', '{{kind}} : {{percent}} % conservées'],
+    ['it', 'Proposte {{proposed}}, tenute {{kept}}, rifiutate {{rejected}}, scadute {{expired}}', 'Tenuto il {{percent}} % delle proposte', '{{kind}}: {{percent}} % tenute'],
+  ])('%s says kept the same way in the counts, the total share and the per-kind share', (language, counts, share, kindShare) => {
+    const catalogue = CATALOGUES[language];
+
+    expect(catalogue['ratio.memory.page.counts']).toBe(counts);
+    expect(catalogue['ratio.memory.page.kept-share']).toBe(share);
+    expect(catalogue['ratio.memory.page.kept-share-kind']).toBe(kindShare);
+  });
+
+  it.each([
+    ['de', 'Anteil übernommener Vorschläge je Art'],
+    ['en', 'Share of kept proposals by kind'],
+    ['fr', 'Part des propositions conservées par type'],
+    ['it', 'Quota di proposte tenute per tipo'],
+  ])('%s labels the block of the per-kind shares', (language, text) => {
+    expect(CATALOGUES[language]['ratio.memory.page.kept-share-kinds-label']).toBe(text);
+  });
+
+  it('have the same sorted keys in every language and no empty text', () => {
+    const germanKeys = Object.keys(deTexts);
+    expect(germanKeys).toEqual([...germanKeys].sort());
+    for (const [language, catalogue] of Object.entries(CATALOGUES)) {
+      expect(Object.keys(catalogue), language).toEqual(germanKeys);
+      expect(Object.values(catalogue).filter((value) => !value.trim()), language).toEqual([]);
+    }
+  });
+});

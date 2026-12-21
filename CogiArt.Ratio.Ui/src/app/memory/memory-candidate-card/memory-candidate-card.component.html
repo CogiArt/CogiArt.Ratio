@@ -1,0 +1,103 @@
+<article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-candidate-' + candidate().id">
+  <p class="ratio-memory-kind">{{ kindKey() | translate }}</p>
+  @if (editing()) {
+    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-kind-' + candidate().id">{{ 'ratio.memory.kind.label' | translate }}</label>
+    <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-candidate-kind-' + candidate().id" (change)="onKind($event)">
+      @for (kind of kinds; track kind) {
+        <option [value]="kind" [selected]="kind === kindDraft()">{{ kindKeys[kind] | translate }}</option>
+      }
+    </select>
+    @if (anchoredDraft()) {
+      <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-keywords-' + candidate().id">{{ 'ratio.memory.keywords.label' | translate }}</label>
+      <textarea
+        class="form-control ratio-memory-keywords"
+        rows="2"
+        required
+        [attr.id]="'ratio-memory-candidate-keywords-' + candidate().id"
+        [attr.aria-invalid]="keywordsInvalid() ? 'true' : null"
+        [attr.aria-describedby]="
+          'ratio-memory-candidate-keywords-hint-' +
+          candidate().id +
+          (keywordsProblem() ? ' ratio-memory-candidate-keywords-problem-' + candidate().id : '') +
+          (keywordsRefused() ? ' ratio-memory-candidate-error-' + candidate().id : '')
+        "
+        [value]="keywordsDraft()"
+        (input)="onKeywords($event)"
+      ></textarea>
+      <p class="ratio-memory-hint" [attr.id]="'ratio-memory-candidate-keywords-hint-' + candidate().id">{{ 'ratio.memory.keywords.hint' | translate }}</p>
+      @if (keywordsProblem(); as problemKey) {
+        <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-keywords-problem-' + candidate().id">{{ problemKey | translate }}</p>
+      }
+    }
+    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-edit-' + candidate().id">{{ 'ratio.memory.edit-label' | translate }}</label>
+    <textarea
+      class="form-control ratio-memory-edit"
+      rows="2"
+      [attr.id]="'ratio-memory-candidate-edit-' + candidate().id"
+      [attr.maxlength]="maxChars"
+      [attr.aria-describedby]="'ratio-memory-candidate-count-' + candidate().id"
+      [value]="draft()"
+      (input)="onDraft($event)"
+    ></textarea>
+    <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
+    <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
+  } @else if (hasText()) {
+    <p class="ratio-memory-text">{{ candidate().proposedText }}</p>
+  } @else {
+    <p class="ratio-memory-write-yourself">{{ 'ratio.memory.write-yourself' | translate }}</p>
+  }
+  @if (!editing() && candidate().keywords.length > 0) {
+    <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
+  }
+  <p class="ratio-memory-original">
+    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
+    {{ candidate().originQuote }}
+  </p>
+  @if (candidate().replacesText; as replaced) {
+    <p class="ratio-memory-replaces">
+      <span class="ratio-memory-original-label">{{ 'ratio.memory.replaces' | translate }}</span>
+      {{ replaced }}
+    </p>
+  }
+  @if (errorKey(); as key) {
+    <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-error-' + candidate().id">{{ key | translate }}</p>
+  }
+  <div class="ratio-memory-actions">
+    @if (rejected()) {
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-delete" [disabled]="busy()" (click)="remove()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.delete' | translate), text: cardLabel() }"
+      >
+        {{ 'ratio.memory.delete' | translate }}
+      </button>
+    } @else if (editing()) {
+      <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.save' | translate), text: cardLabel() }"
+      >
+        {{ 'ratio.memory.save' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-cancel" [disabled]="busy()" (click)="cancelEdit()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.cancel-edit' | translate), text: cardLabel() }"
+      >
+        {{ 'ratio.memory.cancel-edit' | translate }}
+      </button>
+    } @else {
+      @if (hasText() && !needsKeywords()) {
+        <button type="button" class="btn btn-primary btn-sm ratio-memory-accept" [disabled]="busy()" (click)="accept()"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.accept' | translate), text: cardLabel() }"
+        >
+          {{ 'ratio.memory.accept' | translate }}
+        </button>
+      }
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-change" [disabled]="busy()" (click)="startEdit()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.change' | translate), text: cardLabel() }"
+      >
+        {{ 'ratio.memory.change' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-reject" [disabled]="busy()" (click)="reject()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.reject' | translate), text: cardLabel() }"
+      >
+        {{ 'ratio.memory.reject' | translate }}
+      </button>
+    }
+  </div>
+</article>

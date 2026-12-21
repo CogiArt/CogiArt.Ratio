@@ -1,0 +1,91 @@
+<main id="ratio-memory-page" class="ratio-memory-page">
+  <h1 id="ratio-memory-headline" class="ratio-memory-headline">{{ 'ratio.memory.page.title' | translate }}</h1>
+  <p class="ratio-memory-intro">{{ 'ratio.memory.page.intro' | translate }}</p>
+
+  @if (errorKey(); as key) {
+    <p id="ratio-memory-error" class="ratio-memory-page-error" role="alert">{{ key | translate }}</p>
+  }
+
+  @if (overview(); as loaded) {
+    <p id="ratio-memory-counts" class="ratio-memory-counts">
+      {{
+        'ratio.memory.page.counts'
+          | translate: { proposed: loaded.counts.proposed, kept: loaded.counts.kept, rejected: loaded.counts.rejected, expired: loaded.counts.expired }
+      }}
+    </p>
+
+    <p id="ratio-memory-kept-share" class="ratio-memory-counts">
+      @if (keptShare() !== null) {
+        {{ 'ratio.memory.page.kept-share' | translate: { percent: keptShare() } }}
+      } @else {
+        {{ 'ratio.memory.page.kept-share-none' | translate }}
+      }
+    </p>
+
+    @if (keptShare() !== null) {
+      <div id="ratio-memory-kept-share-kinds" class="ratio-memory-kind-shares" role="group" [attr.aria-label]="'ratio.memory.page.kept-share-kinds-label' | translate">
+        @for (share of keptShareByKind(); track share.kind) {
+          <p class="ratio-memory-counts">
+            @if (share.percent !== null) {
+              {{ 'ratio.memory.page.kept-share-kind' | translate: { kind: (share.kindKey | translate), percent: share.percent } }}
+            } @else {
+              {{ 'ratio.memory.page.kept-share-kind-none' | translate: { kind: (share.kindKey | translate) } }}
+            }
+          </p>
+        }
+      </div>
+    }
+
+    @if (empty()) {
+      <p id="ratio-memory-empty" class="ratio-memory-empty">{{ 'ratio.memory.page.empty' | translate }}</p>
+    }
+
+    @if (waiting().length > 0) {
+      <section id="ratio-memory-waiting" class="ratio-memory-section">
+        <h2 class="ratio-memory-section-title">{{ 'ratio.memory.page.waiting' | translate }}</h2>
+        @for (candidate of waiting(); track candidate.id) {
+          <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" />
+        }
+      </section>
+    }
+
+    @if (active().length > 0) {
+      <section id="ratio-memory-active" class="ratio-memory-section">
+        <h2 class="ratio-memory-section-title">{{ 'ratio.memory.page.active' | translate }}</h2>
+        @for (item of active(); track item.id) {
+          <ratio-memory-item-card [item]="item" [onPage]="true" (changed)="take($event)" />
+        }
+      </section>
+    }
+
+    @if (withdrawn().length > 0) {
+      <details id="ratio-memory-withdrawn" class="ratio-memory-section">
+        <summary class="ratio-memory-section-title">{{ 'ratio.memory.page.withdrawn' | translate }}</summary>
+        @for (item of withdrawn(); track item.id) {
+          <ratio-memory-item-card [item]="item" [onPage]="true" (changed)="take($event)" />
+        }
+      </details>
+    }
+
+    @if (rejected().length > 0 || expired().length > 0) {
+      <details id="ratio-memory-rejected" class="ratio-memory-section">
+        <summary class="ratio-memory-section-title">
+          {{ (rejected().length > 0 ? 'ratio.memory.page.rejected' : 'ratio.memory.page.expired') | translate }}
+        </summary>
+        @for (candidate of rejected(); track candidate.id) {
+          <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" />
+        }
+        @if (expired().length > 0) {
+          <section id="ratio-memory-expired" class="ratio-memory-section">
+            @if (rejected().length > 0) {
+              <h3 class="ratio-memory-section-title">{{ 'ratio.memory.page.expired' | translate }}</h3>
+            }
+            @for (candidate of expired(); track candidate.id) {
+              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" />
+            }
+          </section>
+        }
+      </details>
+    }
+  }
+</main>

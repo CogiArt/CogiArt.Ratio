@@ -1,0 +1,42 @@
+.ratio-memory-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceLg);
+  padding: var(--spaceXl);
+}
+
+.ratio-memory-headline {
+  margin: 0;
+  font-size: var(--fontSizeHeadline);
+  color: var(--colorHeadline);
+}
+
+.ratio-memory-intro,
+.ratio-memory-counts,
+.ratio-memory-empty {
+  margin: 0;
+  color: var(--colorSubHeadline);
+}
+
+.ratio-memory-kind-shares {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
+
+.ratio-memory-page-error {
+  margin: 0;
+  color: var(--colorInvalid);
+}
+
+.ratio-memory-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+}
+
+.ratio-memory-section-title {
+  margin: 0;
+  font-size: var(--fontSizeCardHeader);
+  color: var(--colorSubHeadline);
+}

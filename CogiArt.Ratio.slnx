@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CogiArt.Ratio.Api/CogiArt.Ratio.Api.csproj" />
+  <Project Path="CogiArt.Ratio.Tests/CogiArt.Ratio.Tests.csproj" />
+</Solution>

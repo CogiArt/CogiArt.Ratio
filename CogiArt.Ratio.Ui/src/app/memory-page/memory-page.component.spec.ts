@@ -1,0 +1,241 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
+import { anchoredCandidate, anchoredItem, CANDIDATE_ID, ITEM_ID, kindCounts, memoryCandidate, memoryItem, memoryOverview } from '../testing/memory-fixtures.testing';
+import { ratioTestProviders } from '../testing/ratio-test-providers.testing';
+import { MemoryPageComponent } from './memory-page.component';
+
+describe('MemoryPageComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [MemoryPageComponent], providers: ratioTestProviders() });
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  function render() {
+    const fixture = TestBed.createComponent(MemoryPageComponent);
+    fixture.detectChanges();
+    return { fixture, element: fixture.nativeElement as HTMLElement, controller: TestBed.inject(HttpTestingController) };
+  }
+
+  it('loads the overview and shows proposals, active and withdrawn items, rejected proposals and the counts', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush({
+      items: [memoryItem(), memoryItem({ id: 'w', text: 'Old rule.', status: 'Withdrawn' })],
+      candidates: [memoryCandidate(), memoryCandidate({ id: 'r', proposedText: 'Sign with full name.', status: 'Rejected' })],
+      counts: { proposed: 4, kept: 1, rejected: 1, expired: 2 },
+      countsByKind: kindCounts(),
+    });
+    fixture.detectChanges();
+
+    const text = (selector: string) => Array.from(element.querySelectorAll(`${selector} .ratio-memory-text`)).map((node) => node.textContent?.trim());
+    expect(text('#ratio-memory-waiting')).toEqual(['Keep answers short.']);
+    expect(text('#ratio-memory-active')).toEqual(['Address customers formally.']);
+    expect(text('#ratio-memory-withdrawn')).toEqual(['Old rule.']);
+    expect(text('#ratio-memory-rejected')).toEqual(['Sign with full name.']);
+    expect(element.querySelector('#ratio-memory-counts')?.textContent).toContain('ratio.memory.page.counts');
+    expect(element.querySelector('#ratio-memory-empty')).toBeNull();
+  });
+
+  describe('share of kept proposals', () => {
+    async function renderWithCounts(proposed: number, kept: number) {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        'ratio.memory.page.kept-share': 'Kept {{percent}} % of the proposals',
+        'ratio.memory.page.kept-share-none': 'No proposals yet',
+      });
+      await firstValueFrom(translate.use('en'));
+      const { fixture, element, controller } = render();
+      controller.expectOne('/api/memory').flush({ ...memoryOverview(), counts: { proposed, kept, rejected: 0, expired: 0 } });
+      fixture.detectChanges();
+      return element.querySelector('#ratio-memory-kept-share')?.textContent?.trim();
+    }
+
+    it('shows kept divided by proposed as a rounded percentage', async () => {
+      expect(await renderWithCounts(3, 1)).toBe('Kept 33 % of the proposals');
+    });
+
+    it('shows the full share when every proposal was kept', async () => {
+      expect(await renderWithCounts(2, 2)).toBe('Kept 100 % of the proposals');
+    });
+
+    it('shows the empty text, not NaN or Infinity, while nothing was proposed', async () => {
+      const text = await renderWithCounts(0, 0);
+
+      expect(text).toBe('No proposals yet');
+      expect(text).not.toMatch(/NaN|Infinity/);
+    });
+  });
+
+  it('shows the kind labels and the keywords of a project and a decision', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([anchoredItem()], [anchoredCandidate()]));
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-waiting .ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.project');
+    expect(element.querySelector('#ratio-memory-waiting .ratio-memory-hint')?.textContent).toContain('Atlas, Ende März, end of March');
+    expect(element.querySelector('#ratio-memory-active .ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.decision');
+    expect(element.querySelector('#ratio-memory-active .ratio-memory-hint')?.textContent).toContain('Hosting, Hetzner');
+  });
+
+  it('shows a full memory on a kind change of an item without the pointer to the memory page', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()]));
+    fixture.detectChanges();
+    (element.querySelector('#ratio-memory-active .ratio-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const kind = element.querySelector('#ratio-memory-active .ratio-memory-kind-choice') as HTMLSelectElement;
+    kind.value = 'Preference';
+    kind.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (element.querySelector('#ratio-memory-active .ratio-memory-save') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/items/${ITEM_ID}`).flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-active .ratio-memory-error')?.textContent).toContain('ratio.memory.error.full-on-page');
+  });
+
+  describe('share of kept proposals per kind', () => {
+    async function renderWithKinds(counts: Parameters<typeof kindCounts>[0]) {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('en', {
+        'ratio.memory.kind.preference': 'Preference',
+        'ratio.memory.kind.rule': 'Rule',
+        'ratio.memory.kind.project': 'Project',
+        'ratio.memory.kind.decision': 'Decision',
+        'ratio.memory.page.kept-share': 'Kept {{percent}} % of the proposals',
+        'ratio.memory.page.kept-share-kind': '{{kind}}: {{percent}} % kept',
+        'ratio.memory.page.kept-share-kind-none': '{{kind}}: No proposals yet',
+        'ratio.memory.page.kept-share-none': 'No proposals yet',
+      });
+      await firstValueFrom(translate.use('en'));
+      const { fixture, element, controller } = render();
+      const byKind = kindCounts(counts);
+      const total = (field: 'proposed' | 'kept' | 'rejected' | 'expired') => byKind.reduce((sum, entry) => sum + entry[field], 0);
+      controller.expectOne('/api/memory').flush({
+        ...memoryOverview(),
+        counts: { proposed: total('proposed'), kept: total('kept'), rejected: total('rejected'), expired: total('expired') },
+        countsByKind: byKind,
+      });
+      fixture.detectChanges();
+      return Array.from(element.querySelectorAll('#ratio-memory-kept-share-kinds .ratio-memory-counts')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim());
+    }
+
+    it('shows one line per kind with the rounded share and the empty text for a kind without proposals', async () => {
+      const lines = await renderWithKinds({ Preference: { proposed: 3, kept: 1 }, Project: { proposed: 2, kept: 2, rejected: 0 }, Decision: { proposed: 4, kept: 1, rejected: 3 } });
+
+      expect(lines).toEqual(['Preference: 33 % kept', 'Rule: No proposals yet', 'Project: 100 % kept', 'Decision: 25 % kept']);
+    });
+
+    it('names the block of the per-kind shares as a group', async () => {
+      await renderWithKinds({ Preference: { proposed: 1, kept: 1 } });
+      const block = document.querySelector('#ratio-memory-kept-share-kinds') as HTMLElement;
+
+      expect(block.getAttribute('role')).toBe('group');
+      expect(block.getAttribute('aria-label')).toBe('ratio.memory.page.kept-share-kinds-label');
+    });
+
+    it('shows one line, not four, while nothing was proposed, and never NaN', async () => {
+      const lines = await renderWithKinds({});
+      const element = document.querySelector('#ratio-memory-kept-share');
+
+      expect(lines).toEqual([]);
+      expect(document.querySelector('#ratio-memory-kept-share-kinds')).toBeNull();
+      expect(element?.textContent?.trim()).toBe('No proposals yet');
+      expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
+    });
+  });
+
+  it('shows an expired candidate in the collapsed region with a delete button that deletes it and removes the card', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(
+      memoryOverview([], [memoryCandidate({ id: 'r', proposedText: 'Sign with full name.', status: 'Rejected' })], [memoryCandidate({ status: 'Expired' })]),
+    );
+    fixture.detectChanges();
+
+    const region = element.querySelector('#ratio-memory-rejected') as HTMLDetailsElement;
+    expect(region.open).toBe(false);
+    expect(region.querySelector('#ratio-memory-expired .ratio-memory-text')?.textContent).toContain('Keep answers short.');
+    expect(element.querySelector('#ratio-memory-empty')).toBeNull();
+    const remove = region.querySelector(`#ratio-memory-candidate-${CANDIDATE_ID} .ratio-memory-delete`) as HTMLButtonElement;
+    expect(remove).not.toBeNull();
+
+    remove.click();
+    const request = controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(memoryOverview());
+    fixture.detectChanges();
+
+    expect(element.querySelector(`#ratio-memory-candidate-${CANDIDATE_ID}`)).toBeNull();
+    expect(element.querySelector('#ratio-memory-expired')).toBeNull();
+  });
+
+  it('shows the empty text when nothing is remembered', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview());
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-empty')?.textContent).toContain('ratio.memory.page.empty');
+  });
+
+  it('takes the overview a card answered with', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([], [memoryCandidate()]));
+    fixture.detectChanges();
+
+    (element.querySelector('#ratio-memory-waiting .ratio-memory-accept') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview([memoryItem()]));
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-waiting')).toBeNull();
+    expect(element.querySelector('#ratio-memory-active .ratio-memory-text')?.textContent).toContain('Address customers formally.');
+  });
+
+  it('moves the card into the expired region after the replaced item changed meanwhile', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Old text.' })]));
+    fixture.detectChanges();
+
+    (element.querySelector('#ratio-memory-waiting .ratio-memory-accept') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'ReplacedItemChanged' }, { status: 409, statusText: 'Conflict' });
+    controller.expectOne('/api/memory').flush(
+      memoryOverview([memoryItem({ text: 'Edited text.' })], [], [memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Edited text.', status: 'Expired' })]),
+    );
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-waiting')).toBeNull();
+    expect(element.querySelector('#ratio-memory-expired .ratio-memory-text')?.textContent).toContain('Keep answers short.');
+  });
+
+  it('shows the full-memory text without the pointer to the memory page when a proposal is refused because the memory is full', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([], [memoryCandidate()]));
+    fixture.detectChanges();
+
+    (element.querySelector('#ratio-memory-waiting .ratio-memory-accept') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-waiting .ratio-memory-error')?.textContent).toContain('ratio.memory.error.full-on-page');
+  });
+
+  it('cancels the first load when the page is destroyed while it is pending', () => {
+    const { fixture, controller } = render();
+    const request = controller.expectOne('/api/memory');
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
+
+  it('shows a failed load', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-error')?.textContent).toContain('ratio.memory.error.failed');
+  });
+});

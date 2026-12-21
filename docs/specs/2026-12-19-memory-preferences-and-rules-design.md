@@ -1,13 +1,13 @@
-# Regista memory, stage 1: preferences and rules (design)
+# Ratio memory, stage 1: preferences and rules (design)
 
 Date: 2026-12-19. Status: design, approved by the owner section by section in the brainstorming of 2026-12-19; the written
 document awaits his review. Nothing of it is built.
 
 ## 1. Purpose
 
-Regista becomes an assistant that remembers. The owner should not have to say the same thing twice. Stage 1 covers the smallest
+Ratio becomes an assistant that remembers. The owner should not have to say the same thing twice. Stage 1 covers the smallest
 useful part: **preferences and rules** the owner states in conversation, for example "we always address customers formally" or
-"I prefer short answers". Regista proposes them, the owner confirms them, and from then on they apply in every run.
+"I prefer short answers". Ratio proposes them, the owner confirms them, and from then on they apply in every run.
 
 Measure of success: the owner keeps **at least every third proposal**. The memory page shows that number.
 
@@ -20,13 +20,13 @@ In stage 1:
 - Confirmation by the owner (accept, change, reject), expiry of unanswered candidates, and the direct command "remember this".
 - Confirmed items are part of the system prompt of every run ("always on").
 - A memory page to see, change and withdraw items and candidates.
-- Regista's first own database tables.
+- Ratio's first own database tables.
 
 Not in stage 1 (later stages, each with its own design):
 
 - Keyword anchors and vector search (stage 2 and 3). **No `vector` column and no database extension in stage 1.**
 - Questions about projects and decisions, learned procedures, binding a rule to an ability.
-- The shared selection component in Klacks.Common. Stage 1 is built in Regista only: "always on" is a text block, not yet a
+- The shared selection component in CogiArt.Common. Stage 1 is built in Ratio only: "always on" is a text block, not yet a
   mechanism. The component moves to the library with the keyword anchor.
 - Web search, reaching apps on other machines, several users and roles, the operating mode "company", local models.
 - Limits on tools while pasted text is part of a run. Stage 1 only marks pasted text; it does not restrict a run because of it.
@@ -36,7 +36,7 @@ Not in stage 1 (later stages, each with its own design):
 The hard rules of `AGENTS.md` stay as they are. In addition:
 
 1. **Only the owner's speech.** A candidate arises only from what the owner typed or dictated. Pasted text, tool results, drafts,
-   mails, files, web pages and Regista's own answers never reach the pass.
+   mails, files, web pages and Ratio's own answers never reach the pass.
 2. **Speech and pasted text are told apart by the way they came in, never by their content.** No model decides what is the owner's
    speech. A text cannot claim to be speech by what it says.
 3. **Nothing becomes active without the owner's own act.** That act is either his click on a candidate, or his explicit command in
@@ -46,7 +46,7 @@ The hard rules of `AGENTS.md` stay as they are. In addition:
    confirmation route, the inserted-values guard); a remembered sentence such as "send mails right away" changes nothing about that.
    The system prompt states the order and a test pins it.
 5. **Every item carries its origin:** the owner's original sentence, the date, a status and a review date.
-6. **Nothing is thrown away silently.** At the size cap Regista asks which item can go.
+6. **Nothing is thrown away silently.** At the size cap Ratio asks which item can go.
 
 ## 4. Terms
 
@@ -95,14 +95,14 @@ segment under the same rule, with `Pasted` as the default.
 
 ### 5.4 What this does not cover
 
-- Sentences of his own that the owner pastes count as pasted text. Regista learns nothing from them by itself. That is a small loss
+- Sentences of his own that the owner pastes count as pasted text. Ratio learns nothing from them by itself. That is a small loss
   on the safe side.
 - A tool of the owner that types text for him (for example a text expander) counts as his typing. That is his own tool and accepted.
 - Somebody else at the owner's keyboard is outside this design.
 
 ## 6. Data
 
-Two tables in Regista's database, the first of Regista's own. Every row carries the owner id, so that several owners stay
+Two tables in Ratio's database, the first of Ratio's own. Every row carries the owner id, so that several owners stay
 separate later. No vector column.
 
 **`memory_items`**: id, owner id, kind (`Preference` or `Rule`), text (one sentence **in English**, at most 300 characters), origin quote (the
@@ -180,10 +180,10 @@ they are, and a rule about a language stays a rule about that language ("in Germ
 
 When the owner says in his **speech** "remember this: …", his command is the confirmation.
 
-- **Command and content both in his speech:** the item is stored and active at once (origin `OwnerCommand`). Under the run Regista
+- **Command and content both in his speech:** the item is stored and active at once (origin `OwnerCommand`). Under the run Ratio
   shows the exact sentence it stored, with "undo" and "change". It applies from the next run on.
 - **Command in his speech, content pasted** ("remember this" followed by a pasted text): the owner may not have read every line of
-  what he pasted. Nothing is stored. Regista shows a card at once: it carries the pasted text word for word when that fits the
+  what he pasted. Nothing is stored. Ratio shows a card at once: it carries the pasted text word for word when that fits the
   length of an item, otherwise it asks the owner to write the sentence himself. One click activates it (origin `PastedByCommand`).
   No model reads the pasted text for this.
 - **The words "remember this" inside pasted text:** not a command. The pass never sees them.
@@ -206,8 +206,8 @@ badly. Its input is the owner's own speech only, the stored sentence is shown at
   item at 300 characters, the block at **6,000 characters in total** (about 1,500 tokens per round; with six rounds about a ninth of
   the run budget of 80,000 tokens). At the cap, a new item is refused with a message that asks the owner which item can go. Nothing
   is dropped silently.
-- The view of a run names the items that were active in it, so that the owner can see why Regista acted as it did.
-- **Other apps.** The items live only in Regista. Pennino and Distill never read them. When Regista asks another app for
+- The view of a run names the items that were active in it, so that the owner can see why Ratio acted as it did.
+- **Other apps.** The items live only in Ratio. Dictor and Auditus never read them. When Ratio asks another app for
   something, it passes the relevant item along in the request, and the owner sees it on the confirmation card before anything is
   written.
 
@@ -220,7 +220,7 @@ A page of the shell, next to the main page and the settings (the app has no rout
 - withdrawn items and rejected candidates, collapsed; delete for good,
 - the count: proposed, kept, rejected, expired.
 
-Texts in the four UI languages (German, English, French, Italian) as everywhere in Regista, with sorted, identical keys. The text of
+Texts in the four UI languages (German, English, French, Italian) as everywhere in Ratio, with sorted, identical keys. The text of
 an item is English (section 7.3) and is shown as it is stored, in every UI language, always together with the owner's original
 sentence. The fixed texts for the model stay English, as today. An item applies whatever language the owner writes in; that the
 model handles this is checked with the golden set.
@@ -250,7 +250,7 @@ Checked regularly against a weaker model (section 13), because a later local mod
 
 ## 12. Errors
 
-- The pass fails or times out: no candidates, a log line with ids only, the conversation is unaffected. No retry. Regista cannot
+- The pass fails or times out: no candidates, a log line with ids only, the conversation is unaffected. No retry. Ratio cannot
   know whether the owner gave a direct command in that run, because only the pass recognises one. The run view therefore always says
   when the pass did not run or was discarded ("nothing was noted from this conversation"), so that the owner never believes
   something was stored that was not.
@@ -259,7 +259,7 @@ Checked regularly against a weaker model (section 13), because a later local mod
   the memory was not available. A run never fails because of the memory. When the database itself is down, a run stops as it does
   today, because the library reads the owner's connections from the same database first.
 - Two items contradict each other: the pass is asked to propose a change instead of a second item. If a contradiction slips
-  through, both stand until the owner changes one; Regista does not decide between them.
+  through, both stand until the owner changes one; Ratio does not decide between them.
 
 ## 13. Tests
 
@@ -275,7 +275,7 @@ Checked regularly against a weaker model (section 13), because a later local mod
   English and keeps names and quoted words, including a rule stated
   in one language and used in a run in another, and sentences that look like a
   command and are none. It is run against a real model, and against a weaker one, and reports how often the sorting is right. This
-  is the first test of Regista against a real model. It is a measurement, not a gate.
+  is the first test of Ratio against a real model. It is a measurement, not a gate.
 - **In use:** the count on the memory page (kept divided by proposed).
 
 ## 14. Open points
@@ -286,7 +286,7 @@ Checked regularly against a weaker model (section 13), because a later local mod
   design for several users, not to stage 1.
 - How well the pass separates a one-off wish from a rule, and a command from a remark, is unknown until the golden set and the
   count show it.
-- Whether every browser reports paste, drop and fill-in reliably enough has not been tested on Regista's UI. The fail-closed
+- Whether every browser reports paste, drop and fill-in reliably enough has not been tested on Ratio's UI. The fail-closed
   default ("unclassified counts as pasted") is the protection.
-- The review date: what Regista does when it is reached (proposal: ask "still valid?" on the memory page, never in the middle of
+- The review date: what Ratio does when it is reached (proposal: ask "still valid?" on the memory page, never in the middle of
   work). Not part of stage 1 beyond storing the date.

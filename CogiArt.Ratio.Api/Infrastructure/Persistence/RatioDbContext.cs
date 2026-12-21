@@ -1,0 +1,24 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using CogiArt.Common.Api.Core;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
+using Microsoft.EntityFrameworkCore;
+
+namespace CogiArt.Ratio.Api.Infrastructure.Persistence;
+
+/// <summary>
+/// Ratio's database context: the library tables of the areas Ratio switches on (<see cref="Areas"/>: preferences, speech, LLM, Auth and
+/// McpClient; the MCP server and Devices stay off) and Ratio's own memory tables (<see cref="MemoryModelConfiguration"/>).
+/// </summary>
+/// <param name="options">Npgsql with snake_case names (<see cref="RatioDatabaseSetup"/> and <see cref="RatioDbContextFactory"/>)</param>
+public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : DbContext(options)
+{
+    public const CogiArtCommonAreas Areas =
+        CogiArtCommonAreas.Llm | CogiArtCommonAreas.Auth | CogiArtCommonAreas.McpClient;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyCogiArtCommonConfigurations(Areas);
+        MemoryModelConfiguration.Apply(modelBuilder);
+    }
+}

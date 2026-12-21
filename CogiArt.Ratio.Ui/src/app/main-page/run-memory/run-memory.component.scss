@@ -1,0 +1,50 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+}
+
+.ratio-run-memory-pending,
+.ratio-run-memory-notice,
+.ratio-run-memory-contradiction,
+.ratio-run-memory-active {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorSubHeadline);
+}
+
+.ratio-run-memory-lapsed {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorInvalid);
+}
+
+.ratio-memory-kind,
+.ratio-memory-hint {
+  display: block;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-memory-text,
+.ratio-memory-original {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ratio-memory-original-label {
+  color: var(--colorLabel);
+}
+
+.ratio-run-memory-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
+
+.ratio-run-memory-title {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}

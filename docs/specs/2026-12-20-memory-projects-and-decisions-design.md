@@ -1,4 +1,4 @@
-# Regista memory, stage 2: projects and decisions, selected by keywords (design)
+# Ratio memory, stage 2: projects and decisions, selected by keywords (design)
 
 Date: 2026-12-20 (night of 19 to 20 December). Status: **design decided by the PC 1 session during the night under the owner's
 written mandate** ("Weil ich schlafe, kann ich nicht in den Entscheidungsprozess mitmachen. Das bleibt dir überlassen. Bei
@@ -46,7 +46,7 @@ Not in stage 2:
 - Learned procedures (stage 3), binding a rule to an ability.
 - Selecting tools of the connected apps by keyword (the "one mechanism selects everything" of the direction stays the goal; stage 2
   selects memory items only).
-- Moving the selection into Klacks.Common (Night decision 11, a deviation; section 16).
+- Moving the selection into CogiArt.Common (Night decision 11, a deviation; section 16).
 - Keeping conversations. Runs stay in memory as today.
 - What happens at the review date (unchanged from stage 1: only stored; section 14).
 
@@ -55,7 +55,7 @@ Not in stage 2:
 All hard rules of `AGENTS.md` and all rules of the stage-1 design §3 stay. In particular:
 
 1. **Only the owner's speech becomes memory.** Unchanged: the pass sees speech, pasted markers, always-on and selected items, recent
-   rejections; never pasted text, tool results, drafts, mails or Regista's answers. **No item of origin `PastedByCommand` ever reaches
+   rejections; never pasted text, tool results, drafts, mails or Ratio's answers. **No item of origin `PastedByCommand` ever reaches
    the pass, of any kind**, also not among the selected anchored items (Night decision 16).
 2. **Nothing becomes active without the owner's own act.** There is still exactly one activation (`MemoryStore.ActivateItemAsync`)
    with exactly two callers: the owner's memory route and the pass for a direct command in speech. `MemoryActivationGuardTests` stays
@@ -79,7 +79,7 @@ All hard rules of `AGENTS.md` and all rules of the stage-1 design §3 stay. In p
 
 - **`Project`**: a fact about one of the owner's projects: who it is for, what it is, a date, a person, a place. Example: "Projekt
   Atlas ist für die Spitex Zürich, Abgabe Ende März."
-- **`Decision`**: a decision the owner took, ideally with its reason. Example: "Wir haben entschieden, Distill bei Hetzner zu
+- **`Decision`**: a decision the owner took, ideally with its reason. Example: "Wir haben entschieden, Auditus bei Hetzner zu
   hosten, weil es dort günstiger ist."
 
 **Night decision 2: same tables, same flows, two new values of `kind`.** No new table: an anchored item has the same lifecycle as a
@@ -172,7 +172,7 @@ measurement.
 
 **Night decision 6: only the owner's speech of the conversation.** The text matched is the speech segments of the owner's messages of
 the run's conversation still in memory (`OrchestrationRunStore.ConversationOwnerMessages`, the same source the pass uses), newest
-message included. Never pasted text, never tool results, never Regista's answers, never the old `message` shape (`Unclassified`).
+message included. Never pasted text, never tool results, never Ratio's answers, never the old `message` shape (`Unclassified`).
 
 Why: rule 6 and the stage-1 principle "fail closed": foreign text must not choose which of the owner's facts enter a prompt. A pasted
 mail stuffed with names could otherwise pull many of the owner's facts into a run whose tools read and draft. The cost is accepted and
@@ -221,12 +221,12 @@ and no model. It has exactly two callers: the run loop at run start, with the ow
 `OrchestrationRunStore.ConversationOwnerMessages(state)`; and the pass's input builder, with the same inputs (section 9). A guard pins
 both callers and that the run loop passes the conversation's owner messages.
 
-**Night decision 11: built in Regista, not in Klacks.Common. This is an explicit deviation** from the stage-1 design §2 ("the
+**Night decision 11: built in Ratio, not in CogiArt.Common. This is an explicit deviation** from the stage-1 design §2 ("the
 component moves to the library with the keyword anchor") and from the direction entry (decision 11 and §4.4: the selection core
-belongs to Klacks.Common). Tonight's mandate excludes library changes (one writer of the library, three apps, a deploy of Distill
-would follow), and the stage-1 code is in Regista too. The selection is kept small, pure and free of Regista types beyond the item,
-so that moving it is a copy, not a rewrite. **The move comes with the next Klacks.Common round**; the wish is recorded in `AGENTS.md`
-"Wishes for Klacks.Common". The owner confirms or changes this in the morning (section 16).
+belongs to CogiArt.Common). Tonight's mandate excludes library changes (one writer of the library, three apps, a deploy of Auditus
+would follow), and the stage-1 code is in Ratio too. The selection is kept small, pure and free of Ratio types beyond the item,
+so that moving it is a copy, not a rewrite. **The move comes with the next CogiArt.Common round**; the wish is recorded in `AGENTS.md`
+"Wishes for CogiArt.Common". The owner confirms or changes this in the morning (section 16).
 
 ## 8. How an item takes effect
 
@@ -362,7 +362,7 @@ prompt, `activeItems` stays empty, the view says `Unavailable`, a warning with t
   until the owner changes or withdraws it; the newer-wins rule in the prompt helps only when a newer item exists.
 - **Offers per conversation:** the quota of two waiting proposals per conversation is shared by all four kinds; project facts can push
   a preference to the next conversation.
-- **Agreement gives nothing:** when the owner only agrees with something Regista said ("ja, genau so"), nothing is noted: Regista's
+- **Agreement gives nothing:** when the owner only agrees with something Ratio said ("ja, genau so"), nothing is noted: Ratio's
   answers are never a source, and the agreement alone holds no fact in the owner's words.
 - **Prompt budget:** under a fifth of the run budget at most (section 7.2), not measured.
 - **Model-written keywords** may be poor with a weak model; the owner sees and edits them on every card.
@@ -383,7 +383,7 @@ prompt, `activeItems` stays empty, the view says `Unavailable`, a warning with t
 8. (Replaced by 18.)
 9. The selected block is framed as facts, after the always-on block.
 10. The pass lists always-on items plus up to 10 selected anchored items; replacement only within the same group.
-11. Built in Regista, not in Klacks.Common: an explicit deviation from the stage-1 design and the direction; the move comes with the
+11. Built in Ratio, not in CogiArt.Common: an explicit deviation from the stage-1 design and the direction; the move comes with the
     next Common round (question to the owner).
 12. A pasted-command card of an anchored kind needs keywords from the owner.
 13. Pass output cap 1,200 tokens.
@@ -404,8 +404,8 @@ prompt, `activeItems` stays empty, the view says `Unavailable`, a warning with t
 1. **Prefix rule (Night decision 5, section 6.3).** The last keyword token may start a longer word from four characters on. It finds
    plurals and German compounds ("Hostinganbieter" for `hosting`), but it favours languages that add to the end of a word and does
    nothing for others. Keep it, or match whole words only and rely on more keywords?
-2. **Selection in Regista instead of Klacks.Common (Night decision 11).** This deviates from the stage-1 design and the direction. The
-   plan: move it with the next Common round. Agreed, or move it earlier, or keep it in Regista?
+2. **Selection in Ratio instead of CogiArt.Common (Night decision 11).** This deviates from the stage-1 design and the direction. The
+   plan: move it with the next Common round. Agreed, or move it earlier, or keep it in Ratio?
 3. **Pasted text and the hint (Night decisions 6 and 23).** Only the owner's own words select a project or decision; pasted text never
    does, and the run view only says, without names, that pasted text named known keywords. Is that the behaviour wanted, or should a
    pasted mail about a project be allowed to load that project's facts?

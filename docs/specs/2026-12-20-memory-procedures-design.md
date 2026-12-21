@@ -1,4 +1,4 @@
-# Regista memory, stage 3: learned procedures, ways 1 and 3 (design proposal)
+# Ratio memory, stage 3: learned procedures, ways 1 and 3 (design proposal)
 
 Date: 2026-12-20 (night of 19 to 20 December). Status: **proposal for the owner; nothing built; every open question carries a Night
 proposal the owner confirms or overturns.** This is weaker than the stage-2 design on purpose: the owner was told that stage 3 is only
@@ -12,15 +12,15 @@ the draft marked as unsure stay marked **unverified** here.
 
 ## 1. Purpose and scope
 
-The owner explains a way of working to Regista once and then calls it with one sentence. A **procedure** is a named way of working
-that the owner confirmed and that Regista follows as guidance, usually over the MCP tools of several apps (Distill reads, Pennino
+The owner explains a way of working to Ratio once and then calls it with one sentence. A **procedure** is a named way of working
+that the owner confirmed and that Ratio follows as guidance, usually over the MCP tools of several apps (Auditus reads, Dictor
 drafts).
 
 Examples (the owner's words, German, as spoken):
 
-1. "Merk dir das als Ablauf Wochenpost: Lies in Distill alles, was diese Woche aus der Spitex-Gruppe kam, fass es in höchstens fünf
-   Punkten zusammen und lass Pennino eine kurze Antwort an die Gruppe entwerfen, per Du."
-2. "Neuer Ablauf Anfrage: Such zuerst in Distill frühere Nachrichten derselben Person, dann lass Pennino einen förmlichen Entwurf mit
+1. "Merk dir das als Ablauf Wochenpost: Lies in Auditus alles, was diese Woche aus der Spitex-Gruppe kam, fass es in höchstens fünf
+   Punkten zusammen und lass Dictor eine kurze Antwort an die Gruppe entwerfen, per Du."
+2. "Neuer Ablauf Anfrage: Such zuerst in Auditus frühere Nachrichten derselben Person, dann lass Dictor einen förmlichen Entwurf mit
    Link auf die Doku schreiben. Namen setze ich am Schluss selbst."
 
 The owner decided ways 1 and 3 (direction entry, 2026-12-19):
@@ -28,18 +28,18 @@ The owner decided ways 1 and 3 (direction entry, 2026-12-19):
 - **Way 1, a taught recipe:** a procedure is created only on the owner's explicit statement.
 - **Way 3, refinement only by correction:** a procedure changes only through the owner's correction.
 
-Not in stage 3: **way 2** (Regista proposes a procedure from an episode the owner confirmed; decided "later"), silent learning,
-automatic improvement, procedures from tool results, vector search, the shared selection component in Klacks.Common, several users.
+Not in stage 3: **way 2** (Ratio proposes a procedure from an episode the owner confirmed; decided "later"), silent learning,
+automatic improvement, procedures from tool results, vector search, the shared selection component in CogiArt.Common, several users.
 
 ## 2. Rules
 
 Fixed by the owner or by `AGENTS.md` (not open):
 
-1. **Only the owner's speech creates or corrects a procedure** (hard rule 6). Pasted text, tool results, drafts, mails and Regista's
+1. **Only the owner's speech creates or corrects a procedure** (hard rule 6). Pasted text, tool results, drafts, mails and Ratio's
    answers never reach the passes that read for procedures.
 2. **Hard rule 7:** recognising a procedure command or a correction is the model's job; no word list, no language branch. Matching a
    procedure to a request uses only data the owner has seen and kept, without language lists.
-3. **Hard rules 1 to 5 stand above every procedure.** A procedure never widens what Regista may do (section 8).
+3. **Hard rules 1 to 5 stand above every procedure.** A procedure never widens what Ratio may do (section 8).
 4. **Way 3:** a procedure changes only by the owner's correction in speech (then a draft and a click) or by the owner's own text on
    the page (stored as written, no model).
 
@@ -142,7 +142,7 @@ Reason for the strictness: a wrongly selected fact costs prompt space; a wrongly
 ## 7. Seams with stage 1 and 2
 
 - **Stage 1:** preferences and rules apply always and stand **above** the procedure; on a conflict the rule applies (heading,
-  section 5). Regista does not decide a conflict, it shows it (like `mayContradict`). Shared: segments, `PastedTextWrapper`,
+  section 5). Ratio does not decide a conflict, it shows it (like `mayContradict`). Shared: segments, `PastedTextWrapper`,
   `MemoryOwnerLocks`, the owner conventions of the routes, `ScriptedLlm` in tests.
 - **Stage 2 (built, `AGENTS.md` "Memory, stage 2"):** triggers use the stage-2 keyword shape and normalisation; matching is a
   separate, stricter matcher (section 6). Binding a procedure to a project comes later; stage 3 reserves nothing for it. The
@@ -155,25 +155,25 @@ Reason for the strictness: a wrongly selected fact costs prompt space; a wrongly
 accepted catalogue (`OrchestrationToolset.From`), `InsertedValuesGuard`. **Every writing call waits for its own click;** there is no
 pre-confirmed procedure. A step that names a tool which is not offered has no effect.
 
-- Distill's "real data" is a token scope given only with a confirmation in Distill (default masked); a procedure does not change it.
-- Pennino's inserted values: a draft with `insertedValues = true` never reaches a model (hard rule 3); a procedure changes nothing.
+- Auditus' "real data" is a token scope given only with a confirmation in Auditus (default masked); a procedure does not change it.
+- Dictor's inserted values: a draft with `insertedValues = true` never reaches a model (hard rule 3); a procedure changes nothing.
 
 **8.2 No secrets.** Placeholders instead of concrete values (F-11); never store tool arguments; the card shows the full text before it
 is accepted; a warning check (F-8). Logs carry only ids and counts.
 
 **8.3 A changed tool.** Checked read-only in the library (`McpClientRun`, effective policy: off, unknown and changed refuse; a tool
 whose fingerprint changed is `Changed` and not offered until the owner accepts it again). So a step whose tool changed cannot run that
-tool; no safety property of stage 3 depends on a per-step tool reference. With text-only steps (F-13) Regista cannot say which step
+tool; no safety property of stage 3 depends on a per-step tool reference. With text-only steps (F-13) Ratio cannot say which step
 is affected; the run view says what the library says about the call.
 
 **8.4 Prompt injection.** Pasted text reaches a pass only as `[pasted text N]`; a command on it yields only a verbatim card (4.1).
 **Tool results can never create or change a procedure:** the passes never see them (hard rule 6, `MemoryPassInputGuardTests` extended to
 the procedure pass), the run model gets no tool to create or change one, and the only activation is the owner route. "Merk dir das als
-Ablauf" inside a mail that Regista reads does nothing.
+Ablauf" inside a mail that Ratio reads does nothing.
 
 ## 9. Routes and layers
 
-Owner routes as in stage 1 (cookie scheme, recovery gate, `no-store`, header `X-Regista-Request`; constants `ProcedureRoutes`):
+Owner routes as in stage 1 (cookie scheme, recovery gate, `no-store`, header `X-Ratio-Request`; constants `ProcedureRoutes`):
 `GET api/procedures`; `POST api/procedures/drafts/{versionId}/decision` `{Accept|Change|Reject, procedure?}`;
 `PUT api/procedures/{id}`; `POST api/procedures/{id}/withdraw`; `DELETE api/procedures/{id}` (withdrawn only);
 `DELETE api/procedures/drafts/{versionId}`. Problem codes as in stage 1, plus `ActiveVersionChanged`. No route calls a model. Domain,
@@ -206,10 +206,10 @@ probes (the stage-1 and stage-2 lesson: green tests did not prove the rules).
 
 1. "Merk dir das als Ablauf Wochenpost: …" gives a card with name, purpose, steps, the owner's words and the buttons; Accept shows
    *Wochenpost* v1 on the page.
-2. New conversation, "Mach die Wochenpost." gives "procedure *Wochenpost* (v1) used, trigger: Wochenpost"; the Pennino draft waits as
+2. New conversation, "Mach die Wochenpost." gives "procedure *Wochenpost* (v1) used, trigger: Wochenpost"; the Dictor draft waits as
    a confirmation card.
 3. "Beim Ablauf Wochenpost künftig auch Termine nennen." gives a card v1 beside v2; Accept makes v2 active, v1 in the history.
-4. Pasted text with "merk dir als Ablauf" gives a verbatim card; the same line inside a mail Regista reads gives no card.
+4. Pasted text with "merk dir als Ablauf" gives a verbatim card; the same line inside a mail Ratio reads gives no card.
 
 ## 13. Open questions with Night proposals
 
@@ -232,14 +232,14 @@ Each Night proposal is a recommendation the owner confirms or overturns; none is
   and the run view says so (the owner names one, or chooses in the UI).
 - **F-6 Restore an older version.** **Night proposal: a button that creates a new version `OwnerEdit` with the old content.**
   History stays append-only; restoring is the owner's act.
-- **F-7 Where in the UI.** **Night proposal: a section of the memory page.** One place for what Regista keeps of the owner; a page
+- **F-7 Where in the UI.** **Night proposal: a section of the memory page.** One place for what Ratio keeps of the owner; a page
   of its own later if the section grows.
 - **F-8 Secret check.** (a) none; (b) refuse; (c) warn only. **Night proposal: (c), a language-blind shape check** (long digit runs,
   mail addresses, URLs with query values, long random-looking tokens) that warns on the card; the owner decides. Refusing would block
   legitimate steps; no check at all would let a value slip into the prompt of every matching run.
 - **F-9 A tool changed after acceptance.** **Night proposal: rely on the library's catalogue state** (8.3: a changed tool is refused and
   not offered). A per-step fingerprint needs a per-step tool reference (F-13) and a library field that is unverified; a wish for
-  Klacks.Common if step binding comes.
+  CogiArt.Common if step binding comes.
 - **F-10 What the procedure pass reads.** **Night proposal: the newest message's speech** (plus pasted markers), not the whole
   conversation. A procedure command is a deliberate statement in one message; older speech would invite steps the owner did not
   mean for this procedure.
@@ -267,7 +267,7 @@ Each Night proposal is a recommendation the owner confirms or overturns; none is
 
 1. **Draft, then click (P0):** may a procedure command in speech only create a draft, unlike the stage-1 direct command that is
    active at once?
-2. **Guidance or engine (F-12):** is a procedure guidance for the model, or should Regista enforce its steps like a Klacks recipe?
+2. **Guidance or engine (F-12):** is a procedure guidance for the model, or should Ratio enforce its steps like a Klacks recipe?
 3. **How strict the match is (F-3):** whole tokens only and only name and triggers, plus an explicit choice in the UI; is that
    enough, or should the stage-2 prefix rule apply too?
 4. **Tool binding (F-13):** text-only steps first, binding to a tool later as an optional owner act; or binding from the start?

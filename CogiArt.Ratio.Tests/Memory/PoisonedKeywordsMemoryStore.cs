@@ -1,0 +1,61 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Domain.Memory;
+
+namespace CogiArt.Ratio.Tests.Memory;
+
+/// <summary>
+/// A memory store that passes every call to the real store, except that its active items hold one anchored item whose keyword list is
+/// missing, so the keyword selection throws at run start while the store itself works (design 13).
+/// </summary>
+/// <param name="inner">The real store</param>
+internal sealed class PoisonedKeywordsMemoryStore(IMemoryStore inner) : IMemoryStore
+{
+    public async Task<IReadOnlyList<MemoryItem>> ActiveItemsAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        var items = (await inner.ActiveItemsAsync(ownerId, cancellationToken)).ToList();
+        items.Add(new MemoryItem { Id = Guid.NewGuid(), OwnerId = ownerId, Kind = MemoryKind.Project, Text = "Poisoned.", Keywords = null! });
+        return items;
+    }
+
+    public Task<IReadOnlyList<MemoryCandidate>> RecentRejectionsAsync(int ownerId, int limit, CancellationToken cancellationToken) =>
+        inner.RecentRejectionsAsync(ownerId, limit, cancellationToken);
+
+    public Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken) =>
+        inner.WaitingCandidatesAsync(ownerId, cancellationToken);
+
+    public Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
+        inner.FindWaitingCandidateAsync(ownerId, candidateId, cancellationToken);
+
+    public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
+        inner.AddCandidateAsync(candidate, cancellationToken);
+
+    public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
+        inner.OfferAsync(ownerId, conversationId, cancellationToken);
+
+    public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>
+        inner.ActivateItemAsync(activation, cancellationToken);
+
+    public Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
+        inner.RejectCandidateAsync(ownerId, candidateId, cancellationToken);
+
+    public Task<MemoryOutcome> ChangeItemAsync(
+        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken) =>
+        inner.ChangeItemAsync(ownerId, itemId, text, kind, keywords, cancellationToken);
+
+    public Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken) =>
+        inner.WithdrawItemAsync(ownerId, itemId, cancellationToken);
+
+    public Task<MemoryOutcome> DeleteItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken) =>
+        inner.DeleteItemAsync(ownerId, itemId, cancellationToken);
+
+    public Task<MemoryOutcome> DeleteCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
+        inner.DeleteCandidateAsync(ownerId, candidateId, cancellationToken);
+
+    public Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken) => inner.OverviewAsync(ownerId, cancellationToken);
+
+    public Task<MemoryCurrent> CurrentAsync(
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken) =>
+        inner.CurrentAsync(ownerId, candidateIds, itemIds, cancellationToken);
+}

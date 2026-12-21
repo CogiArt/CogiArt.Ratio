@@ -1,0 +1,44 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using CogiArt.Ratio.Api.Domain.Memory;
+
+namespace CogiArt.Ratio.Api.Application.Memory;
+
+/// <summary>
+/// The memory's storage, per owner. Activation is the only way an item becomes active; it is called only by the owner's memory route
+/// (the owner's click) and by the pass for an explicit command in the owner's speech (<c>MemoryActivationGuardTests</c>). Every method
+/// that lists, finds or offers candidates first sets candidates past their expiry to Expired (no background job); <c>CurrentAsync</c>, the read of a run view, writes nothing and only leaves overdue cards out.
+/// </summary>
+public interface IMemoryStore
+{
+    Task<IReadOnlyList<MemoryItem>> ActiveItemsAsync(int ownerId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MemoryCandidate>> RecentRejectionsAsync(int ownerId, int limit, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken);
+
+    Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken);
+
+    Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken);
+
+    Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken);
+
+    Task<MemoryOutcome> RejectCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken);
+
+    /// <param name="kind">The new kind, or null to keep the kind</param>
+    /// <param name="keywords">The new keywords, or null to keep them (an always-on result clears them when none are given)</param>
+    Task<MemoryOutcome> ChangeItemAsync(
+        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken);
+
+    Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken);
+
+    Task<MemoryOutcome> DeleteItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken);
+
+    Task<MemoryOutcome> DeleteCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken);
+
+    Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken);
+
+    Task<MemoryCurrent> CurrentAsync(int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken);
+}

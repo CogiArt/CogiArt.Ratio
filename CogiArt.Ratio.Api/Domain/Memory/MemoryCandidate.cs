@@ -1,0 +1,39 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace CogiArt.Ratio.Api.Domain.Memory;
+
+/// <summary>
+/// One proposed item that waits for the owner's answer, or was answered (table <c>memory_candidates</c>): the English text it would
+/// store, the owner's original sentence, the conversation it came from, the conversation it was offered in (at most two proposals
+/// per conversation), the item it would replace, its keywords, and its dates. Rejected rows stay: they are the list of what is never proposed again.
+/// </summary>
+public sealed class MemoryCandidate
+{
+    public Guid Id { get; set; }
+
+    public int OwnerId { get; set; }
+
+    public MemoryKind Kind { get; set; }
+
+    public string ProposedText { get; set; } = string.Empty;
+
+    public string OriginQuote { get; set; } = string.Empty;
+
+    public MemoryCandidateOrigin Origin { get; set; }
+
+    public Guid ConversationId { get; set; }
+
+    public MemoryCandidateStatus Status { get; set; }
+
+    public Guid? ReplacesItemId { get; set; }
+
+    public Guid? OfferedInConversation { get; set; }
+
+    public DateTime CreatedUtc { get; set; }
+
+    public DateTime? DecidedUtc { get; set; }
+
+    public DateTime ExpiresUtc { get; set; }
+
+    public List<string> Keywords { get; set; } = [];
+}

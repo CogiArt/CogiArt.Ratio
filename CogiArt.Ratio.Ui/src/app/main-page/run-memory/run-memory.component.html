@@ -1,0 +1,69 @@
+@if (pending()) {
+  <p class="ratio-run-memory-pending" role="status">{{ 'ratio.memory.pending' | translate }}</p>
+}
+@if (notNoted()) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.not-noted' | translate }}</p>
+}
+@if (memory().incomplete) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.incomplete' | translate }}</p>
+}
+@if (memory().capReached) {
+  <p class="ratio-run-memory-notice" role="alert">{{ 'ratio.memory.cap-reached' | translate }}</p>
+}
+@if (memory().commandDiscarded) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.command-discarded' | translate }}</p>
+}
+@if (unavailable()) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.unavailable' | translate }}</p>
+}
+@if (late()) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.pending-late' | translate }}</p>
+}
+@if (memory().selectionCapped) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.selection-capped' | translate }}</p>
+}
+@if (memory().pastedKeywordsSkipped) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.pasted-keywords-skipped' | translate }}</p>
+}
+@if (stored().length > 0) {
+  <section class="ratio-run-memory-section">
+    <h3 class="ratio-run-memory-title">{{ 'ratio.memory.stored.title' | translate }}</h3>
+    @for (item of stored(); track item.id) {
+      <ratio-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" (refused)="refresh.emit()" (started)="activity.emit()" />
+      @if (contradiction(item.id); as old) {
+        <p class="ratio-run-memory-contradiction" role="status">
+          {{ 'ratio.memory.may-contradict' | translate }} <q>{{ old.oldText }}</q> {{ 'ratio.memory.may-contradict-hint' | translate }}
+        </p>
+      }
+    }
+  </section>
+}
+@for (candidate of offered(); track candidate.id) {
+  <section class="ratio-run-memory-section">
+    <h3 class="ratio-run-memory-title">{{ 'ratio.memory.candidate.title' | translate }}</h3>
+    <ratio-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
+  </section>
+}
+@if (lapsedNotice()) {
+  <p class="ratio-run-memory-lapsed" role="status" aria-live="polite">{{ 'ratio.memory.error.replaced-changed' | translate }}</p>
+}
+@if (memory().activeItems.length > 0) {
+  <details class="ratio-run-memory-active">
+    <summary>{{ 'ratio.memory.active-in-run' | translate: { count: memory().activeItems.length } }}</summary>
+    <ul>
+      @for (item of memory().activeItems; track item.id) {
+        <li>
+          <span class="ratio-memory-kind">{{ kindKeys[item.kind] | translate }}</span>
+          <span class="ratio-memory-text">{{ item.text }}</span>
+          @if (item.matchedKeywords.length > 0) {
+            <span class="ratio-memory-hint">{{ 'ratio.memory.keywords.matched' | translate }} {{ keywordLine(item.matchedKeywords) }}</span>
+          }
+          <span class="ratio-memory-original">
+            <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
+            {{ item.originQuote }}
+          </span>
+        </li>
+      }
+    </ul>
+  </details>
+}

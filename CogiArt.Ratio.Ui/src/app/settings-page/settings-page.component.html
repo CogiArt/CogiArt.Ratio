@@ -1,0 +1,70 @@
+<main id="ratio-settings-container" class="container-dashboard">
+  <h1 id="ratio-settings-headline" class="container-headline">
+    {{ 'ratio.settings.title' | translate }}
+  </h1>
+
+  <section aria-labelledby="ratio-settings-appearance-heading">
+    <h2 id="ratio-settings-appearance-heading" class="ratio-settings-section-heading">
+      {{ 'ratio.settings.section.appearance' | translate }}
+    </h2>
+
+    <div id="ratio-settings-appearance-row" class="container-profilline ratio-settings-row">
+      <kc-appearance-card
+        id="ratio-appearance-card"
+        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+      />
+    </div>
+  </section>
+
+  <section aria-labelledby="ratio-settings-ai-heading">
+    <h2 id="ratio-settings-ai-heading" class="ratio-settings-section-heading">
+      {{ 'ratio.settings.section.ai' | translate }}
+    </h2>
+
+    <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" />
+  </section>
+
+  <section aria-labelledby="ratio-settings-mcp-client-heading">
+    <h2 id="ratio-settings-mcp-client-heading" class="ratio-settings-section-heading">
+      {{ 'ratio.settings.section.mcp-client' | translate }}
+    </h2>
+
+    <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
+      <kc-mcp-client-connections-card
+        id="ratio-mcp-client-connections-card"
+        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+      />
+      <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-profile-small border-right-card border-bottom-card" />
+    </div>
+  </section>
+
+  <section aria-labelledby="ratio-settings-speech-heading">
+    <h2 id="ratio-settings-speech-heading" class="ratio-settings-section-heading">
+      {{ 'ratio.settings.section.speech' | translate }}
+    </h2>
+
+    <div id="ratio-settings-speech-row" class="container-profilline ratio-settings-row">
+      <kc-speech-settings-card
+        id="ratio-speech-settings-card"
+        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+      />
+      <kc-speech-microphone-test-card id="ratio-speech-microphone-test-card" class="container-profile-small border-right-card border-bottom-card" />
+    </div>
+  </section>
+
+  <section aria-labelledby="ratio-settings-security-heading">
+    <h2 id="ratio-settings-security-heading" class="ratio-settings-section-heading">
+      {{ 'ratio.settings.section.security' | translate }}
+    </h2>
+
+    <div id="ratio-settings-security-row" class="container-profilline ratio-settings-row">
+      <kc-totp-card
+        id="ratio-totp-card"
+        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+      />
+      <kc-sign-in-log-card id="ratio-sign-in-log-card" class="container-profile-small border-right-card border-bottom-card" />
+    </div>
+  </section>
+
+  <div class="bottom-border-space"></div>
+</main>

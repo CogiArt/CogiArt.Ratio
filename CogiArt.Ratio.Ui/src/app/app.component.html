@@ -1,0 +1,82 @@
+@switch (session.state()?.state) {
+  @case ('SignedIn') {
+    <div class="ratio-shell">
+      <header class="ratio-bar">
+        <span class="ratio-brand" id="ratio-brand">{{ 'ratio.app.name' | translate }}</span>
+        <nav class="ratio-nav" [attr.aria-label]="'ratio.nav.label' | translate">
+          <button
+            type="button"
+            class="btn"
+            id="ratio-nav-main"
+            [class.btn-primary]="page() === mainPage"
+            [class.btn-secondary]="page() !== mainPage"
+            [attr.aria-current]="page() === mainPage ? 'page' : null"
+            (click)="show(mainPage)"
+          >
+            {{ 'ratio.nav.main' | translate }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="ratio-nav-memory"
+            [class.btn-primary]="page() === memoryPage"
+            [class.btn-secondary]="page() !== memoryPage"
+            [attr.aria-current]="page() === memoryPage ? 'page' : null"
+            (click)="show(memoryPage)"
+          >
+            {{ 'ratio.nav.memory' | translate }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="ratio-nav-settings"
+            [class.btn-primary]="page() === settingsPage"
+            [class.btn-secondary]="page() !== settingsPage"
+            [attr.aria-current]="page() === settingsPage ? 'page' : null"
+            (click)="show(settingsPage)"
+          >
+            {{ 'ratio.nav.settings' | translate }}
+          </button>
+        </nav>
+        <button type="button" class="btn btn-secondary" id="ratio-sign-out" (click)="signOut()">
+          {{ 'ratio.session.sign-out' | translate }}
+        </button>
+      </header>
+
+      @if (notifier.message(); as key) {
+        <p id="ratio-status" class="ratio-status" [class.ratio-status-error]="notifier.isError()" role="status">{{ key | translate }}</p>
+      }
+
+      <div class="ratio-shell-content" [class.ratio-shell-content-fill]="page() === mainPage">
+        <ratio-main-page [hidden]="page() !== mainPage" [visible]="page() === mainPage" (openSettings)="openSettings($event)" />
+        @if (page() === settingsPage) {
+          <ratio-settings-page [section]="settingsSection()" />
+        } @else if (page() === memoryPage) {
+          <ratio-memory-page />
+        }
+      </div>
+    </div>
+  }
+  @case ('SignedOut') {
+    <main class="ratio-auth-page" id="ratio-sign-in-page">
+      <h1 class="ratio-auth-title">{{ 'ratio.app.name' | translate }}</h1>
+      <kc-sign-in-card id="ratio-sign-in-card" class="ratio-auth-card" />
+    </main>
+  }
+  @case ('SetupRequired') {
+    <main class="ratio-auth-page" id="ratio-setup-page">
+      <h1 class="ratio-auth-title">{{ 'ratio.app.name' | translate }}</h1>
+      <kc-setup-card id="ratio-setup-card" class="ratio-auth-card" />
+    </main>
+  }
+  @default {
+    <main class="ratio-auth-page" id="ratio-session-loading" role="status">
+      @if (session.errorKey(); as key) {
+        <p class="ratio-session-error">{{ key | translate }}</p>
+        <button type="button" class="btn btn-secondary" id="ratio-session-retry" (click)="reload()">{{ 'ratio.session.retry' | translate }}</button>
+      } @else {
+        {{ 'common.loading' | translate }}
+      }
+    </main>
+  }
+}
