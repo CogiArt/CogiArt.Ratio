@@ -8,7 +8,7 @@
 export const REQUEST_GUARD_HEADER = 'X-Ratio-Request';
 export const REQUEST_GUARD_HEADER_VALUE = '1';
 export const API_PATH_PREFIX = '/api/';
-export const RATIO_STORAGE_PREFIX = 'regista.';
+export const RATIO_STORAGE_PREFIX = 'ratio.';
 export const RATIO_APP_NAME = 'Ratio';
 export const RATIO_FALLBACK_LANGUAGE = 'de';
 

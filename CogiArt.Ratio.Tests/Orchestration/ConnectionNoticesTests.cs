@@ -36,7 +36,7 @@ public class ConnectionNoticesTests
         var fake = Connection("dictor", "Dictor");
         var other = Connection("auditus", "Auditus");
         var apps = KnownAppConnections.From(
-            [Summary(fake, accepted: "someone-else"), Summary(other, accepted: "Klacks-Auditus")]);
+            [Summary(fake, accepted: "someone-else"), Summary(other, accepted: "CogiArt-Auditus")]);
 
         ConnectionNotices.Of(Catalog(fake, other), apps).ShouldBe(
         [
@@ -81,9 +81,9 @@ public class ConnectionNoticesTests
     [Test]
     public void A_changed_server_needs_attention_and_the_prompt_names_the_missing_app()
     {
-        var pennino = Connection("dictor", "Dictor", serverChanged: true);
-        var catalog = Catalog(pennino);
-        var notices = ConnectionNotices.Of(catalog, KnownAppConnections.From([Summary(pennino, RatioKnownApps.DictorServerName)]));
+        var dictor = Connection("dictor", "Dictor", serverChanged: true);
+        var catalog = Catalog(dictor);
+        var notices = ConnectionNotices.Of(catalog, KnownAppConnections.From([Summary(dictor, RatioKnownApps.DictorServerName)]));
 
         notices.ShouldBe([new ConnectionNotice(ConnectionNoticeKind.NotConnected, "Auditus"), new ConnectionNotice(ConnectionNoticeKind.NeedsAttention, "Dictor")]);
         OrchestrationSystemPrompt.Build(catalog, notices, [], string.Empty).ShouldContain("- Auditus: not connected");

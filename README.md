@@ -1,6 +1,6 @@
-# Ratio
+# CogiArt Ratio
 
-Ratio ist der Regisseur für deine Klacks-Apps auf diesem PC: Du sagst, was du brauchst („Fass zusammen, was diese Woche von der
+CogiArt Ratio (kurz: die Ratio) ist die Schaltzentrale, die deine CogiArt-Apps auf diesem PC zusammenarbeiten lässt: Du sagst, was du brauchst („Fass zusammen, was diese Woche von der
 Spitex-Gruppe kam, und entwirf eine Antwort“), Ratio liest über Auditus und legt über Dictor einen Entwurf an. Fertig machst du
 die Arbeit immer in der App, der sie gehört: freigeben in Dictor, antworten in Auditus.
 

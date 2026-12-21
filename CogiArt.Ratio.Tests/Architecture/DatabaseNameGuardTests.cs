@@ -7,7 +7,7 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
-/// Ratio opens only a database whose name starts with <c>regista</c>, and the tests only <c>ratio_test</c>; a Dictor, Auditus or
+/// Ratio opens only a database whose name starts with <c>ratio</c>, and the tests only <c>ratio_test</c>; a Dictor, Auditus or
 /// Klacks database is refused before any connection is opened.
 /// </summary>
 [TestFixture]

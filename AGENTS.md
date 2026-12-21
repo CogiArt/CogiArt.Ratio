@@ -1,6 +1,6 @@
 # Ratio: conventions for developers and coding agents
 
-Ratio is the orchestrator of the Klacks apps for one owner on one PC: it reads through Auditus' MCP tools and writes drafts through
+Ratio is the orchestrator of the CogiArt apps for one owner on one PC: it reads through Auditus' MCP tools and writes drafts through
 Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.Common`). Decisions: the library proposal
 `common/CogiArt.Common/docs/proposals/2026-12-18-third-app-master-agent.md` (owner decisions of 2026-12-18, section 4a).
 
@@ -118,7 +118,7 @@ What an installer must provide (target layout `C:\ProgramData\CogiArtRatio\{data
 | Setting | Where | Value / source | Without it |
 | --- | --- | --- | --- |
 | `RATIO_SECRETS_DIRECTORY` | service environment | `C:\ProgramData\CogiArtRatio\secrets` | no secrets folder |
-| `ConnectionStrings__Default` | file in the secrets folder | Atrium `register-app --app regista` (own role, database `ratio`) | start stops ("connection string is empty"; only the Development environment has a default) |
+| `ConnectionStrings__Default` | file in the secrets folder | Atrium `register-app --app ratio` (own role, database `ratio`) | start stops ("connection string is empty"; only the Development environment has a default) |
 | `Ratio__DataRoot` | file in the secrets folder or service environment | `C:\ProgramData\CogiArtRatio\data` | service refuses to start |
 | `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\CogiArtRatio\config`, created by the setup (as Auditus' `AuditusInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |

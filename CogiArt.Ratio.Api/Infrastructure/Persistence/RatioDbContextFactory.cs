@@ -11,7 +11,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence;
 /// </summary>
 public sealed class RatioDbContextFactory : IDesignTimeDbContextFactory<RatioDbContext>
 {
-    private const string DesignTimeConnectionString = "Host=localhost;Port=5434;Database=regista;Username=postgres;Password=admin";
+    private const string DesignTimeConnectionString = "Host=localhost;Port=5434;Database=ratio;Username=postgres;Password=admin";
 
     public RatioDbContext CreateDbContext(string[] args)
     {

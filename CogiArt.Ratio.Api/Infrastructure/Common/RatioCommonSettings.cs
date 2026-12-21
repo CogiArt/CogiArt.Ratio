@@ -21,7 +21,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Common;
 /// </summary>
 public static class RatioCommonSettings
 {
-    public const string TotpIssuer = "Ratio";
+    public const string TotpIssuer = "CogiArt Ratio";
 
     /// <param name="options">The options of CogiArt.Common</param>
     /// <param name="configuration">The app configuration (section <c>Speech</c>)</param>

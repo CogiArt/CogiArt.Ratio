@@ -11,7 +11,7 @@ namespace CogiArt.Ratio.Tests.Hosting;
 
 /// <summary>
 /// The secrets folder Atrium writes for an installed Ratio (one file per setting) is read without a code change:
-/// <c>ConnectionStrings__Default</c> (own role on Atrium's PostgreSQL, database <c>regista</c>), the key ring certificate password and the
+/// <c>ConnectionStrings__Default</c> (own role on Atrium's PostgreSQL, database <c>ratio</c>), the key ring certificate password and the
 /// data root. Files Ratio does not use (<c>Atrium__BackupKey</c>, a <c>Speech__</c> setting while speech is off) are tolerated. A file
 /// wins over appsettings, a trailing line break is removed, a missing folder stops the start without naming it, and no folder leaves the
 /// configuration unchanged.
@@ -19,11 +19,11 @@ namespace CogiArt.Ratio.Tests.Hosting;
 [TestFixture]
 public class SecretFilesConfigurationTests
 {
-    private const string AtriumConnectionString = "Host=127.0.0.1;Port=5580;Database=regista;Username=regista;Password=from-atrium";
+    private const string AtriumConnectionString = "Host=127.0.0.1;Port=5580;Database=ratio;Username=ratio;Password=from-atrium";
     private const string CertificatePassword = "certificate-password-of-ratio";
     private const string BackupKey = "backup-key-that-ratio-never-reads";
     private const string DataRoot = @"C:\ProgramData\CogiArtRatio\data";
-    private const string DevelopmentConnectionString = "Host=localhost;Port=5434;Database=regista;Username=postgres;Password=admin";
+    private const string DevelopmentConnectionString = "Host=localhost;Port=5434;Database=ratio;Username=postgres;Password=admin";
 
     private string _folder = null!;
 

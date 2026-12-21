@@ -24,7 +24,7 @@ const SPEECH_ASSIGNMENT = /([A-Za-z0-9_.\]['"]+?)\s*:\s*SPEECH(?![A-Za-z0-9_])/g
 const ORIGIN_LITERAL = /['"`](Typed|Dictated|Foreign)['"`]/;
 const ORIGIN_KEY = /(?<![A-Za-z0-9_.])(Typed|Dictated|Foreign)\s*:/;
 const ORIGIN_DECLARATION = /\b(?:const|let|var|enum|class|interface|type)\s+KcBarOrigin\b/;
-const ORIGIN_IMPORT = /import\s*\{[^}]*\bKcBarOrigin\b[^}]*\}\s*from\s*'@klacks\/common\/bar'/;
+const ORIGIN_IMPORT = /import\s*\{[^}]*\bKcBarOrigin\b[^}]*\}\s*from\s*'@cogiart\/common\/bar'/;
 const RULE = 'Rule 6 (AGENTS.md): only Typed and Dictated become Speech; Foreign and everything unknown becomes Pasted.';
 
 const sources = collectFiles(APP_ROOT, (path) => path.endsWith('.ts') && !path.endsWith('.spec.ts'), BUILD_OUTPUT_FOLDERS).map((path) => ({

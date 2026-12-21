@@ -53,6 +53,12 @@ module.exports = tseslint.config(
     },
   },
   {
+    files: ["**/residue.guard.spec.ts"],
+    rules: {
+      "@typescript-eslint/consistent-type-definitions": "off",
+    },
+  },
+  {
     files: ["**/*.html"],
     extends: [
       ...angular.configs.templateRecommended,

@@ -7,8 +7,8 @@ End-to-end test of Ratio against a real, throwaway Dictor. Builds Dictor (from -
 -WorkRoot, starts a scripted fake model server (scripts/e2e/fake-llm-server.mjs, no real provider, no key), a Dictor and a Ratio on
 their own loopback ports with their own databases (dictor_e2e_ratio, ratio_e2e) and data folders, connects them and runs five
 scenarios: read, write with confirmation and job wait, names-last, cancel, wrong token. At the end it stops only the processes it
-started, drops both databases and deletes -WorkRoot (unless -Keep). Never touches the owner's Dictor (5090, database pennino),
-Klacks.Stt (5095) or Ratio (5100, database regista).
+started, drops both databases and deletes -WorkRoot (unless -Keep). Never touches the owner's Dictor (5090, database dictor),
+Klacks.Stt (5095) or Ratio (5100, database ratio).
 .PARAMETER DictorRepo
 Folder of the CogiArt.Dictor working copy to build (its submodule common/CogiArt.Common must be checked out).
 .PARAMETER WorkRoot
@@ -264,55 +264,55 @@ function Set-FakeModel($client, [string]$taskKey, [string]$modelId) {
     Invoke-AppOk $client PUT "/api/llm/tasks/$taskKey" @{ modelId = $modelId } | Out-Null
 }
 
-function Wait-Run($regista, [string]$runId, [string[]]$until = @('Answered', 'Stopped', 'AwaitingConfirmation'), [int]$timeoutSeconds = $RunTimeoutSeconds) {
+function Wait-Run($ratio, [string]$runId, [string[]]$until = @('Answered', 'Stopped', 'AwaitingConfirmation'), [int]$timeoutSeconds = $RunTimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($timeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        $view = (Invoke-AppOk $regista GET "/api/runs/$runId").Json
+        $view = (Invoke-AppOk $ratio GET "/api/runs/$runId").Json
         if ($until -contains $view.status) { return $view }
         Start-Sleep -Milliseconds 500
     }
     throw "Run $runId did not reach $($until -join '/') within $timeoutSeconds s"
 }
 
-function Start-Run($regista, [string]$message) {
-    return (Invoke-AppOk $regista POST '/api/runs' @{ message = $message }).Json
+function Start-Run($ratio, [string]$message) {
+    return (Invoke-AppOk $ratio POST '/api/runs' @{ message = $message }).Json
 }
 
-function Get-DictorOrders($pennino) {
-    return @((Invoke-AppOk $pennino GET '/api/orders').Json)
+function Get-DictorOrders($dictor) {
+    return @((Invoke-AppOk $dictor GET '/api/orders').Json)
 }
 
-function Wait-DictorOrderCount($pennino, [int]$count, [int]$timeoutSeconds = $JobWaitTimeoutSeconds) {
+function Wait-DictorOrderCount($dictor, [int]$count, [int]$timeoutSeconds = $JobWaitTimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($timeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        $orders = Get-DictorOrders $pennino
+        $orders = Get-DictorOrders $dictor
         if ($orders.Count -ge $count) { return $orders }
         Start-Sleep -Seconds 1
     }
     throw "Dictor did not reach $count orders within $timeoutSeconds s"
 }
 
-function Get-RatioAudit($regista) {
-    return (Invoke-AppOk $regista GET '/api/mcp-client/audit').Json
+function Get-RatioAudit($ratio) {
+    return (Invoke-AppOk $ratio GET '/api/mcp-client/audit').Json
 }
 
-function Wait-AuditedTool($regista, [string]$tool, [int]$previousCount, [int]$timeoutSeconds = 60) {
+function Wait-AuditedTool($ratio, [string]$tool, [int]$previousCount, [int]$timeoutSeconds = 60) {
     $deadline = (Get-Date).AddSeconds($timeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        $count = Get-AuditCount $regista $tool
+        $count = Get-AuditCount $ratio $tool
         if ($count -gt $previousCount) { return $count }
         Start-Sleep -Milliseconds 500
     }
     throw "Ratio's audit shows no new $tool call within $timeoutSeconds s"
 }
 
-function Get-AuditCount($regista, [string]$tool) {
-    $audit = Get-RatioAudit $regista
+function Get-AuditCount($ratio, [string]$tool) {
+    $audit = Get-RatioAudit $ratio
     $entries = if ($audit.PSObject.Properties['entries']) { @($audit.entries) } elseif ($audit.PSObject.Properties['items']) { @($audit.items) } else { @($audit) }
     return @($entries | Where-Object { ($_ | ConvertTo-Json -Depth 5 -Compress) -match "`"$tool`"" }).Count
 }
 
-function Start-Confirm($regista, [string]$runId, [string]$pendingId) {
+function Start-Confirm($ratio, [string]$runId, [string]$pendingId) {
     $cookies = $ratio.Session.Cookies.GetCookies([uri]$ratio.Base)
     $cookieHeader = ($cookies | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; '
     return Start-ThreadJob -ArgumentList $ratio.Base, $runId, $pendingId, $cookieHeader -ScriptBlock {
@@ -325,9 +325,9 @@ function Start-Confirm($regista, [string]$runId, [string]$pendingId) {
     }
 }
 
-function Confirm-Pending($regista, $view) {
+function Confirm-Pending($ratio, $view) {
     $pending = @($view.pending)[0]
-    $job = Start-Confirm $regista $view.id $pending.id
+    $job = Start-Confirm $ratio $view.id $pending.id
     $answer = $job | Wait-Job -Timeout 120 | Receive-Job
     Remove-Job $job -Force
     Assert-That ($answer.Status -eq 200) "confirmation answered $($answer.Status): $($answer.Raw)"
@@ -393,18 +393,18 @@ try {
     $environment = @{ ASPNETCORE_ENVIRONMENT = 'E2E'; DOTNET_ENVIRONMENT = 'E2E' }
     $dictorEnvironment = $environment + @{ TEMP = $dictorTemp; TMP = $dictorTemp }
     $dictorConnection = "Host=$DatabaseHost;Port=$DatabasePort;Database=$DictorDatabase;Username=$DatabaseUser;Password=$DatabasePassword"
-    $pennino = Start-Owned (Join-Path $dictorBin 'CogiArt.Dictor.Api.exe') @(
+    $dictor = Start-Owned (Join-Path $dictorBin 'CogiArt.Dictor.Api.exe') @(
         "--urls=$DictorBase", "--ConnectionStrings:Default=$dictorConnection", "--Dictor:DataRoot=$dictorData",
         "--Speech:LocalSttUrl=http://127.0.0.1:$UnusedSpeechPort/", "--Preview:ProfilePath=$(Join-Path $dictorData 'lo-profile')",
         $quietDatabaseLog
     ) $dictorBin (Join-Path $logs 'dictor.log') $dictorEnvironment
-    Wait-Http "$DictorBase/api/session" $pennino
+    Wait-Http "$DictorBase/api/session" $dictor
 
     $ratioConnection = "Host=$DatabaseHost;Port=$DatabasePort;Database=$RatioDatabase;Username=$DatabaseUser;Password=$DatabasePassword"
-    $regista = Start-Owned (Join-Path $ratioBin 'CogiArt.Ratio.Api.exe') @(
+    $ratio = Start-Owned (Join-Path $ratioBin 'CogiArt.Ratio.Api.exe') @(
         "--urls=$RatioBase", "--ConnectionStrings:Default=$ratioConnection", "--Security:KeyRingPath=$ratioKeyRing", $quietDatabaseLog
     ) $ratioBin (Join-Path $logs 'ratio.log') $environment
-    Wait-Http "$RatioBase/api/session" $regista
+    Wait-Http "$RatioBase/api/session" $ratio
 
     Assert-That (Test-Path (Join-Path $dictorData 'instance-secret')) 'the throwaway Dictor wrote its instance secret into the work root'
     $ownersSecretAfter = if (Test-Path $ownersSecret) { (Get-FileHash $ownersSecret).Hash } else { $null }
@@ -588,7 +588,7 @@ try {
     try {
         $wrong = 'dictor_mcp_' + [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
         $started = Get-Date
-        $added = Invoke-App $ratioClient POST '/api/mcp-client/connections' @{ key = 'penninowrong'; name = 'Dictor wrong'; baseUrl = "$DictorBase/mcp"; token = $wrong }
+        $added = Invoke-App $ratioClient POST '/api/mcp-client/connections' @{ key = 'dictorwrong'; name = 'Dictor wrong'; baseUrl = "$DictorBase/mcp"; token = $wrong }
         $seconds = ((Get-Date) - $started).TotalSeconds
         Assert-That ($added.Status -lt 500) "no server error ($($added.Status))"
         Assert-That ($seconds -lt 30) "answered in time ($([int]$seconds) s)"

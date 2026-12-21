@@ -50,10 +50,10 @@ public class DictorJobStatusTests
                 Tool(connection.ConnectionId, DictorJobProtocol.GetWritingResult, McpClientToolPolicy.Allowed, readOnly: true),
             ],
             [connection]);
-        var pennino = KnownAppConnections.From([ConnectionNoticesTests.Summary(connection, RatioKnownApps.DictorServerName)]);
+        var dictor = KnownAppConnections.From([ConnectionNoticesTests.Summary(connection, RatioKnownApps.DictorServerName)]);
 
-        OrchestrationToolset.From(catalog, pennino).JobWaitKey("pen__create_draft").ShouldBe("pen__get_writing_result");
-        OrchestrationToolset.From(catalog, pennino).JobWaitKey("pen__get_writing_result").ShouldBe("pen__get_writing_result");
+        OrchestrationToolset.From(catalog, dictor).JobWaitKey("pen__create_draft").ShouldBe("pen__get_writing_result");
+        OrchestrationToolset.From(catalog, dictor).JobWaitKey("pen__get_writing_result").ShouldBe("pen__get_writing_result");
         OrchestrationToolset.From(catalog, KnownAppConnections.None).JobWaitKey("pen__create_draft").ShouldBeNull();
 
         var confirmOnly = new McpClientCatalog(
@@ -62,7 +62,7 @@ public class DictorJobStatusTests
                 Tool(connection.ConnectionId, DictorJobProtocol.GetWritingResult, McpClientToolPolicy.Confirm, readOnly: true),
             ],
             [connection]);
-        OrchestrationToolset.From(confirmOnly, pennino).JobWaitKey("pen__create_draft").ShouldBeNull();
+        OrchestrationToolset.From(confirmOnly, dictor).JobWaitKey("pen__create_draft").ShouldBeNull();
     }
 
     internal static string WorkingText(string jobId) =>
