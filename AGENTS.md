@@ -63,7 +63,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
 | Speech | on | recognition and voice through Klacks.Stt; local only; pinned by `AreaSwitchTests` (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
-| AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
+| AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus; card in the AI settings); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
 | MCP server, Devices, AppLink source | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
 
@@ -244,8 +244,13 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)
 
-- Owner direction: AI providers come from Auditus and are no longer entered in Ratio. CogiArt.Common `6e22efe` gives the server side;
-  **there is no connect UI yet** (W4), so Ratio's provider settings and routes stay as they were and the owner can still configure a model.
+- Owner direction: AI providers come from Auditus and are no longer entered in Ratio. CogiArt.Common (`1a79f77`) gives the server
+  side and the card "Settings from another app" (`kc-app-link-source-card`). Ratio's provider settings and routes stay as they
+  were: the owner can still configure a model.
+- UI: the card stands inside the AI section of the settings; while no provider is entered (no key, nothing shared, no enabled
+  provider without a key) it stands first and is recommended (`AiSourceFirstDirective`, as in Dictor). A refusal for a missing fresh
+  sign-in shows the step-up form inside the card; Ratio has no other step-up handling (`settings-app-link.spec.ts`). The card was
+  seen rendered unconnected only; connecting and applying are proven by specs and API tests, never against a source.
 - Routes: the library's `api/app-link/source` (status, connect with a code, disconnect), `/preview`, `/apply`, `/refresh`, pinned to
   the owner cookie. Connect and apply need a fresh sign-in (`KcAppLinkFreshSignIn.LibraryAuth`, 15 minutes); a recovery session may
   only read the status and refresh. Ratio's `RequireOwner` ignores the endpoint kind; the library adds the demand itself
@@ -608,11 +613,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   core into CogiArt.Common. They are small, pure and free of Ratio types beyond the item, so the move is a copy. The owner's answer
   (design section 16, question 2) is open; when it comes, it goes here.
 
-- **Linked providers (needs seen on 2026-12-22 at `6e22efe`).** (1) The connect UI (W4). (2) `kc-llm-settings-section` does not show
-  that a provider is shared (read-only) and has no text for `llmManagedElsewhere` or `llmProviderChanged`. (3) While linked, a key can
-  still be entered on an own or preset provider; if "never enter providers here" must be enforced, the library has to refuse it.
-  (4) Local providers of the source on the same PC are not taken over. (5) The library README has no AppLink section and its outbound
-  list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (6) A switch that limits the linked
+- **Linked providers (needs seen on 2026-12-22, checked again at `1a79f77`).** (1) The source card draws its own frame, so an app
+  that puts it in a tile of the AI section has to remove one (`styles.scss`; Dictor does the same); a tile look from the library
+  would replace both overrides. (2) While linked, a key can still be entered on an own or preset provider; if "never enter providers here" must be enforced, the library has to refuse it.
+  (3) Local providers of the source on the same PC are not taken over. (4) The library README has no AppLink section and its outbound
+  list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. The `@angular/router` tsconfig line of the demo is
   not in Ratio: Ratio does not import the `frame` entry.
 
@@ -643,6 +648,15 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - A request refused because a card waits (bar hosted and plain, main page): the text and its origins stay, the hint
   `ratio.error.confirmation-waiting` appears. Hosted, the bar posts `card-waiting`, sends `__sent?orderId=<waiting run>` (the signal that
   shows the panel; never the toggle, which could hide it) and continues that run. The main page takes the current conversation.
+- **Fold (contract 2, marker `keepsOnFold`, Ianus `e2a1c02`):** a fold or role switch only hides the windows; nothing is loaded
+  anew. The bar keeps text, pasted blocks, the run to continue and the answer toggle (the shell opens the panel again with the bar).
+  A running recording ends because the window is hidden (CogiArt.Common). Shown again, the bar checks the session, takes the
+  current conversation, drops the hint of a waiting card and focuses the field. A new conversation is started in the panel
+  (conversation toggle, "New conversation"); a reload never started one. Ratio sends no `listen` (hand-over not built), so the shell
+  posts no `folded` message to it and only visibility counts (`bar-page.fold.spec.ts`). Not seen inside Ianus.
+- The bar is 780 px wide in the shell (narrower only on a small monitor). Hosted, a pasted block is one row with the whole text as
+  title and a long request scrolls inside the field, so nothing grows past the 72 px window. Measured in headless Edge with a faked
+  marker at 780, 640 and 420 px; at 420 px beside a pasted block or a status the field is only about 60 px wide.
 - The hosted bar's window is one bar high (72 px): nothing is rendered below the bar (no "started" line; the panel shows the run, the
   conversation toggle shows or hides it), and the status beside the field (working, card waiting, error) is one truncated line with
   the whole text as `title`; the empty field's placeholder does not wrap. Measured 72 px at 900, 640 and 420 px wide.

@@ -83,3 +83,16 @@ Not done: a connect against a real Auditus, `scripts/e2e-dictor.ps1`.
 Reason: the owner wants keys kept in one place only, and their Auditus runs on the server. The code already allows an https source
 on any host (CogiArt.Common); after the first confirmed apply Ratio refreshes every 5 minutes without a further click. Until the
 owner has decided, nobody links a real source.
+
+## Connect card, fold without reload, 780 px (same day, later session)
+
+Built (local commits, not pushed): CogiArt.Common `1a79f77` (no model change, so no new migration), the connect card in the AI
+settings, the hosted bar for a fold that only hides it, and the layout fix for the 72 px window. Behaviour and limits: `AGENTS.md`,
+"AI providers from Auditus" and "Client shell (Ianus)".
+
+**The owner question below is now reachable in the UI:** the card accepts a link code that names an https source on another
+machine. Hard rule 5 is unchanged and the proposed exception is still undecided; until then nobody links a real source.
+
+Seen rendered (headless Edge, scratch database dropped afterwards, shell marker faked, `/api/runs` answered by a stub for the
+waiting card): the unconnected card wide and narrow, the bar empty, with a long request, a pasted block and a status at 780, 640
+and 420 px. Not seen inside Ianus; no fold by a real shell, no microphone, no source. `scripts/e2e-dictor.ps1` was not run.
