@@ -96,3 +96,28 @@ machine. Hard rule 5 is unchanged and the proposed exception is still undecided;
 Seen rendered (headless Edge, scratch database dropped afterwards, shell marker faked, `/api/runs` answered by a stub for the
 waiting card): the unconnected card wide and narrow, the bar empty, with a long request, a pasted block and a status at 780, 640
 and 420 px. Not seen inside Ianus; no fold by a real shell, no microphone, no source. `scripts/e2e-dictor.ps1` was not run.
+
+## P6: hand-over between the apps (shell contract 2), 2026-12-22
+
+Built on CogiArt.Common `dffacc8`; behaviour and rules: AGENTS.md "Hand-over between the apps". Local commits only.
+
+Deliberately not built, needs an owner decision:
+
+1. Auto-submit of a received `send` (contract section 4 step 5).
+2. Keeping received `Typed`/`Dictated` as speech when `provenOnThisPc` (contract section 4, target rules; conflicts with hard rule 6
+   as written). Until then a request spoken into another bar arrives in Ratio as pasted data.
+
+Assumption to confirm: what a click on the role icon moves to (next role of the ring).
+
+Needs on CogiArt.Common (not changed):
+
+- The contract and `KcHandOverReceiver` describe `send` as "submits"; if Ratio's rule stays, say that a target may only place the text.
+- The role icon click has no defined target role; define it once so the three apps step alike.
+- `KcBarComponent.handOut` covers the field only; an app with closed blocks must lock or write its own source.
+- `fakeShell` (`src/testing`) has no roles or message helpers for app specs; Ratio wrote its own bridge stand-in.
+
+Open: never seen in Ianus (real `chrome.webview`, window switching, `folded`, the one-bar-high window with the received hint beside
+a block), never run against Auditus or Dictor (Dictor `main` had no hand-over when this was built).
+
+Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 803 in 58 files; lint and build green.
+

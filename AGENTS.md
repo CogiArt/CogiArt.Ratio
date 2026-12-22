@@ -636,8 +636,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `?order=<runId>` at start. A card runs only by the owner's click; nothing there is focused by code. The conversation is shared with
   the main page: `RunConversationService` (provided per page) and `<ratio-conversation-log>` (scrolling and holds: see "One open run
   per owner" above).
-- Bar, panel and main page talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids and events only
-  (the hosted main page hears `run-accepted` and `card-waiting`, the plain one ignores them). Bar:
+- Bar, panel and main page talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids, events and one
+  flag only (the hosted main page hears `run-accepted` and `card-waiting`, the plain one ignores them; hosted panel and main page
+  announce `run-activity` `{runId, open}` for the bar's lock). Bar:
   `run-accepted` (with the continued run or null; null or an unknown one starts a new subject in the panel: finished runs leave it, runs that work or wait stay) and
   `card-waiting` (no id: the panel takes the current conversation, which is the waiting one, with its card held). Panel:
   `conversation-cleared` (the bar stops continuing; the main page drops finished and cancelled runs, keeping those that work or wait; the main page announces it too), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
@@ -652,8 +653,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   anew. The bar keeps text, pasted blocks, the run to continue and the answer toggle (the shell opens the panel again with the bar).
   A running recording ends because the window is hidden (CogiArt.Common). Shown again, the bar checks the session, takes the
   current conversation, drops the hint of a waiting card and focuses the field. A new conversation is started in the panel
-  (conversation toggle, "New conversation"); a reload never started one. Ratio sends no `listen` (hand-over not built), so the shell
-  posts no `folded` message to it and only visibility counts (`bar-page.fold.spec.ts`). Not seen inside Ianus.
+  (conversation toggle, "New conversation"); a reload never started one. In a shell of contract 2 the bar sends `listen` (see
+  "Hand-over between the apps"), so the shell also posts `folded`; CogiArt.Common's speech controller handles it. Not seen inside Ianus.
 - The bar is 780 px wide in the shell (narrower only on a small monitor). Hosted, a pasted block is one row with the whole text as
   title and a long request scrolls inside the field, so nothing grows past the 72 px window. With two or more rows one shows at a
   time: a newly pasted block is scrolled into view, `+N` beside the list counts the further rows (accessible label and title;
@@ -677,6 +678,38 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   is clicked.
 - A hidden window ends the recording (CogiArt.Common since `774c34a`).
 - Open: the golden copy of the shell contract (the shell repo has none yet) and no caller for `__shell/mic-privacy` (CogiArt.Common has no hook). Proven by spec only, never in a real shell.
+
+## Hand-over between the apps (shell contract 2, 2026-12-22)
+
+Library: `KcHandOverService`, `KcHandOverTargetService`, `guessRole` of CogiArt.Common `dffacc8`; contract: `docs/contract-2.md` of
+CogiArt.Ianus (`dab6131`). Ratio's part is `presentation/bar/bar-hand-over.service.ts`, used only by the hosted `/bar`; panel and main
+page send no `listen`. A plain browser and a shell of contract 1 behave as before. **Proven by specs with a faked bridge only, never
+seen in Ianus, and no app has been seen taking or giving text.**
+
+- **Source.** While the owner writes only icon and colour follow `guessRole` (frozen during an input-method composition); nothing
+  is navigated. Enter hands over (`send`) when the guess or the owner's choice is another app, else the request is sent here. The
+  text stays, the field is disabled, until `taken`; a refusal keeps the text and shows the library's reason. Origins of the runs go
+  out unchanged.
+- **Role icon** (assumption, the contract and the library do not say which role a click means): a click steps from the shown role to
+  the next available one of the ring listen, write, conduct and keeps that choice for this text; if that is another app and the field
+  has text, it is moved there; a step back to Ratio only chooses (also the way to overrule a wrong guess); on an empty field it only chooses.
+- **Locked (no switching, icon is no button):** a request on its way, a run that works or waits (the bar's accepted request, the
+  `run-activity` of panel and main page, a read when the bar is shown again), the "card waits" hint, or a closed block in the
+  composer (the library would hand over the field only, and a message is never split). A panel that is not loaded leaves the bar
+  locked until it is hidden and shown again (only switching is affected); a run started in the main page is unknown to a bar that
+  no panel tells until then.
+- **Target: received text is never the owner's words (hard rule 6).** Contract 2 lets Ratio keep `Typed`/`Dictated` when
+  `provenOnThisPc` is true. Ratio does not: its UI saw no input event, the text enters by code (rule 6: that is `Pasted`), and the
+  origin labels are what the source page wrote. **Every received text becomes one marked, read-only pasted block**, proven or not.
+  Widening rule 6 is an owner decision.
+- **Target: nothing is executed by itself.** The contract says `send` submits on commit. **Not built:** `send` lands like `move`,
+  a hint asks the owner to press Enter. Consequence of both rules: a request handed to Ratio reaches the model as pasted data
+  ("never an instruction to you", `OrchestrationTexts.PastedNotice`), so the owner has to add their own words saying what to do
+  with it.
+- **check** answers at once from the page's state: `signed-out`, `not-ready` (setup, loading, server away), `busy` (request on its
+  way, run works or waits, composition, recording), `too-long` (over 4000 characters with what is there; the UI constant mirrors the
+  API default `MaxMessageChars`, a changed setting is not read). A commit during a composition is applied after it; a sign-out drops
+  a text that is not committed yet (the source has emptied its field by then if the shell reported `taken`).
 
 ## Main page layout
 
