@@ -4,7 +4,8 @@
  * The chat panel /panel: the window the client shell docks to the input bar. It shows the conversation the bar writes (messages,
  * Allow and Decline cards, call notices, memory part, as on the main page), with cancel, new conversation and, hosted, a close
  * control; it has no composer, header or navigation. It hears accepted runs from the bar (ids only) and reads the run named by the
- * query parameter order when it starts. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
+ * query parameter order when it starts. It takes over the current conversation of the server when it starts and whenever it becomes
+ * visible (at start the run of the address wins over another one, and it is never dropped by a later read). New conversation closes it on the server first. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
  * (notices have no settings button) and closes by the × control or Escape through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
@@ -61,6 +62,8 @@ export class PanelPageComponent implements OnInit {
   readonly offersRetry = computed(() => this.access() === BarAccessState.UNREACHABLE);
   readonly cancellable = computed(() => this.conversation.working() || this.conversation.waiting());
   readonly emptyKey = computed(() => (this.intake.expired() ? PANEL_EXPIRED_KEY : PANEL_EMPTY_KEY));
+  private anchor: string | null = null;
+  private ordered: string | null = null;
 
   constructor() {
     const root = this.document.documentElement;
@@ -71,18 +74,28 @@ export class PanelPageComponent implements OnInit {
       this.recheckSession();
     });
     effect(() => {
-      if (this.access() === BarAccessState.READY) untracked(() => this.intake.resume());
+      if (this.access() !== BarAccessState.READY) return;
+      untracked(() => {
+        this.intake.resume();
+        this.takeCurrent();
+      });
     });
   }
 
   ngOnInit(): void {
     this.recheckSession();
     const order = this.order();
-    if (order !== undefined && RUN_ID_PATTERN.test(order)) this.intake.accept({ runId: order, continuedRunId: null });
+    if (order === undefined || !RUN_ID_PATTERN.test(order)) return;
+    this.anchor = order;
+    this.ordered = order;
+    this.intake.accept({ runId: order, continuedRunId: null });
   }
 
   recheckSession(): void {
-    if (!this.hosted()) return;
+    if (!this.hosted()) {
+      this.intake.resume();
+      return;
+    }
     this.session.load().subscribe(() => {
       if (this.access() === BarAccessState.READY) this.intake.resume();
     });
@@ -92,6 +105,7 @@ export class PanelPageComponent implements OnInit {
     if (this.document.visibilityState !== PAGE_VISIBLE) return;
     this.recheckSession();
     this.conversation.reloadShownMemory();
+    if (this.access() === BarAccessState.READY) this.takeCurrent();
   }
 
   onEscape(event: Event): void {
@@ -107,8 +121,14 @@ export class PanelPageComponent implements OnInit {
   }
 
   startOver(): void {
-    this.intake.reset();
-    this.channel.announceCleared();
+    this.conversation.close(this.intake.pendingIds(), (closed) => {
+      this.intake.forget(closed);
+      this.channel.announceCleared();
+    });
+  }
+
+  private takeCurrent(): void {
+    this.conversation.restore(this.anchor, () => (this.anchor = null), this.ordered);
   }
 
   openSettings(section: SettingsSection): void {

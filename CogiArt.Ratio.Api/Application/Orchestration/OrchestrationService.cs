@@ -105,6 +105,42 @@ public sealed class OrchestrationService(
         return await ViewAsync(view, withMemory, cancellationToken);
     }
 
+    /// <summary>The run ids of the owner's current conversation (see <see cref="OrchestrationRunStore.CurrentRunIds"/>).</summary>
+    public IReadOnlyList<Guid> CurrentRunIds() => store.CurrentRunIds(owner.Value);
+
+    /// <summary>
+    /// The owner started a new conversation: closes the conversations of the named runs up to those runs, so the current conversation no
+    /// longer brings them back. A waiting run among them is cancelled (nothing runs), so no card stays open out of sight; newer runs
+    /// are untouched. Holds the owner's work gate, so it is refused as busy while any run of the owner works.
+    /// </summary>
+    /// <param name="runIds">The runs the owner saw</param>
+    public async Task<OrchestrationRefusal> CloseConversationAsync(IReadOnlyList<Guid> runIds)
+    {
+        using var lease = await store.TryEnterAsync(owner.Value);
+        if (lease is null)
+        {
+            return OrchestrationRefusal.Busy;
+        }
+
+        var named = runIds.Select(runId => store.Find(runId, owner.Value)).OfType<OrchestrationRunState>().ToList();
+        if (named.Count == 0)
+        {
+            return OrchestrationRefusal.NotFound;
+        }
+
+        foreach (var state in named.SelectMany(store.ConversationThrough).Distinct())
+        {
+            if (state.Cancel())
+            {
+                logger.LogInformation("Orchestration run {RunId}: cancelled by the owner's new conversation", state.Id);
+            }
+
+            state.Dismissed = true;
+        }
+
+        return OrchestrationRefusal.None;
+    }
+
     /// <summary>The owner's cancel of a run: see <see cref="OrchestrationRunState.Cancel"/>. Null when the run is unknown to this owner.</summary>
     /// <param name="runId">The run</param>
     /// <param name="cancellationToken">Cancels the store read of the memory part</param>

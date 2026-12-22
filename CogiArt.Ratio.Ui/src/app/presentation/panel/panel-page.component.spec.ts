@@ -44,12 +44,14 @@ describe('the chat panel', () => {
   });
 
   afterEach(() => {
+    TestBed.inject(HttpTestingController).match('/api/runs/current');
     TestBed.inject(HttpTestingController).verify();
     vi.useRealTimers();
   });
 
   const mount = async (url = '/panel', hosted = true): Promise<void> => {
     app = await mountRatioApp(session, url, [...(hosted ? [hostedShellHost()] : []), shellSignalsProvider(signals), conversationChannelProvider(channel)]);
+    for (const request of http().match('/api/runs/current')) request.flush(null, { status: 204, statusText: 'No Content' });
   };
   const http = () => TestBed.inject(HttpTestingController);
   const refresh = (): void => {
@@ -65,6 +67,10 @@ describe('the chat panel', () => {
   const readRequest = (id: string): TestRequest => http().expectOne((request) => request.url === '/api/runs/' + id);
   const read = (view: RunView): void => {
     readRequest(view.id).flush(view);
+    refresh();
+  };
+  const closeConversation = (): void => {
+    http().expectOne('/api/runs/current/close').flush(null, { status: 204, statusText: 'No Content' });
     refresh();
   };
   const accept = (runId: string, continuedRunId: string | null = null): void => {
@@ -175,6 +181,7 @@ describe('the chat panel', () => {
     read(answered(FIRST, 'first answer'));
 
     click('#ratio-chat-new');
+    closeConversation();
 
     expect(text()).not.toContain('first answer');
     expect(channel.announceCleared).toHaveBeenCalledTimes(1);
@@ -185,6 +192,7 @@ describe('the chat panel', () => {
     accept(FIRST);
     const request = readRequest(FIRST);
     click('#ratio-chat-new');
+    closeConversation();
 
     request.flush(answered(FIRST, 'late answer'));
     refresh();

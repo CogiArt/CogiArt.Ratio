@@ -3,13 +3,16 @@
 namespace CogiArt.Ratio.Api.Presentation.Constants;
 
 /// <summary>
-/// The owner's routes of the orchestration: start a run, read a run (from a message cursor on), cancel a run, and decide on a waiting
+/// The owner's routes of the orchestration: start a run, read a run (from a message cursor on), cancel a run, name and close the current
+/// conversation, and decide on a waiting
 /// tool call (the only route that confirms).
 /// </summary>
 public static class RunRoutes
 {
     public const string Runs = "api/runs";
     public const string Run = "api/runs/{runId:guid}";
+    public const string Current = "api/runs/current";
+    public const string CloseCurrent = "api/runs/current/close";
     public const string Cancel = "api/runs/{runId:guid}/cancel";
     public const string Confirmation = "api/runs/{runId:guid}/confirmations/{pendingId:guid}";
     public const int MaxBodyBytes = 64 * 1024;

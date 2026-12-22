@@ -16,7 +16,8 @@
  * (like the run poll), it says the check is late (UI-only state Late). A refused card (HTTP 409) makes the page read that run's memory part
  * again, keeping the card's error text. Cancel stays usable
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
- * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" forgets the context of the earlier runs.
+ * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" closes the conversation on the server (a waiting
+ * card is cancelled; refused while a run works) and then forgets the earlier runs.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
  * scrolls into view, otherwise the scroll position stays. Each card the owner decided leaves a one-line trace (allowed or declined, app
  * and tool) where the conversation stood when it was decided; the run API keeps no decided cards, so the page keeps these traces per run
@@ -32,11 +33,16 @@
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param visible - False while the shell shows another page (the main page stays alive, only hidden); when it turns true again, every
  * run that is not working and has cards or items in its memory part is read once, and only its memory part is replaced (no polling)
+ * @param restores - True where the page takes over the current conversation of the server at start and whenever the window becomes
+ * visible again (set by the shell); the unsent text of the composer is not touched
  * @param openSettings - Emits the settings section a notice's button opens
  */
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
 import { ConnectionNoticesComponent } from '../../shared/connection-notices/connection-notices.component';
@@ -50,14 +56,18 @@ import { RequestComposerComponent } from '../../shared/request-composer/request-
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
 })
 export class MainPageComponent {
   private readonly conversation = inject(RunConversationService);
   private readonly composer = viewChild.required(RequestComposerComponent);
   private readonly log = viewChild.required(ConversationLogComponent);
+  private readonly channel = inject(ConversationChannelService);
+  private readonly document = inject(DOCUMENT);
   private wasHidden = false;
 
   readonly visible = input(true);
+  readonly restores = input(false);
   readonly openSettings = output<SettingsSection>();
 
   readonly runs = this.conversation.runs;
@@ -71,6 +81,9 @@ export class MainPageComponent {
 
   constructor() {
     effect(() => {
+      if (this.restores()) untracked(() => this.conversation.restore());
+    });
+    effect(() => {
       const visible = this.visible();
       const returned = visible && this.wasHidden;
       this.wasHidden = !visible;
@@ -78,6 +91,12 @@ export class MainPageComponent {
         untracked(() => this.conversation.reloadShownMemory());
       }
     });
+  }
+
+  onVisibilityChange(): void {
+    if (this.restores() && this.document.visibilityState === PAGE_VISIBLE) {
+      this.conversation.restore();
+    }
   }
 
   send(segments: RequestSegment[]): void {
@@ -90,7 +109,9 @@ export class MainPageComponent {
   }
 
   startOver(): void {
-    this.log().follow();
-    this.conversation.startOver();
+    this.conversation.close([], () => {
+      this.log().follow();
+      this.channel.announceCleared();
+    });
   }
 }

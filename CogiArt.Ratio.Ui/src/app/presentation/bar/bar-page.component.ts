@@ -15,7 +15,9 @@
  * gets the focus or becomes visible.
  * Only there a request continues the conversation of the last accepted one: the accepted run is announced to the chat panel
  * (ConversationChannelService, ids only). The conversation is forgotten when the panel starts a new one or the server no longer knows
- * it (404, the text stays); Escape, fold and a closed panel count the answer as not shown.
+ * it (404, the text stays); Escape, fold and a closed panel count the answer as not shown. Hosted, the run to continue is taken from the
+ * server's current conversation when the bar can take requests, when it becomes visible and after a new conversation started while a
+ * request was on its way, so a reload keeps the conversation and bar and panel agree.
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param started - True after a request was accepted, until the next send
@@ -31,6 +33,7 @@ import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
+import { retryTransient } from '../../application/runs/retry-transient.helper';
 import { runErrorKey } from '../../application/runs/run-error-key.helper';
 import { RunsService } from '../../application/runs/runs.service';
 import { pageAccess } from '../../application/session/page-access.helper';
@@ -68,6 +71,7 @@ export class BarPageComponent implements OnInit {
   private readonly channel = inject(ConversationChannelService);
   private lastRunId: string | null = null;
   private conversation = 0;
+  private sends = 0;
   readonly shell = inject(ShellSignalService);
   readonly hosted = inject(KcShellHostService).isHosted;
 
@@ -109,7 +113,9 @@ export class BarPageComponent implements OnInit {
   }
 
   onVisibilityChange(): void {
-    if (this.document.visibilityState === PAGE_VISIBLE) this.recheckSession();
+    if (this.document.visibilityState !== PAGE_VISIBLE) return;
+    this.recheckSession();
+    this.takeCurrent();
   }
 
   onEscape(): void {
@@ -133,16 +139,19 @@ export class BarPageComponent implements OnInit {
     this.started.set(false);
     const continued = this.hosted() ? this.lastRunId : null;
     const conversation = this.conversation;
+    this.sends++;
     this.service
       .start(segments, continued)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (run) => {
           this.composer().clear();
+          this.sends++;
           this.started.set(true);
           this.busy.set(false);
           if (this.hosted()) {
             if (conversation === this.conversation) this.lastRunId = run.id;
+            else this.takeCurrent();
             this.channel.announceAccepted(run.id, continued);
             this.answerShown.set(true);
             this.shell.sent(run.id);
@@ -155,6 +164,21 @@ export class BarPageComponent implements OnInit {
           this.errorKey.set(expired ? CONVERSATION_EXPIRED_KEY : runErrorKey(error));
           this.busy.set(false);
         },
+      });
+  }
+
+  private takeCurrent(): void {
+    if (!this.hosted() || !this.takesRequests()) return;
+    const conversation = this.conversation;
+    const sends = this.sends;
+    this.service
+      .current()
+      .pipe(retryTransient(), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (runIds) => {
+          if (conversation === this.conversation && sends === this.sends) this.lastRunId = runIds.at(-1) ?? null;
+        },
+        error: () => undefined,
       });
   }
 
@@ -171,5 +195,6 @@ export class BarPageComponent implements OnInit {
     }
     composer.speech.refresh();
     composer.focus();
+    this.takeCurrent();
   }
 }

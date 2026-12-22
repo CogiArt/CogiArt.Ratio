@@ -282,6 +282,9 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.ratio-decision-trace')?.textContent).toContain('ratio.decided.declined');
 
     (element.querySelector('#ratio-chat-new') as HTMLButtonElement).click();
+    const close = TestBed.inject(HttpTestingController).expectOne('/api/runs/current/close');
+    expect(close.request.body).toEqual({ runIds: [RUN_ID] });
+    close.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
 
     expect(fixture.componentInstance.decisions()).toEqual({});

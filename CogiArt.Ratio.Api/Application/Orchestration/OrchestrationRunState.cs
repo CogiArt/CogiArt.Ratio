@@ -35,6 +35,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private OrchestrationRunStatus _status = OrchestrationRunStatus.Working;
     private OrchestrationStopReason _stopReason = OrchestrationStopReason.None;
     private bool _cancelRequested;
+    private bool _dismissed;
     private const string OwnerTextSeparator = "\n\n";
     private IReadOnlyList<ActiveItemView>? _activeItems;
     private RunMemoryState _memoryState = RunMemoryState.None;
@@ -55,6 +56,38 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
     /// <summary>The order in which the run store took the run (a later run of a conversation has a higher number).</summary>
     public long Sequence { get; internal set; }
+
+    /// <summary>True while the run works or waits for the owner.</summary>
+    public bool IsUnfinished
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return !IsFinal;
+            }
+        }
+    }
+
+    /// <summary>True once the owner started a new conversation over this run: it is no longer part of the current conversation.</summary>
+    public bool Dismissed
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _dismissed;
+            }
+        }
+
+        internal set
+        {
+            lock (_sync)
+            {
+                _dismissed = value;
+            }
+        }
+    }
 
     /// <summary>The segments of the owner's message of this run (empty until the run took it).</summary>
     public IReadOnlyList<MessageSegment> OwnerSegments { get; private set; } = [];
@@ -402,7 +435,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var from = Math.Clamp(after, 0, _messages.Count);
             var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped);
             return new RunView(
-                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory);
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence);
         }
     }
 

@@ -17,4 +17,5 @@ export interface RunView {
   notices: ConnectionNotice[];
   callNotices: CallNotice[];
   memory: RunMemory;
+  sequence?: number;
 }

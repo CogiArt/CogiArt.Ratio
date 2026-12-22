@@ -4,7 +4,8 @@
  * The conversation of the page's RunConversationService: the owner's and Ratio's messages run by run (pasted segments marked), a
  * confirmation card for every waiting call (app, tool, exactly the stored arguments, until when; Allow and Decline, enabled only while
  * the run waits, never focused by the page), the call notices (never with a retry button), why a run stopped and the run's memory part.
- * The log scrolls on its own; while the owner reads near the end, new content scrolls into view. Model text is shown by interpolation only.
+ * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not while a card that was already shown still waits (content must not move under the
+ * owner's click). Model text is shown by interpolation only.
  * @param emptyKey - The i18n key of the text shown while there is no run
  */
 import { DatePipe } from '@angular/common';
@@ -43,6 +44,7 @@ export class ConversationLogComponent {
   private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
   private followEnd = true;
   private shownItems = 0;
+  private shownCards: readonly string[] = [];
 
   readonly conversation = inject(RunConversationService);
   readonly emptyKey = input(DEFAULT_EMPTY_KEY);
@@ -72,7 +74,10 @@ export class ConversationLogComponent {
       const count = this.itemCount();
       const grew = count > this.shownItems;
       this.shownItems = count;
-      if (grew && this.followEnd) {
+      const cards = this.conversation.runs().flatMap((run) => run.pending.map((pending) => pending.id));
+      const aimed = cards.some((id) => this.shownCards.includes(id));
+      this.shownCards = cards;
+      if (grew && this.followEnd && !aimed) {
         this.scrollToEnd();
       }
     });
@@ -80,6 +85,7 @@ export class ConversationLogComponent {
 
   follow(): void {
     this.followEnd = true;
+    this.shownCards = [];
   }
 
   onLogScroll(): void {

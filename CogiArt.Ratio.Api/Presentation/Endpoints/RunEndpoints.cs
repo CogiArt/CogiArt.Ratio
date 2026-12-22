@@ -12,7 +12,8 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <summary>
 /// The owner's run routes: <c>POST api/runs</c> takes a request, starts its run in the background and answers at once with the run's
 /// view (status Working); <c>GET api/runs/{runId}?after=n</c> reads it again with the messages from the cursor <c>n</c> on, which the UI
-/// polls while the run works (also with a recovery session); <c>POST api/runs/{runId}/cancel</c> is the owner's cancel. Deciding on a
+/// polls while the run works (also with a recovery session); <c>POST api/runs/{runId}/cancel</c> is the owner's cancel. <c>GET api/runs/current</c> names the runs of the current conversation (204 when none; also with a recovery session) and
+/// <c>POST api/runs/current/close</c> <c>{runIds}</c> records that the owner started a new conversation. Deciding on a
 /// waiting call is <see cref="OwnerConfirmationEndpoint"/>, nowhere else.
 /// </summary>
 public static class RunEndpoints
@@ -23,7 +24,25 @@ public static class RunEndpoints
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.Runs, StartAsync));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Run, ReadAsync)).AllowRecoveryRestrictedSession();
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.Cancel, CancelAsync));
+        RunEndpointConventions.Owner(app.MapGet(RunRoutes.Current, Current)).AllowRecoveryRestrictedSession();
+        RunEndpointConventions.Owner(app.MapPost(RunRoutes.CloseCurrent, CloseAsync));
         return app;
+    }
+
+    private static IResult Current(OrchestrationService orchestration) =>
+        orchestration.CurrentRunIds() is { Count: > 0 } runIds ? Results.Ok(new CurrentRunsView(runIds)) : Results.NoContent();
+
+    private static async Task<IResult> CloseAsync(
+        HttpContext http, OrchestrationService orchestration, IOptions<JsonOptions> json, CancellationToken cancellationToken)
+    {
+        var input = await BoundedJsonBody.ReadAsync<CloseConversationInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
+        if (input?.RunIds is not { Count: > 0 } runIds)
+        {
+            return RunEndpointConventions.BodyInvalid();
+        }
+
+        var refusal = await orchestration.CloseConversationAsync(runIds);
+        return refusal == OrchestrationRefusal.None ? Results.NoContent() : RunEndpointConventions.Refused(refusal);
     }
 
     private static async Task<IResult> StartAsync(

@@ -4,7 +4,7 @@
     <ratio-nav class="shell-nav" [items]="navItems" [bottomItems]="navBottomItems" />
   }
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">
-    <ratio-main-page [hidden]="!onMainPage()" [visible]="onMainPage()" (openSettings)="openSettings($event)" />
+    <ratio-main-page [hidden]="!onMainPage()" [visible]="onMainPage()" [restores]="true" (openSettings)="openSettings($event)" />
     <router-outlet />
   </div>
   @if (!host.isHosted()) {

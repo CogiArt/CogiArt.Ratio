@@ -1,19 +1,21 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Takes the runs the chat panel hears of (from the address or the bar) into its conversation: each id once, read from the start one
- * after the other. A run that does not continue a known one replaces the conversation. A run the server no longer knows (404) is not
- * read again; one that could not be read for another reason (no session, server away) is read again by resume().
+ * Takes the runs the chat panel hears of (from the address or the bar) into its conversation: each id once, read from the start, a
+ * read that failed for a moment repeated like the poll. A run that does not continue a known one starts a new subject: finished runs
+ * leave the panel, runs that work or wait stay (also those still being read). A run the server no longer knows (404) is not read
+ * again; one that could not be read is read again by resume(). The ids not yet read are named when the conversation is closed.
  * Provided per panel, next to its RunConversationService.
  * @param expired - True while the conversation is empty because the announced run is no longer known
  */
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, concatMap, map, of, Subject } from 'rxjs';
-import { HTTP_NOT_FOUND } from '../../domain/constants/run.constants';
+import { catchError, map, mergeMap, of, Subject } from 'rxjs';
+import { AWAITING_CONFIRMATION, HTTP_NOT_FOUND, WORKING } from '../../domain/constants/run.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
+import { retryTransient } from '../runs/retry-transient.helper';
 import { RunConversationService } from '../runs/run-conversation.service';
 import { runErrorKey } from '../runs/run-error-key.helper';
 import { RunsService } from '../runs/runs.service';
@@ -22,69 +24,85 @@ import { RunsService } from '../runs/runs.service';
 export class PanelRunIntakeService {
   private readonly runs = inject(RunsService);
   private readonly conversation = inject(RunConversationService);
-  private readonly queue = new Subject<{ runId: string; generation: number }>();
-  private readonly known = new Set<string>();
-  private unread: string[] = [];
-  private generation = 0;
+  private readonly queue = new Subject<string>();
+  private readonly pending = new Map<string, number>();
+  private readonly unread = new Set<string>();
+  private subject = 0;
 
   readonly expired = signal(false);
 
   constructor() {
     this.queue
       .pipe(
-        concatMap(({ runId, generation }) =>
+        mergeMap((runId) =>
           this.runs.read(runId, 0).pipe(
-            map((view) => ({ runId, generation, view, error: null as unknown })),
-            catchError((error: unknown) => of({ runId, generation, view: null as RunView | null, error })),
+            retryTransient(),
+            map((view) => ({ runId, view, error: null as unknown })),
+            catchError((error: unknown) => of({ runId, view: null as RunView | null, error })),
           ),
         ),
         takeUntilDestroyed(inject(DestroyRef)),
       )
-      .subscribe(({ runId, generation, view, error }) => {
-        if (generation !== this.generation) return;
-        if (view !== null) {
-          this.conversation.append(view);
-        } else {
+      .subscribe(({ runId, view, error }) => {
+        const subject = this.pending.get(runId);
+        if (subject === undefined) return;
+        if (view === null) {
           this.failed(runId, error);
+          return;
         }
+        this.pending.delete(runId);
+        const current = subject === this.subject || view.status === WORKING || view.status === AWAITING_CONFIRMATION;
+        if (current) this.conversation.append(view);
       });
   }
 
   accept({ runId, continuedRunId }: AcceptedRun): void {
-    if (this.known.has(runId)) return;
-    if (continuedRunId === null || !this.known.has(continuedRunId)) this.reset();
+    if (this.knows(runId)) return;
+    if (continuedRunId === null || !this.knows(continuedRunId)) {
+      this.subject++;
+      this.conversation.dropSettled();
+    }
+    this.conversation.touch();
     this.expired.set(false);
-    this.known.add(runId);
-    this.queue.next({ runId, generation: this.generation });
+    this.pending.set(runId, this.subject);
+    this.queue.next(runId);
   }
 
-  reset(): void {
-    this.generation++;
-    this.known.clear();
-    this.unread = [];
+  pendingIds(): string[] {
+    return [...this.pending.keys()];
+  }
+
+  forget(runIds: readonly string[]): void {
+    for (const runId of runIds) {
+      this.pending.delete(runId);
+      this.unread.delete(runId);
+    }
     this.expired.set(false);
-    this.conversation.startOver();
   }
 
   resume(): void {
-    const unread = this.unread;
-    this.unread = [];
+    const unread = [...this.unread];
+    this.unread.clear();
     for (const runId of unread) {
       this.conversation.errorKey.set(null);
-      this.queue.next({ runId, generation: this.generation });
+      this.queue.next(runId);
     }
     this.conversation.resume();
   }
 
+  private knows(runId: string): boolean {
+    return this.pending.has(runId) || this.conversation.shows(runId);
+  }
+
   private failed(runId: string, error: unknown): void {
     if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
-      this.known.delete(runId);
+      this.pending.delete(runId);
       if (this.conversation.runs().length === 0) {
         this.expired.set(true);
         return;
       }
     } else {
-      this.unread.push(runId);
+      this.unread.add(runId);
     }
     this.conversation.errorKey.set(runErrorKey(error));
   }
