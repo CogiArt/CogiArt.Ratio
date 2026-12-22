@@ -140,11 +140,13 @@ Specs only; never seen in Ianus.
 ## Open owner question: origin of a proven received text (2026-12-22)
 
 **Question:** may a text another app hands over keep `Typed`/`Dictated` in Ratio when the shell proved it (`provenOnThisPc`)?
-**Recommendation:** keep the origin only if proven; never auto-submit.
+**Recommendation:** keep the origin only if proven; never auto-submit. This replaces items 1 and 2 of the P6 list above:
+auto-submit is out of scope, the origin is the one open question.
 
 Prepared, shipped strict: `KEEP_PROVEN_HAND_OVER_ORIGINS = false` in `domain/constants/bar-page.constants.ts` (read through the
-token `HAND_OVER_KEEPS_PROVEN_ORIGINS`). Changing it to `true` is the whole code switch; the spec "ships strict" then has to
-change with it, and so does hard rule 6 in AGENTS.md. What "on" means: the kept words are the owner's speech, so they can become
-memory like typed words; they stand in read-only blocks. `provenOnThisPc` is the shell's statement, the origin labels are the
-source page's. Auto-submit of a received `send` is not built, neither switched nor hidden. Specs only, never seen in Ianus.
-`docs/contract-2.md` of CogiArt.Ianus was not read for this change (not available here).
+token `HAND_OVER_KEEPS_PROVEN_ORIGINS`). Changing it to `true` is the whole code switch. Tried once and reverted: 11 specs then
+fail on purpose, "ships strict" and 10 in `bar-page.handover.spec.ts` that expect a pasted block for a proven text; they have to
+be adapted with the decision, and so does hard rule 6 in AGENTS.md. What "on" means: the kept words are the owner's speech, so
+they can become memory like typed words; they stand in read-only blocks. `provenOnThisPc` is the shell's statement, the origin
+labels are the source page's. Auto-submit of a received `send` is not built, neither switched nor hidden (contract 2 says `send`
+submits). The target rule of `docs/contract-2.md` (CogiArt/CogiArt.Ianus) matches "on". Specs only, never seen in Ianus.

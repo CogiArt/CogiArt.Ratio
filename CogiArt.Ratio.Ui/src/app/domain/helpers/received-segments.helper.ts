@@ -13,5 +13,6 @@ import { RequestSegment } from '../models/runs/request-segment.interface';
 import { messageSegments } from './composer-segments.helper';
 
 export function received(handOver: Pick<KcHandOver, 'runs' | 'text' | 'provenOnThisPc'>, keepProvenOrigins: boolean): RequestSegment[] {
+  if (handOver.text.length === 0) return [];
   return keepProvenOrigins && handOver.provenOnThisPc === true ? messageSegments([], handOver.runs) : [{ kind: PASTED, text: handOver.text }];
 }

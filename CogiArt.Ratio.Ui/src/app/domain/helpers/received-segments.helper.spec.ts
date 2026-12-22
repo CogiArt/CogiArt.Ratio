@@ -12,6 +12,12 @@ const ONE_BLOCK = [{ kind: 'Pasted', text: 'one two three' }];
 const handOver = (provenOnThisPc: unknown) => ({ runs, text: 'one two three', provenOnThisPc: provenOnThisPc as boolean });
 
 describe('received', () => {
+  it('adds no block for an empty text', () => {
+    for (const keep of [false, true]) {
+      expect(received({ runs: [], text: '', provenOnThisPc: true }, keep)).toEqual([]);
+    }
+  });
+
   it('keeps nothing of the origins when the policy is strict', () => {
     expect(received(handOver(true), false)).toEqual(ONE_BLOCK);
   });
