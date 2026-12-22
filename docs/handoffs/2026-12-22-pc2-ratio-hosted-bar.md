@@ -167,7 +167,8 @@ confirmation cards, holds and hard rules are unchanged. Details and what the fra
   `kc-section-header`). Protected rule-6, composer and memory contract specs and the guards unchanged.
 - Seen rendered in headless Edge (scratch database, dropped afterwards; runs and memory answered by a stub): main, memory and settings at
   1280, 780 and 390 px, light and dark; a waiting card at 390 px was allowed by a mouse click. Not seen inside Ianus; the hosted app window
-  is proven by specs only. `docs/screens` renewed with `scripts/screenshots.ps1`.
+  is proven by specs only. `docs/screens` renewed with `scripts/screenshots.ps1`; the toast picture
+  by hand with a stubbed failing save.
 - Open for the owner: the profile icon without a profile page (AGENTS.md "App frame", point 2).
 
-Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 847 in 60 files; lint and build green.
+Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 848 in 60 files; lint and build green.

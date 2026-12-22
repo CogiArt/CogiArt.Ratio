@@ -15,6 +15,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
+import { KcBarRole } from '@cogiart/common/bar';
 import { KcAppFrameComponent, KcFrameLink, KcFramePage } from '@cogiart/common/frame';
 import { TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map } from 'rxjs';
@@ -53,6 +54,7 @@ export class ShellComponent {
   protected readonly footerLinks = computed<readonly KcFrameLink[]>(() => [
     { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
   ]);
+  protected readonly role = KcBarRole.CONDUCT;
   readonly signingOut = signal(false);
   private readonly url = toSignal(
     this.router.events.pipe(

@@ -64,6 +64,15 @@ describe('ShellComponent', () => {
       expect(hrefs('.kc-frame-nav-foot a')).toEqual(['/profile', '/settings']);
     });
 
+    it('leaves no role attribute on the frame and lands on the main page from the profile link, which has no page', async () => {
+      const app = await signedIn('/settings');
+      expect(app.element.querySelector('kc-app-frame')?.getAttribute('role')).toBeNull();
+      (app.element.querySelector('#kc-frame-nav-profile') as HTMLAnchorElement).click();
+      await app.fixture.whenStable();
+      app.fixture.detectChanges();
+      expect(app.router.url).toBe('/ratio');
+    });
+
     it('marks only the link of the open page with aria-current', async () => {
       const app = await signedIn();
       const current = () => Array.from(app.element.querySelectorAll('nav a[aria-current="page"]')).map((link) => link.id);

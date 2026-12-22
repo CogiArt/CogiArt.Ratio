@@ -631,10 +631,13 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   1. No switch for the bell: `src/styles.scss` hides `.kc-frame-bell` (its place stays empty).
   2. No switch for the profile link: it shows at the foot of the rail, but Ratio has no profile page (not invented), so a click lands
      on the main page (route `**`). Needs an owner decision: a switch in the frame, or a profile page.
-  3. The role button colour applies only to `.card-body .btn-primary`: Keep and Save on the memory page have it, Allow on the
-     confirmation card keeps `--primaryActionColor` (the card was deliberately not restructured).
+  3. The role button colour applies only to `.card-body .btn-primary`, and `kc-note-card` has no `.card-body`. Workaround: the foot
+     of the memory note cards carries the class `card-body`, so Keep and Save are in the role colour there; Allow on the confirmation
+     card keeps `--primaryActionColor` (the card was deliberately not restructured). Allow and Keep are two different blues. Wish:
+     the role colour for every `.btn-primary` inside the frame.
   4. No disabled or busy input for sign-out (the shell ignores a second click), and the logo is not a link to the main page.
   5. `kc-note-card` has a level-2 title, the same level as the section header above it.
+  6. The frame is `100vh` high (Ratio had `100dvh`), and its footer links carry no id.
 
 ## Client shell (Ianus)
 
