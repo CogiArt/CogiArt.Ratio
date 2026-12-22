@@ -22,6 +22,24 @@ $breakpoint-phone: 480px;
   display: block;
 }
 
+.ratio-settings-app-link {
+  width: min(460px, 100%);
+  border-inline-end: var(--borderWidthThin) solid var(--cardBorderColor);
+  border-bottom: var(--borderWidthThin) solid var(--cardBorderColor);
+  border-radius: var(--radiusMd);
+  background-color: var(--backgroundColorCard);
+
+  &.is-first {
+    order: -1;
+  }
+}
+
+.ratio-settings-app-link-recommended {
+  margin: 0;
+  padding: var(--spaceLg) var(--spaceLg) 0;
+  font-weight: 600;
+}
+
 .ratio-settings-section-heading {
   box-sizing: border-box;
   max-width: 940px;

@@ -26,6 +26,7 @@ public class AppLinkLinkedApiTests
 {
     private const string OwnerPassword = "integration-owner-password-4c1e";
     private const string SetupPath = "/api/session/setup";
+    private const string StepUpPath = "/api/session/step-up";
     private const string Source = "/" + AppLinkRoutes.Source;
     private const string Preview = "/" + AppLinkRoutes.SourcePreview;
     private const string Apply = "/" + AppLinkRoutes.SourceApply;
@@ -83,9 +84,23 @@ public class AppLinkLinkedApiTests
     }
 
     [Test]
+    public async Task After_a_step_up_an_old_sign_in_passes_the_gate_again()
+    {
+        await ExecuteAsync(AgeSignIn);
+        (await ConnectAsync()).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        (await _client.PostAsJsonAsync(StepUpPath, new { password = OwnerPassword })).IsSuccessStatusCode.ShouldBeTrue();
+
+        (await TitleAsync(await ConnectAsync())).ShouldBe(AppLinkErrorTexts.CodeNotValidTitle);
+        (await TitleAsync(await ApplyAsync())).ShouldBe(AppLinkErrorTexts.NotConnectedTitle);
+    }
+
+    [Test]
     public async Task A_recovery_session_may_read_and_refresh_but_never_connect_apply_preview_or_disconnect()
     {
         await ExecuteAsync(RestrictSession);
+
+        await _client.PostAsJsonAsync(StepUpPath, new { password = OwnerPassword });
 
         (await ConnectAsync()).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await ApplyAsync()).StatusCode.ShouldBe(HttpStatusCode.Forbidden);

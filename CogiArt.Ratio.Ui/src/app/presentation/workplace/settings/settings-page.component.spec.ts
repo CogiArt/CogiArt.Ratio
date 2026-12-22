@@ -7,6 +7,7 @@ import { SettingsPageComponent } from './settings-page.component';
 const LIBRARY_CARDS: readonly string[] = [
   'kc-appearance-card',
   'kc-llm-settings-section',
+  'kc-app-link-source-card',
   'kc-mcp-client-connections-card',
   'kc-mcp-client-audit-card',
   'kc-totp-card',
@@ -18,7 +19,7 @@ describe('SettingsPageComponent', () => {
     TestBed.configureTestingModule({ imports: [SettingsPageComponent], providers: ratioTestProviders() });
   });
 
-  it('renders the eight library cards in their sections', () => {
+  it('renders the library cards in their sections', () => {
     const fixture = TestBed.createComponent(SettingsPageComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;

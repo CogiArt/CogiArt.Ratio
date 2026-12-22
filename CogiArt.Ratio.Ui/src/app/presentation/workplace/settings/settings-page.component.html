@@ -21,7 +21,16 @@
       {{ 'ratio.settings.section.ai' | translate }}
     </h2>
 
-    <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" />
+    <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm">
+      <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
+        @if (aiSource.recommended()) {
+          <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">
+            {{ 'ratio.settings.app-link-recommended' | translate }}
+          </p>
+        }
+        <kc-app-link-source-card />
+      </div>
+    </kc-llm-settings-section>
   </section>
 
   <section aria-labelledby="ratio-settings-mcp-client-heading">
