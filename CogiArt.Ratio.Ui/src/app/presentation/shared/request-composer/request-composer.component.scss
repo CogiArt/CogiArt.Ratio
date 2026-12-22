@@ -117,6 +117,12 @@
   color: var(--colorLabel);
 }
 
+.ratio-chat-more {
+  flex: none;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
 .ratio-chat-segments-line {
   max-height: 2.5rem;
   line-height: 1.2;
@@ -125,6 +131,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--spaceSm);
+    flex: none;
+    min-height: 2.5rem;
+    align-content: center;
     margin: 0;
     padding-block: 0;
   }
@@ -134,6 +143,7 @@
     grid-column: 1;
   }
 
+  .ratio-chat-segment-label,
   .ratio-chat-segment-text {
     overflow: hidden;
     text-overflow: ellipsis;

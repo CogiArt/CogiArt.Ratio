@@ -35,6 +35,7 @@
   "ratio.chat.empty": "Di’ a Ratio di cosa hai bisogno, per esempio: «Riassumi cosa è arrivato questa settimana dal gruppo Spitex e prepara una risposta.» Tutto ciò che scrive aspetta il tuo clic.",
   "ratio.chat.input-label": "La tua richiesta",
   "ratio.chat.label": "Conversazione con Ratio",
+  "ratio.chat.more-rows": "Altre righe che vengono inviate: {{n}}",
   "ratio.chat.new": "Nuova conversazione",
   "ratio.chat.pasted-label": "Testo incollato",
   "ratio.chat.placeholder": "Che cosa deve fare Ratio?",

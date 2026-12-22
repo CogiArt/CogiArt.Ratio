@@ -18,8 +18,8 @@
  * @param stopRequested - Emits when the owner presses the stop button of the frame
  * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
  *   counts from the whole page, and the status beside the field is one truncated line with its text as title (the shell's window is
- *   one bar high), a closed block takes one row (its text truncated, the whole text as title) and the growing field scrolls inside
- *   a limited height; false (the main page and the plain browser) shows none of them
+ *   one bar high), a closed block takes one row (its text truncated, the whole text as title), the number of the further rows
+ *   stands beside the list and the growing field scrolls inside a limited height; false (the main page and the plain browser) shows none of them
  * @param conversationShown - Whether the answer is shown, for the conversation toggle
  * @param moveStarted - The primary button went down on the grip
  * @param foldRequested - The fold command was used
@@ -28,9 +28,9 @@
  * @param settingsRequested - The settings command was used
  * @param draft - The owner's open words in the input
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
- * names its block by kind and its number among the blocks of that kind, and the input points to the list with aria-describedby while it exists
+ * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   KcBarComponent,
   KcBarDictation,
@@ -50,6 +50,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
   PASTED,
+  SEGMENT_MORE_ROWS_KEY,
   SEGMENT_REMOVE_PASTED_KEY,
   SEGMENT_REMOVE_SPEECH_KEY,
   TRAILING_WHITESPACE,
@@ -69,6 +70,8 @@ import { RequestSegment } from '../../../domain/models/runs/request-segment.inte
 export class RequestComposerComponent {
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
   private readonly field = viewChild.required(KcBarFieldDirective);
+  private readonly segmentList = viewChild<ElementRef<HTMLOListElement>>('segmentList');
+  private readonly injector = inject(Injector);
 
   readonly speech = inject(SpeechInputController);
   readonly busy = input(false);
@@ -93,6 +96,7 @@ export class RequestComposerComponent {
   readonly draft = signal('');
   readonly segments = signal<RequestSegment[]>([]);
   readonly pasted = PASTED;
+  readonly moreRowsKey = SEGMENT_MORE_ROWS_KEY;
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && hasContent(this.segments(), this.draft()));
 
   constructor() {
@@ -139,6 +143,7 @@ export class RequestComposerComponent {
   takeForeign(insertion: KcBarForeignInsertion): void {
     this.segments.update((segments) => withForeign(segments, insertion.beforeRuns, insertion.inserted));
     this.draft.set(insertion.after);
+    this.showNewestBlock();
   }
 
   restored(text: string): void {
@@ -158,6 +163,7 @@ export class RequestComposerComponent {
       const before = liveRunsBefore(this.field().runs(), text.slice(0, start));
       this.segments.update((segments) => withForeign(segments, before, dictation.text));
       this.draft.set(text.slice(end));
+      this.showNewestBlock();
       return;
     }
 
@@ -179,5 +185,21 @@ export class RequestComposerComponent {
 
   removeSegment(index: number): void {
     this.segments.update((segments) => segments.filter((_, position) => position !== index));
+  }
+
+  private showNewestBlock(): void {
+    if (!this.shellControls()) {
+      return;
+    }
+
+    afterNextRender(
+      () => {
+        const list = this.segmentList()?.nativeElement;
+        if (list) {
+          list.scrollTop = list.scrollHeight;
+        }
+      },
+      { injector: this.injector },
+    );
   }
 }

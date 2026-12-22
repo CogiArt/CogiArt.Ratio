@@ -41,7 +41,7 @@
   }
 
   @if (segments().length > 0) {
-    <ol kcBarSegments id="ratio-chat-segments" class="ratio-chat-segments" [class.ratio-chat-segments-line]="shellControls()">
+    <ol #segmentList kcBarSegments id="ratio-chat-segments" class="ratio-chat-segments" [class.ratio-chat-segments-line]="shellControls()">
       @for (segment of segments(); track $index) {
         <li class="ratio-chat-segment" [class.ratio-chat-segment-pasted]="segment.kind === pasted">
           @if (segment.kind === pasted) {
@@ -60,6 +60,13 @@
         </li>
       }
     </ol>
+  }
+
+  @if (shellControls() && segments().length > 1) {
+    <span kcBarSegments class="ratio-chat-more" [attr.title]="moreRowsKey | translate: { n: segments().length - 1 }">
+      <span aria-hidden="true">+{{ segments().length - 1 }}</span>
+      <span class="sr-only">{{ moreRowsKey | translate: { n: segments().length - 1 } }}</span>
+    </span>
   }
 
   <label class="sr-only" for="ratio-chat-input">{{ 'ratio.chat.input-label' | translate }}</label>

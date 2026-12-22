@@ -46,6 +46,50 @@ describe('RequestComposerComponent on its own: segments out, draft kept, locks i
     (element.querySelector(SEND_BUTTON) as HTMLButtonElement).click();
   }
 
+  function paste(text: string): void {
+    field.dispatchEvent(pasteEvent(text));
+    fixture.detectChanges();
+  }
+
+  it('counts the further rows of a hosted bar beside the list', () => {
+    const count = () => element.querySelector('.ratio-chat-more');
+    fixture.componentRef.setInput('shellControls', true);
+    typeText('Summarise this: ');
+    paste('PASTED');
+
+    expect(count()?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('+1');
+    expect(count()?.querySelector('.sr-only')?.textContent?.trim()).toBe('ratio.chat.more-rows');
+
+    fixture.componentInstance.removeSegment(0);
+    fixture.detectChanges();
+
+    expect(count()).toBeNull();
+  });
+
+  it('shows no count of rows in a plain browser', () => {
+    typeText('Summarise this: ');
+    paste('PASTED');
+
+    expect(element.querySelector('.ratio-chat-more')).toBeNull();
+  });
+
+  it('brings a newly pasted block into view', () => {
+    const scrolled: number[] = [];
+    Object.defineProperty(HTMLOListElement.prototype, 'scrollHeight', { configurable: true, get: () => 123 });
+    Object.defineProperty(HTMLOListElement.prototype, 'scrollTop', { configurable: true, get: () => 0, set: (top: number) => scrolled.push(top) });
+    try {
+      fixture.componentRef.setInput('shellControls', true);
+      typeText('Summarise this: ');
+      paste('PASTED');
+      TestBed.tick();
+
+      expect(scrolled).toEqual([123]);
+    } finally {
+      Reflect.deleteProperty(HTMLOListElement.prototype, 'scrollHeight');
+      Reflect.deleteProperty(HTMLOListElement.prototype, 'scrollTop');
+    }
+  });
+
   it('emits typed text as Speech and keeps the draft until the page clears it', () => {
     typeText('Typed');
     press();
