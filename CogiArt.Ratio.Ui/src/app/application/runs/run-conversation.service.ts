@@ -13,9 +13,9 @@
  * owner sent or closed meanwhile (asked again when that send fails). close() asks the server for a new conversation and clears only what
  * it named; with nothing to name after restore() was used, it first shows the current conversation and reports success only when there
  * is none. forgetClosed() follows a new conversation started in another window. Allow and Decline are blocked while restore() reads and
- * for CARD_HOLD_MS after a restore, re-read or removal moved or removed something above a shown card, and after a restore or re-read
- * brought a new card (the card of the owner's own request or of a poll is not held). Cancel takes the newest open run (an older one
- * shown as open is stale).
+ * for CARD_HOLD_MS after any change brought a new card (whatever brought it: a first read, the owner's own request, a poll, a
+ * decision, a restore) or moved or removed something above a shown card, and whenever the log says so through holdCards() (a card
+ * came into sight or the page scrolled). Cancel takes the newest open run (an older one shown as open is stale).
  * @param runs - The runs of this conversation
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
@@ -195,7 +195,7 @@ export class RunConversationService {
       .subscribe({
         next: () => {
           this.touch();
-          this.holdIfMoved(() => this.remove(new Set(ids)));
+          this.holdIfChanged(() => this.remove(new Set(ids)));
           this.busy.set(false);
           done?.(ids);
         },
@@ -236,7 +236,7 @@ export class RunConversationService {
             answered?.();
             this.clearRestoreError();
             const waiting = this.runs().filter((run) => run.status === AWAITING_CONFIRMATION && run.id !== this.decidingRunId);
-            this.holdAppearing(() => this.take(ids, views, keep));
+            this.take(ids, views, keep);
             for (const run of waiting.filter((existing) => this.shows(existing.id))) {
               this.reread(run.id, run.messageCount, true);
             }
@@ -254,7 +254,7 @@ export class RunConversationService {
 
   forgetClosed(): void {
     this.touch();
-    this.holdIfMoved(() => this.dropSettled());
+    this.holdIfChanged(() => this.dropSettled());
     for (const run of this.runs().filter((existing) => existing.status === AWAITING_CONFIRMATION && existing.id !== this.decidingRunId)) {
       this.service
         .read(run.id, 0)
@@ -262,7 +262,7 @@ export class RunConversationService {
         .subscribe({
           next: (view) => {
             if (isSettled(view)) {
-              this.holdIfMoved(() => this.remove(new Set([view.id])));
+              this.holdIfChanged(() => this.remove(new Set([view.id])));
             }
           },
           error: (error: unknown) => this.readFailed(run.id, error),
@@ -280,7 +280,7 @@ export class RunConversationService {
 
   dropSettled(keep: string | null = null): void {
     const dropped = this.runs().filter((run) => isSettled(run) && run.id !== this.decidingRunId && run.id !== keep);
-    this.holdIfMoved(() => this.remove(new Set(dropped.map((run) => run.id))));
+    this.holdIfChanged(() => this.remove(new Set(dropped.map((run) => run.id))));
   }
 
   markLapsed(runId: string): void {
@@ -300,7 +300,7 @@ export class RunConversationService {
       return;
     }
 
-    this.holdIfMoved(() => this.runs.update((runs) => inRunOrder(runs, view)));
+    this.holdIfChanged(() => this.runs.update((runs) => inRunOrder(runs, view)));
     this.pollWhileWorking(view);
   }
 
@@ -338,8 +338,7 @@ export class RunConversationService {
       )
       .subscribe({
         next: (fresh) => {
-          let merged: RunView | null = null;
-          this.holdAppearing(() => (merged = this.appendNew(fresh, after)));
+          const merged = this.appendNew(fresh, after);
           if (merged) {
             this.pollWhileWorking(merged);
           }
@@ -470,7 +469,7 @@ export class RunConversationService {
   private readFailed(runId: string, error: unknown): void {
     this.errorKey.set(this.errorKeyOf(error));
     if (isMissing(error)) {
-      this.holdIfMoved(() =>
+      this.holdIfChanged(() =>
         this.runs.update((runs) => runs.map((existing) => (existing.id === runId ? { ...existing, status: STOPPED, pending: [] } : existing))),
       );
     } else {
@@ -540,7 +539,7 @@ export class RunConversationService {
             return;
           }
 
-          this.holdAppearing(() => views.forEach((view) => this.append(view)));
+          views.forEach((view) => this.append(view));
         },
         error: (error: unknown) => {
           this.errorKey.set(this.errorKeyOf(error));
@@ -563,23 +562,15 @@ export class RunConversationService {
     }
   }
 
-  holdAppearing(change: () => void): void {
+  private holdIfChanged(change: () => void): void {
     const before = this.runs();
     change();
-    if (cardsAppeared(before, this.runs())) {
-      this.hold();
+    if (cardsAppeared(before, this.runs()) || cardsMoved(before, this.runs())) {
+      this.holdCards();
     }
   }
 
-  private holdIfMoved(change: () => void): void {
-    const before = this.runs();
-    change();
-    if (cardsMoved(before, this.runs())) {
-      this.hold();
-    }
-  }
-
-  private hold(): void {
+  holdCards(): void {
     clearTimeout(this.holdTimer);
     this.held.set(true);
     this.holdTimer = setTimeout(() => this.held.set(false), CARD_HOLD_MS);
@@ -604,7 +595,7 @@ export class RunConversationService {
     }
 
     const settles = isSettled(view) && this.runs().some((run) => run.id === view.id && !isSettled(run));
-    this.holdIfMoved(() => this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing))));
+    this.holdIfChanged(() => this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing))));
     if (settles && this.errorKey() === ERROR_CARD_WAITING_KEY) {
       this.errorKey.set(null);
     }

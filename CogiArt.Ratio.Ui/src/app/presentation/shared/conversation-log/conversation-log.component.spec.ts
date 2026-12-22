@@ -35,6 +35,8 @@ describe('the scrolling of the conversation', () => {
     const http = TestBed.inject(HttpTestingController);
     conversation.append(waitingRun(RUN_B, 2, CARD_B));
     show();
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+    show();
     expect(approve(CARD_B).disabled).toBe(false);
 
     conversation.restore();
@@ -57,9 +59,12 @@ describe('the scrolling of the conversation', () => {
   });
 
   it('keeps the buttons blocked while the restore reads a shown card again', () => {
+    vi.useFakeTimers();
     const { conversation, show, approve } = render();
     const http = TestBed.inject(HttpTestingController);
     conversation.append(waitingRun(RUN_A, 1, CARD_A));
+    show();
+    vi.advanceTimersByTime(CARD_HOLD_MS);
 
     conversation.restore();
     http.expectOne(CURRENT_URL).flush({ runIds: [RUN_A] });
@@ -69,6 +74,7 @@ describe('the scrolling of the conversation', () => {
     http.expectOne((request) => request.url === '/api/runs/' + RUN_A).flush({ ...waitingRun(RUN_A, 1, CARD_A), messages: [] });
     show();
     expect(approve(CARD_A).disabled).toBe(false);
+    vi.useRealTimers();
   });
 
   it('follows new content while no card is shown', () => {
@@ -91,5 +97,89 @@ describe('the scrolling of the conversation', () => {
     show();
 
     expect(log.scrollTop).toBe(100);
+  });
+
+  describe('a waiting card out of sight', () => {
+    let resized: (width: number, height: number) => void;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: ResizeObserverCallback) {
+            resized = (width, height) => callback([{ contentRect: { width, height } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+          }
+          observe(): void {}
+          disconnect(): void {}
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    });
+
+    const settle = (show: () => void) => {
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+      show();
+    };
+
+    it('is brought back into view, held, when history is put above it', () => {
+      const { conversation, log, show, approve } = render();
+      conversation.append(waitingRun(RUN_B, 2, CARD_B));
+      show();
+      settle(show);
+      log.scrollTop = 0;
+
+      conversation.append(answeredRun(RUN_A, 1));
+      show();
+
+      expect(log.scrollTop).toBe(HEIGHT);
+      expect(approve(CARD_B).disabled).toBe(true);
+    });
+
+    it('is brought into view, held, when the hidden log is shown', () => {
+      const { conversation, log, show, approve } = render();
+      resized(0, 0);
+      conversation.append(waitingRun(RUN_A, 1, CARD_A));
+      show();
+      settle(show);
+      log.scrollTop = 0;
+
+      resized(400, 500);
+      show();
+
+      expect(log.scrollTop).toBe(HEIGHT);
+      expect(approve(CARD_A).disabled).toBe(true);
+    });
+
+    it('is brought into view, held, when the window becomes visible', () => {
+      const { conversation, log, show, approve } = render();
+      conversation.append(waitingRun(RUN_A, 1, CARD_A));
+      show();
+      settle(show);
+      log.scrollTop = 0;
+
+      document.dispatchEvent(new Event('visibilitychange'));
+      show();
+
+      expect(log.scrollTop).toBe(HEIGHT);
+      expect(approve(CARD_A).disabled).toBe(true);
+    });
+
+    it('is held when a new width moves the text', () => {
+      const { conversation, show, approve } = render();
+      resized(400, 500);
+      conversation.append(waitingRun(RUN_A, 1, CARD_A));
+      show();
+      settle(show);
+
+      resized(300, 500);
+      show();
+
+      expect(approve(CARD_A).disabled).toBe(true);
+    });
   });
 });

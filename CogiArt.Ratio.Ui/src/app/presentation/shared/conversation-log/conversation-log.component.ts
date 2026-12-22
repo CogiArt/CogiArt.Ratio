@@ -4,12 +4,13 @@
  * The conversation of the page's RunConversationService: the owner's and Ratio's messages run by run (pasted segments marked), a
  * confirmation card for every waiting call (app, tool, exactly the stored arguments, until when; Allow and Decline, enabled only while
  * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page), the call notices (never with a retry button), why a run stopped and the run's memory part.
- * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not while a card that was already shown still waits (content must not move under the
- * owner's click). Model text is shown by interpolation only.
+ * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
+ * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
+ * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way holds its buttons for a moment. Model text is shown by interpolation only.
  * @param emptyKey - The i18n key of the text shown while there is no run
  */
-import { DatePipe } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, viewChild } from '@angular/core';
+import { DatePipe, DOCUMENT } from '@angular/common';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   APPROVE,
@@ -25,10 +26,12 @@ import {
   STOP_REASON_KEYS,
   STOPPED,
 } from '../../../domain/constants/run.constants';
+import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.component';
 
@@ -38,12 +41,17 @@ import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.c
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
 })
 export class ConversationLogComponent {
   private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
   private followEnd = true;
   private shownItems = 0;
   private shownCards: readonly string[] = [];
+  private shownRuns: readonly RunView[] = [];
+  private width = 0;
+  private height = 0;
+  private readonly document = inject(DOCUMENT);
 
   readonly conversation = inject(RunConversationService);
   readonly emptyKey = input(CHAT_EMPTY_KEY);
@@ -70,16 +78,30 @@ export class ConversationLogComponent {
 
   constructor() {
     afterRenderEffect(() => {
+      const runs = this.conversation.runs();
       const count = this.itemCount();
       const grew = count > this.shownItems;
       this.shownItems = count;
-      const cards = this.conversation.runs().flatMap((run) => run.pending.map((pending) => pending.id));
+      const cards = runs.flatMap((run) => run.pending.map((pending) => pending.id));
+      const appeared = cards.some((id) => !this.shownCards.includes(id));
       const aimed = cards.some((id) => this.shownCards.includes(id));
+      const pushed = cards.length > 0 && cardsMoved(this.shownRuns, runs);
       this.shownCards = cards;
-      if (grew && this.followEnd && !aimed) {
+      this.shownRuns = runs;
+      if ((appeared && !aimed) || (pushed && this.followEnd)) {
+        this.revealCard();
+      } else if (grew && this.followEnd && !aimed) {
         this.scrollToEnd();
       }
     });
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => this.watchSize(destroyRef));
+  }
+
+  onVisibilityChange(): void {
+    if (this.document.visibilityState === PAGE_VISIBLE) {
+      this.cameIntoSight();
+    }
   }
 
   follow(): void {
@@ -113,8 +135,59 @@ export class ConversationLogComponent {
     return title.length > 0 && title !== pending.toolName ? title : null;
   }
 
+  private watchSize(destroyRef: DestroyRef): void {
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const observer = new ResizeObserver((entries) => this.resized(entries[entries.length - 1].contentRect));
+    observer.observe(this.chatLog().nativeElement);
+    destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  private resized({ width, height }: { width: number; height: number }): void {
+    const wasHidden = this.width === 0 || this.height === 0;
+    const reflowed = width !== this.width;
+    this.width = width;
+    this.height = height;
+    if (width === 0 || height === 0) {
+      return;
+    }
+
+    if (wasHidden) {
+      this.cameIntoSight();
+    } else if (this.conversation.waiting()) {
+      if (reflowed) {
+        this.conversation.holdCards();
+      }
+
+      if (this.followEnd) {
+        this.revealCard();
+      }
+    }
+  }
+
+  private cameIntoSight(): void {
+    if (this.conversation.waiting()) {
+      this.conversation.holdCards();
+      this.revealCard();
+    } else if (this.followEnd) {
+      this.scrollToEnd();
+    }
+  }
+
+  private revealCard(): void {
+    this.scrollToEnd();
+    const actions = this.chatLog().nativeElement.querySelectorAll('.ratio-confirm-actions');
+    actions[actions.length - 1]?.scrollIntoView?.({ block: 'nearest' });
+  }
+
   private scrollToEnd(): void {
     const log = this.chatLog().nativeElement;
+    const before = log.scrollTop;
     log.scrollTop = log.scrollHeight;
+    if (log.scrollTop !== before && this.conversation.waiting()) {
+      this.conversation.holdCards();
+    }
   }
 }

@@ -190,8 +190,12 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`?order=`) wins over another current conversation, and a later read never drops it.
   A shown waiting run is read again `CARD_EXPIRY_REREAD_DELAY_MS` after its last card ran out, so the main page composer unlocks.
   Cancel takes the newest run shown as open (an older one is stale).
-  Allow and Decline are blocked while a restore reads and for `CARD_HOLD_MS` after anything moved a shown card, or a restore
-  or re-read brought a new one (`card-positions.helper`; a card of the owner's own request or of a poll is not held).
+  Allow and Decline are blocked while a restore reads and for `CARD_HOLD_MS` after **every** card that newly appears (first read,
+  the owner's own request, a poll, a decision, a restore) or anything that moved a shown one (`card-positions.helper`); no path
+  shows a card with live buttons at once. The log (`ratio-conversation-log`) brings a waiting card into view when it appears, when
+  something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was hidden or had no
+  size, or the window becomes visible again); each of these, a programmatic scroll and a new width hold the buttons again. The
+  owner's own scroll does not. Memory cards (Keep, Change, Reject) are not held.
   "New conversation" on an empty page first shows the current conversation. The panel does not offer it while a run is being read,
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
@@ -625,8 +629,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - `/panel` (`PanelPageComponent`, no composer): conversation, cards, call notices, memory, cancel, new conversation, and hosted a ×
   control and Escape (`__close`, the only signal it sends). Hosted it has no settings button on notices and no link. It reads
   `?order=<runId>` at start. A card runs only by the owner's click; nothing there is focused by code. The conversation is shared with
-  the main page: `RunConversationService` (provided per page) and `<ratio-conversation-log>` (no auto-scroll while a card that was
-  already shown still waits).
+  the main page: `RunConversationService` (provided per page) and `<ratio-conversation-log>` (scrolling and holds: see "One open run
+  per owner" above).
 - Bar, panel and main page talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids and events only
   (the hosted main page hears `run-accepted` and `card-waiting`, the plain one ignores them). Bar:
   `run-accepted` (with the continued run or null; null or an unknown one starts a new subject in the panel: finished runs leave it, runs that work or wait stay) and

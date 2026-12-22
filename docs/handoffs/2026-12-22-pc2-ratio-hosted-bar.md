@@ -22,7 +22,6 @@ run after the API changes.
   (`OrchestrationRunState.ExpireOverdue`).
 - The hosted app window with header, navigation and footer was never seen rendered or inside Ianus (specs only); the header's
   sign-out and the footer's source link (new tab) are now reachable there.
-- A card that arrives by a poll or a first read is clickable at once.
 - "New conversation" or a cleared message can drop finished runs of another conversation that the owner had not seen.
 - A refused request with a waiting card was never seen rendered or inside Ianus (specs only); in particular that `__sent?orderId=` for
   an already accepted run shows the panel. `scripts/e2e-dictor.ps1` was not run.
@@ -50,3 +49,12 @@ bar on `/bar` fills the width, is 58 px high at a 900 px window and 50 px at 420
 420 px the field is only 148 px wide and its placeholder wraps with a scrollbar (not compared with the old pin).
 
 Not done: a connect against a real Auditus, `scripts/e2e-dictor.ps1`.
+
+## Findings of the Ianus test (commit `0dd8cec`), fixed in two commits
+- **A click about 100 ms after a card appeared ran the write** (`/panel?order=`): reproduced. Every newly appearing card is now held
+  (`CARD_HOLD_MS`), on every page and path.
+- **A waiting card out of view** (`scrollTop` 0 on a panel with history): reproduced. The cause seen: the run of the address is shown
+  first, the history is then put above its card, and the log did not scroll below a card already shown. The log now brings the card
+  back, also when it comes into sight.
+- Both checked in headless Edge against a stub of the API (shell marker faked, no Ianus, no database, no model): hidden tab to visible
+  and the way back from `/memory` included.

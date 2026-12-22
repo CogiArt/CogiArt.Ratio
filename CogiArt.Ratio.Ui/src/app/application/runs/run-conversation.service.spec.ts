@@ -3,7 +3,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, CARD_EXPIRY_REREAD_DELAY_MS, ERROR_BUSY_KEY, ERROR_CARD_WAITING_KEY, ERROR_FAILED_KEY, STOPPED } from '../../domain/constants/run.constants';
+import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, CARD_EXPIRY_REREAD_DELAY_MS, ERROR_BUSY_KEY, ERROR_CARD_WAITING_KEY, ERROR_FAILED_KEY, POLL_INTERVAL_MS, STOPPED } from '../../domain/constants/run.constants';
 import { answeredRun, CARD_A, CARD_B, CLOSE_URL, CURRENT_URL, RUN_A, RUN_B, RUN_C, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { RunConversationService } from './run-conversation.service';
 
@@ -26,6 +26,52 @@ describe('the conversation of a page', () => {
   const read = (id: string) => http.expectOne((request) => request.url === '/api/runs/' + id);
   const current = () => http.expectOne(CURRENT_URL);
   const gone = { status: 404, statusText: 'Not Found' };
+
+  describe('a card that newly appears', () => {
+    const live = () => conversation.canDecide(conversation.runs().at(-1)!);
+    const expectHeldForAMoment = () => {
+      expect(conversation.runs().at(-1)!.pending.length).toBe(1);
+      expect(live()).toBe(false);
+      conversation.decide(conversation.runs().at(-1)!, conversation.runs().at(-1)!.pending[0], APPROVE);
+      vi.advanceTimersByTime(CARD_HOLD_MS - 1);
+      expect(live()).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(live()).toBe(true);
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+
+    it('is held when a first read appends it', () => {
+      conversation.append(waitingRun(RUN_A, 1, CARD_A));
+
+      expectHeldForAMoment();
+    });
+
+    it('is held when it answers the own request', () => {
+      conversation.send([], () => undefined);
+      http.expectOne('/api/runs').flush(waitingRun(RUN_A, 1, CARD_A));
+
+      expectHeldForAMoment();
+    });
+
+    it('is held when a poll brings it', () => {
+      conversation.append(workingRun(RUN_A, 1));
+      vi.advanceTimersByTime(POLL_INTERVAL_MS);
+      read(RUN_A).flush({ ...waitingRun(RUN_A, 1, CARD_A), messages: [] });
+
+      expectHeldForAMoment();
+    });
+
+    it('is held when it follows a decided card', () => {
+      conversation.append(waitingRun(RUN_A, 1, CARD_A));
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+      const run = conversation.runs()[0];
+      conversation.decide(run, run.pending[0], APPROVE);
+      http.expectOne((request) => request.method === 'POST').flush(waitingRun(RUN_A, 1, CARD_B));
+
+      expectHeldForAMoment();
+    });
+  });
 
   describe('cancel', () => {
     it('takes the open run, not a finished one', () => {
@@ -226,9 +272,11 @@ describe('the conversation of a page', () => {
 
   describe('a decision answered with 404', () => {
     it('reads the run again and keeps the cards that still wait', () => {
+      vi.useFakeTimers();
       const first = waitingRun(RUN_A, 1, CARD_A);
       const both = { ...first, pending: [first.pending[0], { ...first.pending[0], id: CARD_B }] };
       conversation.append(both);
+      vi.advanceTimersByTime(CARD_HOLD_MS);
 
       conversation.decide(both, both.pending[0], APPROVE);
       http.expectOne('/api/runs/' + RUN_A + '/confirmations/' + CARD_A).flush({}, gone);
@@ -239,7 +287,9 @@ describe('the conversation of a page', () => {
     });
 
     it('ends as stopped when the run itself is gone', () => {
+      vi.useFakeTimers();
       conversation.append(waitingRun(RUN_A, 1));
+      vi.advanceTimersByTime(CARD_HOLD_MS);
       const run = conversation.runs()[0];
 
       conversation.decide(run, run.pending[0], APPROVE);
@@ -388,6 +438,7 @@ describe('the conversation of a page', () => {
     it('comes for a new card a re-read brings', () => {
       vi.useFakeTimers();
       conversation.append(waitingRun(RUN_A, 1, CARD_A));
+      vi.advanceTimersByTime(CARD_HOLD_MS);
       const run = conversation.runs()[0];
       conversation.decide(run, run.pending[0], APPROVE);
       http.expectOne('/api/runs/' + RUN_A + '/confirmations/' + CARD_A).flush({}, gone);
@@ -410,15 +461,10 @@ describe('the conversation of a page', () => {
       expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
     });
 
-    it('does not come for the card of the owner\'s own request', () => {
-      conversation.send([], () => undefined);
-      http.expectOne('/api/runs').flush(waitingRun(RUN_A, 1));
-
-      expect(conversation.canDecide(conversation.runs()[0])).toBe(true);
-    });
-
     it('does not come for a new run below a card', () => {
+      vi.useFakeTimers();
       conversation.append(waitingRun(RUN_A, 1));
+      vi.advanceTimersByTime(CARD_HOLD_MS);
       conversation.append(answeredRun(RUN_B, 2));
 
       expect(conversation.canDecide(conversation.runs()[0])).toBe(true);

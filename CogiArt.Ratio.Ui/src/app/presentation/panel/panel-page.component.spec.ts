@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
+import { CARD_HOLD_MS } from '../../domain/constants/run.constants';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
@@ -155,6 +156,7 @@ describe('the chat panel', () => {
   });
 
   it('confirms a waiting call only by a click on its card: nothing is focused and no key decides', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await mount();
     accept(FIRST);
     read(waiting(FIRST));
@@ -168,6 +170,10 @@ describe('the chat panel', () => {
     channel.closed.next();
     http().expectNone(() => true);
 
+    click('.ratio-confirm-approve');
+    http().expectNone(() => true);
+    await vi.advanceTimersByTimeAsync(CARD_HOLD_MS);
+    refresh();
     click('.ratio-confirm-approve');
 
     const request = http().expectOne('/api/runs/' + FIRST + '/confirmations/' + PENDING);

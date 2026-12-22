@@ -5,8 +5,8 @@
  * read that failed for a moment repeated like the poll. A run that does not continue a known one starts a new subject: finished runs
  * leave the panel, runs that work or wait stay (also those still being read). A run the server no longer knows (404) is not read
  * again and is reported by missing; one that could not be read is read again by resume(). The panel offers no new conversation while a
- * run is being read, and a run whose read failed is never named in a close (it was never shown). A card that appears only after such a
- * failure is held like one a re-read brings.
+ * run is being read, and a run whose read failed is never named in a close (it was never shown). Its card is held like every new card
+ * (RunConversationService).
  * Provided per panel, next to its RunConversationService.
  * @param reading - True while a run it heard of is being read; no new conversation then, so no card is cancelled unseen
  * @param expired - True while the conversation is empty because the announced run is no longer known
@@ -58,12 +58,11 @@ export class PanelRunIntakeService {
           return;
         }
         this.pending.delete(runId);
-        const reread = this.unshown.delete(runId);
+        this.unshown.delete(runId);
         this.noteReading();
         const current = subject === this.subject || view.status === WORKING || view.status === AWAITING_CONFIRMATION;
         if (!current) return;
-        if (reread) this.conversation.holdAppearing(() => this.conversation.append(view));
-        else this.conversation.append(view);
+        this.conversation.append(view);
       });
   }
 
