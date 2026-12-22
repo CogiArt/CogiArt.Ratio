@@ -3,7 +3,7 @@
 /**
  * The conversation of the page's RunConversationService: the owner's and Ratio's messages run by run (pasted segments marked), a
  * confirmation card for every waiting call (app, tool, exactly the stored arguments, until when; Allow and Decline, enabled only while
- * the run waits, never focused by the page), the call notices (never with a retry button), why a run stopped and the run's memory part.
+ * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not while a card that was already shown still waits (content must not move under the
  * owner's click). Model text is shown by interpolation only.
  * @param emptyKey - The i18n key of the text shown while there is no run

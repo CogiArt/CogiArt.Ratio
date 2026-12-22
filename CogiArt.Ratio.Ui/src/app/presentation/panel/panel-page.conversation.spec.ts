@@ -174,6 +174,58 @@ describe('the conversation of the chat panel across reload and close', () => {
     expect(find('.ratio-confirm-approve')).not.toBeNull();
   });
 
+  it('does not name an accepted run whose read failed, and shows it later', async () => {
+    await mount();
+    current();
+    accept(RUN_A);
+    answer(answeredRun(RUN_A, 1, 'first answer'));
+    accept(RUN_B, RUN_A);
+    read(RUN_B).flush({}, { status: 403, statusText: 'Forbidden' });
+
+    startOver();
+
+    expect(closed()).toEqual({ runIds: [RUN_A] });
+    current();
+    window.dispatchEvent(new Event('focus'));
+    refresh();
+    for (const request of http().match((pending) => pending.url === '/api/runs/' + RUN_B)) request.flush(waitingRun(RUN_B, 2, CARD_A));
+    refresh();
+    expect(find('.ratio-confirm-approve')).not.toBeNull();
+  });
+
+  it.each(['before', 'after'])('takes the current conversation when the run of the address is gone (404 %s the current answer)', async (order) => {
+    await mount('/panel?order=' + RUN_B);
+    const gone = () => {
+      for (const request of http().match((pending) => pending.url === '/api/runs/' + RUN_B)) {
+        if (!request.cancelled) request.flush({}, { status: 404, statusText: 'Not Found' });
+      }
+      refresh();
+    };
+    if (order === 'before') {
+      gone();
+      current(RUN_A);
+    } else {
+      current(RUN_A);
+      gone();
+    }
+    current(RUN_A);
+    answer(answeredRun(RUN_A, 1, 'current answer'));
+
+    expect(text()).toContain('current answer');
+  });
+
+  it('shows the current conversation instead of reporting success when nothing is shown', async () => {
+    await mount();
+    current();
+
+    startOver();
+    current(RUN_A);
+    answer(answeredRun(RUN_A, 1, 'unseen answer'));
+
+    expect(text()).toContain('unseen answer');
+    expect(channel.announceCleared).not.toHaveBeenCalled();
+  });
+
   it.each([true, false])('retries the first read of an accepted run (hosted %s)', async (hosted) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await mount('/panel', hosted);

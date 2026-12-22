@@ -117,6 +117,22 @@ public class CurrentConversationApiTests
     }
 
     [Test]
+    public async Task Close_leaves_an_unnamed_waiting_run_between_the_named_ones_reachable()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var first = AddRun(bed, ownerOffset: 0, waits: false);
+        var unseen = AddRun(bed, ownerOffset: 0, conversationId: first.Id);
+        var finished = AddRun(bed, ownerOffset: 0, conversationId: first.Id, waits: false);
+        var last = AddRun(bed, ownerOffset: 0, conversationId: first.Id, waits: false);
+
+        (await bed.Client.PostAsJsonAsync(ClosePath, new { runIds = new[] { first.Id, last.Id } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        unseen.Status.ShouldBe(OrchestrationRunStatus.AwaitingConfirmation);
+        finished.Dismissed.ShouldBeTrue();
+        (await CurrentAsync(bed)).ShouldBe([unseen.Id]);
+    }
+
+    [Test]
     public async Task Close_is_refused_while_a_run_works_and_changes_nothing()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);

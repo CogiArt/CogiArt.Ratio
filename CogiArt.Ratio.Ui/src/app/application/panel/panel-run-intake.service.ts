@@ -4,7 +4,8 @@
  * Takes the runs the chat panel hears of (from the address or the bar) into its conversation: each id once, read from the start, a
  * read that failed for a moment repeated like the poll. A run that does not continue a known one starts a new subject: finished runs
  * leave the panel, runs that work or wait stay (also those still being read). A run the server no longer knows (404) is not read
- * again; one that could not be read is read again by resume(). The ids not yet read are named when the conversation is closed.
+ * again and is reported by missing; one that could not be read is read again by resume(). The ids still being read are named when the
+ * conversation is closed, never one whose read failed (it was never shown).
  * Provided per panel, next to its RunConversationService.
  * @param expired - True while the conversation is empty because the announced run is no longer known
  */
@@ -27,9 +28,11 @@ export class PanelRunIntakeService {
   private readonly queue = new Subject<string>();
   private readonly pending = new Map<string, number>();
   private readonly unread = new Set<string>();
+  private readonly unshown = new Set<string>();
   private subject = 0;
 
   readonly expired = signal(false);
+  readonly missing = new Subject<string>();
 
   constructor() {
     this.queue
@@ -51,6 +54,7 @@ export class PanelRunIntakeService {
           return;
         }
         this.pending.delete(runId);
+        this.unshown.delete(runId);
         const current = subject === this.subject || view.status === WORKING || view.status === AWAITING_CONFIRMATION;
         if (current) this.conversation.append(view);
       });
@@ -69,13 +73,14 @@ export class PanelRunIntakeService {
   }
 
   pendingIds(): string[] {
-    return [...this.pending.keys()];
+    return [...this.pending.keys()].filter((runId) => !this.unshown.has(runId));
   }
 
   forget(runIds: readonly string[]): void {
     for (const runId of runIds) {
       this.pending.delete(runId);
       this.unread.delete(runId);
+      this.unshown.delete(runId);
     }
     this.expired.set(false);
   }
@@ -97,12 +102,15 @@ export class PanelRunIntakeService {
   private failed(runId: string, error: unknown): void {
     if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
       this.pending.delete(runId);
+      this.unshown.delete(runId);
+      this.missing.next(runId);
       if (this.conversation.runs().length === 0) {
         this.expired.set(true);
         return;
       }
     } else {
       this.unread.add(runId);
+      this.unshown.add(runId);
     }
     this.conversation.errorKey.set(runErrorKey(error));
   }

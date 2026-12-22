@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
@@ -9,8 +10,14 @@ import { answeredRun, CURRENT_URL, RUN_A, waitingRun } from '../../../testing/ru
 import { MainPageComponent } from './main-page.component';
 
 describe('the main page across reload and hidden window', () => {
+  let channel: ReturnType<typeof fakeConversationChannel>;
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [MainPageComponent], providers: ratioTestProviders() });
+    channel = fakeConversationChannel();
+    TestBed.configureTestingModule({
+      imports: [MainPageComponent],
+      providers: [...ratioTestProviders(), conversationChannelProvider(channel)],
+    });
   });
 
   afterEach(() => {
@@ -54,6 +61,18 @@ describe('the main page across reload and hidden window', () => {
 
     expect(element.textContent).toContain('meanwhile');
     expect(composerOf(fixture).draft()).toBe('unsent');
+  });
+
+  it('drops the finished runs when the chat panel starts a new conversation', () => {
+    const { fixture, element } = render(true);
+    http().expectOne(CURRENT_URL).flush({ runIds: [RUN_A] });
+    read().flush(answeredRun(RUN_A, 1, 'closed elsewhere'));
+    fixture.detectChanges();
+
+    channel.cleared.next();
+    fixture.detectChanges();
+
+    expect(element.textContent).not.toContain('closed elsewhere');
   });
 
   it('asks for nothing where the host does not want it restored', () => {

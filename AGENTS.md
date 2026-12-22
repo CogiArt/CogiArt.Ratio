@@ -170,7 +170,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   first, then the newest): the newest conversation with a run that works or waits, else the conversation of the newest run; `204` when
   there is none or the owner closed it. Same owner scope, cookie, recovery-session and `no-store` rules as `GET api/runs/{runId}`.
   `POST api/runs/current/close` `{runIds}` (guard header, unrestricted session) is "New conversation": each named run's conversation is
-  closed up to that run, a waiting run there is cancelled (nothing runs), newer runs and other conversations stay. It holds the owner's
+  closed up to that run, a named waiting run is cancelled (nothing runs), an unnamed unfinished run stays reachable, newer runs and other conversations stay. It holds the owner's
   work gate, so it answers `409` while any run of the owner works; `404` when none of the named runs is known. With several unfinished
   conversations current names the newest. `RunView.sequence`
   orders the runs. **Everything here is in memory: a restart of the Ratio process loses all runs, cards and closes.** A run that does not work is also
@@ -183,6 +183,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`?order=`) wins over another current conversation, and a later read never drops it (it may add the conversation with an open card
   beside it). An older open card comes back when the page is left with nothing working or waiting (decision, cancel, new
   conversation), or at the next start or visibility change.
+  Allow and Decline are blocked while a restore reads and for `CARD_HOLD_MS` after anything moved a shown card (`card-positions.helper`).
+  "New conversation" on an empty page first shows the current conversation; the panel never names a run whose read failed, and it
+  takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
   `ContinueDecision`, which continues the run in the background and answers at once.
 - Dictor and Auditus count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
@@ -589,7 +592,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   already shown still waits).
 - Bar and panel talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids and events only. Bar:
   `run-accepted` (with the continued run or null; null or an unknown one starts a new subject in the panel: finished runs leave it, runs that work or wait stay). Panel:
-  `conversation-cleared` (the bar stops continuing), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
+  `conversation-cleared` (the bar stops continuing; the main page drops finished and cancelled runs, keeping those that work or wait; the main page announces it too), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
   the bar and keeps the text; a 409 keeps text and conversation.
 - Hosted pages have no header and navigation, so settings and memory link to each other.
 - Known limits: the bar does not know that a card waits, so it can send a follow-up the main page would hold back (the API accepts

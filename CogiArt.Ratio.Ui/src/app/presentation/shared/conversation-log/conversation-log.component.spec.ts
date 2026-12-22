@@ -1,11 +1,12 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
-import { answeredRun, CARD_A, CARD_B, RUN_A, RUN_B, waitingRun } from '../../../testing/run-fixtures.testing';
+import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
+import { answeredRun, CARD_A, CARD_B, CURRENT_URL, RUN_A, RUN_B, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
 const HEIGHT = 500;
@@ -24,8 +25,51 @@ describe('the scrolling of the conversation', () => {
       TestBed.tick();
       fixture.detectChanges();
     };
-    return { conversation, log, show };
+    const approve = (card: string) => log.querySelector<HTMLButtonElement>('#ratio-confirm-' + card + ' .ratio-confirm-approve')!;
+    return { conversation, log, show, approve };
   }
+
+  it('blocks the buttons for a moment when a restore puts an older run above a card', () => {
+    vi.useFakeTimers();
+    const { conversation, show, approve } = render();
+    const http = TestBed.inject(HttpTestingController);
+    conversation.append(waitingRun(RUN_B, 2, CARD_B));
+    show();
+    expect(approve(CARD_B).disabled).toBe(false);
+
+    conversation.restore();
+    show();
+    expect(approve(CARD_B).disabled).toBe(true);
+    http.expectOne(CURRENT_URL).flush({ runIds: [RUN_A, RUN_B] });
+    http.expectOne((request) => request.url === '/api/runs/' + RUN_A).flush(answeredRun(RUN_A, 1));
+    http.expectOne((request) => request.url === '/api/runs/' + RUN_B).flush({ ...waitingRun(RUN_B, 2, CARD_B), messages: [] });
+    show();
+    expect(approve(CARD_B).disabled).toBe(true);
+    approve(CARD_B).click();
+
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+    show();
+
+    expect(approve(CARD_B).disabled).toBe(false);
+    expect(document.activeElement).not.toBe(approve(CARD_B));
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  it('keeps the buttons blocked while the restore reads a shown card again', () => {
+    const { conversation, show, approve } = render();
+    const http = TestBed.inject(HttpTestingController);
+    conversation.append(waitingRun(RUN_A, 1, CARD_A));
+
+    conversation.restore();
+    http.expectOne(CURRENT_URL).flush({ runIds: [RUN_A] });
+    show();
+
+    expect(approve(CARD_A).disabled).toBe(true);
+    http.expectOne((request) => request.url === '/api/runs/' + RUN_A).flush({ ...waitingRun(RUN_A, 1, CARD_A), messages: [] });
+    show();
+    expect(approve(CARD_A).disabled).toBe(false);
+  });
 
   it('follows new content while no card is shown', () => {
     const { conversation, log, show } = render();

@@ -70,7 +70,7 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<CogiArtCo
             .ToList();
     }
 
-    /// <summary>The runs of the run's conversation up to and including it, which a close of what the owner saw covers.</summary>
+    /// <summary>The runs of the run's conversation up to and including it, the candidates a close of what the owner saw looks at.</summary>
     /// <param name="state">The newest run of that conversation the owner saw</param>
     public IReadOnlyList<OrchestrationRunState> ConversationThrough(OrchestrationRunState state) =>
         _runs.Values

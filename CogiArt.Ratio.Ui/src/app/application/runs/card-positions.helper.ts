@@ -1,0 +1,39 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Notices that a confirmation card may have moved under the owner's pointer. cardsMoved is true when cards were shown before and still
+ * are, and an earlier card is gone or has something else above it (connection notices, earlier runs, earlier cards of its run), or a
+ * run left the conversation (a log scrolled to its end then moves its content, also for a run below a card).
+ * @param before - The runs as the page showed them, oldest first
+ * @param after - The runs as the page shows them now
+ */
+import { STOPPED } from '../../domain/constants/run.constants';
+import { RunView } from '../../domain/models/runs/run-view.interface';
+
+const heightOf = (run: RunView): string =>
+  [run.id, run.messages.length, run.callNotices.length, run.status === STOPPED, run.memory.offered.length, run.memory.stored.length].join();
+
+function cardPositions(runs: readonly RunView[]): ReadonlyMap<string, string> {
+  const positions = new Map<string, string>();
+  let above = (runs.at(-1)?.notices.length ?? 0) + ';';
+  for (const run of runs) {
+    let before = above + run.id + ':' + run.messages.length;
+    for (const pending of run.pending) {
+      positions.set(pending.id, before);
+      before += '|' + pending.id;
+    }
+    above += heightOf(run) + ',' + run.pending.map((pending) => pending.id).join() + ';';
+  }
+  return positions;
+}
+
+export function cardsMoved(before: readonly RunView[], after: readonly RunView[]): boolean {
+  const earlier = cardPositions(before);
+  const now = cardPositions(after);
+  if (earlier.size === 0 || now.size === 0) {
+    return false;
+  }
+
+  const runGone = before.some((run) => !after.some((existing) => existing.id === run.id));
+  return runGone || [...earlier].some(([id, above]) => now.get(id) !== above);
+}

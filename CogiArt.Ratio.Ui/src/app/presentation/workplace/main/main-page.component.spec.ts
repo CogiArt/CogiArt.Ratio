@@ -300,6 +300,9 @@ describe('MainPageComponent', () => {
     TestBed.inject(HttpTestingController)
       .expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`)
       .flush(null, { status: 404, statusText: 'Not Found' });
+    TestBed.inject(HttpTestingController)
+      .expectOne((request) => request.url === `/api/runs/${RUN_ID}`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
 
     expect(element.querySelector('.ratio-confirm-card')).toBeNull();

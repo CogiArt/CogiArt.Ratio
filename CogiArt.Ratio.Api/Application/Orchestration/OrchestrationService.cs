@@ -110,8 +110,8 @@ public sealed class OrchestrationService(
 
     /// <summary>
     /// The owner started a new conversation: closes the conversations of the named runs up to those runs, so the current conversation no
-    /// longer brings them back. A waiting run among them is cancelled (nothing runs), so no card stays open out of sight; newer runs
-    /// are untouched. Holds the owner's work gate, so it is refused as busy while any run of the owner works.
+    /// longer brings them back. A named waiting run is cancelled (nothing runs). Of the earlier runs the owner did not name, only the
+    /// finished ones are closed: an unfinished one was never seen and stays reachable. Newer runs are untouched. Holds the owner's work gate, so it is refused as busy while any run of the owner works.
     /// </summary>
     /// <param name="runIds">The runs the owner saw</param>
     public async Task<OrchestrationRefusal> CloseConversationAsync(IReadOnlyList<Guid> runIds)
@@ -128,7 +128,8 @@ public sealed class OrchestrationService(
             return OrchestrationRefusal.NotFound;
         }
 
-        foreach (var state in named.SelectMany(store.ConversationThrough).Distinct())
+        var seen = named.ToHashSet();
+        foreach (var state in named.SelectMany(store.ConversationThrough).Distinct().Where(run => seen.Contains(run) || !run.IsUnfinished))
         {
             if (state.Cancel())
             {

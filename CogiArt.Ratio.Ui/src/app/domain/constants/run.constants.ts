@@ -4,7 +4,8 @@
  * The values of Ratio's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
  * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll interval while a run works
  * in the background, the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
- * the end the conversation must be scrolled to follow new messages, and the kinds of a message segment.
+ * the end the conversation must be scrolled to follow new messages, the kinds of a message segment, and how long the
+ * card buttons stay blocked after a card moved.
  */
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from './settings-sections.constants';
 
@@ -38,6 +39,7 @@ export const CURRENT_RUNS_PATH = `${RUNS_PATH}/current`;
 export const CLOSE_RUNS_PATH = `${CURRENT_RUNS_PATH}/close`;
 export const POLL_INTERVAL_MS = 1000;
 export const POLL_RETRIES = 3;
+export const CARD_HOLD_MS = 700;
 export const EXPIRY_TIME_FORMAT = 'HH:mm';
 
 export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = {
