@@ -1,13 +1,9 @@
-<div class="shell" [class.shell-hosted]="host.isHosted()">
-  @if (!host.isHosted()) {
-    <ratio-header class="shell-header" />
-    <ratio-nav class="shell-nav" [items]="navItems" [bottomItems]="navBottomItems" />
-  }
+<div class="shell">
+  <ratio-header class="shell-header" />
+  <ratio-nav class="shell-nav" [items]="navItems" [bottomItems]="navBottomItems" />
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">
     <ratio-main-page [hidden]="!onMainPage()" [visible]="onMainPage()" [restores]="true" (openSettings)="openSettings($event)" />
     <router-outlet />
   </div>
-  @if (!host.isHosted()) {
-    <ratio-footer class="shell-footer" />
-  }
+  <ratio-footer class="shell-footer" />
 </div>

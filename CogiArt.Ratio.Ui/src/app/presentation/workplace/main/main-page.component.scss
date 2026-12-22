@@ -35,8 +35,21 @@
   display: flex;
   flex: 0 0 auto;
   justify-content: flex-end;
+  gap: var(--spaceSm);
 }
 
 .ratio-composer {
   flex: 0 0 auto;
+}
+
+.ratio-main-status {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-main-error {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorInvalid);
 }

@@ -1,7 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * What the input bar and the chat panel tell each other, only run ids and events: the bar announces an accepted run (with the run it
+ * What the input bar, the chat panel and the main page tell each other, only run ids and events (the main page inside the client shell
+ * hears what the bar announces): the bar announces an accepted run (with the run it
  * continued, or null for a new conversation) or that a request was refused because a card waits (the panel then shows the current
  * conversation), the panel announces a new conversation and that it was closed. Anything else that
  * arrives on the channel is ignored. No message can confirm, send or cancel anything.

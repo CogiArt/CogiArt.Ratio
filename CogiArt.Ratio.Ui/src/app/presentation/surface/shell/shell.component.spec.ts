@@ -97,39 +97,38 @@ describe('ShellComponent', () => {
   });
 
   describe('hosted in the client shell', () => {
-    it('shows header, nav and footer when the page is not hosted', async () => {
+    it('shows header, nav, footer and the request input when the page is not hosted', async () => {
       const { element } = await signedIn();
       expect(element.querySelector('ratio-header')).not.toBeNull();
       expect(element.querySelector('ratio-nav')).not.toBeNull();
       expect(element.querySelector('ratio-footer')).not.toBeNull();
-      expect(element.querySelector('.shell')?.classList.contains('shell-hosted')).toBe(false);
+      expect(element.querySelector('ratio-request-composer')).not.toBeNull();
     });
 
-    it('renders only the content area when hosted: no header, nav or footer, outlet and main page stay', async () => {
+    it('keeps header, nav and footer when hosted and only leaves out the request input', async () => {
       const app = await hostedApp();
-      expect(app.element.querySelector('ratio-header')).toBeNull();
-      expect(app.element.querySelector('ratio-nav')).toBeNull();
-      expect(app.element.querySelector('ratio-footer')).toBeNull();
-      expect(app.element.querySelector('header, nav, footer')).toBeNull();
-      expect(app.element.querySelector('.shell')?.classList.contains('shell-hosted')).toBe(true);
-      expect(app.element.querySelector('#ratio-shell-content')).not.toBeNull();
-      expect(mainPage(app)).not.toBeNull();
+      expect(app.element.querySelector('ratio-header')).not.toBeNull();
+      expect(app.element.querySelector('ratio-nav')).not.toBeNull();
+      expect(app.element.querySelector('ratio-footer')).not.toBeNull();
+      expect(app.element.querySelector('.shell')?.classList.contains('shell-hosted')).toBe(false);
       expect(mainPage(app).nativeElement.hidden).toBe(false);
+      expect(app.element.querySelector('ratio-request-composer')).toBeNull();
       await app.go('/settings');
       expect(app.element.querySelector('ratio-settings-page')).not.toBeNull();
       expect(mainPage(app).nativeElement.hidden).toBe(true);
     });
 
-    it('keeps the draft of the kept-alive main page over a visit to another page when hosted', async () => {
+    it('keeps the run of the kept-alive main page over a visit to another page when hosted', async () => {
       const app = await hostedApp();
       const before = mainPage(app).componentInstance as MainPageComponent;
-      composerOf(app.fixture).draft.set('hosted words');
+      before.runs.set([run('Answered', [], 1)]);
       await app.go('/settings');
       await app.go('/ratio');
       expect(mainPage(app).componentInstance).toBe(before);
-      expect(composerOf(app.fixture).draft()).toBe('hosted words');
+      expect(before.runs()[0].id).toBe(RUN_ID);
     });
   });
+
   describe('pages', () => {
     it('loads the memory page and the settings only when they are opened', async () => {
       const app = await signedIn();

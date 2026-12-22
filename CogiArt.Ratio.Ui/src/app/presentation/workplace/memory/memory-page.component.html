@@ -1,8 +1,5 @@
 <main id="ratio-memory-page" class="ratio-memory-page">
   <h1 id="ratio-memory-headline" class="ratio-memory-headline">{{ 'ratio.memory.page.title' | translate }}</h1>
-  @if (hosted()) {
-    <a id="ratio-memory-settings-link" class="btn btn-secondary btn-sm" [routerLink]="settingsUrl">{{ 'ratio.memory.page.back-to-settings' | translate }}</a>
-  }
   <p class="ratio-memory-intro">{{ 'ratio.memory.page.intro' | translate }}</p>
 
   @if (errorKey(); as key) {

@@ -15,19 +15,36 @@
         >
           {{ 'ratio.chat.new' | translate }}
         </button>
+        @if (hosted() && (working() || waiting())) {
+          <button type="button" class="btn btn-secondary btn-sm" id="ratio-chat-cancel" [disabled]="busy()" (click)="cancel()">
+            {{ 'ratio.panel.cancel' | translate }}
+          </button>
+        }
       </div>
-      <ratio-conversation-log />
+      <ratio-conversation-log [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" />
     </div>
 
-    <ratio-request-composer
-      class="ratio-composer"
-      [busy]="busy()"
-      [working]="working()"
-      [waiting]="waiting()"
-      [activityKey]="activityKey()"
-      [errorKey]="errorKey()"
-      (submitted)="send($event)"
-      (stopRequested)="cancel()"
-    />
+    @if (hosted()) {
+      @if (activityKey(); as key) {
+        <p id="ratio-chat-working" class="ratio-main-status" role="status">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          {{ key | translate }}
+        </p>
+      }
+      @if (errorKey(); as key) {
+        <p id="ratio-chat-error" class="ratio-main-error" role="alert">{{ key | translate }}</p>
+      }
+    } @else {
+      <ratio-request-composer
+        class="ratio-composer"
+        [busy]="busy()"
+        [working]="working()"
+        [waiting]="waiting()"
+        [activityKey]="activityKey()"
+        [errorKey]="errorKey()"
+        (submitted)="send($event)"
+        (stopRequested)="cancel()"
+      />
+    }
   </section>
 </main>

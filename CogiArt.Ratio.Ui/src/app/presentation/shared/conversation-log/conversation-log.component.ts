@@ -14,6 +14,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   APPROVE,
   CALL_NOTICE_KEYS,
+  CHAT_EMPTY_KEY,
   DECISION_TRACE_KEYS,
   DECLINE,
   EXPIRY_TIME_FORMAT,
@@ -31,8 +32,6 @@ import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.component';
 
-const DEFAULT_EMPTY_KEY = 'ratio.chat.empty';
-
 @Component({
   selector: 'ratio-conversation-log',
   imports: [TranslateModule, DatePipe, RunMemoryComponent],
@@ -47,7 +46,7 @@ export class ConversationLogComponent {
   private shownCards: readonly string[] = [];
 
   readonly conversation = inject(RunConversationService);
-  readonly emptyKey = input(DEFAULT_EMPTY_KEY);
+  readonly emptyKey = input(CHAT_EMPTY_KEY);
   readonly pasted = PASTED;
   readonly ownerRole = OWNER_ROLE;
   readonly approve = APPROVE;

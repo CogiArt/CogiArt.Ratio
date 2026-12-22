@@ -26,6 +26,9 @@
  * confirmed call runs); each notice about a connection or the model has a button that opens the settings section where the owner fixes it.
  * The conversation itself (runs, polling, decisions, cancel, traces, memory) lives in RunConversationService and is shown by
  * <ratio-conversation-log>; both are shared with the chat panel.
+ * Inside the client shell the shell's bar is the only input: the page shows no request composer (so nothing on it can record), says so
+ * while empty, shows the working indicator, the failure and a Cancel button itself, and takes over the current conversation when the
+ * bar reports an accepted run or a waiting card while the window is visible (a hidden one reads when it becomes visible).
  * @param runs - The runs of this conversation, oldest first
  * @param busy - True while a request or a cancel is on its way
  * @param decisions - The decision traces per run id, kept on the page because the run API returns only waiting cards
@@ -41,10 +44,14 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { KcShellHostService } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { merge } from 'rxjs';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
+import { PANEL_EMPTY_KEY } from '../../../domain/constants/panel.constants';
+import { CHAT_EMPTY_KEY } from '../../../domain/constants/run.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
 import { ConnectionNoticesComponent } from '../../shared/connection-notices/connection-notices.component';
@@ -62,7 +69,7 @@ import { RequestComposerComponent } from '../../shared/request-composer/request-
 })
 export class MainPageComponent {
   private readonly conversation = inject(RunConversationService);
-  private readonly composer = viewChild.required(RequestComposerComponent);
+  private readonly composer = viewChild(RequestComposerComponent);
   private readonly log = viewChild.required(ConversationLogComponent);
   private readonly channel = inject(ConversationChannelService);
   private readonly document = inject(DOCUMENT);
@@ -71,6 +78,10 @@ export class MainPageComponent {
   readonly visible = input(true);
   readonly restores = input(false);
   readonly openSettings = output<SettingsSection>();
+
+  readonly hosted = inject(KcShellHostService).isHosted;
+  readonly emptyKey = CHAT_EMPTY_KEY;
+  readonly hostedEmptyKey = PANEL_EMPTY_KEY;
 
   readonly runs = this.conversation.runs;
   readonly busy = this.conversation.busy;
@@ -83,6 +94,9 @@ export class MainPageComponent {
 
   constructor() {
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.conversation.forgetClosed());
+    merge(this.channel.accepted, this.channel.cardWaiting)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.takeFromBar());
     effect(() => {
       if (this.restores()) untracked(() => this.conversation.restore());
     });
@@ -104,11 +118,17 @@ export class MainPageComponent {
 
   send(segments: RequestSegment[]): void {
     this.log().follow();
-    this.conversation.send(segments, () => this.composer().clear());
+    this.conversation.send(segments, () => this.composer()?.clear());
   }
 
   cancel(): void {
     this.conversation.cancel();
+  }
+
+  private takeFromBar(): void {
+    if (!this.hosted() || this.document.visibilityState !== PAGE_VISIBLE) return;
+    this.conversation.touch();
+    this.conversation.restore();
   }
 
   startOver(): void {

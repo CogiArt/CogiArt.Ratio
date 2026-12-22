@@ -597,7 +597,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `?order=<runId>` at start. A card runs only by the owner's click; nothing there is focused by code. The conversation is shared with
   the main page: `RunConversationService` (provided per page) and `<ratio-conversation-log>` (no auto-scroll while a card that was
   already shown still waits).
-- Bar and panel talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids and events only. Bar:
+- Bar, panel and main page talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids and events only
+  (the hosted main page hears `run-accepted` and `card-waiting`, the plain one ignores them). Bar:
   `run-accepted` (with the continued run or null; null or an unknown one starts a new subject in the panel: finished runs leave it, runs that work or wait stay) and
   `card-waiting` (no id: the panel takes the current conversation, which is the waiting one, with its card held). Panel:
   `conversation-cleared` (the bar stops continuing; the main page drops finished and cancelled runs, keeping those that work or wait; the main page announces it too), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
@@ -605,7 +606,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - A request refused because a card waits (bar hosted and plain, main page): the text and its origins stay, the hint
   `ratio.error.confirmation-waiting` appears. Hosted, the bar posts `card-waiting`, sends `__sent?orderId=<waiting run>` (the signal that
   shows the panel; never the toggle, which could hide it) and continues that run. The main page takes the current conversation.
-- Hosted pages have no header and navigation, so settings and memory link to each other.
+- The app window inside the shell (owner's model "one web app, three faces") keeps header, navigation and footer like a plain browser.
+  Only the main page differs: the shell's bar is the input, so it renders no request composer (nothing there can record; the
+  microphone test card of the settings still can, on the owner's click), shows `ratio.panel.empty` while empty, shows the working
+  indicator, the failure and Cancel itself, and takes over the current conversation on `run-accepted` and `card-waiting`
+  (`main-page.hosted.spec.ts`).
 - Known limits: the bar learns that a card waits only from the refusal, and its hint stays until the next send; a plain browser bar
   only says so (the main page shows the card when it next reads); a panel loaded with `?order=` shows the earlier runs only when the
   current conversation holds that run. `__sent` for a run that was not just accepted has not been seen in a real shell.
@@ -620,7 +625,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - The shell (`ShellComponent`, routed, behind `signedInGuard`) fills the window (`100dvh`): header, icon rail (Ratio, memory; settings at the foot), page area, footer. The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
   conversation as the only scroller (follows new content while the owner reads within `FOLLOW_END_THRESHOLD_PX` of the end), the
-  composer pinned below it with the working indicator, kept off the window's bottom edge (`--space3xl`).
+  composer pinned below it with the working indicator, kept off the window's bottom edge (`--space3xl`); inside the client shell there is
+  no composer (see "Client shell").
 - A decided card leaves a one-line trace ("Erlaubt/Abgelehnt: app · tool") at the point of the conversation where it was decided.
   The run API returns only waiting cards, so the page keeps these traces itself (`decisions`, per run id, recorded only when the
   decision request succeeded, cleared by "Neues Gespräch"); what an allowed call came to stays with the server's call notices.

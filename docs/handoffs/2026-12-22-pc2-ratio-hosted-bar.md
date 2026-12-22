@@ -5,6 +5,10 @@
   the hold of Allow/Decline after cards move or appear, favicon, CogiArt.Common `774c34a`.
 - Behaviour and limits: `AGENTS.md`, sections "Client shell (Ianus)" and the run routes.
 
+## Changed afterwards: one web app, three faces (lead)
+The app window inside the shell keeps header, navigation and footer; only the main page's request input is gone there. The
+settings/memory cross links were removed as redundant. Details: `AGENTS.md`, "Client shell (Ianus)".
+
 ## Seen rendered (headless Edge, not inside Ianus)
 Plain and hosted bar, signed-out hosted bar, empty panel, main page. `__ready` left 0.15 to 0.4 s after navigation; gear and Escape sent
 their signals without leaving the page. No confirmation card, no run and no dictation was seen rendered. `scripts/e2e-dictor.ps1` was not
@@ -12,7 +16,12 @@ run after the API changes.
 
 ## Open
 - The signed-out bar shows no microphone button; the shared-bar decision wants it visible and disabled.
-- The hidden main page (behind memory and settings) may still record with Space in talk mode; read in code, not tested.
+- In a plain browser the hidden main page (behind memory and settings) may still record with Space in talk mode; read in code, not
+  tested. Hosted it has no composer any more.
+- With a card that expired next to a confirmed one, the confirmed call's result never reaches the model
+  (`OrchestrationRunState.ExpireOverdue`).
+- The hosted app window with header, navigation and footer was never seen rendered or inside Ianus (specs only); the header's
+  sign-out and the footer's source link (new tab) are now reachable there.
 - A card that arrives by a poll or a first read is clickable at once.
 - "New conversation" or a cleared message can drop finished runs of another conversation that the owner had not seen.
 - A refused request with a waiting card was never seen rendered or inside Ianus (specs only); in particular that `__sent?orderId=` for
