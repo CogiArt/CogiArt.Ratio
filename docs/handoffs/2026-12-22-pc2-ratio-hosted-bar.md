@@ -116,8 +116,8 @@ Needs on CogiArt.Common (not changed):
 - `KcBarComponent.handOut` covers the field only; an app with closed blocks must lock or write its own source.
 - `fakeShell` (`src/testing`) has no roles or message helpers for app specs; Ratio wrote its own bridge stand-in.
 
-Open: never seen in Ianus (real `chrome.webview`, window switching, `folded`, the one-bar-high window with the received hint beside
-a block), never run against Auditus or Dictor (Dictor `main` had no hand-over when this was built).
+Seen once in headless Edge against a stub server with a faked shell marker (ready, listen, hand-over navigation, offer and commit at
+780/640/420 px). Open: never seen in Ianus (real `chrome.webview`, window switching, `folded`), never run against Auditus or Dictor (Dictor `main` had no hand-over when this was built).
 
-Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 803 in 58 files; lint and build green.
+Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 807 in 58 files; lint and build green.
 

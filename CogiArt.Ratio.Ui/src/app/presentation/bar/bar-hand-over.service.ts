@@ -17,7 +17,7 @@
 import { afterRenderEffect, computed, DestroyRef, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { guessRole, KcBarRole, KcBarRoleName, KcHandOver, KcHandOverReasons, KcHandOverRefusal, KcHandOverService, KcHandOverTargetService } from '@cogiart/common/bar';
-import { KcShellBridgeService } from '@cogiart/common/core';
+import { KcShellBridgeService, KcShellHandOverMode } from '@cogiart/common/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { BAR_ROLE_RING, BAR_SIGN_IN_STATES, BarAccessState, HAND_OVER_MAX_MESSAGE_CHARS, HAND_OVER_RECEIVED_KEY } from '../../domain/constants/bar-page.constants';
 import { AWAITING_CONFIRMATION, ERROR_CARD_WAITING_KEY, RunStatus, WORKING } from '../../domain/constants/run.constants';
@@ -74,8 +74,10 @@ export class BarHandOverService {
     return this.bridge.listening();
   }
 
+  /** The state of the owner's newest run; the server allows one open run and it is the newest, so it replaces what was known. */
   runState(runId: string, status: RunStatus): void {
-    this.mark(runId, status === WORKING || status === AWAITING_CONFIRMATION);
+    const open = status === WORKING || status === AWAITING_CONFIRMATION;
+    this.openRuns.set(new Set(open ? [runId] : []));
   }
 
   forgetRuns(): void {
@@ -100,7 +102,7 @@ export class BarHandOverService {
     const composer = context.composer();
     const to = guessRole(composer.guessRuns(), this.state(true), this.handOver.availableRoles()).role;
     if (to === KcBarRole.CONDUCT) return false;
-    void this.handOver.send(composer.handOverSource(), to, 'send');
+    void this.handOver.send(composer.handOverSource(), to, KcShellHandOverMode.SEND);
     return true;
   }
 
@@ -114,7 +116,7 @@ export class BarHandOverService {
     this.manual.set(next);
     this.shownRole.set(next);
     this.noticeKey.set(null);
-    if (next !== KcBarRole.CONDUCT && composer.hasText()) void this.handOver.send(composer.handOverSource(), next, 'move');
+    if (next !== KcBarRole.CONDUCT && composer.hasText()) void this.handOver.send(composer.handOverSource(), next, KcShellHandOverMode.MOVE);
   }
 
   private refresh(context: BarHandOverContext): void {

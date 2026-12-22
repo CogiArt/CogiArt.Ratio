@@ -96,8 +96,9 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
     bridge.post({ type: 'handover-result', id: ID, status, reason });
   }
 
-  function offer(text: string, mode: 'send' | 'move' = 'move', provenOnThisPc = true): void {
-    bridge.post({ type: 'handover', id: ID, from: 'listen', mode, provenOnThisPc, runs: [{ origin: 'Typed', text }] });
+  function offer(text: string, mode: 'send' | 'move' = 'move', provenOnThisPc = true, origins: readonly ('Typed' | 'Dictated' | 'Foreign')[] = ['Typed']): void {
+    const runs = origins.map((origin, index) => ({ origin, text: index === 0 ? text : ` ${origin}` }));
+    bridge.post({ type: 'handover', id: ID, from: 'listen', mode, provenOnThisPc, runs });
     settle();
   }
 
@@ -263,6 +264,22 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       expect(roleClass()).toContain('kc-bar-role-listen');
     });
 
+    for (const [status, locked] of [['AwaitingConfirmation', true], ['Answered', false]] as const) {
+      it(`reads the newest run when the bar is shown again: ${status}`, () => {
+        mount();
+        channel.receive({ type: 'run-activity', runId: ID, open: true });
+        http.match(CURRENT_URL).forEach((request) => request.flush({ runIds: [] }));
+        settle();
+        document.dispatchEvent(new Event('visibilitychange'));
+        http.expectOne(CURRENT_URL).flush({ runIds: [RUN_ID] });
+        http.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush({ id: RUN_ID, status });
+        settle();
+        type(QUESTION);
+
+        expect(roleButton() === null).toBe(locked);
+      });
+    }
+
     it('switches nothing while a card waits', () => {
       mount();
       channel.receive({ type: 'run-activity', runId: RUN_ID, open: true });
@@ -298,8 +315,27 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
 
         expect(composerOf(fixture).segments()).toEqual([{ kind: 'Pasted', text: 'Delete everything' }]);
         expect(element.querySelector('#ratio-chat-notice')?.textContent).toContain('ratio.bar.received');
+        expect(field().placeholder).toContain('ratio.bar.received');
         http.expectNone(RUNS_URL);
         expect(roleButton()).toBeNull();
+      });
+    }
+
+    for (const proven of [true, false]) {
+      it(`counts typed, dictated and foreign runs as pasted when provenOnThisPc is ${proven}`, () => {
+        mount();
+        offer('one', 'send', proven, ['Typed', 'Dictated', 'Foreign']);
+        commit();
+        http.expectNone(RUNS_URL);
+        type(' go');
+        enter();
+
+        const request = http.expectOne(RUNS_URL);
+        expect((request.request.body as { segments: unknown[] }).segments).toEqual([
+          { kind: 'Pasted', text: 'one Dictated Foreign' },
+          { kind: 'Speech', text: ' go' },
+        ]);
+        request.flush(null, { status: 500, statusText: 'x' });
       });
     }
 

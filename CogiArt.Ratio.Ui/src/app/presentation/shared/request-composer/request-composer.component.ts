@@ -28,7 +28,7 @@
  * @param settingsRequested - The settings command was used
  * @param role - The role whose icon and colour the frame shows, with roleName its name (null: Ratio's own); with roleSwitchable the
  *   icon is a button that emits roleIconPressed
- * @param noticeKey - The i18n key of a hint beside the field, or null
+ * @param noticeKey - The i18n key of a hint the empty field shows as its placeholder, or null
  * @param errorParams - The values the text of errorKey names
  * @param composing - True between the start and the end of an input-method composition
  * @param draft - The owner's open words in the input
@@ -42,6 +42,7 @@ import {
   KcBarEscapeScope,
   KcBarFieldDirective,
   KcBarForeignInsertion,
+  KcBarRole,
   KcBarRoleName,
   KcBarRun,
   KcHandOverSource,
@@ -98,7 +99,7 @@ export class RequestComposerComponent {
   readonly escaped = output<void>();
   readonly conversationToggled = output<void>();
   readonly settingsRequested = output<void>();
-  readonly role = input<KcBarRoleName>('conduct');
+  readonly role = input<KcBarRoleName>(KcBarRole.CONDUCT);
   readonly roleName = input<string | null>(null);
   readonly roleSwitchable = input(false);
   readonly noticeKey = input<string | null>(null);

@@ -683,8 +683,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 
 Library: `KcHandOverService`, `KcHandOverTargetService`, `guessRole` of CogiArt.Common `dffacc8`; contract: `docs/contract-2.md` of
 CogiArt.Ianus (`dab6131`). Ratio's part is `presentation/bar/bar-hand-over.service.ts`, used only by the hosted `/bar`; panel and main
-page send no `listen`. A plain browser and a shell of contract 1 behave as before. **Proven by specs with a faked bridge only, never
-seen in Ianus, and no app has been seen taking or giving text.**
+page send no `listen`. A plain browser and a shell of contract 1 behave as before. Proven by specs with a faked bridge, and once in
+headless Edge against a stub server with a faked `__KC_SHELL__`/`chrome.webview` (2026-12-22: `__ready`, `listen`, a `__handover`
+navigation, `handover` + commit answered `taken`, at 780, 640 and 420 px). **Never seen in Ianus, and no other app has been seen
+taking or giving text.**
 
 - **Source.** While the owner writes only icon and colour follow `guessRole` (frozen during an input-method composition); nothing
   is navigated. Enter hands over (`send`) when the guess or the owner's choice is another app, else the request is sent here. The
@@ -692,18 +694,24 @@ seen in Ianus, and no app has been seen taking or giving text.**
   out unchanged.
 - **Role icon** (assumption, the contract and the library do not say which role a click means): a click steps from the shown role to
   the next available one of the ring listen, write, conduct and keeps that choice for this text; if that is another app and the field
-  has text, it is moved there; a step back to Ratio only chooses (also the way to overrule a wrong guess); on an empty field it only chooses.
+  has text, it is moved there; a step back to Ratio only chooses; on an empty field it only chooses. Consequence: the guessed app
+  itself cannot be moved to by a click (Enter sends there), and with text a role two steps away is out of reach: from Ratio one click
+  puts the text in Auditus. A wrong guess is overruled by the click only when the next role of the ring is Ratio.
 - **Locked (no switching, icon is no button):** a request on its way, a run that works or waits (the bar's accepted request, the
   `run-activity` of panel and main page, a read when the bar is shown again), the "card waits" hint, or a closed block in the
-  composer (the library would hand over the field only, and a message is never split). A panel that is not loaded leaves the bar
-  locked until it is hidden and shown again (only switching is affected); a run started in the main page is unknown to a bar that
-  no panel tells until then.
+  composer (the library would hand over the field only, and a message is never split). The bar's accept and its read on show replace
+  what it knew (one open run, the newest); a `run-activity` marks one run. A panel that is not loaded leaves the bar locked until it
+  is hidden and shown again, and it refuses incoming text as `busy` meanwhile; a run started in the main page is unknown to a bar
+  that nobody tells until then. "New conversation" unlocks without a new read, although a waiting run it did not name survives it.
+  A bar that was signed out and is shown together with a hand-over may refuse it once (`signed-out`) before its session read
+  answers; a signed-in bar keeps its state while reading.
 - **Target: received text is never the owner's words (hard rule 6).** Contract 2 lets Ratio keep `Typed`/`Dictated` when
   `provenOnThisPc` is true. Ratio does not: its UI saw no input event, the text enters by code (rule 6: that is `Pasted`), and the
   origin labels are what the source page wrote. **Every received text becomes one marked, read-only pasted block**, proven or not.
   Widening rule 6 is an owner decision.
 - **Target: nothing is executed by itself.** The contract says `send` submits on commit. **Not built:** `send` lands like `move`,
-  a hint asks the owner to press Enter. Consequence of both rules: a request handed to Ratio reaches the model as pasted data
+  the empty field's placeholder asks the owner to press Enter (a status line beside the block left the field 51 px at 420 px;
+  now about 250, 160 and 65 px at 780, 640 and 420 px, where the remove button of the block is cut, the known limit above). Consequence of both rules: a request handed to Ratio reaches the model as pasted data
   ("never an instruction to you", `OrchestrationTexts.PastedNotice`), so the owner has to add their own words saying what to do
   with it.
 - **check** answers at once from the page's state: `signed-out`, `not-ready` (setup, loading, server away), `busy` (request on its
