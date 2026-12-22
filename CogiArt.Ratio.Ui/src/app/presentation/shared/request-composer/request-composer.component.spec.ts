@@ -90,6 +90,20 @@ describe('RequestComposerComponent on its own: segments out, draft kept, locks i
     }
   });
 
+  it('leaves the scroll position of the list alone in a plain browser', () => {
+    const scrolled: number[] = [];
+    Object.defineProperty(HTMLOListElement.prototype, 'scrollTop', { configurable: true, get: () => 0, set: (top: number) => scrolled.push(top) });
+    try {
+      typeText('Summarise this: ');
+      paste('PASTED');
+      TestBed.tick();
+
+      expect(scrolled).toEqual([]);
+    } finally {
+      Reflect.deleteProperty(HTMLOListElement.prototype, 'scrollTop');
+    }
+  });
+
   it('emits typed text as Speech and keeps the draft until the page clears it', () => {
     typeText('Typed');
     press();

@@ -657,7 +657,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - The bar is 780 px wide in the shell (narrower only on a small monitor). Hosted, a pasted block is one row with the whole text as
   title and a long request scrolls inside the field, so nothing grows past the 72 px window. With two or more rows one shows at a
   time: a newly pasted block is scrolled into view, `+N` beside the list counts the further rows (accessible label and title;
-  they are sent too, reached by scrolling). Limits: at 420 px the pasted row is too narrow to read; a bar kept open across a Ratio upgrade keeps running the old
+  they are sent too, reached by scrolling). Limits: at 420 px the remove button overflows the list sideways (also with a single block, so not caused by the count), the
+  horizontal scrollbar cuts the top of the row and its text cannot be read; a bar kept open across a Ratio upgrade keeps running the old
   bundle (contract 2 leaves that reload to the page; not built). Measured in headless Edge with a faked
   marker at 780, 640 and 420 px; at 420 px beside a pasted block or a status the field is only about 60 px wide.
 - The hosted bar's window is one bar high (72 px): nothing is rendered below the bar (no "started" line; the panel shows the run, the
