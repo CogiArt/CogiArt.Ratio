@@ -18,7 +18,7 @@ Details of the UI rebuild: `docs/handoffs/2026-12-21-ratio-ui-rebuild.md`. Scree
 4. **Footer** carries only the source link. Imprint and privacy follow with the server mode (owner decision).
 5. **Candidates, not built:** lift the toast host into Common; cover `--backgroundColorHover` in the contrast guard; a run list (needs saved conversations, design proposal in the UI hand-off).
 6. **Local test databases on PC 2:** `ratio_test` (used by the tests, created by them) and `ratio_screens` (screenshot runs). Both are throwaway.
-7. **Persistent copy of the earlier shell field draft:** `C:\Users\hgasp\Documents\CogiArt-Handoff\shell-field-wip.patch` (obsolete now, the field is built).
+7. **Persistent copy of the earlier shell field draft:** `%USERPROFILE%\Documents\CogiArt-Handoff\shell-field-wip.patch` (obsolete now, the field is built).
 
 ## Lesson (not a bug in Ratio)
 

@@ -1,5 +1,9 @@
 # Ratio in the client shell: bar, panel, restore (PC 2, 2026-12-22)
 
+State: everything below is pushed up to `9618678` (`dotnet test` 563 passed, 2 skipped; `npm test` 846; lint and build green).
+The sections are in the order of the work; a later section replaces what an earlier one says (versions, limits, "local only").
+The bar does not offer its own "new conversation" control (contract 2 expects a page to offer one); the panel has one.
+
 ## Built
 - Hosted `/bar` with the shell signals, hosted `/panel`, `GET api/runs/current` and `POST api/runs/current/close` (memory only),
   the hold of Allow/Decline after cards move or appear, favicon, CogiArt.Common `774c34a`.
