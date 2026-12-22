@@ -1,9 +1,15 @@
-<div class="shell">
-  <ratio-header class="shell-header" />
-  <ratio-nav class="shell-nav" [items]="navItems" [bottomItems]="navBottomItems" />
+<kc-app-frame
+  class="shell"
+  role="conduct"
+  [logoLabel]="logoLabel()"
+  [pages]="pages()"
+  [footerLinks]="footerLinks()"
+  [showSearch]="false"
+  [showFilter]="false"
+  (signOutSelected)="signOut()"
+>
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">
     <ratio-main-page [hidden]="!onMainPage()" [visible]="onMainPage()" [restores]="true" (openSettings)="openSettings($event)" />
     <router-outlet />
   </div>
-  <ratio-footer class="shell-footer" />
-</div>
+</kc-app-frame>

@@ -25,8 +25,10 @@
  * @param errorKey - The i18n key of the last refusal, or null
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
  */
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../../../../domain/constants/memory.constants';
@@ -38,7 +40,7 @@ import { MemoryService } from '../../../../application/memory/memory.service';
 
 @Component({
   selector: 'ratio-memory-candidate-card',
-  imports: [TranslateModule],
+  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule],
   templateUrl: './memory-candidate-card.component.html',
   styleUrl: './memory-candidate-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

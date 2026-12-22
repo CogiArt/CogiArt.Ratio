@@ -39,40 +39,45 @@ const flushMemory = (): void => TestBed.inject(HttpTestingController).expectOne(
 
 describe('ShellComponent', () => {
   describe('frame', () => {
-    it('shows the app name as a link to the main page, the sign-out, the nav landmark and the footer', async () => {
+    it('shows the role logo named after the app, the sign-out, the nav landmark and the footer link', async () => {
       const { element } = await signedIn();
-      const brand = element.querySelector('#ratio-brand') as HTMLAnchorElement;
-      expect(brand.textContent).toContain('ratio.app.name');
-      expect(brand.getAttribute('href')).toBe('/ratio');
-      expect(element.querySelector('header #ratio-sign-out')).not.toBeNull();
-      expect(element.querySelector('nav')?.getAttribute('aria-label')).toBe('ratio.nav.label');
+      expect(element.querySelector('.kc-frame-logo')?.getAttribute('aria-label')).toBe('ratio.app.name');
+      expect(element.querySelector('.kc-frame-logo kc-icon-brain')).not.toBeNull();
+      expect(element.querySelector('header .kc-frame-sign-out')).not.toBeNull();
+      expect(element.querySelector('nav')?.getAttribute('aria-label')).toBe('frame.navigation');
       expect(element.querySelectorAll('main:not([hidden] main)').length).toBe(1);
       const source = element.querySelector('footer a') as HTMLAnchorElement;
       expect(source.getAttribute('rel')).toBe('noopener noreferrer');
       expect(source.getAttribute('target')).toBe('_blank');
     });
 
-    it('lists Ratio and the memory in the rail and puts the settings at its foot', async () => {
+    it('shows no search and no filter', async () => {
+      const { element } = await signedIn();
+      expect(element.querySelector('.kc-frame-search')).toBeNull();
+      expect(element.querySelector('.kc-frame-filter')).toBeNull();
+    });
+
+    it('lists Ratio and the memory in the rail and puts profile and settings at its foot', async () => {
       const { element } = await signedIn();
       const hrefs = (selector: string) => Array.from(element.querySelectorAll(selector)).map((link) => link.getAttribute('href'));
-      expect(hrefs('.nav-main a')).toEqual(['/ratio', '/memory']);
-      expect(hrefs('.nav-bottom a')).toEqual(['/settings']);
+      expect(hrefs('.kc-frame-nav-main a')).toEqual(['/ratio', '/memory']);
+      expect(hrefs('.kc-frame-nav-foot a')).toEqual(['/profile', '/settings']);
     });
 
     it('marks only the link of the open page with aria-current', async () => {
       const app = await signedIn();
       const current = () => Array.from(app.element.querySelectorAll('nav a[aria-current="page"]')).map((link) => link.id);
-      expect(current()).toEqual(['ratio-nav-main']);
+      expect(current()).toEqual(['kc-frame-nav-main']);
       await app.go('/memory');
       flushMemory();
-      expect(current()).toEqual(['ratio-nav-memory']);
+      expect(current()).toEqual(['kc-frame-nav-memory']);
       await app.go('/settings');
-      expect(current()).toEqual(['ratio-nav-settings']);
+      expect(current()).toEqual(['kc-frame-nav-settings']);
     });
 
     it('opens the page of a nav link with a click', async () => {
       const app = await signedIn();
-      (app.element.querySelector('#ratio-nav-settings') as HTMLAnchorElement).click();
+      (app.element.querySelector('#kc-frame-nav-settings') as HTMLAnchorElement).click();
       await app.fixture.whenStable();
       app.fixture.detectChanges();
       expect(app.router.url).toBe('/settings');
@@ -82,7 +87,7 @@ describe('ShellComponent', () => {
     it('signs out, tells the other windows and opens the sign-in page', async () => {
       const channel = fakeConversationChannel();
       const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio', [conversationChannelProvider(channel)]);
-      (app.element.querySelector('#ratio-sign-out') as HTMLButtonElement).click();
+      (app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement).click();
       await app.fixture.whenStable();
       app.fixture.detectChanges();
       expect(app.router.url.startsWith('/login')).toBe(true);
@@ -102,17 +107,17 @@ describe('ShellComponent', () => {
   describe('hosted in the client shell', () => {
     it('shows header, nav, footer and the request input when the page is not hosted', async () => {
       const { element } = await signedIn();
-      expect(element.querySelector('ratio-header')).not.toBeNull();
-      expect(element.querySelector('ratio-nav')).not.toBeNull();
-      expect(element.querySelector('ratio-footer')).not.toBeNull();
+      expect(element.querySelector('.kc-frame-header')).not.toBeNull();
+      expect(element.querySelector('.kc-frame-nav')).not.toBeNull();
+      expect(element.querySelector('.kc-frame-footer')).not.toBeNull();
       expect(element.querySelector('ratio-request-composer')).not.toBeNull();
     });
 
     it('keeps header, nav and footer when hosted and only leaves out the request input', async () => {
       const app = await hostedApp();
-      expect(app.element.querySelector('ratio-header')).not.toBeNull();
-      expect(app.element.querySelector('ratio-nav')).not.toBeNull();
-      expect(app.element.querySelector('ratio-footer')).not.toBeNull();
+      expect(app.element.querySelector('.kc-frame-header')).not.toBeNull();
+      expect(app.element.querySelector('.kc-frame-nav')).not.toBeNull();
+      expect(app.element.querySelector('.kc-frame-footer')).not.toBeNull();
       expect(app.element.querySelector('.shell')?.classList.contains('shell-hosted')).toBe(false);
       expect(mainPage(app).nativeElement.hidden).toBe(false);
       expect(app.element.querySelector('ratio-request-composer')).toBeNull();
@@ -149,7 +154,7 @@ describe('ShellComponent', () => {
       app.fixture.detectChanges();
       expect(app.router.url).toBe('/settings?section=ai');
       expect(app.element.querySelector('ratio-settings-page')).not.toBeNull();
-      expect(app.element.querySelector('#ratio-nav-settings')?.getAttribute('aria-current')).toBe('page');
+      expect(app.element.querySelector('#kc-frame-nav-settings')?.getAttribute('aria-current')).toBe('page');
     });
 
     it('shows the settings at the speech section when the speech hint asks for it', async () => {

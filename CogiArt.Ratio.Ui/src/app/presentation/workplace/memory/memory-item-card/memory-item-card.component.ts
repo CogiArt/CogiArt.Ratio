@@ -23,9 +23,10 @@
  * @param errorKey - The i18n key of the last refusal, or null
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text
  */
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../../../../domain/constants/memory.constants';
@@ -37,7 +38,7 @@ import { MemoryService } from '../../../../application/memory/memory.service';
 
 @Component({
   selector: 'ratio-memory-item-card',
-  imports: [TranslateModule, DatePipe],
+  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule, DatePipe],
   templateUrl: './memory-item-card.component.html',
   styleUrl: './memory-item-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

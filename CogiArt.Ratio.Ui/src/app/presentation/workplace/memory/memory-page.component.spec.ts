@@ -75,9 +75,9 @@ describe('MemoryPageComponent', () => {
     controller.expectOne('/api/memory').flush(memoryOverview([anchoredItem()], [anchoredCandidate()]));
     fixture.detectChanges();
 
-    expect(element.querySelector('#ratio-memory-waiting .ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.project');
+    expect(element.querySelector('#ratio-memory-waiting .note-title')?.textContent).toContain('ratio.memory.kind.project');
     expect(element.querySelector('#ratio-memory-waiting .ratio-memory-hint')?.textContent).toContain('Atlas, Ende März, end of March');
-    expect(element.querySelector('#ratio-memory-active .ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.decision');
+    expect(element.querySelector('#ratio-memory-active .note-title')?.textContent).toContain('ratio.memory.kind.decision');
     expect(element.querySelector('#ratio-memory-active .ratio-memory-hint')?.textContent).toContain('Hosting, Hetzner');
   });
 
@@ -156,8 +156,13 @@ describe('MemoryPageComponent', () => {
     );
     fixture.detectChanges();
 
-    const region = element.querySelector('#ratio-memory-rejected') as HTMLDetailsElement;
-    expect(region.open).toBe(false);
+    const region = element.querySelector('#ratio-memory-rejected') as HTMLElement;
+    const toggle = region.querySelector('kc-section-header button') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect((region.querySelector('#ratio-memory-rejected-body') as HTMLElement).hidden).toBe(true);
+    toggle.click();
+    fixture.detectChanges();
+    expect((region.querySelector('#ratio-memory-rejected-body') as HTMLElement).hidden).toBe(false);
     expect(region.querySelector('#ratio-memory-expired .ratio-memory-text')?.textContent).toContain('Keep answers short.');
     expect(element.querySelector('#ratio-memory-empty')).toBeNull();
     const remove = region.querySelector(`#ratio-memory-candidate-${CANDIDATE_ID} .ratio-memory-delete`) as HTMLButtonElement;

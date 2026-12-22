@@ -1,7 +1,11 @@
-.ratio-memory-card {
+article.ratio-memory-card,
+.ratio-memory-body {
   display: flex;
   flex-direction: column;
   gap: var(--spaceXs);
+}
+
+article.ratio-memory-card {
   padding: var(--spaceMd);
   background: var(--backgroundColorSubCards);
 }
@@ -34,4 +38,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--spaceSm);
+}
+
+.ratio-memory-foot {
+  padding: 0;
 }

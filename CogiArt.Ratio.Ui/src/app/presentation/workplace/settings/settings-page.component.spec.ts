@@ -27,7 +27,7 @@ describe('SettingsPageComponent', () => {
     for (const card of LIBRARY_CARDS) {
       expect(element.querySelector(card), card).not.toBeNull();
     }
-    expect(element.querySelectorAll('h2.ratio-settings-section-heading').length).toBe(5);
+    expect(element.querySelectorAll('kc-section-header h2').length).toBe(5);
   });
 
   it('brings the speech section into view when the speech hint opens it', () => {

@@ -47,6 +47,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, output, untr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
+import { KcPageTitleComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
 import { merge } from 'rxjs';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
@@ -62,7 +63,7 @@ import { RequestComposerComponent } from '../../shared/request-composer/request-
 
 @Component({
   selector: 'ratio-main-page',
-  imports: [TranslateModule, ConnectionNoticesComponent, ConversationLogComponent, RequestComposerComponent],
+  imports: [TranslateModule, KcPageTitleComponent, ConnectionNoticesComponent, ConversationLogComponent, RequestComposerComponent],
   providers: [RunConversationService],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',

@@ -1,12 +1,8 @@
-<main id="ratio-settings-container" class="ratio-settings-page">
-  <h1 id="ratio-settings-headline" class="container-headline">
-    {{ 'ratio.settings.title' | translate }}
-  </h1>
+<div id="ratio-settings-container" class="ratio-settings-page">
+  <kc-page-title [heading]="'ratio.settings.title' | translate" headingId="ratio-settings-headline" />
 
   <section aria-labelledby="ratio-settings-appearance-heading">
-    <h2 id="ratio-settings-appearance-heading" class="ratio-settings-section-heading">
-      {{ 'ratio.settings.section.appearance' | translate }}
-    </h2>
+    <kc-section-header id="ratio-settings-appearance-heading" [heading]="'ratio.settings.section.appearance' | translate" />
 
     <div id="ratio-settings-appearance-row" class="container-profilline ratio-settings-row">
       <kc-appearance-card
@@ -17,9 +13,7 @@
   </section>
 
   <section aria-labelledby="ratio-settings-ai-heading">
-    <h2 id="ratio-settings-ai-heading" class="ratio-settings-section-heading">
-      {{ 'ratio.settings.section.ai' | translate }}
-    </h2>
+    <kc-section-header id="ratio-settings-ai-heading" [heading]="'ratio.settings.section.ai' | translate" />
 
     <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm">
       <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
@@ -34,9 +28,7 @@
   </section>
 
   <section aria-labelledby="ratio-settings-mcp-client-heading">
-    <h2 id="ratio-settings-mcp-client-heading" class="ratio-settings-section-heading">
-      {{ 'ratio.settings.section.mcp-client' | translate }}
-    </h2>
+    <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
 
     <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
       <kc-mcp-client-connections-card
@@ -48,9 +40,7 @@
   </section>
 
   <section aria-labelledby="ratio-settings-speech-heading">
-    <h2 id="ratio-settings-speech-heading" class="ratio-settings-section-heading">
-      {{ 'ratio.settings.section.speech' | translate }}
-    </h2>
+    <kc-section-header id="ratio-settings-speech-heading" [heading]="'ratio.settings.section.speech' | translate" />
 
     <div id="ratio-settings-speech-row" class="container-profilline ratio-settings-row">
       <kc-speech-settings-card
@@ -62,9 +52,7 @@
   </section>
 
   <section aria-labelledby="ratio-settings-security-heading">
-    <h2 id="ratio-settings-security-heading" class="ratio-settings-section-heading">
-      {{ 'ratio.settings.section.security' | translate }}
-    </h2>
+    <kc-section-header id="ratio-settings-security-heading" [heading]="'ratio.settings.section.security' | translate" />
 
     <div id="ratio-settings-security-row" class="container-profilline ratio-settings-row">
       <kc-totp-card
@@ -76,4 +64,4 @@
   </section>
 
   <div class="bottom-border-space"></div>
-</main>
+</div>

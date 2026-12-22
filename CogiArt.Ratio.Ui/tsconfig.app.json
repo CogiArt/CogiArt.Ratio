@@ -9,6 +9,7 @@
       "@cogiart/common/*": ["../common/CogiArt.Common/CogiArt.Common.Ui/src/*"],
       "@angular/core": ["./node_modules/@angular/core/types/core", "./node_modules/@angular/core/fesm2022/core.mjs"],
       "@angular/common": ["./node_modules/@angular/common/types/common", "./node_modules/@angular/common/fesm2022/common.mjs"],
+      "@angular/router": ["./node_modules/@angular/router/types/router", "./node_modules/@angular/router/fesm2022/router.mjs"],
       "@angular/core/rxjs-interop": ["./node_modules/@angular/core/types/rxjs-interop", "./node_modules/@angular/core/fesm2022/rxjs-interop.mjs"],
       "@fortawesome/angular-fontawesome": ["./node_modules/@fortawesome/angular-fontawesome/types/angular-fontawesome", "./node_modules/@fortawesome/angular-fontawesome/fesm2022/angular-fontawesome.mjs"],
       "@fortawesome/free-solid-svg-icons": ["./node_modules/@fortawesome/free-solid-svg-icons/index", "./node_modules/@fortawesome/free-solid-svg-icons/index.mjs"],

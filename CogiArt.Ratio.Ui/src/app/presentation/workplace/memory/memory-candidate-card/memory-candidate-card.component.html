@@ -1,5 +1,4 @@
-<article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-candidate-' + candidate().id">
-  <p class="ratio-memory-kind">{{ kindKey() | translate }}</p>
+<ng-template #body>
   @if (editing()) {
     <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-kind-' + candidate().id">{{ 'ratio.memory.kind.label' | translate }}</label>
     <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-candidate-kind-' + candidate().id" (change)="onKind($event)">
@@ -62,6 +61,9 @@
   @if (errorKey(); as key) {
     <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-error-' + candidate().id">{{ key | translate }}</p>
   }
+</ng-template>
+
+<ng-template #actions>
   <div class="ratio-memory-actions">
     @if (rejected()) {
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-delete" [disabled]="busy()" (click)="remove()"
@@ -100,4 +102,28 @@
       </button>
     }
   </div>
-</article>
+</ng-template>
+
+@if (onPage()) {
+  <kc-note-card
+    class="ratio-memory-card"
+    role="group"
+    [heading]="kindKey() | translate"
+    [attr.aria-label]="cardLabel()"
+    [attr.id]="'ratio-memory-candidate-' + candidate().id"
+  >
+    <kc-icon-book-open kcNoteCardIcon />
+    <div class="ratio-memory-body">
+      <ng-container *ngTemplateOutlet="body" />
+    </div>
+    <div kcNoteCardFoot class="card-body ratio-memory-foot">
+      <ng-container *ngTemplateOutlet="actions" />
+    </div>
+  </kc-note-card>
+} @else {
+  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-candidate-' + candidate().id">
+    <p class="ratio-memory-kind">{{ kindKey() | translate }}</p>
+    <ng-container *ngTemplateOutlet="body" />
+    <ng-container *ngTemplateOutlet="actions" />
+  </article>
+}

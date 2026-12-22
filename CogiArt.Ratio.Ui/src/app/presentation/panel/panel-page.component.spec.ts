@@ -83,7 +83,7 @@ describe('the chat panel', () => {
     await mount();
 
     expect(find('#ratio-panel-page')).not.toBeNull();
-    for (const absent of ['ratio-header', 'ratio-nav', 'ratio-footer', 'ratio-request-composer', 'textarea']) {
+    for (const absent of ['kc-app-frame', 'ratio-request-composer', 'textarea']) {
       expect(find(absent), absent).toBeNull();
     }
     expect(document.documentElement.classList.contains('ratio-panel-page')).toBe(true);

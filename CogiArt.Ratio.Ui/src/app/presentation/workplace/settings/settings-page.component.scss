@@ -1,15 +1,5 @@
 @use "standard-home-page.scss";
 
-.container-headline {
-  flex-direction: column;
-  padding: 0;
-  font-size: var(--fontSizeHeadline);
-  font-weight: 600;
-  color: var(--colorHeadline);
-  width: 100%;
-  margin: 0;
-}
-
 $breakpoint-narrow: 1320px;
 $breakpoint-phone: 480px;
 
@@ -38,19 +28,6 @@ $breakpoint-phone: 480px;
   margin: 0;
   padding-top: var(--spaceLg);
   font-weight: 600;
-}
-
-.ratio-settings-section-heading {
-  box-sizing: border-box;
-  max-width: 940px;
-  margin: var(--space6xl) 0 var(--space2xl);
-  padding: 0 0 var(--spaceXs);
-  border-bottom: var(--borderWidthThin) solid var(--cardBorderColor);
-  font-size: var(--fontSizeCardHeader);
-  font-weight: 600;
-  letter-spacing: var(--letterSpacingCaps);
-  text-transform: uppercase;
-  color: var(--colorWorkplaceHeadline);
 }
 
 .first {

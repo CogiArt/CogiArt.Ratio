@@ -10,9 +10,12 @@
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed
  * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
  * @param errorKey - The i18n key of a failed load, or null
+ * @param withdrawnOpen - Whether the withdrawn items are unfolded (closed when the page opens)
+ * @param rejectedOpen - Whether the rejected and expired proposals are unfolded (closed when the page opens)
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from './memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from './memory-item-card/memory-item-card.component';
@@ -23,7 +26,7 @@ import { MemoryService } from '../../../application/memory/memory.service';
 
 @Component({
   selector: 'ratio-memory-page',
-  imports: [TranslateModule, MemoryCandidateCardComponent, MemoryItemCardComponent],
+  imports: [TranslateModule, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent],
   templateUrl: './memory-page.component.html',
   styleUrl: './memory-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +37,8 @@ export class MemoryPageComponent implements OnInit {
 
   readonly overview = signal<MemoryOverview | null>(null);
   readonly errorKey = signal<string | null>(null);
+  readonly withdrawnOpen = signal(false);
+  readonly rejectedOpen = signal(false);
   readonly waiting = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_WAITING) ?? []);
   readonly rejected = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_REJECTED) ?? []);
   readonly expired = computed(() => this.overview()?.expired ?? []);

@@ -31,11 +31,9 @@
   min-height: 0;
 }
 
-.ratio-conversation-tools {
-  display: flex;
+.ratio-main-title {
   flex: 0 0 auto;
-  justify-content: flex-end;
-  gap: var(--spaceSm);
+  margin-bottom: 0;
 }
 
 .ratio-composer {

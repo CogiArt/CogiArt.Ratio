@@ -1,5 +1,4 @@
-<article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-item-' + item().id">
-  <p class="ratio-memory-kind">{{ kindKey() | translate }}</p>
+<ng-template #body>
   @if (editing()) {
     <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-kind-' + item().id">{{ 'ratio.memory.kind.label' | translate }}</label>
     <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-item-kind-' + item().id" (change)="onKind($event)">
@@ -51,13 +50,18 @@
     <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
     {{ item().originQuote }}
   </p>
-  <p class="ratio-memory-dates">
-    {{ 'ratio.memory.created' | translate: { date: (item().createdUtc | date: dateFormat) } }} ·
-    {{ 'ratio.memory.review' | translate: { date: (item().reviewUtc | date: dateFormat) } }}
-  </p>
+  @if (!onPage()) {
+    <p class="ratio-memory-dates">
+      {{ 'ratio.memory.created' | translate: { date: (item().createdUtc | date: dateFormat) } }} ·
+      {{ 'ratio.memory.review' | translate: { date: (item().reviewUtc | date: dateFormat) } }}
+    </p>
+  }
   @if (errorKey(); as key) {
     <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-item-error-' + item().id">{{ key | translate }}</p>
   }
+</ng-template>
+
+<ng-template #actions>
   <div class="ratio-memory-actions">
     @if (!active()) {
       <span class="ratio-memory-kind">{{ 'ratio.memory.page.withdrawn' | translate }}</span>
@@ -90,4 +94,32 @@
       </button>
     }
   </div>
-</article>
+</ng-template>
+
+@if (onPage()) {
+  <kc-note-card
+    class="ratio-memory-card"
+    role="group"
+    [heading]="kindKey() | translate"
+    [attr.aria-label]="cardLabel()"
+    [attr.id]="'ratio-memory-item-' + item().id"
+  >
+    <kc-icon-book-open kcNoteCardIcon />
+    <span kcNoteCardMeta class="ratio-memory-dates">
+      {{ 'ratio.memory.created' | translate: { date: (item().createdUtc | date: dateFormat) } }} ·
+      {{ 'ratio.memory.review' | translate: { date: (item().reviewUtc | date: dateFormat) } }}
+    </span>
+    <div class="ratio-memory-body">
+      <ng-container *ngTemplateOutlet="body" />
+    </div>
+    <div kcNoteCardFoot class="card-body ratio-memory-foot">
+      <ng-container *ngTemplateOutlet="actions" />
+    </div>
+  </kc-note-card>
+} @else {
+  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-item-' + item().id">
+    <p class="ratio-memory-kind">{{ kindKey() | translate }}</p>
+    <ng-container *ngTemplateOutlet="body" />
+    <ng-container *ngTemplateOutlet="actions" />
+  </article>
+}

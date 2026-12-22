@@ -1,12 +1,10 @@
-<main id="ratio-main-page" class="ratio-main">
-  <h1 id="ratio-main-headline" class="sr-only">{{ 'ratio.app.name' | translate }}</h1>
-
-  <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
+<div id="ratio-main-page" class="ratio-main">
 
   <section id="ratio-chat" class="ratio-chat" [attr.aria-label]="'ratio.chat.label' | translate">
     <div id="ratio-conversation" class="ratio-conversation">
-      <div class="ratio-conversation-tools">
+      <kc-page-title class="ratio-main-title" [heading]="'ratio.app.name' | translate" headingId="ratio-main-headline">
         <button
+          kcPageTitleCommands
           type="button"
           class="btn btn-secondary btn-sm"
           id="ratio-chat-new"
@@ -16,11 +14,12 @@
           {{ 'ratio.chat.new' | translate }}
         </button>
         @if (hosted() && (working() || waiting())) {
-          <button type="button" class="btn btn-secondary btn-sm" id="ratio-chat-cancel" [disabled]="busy()" (click)="cancel()">
+          <button kcPageTitleCommands type="button" class="btn btn-secondary btn-sm" id="ratio-chat-cancel" [disabled]="busy()" (click)="cancel()">
             {{ 'ratio.panel.cancel' | translate }}
           </button>
         }
-      </div>
+      </kc-page-title>
+      <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
       <ratio-conversation-log [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" />
     </div>
 
@@ -47,4 +46,4 @@
       />
     }
   </section>
-</main>
+</div>

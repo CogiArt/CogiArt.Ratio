@@ -12,6 +12,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
+import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
 import { AppearanceCardComponent } from '@cogiart/common/appearance/card';
 import { KcSignInLogCardComponent, KcTotpCardComponent } from '@cogiart/common/auth';
 import { KcLlmSettingsSectionComponent } from '@cogiart/common/llm';
@@ -25,6 +26,8 @@ import { AiSourceFirstDirective } from './ai-source-first.directive';
   selector: 'ratio-settings-page',
   imports: [
     TranslateModule,
+    KcPageTitleComponent,
+    KcSectionHeaderComponent,
     AppearanceCardComponent,
     KcLlmSettingsSectionComponent,
     KcAppLinkSourceCardComponent,
