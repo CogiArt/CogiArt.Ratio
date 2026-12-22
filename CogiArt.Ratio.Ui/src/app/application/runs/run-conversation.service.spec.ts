@@ -73,6 +73,27 @@ describe('the conversation of a page', () => {
     });
   });
 
+  describe('a sign-out', () => {
+    it('empties the conversation at once and lets no late answer bring it back', () => {
+      vi.useFakeTimers();
+      conversation.append(workingRun(RUN_A, 1));
+      conversation.append(answeredRun(RUN_B, 2));
+      vi.advanceTimersByTime(POLL_INTERVAL_MS);
+      const poll = read(RUN_A);
+      conversation.send([], () => undefined);
+      const sending = http.expectOne('/api/runs');
+      conversation.restore();
+      const asked = current();
+
+      conversation.reset();
+
+      expect(ids()).toEqual([]);
+      expect([poll.cancelled, sending.cancelled, asked.cancelled]).toEqual([true, true, true]);
+      expect([conversation.busy(), conversation.restoring(), conversation.held(), conversation.errorKey()]).toEqual([false, false, false, null]);
+      vi.advanceTimersByTime(10_000);
+    });
+  });
+
   describe('cancel', () => {
     it('takes the open run, not a finished one', () => {
       conversation.runs.set([answeredRun(RUN_A, 1), waitingRun(RUN_B, 2, CARD_B)]);

@@ -314,4 +314,22 @@ describe('the conversation of the chat panel across reload and close', () => {
 
     read(RUN_A).flush({ ...waitingRun(RUN_A, 1), messages: [] });
   });
+
+  it('empties itself at once when another window signed out, also against a read still on its way', async () => {
+    await mount();
+    current(RUN_A, RUN_B);
+    answer(answeredRun(RUN_A, 1, 'private answer'));
+    answer(waitingRun(RUN_B, 2));
+    accept(RUN_C);
+    const late = read(RUN_C);
+    app.session.onLoad = 'SignedOut';
+
+    channel.signedOut.next();
+    refresh();
+
+    expect(text()).not.toContain('private answer');
+    expect(find('.ratio-confirm-approve')).toBeNull();
+    expect(late.cancelled).toBe(true);
+    expect(app.session.loads).toBeGreaterThan(0);
+  });
 });

@@ -15,7 +15,8 @@
  * is none. forgetClosed() follows a new conversation started in another window. Allow and Decline are blocked while restore() reads and
  * for CARD_HOLD_MS after any change brought a new card (whatever brought it: a first read, the owner's own request, a poll, a
  * decision, a restore) or moved or removed something above a shown card, and whenever the log says so through holdCards() (a card
- * came into sight or the page scrolled). Cancel takes the newest open run (an older one shown as open is stale).
+ * came into sight or the page scrolled). reset() empties everything at once after a sign-out and drops every request on its way, so
+ * no late answer brings text back. Cancel takes the newest open run (an older one shown as open is stale).
  * @param runs - The runs of this conversation
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
@@ -29,7 +30,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, forkJoin, map, Observable, of, retry, switchMap, throwError, timer } from 'rxjs';
+import { catchError, finalize, forkJoin, map, MonoTypeOperatorFunction, Observable, of, retry, Subject, switchMap, takeUntil, throwError, timer } from 'rxjs';
 import {
   AWAITING_CONFIRMATION,
   CARD_HOLD_MS,
@@ -69,6 +70,7 @@ export class RunConversationService {
   private readonly service = inject(RunsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stalled = new Set<string>();
+  private readonly resets = new Subject<void>();
   private decidingRunId: string | null = null;
   private epoch = 0;
   private restoreEpoch = 0;
@@ -111,6 +113,27 @@ export class RunConversationService {
     });
   }
 
+  reset(): void {
+    this.resets.next();
+    this.touch();
+    clearTimeout(this.holdTimer);
+    this.queuedRestore = null;
+    this.restoreDropped = false;
+    this.restoreFailed = false;
+    this.followsServer = false;
+    this.decidingRunId = null;
+    this.stalled.clear();
+    this.runs.set([]);
+    this.decisions.set({});
+    this.lapsedRuns.set(new Set());
+    this.errorKey.set(null);
+    this.busy.set(false);
+    this.deciding.set(false);
+    this.restoring.set(false);
+    this.rereading.set(0);
+    this.held.set(false);
+  }
+
   canDecide(run: RunView): boolean {
     const moving = this.restoring() || this.rereading() > 0 || this.held();
     return !moving && !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
@@ -141,7 +164,7 @@ export class RunConversationService {
     this.errorKey.set(null);
     this.service
       .decide(run.id, pending.id, decision)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(this.untilDropped())
       .subscribe({
         next: (view) => {
           this.remember(run, pending, decision);
@@ -190,7 +213,7 @@ export class RunConversationService {
       .close(ids)
       .pipe(
         catchError((error: unknown) => (isMissing(error) ? of(undefined) : throwError(() => error))),
-        takeUntilDestroyed(this.destroyRef),
+        this.untilDropped(),
       )
       .subscribe({
         next: () => {
@@ -226,7 +249,7 @@ export class RunConversationService {
       .pipe(
         retryTransient(),
         switchMap((ids) => this.readMissing(anchor === null || ids.includes(anchor) ? ids : [])),
-        takeUntilDestroyed(this.destroyRef),
+        this.untilDropped(),
       )
       .subscribe({
         next: ({ ids, views }) => {
@@ -258,7 +281,7 @@ export class RunConversationService {
     for (const run of this.runs().filter((existing) => existing.status === AWAITING_CONFIRMATION && existing.id !== this.decidingRunId)) {
       this.service
         .read(run.id, 0)
-        .pipe(retryTransient(), takeUntilDestroyed(this.destroyRef))
+        .pipe(retryTransient(), this.untilDropped())
         .subscribe({
           next: (view) => {
             if (isSettled(view)) {
@@ -315,6 +338,10 @@ export class RunConversationService {
     }
   }
 
+  private untilDropped<T>(): MonoTypeOperatorFunction<T> {
+    return (source) => source.pipe(takeUntil(this.resets), takeUntilDestroyed(this.destroyRef));
+  }
+
   private remember(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
     const trace: DecisionTrace = { afterMessage: run.messages.length, decision, app: pending.connectionName, tool: pending.toolName };
     this.decisions.update((decisions) => ({ ...decisions, [run.id]: [...(decisions[run.id] ?? []), trace] }));
@@ -334,7 +361,7 @@ export class RunConversationService {
             this.rereading.update((count) => count - 1);
           }
         }),
-        takeUntilDestroyed(this.destroyRef),
+        this.untilDropped(),
       )
       .subscribe({
         next: (fresh) => {
@@ -350,7 +377,7 @@ export class RunConversationService {
   private resync(runId: string): void {
     this.service
       .read(runId, 0)
-      .pipe(retryTransient(), takeUntilDestroyed(this.destroyRef))
+      .pipe(retryTransient(), this.untilDropped())
       .subscribe({
         next: (view) => {
           this.replace(view);
@@ -371,7 +398,7 @@ export class RunConversationService {
       .pipe(
         switchMap(() => this.service.read(view.id, after)),
         retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }),
-        takeUntilDestroyed(this.destroyRef),
+        this.untilDropped(),
       )
       .subscribe({
         next: (fresh) => {
@@ -400,7 +427,7 @@ export class RunConversationService {
       .pipe(
         switchMap(() => this.service.read(view.id, view.messageCount)),
         retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }),
-        takeUntilDestroyed(this.destroyRef),
+        this.untilDropped(),
       )
       .subscribe({
         next: (fresh) => {
@@ -425,7 +452,7 @@ export class RunConversationService {
 
     this.service
       .read(runId, run.messageCount)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(this.untilDropped())
       .subscribe({
         next: (fresh) => {
           const current = this.runs().find((existing) => existing.id === runId);
@@ -529,7 +556,7 @@ export class RunConversationService {
       .pipe(
         retryTransient(),
         switchMap((ids) => this.readMissing(ids)),
-        takeUntilDestroyed(this.destroyRef),
+        this.untilDropped(),
       )
       .subscribe({
         next: ({ views }) => {
@@ -611,7 +638,7 @@ export class RunConversationService {
   private track(request: Observable<RunView>, done: (view: RunView) => void, failed?: (error: unknown) => void): void {
     this.busy.set(true);
     this.errorKey.set(null);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    request.pipe(this.untilDropped()).subscribe({
       next: (view) => {
         done(view);
         this.busy.set(false);

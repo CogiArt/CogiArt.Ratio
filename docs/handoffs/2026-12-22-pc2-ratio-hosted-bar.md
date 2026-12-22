@@ -58,3 +58,11 @@ Not done: a connect against a real Auditus, `scripts/e2e-dictor.ps1`.
   back, also when it comes into sight.
 - Both checked in headless Edge against a stub of the API (shell marker faked, no Ianus, no database, no model): hidden tab to visible
   and the way back from `/memory` included.
+- **Hosted bar 104 px in a 72 px window:** reproduced. No line below the bar hosted, one-line status, placeholder does not wrap.
+- **Hosted `/ratio` had its own input / no sign-out** (both `3e81590`): not reproducible at HEAD; no composer, Cancel and sign-out
+  visible, Cancel visible in the panel.
+- **Sign-out left bar and panel filled:** the sign-out is now announced over the conversation channel. Designed here; no Auditus
+  clone was available to compare with.
+- **`scripts/e2e-dictor.ps1`:** Ratio gets an unused speech address; the default Dictor folder works from a worktree. The script was
+  not run against real services.
+- Still not seen inside Ianus; no model, Dictor or microphone was involved. The e2e script has not been run since the API changes.

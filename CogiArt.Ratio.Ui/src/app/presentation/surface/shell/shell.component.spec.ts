@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../../testing/fake-session-state.testing';
 import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
 import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
@@ -78,13 +79,15 @@ describe('ShellComponent', () => {
       expect(app.element.querySelector('ratio-settings-page')).not.toBeNull();
     });
 
-    it('signs out and opens the sign-in page', async () => {
-      const app = await signedIn();
+    it('signs out, tells the other windows and opens the sign-in page', async () => {
+      const channel = fakeConversationChannel();
+      const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio', [conversationChannelProvider(channel)]);
       (app.element.querySelector('#ratio-sign-out') as HTMLButtonElement).click();
       await app.fixture.whenStable();
       app.fixture.detectChanges();
       expect(app.router.url.startsWith('/login')).toBe(true);
       expect(app.element.querySelector('kc-sign-in-card')).not.toBeNull();
+      expect(channel.announceSignedOut).toHaveBeenCalledTimes(1);
     });
 
     it('lets the main page fill the area and the other pages scroll in padded area', async () => {

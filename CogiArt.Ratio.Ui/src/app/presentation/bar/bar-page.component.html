@@ -31,16 +31,10 @@
     (settingsRequested)="shell.openSettings()"
   />
 
-  @if (started() && takesRequests()) {
+  @if (started() && !hosted()) {
     <p id="ratio-bar-started" class="ratio-bar-started" role="status">
       {{ 'ratio.bar.started' | translate }}
-      @if (hosted()) {
-        <button type="button" id="ratio-bar-toggle-answer" class="btn btn-link btn-sm ratio-bar-open" (click)="toggleAnswer()">
-          {{ 'ratio.bar.toggle-answer' | translate }}
-        </button>
-      } @else {
-        <a id="ratio-bar-open" class="ratio-bar-open" [routerLink]="ratioUrl">{{ 'ratio.bar.open-in-ratio' | translate }}</a>
-      }
+      <a id="ratio-bar-open" class="ratio-bar-open" [routerLink]="ratioUrl">{{ 'ratio.bar.open-in-ratio' | translate }}</a>
     </p>
   }
 </main>

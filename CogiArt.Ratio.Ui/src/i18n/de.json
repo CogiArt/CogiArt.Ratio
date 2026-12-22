@@ -26,7 +26,6 @@
   "ratio.bar.sign-in-needed": "Melde dich an, um Ratio etwas zu sagen.",
   "ratio.bar.started": "Gestartet. Ratio arbeitet daran.",
   "ratio.bar.title": "Auftrag an Ratio",
-  "ratio.bar.toggle-answer": "Antwort ein- oder ausblenden",
   "ratio.bar.unreachable": "Ratio antwortet nicht.",
   "ratio.call.new-confirmation-needed": "{{app}}: „{{tool}}“ wurde nicht ausgeführt. Die Bestätigung ist verbraucht; für einen neuen Versuch starte einen neuen Auftrag.",
   "ratio.call.outcome-unknown": "{{app}}: „{{tool}}“ wurde möglicherweise ausgeführt – bitte in {{app}} nachsehen. Das Ergebnis ist unbekannt; Ratio wiederholt diesen Aufruf nicht.",

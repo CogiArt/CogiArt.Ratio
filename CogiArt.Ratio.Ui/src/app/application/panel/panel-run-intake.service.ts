@@ -14,7 +14,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, map, mergeMap, of, Subject } from 'rxjs';
+import { catchError, map, mergeMap, of, Subject, takeUntil } from 'rxjs';
 import { AWAITING_CONFIRMATION, HTTP_NOT_FOUND, WORKING } from '../../domain/constants/run.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
@@ -28,6 +28,7 @@ export class PanelRunIntakeService {
   private readonly runs = inject(RunsService);
   private readonly conversation = inject(RunConversationService);
   private readonly queue = new Subject<string>();
+  private readonly resets = new Subject<void>();
   private readonly pending = new Map<string, number>();
   private readonly unread = new Set<string>();
   private readonly unshown = new Set<string>();
@@ -45,6 +46,7 @@ export class PanelRunIntakeService {
             retryTransient(),
             map((view) => ({ runId, view, error: null as unknown })),
             catchError((error: unknown) => of({ runId, view: null as RunView | null, error })),
+            takeUntil(this.resets),
           ),
         ),
         takeUntilDestroyed(inject(DestroyRef)),
@@ -81,6 +83,16 @@ export class PanelRunIntakeService {
 
   pendingIds(): string[] {
     return [...this.pending.keys()].filter((runId) => !this.unshown.has(runId));
+  }
+
+  reset(): void {
+    this.resets.next();
+    this.subject++;
+    this.pending.clear();
+    this.unread.clear();
+    this.unshown.clear();
+    this.expired.set(false);
+    this.noteReading();
   }
 
   forget(runIds: readonly string[]): void {

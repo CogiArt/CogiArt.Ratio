@@ -9,6 +9,24 @@
   gap: var(--spaceXs);
 }
 
+.ratio-chat-status-line {
+  max-width: 40%;
+  min-width: 0;
+
+  p {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.ratio-chat-input-line:placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ratio-chat-input {
   flex: 1 1 auto;
   min-width: 0;

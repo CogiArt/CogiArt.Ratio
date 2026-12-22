@@ -30,6 +30,7 @@ describe('ConversationChannelService', () => {
     service.cleared.subscribe(() => heard.push('cleared'));
     service.closed.subscribe(() => heard.push('closed'));
     service.cardWaiting.subscribe(() => heard.push('card-waiting'));
+    service.signedOut.subscribe(() => heard.push('signed-out'));
   });
 
   it('posts only event names and run ids', () => {
@@ -37,12 +38,14 @@ describe('ConversationChannelService', () => {
     service.announceCleared();
     service.announceClosed();
     service.announceCardWaiting();
+    service.announceSignedOut();
 
     expect(channel.posted).toEqual([
       { type: 'run-accepted', runId: RUN, continuedRunId: EARLIER },
       { type: 'conversation-cleared' },
       { type: 'panel-closed' },
       { type: 'card-waiting' },
+      { type: 'signed-out' },
     ]);
   });
 
@@ -51,8 +54,9 @@ describe('ConversationChannelService', () => {
     channel.messages.next({ type: 'conversation-cleared' });
     channel.messages.next({ type: 'panel-closed' });
     channel.messages.next({ type: 'card-waiting' });
+    channel.messages.next({ type: 'signed-out' });
 
-    expect(heard).toEqual([['accepted', { runId: RUN, continuedRunId: null }], 'cleared', 'closed', 'card-waiting']);
+    expect(heard).toEqual([['accepted', { runId: RUN, continuedRunId: null }], 'cleared', 'closed', 'card-waiting', 'signed-out']);
   });
 
   it.each([

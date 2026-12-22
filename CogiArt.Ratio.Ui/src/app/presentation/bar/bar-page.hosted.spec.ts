@@ -60,13 +60,14 @@ describe('the bar page inside the client shell', () => {
   const escapeFromField = (): void => {
     composerField().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   };
-  const sendRequest = (): void => {
+  const sendRequest = (answer = true): void => {
     const field = composerField();
     field.dispatchEvent(beforeInput('insertText', 'Hello'));
     field.value = 'Hello';
     field.dispatchEvent(inputEvent('insertText', 'Hello'));
     refresh();
     click('ratio-request-composer .kc-bar-send');
+    if (!answer) return;
     TestBed.inject(HttpTestingController)
       .expectOne('/api/runs')
       .flush({ id: RUN_ID, status: 'Answered', stopReason: 'None', messages: [], messageCount: 0, pending: [], notices: [], callNotices: [], memory: EMPTY_RUN_MEMORY });
@@ -246,13 +247,22 @@ describe('the bar page inside the client shell', () => {
       expect(TestBed.inject(SettingsRequestService).requested()).toBeNull();
     });
 
-    it('signals the accepted run and offers the answer toggle instead of a link into Ratio', () => {
+    it('shows a failure as one line with the whole text as its title', () => {
+      sendRequest(false);
+      TestBed.inject(HttpTestingController).expectOne('/api/runs').flush({}, { status: 500, statusText: 'Server Error' });
+      app.fixture.detectChanges();
+
+      const status = find('.ratio-chat-status') as HTMLElement;
+      expect(status.classList.contains('ratio-chat-status-line')).toBe(true);
+      expect(find('#ratio-chat-error')?.getAttribute('title')).toBe('ratio.error.failed');
+    });
+
+    it('signals the accepted run and adds no line under the bar, which would not fit the shell window', () => {
       sendRequest();
 
       expect(signals.sent.mock.calls).toEqual([[RUN_ID]]);
+      expect(find('#ratio-bar-started')).toBeNull();
       expect(find('#ratio-bar-open')).toBeNull();
-      click('#ratio-bar-toggle-answer');
-      expect(signals.toggleAnswer).toHaveBeenCalledTimes(1);
       expect(app.router.url).toBe('/bar');
     });
   });

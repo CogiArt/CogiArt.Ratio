@@ -18,7 +18,8 @@
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" closes the conversation on the server (a waiting
  * card is cancelled; refused while a run works) and then forgets the earlier runs. A new conversation started in the chat panel is
- * heard over the channel: finished and cancelled runs leave the page, runs that work or still wait stay.
+ * heard over the channel: finished and cancelled runs leave the page, runs that work or still wait stay. A sign-out in another window
+ * empties conversation, cards and composer at once and reads the session again, so the page leads to the sign-in.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
  * scrolls into view, otherwise the scroll position stays. Each card the owner decided leaves a one-line trace (allowed or declined, app
  * and tool) where the conversation stood when it was decided; the run API keeps no decided cards, so the page keeps these traces per run
@@ -44,6 +45,7 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { merge } from 'rxjs';
@@ -73,6 +75,7 @@ export class MainPageComponent {
   private readonly log = viewChild.required(ConversationLogComponent);
   private readonly channel = inject(ConversationChannelService);
   private readonly document = inject(DOCUMENT);
+  private readonly session = inject(SessionStateService);
   private wasHidden = false;
 
   readonly visible = input(true);
@@ -94,6 +97,11 @@ export class MainPageComponent {
 
   constructor() {
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.conversation.forgetClosed());
+    this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.conversation.reset();
+      this.composer()?.clear();
+      this.session.load().subscribe();
+    });
     merge(this.channel.accepted, this.channel.cardWaiting)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.takeFromBar());

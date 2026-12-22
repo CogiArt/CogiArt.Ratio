@@ -9,17 +9,18 @@
  * on the html element while the page lives) and the field has the focus when the page opens and after each send.
  * In a plain browser the confirmation links to the main page, where the run appears in the conversation. Inside the client shell
  * (KcShellHostService) the page reports ready at once, the composer shows grip, fold, settings and conversation toggle, each sent to
- * the shell through ShellSignalService, an accepted run is signalled with its id, and the confirmation offers to show or hide the
- * answer instead of the link. The route has no guard there: while there is no session the access frame shows the state (the composer
+ * the shell through ShellSignalService and an accepted run is signalled with its id. The route has no guard there: while there is no session the access frame shows the state (the composer
  * is only hidden and its microphone locked, so the draft survives and nothing records), and the session is checked again when the window
- * gets the focus or becomes visible.
+ * gets the focus or becomes visible. The shell's window is one bar high, so hosted nothing is added below the bar (no confirmation
+ * line; the panel shows the run) and the composer shows its status as one line.
  * Only there a request continues the conversation of the last accepted one: the accepted run is announced to the chat panel
  * (ConversationChannelService, ids only). The conversation is forgotten when the panel starts a new one or the server no longer knows
  * it (404, the text stays); Escape, fold and a closed panel count the answer as not shown. Hosted, the run to continue is taken from the
  * server's current conversation when the bar can take requests, when it becomes visible and after a new conversation started while a
  * request was on its way, so a reload keeps the conversation and bar and panel agree. A request refused because a card waits keeps the
  * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
- * continues that run.
+ * continues that run. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
+ * drops a request on its way.
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param started - True after a request was accepted, until the next send
@@ -30,6 +31,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, afterNextRender
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntil } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
@@ -96,6 +98,7 @@ export class BarPageComponent implements OnInit {
     this.destroyRef.onDestroy(() => root.classList.remove(BAR_PAGE_CLASS));
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.forgetConversation());
     this.channel.closed.pipe(takeUntilDestroyed()).subscribe(() => this.answerShown.set(false));
+    this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
     afterNextRender(() => this.composer().focus());
     afterRenderEffect(() => {
       const ready = this.takesRequests();
@@ -144,7 +147,7 @@ export class BarPageComponent implements OnInit {
     this.sends++;
     this.service
       .start(segments, continued)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.channel.signedOut), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (run) => {
           this.composer().clear();
@@ -169,6 +172,17 @@ export class BarPageComponent implements OnInit {
           this.busy.set(false);
         },
       });
+  }
+
+  private signedOut(): void {
+    this.composer().speech.cancel();
+    this.composer().clear();
+    this.forgetConversation();
+    this.busy.set(false);
+    this.errorKey.set(null);
+    this.started.set(false);
+    this.answerShown.set(false);
+    this.session.load().subscribe();
   }
 
   private showWaiting(runId: string, conversation: number): void {

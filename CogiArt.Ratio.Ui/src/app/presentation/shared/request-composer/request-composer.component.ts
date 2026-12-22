@@ -17,7 +17,8 @@
  * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
  * @param stopRequested - Emits when the owner presses the stop button of the frame
  * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
- *   counts from the whole page; false (the main page and the plain browser) shows none of them
+ *   counts from the whole page, and the status beside the field is one truncated line with its text as title (the shell's window is
+ *   one bar high); false (the main page and the plain browser) shows none of them
  * @param conversationShown - Whether the answer is shown, for the conversation toggle
  * @param moveStarted - The primary button went down on the grip
  * @param foldRequested - The fold command was used

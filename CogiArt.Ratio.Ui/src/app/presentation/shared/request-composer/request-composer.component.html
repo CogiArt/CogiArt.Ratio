@@ -22,9 +22,9 @@
   (dictated)="dictated($event)"
 >
   @if (activityKey() || waiting() || errorKey()) {
-    <div kcBarStatus class="ratio-chat-status">
+    <div kcBarStatus class="ratio-chat-status" [class.ratio-chat-status-line]="shellControls()">
       @if (activityKey(); as key) {
-        <p id="ratio-chat-working" class="ratio-chat-working" role="status">
+        <p id="ratio-chat-working" class="ratio-chat-working" role="status" [attr.title]="shellControls() ? (key | translate) : null">
           <span class="spinner-border spinner-border-sm ratio-chat-spinner" aria-hidden="true"></span>
           {{ key | translate }}
         </p>
@@ -35,7 +35,7 @@
       }
 
       @if (errorKey(); as key) {
-        <p id="ratio-chat-error" class="ratio-chat-error" role="alert">{{ key | translate }}</p>
+        <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
       }
     </div>
   }
@@ -67,6 +67,7 @@
     #chatInput
     id="ratio-chat-input"
     class="form-control ratio-chat-input"
+    [class.ratio-chat-input-line]="shellControls()"
     rows="1"
     kcBarGrow
     [attr.aria-describedby]="segments().length > 0 ? 'ratio-chat-segments' : null"

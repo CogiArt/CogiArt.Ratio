@@ -220,6 +220,23 @@ describe('the bar and the conversation', () => {
     expect(expanded()).toBe('false');
   });
 
+  it('empties the field at once when another window signed out, forgets the run to continue and takes no late answer', async () => {
+    await mount();
+    accept(FIRST);
+    const late = submit('unsent secret');
+    app.session.onLoad = 'SignedOut';
+
+    channel.signedOut.next();
+    refresh();
+
+    expect(field().value).toBe('');
+    expect(late.cancelled).toBe(true);
+    app.session.set('SignedIn');
+    app.session.onLoad = 'SignedIn';
+    refresh();
+    expect(accept(SECOND)).toBeNull();
+  });
+
   describe('talking while blocked', () => {
     const pressSpace = async (state: 'SignedIn' | 'SignedOut') => {
       localStorage.setItem(TALK_MODE_KEY, 'on');

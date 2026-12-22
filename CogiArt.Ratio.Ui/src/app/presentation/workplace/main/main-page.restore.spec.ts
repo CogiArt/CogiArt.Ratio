@@ -81,4 +81,22 @@ describe('the main page across reload and hidden window', () => {
 
     http().expectNone(CURRENT_URL);
   });
+
+  it('empties conversation and input when another window signed out', () => {
+    const { fixture, element } = render(true);
+    http().expectOne(CURRENT_URL).flush({ runIds: [RUN_A] });
+    read().flush(answeredRun(RUN_A, 1, 'private answer'));
+    const field = element.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
+    field.dispatchEvent(beforeInput('insertText', 'unsent'));
+    field.value = 'unsent';
+    field.dispatchEvent(inputEvent('insertText', 'unsent'));
+    fixture.detectChanges();
+
+    channel.signedOut.next();
+    fixture.detectChanges();
+
+    expect(element.textContent).not.toContain('private answer');
+    expect(field.value).toBe('');
+    http().expectOne('/api/session').flush({ state: 'SignedOut' });
+  });
 });

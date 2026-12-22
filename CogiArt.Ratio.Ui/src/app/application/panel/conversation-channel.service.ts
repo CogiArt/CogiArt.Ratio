@@ -4,7 +4,8 @@
  * What the input bar, the chat panel and the main page tell each other, only run ids and events (the main page inside the client shell
  * hears what the bar announces): the bar announces an accepted run (with the run it
  * continued, or null for a new conversation) or that a request was refused because a card waits (the panel then shows the current
- * conversation), the panel announces a new conversation and that it was closed. Anything else that
+ * conversation), the panel announces a new conversation and that it was closed, and a sign-out is announced so every other window
+ * empties itself at once (the event only, no content). Anything else that
  * arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
@@ -15,6 +16,7 @@ import {
   PANEL_CLOSED_MESSAGE,
   RUN_ACCEPTED_MESSAGE,
   RUN_ID_PATTERN,
+  SIGNED_OUT_MESSAGE,
 } from '../../domain/constants/panel.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
 import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/conversation-broadcast.channel';
@@ -39,6 +41,7 @@ export class ConversationChannelService {
   readonly cleared: Observable<void> = this.event(CONVERSATION_CLEARED_MESSAGE);
   readonly closed: Observable<void> = this.event(PANEL_CLOSED_MESSAGE);
   readonly cardWaiting: Observable<void> = this.event(CARD_WAITING_MESSAGE);
+  readonly signedOut: Observable<void> = this.event(SIGNED_OUT_MESSAGE);
 
   announceAccepted(runId: string, continuedRunId: string | null): void {
     this.channel.post({ type: RUN_ACCEPTED_MESSAGE, runId, continuedRunId });
@@ -50,6 +53,10 @@ export class ConversationChannelService {
 
   announceClosed(): void {
     this.channel.post({ type: PANEL_CLOSED_MESSAGE });
+  }
+
+  announceSignedOut(): void {
+    this.channel.post({ type: SIGNED_OUT_MESSAGE });
   }
 
   announceCardWaiting(): void {

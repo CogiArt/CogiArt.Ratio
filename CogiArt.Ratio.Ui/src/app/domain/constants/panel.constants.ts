@@ -13,5 +13,6 @@ export const RUN_ACCEPTED_MESSAGE = 'run-accepted';
 export const CONVERSATION_CLEARED_MESSAGE = 'conversation-cleared';
 export const PANEL_CLOSED_MESSAGE = 'panel-closed';
 export const CARD_WAITING_MESSAGE = 'card-waiting';
+export const SIGNED_OUT_MESSAGE = 'signed-out';
 export const PANEL_EMPTY_KEY = 'ratio.panel.empty';
 export const PANEL_EXPIRED_KEY = 'ratio.panel.expired';

@@ -26,7 +26,6 @@
   "ratio.bar.sign-in-needed": "Accedi per chiedere qualcosa a Ratio.",
   "ratio.bar.started": "Avviata. Ratio ci sta lavorando.",
   "ratio.bar.title": "Richiesta a Ratio",
-  "ratio.bar.toggle-answer": "Mostra o nascondi la risposta",
   "ratio.bar.unreachable": "Ratio non risponde.",
   "ratio.call.new-confirmation-needed": "{{app}}: «{{tool}}» non è stato eseguito. La conferma è stata usata; per un nuovo tentativo avvia una nuova richiesta.",
   "ratio.call.outcome-unknown": "{{app}}: «{{tool}}» potrebbe essere stato eseguito – controlla in {{app}}. Il risultato è sconosciuto; Ratio non ripete questa chiamata.",

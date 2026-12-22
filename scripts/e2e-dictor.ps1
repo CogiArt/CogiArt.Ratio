@@ -10,7 +10,8 @@ scenarios: read, write with confirmation and job wait, names-last, cancel, wrong
 started, drops both databases and deletes -WorkRoot (unless -Keep). Never touches the owner's Dictor (5090, database dictor),
 Klacks.Stt (5095) or Ratio (5100, database ratio).
 .PARAMETER DictorRepo
-Folder of the CogiArt.Dictor working copy to build (its submodule common/CogiArt.Common must be checked out).
+Folder of the CogiArt.Dictor working copy to build (its submodule common/CogiArt.Common must be checked out). Default: the folder
+CogiArt.Dictor beside the main working copy of this repository (also when the script runs from a git worktree).
 .PARAMETER WorkRoot
 Throwaway folder for build output, data roots, key rings and logs; deleted at the end unless -Keep.
 .PARAMETER DictorPort
@@ -20,7 +21,7 @@ Loopback port of the throwaway Ratio.
 .PARAMETER FakeModelPort
 Loopback port of the fake model server.
 .PARAMETER UnusedSpeechPort
-A loopback port nothing listens on; Dictor's speech service address points there.
+A loopback port nothing listens on; the speech service address of the throwaway Dictor and Ratio points there.
 .PARAMETER SkipBuild
 Use the build output already in -WorkRoot.
 .PARAMETER Keep
@@ -29,7 +30,7 @@ Keep -WorkRoot, the databases and the logs after the run (processes are stopped 
 Wait before each build until this much memory is free.
 #>
 param(
-    [string]$DictorRepo = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'CogiArt.Dictor'),
+    [string]$DictorRepo,
     [string]$WorkRoot = (Join-Path ([IO.Path]::GetTempPath()) 'ratio-e2e-dictor'),
     [int]$DictorPort = 5193,
     [int]$RatioPort = 5194,
@@ -43,6 +44,11 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $RatioRepo = Split-Path -Parent $PSScriptRoot
+if (-not $DictorRepo) {
+    $gitFolder = git -C $RatioRepo rev-parse --path-format=absolute --git-common-dir
+    if ($LASTEXITCODE -ne 0) { throw "Cannot find the main working copy of $RatioRepo; pass -DictorRepo." }
+    $DictorRepo = Join-Path (Split-Path -Parent (Split-Path -Parent $gitFolder)) 'CogiArt.Dictor'
+}
 $DictorDatabase = 'dictor_e2e_ratio'
 $RatioDatabase = 'ratio_e2e'
 $DatabaseHost = 'localhost'
@@ -402,7 +408,8 @@ try {
 
     $ratioConnection = "Host=$DatabaseHost;Port=$DatabasePort;Database=$RatioDatabase;Username=$DatabaseUser;Password=$DatabasePassword"
     $ratio = Start-Owned (Join-Path $ratioBin 'CogiArt.Ratio.Api.exe') @(
-        "--urls=$RatioBase", "--ConnectionStrings:Default=$ratioConnection", "--Security:KeyRingPath=$ratioKeyRing", $quietDatabaseLog
+        "--urls=$RatioBase", "--ConnectionStrings:Default=$ratioConnection", "--Security:KeyRingPath=$ratioKeyRing",
+        "--Speech:LocalSttUrl=http://127.0.0.1:$UnusedSpeechPort/", $quietDatabaseLog
     ) $ratioBin (Join-Path $logs 'ratio.log') $environment
     Wait-Http "$RatioBase/api/session" $ratio
 

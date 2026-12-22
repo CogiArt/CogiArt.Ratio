@@ -637,9 +637,15 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `card-waiting` (no id: the panel takes the current conversation, which is the waiting one, with its card held). Panel:
   `conversation-cleared` (the bar stops continuing; the main page drops finished and cancelled runs, keeping those that work or wait; the main page announces it too), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
   the bar and keeps the text; a 409 keeps text and conversation.
+- **Sign-out:** the header announces `signed-out` (the event only) after the server ended the session. Bar, panel and main page of the
+  other windows empty conversation, cards and composer at once, drop every request on its way and read the session again. A session
+  that only expired or was ended elsewhere (no announcement) is still noticed at the next request or focus and keeps the draft.
 - A request refused because a card waits (bar hosted and plain, main page): the text and its origins stay, the hint
   `ratio.error.confirmation-waiting` appears. Hosted, the bar posts `card-waiting`, sends `__sent?orderId=<waiting run>` (the signal that
   shows the panel; never the toggle, which could hide it) and continues that run. The main page takes the current conversation.
+- The hosted bar's window is one bar high (72 px): nothing is rendered below the bar (no "started" line; the panel shows the run, the
+  conversation toggle shows or hides it), and the status beside the field (working, card waiting, error) is one truncated line with
+  the whole text as `title`; the empty field's placeholder does not wrap. Measured 72 px at 900, 640 and 420 px wide.
 - The app window inside the shell (owner's model "one web app, three faces") keeps header, navigation and footer like a plain browser.
   Only the main page differs: the shell's bar is the input, so it renders no request composer (nothing there can record; the
   microphone test card of the settings still can, on the owner's click), shows `ratio.panel.empty` while empty, shows the working
@@ -680,10 +686,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 
 ## End-to-end test against a real Dictor
 
-`scripts/e2e-dictor.ps1` builds Dictor (default `..\CogiArt.Dictor`) and Ratio with `--artifacts-path` into a throwaway work root
+`scripts/e2e-dictor.ps1` builds Dictor (default: `CogiArt.Dictor` beside the main working copy, also from a worktree) and Ratio with `--artifacts-path` into a throwaway work root
 (default `%TEMP%\ratio-e2e-dictor`), starts a scripted fake model (`scripts/e2e/fake-llm-server.mjs`, Node, loopback only, no key),
 a Dictor on 5193 (database `dictor_e2e_ratio`, its own data root, temp folder and an unused speech port) and a Ratio on 5194
-(database `ratio_e2e`, its own key ring), both in the environment `E2E` (so no `appsettings.Development.json` with the owner's
+(database `ratio_e2e`, its own key ring, the same unused speech port; `EndToEndScriptGuardTests`), both in the environment `E2E` (so no `appsettings.Development.json` with the owner's
 databases loads), and runs: read, write (card, confirm, Dictor job, job wait), names-last, cancel (card waiting, write in flight, job
 wait), wrong and revoked token. It stops only its own processes, drops both databases and deletes the work root (`-Keep` keeps them). It
 refuses the owner's ports (5090, 5095, 5100). The fake model's writing lane is held so Dictor answers "working" after its job wait (15 s since Dictor `16ef542`, 25 s when the script first ran green);
