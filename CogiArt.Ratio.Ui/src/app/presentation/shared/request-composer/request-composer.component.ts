@@ -15,6 +15,14 @@
  * @param errorKey - The i18n key of the last failure, or null
  * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
  * @param stopRequested - Emits when the owner presses the stop button of the frame
+ * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
+ *   counts from the whole page; false (the main page and the plain browser) shows none of them
+ * @param conversationShown - Whether the answer is shown, for the conversation toggle
+ * @param moveStarted - The primary button went down on the grip
+ * @param foldRequested - The fold command was used
+ * @param escaped - Escape was pressed while no recording ran
+ * @param conversationToggled - The conversation toggle was used
+ * @param settingsRequested - The settings command was used
  * @param draft - The owner's open words in the input
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind, and the input points to the list with aria-describedby while it exists
@@ -23,13 +31,18 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import {
   KcBarComponent,
   KcBarDictation,
+  KcBarEscapeScope,
   KcBarFieldDirective,
   KcBarForeignInsertion,
   KcBarSegmentsDirective,
   KcBarStatusDirective,
   KcBarSubmission,
+  KcBarTrailingDirective,
 } from '@cogiart/common/bar';
+import { KcIconCommandDirective } from '@cogiart/common/core';
 import { SpeechInputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
+import { FaIconComponent } from '@fortawesome/angular-fontawesome';
+import { faGear } from '@fortawesome/free-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
@@ -44,7 +57,7 @@ import { RequestSegment } from '../../../domain/models/runs/request-segment.inte
 
 @Component({
   selector: 'ratio-request-composer',
-  imports: [TranslateModule, KcBarComponent, KcBarFieldDirective, KcBarSegmentsDirective, KcBarStatusDirective],
+  imports: [TranslateModule, KcBarComponent, KcBarFieldDirective, KcBarSegmentsDirective, KcBarStatusDirective, KcBarTrailingDirective, KcIconCommandDirective, FaIconComponent],
   providers: [SpeechInputController],
   templateUrl: './request-composer.component.html',
   styleUrl: './request-composer.component.scss',
@@ -62,6 +75,16 @@ export class RequestComposerComponent {
   readonly errorKey = input<string | null>(null);
   readonly submitted = output<RequestSegment[]>();
   readonly stopRequested = output<void>();
+  readonly shellControls = input(false);
+  readonly conversationShown = input(false);
+  readonly moveStarted = output<void>();
+  readonly foldRequested = output<void>();
+  readonly escaped = output<void>();
+  readonly conversationToggled = output<void>();
+  readonly settingsRequested = output<void>();
+
+  readonly escapeScope = computed(() => (this.shellControls() ? KcBarEscapeScope.DOCUMENT : KcBarEscapeScope.BAR));
+  readonly settingsIcon = faGear;
 
   readonly draft = signal('');
   readonly segments = signal<RequestSegment[]>([]);

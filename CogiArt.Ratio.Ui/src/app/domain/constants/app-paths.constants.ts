@@ -18,6 +18,7 @@ export const AppPaths = {
 export const ROOT_URL = '/';
 export const LOGIN_URL = `/${AppPaths.LOGIN}`;
 export const SETUP_URL = `/${AppPaths.SETUP}`;
+export const BAR_URL = `/${AppPaths.BAR}`;
 export const RATIO_URL = `/${AppPaths.RATIO}`;
 export const MEMORY_URL = `/${AppPaths.MEMORY}`;
 export const SETTINGS_URL = `/${AppPaths.SETTINGS}`;

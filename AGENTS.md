@@ -298,7 +298,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   and `Dictated` to `Speech` and everything else (pasted text and text inserted by code) to `Pasted`; `Foreign` never becomes `Speech`; the table must name exactly the library's origins (spec), so a new origin
   fails there until Ratio decides. Foreign text is cancelled in the field and handed out as `{ before, inserted, after, beforeRuns, afterRuns }`: it becomes a
   read-only, marked block with a remove button, the draft becomes the text after it, and the owner's words before it keep the kind of their own
-  origins (`beforeRuns`, delivered by the frame with the event, fail-closed Foreign there; the page keeps no runs of its own). The bar hides the controls Ratio has no use for (`showGrip`, `showFold`, `showConversation` false) and its stop button is the only cancel (also while a run only waits for a decision). A drop or
+  origins (`beforeRuns`, delivered by the frame with the event, fail-closed Foreign there; the page keeps no runs of its own). On the main page and in a plain browser the bar hides the controls Ratio has no use for (`showGrip`, `showFold`, `showConversation` false; hosted `/bar` shows them, see "Client shell") and its stop button is the only cancel (also while a run only waits for a decision). A drop or
   paste never deletes text: the block lands at the START of the selection and marked text stays behind it. An insertion that is empty after
   trimming creates no block and changes nothing. Undo and redo (and any input whose text to take over is empty) only cancel the browser's
   action. Send builds the segments from the runs of the field only through `segmentKindOfOrigin`. Enter sends, Shift+Enter is a line break
@@ -520,8 +520,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   exceptions, no permitted bindings, no allowlist; a new one needs a reason in the testing file.
 - Icon commands: the base look is Common's `standard-icon-command.scss`; `icon-command-global-only.guard.spec.ts` forbids a mixin or
   a second load in Ratio. Symbols with a meaning (circling arrows, magnifying glass, step back, cloud with an arrow down) come only
-  from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Ratio files. Ratio has no icon
-  commands yet; its buttons are text buttons (`btn`).
+  from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Ratio files. Ratio's only icon
+  command is the settings gear of the hosted bar; its other buttons are text buttons (`btn`).
 - Ratio's own global stylesheet is `src/styles.scss` (listed after `kc-global.scss` in `angular.json`); it loads
   `src/assets/standard-styles/standard-card.scss` with `.card-outline` (thin `--cardBorderColor` border, `--radiusMd`).
 - Check of 2026-12-19 against Auditus: Auditus' `.surface-panel` has `--radiusLg` and is used for the assistant surface (action card,
@@ -553,6 +553,20 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   (design Night decision 11): this deviates from the stage-1 design (section 2) and from the direction entry, which put the selection
   core into CogiArt.Common. They are small, pure and free of Ratio types beyond the item, so the move is a copy. The owner's answer
   (design section 16, question 2) is open; when it comes, it goes here.
+
+## Client shell (Ianus)
+
+- Hosted is only what `KcShellHostService.isHosted()` says (the shell's `__KC_SHELL__`; guard `shell-detection.guard.spec.ts`).
+- Signals are real page navigations (`ShellSignalService`, paths in `domain/constants/shell-signal.constants.ts`), never the router,
+  and never sent when not hosted. The shell cancels them.
+- Hosted `/bar` has no guard: it sends `__ready?contract=1` at once, shows loading, signed out, setup required or unreachable itself
+  (the composer is only hidden, so the draft survives; a running recording is cancelled when the session is gone) and never navigates
+  the bar window to the sign-in page. Grip, fold, Escape, conversation toggle, settings and an accepted run (`__sent?orderId=`) are
+  signalled. Not hosted, `/bar` behaves as before (signed-in guard).
+- Hosted pages have no header and navigation, so settings and memory link to each other.
+- Open: `/panel` (not built; the shell's answer window loads the whole app until then), the golden copy of the shell contract (the
+  shell repo has none yet), stopping dictation when the window is hidden (comes with CogiArt.Common), and no caller for
+  `__shell/mic-privacy` (CogiArt.Common has no hook). Proven by spec only, never in a real shell.
 
 ## Main page layout
 

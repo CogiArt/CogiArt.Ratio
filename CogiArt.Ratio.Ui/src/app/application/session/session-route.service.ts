@@ -5,13 +5,14 @@
  * this service navigates. A session that ended (state SignedOut or SetupRequired) leads from any page to the sign-in or the setup
  * page with the page the owner was on (several calls that fail together navigate once, because the auth pages never navigate away
  * from themselves); a sign-in or setup that succeeded leads from the auth page to the page the owner wanted. Created once by the root
- * component.
+ * component. Inside the client shell the bar page is left where it is: it shows the session state itself.
  */
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
-import { LOGIN_URL, RETURN_URL_PARAMETER, SETUP_URL } from '../../domain/constants/app-paths.constants';
-import { isAuthPageUrl, isSetupPageUrl, safeReturnUrl } from '../../domain/helpers/return-url.helper';
+import { KcShellHostService } from '@cogiart/common/core';
+import { BAR_URL, LOGIN_URL, RETURN_URL_PARAMETER, SETUP_URL } from '../../domain/constants/app-paths.constants';
+import { isAuthPageUrl, isSetupPageUrl, isUrlOfPage, safeReturnUrl } from '../../domain/helpers/return-url.helper';
 
 const SIGNED_IN: SessionStateName = 'SignedIn';
 const SETUP_REQUIRED: SessionStateName = 'SetupRequired';
@@ -20,6 +21,7 @@ const SETUP_REQUIRED: SessionStateName = 'SetupRequired';
 export class SessionRouteService {
   private readonly session = inject(SessionStateService);
   private readonly router = inject(Router);
+  private readonly host = inject(KcShellHostService);
 
   constructor() {
     effect(() => {
@@ -32,6 +34,7 @@ export class SessionRouteService {
 
   private follow(name: SessionStateName): void {
     const url = this.pageUrl();
+    if (this.host.isHosted() && isUrlOfPage(url, BAR_URL)) return;
     const onAuthPage = isAuthPageUrl(url);
     const onSetupPage = isSetupPageUrl(url);
     if (name === SIGNED_IN && onAuthPage) {

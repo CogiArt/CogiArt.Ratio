@@ -3,7 +3,7 @@
 /**
  * Composition root of Ratio: router (the query parameter of the settings route becomes the input of the page), HTTP client with the request guard header and the session interceptor (a 401 loads the session state
  * again), translations (library texts merged with Ratio's own), the library configuration with the four UI languages, Ratio's
- * notifier, the speech settings opener, and the start of theme and language. The first page waits until the language file is loaded.
+ * notifier, the speech settings opener, the microphone permission reset of the client shell, and the start of theme and language. The first page waits until the language file is loaded.
  */
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer } from '@angular/core';
@@ -16,6 +16,7 @@ import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from '.
 import { routes } from './app.routes';
 import { RatioNotifier } from './presentation/toast/ratio-notifier';
 import { ratioRequestInterceptor } from './infrastructure/http/ratio-request.interceptor';
+import { provideShellMicPermissionReset } from './application/shell/provide-shell-mic-permission-reset';
 import { provideSpeechSettingsOpener } from './application/speech/provide-speech-settings-opener';
 import { sessionExpiredInterceptor } from './application/session/session-expired.interceptor';
 import { RatioTranslateLoader } from './infrastructure/i18n/ratio-translate-loader';
@@ -32,6 +33,7 @@ export const appConfig: ApplicationConfig = {
       notifier: RatioNotifier,
     }),
     provideSpeechSettingsOpener(),
+    provideShellMicPermissionReset(),
     importProvidersFrom(
       TranslateModule.forRoot({
         loader: { provide: TranslateLoader, useFactory: () => kcTranslateLoader(new RatioTranslateLoader()) },

@@ -2,6 +2,10 @@
   display: block;
 }
 
+.ratio-bar-composer[hidden] {
+  display: none;
+}
+
 .ratio-bar {
   box-sizing: border-box;
   display: flex;

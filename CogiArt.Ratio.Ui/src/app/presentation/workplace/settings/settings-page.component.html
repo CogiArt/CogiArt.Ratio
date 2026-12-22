@@ -3,6 +3,10 @@
     {{ 'ratio.settings.title' | translate }}
   </h1>
 
+  @if (hosted()) {
+    <a id="ratio-settings-memory-link" class="btn btn-secondary btn-sm" [routerLink]="memoryUrl">{{ 'ratio.settings.open-memory' | translate }}</a>
+  }
+
   <section aria-labelledby="ratio-settings-appearance-heading">
     <h2 id="ratio-settings-appearance-heading" class="ratio-settings-section-heading">
       {{ 'ratio.settings.section.appearance' | translate }}

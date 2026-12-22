@@ -12,6 +12,7 @@ import { EnvironmentProviders, importProvidersFrom, Provider } from '@angular/co
 import { NgbConfig } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
+import { provideShellMicPermissionReset } from '../application/shell/provide-shell-mic-permission-reset';
 import { provideSpeechSettingsOpener } from '../application/speech/provide-speech-settings-opener';
 import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from '../domain/constants/common.constants';
 import { RatioNotifier } from '../presentation/toast/ratio-notifier';
@@ -31,6 +32,7 @@ export function ratioTestProviders(): (Provider | EnvironmentProviders)[] {
     }),
     { provide: NgbConfig, useFactory: withoutNgbAnimation },
     provideSpeechSettingsOpener(),
+    provideShellMicPermissionReset(),
     importProvidersFrom(TranslateModule.forRoot()),
   ];
 }

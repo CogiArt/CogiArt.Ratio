@@ -1,0 +1,24 @@
+<kc-bar
+  role="conduct"
+  [roleName]="'ratio.role' | translate"
+  [showConversation]="false"
+  [canSend]="false"
+  [escapeScope]="escapeScope"
+  (moveStarted)="moveStarted.emit()"
+  (foldRequested)="foldRequested.emit()"
+  (escaped)="escaped.emit()"
+>
+  <span kcBarReplace class="ratio-bar-access">
+    <span id="ratio-bar-access" role="status">{{ textKey() | translate }}</span>
+    @if (offersSignIn()) {
+      <button type="button" id="ratio-bar-sign-in" class="btn btn-primary btn-sm" (click)="signInRequested.emit()">
+        {{ 'ratio.bar.sign-in' | translate }}
+      </button>
+    }
+    @if (offersRetry()) {
+      <button type="button" id="ratio-bar-retry" class="btn btn-primary btn-sm" (click)="retryRequested.emit()">
+        {{ 'ratio.session.retry' | translate }}
+      </button>
+    }
+  </span>
+</kc-bar>

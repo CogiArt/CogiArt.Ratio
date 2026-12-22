@@ -1,20 +1,45 @@
 <main id="ratio-bar-page" class="ratio-bar">
   <h1 id="ratio-bar-headline" class="sr-only">{{ 'ratio.bar.title' | translate }}</h1>
 
+  @if (blockedState(); as state) {
+    <ratio-bar-access-frame
+      [access]="state"
+      (moveStarted)="shell.drag()"
+      (foldRequested)="shell.close()"
+      (escaped)="shell.escape()"
+      (signInRequested)="shell.login()"
+      (retryRequested)="recheckSession()"
+    />
+  }
+
   <ratio-request-composer
     class="ratio-bar-composer"
+    [hidden]="!takesRequests()"
+    [shellControls]="hosted() && takesRequests()"
+    [conversationShown]="answerShown()"
     [busy]="busy()"
     [working]="false"
     [waiting]="false"
     [activityKey]="activityKey()"
     [errorKey]="errorKey()"
     (submitted)="send($event)"
+    (moveStarted)="shell.drag()"
+    (foldRequested)="shell.close()"
+    (escaped)="onEscape()"
+    (conversationToggled)="toggleAnswer()"
+    (settingsRequested)="shell.openSettings()"
   />
 
-  @if (started()) {
+  @if (started() && takesRequests()) {
     <p id="ratio-bar-started" class="ratio-bar-started" role="status">
       {{ 'ratio.bar.started' | translate }}
-      <a id="ratio-bar-open" class="ratio-bar-open" [routerLink]="ratioUrl">{{ 'ratio.bar.open-in-ratio' | translate }}</a>
+      @if (hosted()) {
+        <button type="button" id="ratio-bar-toggle-answer" class="btn btn-link btn-sm ratio-bar-open" (click)="toggleAnswer()">
+          {{ 'ratio.bar.toggle-answer' | translate }}
+        </button>
+      } @else {
+        <a id="ratio-bar-open" class="ratio-bar-open" [routerLink]="ratioUrl">{{ 'ratio.bar.open-in-ratio' | translate }}</a>
+      }
     </p>
   }
 </main>

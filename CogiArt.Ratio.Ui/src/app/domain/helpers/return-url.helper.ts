@@ -34,6 +34,10 @@ const isSafeInAppPath = (value: string): boolean =>
 
 const pathOf = (url: string): string => url.split(PATH_END)[0].replace(TRAILING_SLASHES, '').toLowerCase();
 
+export function isUrlOfPage(url: string, pageUrl: string): boolean {
+  return pathOf(url) === pageUrl;
+}
+
 export function isSetupPageUrl(url: string): boolean {
   return pathOf(url) === SETUP_URL;
 }

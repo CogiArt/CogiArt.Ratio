@@ -3,10 +3,16 @@
   role="conduct"
   [roleName]="'ratio.role' | translate"
   [speech]="speech"
-  [canFold]="false"
-  [showGrip]="false"
-  [showFold]="false"
-  [showConversation]="false"
+  [canFold]="shellControls()"
+  [showGrip]="shellControls()"
+  [showFold]="shellControls()"
+  [showConversation]="shellControls()"
+  [conversationShown]="conversationShown()"
+  [escapeScope]="escapeScope()"
+  (moveStarted)="moveStarted.emit()"
+  (foldRequested)="foldRequested.emit()"
+  (escaped)="escaped.emit()"
+  (conversationToggled)="conversationToggled.emit()"
   [multiline]="true"
   [canSend]="canSend()"
   [busy]="working() || waiting()"
@@ -74,4 +80,10 @@
     (textRestored)="restored($event)"
     (foreignDiverted)="takeForeign($event)"
   ></textarea>
+
+  @if (shellControls()) {
+    <button kcBarTrailing type="button" kcIconCommand id="ratio-bar-settings" [label]="'ratio.bar.settings' | translate" (click)="settingsRequested.emit()">
+      <fa-icon [icon]="settingsIcon" aria-hidden="true" />
+    </button>
+  }
 </kc-bar>

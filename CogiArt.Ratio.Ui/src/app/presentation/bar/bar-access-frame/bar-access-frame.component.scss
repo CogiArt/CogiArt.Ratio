@@ -1,0 +1,11 @@
+:host {
+  display: block;
+}
+
+.ratio-bar-access {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--spaceSm);
+  min-width: 0;
+}
