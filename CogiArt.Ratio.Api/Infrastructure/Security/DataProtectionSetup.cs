@@ -7,9 +7,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Security;
 
 /// <summary>
 /// Configures the one Data Protection key ring of Ratio (application name <c>CogiArt.Ratio</c>). It protects the stored LLM
-/// provider keys (<see cref="LlmSecretPurpose"/>), the authenticator secrets of the owner sign-in (<see cref="AuthSecretPurpose"/>) and
-/// the access tokens of the other apps Ratio connects to (<see cref="McpClientSecretPurpose"/>). The three purposes differ, so a
-/// stored value opens only for what it was stored as.
+/// provider keys (<see cref="LlmSecretPurpose"/>), the authenticator secrets of the owner sign-in (<see cref="AuthSecretPurpose"/>),
+/// the access tokens of the other apps Ratio connects to (<see cref="McpClientSecretPurpose"/>) and the token and key of the link to
+/// the app that manages the AI providers (<see cref="AppLinkSecretPurpose"/>). The four purposes differ, so a stored value opens only
+/// for what it was stored as.
 /// </summary>
 public static class DataProtectionSetup
 {
@@ -19,6 +20,8 @@ public static class DataProtectionSetup
     public const string LlmSecretPurpose = "CogiArt.Ratio.Llm.Keys.v1";
     public const string AuthSecretPurpose = "CogiArt.Ratio.Auth.v1";
     public const string McpClientSecretPurpose = "CogiArt.Ratio.McpClient.Tokens.v1";
+
+    public const string AppLinkSecretPurpose = "CogiArt.Ratio.AppLink.v1";
 
     private const string ApplicationName = "CogiArt.Ratio";
 

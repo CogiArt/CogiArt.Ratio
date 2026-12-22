@@ -7,14 +7,14 @@ using Microsoft.EntityFrameworkCore;
 namespace CogiArt.Ratio.Api.Infrastructure.Persistence;
 
 /// <summary>
-/// Ratio's database context: the library tables of the areas Ratio switches on (<see cref="Areas"/>: preferences, speech, LLM, Auth and
-/// McpClient; the MCP server and Devices stay off) and Ratio's own memory tables (<see cref="MemoryModelConfiguration"/>).
+/// Ratio's database context: the library tables of the areas Ratio switches on (<see cref="Areas"/>: preferences, speech, LLM, Auth,
+/// McpClient and the linked side of AppLink; the MCP server, Devices and the AppLink source stay off) and Ratio's own memory tables (<see cref="MemoryModelConfiguration"/>).
 /// </summary>
 /// <param name="options">Npgsql with snake_case names (<see cref="RatioDatabaseSetup"/> and <see cref="RatioDbContextFactory"/>)</param>
 public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : DbContext(options)
 {
     public const CogiArtCommonAreas Areas =
-        CogiArtCommonAreas.Llm | CogiArtCommonAreas.Auth | CogiArtCommonAreas.McpClient;
+        CogiArtCommonAreas.Llm | CogiArtCommonAreas.Auth | CogiArtCommonAreas.McpClient | CogiArtCommonAreas.AppLinkLinked;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

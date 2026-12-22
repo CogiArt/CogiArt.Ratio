@@ -19,6 +19,9 @@ namespace CogiArt.Ratio.Tests.Architecture;
 /// that names an HTTP type or makes a call fails here and needs a decision. Since the submodule pin 7e96bb5, the files under
 /// <c>Core/Outbound</c> and the two <c>Llm/Clients</c> files <c>OutboundAddressGuardHandlerFilter.cs</c> and <c>OutboundAddressGuardStartCheck.cs</c>
 /// belong to the library's opt-in protection against private or internal targets; they only name HTTP and socket types, and Ratio does not enable it.
+/// Since the submodule pin 6e22efe the linked side of AppLink is ON: <c>AppLink/Linked/AppLinkSourceClient.cs</c> is a live caller. It calls only
+/// the address inside the link code the owner pasted (https, or http to this computer; no redirects, no proxy, no cookies), and after that only
+/// while a link is stored. The README section 7 list of the library does not name the AppLink files (checked at 6e22efe).
 /// </summary>
 [TestFixture]
 public class OutboundHttpGuardTests
@@ -32,6 +35,7 @@ public class OutboundHttpGuardTests
 
     private static readonly string[] LibraryCallers =
     [
+        CommonApi + "AppLink/Linked/AppLinkSourceClient.cs",
         CommonApi + "Llm/Clients/Anthropic/AnthropicLlmProviderClient.cs",
         CommonApi + "Llm/Clients/BaseHttpLlmProviderClient.cs",
         CommonApi + "Llm/Clients/DeepSeekLlmProviderClient.cs",
@@ -58,6 +62,9 @@ public class OutboundHttpGuardTests
 
     private static readonly string[] LibraryTypeNamers =
     [
+        CommonApi + "AppLink/Linked/AppLinkHttpClientNames.cs",
+        CommonApi + "AppLink/Linked/AppLinkHttpClientSetup.cs",
+        CommonApi + "AppLink/Linked/AppLinkLinkedServiceCollectionExtensions.cs",
         CommonApi + "Auth/Throttle/AuthThrottleCounters.cs",
         CommonApi + "Core/Http/CappedContentReader.cs",
         CommonApi + "Core/Outbound/KcAddressRanges.cs",

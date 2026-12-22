@@ -1,14 +1,17 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.AppLink;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.Speech.PostProcess;
 using CogiArt.Common.Api.Speech.Stt;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Infrastructure.Common;
 using CogiArt.Ratio.Api.Infrastructure.Persistence;
 using CogiArt.Ratio.Api.Infrastructure.Security;
 using CogiArt.Ratio.Tests.Integration;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Shouldly;
@@ -18,7 +21,8 @@ namespace CogiArt.Ratio.Tests.Api;
 /// <summary>
 /// Pins which areas of CogiArt.Common Ratio runs: the McpClient area is on (Ratio calls the tools of other apps) with its own token
 /// purpose and no https host (only apps on this PC over loopback), the Auth and LLM areas are on, and the MCP server and Devices are
-/// off: none of their options is on and the model has none of their tables. The Speech area is on for the microphone of the shared bar
+/// off: none of their options is on and the model has none of their tables. Of AppLink only the linked side is on (Ratio takes its AI
+/// providers from Auditus), with its own secret purpose and only the source table. The Speech area is on for the microphone of the shared bar
 /// (local Klacks.Stt client, merged post-processing, the speech tables); the test host points the Stt address to a closed loopback port,
 /// so a test host can never reach the owner's running Klacks.Stt.
 /// </summary>
@@ -78,6 +82,25 @@ public class AreaSwitchTests
             .Select(entity => entity.ClrType.Namespace ?? string.Empty)
             .Where(IsInArea(OffAreaNamespaces))
             .ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Only_the_linked_side_of_app_link_is_on_with_its_own_purpose()
+    {
+        var options = _factory!.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value;
+        using var scope = _factory.Services.CreateScope();
+
+        options.AppLink.LinkedEnabled.ShouldBeTrue();
+        options.AppLink.SourceEnabled.ShouldBeFalse();
+        options.AppLink.AppName.ShouldBe(RatioCommonSettings.AppName);
+        options.AppLink.SecretPurpose.ShouldBe(DataProtectionSetup.AppLinkSecretPurpose);
+        new[] { options.Llm.SecretPurpose, options.Auth.SecretPurpose, options.McpClient.SecretPurpose, options.AppLink.SecretPurpose }
+            .Distinct().Count().ShouldBe(4);
+        var tables = scope.ServiceProvider.GetRequiredService<RatioDbContext>().Model.GetEntityTypes()
+            .Select(entity => entity.GetTableName())
+            .ToList();
+        tables.ShouldContain(AppLinkTables.Source);
+        tables.ShouldNotContain(AppLinkTables.Client);
     }
 
     [Test]
