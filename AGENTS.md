@@ -618,8 +618,23 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   would replace both overrides. (2) While linked, a key can still be entered on an own or preset provider; if "never enter providers here" must be enforced, the library has to refuse it.
   (3) Local providers of the source on the same PC are not taken over. (4) The library README has no AppLink section and its outbound
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
-  side to a source on this computer, if the owner wants hard rule 5 to cover it. The `@angular/router` tsconfig line of the demo is
-  not in Ratio: Ratio does not import the `frame` entry.
+  side to a source on this computer, if the owner wants hard rule 5 to cover it. 
+
+## App frame (CogiArt.Common `frame`, pinned `07c7caf`)
+
+- Used: `kc-app-frame` (shell), `kc-page-title` (main, memory, settings), `kc-section-header` (settings and memory sections; withdrawn and
+  rejected fold with it, closed at first), `kc-note-card` (memory items and proposals **on the memory page only**; under a run, so also in
+  `/panel`, the compact card stays). The frame entry needs `@angular/router` in the `paths` of both tsconfig files.
+- `kc-settings-card` is not used: every card on the settings page is a library card that draws its own head and body.
+- The settings section ids (`ratio-settings-*-heading`) sit on the `kc-section-header` element (it has no id input).
+- **Missing in the frame / library** (not rebuilt in Ratio):
+  1. No switch for the bell: `src/styles.scss` hides `.kc-frame-bell` (its place stays empty).
+  2. No switch for the profile link: it shows at the foot of the rail, but Ratio has no profile page (not invented), so a click lands
+     on the main page (route `**`). Needs an owner decision: a switch in the frame, or a profile page.
+  3. The role button colour applies only to `.card-body .btn-primary`: Keep and Save on the memory page have it, Allow on the
+     confirmation card keeps `--primaryActionColor` (the card was deliberately not restructured).
+  4. No disabled or busy input for sign-out (the shell ignores a second click), and the logo is not a link to the main page.
+  5. `kc-note-card` has a level-2 title, the same level as the section header above it.
 
 ## Client shell (Ianus)
 
@@ -736,7 +751,10 @@ taking or giving text.**
 
 ## Main page layout
 
-- The shell (`ShellComponent`, routed, behind `signedInGuard`) fills the window (`100dvh`): header, icon rail (Ratio, memory; settings at the foot), page area, footer. The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: notices as
+- The shell (`ShellComponent`, routed, behind `signedInGuard`) is the library's app frame (`kc-app-frame`, role `conduct`, `100vh`): header
+  (brain logo, sign-out; no search, filter or bell), icon rail (Ratio, memory; profile and settings at the foot), page area, footer (source
+  code). Ratio has no header, navigation or footer of its own (see "App frame"). The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: the page title with "New
+  conversation" (and hosted Cancel), notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
   conversation as the only scroller (follows new content while the owner reads within `FOLLOW_END_THRESHOLD_PX` of the end), the
   composer pinned below it with the working indicator, kept off the window's bottom edge (`--space3xl`); inside the client shell there is

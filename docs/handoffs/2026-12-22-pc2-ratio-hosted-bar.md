@@ -154,3 +154,20 @@ be adapted with the decision, and so does hard rule 6 in AGENTS.md. What "on" me
 they can become memory like typed words; they stand in read-only blocks. `provenOnThisPc` is the shell's statement, the origin
 labels are the source page's. Auto-submit of a received `send` is not built, neither switched nor hidden (contract 2 says `send`
 submits). The target rule of `docs/contract-2.md` (CogiArt/CogiArt.Ianus) matches "on". Specs only, never seen in Ianus.
+
+## App window on the shared frame (2026-12-23)
+
+The app window (plain and hosted) uses the frame of CogiArt.Common `07c7caf`; Ratio's header, navigation and footer are deleted. `/bar`
+and `/panel` keep their look (the pin itself brings the library's smaller card buttons, which reach only `.card-body` buttons). Behaviour,
+confirmation cards, holds and hard rules are unchanged. Details and what the frame lacks: AGENTS.md "App frame".
+
+- Specs changed: `shell.component.spec.ts` (selectors of the frame, the foot of the rail now lists profile and settings, new "no search,
+  no filter"), `panel-page.component.spec.ts` (absent list names `kc-app-frame`), `memory-page.component.spec.ts` (kind label is the note
+  card title; the rejected region folds with a section header button instead of `<details>`), `settings-page.component.spec.ts` (h2 inside
+  `kc-section-header`). Protected rule-6, composer and memory contract specs and the guards unchanged.
+- Seen rendered in headless Edge (scratch database, dropped afterwards; runs and memory answered by a stub): main, memory and settings at
+  1280, 780 and 390 px, light and dark; a waiting card at 390 px was allowed by a mouse click. Not seen inside Ianus; the hosted app window
+  is proven by specs only. `docs/screens` renewed with `scripts/screenshots.ps1`.
+- Open for the owner: the profile icon without a profile page (AGENTS.md "App frame", point 2).
+
+Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 847 in 60 files; lint and build green.
