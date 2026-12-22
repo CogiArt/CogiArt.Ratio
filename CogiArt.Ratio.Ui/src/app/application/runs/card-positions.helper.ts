@@ -3,7 +3,8 @@
 /**
  * Notices that a confirmation card may have moved under the owner's pointer. cardsMoved is true when cards were shown before and still
  * are, and an earlier card is gone or has something else above it (connection notices, earlier runs, earlier cards of its run), or a
- * run left the conversation (a log scrolled to its end then moves its content, also for a run below a card).
+ * run left the conversation (a log scrolled to its end then moves its content, also for a run below a card). cardsAppeared is true when
+ * a card is shown that was not shown before.
  * @param before - The runs as the page showed them, oldest first
  * @param after - The runs as the page shows them now
  */
@@ -36,4 +37,9 @@ export function cardsMoved(before: readonly RunView[], after: readonly RunView[]
 
   const runGone = before.some((run) => !after.some((existing) => existing.id === run.id));
   return runGone || [...earlier].some(([id, above]) => now.get(id) !== above);
+}
+
+export function cardsAppeared(before: readonly RunView[], after: readonly RunView[]): boolean {
+  const earlier = cardPositions(before);
+  return [...cardPositions(after).keys()].some((id) => !earlier.has(id));
 }

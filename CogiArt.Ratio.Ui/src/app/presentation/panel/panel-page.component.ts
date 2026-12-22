@@ -6,7 +6,7 @@
  * control; it has no composer, header or navigation. It hears accepted runs from the bar (ids only) and reads the run named by the
  * query parameter order when it starts. It takes over the current conversation of the server when it starts and whenever it becomes
  * visible (at start the run of the address wins over another one, and it is never dropped by a later read; when the server no longer knows it,
- * the current conversation is taken instead). New conversation closes it on the server first. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
+ * the current conversation is taken instead). New conversation closes it on the server first and is not offered while a run is being read. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
  * (notices have no settings button) and closes by the × control or Escape through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
@@ -61,6 +61,7 @@ export class PanelPageComponent implements OnInit {
     return access === BarAccessState.READY ? null : BAR_ACCESS_TEXT_KEYS[access];
   });
   readonly offersRetry = computed(() => this.access() === BarAccessState.UNREACHABLE);
+  readonly reading = computed(() => this.intake.reading() || this.conversation.restoring());
   readonly cancellable = computed(() => this.conversation.working() || this.conversation.waiting());
   readonly emptyKey = computed(() => (this.intake.expired() ? PANEL_EXPIRED_KEY : PANEL_EMPTY_KEY));
   private anchor: string | null = null;
@@ -123,6 +124,7 @@ export class PanelPageComponent implements OnInit {
   }
 
   startOver(): void {
+    if (this.reading()) return;
     this.conversation.close(this.intake.pendingIds(), (closed) => {
       this.intake.forget(closed);
       this.channel.announceCleared();

@@ -3,7 +3,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { APPROVE, AWAITING_CONFIRMATION, ERROR_BUSY_KEY, ERROR_FAILED_KEY, STOPPED } from '../../domain/constants/run.constants';
+import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, ERROR_BUSY_KEY, ERROR_FAILED_KEY, STOPPED } from '../../domain/constants/run.constants';
 import { answeredRun, CARD_A, CARD_B, CLOSE_URL, CURRENT_URL, RUN_A, RUN_B, RUN_C, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { RunConversationService } from './run-conversation.service';
 
@@ -314,6 +314,63 @@ describe('the conversation of a page', () => {
       read(RUN_A).flush({ ...fresh, memory: { ...fresh.memory, offered: [{}] } });
 
       expect(conversation.canDecide(conversation.runs()[1])).toBe(false);
+    });
+
+    it('comes for a card a restore brings into a page without cards', () => {
+      vi.useFakeTimers();
+      conversation.restore();
+      current().flush({ runIds: [RUN_A] });
+      read(RUN_A).flush(waitingRun(RUN_A, 1));
+
+      expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+      expect(conversation.canDecide(conversation.runs()[0])).toBe(true);
+    });
+
+    it('comes for the older card revealed once the last one is decided', () => {
+      vi.useFakeTimers();
+      conversation.restore();
+      current().flush(null, { status: 204, statusText: 'No Content' });
+      conversation.append(waitingRun(RUN_B, 2, CARD_B));
+      const run = conversation.runs()[0];
+      conversation.decide(run, run.pending[0], APPROVE);
+      http.expectOne('/api/runs/' + RUN_B + '/confirmations/' + CARD_B).flush(answeredRun(RUN_B, 2));
+      current().flush({ runIds: [RUN_A] });
+      read(RUN_A).flush(waitingRun(RUN_A, 1));
+
+      expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
+    });
+
+    it('comes for a new card a re-read brings', () => {
+      vi.useFakeTimers();
+      conversation.append(waitingRun(RUN_A, 1, CARD_A));
+      const run = conversation.runs()[0];
+      conversation.decide(run, run.pending[0], APPROVE);
+      http.expectOne('/api/runs/' + RUN_A + '/confirmations/' + CARD_A).flush({}, gone);
+      read(RUN_A).flush(waitingRun(RUN_A, 1, CARD_B));
+
+      expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
+    });
+
+    it('comes for a card the read of a broken-off poll brings', async () => {
+      vi.useFakeTimers();
+      conversation.append(workingRun(RUN_A, 1));
+      for (let attempt = 0; attempt <= 3; attempt++) {
+        await vi.advanceTimersByTimeAsync(2000);
+        read(RUN_A).flush({}, { status: 500, statusText: 'Server Error' });
+      }
+
+      conversation.resume();
+      read(RUN_A).flush({ ...waitingRun(RUN_A, 1), messages: [] });
+
+      expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
+    });
+
+    it('does not come for the card of the owner\'s own request', () => {
+      conversation.send([], () => undefined);
+      http.expectOne('/api/runs').flush(waitingRun(RUN_A, 1));
+
+      expect(conversation.canDecide(conversation.runs()[0])).toBe(true);
     });
 
     it('does not come for a new run below a card', () => {

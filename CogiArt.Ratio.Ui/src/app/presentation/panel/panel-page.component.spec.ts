@@ -187,15 +187,17 @@ describe('the chat panel', () => {
     expect(channel.announceCleared).toHaveBeenCalledTimes(1);
   });
 
-  it('drops the answer to a read that was on its way when a new conversation started', async () => {
+  it('starts no new conversation while a read is on its way, only once the run is shown', async () => {
     await mount();
     accept(FIRST);
     const request = readRequest(FIRST);
     click('#ratio-chat-new');
-    closeConversation();
+    http().expectNone('/api/runs/current/close');
 
     request.flush(answered(FIRST, 'late answer'));
     refresh();
+    click('#ratio-chat-new');
+    closeConversation();
 
     expect(text()).not.toContain('late answer');
   });

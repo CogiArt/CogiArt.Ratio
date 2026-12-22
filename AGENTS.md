@@ -183,9 +183,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`?order=`) wins over another current conversation, and a later read never drops it (it may add the conversation with an open card
   beside it). An older open card comes back when the page is left with nothing working or waiting (decision, cancel, new
   conversation), or at the next start or visibility change.
-  Allow and Decline are blocked while a restore reads and for `CARD_HOLD_MS` after anything moved a shown card (`card-positions.helper`).
-  "New conversation" on an empty page first shows the current conversation; the panel never names a run whose read failed, and it
-  takes the current conversation when the run of the address is gone.
+  Allow and Decline are blocked while a restore reads and for `CARD_HOLD_MS` after anything moved a shown card, or a restore,
+  re-read or reveal brought a new one (`card-positions.helper`; a card of the owner's own request or of a poll is not held).
+  "New conversation" on an empty page first shows the current conversation. The panel does not offer it while a run is being read,
+  never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
   `ContinueDecision`, which continues the run in the background and answers at once.
 - Dictor and Auditus count as connected only by the MCP server name of a connection in the library's connection list (accepted name,

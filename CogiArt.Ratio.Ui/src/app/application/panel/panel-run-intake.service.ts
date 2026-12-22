@@ -4,9 +4,11 @@
  * Takes the runs the chat panel hears of (from the address or the bar) into its conversation: each id once, read from the start, a
  * read that failed for a moment repeated like the poll. A run that does not continue a known one starts a new subject: finished runs
  * leave the panel, runs that work or wait stay (also those still being read). A run the server no longer knows (404) is not read
- * again and is reported by missing; one that could not be read is read again by resume(). The ids still being read are named when the
- * conversation is closed, never one whose read failed (it was never shown).
+ * again and is reported by missing; one that could not be read is read again by resume(). The panel offers no new conversation while a
+ * run is being read, and a run whose read failed is never named in a close (it was never shown). A card that appears only after such a
+ * failure is held like one a re-read brings.
  * Provided per panel, next to its RunConversationService.
+ * @param reading - True while a run it heard of is being read; no new conversation then, so no card is cancelled unseen
  * @param expired - True while the conversation is empty because the announced run is no longer known
  */
 import { HttpErrorResponse } from '@angular/common/http';
@@ -32,6 +34,7 @@ export class PanelRunIntakeService {
   private subject = 0;
 
   readonly expired = signal(false);
+  readonly reading = signal(false);
   readonly missing = new Subject<string>();
 
   constructor() {
@@ -51,12 +54,16 @@ export class PanelRunIntakeService {
         if (subject === undefined) return;
         if (view === null) {
           this.failed(runId, error);
+          this.noteReading();
           return;
         }
         this.pending.delete(runId);
-        this.unshown.delete(runId);
+        const reread = this.unshown.delete(runId);
+        this.noteReading();
         const current = subject === this.subject || view.status === WORKING || view.status === AWAITING_CONFIRMATION;
-        if (current) this.conversation.append(view);
+        if (!current) return;
+        if (reread) this.conversation.holdAppearing(() => this.conversation.append(view));
+        else this.conversation.append(view);
       });
   }
 
@@ -69,6 +76,7 @@ export class PanelRunIntakeService {
     this.conversation.touch();
     this.expired.set(false);
     this.pending.set(runId, this.subject);
+    this.noteReading();
     this.queue.next(runId);
   }
 
@@ -82,6 +90,7 @@ export class PanelRunIntakeService {
       this.unread.delete(runId);
       this.unshown.delete(runId);
     }
+    this.noteReading();
     this.expired.set(false);
   }
 
@@ -93,6 +102,10 @@ export class PanelRunIntakeService {
       this.queue.next(runId);
     }
     this.conversation.resume();
+  }
+
+  private noteReading(): void {
+    this.reading.set(this.pendingIds().length > 0);
   }
 
   private knows(runId: string): boolean {

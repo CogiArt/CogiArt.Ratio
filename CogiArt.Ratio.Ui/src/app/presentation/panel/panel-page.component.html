@@ -6,7 +6,7 @@
       type="button"
       class="btn btn-secondary btn-sm"
       id="ratio-chat-new"
-      [disabled]="blockedTextKey() !== null || conversation.busy() || conversation.working()"
+      [disabled]="blockedTextKey() !== null || conversation.busy() || conversation.working() || reading()"
       (click)="startOver()"
     >
       {{ 'ratio.chat.new' | translate }}

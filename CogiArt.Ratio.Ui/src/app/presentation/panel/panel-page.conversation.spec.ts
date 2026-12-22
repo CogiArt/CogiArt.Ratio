@@ -118,20 +118,50 @@ describe('the conversation of the chat panel across reload and close', () => {
     expect(text()).toContain('meanwhile');
   });
 
-  it('closes an accepted run that has not been read yet', async () => {
+  const newButton = () => find<HTMLButtonElement>('#ratio-chat-new')!;
+
+  it('offers no new conversation while an accepted run is still being read, so its card is never cancelled unseen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await mount();
     current();
     accept(RUN_A);
-    const reading = read(RUN_A);
+    read(RUN_A).flush({}, { status: 500, statusText: 'Server Error' });
+    refresh();
+    expect(newButton().disabled).toBe(true);
+    startOver();
+    http().expectNone(CLOSE_URL);
 
+    await vi.advanceTimersByTimeAsync(1000);
+    answer(waitingRun(RUN_A, 1));
+
+    expect(newButton().disabled).toBe(false);
     startOver();
     expect(closed()).toEqual({ runIds: [RUN_A] });
     current();
-    reading.flush(answeredRun(RUN_A, 1, 'late answer'));
-    refresh();
-
-    expect(text()).not.toContain('late answer');
     expect(channel.announceCleared).toHaveBeenCalledTimes(1);
+  });
+
+  it('names no unread run for a click that lands before the button is drawn disabled', async () => {
+    await mount();
+    current();
+    channel.accepted.next({ runId: RUN_A, continuedRunId: null });
+
+    newButton().click();
+
+    http().expectNone(CLOSE_URL);
+    http().expectNone(CURRENT_URL);
+    answer(waitingRun(RUN_A, 1));
+  });
+
+  it('offers no new conversation while the current one is being read', async () => {
+    await mount();
+
+    expect(newButton().disabled).toBe(true);
+    current(RUN_A);
+    expect(newButton().disabled).toBe(true);
+    answer(waitingRun(RUN_A, 1));
+
+    expect(newButton().disabled).toBe(false);
   });
 
   it('keeps everything when the server still works on the conversation', async () => {
@@ -181,6 +211,7 @@ describe('the conversation of the chat panel across reload and close', () => {
     answer(answeredRun(RUN_A, 1, 'first answer'));
     accept(RUN_B, RUN_A);
     read(RUN_B).flush({}, { status: 403, statusText: 'Forbidden' });
+    refresh();
 
     startOver();
 
@@ -190,7 +221,7 @@ describe('the conversation of the chat panel across reload and close', () => {
     refresh();
     for (const request of http().match((pending) => pending.url === '/api/runs/' + RUN_B)) request.flush(waitingRun(RUN_B, 2, CARD_A));
     refresh();
-    expect(find('.ratio-confirm-approve')).not.toBeNull();
+    expect(find<HTMLButtonElement>('.ratio-confirm-approve')!.disabled).toBe(true);
   });
 
   it.each(['before', 'after'])('takes the current conversation when the run of the address is gone (404 %s the current answer)', async (order) => {
