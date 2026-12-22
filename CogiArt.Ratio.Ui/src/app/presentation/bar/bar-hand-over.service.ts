@@ -7,7 +7,8 @@
  * It switches nothing while the bar is locked: a request on its way, a run that works or waits for a card (the bar's own accepted
  * request, what panel and main page announce, and a read when the bar is shown) or a closed block in the composer, which is never
  * split from the words around it. A text another app hands over lands as one pasted block, whatever origins it claims and whether or not
- * the shell proved them: Ratio's UI saw no input event for it, so it never counts as the owner's words (AGENTS.md rule 6). It is never
+ * the shell proved them: Ratio's UI saw no input event for it, so it never counts as the owner's words (AGENTS.md rule 6). Only the
+ * switch KEEP_PROVEN_HAND_OVER_ORIGINS (shipped off, an owner decision) lets a proven one keep its origins (received). It is never
  * sent by itself, also with mode send: the owner presses Enter. Nothing is applied during an input-method composition. A text committed
  * during a composition, a request on its way or an own hand-over waits until that is over, so clearing or releasing the composer
  * never takes it along.
@@ -22,8 +23,10 @@ import { guessRole, KcBarRole, KcBarRoleName, KcHandOver, KcHandOverReasons, KcH
 import { KcShellBridgeService, KcShellHandOverMode } from '@cogiart/common/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { BAR_ROLE_RING, BAR_SIGN_IN_STATES, BarAccessState, HAND_OVER_MAX_MESSAGE_CHARS, HAND_OVER_RECEIVED_KEY } from '../../domain/constants/bar-page.constants';
+import { received } from '../../domain/helpers/received-segments.helper';
 import { AWAITING_CONFIRMATION, ERROR_CARD_WAITING_KEY, RunStatus, WORKING } from '../../domain/constants/run.constants';
 import { BarHandOverContext } from './bar-hand-over-context.interface';
+import { HAND_OVER_KEEPS_PROVEN_ORIGINS } from './hand-over-policy.token';
 
 const SPEECH_IDLE = 'idle';
 
@@ -34,10 +37,11 @@ export class BarHandOverService {
   private readonly target = inject(KcHandOverTargetService);
   private readonly channel = inject(ConversationChannelService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly keepsProvenOrigins = inject(HAND_OVER_KEEPS_PROVEN_ORIGINS);
   private context: BarHandOverContext | null = null;
   private readonly manual = signal<KcBarRoleName | null>(null);
   private readonly openRuns = signal<ReadonlySet<string>>(new Set());
-  private readonly waitingCommits: string[] = [];
+  private readonly waitingCommits: KcHandOver[] = [];
   private checkedId: string | null = null;
   private hadText = false;
   private wasPending = false;
@@ -143,7 +147,7 @@ export class BarHandOverService {
       if (this.wasPending && !pending) composer.focus();
       this.wasPending = pending;
       if (composing || pending) return;
-      if (!busy) this.waitingCommits.splice(0).forEach((text) => this.take(text));
+      if (!busy) this.waitingCommits.splice(0).forEach((handOver) => this.take(handOver));
       this.switchable.set(active && !locked);
       this.shownRole.set(active && !locked ? guessRole(composer.guessRuns(), this.state(false), this.handOver.availableRoles()).role : KcBarRole.CONDUCT);
     });
@@ -172,7 +176,7 @@ export class BarHandOverService {
     if (access !== BarAccessState.READY) return BAR_SIGN_IN_STATES.includes(access) ? KcHandOverReasons.SIGNED_OUT : KcHandOverReasons.NOT_READY;
     const composer = context.composer();
     if (this.occupied(context) || composer.composing() || composer.speech.phase() !== SPEECH_IDLE) return KcHandOverReasons.BUSY;
-    const queued = this.waitingCommits.reduce((sum, text) => sum + text.length, 0);
+    const queued = this.waitingCommits.reduce((sum, waiting) => sum + waiting.text.length, 0);
     if (composer.length() + queued + handOver.text.length > HAND_OVER_MAX_MESSAGE_CHARS) return KcHandOverReasons.TOO_LONG;
     this.checkedId = handOver.id;
     return null;
@@ -181,17 +185,17 @@ export class BarHandOverService {
   private commit(handOver: KcHandOver): void {
     const context = this.context;
     if (context === null || handOver.id !== this.checkedId) return;
-    if (context.composer().composing() || context.busy() || this.handOver.pending()) this.waitingCommits.push(handOver.text);
+    if (context.composer().composing() || context.busy() || this.handOver.pending()) this.waitingCommits.push(handOver);
     else {
       this.handOver.clearFailure();
-      this.take(handOver.text);
+      this.take(handOver);
     }
   }
 
-  private take(text: string): void {
+  private take(handOver: KcHandOver): void {
     const composer = this.context?.composer();
     if (!composer) return;
-    composer.receive(text);
+    composer.receive(received(handOver, this.keepsProvenOrigins));
     this.manual.set(null);
     this.noticeKey.set(HAND_OVER_RECEIVED_KEY);
     composer.focus();

@@ -715,7 +715,9 @@ taking or giving text.**
 - **Target: received text is never the owner's words (hard rule 6).** Contract 2 lets Ratio keep `Typed`/`Dictated` when
   `provenOnThisPc` is true. Ratio does not: its UI saw no input event, the text enters by code (rule 6: that is `Pasted`), and the
   origin labels are what the source page wrote. **Every received text becomes one marked, read-only pasted block**, proven or not.
-  Widening rule 6 is an owner decision.
+  Widening rule 6 is an owner decision. Prepared, shipped off: `KEEP_PROVEN_HAND_OVER_ORIGINS` (`bar-page.constants.ts`) is the
+  one switch; on, a hand-over with `provenOnThisPc` true keeps its `Typed`/`Dictated` runs as read-only `Speech` blocks, all else
+  (and every unproven one) stays `Pasted`. Turning it on needs that decision and an amended rule 6. It never sends by itself.
 - **Target: nothing is executed by itself.** The contract says `send` submits on commit. **Not built:** `send` lands like `move`,
   the empty field's placeholder asks the owner to press Enter (a status line beside the block left the field 51 px at 420 px;
   now about 250, 160 and 65 px at 780, 640 and 420 px, where the remove button of the block is cut, the known limit above). Consequence of both rules: a request handed to Ratio reaches the model as pasted data

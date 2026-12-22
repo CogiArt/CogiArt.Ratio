@@ -136,3 +136,15 @@ Specs only; never seen in Ianus.
 - Needs on CogiArt.Common (not changed): no `aria-keyshortcuts` on the grip when the app does not move by keys.
 - `scripts/e2e-dictor.ps1`: the default Dictor folder is right from a worktree (checked with a throwaway worktree; fixed earlier in
   `a4c138e`). On this machine there is no `C:\Repos\CogiArt.Dictor`, so a run here needs `-DictorRepo`. The script was not run.
+
+## Open owner question: origin of a proven received text (2026-12-22)
+
+**Question:** may a text another app hands over keep `Typed`/`Dictated` in Ratio when the shell proved it (`provenOnThisPc`)?
+**Recommendation:** keep the origin only if proven; never auto-submit.
+
+Prepared, shipped strict: `KEEP_PROVEN_HAND_OVER_ORIGINS = false` in `domain/constants/bar-page.constants.ts` (read through the
+token `HAND_OVER_KEEPS_PROVEN_ORIGINS`). Changing it to `true` is the whole code switch; the spec "ships strict" then has to
+change with it, and so does hard rule 6 in AGENTS.md. What "on" means: the kept words are the owner's speech, so they can become
+memory like typed words; they stand in read-only blocks. `provenOnThisPc` is the shell's statement, the origin labels are the
+source page's. Auto-submit of a received `send` is not built, neither switched nor hidden. Specs only, never seen in Ianus.
+`docs/contract-2.md` of CogiArt.Ianus was not read for this change (not available here).

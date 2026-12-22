@@ -155,9 +155,9 @@ export class RequestComposerComponent {
     return this.segments().reduce((sum, segment) => sum + segment.text.length, this.draft().length);
   }
 
-  /** Puts a text from elsewhere behind the owner's words as a pasted block. */
-  receive(text: string): void {
-    this.segments.update((segments) => withForeign(segments, this.field().takeSubmission(), text));
+  /** Puts the closed segments of a text from elsewhere behind the owner's words. */
+  receive(received: readonly RequestSegment[]): void {
+    this.segments.update((segments) => [...messageSegments(segments, this.field().takeSubmission()), ...received]);
     this.draft.set('');
     this.holdEnter();
     this.showNewestBlock();
