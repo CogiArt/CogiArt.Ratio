@@ -717,7 +717,13 @@ taking or giving text.**
 - **check** answers at once from the page's state: `signed-out`, `not-ready` (setup, loading, server away), `busy` (request on its
   way, run works or waits, composition, recording), `too-long` (over 4000 characters with what is there; the UI constant mirrors the
   API default `MaxMessageChars`, a changed setting is not read). A commit during a composition is applied after it; a sign-out drops
-  a text that is not committed yet (the source has emptied its field by then if the shell reported `taken`).
+  a text that is not committed yet (the source has emptied its field by then if the shell reported `taken`). A commit while a request
+  is on its way or an own hand-over is pending waits the same way, so clearing or releasing the composer never takes the block along.
+- **A held Enter sends nothing** (`EnterSendGuard`, request composer, so bar and main page; CogiArt.Common's field emits `sendRequested`
+  on every Enter keydown): a repeating Enter never reaches the field or a button. After a received text, and each time the hosted bar
+  is shown, a plain Enter is ignored until an Enter key release is seen or `ENTER_HOLD_MS` (1 s) passed without another press, in case
+  the repeat flag does not cross windows. So the first Enter within that second is swallowed; the send button works. Not seen with a
+  real keyboard or shell (specs only).
 
 ## Main page layout
 

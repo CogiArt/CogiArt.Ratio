@@ -22,7 +22,7 @@
     [working]="false"
     [waiting]="false"
     [activityKey]="activityKey()"
-    [errorKey]="errorKey() ?? handOver.failureKey()"
+    [errorKey]="handOver.failureKey() ?? errorKey()"
     [errorParams]="handOver.failureParams()"
     [noticeKey]="handOver.noticeKey()"
     [role]="handOver.shownRole()"

@@ -25,7 +25,8 @@
  * request was on its way, so a reload keeps the conversation and bar and panel agree. A request refused because a card waits keeps the
  * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
  * continues that run. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
- * drops a request on its way.
+ * drops a request on its way. When the bar is shown again, a plain Enter is held until the key was let go or a short hold passed, so
+ * a key still held from another window sends nothing.
  * Hosted in a shell of contract 2 the bar also hands text over to the other apps' bars and takes theirs (BarHandOverService).
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
@@ -191,7 +192,9 @@ export class BarPageComponent implements OnInit {
   }
 
   private shownAgain(): void {
-    if (!this.hosted() || !this.takesRequests()) return;
+    if (!this.hosted()) return;
+    this.composer().holdEnter();
+    if (!this.takesRequests()) return;
     if (this.errorKey() === ERROR_CARD_WAITING_KEY) this.errorKey.set(null);
     this.composer().focus();
   }

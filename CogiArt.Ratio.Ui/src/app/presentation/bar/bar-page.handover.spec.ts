@@ -21,6 +21,7 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const RUNS_URL = '/api/runs';
 const SPEECH_STATUS_URL = '/api/speech/status';
 const CURRENT_URL = '/api/runs/current';
+const INCOMING_ID = '22222222-2222-4222-8222-222222222222';
 const QUESTION = 'When is my dentist appointment?';
 
 describe('BarPageComponent hand-over (shell contract 2)', () => {
@@ -87,23 +88,41 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
     settle();
   }
 
-  function enter(): void {
-    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  function enter(init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+    field().dispatchEvent(event);
     settle();
+    return event;
+  }
+
+  function releaseEnter(): void {
+    field().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+  }
+
+  const sentSegments = (): unknown[] => {
+    const request = http.expectOne(RUNS_URL);
+    request.flush(null, { status: 500, statusText: 'x' });
+    settle();
+    return (request.request.body as { segments: unknown[] }).segments;
+  };
+
+  function receive(text: string): void {
+    offer(text, 'move', true, ['Typed'], INCOMING_ID);
+    commit(INCOMING_ID);
   }
 
   function result(status: 'taken' | 'refused', reason: string | null = null): void {
     bridge.post({ type: 'handover-result', id: ID, status, reason });
   }
 
-  function offer(text: string, mode: 'send' | 'move' = 'move', provenOnThisPc = true, origins: readonly ('Typed' | 'Dictated' | 'Foreign')[] = ['Typed']): void {
+  function offer(text: string, mode: 'send' | 'move' = 'move', provenOnThisPc = true, origins: readonly ('Typed' | 'Dictated' | 'Foreign')[] = ['Typed'], id = ID): void {
     const runs = origins.map((origin, index) => ({ origin, text: index === 0 ? text : ` ${origin}` }));
-    bridge.post({ type: 'handover', id: ID, from: 'listen', mode, provenOnThisPc, runs });
+    bridge.post({ type: 'handover', id, from: 'listen', mode, provenOnThisPc, runs });
     settle();
   }
 
-  function commit(): void {
-    bridge.post({ type: 'handover-commit', id: ID });
+  function commit(id = ID): void {
+    bridge.post({ type: 'handover-commit', id });
     settle();
   }
 
@@ -328,6 +347,7 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
         commit();
         http.expectNone(RUNS_URL);
         type(' go');
+        releaseEnter();
         enter();
 
         const request = http.expectOne(RUNS_URL);
@@ -344,6 +364,7 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       type('Please do this: ');
       offer('received');
       commit();
+      releaseEnter();
       enter();
 
       const request = http.expectOne(RUNS_URL);
@@ -396,5 +417,165 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       commit();
       expect(composerOf(fixture).segments()).toEqual([]);
     });
+  });
+
+  describe('Enter', () => {
+    const HOLD_STEP_MS = 600;
+    const PAST_HOLD_MS = 1100;
+
+    function fakeClock(): void {
+      vi.useFakeTimers({ toFake: ['Date'] });
+    }
+
+    const later = (milliseconds: number): void => {
+      vi.setSystemTime(Date.now() + milliseconds);
+    };
+
+    it('never sends from a repeating key, and types no line break for it', () => {
+      mount();
+      type('Please prepare the letter and check my mail');
+
+      expect(enter({ repeat: true }).defaultPrevented).toBe(true);
+      http.expectNone(RUNS_URL);
+      expect(enter({ repeat: true, shiftKey: true }).defaultPrevented).toBe(false);
+    });
+
+    it('does not press a focused button with a repeating key', () => {
+      mount();
+      type('hello');
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+      roleButton()!.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('does not send a received text before the key was let go', () => {
+      mount();
+      receive('received');
+
+      expect(enter().defaultPrevented).toBe(true);
+      http.expectNone(RUNS_URL);
+
+      releaseEnter();
+      enter();
+      expect(sentSegments()).toEqual([{ kind: 'Pasted', text: 'received' }]);
+    });
+
+    it('does not send a received text from a key held beyond the hold', () => {
+      fakeClock();
+      mount();
+      receive('received');
+
+      for (let press = 0; press < 3; press++) {
+        later(HOLD_STEP_MS);
+        enter();
+      }
+
+      http.expectNone(RUNS_URL);
+    });
+
+    it('sends again once the hold passed', () => {
+      fakeClock();
+      mount();
+      receive('received');
+      later(PAST_HOLD_MS);
+
+      enter();
+
+      expect(sentSegments()).toHaveLength(1);
+    });
+
+    it('leaves the send button alone', () => {
+      mount();
+      receive('received');
+
+      (element.querySelector('button.kc-bar-send') as HTMLButtonElement).click();
+      settle();
+
+      expect(sentSegments()).toHaveLength(1);
+    });
+
+    it('holds again when the bar is shown', () => {
+      fakeClock();
+      mount();
+      type('Please prepare the letter and check my mail');
+      document.dispatchEvent(new Event('visibilitychange'));
+      settle();
+
+      enter();
+
+      http.match(CURRENT_URL);
+      http.expectNone(RUNS_URL);
+    });
+  });
+
+  describe('a text committed while the bar is busy', () => {
+    const REQUEST = 'Please prepare the letter and check my mail';
+
+    it('waits for the request on its way and survives its acceptance', () => {
+      mount();
+      offer('received', 'move', true, ['Typed'], INCOMING_ID);
+      type(REQUEST);
+      enter();
+      commit(INCOMING_ID);
+      expect(composerOf(fixture).segments()).toEqual([]);
+
+      accept('Answered');
+
+      expect(composerOf(fixture).segments()).toEqual([{ kind: 'Pasted', text: 'received' }]);
+      expect(composerOf(fixture).draft()).toBe('');
+    });
+
+    it('follows the draft of a request that failed', () => {
+      mount();
+      offer('received', 'move', true, ['Typed'], INCOMING_ID);
+      type(REQUEST);
+      enter();
+      commit(INCOMING_ID);
+
+      http.expectOne(RUNS_URL).flush(null, { status: 500, statusText: 'x' });
+      settle();
+
+      expect(composerOf(fixture).segments()).toEqual([
+        { kind: 'Speech', text: REQUEST },
+        { kind: 'Pasted', text: 'received' },
+      ]);
+    });
+
+    for (const [status, segments] of [
+      ['taken', [{ kind: 'Pasted', text: 'received' }]],
+      ['refused', [{ kind: 'Speech', text: QUESTION }, { kind: 'Pasted', text: 'received' }]],
+    ] as const) {
+      it(`waits for the own hand-over: ${status}`, async () => {
+        mount();
+        offer('received', 'move', true, ['Typed'], INCOMING_ID);
+        type(QUESTION);
+        enter();
+        await flush();
+        commit(INCOMING_ID);
+        expect(composerOf(fixture).segments()).toEqual([]);
+
+        result(status, status === 'refused' ? 'busy' : null);
+        await flush();
+
+        expect(composerOf(fixture).segments()).toEqual(segments);
+        expect(composerOf(fixture).draft()).toBe('');
+        expect(element.querySelector('#ratio-chat-error')?.textContent?.includes('bar.handover-busy') ?? false).toBe(status === 'refused');
+      });
+    }
+  });
+
+  it('shows a newer hand-over refusal instead of an older error', async () => {
+    mount();
+    type('Please prepare the letter and check my mail');
+    enter();
+    http.expectOne(RUNS_URL).flush(null, { status: 500, statusText: 'x' });
+    settle();
+    roleButton()!.click();
+    await flush();
+    result('refused', 'busy');
+    await flush();
+
+    expect(element.querySelector('#ratio-chat-error')?.textContent).toContain('bar.handover-busy');
   });
 });

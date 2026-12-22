@@ -99,6 +99,8 @@ export const DECISION_TRACE_KEYS: Readonly<Record<ConfirmationDecision, string>>
 };
 
 export const ERROR_BUSY_KEY = 'ratio.error.busy';
+export const ENTER_KEY = 'Enter';
+export const ENTER_HOLD_MS = 1000;
 export const ERROR_CARD_WAITING_KEY = 'ratio.error.confirmation-waiting';
 export const ERROR_MESSAGE_INVALID_KEY = 'ratio.error.message-invalid';
 export const ERROR_NOT_FOUND_KEY = 'ratio.error.not-found';

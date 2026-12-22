@@ -8,7 +8,9 @@
  * request, what panel and main page announce, and a read when the bar is shown) or a closed block in the composer, which is never
  * split from the words around it. A text another app hands over lands as one pasted block, whatever origins it claims and whether or not
  * the shell proved them: Ratio's UI saw no input event for it, so it never counts as the owner's words (AGENTS.md rule 6). It is never
- * sent by itself, also with mode send: the owner presses Enter. Nothing is applied during an input-method composition.
+ * sent by itself, also with mode send: the owner presses Enter. Nothing is applied during an input-method composition. A text committed
+ * during a composition, a request on its way or an own hand-over waits until that is over, so clearing or releasing the composer
+ * never takes it along.
  * @param context - The composer, the busy state, the last error and the access state of the bar page
  * @param shownRole - The role whose icon and colour the bar shows
  * @param switchable - True while the role icon is a button
@@ -123,6 +125,7 @@ export class BarHandOverService {
     const composer = context.composer();
     composer.draft();
     composer.segments();
+    const busy = context.busy();
     const hasText = composer.hasText();
     const composing = composer.composing();
     const pending = this.handOver.pending();
@@ -140,7 +143,7 @@ export class BarHandOverService {
       if (this.wasPending && !pending) composer.focus();
       this.wasPending = pending;
       if (composing || pending) return;
-      this.waitingCommits.splice(0).forEach((text) => this.take(text));
+      if (!busy) this.waitingCommits.splice(0).forEach((text) => this.take(text));
       this.switchable.set(active && !locked);
       this.shownRole.set(active && !locked ? guessRole(composer.guessRuns(), this.state(false), this.handOver.availableRoles()).role : KcBarRole.CONDUCT);
     });
@@ -169,15 +172,20 @@ export class BarHandOverService {
     if (access !== BarAccessState.READY) return BAR_SIGN_IN_STATES.includes(access) ? KcHandOverReasons.SIGNED_OUT : KcHandOverReasons.NOT_READY;
     const composer = context.composer();
     if (this.occupied(context) || composer.composing() || composer.speech.phase() !== SPEECH_IDLE) return KcHandOverReasons.BUSY;
-    if (composer.length() + handOver.text.length > HAND_OVER_MAX_MESSAGE_CHARS) return KcHandOverReasons.TOO_LONG;
+    const queued = this.waitingCommits.reduce((sum, text) => sum + text.length, 0);
+    if (composer.length() + queued + handOver.text.length > HAND_OVER_MAX_MESSAGE_CHARS) return KcHandOverReasons.TOO_LONG;
     this.checkedId = handOver.id;
     return null;
   }
 
   private commit(handOver: KcHandOver): void {
-    if (handOver.id !== this.checkedId) return;
-    if (this.context?.composer().composing()) this.waitingCommits.push(handOver.text);
-    else this.take(handOver.text);
+    const context = this.context;
+    if (context === null || handOver.id !== this.checkedId) return;
+    if (context.composer().composing() || context.busy() || this.handOver.pending()) this.waitingCommits.push(handOver.text);
+    else {
+      this.handOver.clearFailure();
+      this.take(handOver.text);
+    }
   }
 
   private take(text: string): void {
@@ -185,7 +193,6 @@ export class BarHandOverService {
     if (!composer) return;
     composer.receive(text);
     this.manual.set(null);
-    this.handOver.clearFailure();
     this.noticeKey.set(HAND_OVER_RECEIVED_KEY);
     composer.focus();
   }

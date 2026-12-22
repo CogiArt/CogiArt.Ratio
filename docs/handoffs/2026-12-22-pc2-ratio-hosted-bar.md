@@ -121,3 +121,9 @@ Seen once in headless Edge against a stub server with a faked shell marker (read
 
 Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 807 in 58 files; lint and build green.
 
+## Hand-over receiving side hardened (2026-12-22)
+
+A held Enter from the source bar can no longer send the received text, a commit that meets a request or an own hand-over waits, and
+a newer hand-over refusal is shown over an older error. Behaviour: AGENTS.md "Hand-over between the apps". Specs only; never seen in Ianus.
+
+Needs on CogiArt.Common (not changed): `kc-bar-field.directive` should not emit `sendRequested` for `event.repeat`.

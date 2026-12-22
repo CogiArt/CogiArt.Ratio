@@ -8,6 +8,8 @@
  * Dictated count as speech, Foreign as pasted: segmentKindOfOrigin); the composer turns a foreign text the field diverts into a pasted block
  * and a dictation announced by the bar into speech in the draft. On submit it emits the segments in order; the page that owns the
  * conversation sends them and calls clear() once the request was accepted. The composer owns the draft, so it keeps it while its page is only hidden.
+ * A repeating Enter never reaches the field or a button; after a text from elsewhere (receive) or holdEnter() a plain Enter is ignored
+ * until the key was let go or a short hold passed (EnterSendGuard).
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
  * @param working - True while a run works in the background or a decision is on its way (locks the field and the send button)
  * @param waiting - True while a confirmation card waits (locks the field and the send button, shows the hint to decide first)
@@ -35,7 +37,8 @@
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
-import { ChangeDetectionStrategy, Component, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import {
   KcBarComponent,
   KcBarDictation,
@@ -67,6 +70,7 @@ import {
 import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
 import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-origin.helper';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
+import { EnterSendGuard } from './enter-send-guard';
 
 @Component({
   selector: 'ratio-request-composer',
@@ -82,6 +86,7 @@ export class RequestComposerComponent {
   private readonly bar = viewChild.required(KcBarComponent);
   private readonly segmentList = viewChild<ElementRef<HTMLOListElement>>('segmentList');
   private readonly injector = inject(Injector);
+  private readonly enterGuard = new EnterSendGuard(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, inject(DOCUMENT), inject(DestroyRef));
 
   readonly speech = inject(SpeechInputController);
   readonly busy = input(false);
@@ -154,7 +159,12 @@ export class RequestComposerComponent {
   receive(text: string): void {
     this.segments.update((segments) => withForeign(segments, this.field().takeSubmission(), text));
     this.draft.set('');
+    this.holdEnter();
     this.showNewestBlock();
+  }
+
+  holdEnter(): void {
+    this.enterGuard.hold();
   }
 
   focus(): void {
