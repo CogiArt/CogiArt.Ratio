@@ -61,6 +61,18 @@ describe('the bar and the conversation', () => {
   };
   const expanded = () => find('ratio-request-composer .kc-bar-conversation')!.getAttribute('aria-expanded');
 
+  it('leaves the signed-out state when another window says the owner signed in, without being shown again', async () => {
+    const session = new FakeSessionState('SignedOut');
+    await mount(session);
+    expect(find('ratio-request-composer')!.hidden).toBe(true);
+
+    session.onLoad = 'SignedIn';
+    channel.signedIn.next();
+    refresh();
+
+    expect(find('ratio-request-composer')!.hidden).toBe(false);
+  });
+
   describe('follow-ups', () => {
     beforeEach(async () => mount());
 
@@ -161,6 +173,31 @@ describe('the bar and the conversation', () => {
       expect(expanded()).toBe('true');
       click('ratio-request-composer .kc-bar-send');
       expect(TestBed.inject(HttpTestingController).expectOne('/api/runs').request.body.continueRunId).toBe(SECOND);
+    });
+
+    for (const event of ['cardSettled', 'cleared'] as const) {
+      it(`drops the hint and keeps the text once the card is gone (${event})`, async () => {
+        await mount();
+        submit('again').flush(refusal, conflict);
+        refresh();
+
+        channel[event].next();
+        refresh();
+
+        expect(find('#ratio-chat-error')).toBeNull();
+        expect(composerOf(app.fixture).draft()).toBe('again');
+      });
+    }
+
+    it('keeps another error when a card is gone', async () => {
+      await mount();
+      submit('again').flush({}, { status: 409, statusText: 'Conflict' });
+      refresh();
+
+      channel.cardSettled.next();
+      refresh();
+
+      expect(find('#ratio-chat-error')?.textContent).toContain('ratio.error.busy');
     });
 
     it('signals nothing in a plain browser', async () => {

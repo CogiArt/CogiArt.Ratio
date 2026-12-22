@@ -670,4 +670,22 @@ describe('the conversation of a page inside the client shell', () => {
 
     expect(channel.announceActivity.mock.calls).toEqual([[{ runId: RUN_A, open: false }], [{ runId: RUN_B, open: true }]]);
   });
+
+  it('says once that a card no longer waits, also while the run works on', () => {
+    const channel = fakeConversationChannel();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService, hostedShellHost(), conversationChannelProvider(channel)],
+    });
+    const conversation = TestBed.inject(RunConversationService);
+
+    conversation.append(waitingRun(RUN_B, 2, CARD_B));
+    TestBed.tick();
+    expect(channel.announceCardSettled).not.toHaveBeenCalled();
+    conversation.runs.set([workingRun(RUN_B, 2)]);
+    TestBed.tick();
+    conversation.runs.set([answeredRun(RUN_B, 2)]);
+    TestBed.tick();
+
+    expect(channel.announceCardSettled).toHaveBeenCalledExactlyOnceWith();
+  });
 });

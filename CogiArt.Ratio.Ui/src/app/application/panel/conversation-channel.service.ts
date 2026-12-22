@@ -6,18 +6,21 @@
  * continued, or null for a new conversation) or that a request was refused because a card waits (the panel then shows the current
  * conversation), the panel and the main page announce per run whether it works or waits (id and flag, so the bar switches no role
  * meanwhile), the panel announces a new conversation and that it was closed, and a sign-out is announced so every other window
- * empties itself at once (the event only, no content). Anything else that
- * arrives on the channel is ignored. No message can confirm, send or cancel anything.
+ * empties itself at once (the event only, no content). A sign-in or setup is announced the same way so the other windows read the
+ * session state again, and panel and main page say when a card they showed no longer waits (event only; the bar drops its hint about
+ * it). Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
 import { filter, map, Observable } from 'rxjs';
 import {
+  CARD_SETTLED_MESSAGE,
   CARD_WAITING_MESSAGE,
   CONVERSATION_CLEARED_MESSAGE,
   PANEL_CLOSED_MESSAGE,
   RUN_ACCEPTED_MESSAGE,
   RUN_ACTIVITY_MESSAGE,
   RUN_ID_PATTERN,
+  SIGNED_IN_MESSAGE,
   SIGNED_OUT_MESSAGE,
 } from '../../domain/constants/panel.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
@@ -50,6 +53,8 @@ export class ConversationChannelService {
   readonly closed: Observable<void> = this.event(PANEL_CLOSED_MESSAGE);
   readonly cardWaiting: Observable<void> = this.event(CARD_WAITING_MESSAGE);
   readonly signedOut: Observable<void> = this.event(SIGNED_OUT_MESSAGE);
+  readonly signedIn: Observable<void> = this.event(SIGNED_IN_MESSAGE);
+  readonly cardSettled: Observable<void> = this.event(CARD_SETTLED_MESSAGE);
 
   readonly activity: Observable<RunActivity> = this.channel.messages.pipe(
     map(runActivity),
@@ -74,6 +79,14 @@ export class ConversationChannelService {
 
   announceSignedOut(): void {
     this.channel.post({ type: SIGNED_OUT_MESSAGE });
+  }
+
+  announceSignedIn(): void {
+    this.channel.post({ type: SIGNED_IN_MESSAGE });
+  }
+
+  announceCardSettled(): void {
+    this.channel.post({ type: CARD_SETTLED_MESSAGE });
   }
 
   announceCardWaiting(): void {

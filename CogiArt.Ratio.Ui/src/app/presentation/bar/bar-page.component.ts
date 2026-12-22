@@ -24,7 +24,8 @@
  * server's current conversation when the bar can take requests, when it becomes visible and after a new conversation started while a
  * request was on its way, so a reload keeps the conversation and bar and panel agree. A request refused because a card waits keeps the
  * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
- * continues that run. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
+ * continues that run. The hint goes when panel or main page say the card no longer waits, when a new conversation starts and
+ * when the bar is shown again. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
  * drops a request on its way. When the bar is shown again, a plain Enter is held until the key was let go or a short hold passed, so
  * a key still held from another window sends nothing.
  * Hosted in a shell of contract 2 the bar also hands text over to the other apps' bars and takes theirs (BarHandOverService).
@@ -38,7 +39,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, afterNextRender
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { takeUntil } from 'rxjs';
+import { merge, takeUntil } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
@@ -108,6 +109,9 @@ export class BarPageComponent implements OnInit {
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.forgetConversation());
     this.channel.closed.pipe(takeUntilDestroyed()).subscribe(() => this.answerShown.set(false));
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
+    merge(this.channel.cardSettled, this.channel.cleared)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.dropCardHint());
     afterNextRender(() => this.composer().focus());
     this.handOver.connect({ composer: this.composer, busy: this.busy, errorKey: this.errorKey, access: this.access });
     afterRenderEffect(() => {
@@ -195,8 +199,12 @@ export class BarPageComponent implements OnInit {
     if (!this.hosted()) return;
     this.composer().holdEnter();
     if (!this.takesRequests()) return;
-    if (this.errorKey() === ERROR_CARD_WAITING_KEY) this.errorKey.set(null);
+    this.dropCardHint();
     this.composer().focus();
+  }
+
+  private dropCardHint(): void {
+    if (this.errorKey() === ERROR_CARD_WAITING_KEY) this.errorKey.set(null);
   }
 
   private signedOut(): void {

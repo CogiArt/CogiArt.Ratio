@@ -127,3 +127,12 @@ A held Enter from the source bar can no longer send the received text, a commit 
 a newer hand-over refusal is shown over an older error. Behaviour: AGENTS.md "Hand-over between the apps". Specs only; never seen in Ianus.
 
 Needs on CogiArt.Common (not changed): `kc-bar-field.directive` should not emit `sendRequested` for `event.repeat`.
+
+## Small follow-ups (2026-12-22)
+
+`signed-in` and `card-settled` on the conversation channel, and a grip hint without arrow keys. Behaviour: AGENTS.md "Client shell".
+Specs only; never seen in Ianus.
+
+- Needs on CogiArt.Common (not changed): no `aria-keyshortcuts` on the grip when the app does not move by keys.
+- `scripts/e2e-dictor.ps1`: the default Dictor folder is right from a worktree (checked with a throwaway worktree; fixed earlier in
+  `a4c138e`). On this machine there is no `C:\Repos\CogiArt.Dictor`, so a run here needs `-DictorRepo`. The script was not run.

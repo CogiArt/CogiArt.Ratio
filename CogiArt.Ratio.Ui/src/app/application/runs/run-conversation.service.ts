@@ -108,10 +108,14 @@ export class RunConversationService {
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.holdTimer));
     const announced = new Map<string, boolean>();
+    const awaiting = new Set<string>();
     effect(() => {
       const runs = this.runs();
       if (!this.hosted()) return;
-      untracked(() => this.announceActivity(runs, announced));
+      untracked(() => {
+        this.announceActivity(runs, announced);
+        this.announceSettledCards(runs, awaiting);
+      });
     });
     effect((onCleanup) => {
       const expiry = nextCardExpiry(this.runs(), Date.now());
@@ -130,6 +134,13 @@ export class RunConversationService {
       if (announced.get(run.id) === open) continue;
       announced.set(run.id, open);
       this.channel.announceActivity({ runId: run.id, open });
+    }
+  }
+
+  private announceSettledCards(runs: readonly RunView[], awaiting: Set<string>): void {
+    for (const run of runs) {
+      if (run.status === AWAITING_CONFIRMATION) awaiting.add(run.id);
+      else if (awaiting.delete(run.id)) this.channel.announceCardSettled();
     }
   }
 

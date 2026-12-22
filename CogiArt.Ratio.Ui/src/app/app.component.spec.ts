@@ -2,6 +2,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { RatioNotifier } from './presentation/toast/ratio-notifier';
+import { conversationChannelProvider, fakeConversationChannel } from './testing/conversation-channel.testing';
 import { FakeSessionState } from './testing/fake-session-state.testing';
 import { mountRatioApp } from './testing/ratio-app.testing';
 
@@ -95,6 +96,43 @@ describe('AppComponent routing and session', () => {
     TestBed.tick();
     await fixture.whenStable();
     expect(loadPreferences).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the other windows', () => {
+    it('hear that the owner signed in here, the event only', async () => {
+      const channel = fakeConversationChannel();
+      const session = new FakeSessionState('SignedOut');
+      const { fixture } = await mountRatioApp(session, '/memory', [conversationChannelProvider(channel)]);
+      expect(channel.announceSignedIn).not.toHaveBeenCalled();
+
+      session.set('SignedIn');
+      TestBed.tick();
+      await fixture.whenStable();
+
+      expect(channel.announceSignedIn).toHaveBeenCalledExactlyOnceWith();
+    });
+
+    it('hear nothing from a window that was signed in all along', async () => {
+      const channel = fakeConversationChannel();
+      await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio', [conversationChannelProvider(channel)]);
+
+      expect(channel.announceSignedIn).not.toHaveBeenCalled();
+    });
+
+    it('read the state again when another window signed in', async () => {
+      const channel = fakeConversationChannel();
+      const session = new FakeSessionState('SignedOut');
+      const { fixture, router } = await mountRatioApp(session, '/memory', [conversationChannelProvider(channel)]);
+      const loads = session.loads;
+
+      session.onLoad = 'SignedIn';
+      channel.signedIn.next();
+      TestBed.tick();
+      await fixture.whenStable();
+
+      expect(session.loads).toBe(loads + 1);
+      expect(router.url).toBe('/memory');
+    });
   });
 
   describe('toasts', () => {

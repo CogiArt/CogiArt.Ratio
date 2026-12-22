@@ -642,10 +642,13 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `run-accepted` (with the continued run or null; null or an unknown one starts a new subject in the panel: finished runs leave it, runs that work or wait stay) and
   `card-waiting` (no id: the panel takes the current conversation, which is the waiting one, with its card held). Panel:
   `conversation-cleared` (the bar stops continuing; the main page drops finished and cancelled runs, keeping those that work or wait; the main page announces it too), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
-  the bar and keeps the text; a 409 keeps text and conversation.
+  the bar and keeps the text; a 409 keeps text and conversation. Panel and main page also announce `card-settled` (event only, hosted)
+  when a run they showed as waiting no longer waits (allowed, declined, expired or cancelled).
 - **Sign-out:** the header announces `signed-out` (the event only) after the server ended the session. Bar, panel and main page of the
   other windows empty conversation, cards and composer at once, stop a running dictation, drop every request on its way and read the session again. A session
   that only expired or was ended elsewhere (no announcement) is still noticed at the next request or focus and keeps the draft.
+- **Sign-in:** the window in which a sign-in or setup succeeds on an auth page announces `signed-in` (the event only,
+  `SessionRouteService`); every other window reads the session state again, so the bar does not wait until it is shown.
 - A request refused because a card waits (bar hosted and plain, main page): the text and its origins stay, the hint
   `ratio.error.confirmation-waiting` appears. Hosted, the bar posts `card-waiting`, sends `__sent?orderId=<waiting run>` (the signal that
   shows the panel; never the toggle, which could hide it) and continues that run. The main page takes the current conversation.
@@ -670,7 +673,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   microphone test card of the settings still can, on the owner's click), shows `ratio.panel.empty` while empty, shows the working
   indicator, the failure and Cancel itself, and takes over the current conversation on `run-accepted` and `card-waiting`
   (`main-page.hosted.spec.ts`).
-- Known limits: the bar learns that a card waits only from the refusal, and its hint stays until the next send or until the hidden bar is shown again; a plain browser bar
+- The bar drops the "card waits" hint on `card-settled` and `conversation-cleared`.
+- The grip only drags: Ratio binds no `movedBy`/`moveHomeRequested`, so its catalogues override the library's `bar.grip-hint`.
+  The library still sets `aria-keyshortcuts` on the grip (wish for CogiArt.Common: advertise keys only when the app moves by them).
+- Known limits: the bar learns that a card waits only from the refusal; without a panel or main page that showed the card, its hint
+  stays until the next send or until the hidden bar is shown again; a plain browser bar
   only says so (the main page shows the card when it next reads); a panel loaded with `?order=` shows the earlier runs only when the
   current conversation holds that run. `__sent` for a run that was not just accepted has not been seen in a real shell.
   `visibilitychange` fires for bar, panel and text window in the shell (confirmed by the lead, 2026-12-22). The hidden panel rechecks the session only at load, on an accepted run, on focus and

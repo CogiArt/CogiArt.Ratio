@@ -12,6 +12,7 @@
   "ai-settings.readiness.lead": "Le attività senza un modello proprio al momento non ricevono risposta, perché",
   "ai-settings.sync-log.hint": "Una riga per fornitore e aggiornamento che ha cambiato qualcosa. Qui vedi le {{shown}} righe più recenti; Ratio conserva le {{kept}} più recenti.",
   "ai-settings.sync.skipped.budget-exhausted": "Budget giornaliero esaurito, non testato",
+  "bar.grip-hint": "Trascina per spostare la barra",
   "mcp-client.app.connection-hint": "Il token di accesso lo crei nell’altra app (Dictor o Auditus, in Impostazioni, Strumenti di IA). Scegli lì l’accesso più ristretto che basta.",
   "mcp-client.app.data-flow": "Ciò che uno strumento di un’altra app restituisce (ad esempio messaggi da Auditus), Ratio lo passa al modello linguistico che hai configurato per Ratio. Una bozza che Ratio crea in Dictor va lì al modello linguistico di Dictor. Con modelli locali tutto resta su questo computer. Ratio non invia, non pubblica e non cancella mai nulla a tuo nome.",
   "mcp-client.app.intro": "Qui colleghi Ratio alle tue altre app su questo computer che offrono un accesso MCP (Dictor, Auditus). Ratio può allora usare gli strumenti che consenti; tutto ciò che scrive attende il tuo clic.",

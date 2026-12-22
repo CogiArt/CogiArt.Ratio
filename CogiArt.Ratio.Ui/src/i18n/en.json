@@ -12,6 +12,7 @@
   "ai-settings.readiness.lead": "Tasks without a model of their own get no answer at the moment, because",
   "ai-settings.sync-log.hint": "One line per provider and update that changed something. Here you see the newest {{shown}} lines; Ratio keeps the newest {{kept}}.",
   "ai-settings.sync.skipped.budget-exhausted": "Daily budget used up, not tested",
+  "bar.grip-hint": "Drag to move the bar",
   "mcp-client.app.connection-hint": "You create the access token in the other app (Dictor or Auditus, under Settings, AI tools). Choose the narrowest access that is enough.",
   "mcp-client.app.data-flow": "What a tool of another app returns (for example messages from Auditus), Ratio passes on to the language model you set up for Ratio. A draft Ratio creates in Dictor goes to Dictor’s language model there. With local models everything stays on this computer. Ratio never sends, publishes or deletes anything in your name.",
   "mcp-client.app.intro": "Here you connect Ratio with your other apps on this computer that offer MCP access (Dictor, Auditus). Ratio may then use the tools you allow; everything that writes waits for your click.",

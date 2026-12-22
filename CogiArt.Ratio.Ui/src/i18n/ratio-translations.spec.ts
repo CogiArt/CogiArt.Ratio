@@ -124,6 +124,15 @@ describe('Ratio language files', () => {
     expect(CATALOGUES[language]['ratio.memory.page.kept-share-kinds-label']).toBe(text);
   });
 
+  it.each([
+    ['de', 'Ziehe, um die Leiste zu verschieben'],
+    ['en', 'Drag to move the bar'],
+    ['fr', 'Fais glisser pour déplacer la barre'],
+    ['it', 'Trascina per spostare la barra'],
+  ])('%s promises no arrow keys on the grip, which only drags', (language, text) => {
+    expect(CATALOGUES[language]['bar.grip-hint']).toBe(text);
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());

@@ -6,11 +6,15 @@
  * page with the page the owner was on (several calls that fail together navigate once, because the auth pages never navigate away
  * from themselves); a sign-in or setup that succeeded leads from the auth page to the page the owner wanted. Created once by the root
  * component. Inside the client shell the bar page and the chat panel are left where they are: they show the session state themselves.
+ * A sign-in or setup done on an auth page is announced to the other windows, and every window reads the session state again when
+ * another one announces it.
  */
 import { effect, inject, Injectable, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
+import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { BAR_URL, LOGIN_URL, PANEL_URL, RETURN_URL_PARAMETER, SETUP_URL } from '../../domain/constants/app-paths.constants';
 import { isAuthPageUrl, isSetupPageUrl, isUrlOfPage, safeReturnUrl } from '../../domain/helpers/return-url.helper';
 
@@ -23,8 +27,10 @@ export class SessionRouteService {
   private readonly session = inject(SessionStateService);
   private readonly router = inject(Router);
   private readonly host = inject(KcShellHostService);
+  private readonly channel = inject(ConversationChannelService);
 
   constructor() {
+    this.channel.signedIn.pipe(takeUntilDestroyed()).subscribe(() => this.session.load().subscribe());
     effect(() => {
       const name = this.session.state()?.state;
       if (name !== undefined) {
@@ -39,6 +45,7 @@ export class SessionRouteService {
     const onAuthPage = isAuthPageUrl(url);
     const onSetupPage = isSetupPageUrl(url);
     if (name === SIGNED_IN && onAuthPage) {
+      this.channel.announceSignedIn();
       void this.router.navigateByUrl(safeReturnUrl(this.router.parseUrl(url).queryParams[RETURN_URL_PARAMETER]));
     } else if (name === SETUP_REQUIRED && !onSetupPage) {
       void this.router.navigateByUrl(SETUP_URL);
