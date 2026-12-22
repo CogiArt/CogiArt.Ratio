@@ -638,7 +638,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `conversation-cleared` (the bar stops continuing; the main page drops finished and cancelled runs, keeping those that work or wait; the main page announces it too), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
   the bar and keeps the text; a 409 keeps text and conversation.
 - **Sign-out:** the header announces `signed-out` (the event only) after the server ended the session. Bar, panel and main page of the
-  other windows empty conversation, cards and composer at once, drop every request on its way and read the session again. A session
+  other windows empty conversation, cards and composer at once, stop a running dictation, drop every request on its way and read the session again. A session
   that only expired or was ended elsewhere (no announcement) is still noticed at the next request or focus and keeps the draft.
 - A request refused because a card waits (bar hosted and plain, main page): the text and its origins stay, the hint
   `ratio.error.confirmation-waiting` appears. Hosted, the bar posts `card-waiting`, sends `__sent?orderId=<waiting run>` (the signal that
