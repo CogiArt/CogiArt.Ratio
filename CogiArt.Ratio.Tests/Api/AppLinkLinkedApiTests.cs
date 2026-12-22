@@ -100,7 +100,8 @@ public class AppLinkLinkedApiTests
     {
         await ExecuteAsync(RestrictSession);
 
-        await _client.PostAsJsonAsync(StepUpPath, new { password = OwnerPassword });
+        var stepUp = await _client.PostAsJsonAsync(StepUpPath, new { password = OwnerPassword });
+        stepUp.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         (await ConnectAsync()).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await ApplyAsync()).StatusCode.ShouldBe(HttpStatusCode.Forbidden);

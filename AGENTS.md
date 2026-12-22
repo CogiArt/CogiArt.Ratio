@@ -617,7 +617,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   that puts it in a tile of the AI section has to remove one (`styles.scss`; Dictor does the same); a tile look from the library
   would replace both overrides. (2) While linked, a key can still be entered on an own or preset provider; if "never enter providers here" must be enforced, the library has to refuse it.
   (3) Local providers of the source on the same PC are not taken over. (4) The library README has no AppLink section and its outbound
-  list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A switch that limits the linked
+  list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. The `@angular/router` tsconfig line of the demo is
   not in Ratio: Ratio does not import the `frame` entry.
 
@@ -655,7 +655,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   (conversation toggle, "New conversation"); a reload never started one. Ratio sends no `listen` (hand-over not built), so the shell
   posts no `folded` message to it and only visibility counts (`bar-page.fold.spec.ts`). Not seen inside Ianus.
 - The bar is 780 px wide in the shell (narrower only on a small monitor). Hosted, a pasted block is one row with the whole text as
-  title and a long request scrolls inside the field, so nothing grows past the 72 px window. Measured in headless Edge with a faked
+  title and a long request scrolls inside the field, so nothing grows past the 72 px window. Limits: two or more blocks show one
+  row at a time (the others by scrolling, and they are sent too); a bar kept open across a Ratio upgrade keeps running the old
+  bundle (contract 2 leaves that reload to the page; not built). Measured in headless Edge with a faked
   marker at 780, 640 and 420 px; at 420 px beside a pasted block or a status the field is only about 60 px wide.
 - The hosted bar's window is one bar high (72 px): nothing is rendered below the bar (no "started" line; the panel shows the run, the
   conversation toggle shows or hides it), and the status beside the field (working, card waiting, error) is one truncated line with
@@ -665,7 +667,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   microphone test card of the settings still can, on the owner's click), shows `ratio.panel.empty` while empty, shows the working
   indicator, the failure and Cancel itself, and takes over the current conversation on `run-accepted` and `card-waiting`
   (`main-page.hosted.spec.ts`).
-- Known limits: the bar learns that a card waits only from the refusal, and its hint stays until the next send; a plain browser bar
+- Known limits: the bar learns that a card waits only from the refusal, and its hint stays until the next send or until the hidden bar is shown again; a plain browser bar
   only says so (the main page shows the card when it next reads); a panel loaded with `?order=` shows the earlier runs only when the
   current conversation holds that run. `__sent` for a run that was not just accepted has not been seen in a real shell.
   `visibilitychange` fires for bar, panel and text window in the shell (confirmed by the lead, 2026-12-22). The hidden panel rechecks the session only at load, on an accepted run, on focus and
