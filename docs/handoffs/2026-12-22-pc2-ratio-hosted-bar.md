@@ -66,3 +66,13 @@ Not done: a connect against a real Auditus, `scripts/e2e-dictor.ps1`.
 - **`scripts/e2e-dictor.ps1`:** Ratio gets an unused speech address; the default Dictor folder works from a worktree. The script was
   not run against real services.
 - Still not seen inside Ianus; no model, Dictor or microphone was involved. The e2e script has not been run since the API changes.
+
+## Proposal for the owner: exception to hard rule 5 (not decided, AGENTS.md unchanged)
+
+> Exception, app link only: to take over AI providers (address, key, models) from a source app of the same owner, Ratio may call
+> that app over https on another machine. Only after the owner has entered the link code and confirmed the preview. No other
+> content leaves this PC by this route, and no other function may use it.
+
+Reason: the owner wants keys kept in one place only, and their Auditus runs on the server. The code already allows an https source
+on any host (CogiArt.Common); after the first confirmed apply Ratio refreshes every 5 minutes without a further click. Until the
+owner has decided, nobody links a real source.
