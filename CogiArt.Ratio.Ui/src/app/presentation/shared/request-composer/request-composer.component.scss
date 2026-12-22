@@ -27,6 +27,11 @@
   white-space: nowrap;
 }
 
+.ratio-chat-input-line {
+  max-height: 2.5rem;
+  overflow-y: auto;
+}
+
 .ratio-chat-input {
   flex: 1 1 auto;
   min-width: 0;
@@ -110,4 +115,34 @@
   display: block;
   font-size: var(--fontSizeSmall);
   color: var(--colorLabel);
+}
+
+.ratio-chat-segments-line {
+  max-height: 2.5rem;
+  line-height: 1.2;
+
+  .ratio-chat-segment {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--spaceSm);
+    margin: 0;
+    padding-block: 0;
+  }
+
+  .ratio-chat-segment-label,
+  .ratio-chat-segment-text {
+    grid-column: 1;
+  }
+
+  .ratio-chat-segment-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ratio-chat-segment-remove {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
 }

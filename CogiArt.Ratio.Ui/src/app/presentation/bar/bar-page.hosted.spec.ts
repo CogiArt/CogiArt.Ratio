@@ -257,6 +257,14 @@ describe('the bar page inside the client shell', () => {
       expect(find('#ratio-chat-error')?.getAttribute('title')).toBe('ratio.error.failed');
     });
 
+    it('keeps a pasted block to one line with the whole text as its title, which fits the shell window', () => {
+      composerOf(app.fixture).takeForeign({ before: '', inserted: 'A long pasted letter', after: '', beforeRuns: [], afterRuns: [] });
+      refresh();
+
+      expect(find('#ratio-chat-segments')!.classList.contains('ratio-chat-segments-line')).toBe(true);
+      expect(find('.ratio-chat-segment-text')!.getAttribute('title')).toBe('A long pasted letter');
+    });
+
     it('signals the accepted run and adds no line under the bar, which would not fit the shell window', () => {
       sendRequest();
 

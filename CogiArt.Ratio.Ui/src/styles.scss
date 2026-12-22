@@ -9,3 +9,9 @@ html.ratio-panel-page,
 html.ratio-panel-page body {
   background: transparent;
 }
+
+// One frame only around the card of the other app's settings: the tile draws it.
+.ratio-settings-app-link kc-app-link-source-card .card {
+  border: 0;
+  background: transparent;
+}

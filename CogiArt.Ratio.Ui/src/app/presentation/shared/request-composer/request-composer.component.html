@@ -41,13 +41,13 @@
   }
 
   @if (segments().length > 0) {
-    <ol kcBarSegments id="ratio-chat-segments" class="ratio-chat-segments">
+    <ol kcBarSegments id="ratio-chat-segments" class="ratio-chat-segments" [class.ratio-chat-segments-line]="shellControls()">
       @for (segment of segments(); track $index) {
         <li class="ratio-chat-segment" [class.ratio-chat-segment-pasted]="segment.kind === pasted">
           @if (segment.kind === pasted) {
             <span class="ratio-chat-segment-label">{{ 'ratio.chat.pasted-label' | translate }}</span>
           }
-          <span class="ratio-chat-segment-text">{{ segment.text }}</span>
+          <span class="ratio-chat-segment-text" [attr.title]="shellControls() ? segment.text : null">{{ segment.text }}</span>
           <button
             type="button"
             class="btn btn-secondary btn-sm ratio-chat-segment-remove"
