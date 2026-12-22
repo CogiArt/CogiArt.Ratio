@@ -63,7 +63,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
 | Speech | on | recognition and voice through Klacks.Stt; local only; pinned by `AreaSwitchTests` (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
-| MCP server, Devices | off | pinned by `AreaSwitchTests` |
+| AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
+| MCP server, Devices, AppLink source | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
 
 ## Running and testing
@@ -236,6 +237,27 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   waits at their maximum still fit. One working run per owner (a gate; entering waits up to 1 s for a run that just published its end).
 - Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
   carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
+
+## AI providers from Auditus (AppLink, linked side; 2026-12-22)
+
+- Owner direction: AI providers come from Auditus and are no longer entered in Ratio. CogiArt.Common `6e22efe` gives the server side;
+  **there is no connect UI yet** (W4), so Ratio's provider settings and routes stay as they were and the owner can still configure a model.
+- Routes: the library's `api/app-link/source` (status, connect with a code, disconnect), `/preview`, `/apply`, `/refresh`, pinned to
+  the owner cookie. Connect and apply need a fresh sign-in (`KcAppLinkFreshSignIn.LibraryAuth`, 15 minutes); a recovery session may
+  only read the status and refresh. Ratio's `RequireOwner` ignores the endpoint kind; the library adds the demand itself
+  (`AppLinkLinkedApiTests`). `ProviderSettingsLocked` must stay off: it would also refuse connect and apply.
+- Once a link is applied (state `Active`), the library refuses (`409` `llmManagedElsewhere`) a new provider that needs a key and any
+  change to a provider taken over from the source. **Not refused** (library behaviour, read in code): changing an own provider that
+  was not taken over, including entering a key on a seeded preset, and adding a provider without a key.
+- A provider whose address only means something on the source's machine or network (loopback, private address, `.local` ...) is never
+  taken over, also on the same PC: **local models must still be entered in Ratio**.
+- Outbound: `AppLinkSourceClient` calls the address inside the pasted link code (https to any host, or http to this computer), at
+  connect, preview, apply, refresh, and while a link is stored at every start and every 5 minutes. The link code may name an https
+  host on another machine and Ratio has no switch to forbid it; how this fits hard rule 5 ("Only apps on this PC") is an open owner
+  decision.
+- **Database:** migration `AppLinkLinked` adds `llm_provider_setting.is_shared` and the table `app_link_source`; the provider row
+  version is PostgreSQL's `xmin` (snapshot only, `AppLinkMigrationGuardTests`). **Ratio migrates its database on every start**
+  (`Program.cs`, also as the Windows service; not for the owner command line): **back up the owner database before upgrading.**
 
 ## Memory, stage 1: preferences and rules (2026-12-19)
 
@@ -581,6 +603,14 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   (design Night decision 11): this deviates from the stage-1 design (section 2) and from the direction entry, which put the selection
   core into CogiArt.Common. They are small, pure and free of Ratio types beyond the item, so the move is a copy. The owner's answer
   (design section 16, question 2) is open; when it comes, it goes here.
+
+- **Linked providers (needs seen on 2026-12-22 at `6e22efe`).** (1) The connect UI (W4). (2) `kc-llm-settings-section` does not show
+  that a provider is shared (read-only) and has no text for `llmManagedElsewhere` or `llmProviderChanged`. (3) While linked, a key can
+  still be entered on an own or preset provider; if "never enter providers here" must be enforced, the library has to refuse it.
+  (4) Local providers of the source on the same PC are not taken over. (5) The library README has no AppLink section and its outbound
+  list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (6) A switch that limits the linked
+  side to a source on this computer, if the owner wants hard rule 5 to cover it. The `@angular/router` tsconfig line of the demo is
+  not in Ratio: Ratio does not import the `frame` entry.
 
 ## Client shell (Ianus)
 

@@ -34,3 +34,19 @@ expired card release it. Behaviour and limits: `AGENTS.md` ("One open run per ow
 open card after a decision, cancel or close (`revealOpenCards`), the cancel target choice among several waiting runs, the
 unfinished-first choice of the current conversation. Kept on purpose (a window can still show a stale card): card holds, close cancels
 only named runs, unfinished runs first when the current list is trimmed, runs that work or wait never leave a page.
+
+## W7: AI providers from Auditus, linked side (2026-12-22)
+
+Built: CogiArt.Common `6e22efe`, the linked side of AppLink (routes, own secret purpose), migration `AppLinkLinked`. Behaviour and
+limits: `AGENTS.md`, "AI providers from Auditus"; wishes for Common there too.
+
+**Upgrading: back up the owner database first.** Ratio migrates on every start, so the first start of this version changes the
+database `ratio`. No owner database was started or migrated while building this.
+
+No connect UI yet (W4, other session); the provider settings are unchanged, so a model can still be configured in Ratio.
+
+Seen rendered (headless Edge against a throwaway database, dropped afterwards; shell marker faked, not inside Ianus): the new pill
+bar on `/bar` fills the width, is 58 px high at a 900 px window and 50 px at 420 px, plus 6 px page padding on each side. Hosted at
+420 px the field is only 148 px wide and its placeholder wraps with a scrollbar (not compared with the old pin).
+
+Not done: a connect against a real Auditus, `scripts/e2e-dictor.ps1`.

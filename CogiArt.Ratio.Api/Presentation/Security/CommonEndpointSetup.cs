@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.AppLink;
+using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Auth;
 using CogiArt.Common.Api.Auth.Endpoints;
 using CogiArt.Common.Api.Core;
@@ -12,10 +14,12 @@ namespace CogiArt.Ratio.Api.Presentation.Security;
 
 /// <summary>
 /// Maps the routes of the CogiArt.Common areas Ratio uses: the owner sign-in (setup, sign-in, sign-out, password, authenticator, sign-in
-/// log), the preferences, the speech settings (recognition, transcription, glossary), the LLM settings and the connections to other apps
-/// (McpClient). Every preference, speech and LLM route, reads included,
-/// is pinned to the owner's cookie scheme of the Auth area; the Auth and McpClient routes pin themselves. Writes are in addition covered
-/// by the request guard header (<c>RequestGuardMiddleware</c>) and the library's Origin rule.
+/// log), the preferences, the speech settings (recognition, transcription, glossary), the LLM settings, the connections to other apps
+/// (McpClient) and the linked side of AppLink (the link to the app that manages the AI providers). Every preference, speech, LLM and
+/// AppLink route, reads included, is pinned to the owner's cookie scheme of the Auth area; the Auth and McpClient routes pin themselves.
+/// Connecting and applying a link need a fresh sign-in (<see cref="KcAppLinkFreshSignIn.LibraryAuth"/>): the library adds that demand
+/// after <c>RequireOwner</c>, which ignores the endpoint kind. Writes are in addition covered by the request guard header
+/// (<c>RequestGuardMiddleware</c>) and the library's Origin rule.
 /// </summary>
 public static class CommonEndpointSetup
 {
@@ -27,6 +31,7 @@ public static class CommonEndpointSetup
         app.MapCogiArtCommonSpeech(RequireOwner);
         app.MapCogiArtCommonLlm(RequireOwner);
         app.MapCogiArtCommonMcpClient();
+        app.MapCogiArtCommonAppLinkLinked(KcAuthOptions.DefaultSchemeName, KcAppLinkFreshSignIn.LibraryAuth, RequireOwner);
         return app;
     }
 
