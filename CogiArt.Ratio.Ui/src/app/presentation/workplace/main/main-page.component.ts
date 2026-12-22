@@ -22,12 +22,11 @@
  * and tool) where the conversation stood when it was decided; the run API keeps no decided cards, so the page keeps these traces per run
  * until "New conversation". What an allowed call came to stays with the call notices. A small indicator shows while Ratio works (or a
  * confirmed call runs); each notice about a connection or the model has a button that opens the settings section where the owner fixes it.
+ * The conversation itself (runs, polling, decisions, cancel, traces, memory) lives in RunConversationService and is shown by
+ * <ratio-conversation-log>; both are shared with the chat panel.
  * @param runs - The runs of this conversation, oldest first
  * @param busy - True while a request or a cancel is on its way
- * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
  * @param decisions - The decision traces per run id, kept on the page because the run API returns only waiting cards
- * @param lapsedRuns - Ids of the runs whose change card lapsed because its item changed; the notice stays under the run until the owner
- * acts on that run's memory part, cancels it or sends a new message (a re-read when the page returns keeps it)
  * @param working - True while a run works in the background or a decision is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
@@ -35,124 +34,40 @@
  * run that is not working and has cards or items in its memory part is read once, and only its memory part is replaced (no polling)
  * @param openSettings - Emits the settings section a notice's button opens
  */
-import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
-import {
-  afterRenderEffect,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  ElementRef,
-  inject,
-  input,
-  output,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, retry, switchMap, timer } from 'rxjs';
-import {
-  APPROVE,
-  AWAITING_CONFIRMATION,
-  CALL_NOTICE_KEYS,
-  ConfirmationDecision,
-  DECISION_TRACE_KEYS,
-  DECLINE,
-  EXPIRY_TIME_FORMAT,
-  FOLLOW_END_THRESHOLD_PX,
-  HTTP_NOT_FOUND,
-  NOTICE_KEYS,
-  NoticeSection,
-  NOTICE_LINK_KEYS,
-  NOTICE_SECTIONS,
-  OUTCOME_UNKNOWN,
-  OWNER_ROLE,
-  PASTED,
-  POLL_INTERVAL_MS,
-  POLL_RETRIES,
-  STOP_REASON_KEYS,
-  STOPPED,
-  WORKING,
-  WORKING_CONFIRMED_KEY,
-  WORKING_KEY,
-} from '../../../domain/constants/run.constants';
-import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../../../domain/constants/memory.constants';
+import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
-import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
-import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
-import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
-import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
-import { RunView } from '../../../domain/models/runs/run-view.interface';
-import { runErrorKey } from '../../../application/runs/run-error-key.helper';
-import { RunsService } from '../../../application/runs/runs.service';
-import { RunMemoryComponent } from './run-memory/run-memory.component';
+import { ConnectionNoticesComponent } from '../../shared/connection-notices/connection-notices.component';
+import { ConversationLogComponent } from '../../shared/conversation-log/conversation-log.component';
 import { RequestComposerComponent } from '../../shared/request-composer/request-composer.component';
 
 @Component({
   selector: 'ratio-main-page',
-  imports: [
-    TranslateModule,
-    DatePipe,
-    RunMemoryComponent,
-    RequestComposerComponent,
-  ],
+  imports: [TranslateModule, ConnectionNoticesComponent, ConversationLogComponent, RequestComposerComponent],
+  providers: [RunConversationService],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainPageComponent {
-  private readonly service = inject(RunsService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
-  private followEnd = true;
-  private shownItems = 0;
+  private readonly conversation = inject(RunConversationService);
   private readonly composer = viewChild.required(RequestComposerComponent);
+  private readonly log = viewChild.required(ConversationLogComponent);
   private wasHidden = false;
 
   readonly visible = input(true);
   readonly openSettings = output<SettingsSection>();
 
-  readonly runs = signal<RunView[]>([]);
-  readonly busy = signal(false);
-  readonly deciding = signal(false);
-  readonly lapsedRuns = signal<ReadonlySet<string>>(new Set());
-  readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
-  readonly errorKey = signal<string | null>(null);
-  readonly pasted = PASTED;
-  readonly ownerRole = OWNER_ROLE;
-  readonly approve = APPROVE;
-  readonly decline = DECLINE;
-  readonly expiryFormat = EXPIRY_TIME_FORMAT;
-  readonly outcomeUnknown = OUTCOME_UNKNOWN;
-  readonly notices = computed<ConnectionNotice[]>(() => this.runs().at(-1)?.notices ?? []);
-  readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
-  readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
-  readonly activityKey = computed(() => {
-    if (this.deciding()) {
-      return WORKING_CONFIRMED_KEY;
-    }
-
-    return this.busy() || this.working() ? WORKING_KEY : null;
-  });
-  private readonly itemCount = computed(() =>
-    this.runs().reduce(
-      (count, run) =>
-        count +
-        run.messages.length +
-        run.pending.length +
-        run.callNotices.length +
-        (this.decisions()[run.id]?.length ?? 0) +
-        run.memory.offered.length +
-        run.memory.stored.length +
-        (run.status === STOPPED ? 1 : 0),
-      0,
-    ),
-  );
+  readonly runs = this.conversation.runs;
+  readonly busy = this.conversation.busy;
+  readonly decisions = this.conversation.decisions;
+  readonly errorKey = this.conversation.errorKey;
+  readonly notices = this.conversation.notices;
+  readonly waiting = this.conversation.waiting;
+  readonly working = this.conversation.working;
+  readonly activityKey = this.conversation.activityKey;
 
   constructor() {
     effect(() => {
@@ -160,277 +75,22 @@ export class MainPageComponent {
       const returned = visible && this.wasHidden;
       this.wasHidden = !visible;
       if (returned) {
-        untracked(() => this.reloadShownMemory());
+        untracked(() => this.conversation.reloadShownMemory());
       }
     });
-
-    afterRenderEffect(() => {
-      const count = this.itemCount();
-      const grew = count > this.shownItems;
-      this.shownItems = count;
-      if (grew && this.followEnd) {
-        const log = this.chatLog().nativeElement;
-        log.scrollTop = log.scrollHeight;
-      }
-    });
-  }
-
-  onLogScroll(): void {
-    const log = this.chatLog().nativeElement;
-    this.followEnd = log.scrollHeight - log.scrollTop - log.clientHeight <= FOLLOW_END_THRESHOLD_PX;
-  }
-
-  noticeSection(notice: ConnectionNotice): NoticeSection {
-    return NOTICE_SECTIONS[notice.kind];
-  }
-
-  noticeLinkKey(notice: ConnectionNotice): string {
-    return NOTICE_LINK_KEYS[this.noticeSection(notice)];
-  }
-
-  noticeKey(notice: ConnectionNotice): string {
-    return NOTICE_KEYS[notice.kind];
-  }
-
-  callNoticeKey(notice: CallNotice): string {
-    return CALL_NOTICE_KEYS[notice.kind];
-  }
-
-  tracesAt(run: RunView, position: number): readonly DecisionTrace[] {
-    return (this.decisions()[run.id] ?? []).filter((trace) => trace.afterMessage === position);
-  }
-
-  traceKey(trace: DecisionTrace): string {
-    return DECISION_TRACE_KEYS[trace.decision];
-  }
-
-  stopKey(run: RunView): string | null {
-    return run.status === STOPPED ? STOP_REASON_KEYS[run.stopReason] : null;
-  }
-
-  distinctTitle(pending: PendingConfirmation): string | null {
-    const title = pending.title?.trim() ?? '';
-    return title.length > 0 && title !== pending.toolName ? title : null;
-  }
-
-  canDecide(run: RunView): boolean {
-    return !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }
 
   send(segments: RequestSegment[]): void {
-    const previous = this.runs().at(-1)?.id ?? null;
-    this.followEnd = true;
-    this.lapsedRuns.set(new Set());
-    this.track(this.service.start(segments, previous), (view) => {
-      this.runs.update((runs) => [...runs, view]);
-      this.composer().clear();
-      this.pollWhileWorking(view);
-    });
-  }
-
-  decide(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
-    if (!this.canDecide(run)) {
-      return;
-    }
-
-    this.deciding.set(true);
-    this.errorKey.set(null);
-    this.service
-      .decide(run.id, pending.id, decision)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (view) => {
-          this.remember(run, pending, decision);
-          this.replace(view);
-          this.deciding.set(false);
-          this.pollWhileWorking(view);
-        },
-        error: (error: unknown) => {
-          this.errorKey.set(this.errorKeyOf(error));
-          this.deciding.set(false);
-          if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
-            this.runs.update((runs) => runs.map((existing) => (existing.id === run.id ? { ...existing, pending: [] } : existing)));
-            return;
-          }
-
-          this.resync(run.id);
-        },
-      });
+    this.log().follow();
+    this.conversation.send(segments, () => this.composer().clear());
   }
 
   cancel(): void {
-    const run = this.runs().find((existing) => existing.status === WORKING || existing.status === AWAITING_CONFIRMATION);
-    if (!run || this.busy()) {
-      return;
-    }
-
-    this.clearLapsed(run.id);
-    this.track(this.service.cancel(run.id), (view) => this.replace(view));
+    this.conversation.cancel();
   }
 
   startOver(): void {
-    this.followEnd = true;
-    this.runs.set([]);
-    this.decisions.set({});
-    this.lapsedRuns.set(new Set());
-    this.errorKey.set(null);
-  }
-
-  markLapsed(runId: string): void {
-    this.lapsedRuns.update((runs) => new Set(runs).add(runId));
-  }
-
-  clearLapsed(runId: string): void {
-    this.lapsedRuns.update((runs) => {
-      const rest = new Set(runs);
-      rest.delete(runId);
-      return rest;
-    });
-  }
-
-  private remember(run: RunView, pending: PendingConfirmation, decision: ConfirmationDecision): void {
-    const trace: DecisionTrace = { afterMessage: run.messages.length, decision, app: pending.connectionName, tool: pending.toolName };
-    this.decisions.update((decisions) => ({ ...decisions, [run.id]: [...(decisions[run.id] ?? []), trace] }));
-  }
-
-  private resync(runId: string): void {
-    this.service
-      .read(runId, 0)
-      .pipe(retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }), takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (view) => {
-          this.replace(view);
-          this.pollWhileWorking(view);
-        },
-        error: () => undefined,
-      });
-  }
-
-  private pollWhileWorking(view: RunView): void {
-    if (view.status !== WORKING) {
-      this.pollMemory(view, MEMORY_POLL_LIMIT);
-      return;
-    }
-
-    const after = view.messageCount;
-    timer(POLL_INTERVAL_MS)
-      .pipe(
-        switchMap(() => this.service.read(view.id, after)),
-        retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (fresh) => {
-          const merged = this.appendNew(fresh, after);
-          if (merged) {
-            this.pollWhileWorking(merged);
-          }
-        },
-        error: (error: unknown) => {
-          this.errorKey.set(this.errorKeyOf(error));
-          if (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND) {
-            this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? { ...existing, status: STOPPED, pending: [] } : existing)));
-          }
-        },
-      });
-  }
-
-  private pollMemory(view: RunView, remaining: number): void {
-    if (view.memory.state !== MEMORY_PENDING) {
-      return;
-    }
-
-    if (remaining <= 0) {
-      this.replace({ ...view, memory: { ...view.memory, state: MEMORY_LATE } });
-      return;
-    }
-
-    timer(POLL_INTERVAL_MS)
-      .pipe(
-        switchMap(() => this.service.read(view.id, view.messageCount)),
-        retry({ count: POLL_RETRIES, delay: POLL_INTERVAL_MS }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (fresh) => {
-          const current = this.runs().find((run) => run.id === view.id);
-          if (!current) {
-            return;
-          }
-
-          const merged: RunView = { ...current, memory: fresh.memory };
-          this.replace(merged);
-          this.pollMemory(merged, remaining - 1);
-        },
-        error: () => this.markMemoryLate(view.id),
-      });
-  }
-
-  reloadMemory(runId: string): void {
-    const run = this.runs().find((existing) => existing.id === runId);
-    if (!run || run.status === WORKING) {
-      return;
-    }
-
-    this.service
-      .read(runId, run.messageCount)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (fresh) => {
-          const current = this.runs().find((existing) => existing.id === runId);
-          if (current) {
-            this.replace({ ...current, memory: fresh.memory });
-          }
-        },
-        error: () => undefined,
-      });
-  }
-
-  private reloadShownMemory(): void {
-    for (const run of this.runs()) {
-      if (run.memory.offered.length > 0 || run.memory.stored.length > 0) {
-        this.reloadMemory(run.id);
-      }
-    }
-  }
-
-  private markMemoryLate(runId: string): void {
-    this.runs.update((runs) =>
-      runs.map((existing) => (existing.id === runId ? { ...existing, memory: { ...existing.memory, state: MEMORY_LATE } } : existing)),
-    );
-  }
-
-  private appendNew(fresh: RunView, after: number): RunView | null {
-    const current = this.runs().find((run) => run.id === fresh.id);
-    if (!current || current.messageCount !== after) {
-      return current ?? null;
-    }
-
-    const merged: RunView = { ...fresh, messages: [...current.messages.slice(0, after), ...fresh.messages] };
-    this.replace(merged);
-    return merged;
-  }
-
-  private replace(view: RunView): void {
-    this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing)));
-  }
-
-  private track(request: Observable<RunView>, done: (view: RunView) => void): void {
-    this.busy.set(true);
-    this.errorKey.set(null);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (view) => {
-        done(view);
-        this.busy.set(false);
-      },
-      error: (error: unknown) => {
-        this.errorKey.set(this.errorKeyOf(error));
-        this.busy.set(false);
-      },
-    });
-  }
-
-  private errorKeyOf(error: unknown): string {
-    return runErrorKey(error);
+    this.log().follow();
+    this.conversation.startOver();
   }
 }

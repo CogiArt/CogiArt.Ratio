@@ -559,14 +559,27 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - Hosted is only what `KcShellHostService.isHosted()` says (the shell's `__KC_SHELL__`; guard `shell-detection.guard.spec.ts`).
 - Signals are real page navigations (`ShellSignalService`, paths in `domain/constants/shell-signal.constants.ts`), never the router,
   and never sent when not hosted. The shell cancels them.
-- Hosted `/bar` has no guard: it sends `__ready?contract=1` at once, shows loading, signed out, setup required or unreachable itself
-  (the composer is only hidden, so the draft survives; a running recording is cancelled when the session is gone) and never navigates
-  the bar window to the sign-in page. Grip, fold, Escape, conversation toggle, settings and an accepted run (`__sent?orderId=`) are
-  signalled. Not hosted, `/bar` behaves as before (signed-in guard).
+- Hosted `/bar` and `/panel` have no guard (`shellPageGuard`, not redirected by `SessionRouteService`): they show the session state
+  themselves and never leave their route. The bar sends `__ready?contract=1` at once; while blocked its composer is only hidden (the
+  draft survives) with the microphone locked (no Space-to-talk), and a running recording is cancelled. Grip, fold, Escape,
+  conversation toggle, settings, sign-in and an accepted run (`__sent?orderId=`) are signalled. Not hosted, both pages need a
+  signed-in owner, and `/bar` continues no conversation and posts nothing.
+- `/panel` (`PanelPageComponent`, no composer): conversation, cards, call notices, memory, cancel, new conversation, and hosted a ×
+  control and Escape (`__close`, the only signal it sends). Hosted it has no settings button on notices and no link. It reads
+  `?order=<runId>` at start. A card runs only by the owner's click; nothing there is focused by code. The conversation is shared with
+  the main page: `RunConversationService` (provided per page) and `<ratio-conversation-log>`.
+- Bar and panel talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids and events only. Bar:
+  `run-accepted` (with the continued run or null; null or an unknown one replaces the panel's conversation). Panel:
+  `conversation-cleared` (the bar stops continuing), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
+  the bar and keeps the text; a 409 keeps text and conversation.
 - Hosted pages have no header and navigation, so settings and memory link to each other.
-- Open: `/panel` (not built; the shell's answer window loads the whole app until then), the golden copy of the shell contract (the
-  shell repo has none yet), stopping dictation when the window is hidden (comes with CogiArt.Common), and no caller for
-  `__shell/mic-privacy` (CogiArt.Common has no hook). Proven by spec only, never in a real shell.
+- Known limits: the bar does not know that a card waits, so it can send a follow-up the main page would hold back (the API accepts
+  it); a panel loaded with `?order=` shows only that run, not the earlier ones (a run view holds its own messages); whether the shell's
+  show fires `visibilitychange` is not verified. The hidden panel rechecks the session only at load, on an accepted run, on focus and
+  on `visibilitychange`, so a panel loaded signed out and shown by the toggle before the first send may still ask to sign in until it
+  is clicked.
+- Open: the golden copy of the shell contract (the shell repo has none yet), stopping dictation when the window is hidden (comes with
+  CogiArt.Common), and no caller for `__shell/mic-privacy` (CogiArt.Common has no hook). Proven by spec only, never in a real shell.
 
 ## Main page layout
 

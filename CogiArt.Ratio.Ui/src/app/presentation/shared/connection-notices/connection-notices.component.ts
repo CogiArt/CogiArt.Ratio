@@ -1,0 +1,39 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The notices about missing connections or a missing model. Where the page can lead to the settings each has a button that names the
+ * section that fixes it; elsewhere the text stands alone.
+ * @param notices - The notices of the newest run
+ * @param linkable - True where the button may be offered (not in a window of the client shell that must not leave its page)
+ * @param openSettings - Emits the settings section a button opens
+ */
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { NOTICE_KEYS, NoticeSection, NOTICE_LINK_KEYS, NOTICE_SECTIONS } from '../../../domain/constants/run.constants';
+import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
+import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
+
+@Component({
+  selector: 'ratio-connection-notices',
+  imports: [TranslateModule],
+  templateUrl: './connection-notices.component.html',
+  styleUrl: './connection-notices.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ConnectionNoticesComponent {
+  readonly notices = input.required<readonly ConnectionNotice[]>();
+  readonly linkable = input(true);
+  readonly openSettings = output<SettingsSection>();
+
+  noticeSection(notice: ConnectionNotice): NoticeSection {
+    return NOTICE_SECTIONS[notice.kind];
+  }
+
+  noticeLinkKey(notice: ConnectionNotice): string {
+    return NOTICE_LINK_KEYS[this.noticeSection(notice)];
+  }
+
+  noticeKey(notice: ConnectionNotice): string {
+    return NOTICE_KEYS[notice.kind];
+  }
+}

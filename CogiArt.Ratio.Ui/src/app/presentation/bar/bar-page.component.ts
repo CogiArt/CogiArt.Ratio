@@ -4,14 +4,18 @@
  * The bar page /bar: the Ratio bar alone (the request composer with the brain role icon and stripe, the microphone and the send button)
  * without header, footer, navigation or conversation, for the client shell that frames it. The owner writes or dictates a request and
  * sends it; the page starts the run through RunsService exactly like the main page does (the segments the composer emits, no earlier
- * run to continue), clears the composer once the request was accepted and shows one confirmation line. The page does not poll and keeps
+ * run to continue in a plain browser), clears the composer once the request was accepted and shows one confirmation line. The page does not poll and keeps
  * no conversation. It owns its own composer, so the draft of the main page is never touched. The page background is transparent (class
  * on the html element while the page lives) and the field has the focus when the page opens and after each send.
  * In a plain browser the confirmation links to the main page, where the run appears in the conversation. Inside the client shell
  * (KcShellHostService) the page reports ready at once, the composer shows grip, fold, settings and conversation toggle, each sent to
  * the shell through ShellSignalService, an accepted run is signalled with its id, and the confirmation offers to show or hide the
  * answer instead of the link. The route has no guard there: while there is no session the access frame shows the state (the composer
- * is only hidden, so the draft survives), and the session is checked again when the window gets the focus or becomes visible.
+ * is only hidden and its microphone locked, so the draft survives and nothing records), and the session is checked again when the window
+ * gets the focus or becomes visible.
+ * Only there a request continues the conversation of the last accepted one: the accepted run is announced to the chat panel
+ * (ConversationChannelService, ids only). The conversation is forgotten when the panel starts a new one or the server no longer knows
+ * it (404, the text stays); Escape, fold and a closed panel count the answer as not shown.
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param started - True after a request was accepted, until the next send
@@ -20,25 +24,27 @@
  */
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, afterNextRender, afterRenderEffect, computed, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
+import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { runErrorKey } from '../../application/runs/run-error-key.helper';
 import { RunsService } from '../../application/runs/runs.service';
+import { pageAccess } from '../../application/session/page-access.helper';
 import { ShellSignalService } from '../../application/shell/shell-signal.service';
 import { provideBarSpeechSettingsOpener } from '../../application/speech/provide-bar-speech-settings-opener';
 import { RATIO_URL } from '../../domain/constants/app-paths.constants';
 import { BAR_PAGE_CLASS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
-import { WORKING_KEY } from '../../domain/constants/run.constants';
-import { BarAccess } from '../../domain/models/bar/bar-access.type';
+import { HTTP_NOT_FOUND, WORKING_KEY } from '../../domain/constants/run.constants';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
 import { RequestComposerComponent } from '../shared/request-composer/request-composer.component';
 import { BarAccessFrameComponent } from './bar-access-frame/bar-access-frame.component';
 
-const SIGNED_IN: SessionStateName = 'SignedIn';
-const SETUP_REQUIRED: SessionStateName = 'SetupRequired';
+const SIGNED_IN = 'SignedIn';
+const CONVERSATION_EXPIRED_KEY = 'ratio.bar.expired';
 
 @Component({
   selector: 'ratio-bar-page',
@@ -59,6 +65,9 @@ export class BarPageComponent implements OnInit {
   private readonly composer = viewChild.required(RequestComposerComponent);
   private readonly session = inject(SessionStateService);
   private readonly document = inject(DOCUMENT);
+  private readonly channel = inject(ConversationChannelService);
+  private lastRunId: string | null = null;
+  private conversation = 0;
   readonly shell = inject(ShellSignalService);
   readonly hosted = inject(KcShellHostService).isHosted;
 
@@ -68,14 +77,7 @@ export class BarPageComponent implements OnInit {
   readonly activityKey = computed(() => (this.busy() ? WORKING_KEY : null));
   readonly ratioUrl = RATIO_URL;
   readonly answerShown = signal(false);
-  readonly access = computed<BarAccess>(() => {
-    if (!this.hosted()) return BarAccessState.READY;
-    const state = this.session.state()?.state;
-    if (state === SIGNED_IN) return BarAccessState.READY;
-    if (this.session.errorKey() !== null) return BarAccessState.UNREACHABLE;
-    if (state === undefined) return BarAccessState.LOADING;
-    return state === SETUP_REQUIRED ? BarAccessState.SETUP_REQUIRED : BarAccessState.SIGNED_OUT;
-  });
+  readonly access = pageAccess(this.session, this.hosted);
   readonly takesRequests = computed(() => this.access() === BarAccessState.READY);
   readonly blockedState = computed(() => {
     const access = this.access();
@@ -86,6 +88,8 @@ export class BarPageComponent implements OnInit {
     const root = this.document.documentElement;
     root.classList.add(BAR_PAGE_CLASS);
     this.destroyRef.onDestroy(() => root.classList.remove(BAR_PAGE_CLASS));
+    this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.forgetConversation());
+    this.channel.closed.pipe(takeUntilDestroyed()).subscribe(() => this.answerShown.set(false));
     afterNextRender(() => this.composer().focus());
     afterRenderEffect(() => {
       const ready = this.takesRequests();
@@ -113,6 +117,11 @@ export class BarPageComponent implements OnInit {
     this.shell.escape();
   }
 
+  fold(): void {
+    this.answerShown.set(false);
+    this.shell.close();
+  }
+
   toggleAnswer(): void {
     this.answerShown.update((shown) => !shown);
     this.shell.toggleAnswer();
@@ -122,8 +131,10 @@ export class BarPageComponent implements OnInit {
     this.busy.set(true);
     this.errorKey.set(null);
     this.started.set(false);
+    const continued = this.hosted() ? this.lastRunId : null;
+    const conversation = this.conversation;
     this.service
-      .start(segments, null)
+      .start(segments, continued)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (run) => {
@@ -131,16 +142,25 @@ export class BarPageComponent implements OnInit {
           this.started.set(true);
           this.busy.set(false);
           if (this.hosted()) {
+            if (conversation === this.conversation) this.lastRunId = run.id;
+            this.channel.announceAccepted(run.id, continued);
             this.answerShown.set(true);
             this.shell.sent(run.id);
           }
           afterNextRender(() => this.composer().focus(), { injector: this.injector });
         },
         error: (error: unknown) => {
-          this.errorKey.set(runErrorKey(error));
+          const expired = continued !== null && error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
+          if (expired) this.forgetConversation();
+          this.errorKey.set(expired ? CONVERSATION_EXPIRED_KEY : runErrorKey(error));
           this.busy.set(false);
         },
       });
+  }
+
+  private forgetConversation(): void {
+    this.lastRunId = null;
+    this.conversation++;
   }
 
   private followAccess(ready: boolean): void {

@@ -13,6 +13,7 @@ export function fakeShellSignals() {
   return {
     ready: vi.fn(),
     close: vi.fn(),
+    closePanel: vi.fn(),
     escape: vi.fn(),
     sent: vi.fn(),
     login: vi.fn(),

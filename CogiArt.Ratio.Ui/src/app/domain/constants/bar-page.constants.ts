@@ -1,11 +1,11 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-import { BarAccess } from '../models/bar/bar-access.type';
-
 /**
  * The class the bar page sets on the html element while it lives, so the global style makes the page background transparent, and
  * the texts and commands of the states in which the bar inside the client shell cannot take a request.
  */
+import { BarAccess } from '../models/bar/bar-access.type';
+
 export const BAR_PAGE_CLASS = 'ratio-bar-page';
 
 export const BarAccessState = {

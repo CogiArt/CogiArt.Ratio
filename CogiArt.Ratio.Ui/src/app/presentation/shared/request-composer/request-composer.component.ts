@@ -13,6 +13,7 @@
  * @param waiting - True while a confirmation card waits (locks the field and the send button, shows the hint to decide first)
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param errorKey - The i18n key of the last failure, or null
+ * @param locked - True while the composer is hidden behind another frame: the frame's microphone is locked, so the space bar talks nothing
  * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
  * @param stopRequested - Emits when the owner presses the stop button of the frame
  * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
@@ -76,6 +77,7 @@ export class RequestComposerComponent {
   readonly submitted = output<RequestSegment[]>();
   readonly stopRequested = output<void>();
   readonly shellControls = input(false);
+  readonly locked = input(false);
   readonly conversationShown = input(false);
   readonly moveStarted = output<void>();
   readonly foldRequested = output<void>();

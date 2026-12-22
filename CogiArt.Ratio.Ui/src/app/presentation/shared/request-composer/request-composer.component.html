@@ -15,6 +15,7 @@
   (conversationToggled)="conversationToggled.emit()"
   [multiline]="true"
   [canSend]="canSend()"
+  [microphoneLocked]="locked()"
   [busy]="working() || waiting()"
   (submitted)="send($event)"
   (stopRequested)="stopRequested.emit()"

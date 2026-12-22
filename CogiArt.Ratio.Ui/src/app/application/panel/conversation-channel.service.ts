@@ -1,0 +1,57 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * What the input bar and the chat panel tell each other, only run ids and events: the bar announces an accepted run (with the run it
+ * continued, or null for a new conversation), the panel announces a new conversation and that it was closed. Anything else that
+ * arrives on the channel is ignored. No message can confirm, send or cancel anything.
+ */
+import { inject, Injectable } from '@angular/core';
+import { filter, map, Observable } from 'rxjs';
+import {
+  CONVERSATION_CLEARED_MESSAGE,
+  PANEL_CLOSED_MESSAGE,
+  RUN_ACCEPTED_MESSAGE,
+  RUN_ID_PATTERN,
+} from '../../domain/constants/panel.constants';
+import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
+import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/conversation-broadcast.channel';
+
+const fieldsOf = (data: unknown): Record<string, unknown> => (typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {});
+const isRunId = (value: unknown): value is string => typeof value === 'string' && RUN_ID_PATTERN.test(value);
+
+function acceptedRun(data: unknown): AcceptedRun | null {
+  const { type, runId, continuedRunId } = fieldsOf(data);
+  if (type !== RUN_ACCEPTED_MESSAGE || !isRunId(runId) || !(continuedRunId === null || isRunId(continuedRunId))) return null;
+  return { runId, continuedRunId };
+}
+
+@Injectable({ providedIn: 'root' })
+export class ConversationChannelService {
+  private readonly channel = inject(ConversationBroadcastChannel);
+
+  readonly accepted: Observable<AcceptedRun> = this.channel.messages.pipe(
+    map(acceptedRun),
+    filter((run): run is AcceptedRun => run !== null),
+  );
+  readonly cleared: Observable<void> = this.event(CONVERSATION_CLEARED_MESSAGE);
+  readonly closed: Observable<void> = this.event(PANEL_CLOSED_MESSAGE);
+
+  announceAccepted(runId: string, continuedRunId: string | null): void {
+    this.channel.post({ type: RUN_ACCEPTED_MESSAGE, runId, continuedRunId });
+  }
+
+  announceCleared(): void {
+    this.channel.post({ type: CONVERSATION_CLEARED_MESSAGE });
+  }
+
+  announceClosed(): void {
+    this.channel.post({ type: PANEL_CLOSED_MESSAGE });
+  }
+
+  private event(type: string): Observable<void> {
+    return this.channel.messages.pipe(
+      filter((data) => fieldsOf(data)['type'] === type),
+      map(() => undefined),
+    );
+  }
+}

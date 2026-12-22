@@ -5,8 +5,8 @@
     <ratio-bar-access-frame
       [access]="state"
       (moveStarted)="shell.drag()"
-      (foldRequested)="shell.close()"
-      (escaped)="shell.escape()"
+      (foldRequested)="fold()"
+      (escaped)="onEscape()"
       (signInRequested)="shell.login()"
       (retryRequested)="recheckSession()"
     />
@@ -15,6 +15,7 @@
   <ratio-request-composer
     class="ratio-bar-composer"
     [hidden]="!takesRequests()"
+    [locked]="!takesRequests()"
     [shellControls]="hosted() && takesRequests()"
     [conversationShown]="answerShown()"
     [busy]="busy()"
@@ -24,7 +25,7 @@
     [errorKey]="errorKey()"
     (submitted)="send($event)"
     (moveStarted)="shell.drag()"
-    (foldRequested)="shell.close()"
+    (foldRequested)="fold()"
     (escaped)="onEscape()"
     (conversationToggled)="toggleAnswer()"
     (settingsRequested)="shell.openSettings()"

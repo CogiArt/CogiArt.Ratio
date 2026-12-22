@@ -20,6 +20,7 @@ import {
   BAR_SETTINGS_URL,
   BAR_SIGNAL_CONTRACT,
   BAR_TOGGLE_ANSWER_URL,
+  PANEL_CLOSE_URL,
   SHELL_MIC_PRIVACY_URL,
   SHELL_MIC_RESET_URL,
 } from '../../domain/constants/shell-signal.constants';
@@ -59,6 +60,10 @@ export class ShellSignalService {
 
   drag(): void {
     this.navigate(BAR_DRAG_URL);
+  }
+
+  closePanel(): void {
+    this.navigate(PANEL_CLOSE_URL);
   }
 
   resetMicPermission(): void {

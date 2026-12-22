@@ -1,0 +1,36 @@
+:host {
+  display: contents;
+}
+
+.ratio-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ratio-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spaceXs) var(--spaceMd);
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-notice-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ratio-notice-link:focus-visible {
+  outline: var(--focusRingWidth) solid var(--colorFocus);
+  outline-offset: var(--focusRingOffset);
+}

@@ -1,0 +1,117 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The chat panel /panel: the window the client shell docks to the input bar. It shows the conversation the bar writes (messages,
+ * Allow and Decline cards, call notices, memory part, as on the main page), with cancel, new conversation and, hosted, a close
+ * control; it has no composer, header or navigation. It hears accepted runs from the bar (ids only) and reads the run named by the
+ * query parameter order when it starts. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
+ * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
+ * (notices have no settings button) and closes by the × control or Escape through ShellSignalService. In a plain browser it needs a
+ * signed-in owner and the notices lead to the settings.
+ * @param order - The id of a run to show at start; anything that is no id is ignored
+ */
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
+import { SessionStateService } from '@cogiart/common/auth';
+import { KcShellHostService } from '@cogiart/common/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
+import { PanelRunIntakeService } from '../../application/panel/panel-run-intake.service';
+import { RunConversationService } from '../../application/runs/run-conversation.service';
+import { pageAccess } from '../../application/session/page-access.helper';
+import { ShellSignalService } from '../../application/shell/shell-signal.service';
+import { SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../domain/constants/app-paths.constants';
+import { BAR_ACCESS_TEXT_KEYS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
+import { PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } from '../../domain/constants/panel.constants';
+import { SettingsSection } from '../../domain/constants/settings-sections.constants';
+import { ConnectionNoticesComponent } from '../shared/connection-notices/connection-notices.component';
+import { ConversationLogComponent } from '../shared/conversation-log/conversation-log.component';
+
+@Component({
+  selector: 'ratio-panel-page',
+  imports: [TranslateModule, ConnectionNoticesComponent, ConversationLogComponent],
+  providers: [RunConversationService, PanelRunIntakeService],
+  templateUrl: './panel-page.component.html',
+  styleUrl: './panel-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:focus)': 'recheckSession()',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+    '(document:keydown.escape)': 'onEscape($event)',
+  },
+})
+export class PanelPageComponent implements OnInit {
+  private readonly session = inject(SessionStateService);
+  private readonly shell = inject(ShellSignalService);
+  private readonly channel = inject(ConversationChannelService);
+  private readonly intake = inject(PanelRunIntakeService);
+  private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
+  readonly conversation = inject(RunConversationService);
+  readonly hosted = inject(KcShellHostService).isHosted;
+
+  readonly order = input<string>();
+  readonly access = pageAccess(this.session, this.hosted);
+  readonly blockedTextKey = computed(() => {
+    const access = this.access();
+    return access === BarAccessState.READY ? null : BAR_ACCESS_TEXT_KEYS[access];
+  });
+  readonly offersRetry = computed(() => this.access() === BarAccessState.UNREACHABLE);
+  readonly cancellable = computed(() => this.conversation.working() || this.conversation.waiting());
+  readonly emptyKey = computed(() => (this.intake.expired() ? PANEL_EXPIRED_KEY : PANEL_EMPTY_KEY));
+
+  constructor() {
+    const root = this.document.documentElement;
+    root.classList.add(PANEL_PAGE_CLASS);
+    inject(DestroyRef).onDestroy(() => root.classList.remove(PANEL_PAGE_CLASS));
+    this.channel.accepted.pipe(takeUntilDestroyed()).subscribe((run) => {
+      this.intake.accept(run);
+      this.recheckSession();
+    });
+    effect(() => {
+      if (this.access() === BarAccessState.READY) untracked(() => this.intake.resume());
+    });
+  }
+
+  ngOnInit(): void {
+    this.recheckSession();
+    const order = this.order();
+    if (order !== undefined && RUN_ID_PATTERN.test(order)) this.intake.accept({ runId: order, continuedRunId: null });
+  }
+
+  recheckSession(): void {
+    if (!this.hosted()) return;
+    this.session.load().subscribe(() => {
+      if (this.access() === BarAccessState.READY) this.intake.resume();
+    });
+  }
+
+  onVisibilityChange(): void {
+    if (this.document.visibilityState !== PAGE_VISIBLE) return;
+    this.recheckSession();
+    this.conversation.reloadShownMemory();
+  }
+
+  onEscape(event: Event): void {
+    const key = event as KeyboardEvent;
+    if (!this.hosted() || key.repeat || key.isComposing) return;
+    this.close();
+  }
+
+  close(): void {
+    (this.document.activeElement as HTMLElement | null)?.blur();
+    this.channel.announceClosed();
+    this.shell.closePanel();
+  }
+
+  startOver(): void {
+    this.intake.reset();
+    this.channel.announceCleared();
+  }
+
+  openSettings(section: SettingsSection): void {
+    void this.router.navigate([SETTINGS_URL], { queryParams: { [SETTINGS_SECTION_PARAMETER]: section } });
+  }
+}

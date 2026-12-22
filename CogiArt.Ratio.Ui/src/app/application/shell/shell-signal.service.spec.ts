@@ -18,6 +18,7 @@ const SIGNALS: readonly [string, (signals: ShellSignalService) => void, string][
   ['openSettings', (signals) => signals.openSettings(), '/bar/__settings'],
   ['drag', (signals) => signals.drag(), '/bar/__drag'],
   ['resetMicPermission', (signals) => signals.resetMicPermission(), '/__shell/mic-reset'],
+  ['closePanel', (signals) => signals.closePanel(), '/panel/__close'],
   ['openMicPrivacy', (signals) => signals.openMicPrivacy(), '/__shell/mic-privacy'],
 ];
 

@@ -1,0 +1,66 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/conversation-broadcast.channel';
+import { ConversationChannelService } from './conversation-channel.service';
+
+const RUN = '11111111-1111-1111-1111-111111111111';
+const EARLIER = '22222222-2222-2222-2222-222222222222';
+
+class FakeChannel {
+  readonly messages = new Subject<unknown>();
+  readonly posted: unknown[] = [];
+  post(message: unknown): void {
+    this.posted.push(message);
+  }
+}
+
+describe('ConversationChannelService', () => {
+  let channel: FakeChannel;
+  let service: ConversationChannelService;
+  let heard: unknown[];
+
+  beforeEach(() => {
+    channel = new FakeChannel();
+    TestBed.configureTestingModule({ providers: [{ provide: ConversationBroadcastChannel, useValue: channel }] });
+    service = TestBed.inject(ConversationChannelService);
+    heard = [];
+    service.accepted.subscribe((run) => heard.push(['accepted', run]));
+    service.cleared.subscribe(() => heard.push('cleared'));
+    service.closed.subscribe(() => heard.push('closed'));
+  });
+
+  it('posts only event names and run ids', () => {
+    service.announceAccepted(RUN, EARLIER);
+    service.announceCleared();
+    service.announceClosed();
+
+    expect(channel.posted).toEqual([
+      { type: 'run-accepted', runId: RUN, continuedRunId: EARLIER },
+      { type: 'conversation-cleared' },
+      { type: 'panel-closed' },
+    ]);
+  });
+
+  it('reports what the other window says', () => {
+    channel.messages.next({ type: 'run-accepted', runId: RUN, continuedRunId: null });
+    channel.messages.next({ type: 'conversation-cleared' });
+    channel.messages.next({ type: 'panel-closed' });
+
+    expect(heard).toEqual([['accepted', { runId: RUN, continuedRunId: null }], 'cleared', 'closed']);
+  });
+
+  it.each([
+    null,
+    'run-accepted',
+    { type: 'other' },
+    { type: 'run-accepted' },
+    { type: 'run-accepted', runId: '../../x', continuedRunId: null },
+    { type: 'run-accepted', runId: RUN, continuedRunId: 'x' },
+  ])('ignores %j', (message) => {
+    channel.messages.next(message);
+
+    expect(heard).toEqual([]);
+  });
+});

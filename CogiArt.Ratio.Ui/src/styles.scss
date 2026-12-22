@@ -4,6 +4,8 @@
 @use "assets/standard-styles/standard-card.scss";
 
 html.ratio-bar-page,
-html.ratio-bar-page body {
+html.ratio-bar-page body,
+html.ratio-panel-page,
+html.ratio-panel-page body {
   background: transparent;
 }

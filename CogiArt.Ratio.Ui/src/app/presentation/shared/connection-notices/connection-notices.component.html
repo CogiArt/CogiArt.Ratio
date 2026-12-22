@@ -1,0 +1,14 @@
+@if (notices().length > 0) {
+  <ul id="ratio-notices" class="ratio-notices" role="status">
+    @for (notice of notices(); track $index) {
+      <li class="ratio-notice">
+        <span class="ratio-notice-text">{{ noticeKey(notice) | translate: { app: notice.app } }}</span>
+        @if (linkable()) {
+          <button type="button" class="ratio-notice-link" (click)="openSettings.emit(noticeSection(notice))">
+            {{ noticeLinkKey(notice) | translate }}
+          </button>
+        }
+      </li>
+    }
+  </ul>
+}

@@ -1,0 +1,88 @@
+<div id="ratio-chat-log" #chatLog class="ratio-chat-log card-outline" role="log" aria-live="polite" (scroll)="onLogScroll()">
+  @for (run of conversation.runs(); track run.id) {
+    @for (message of run.messages; track $index) {
+      <div
+        class="ratio-message"
+        [class.ratio-message-owner]="message.role === ownerRole"
+        [class.ratio-message-assistant]="message.role !== ownerRole"
+      >
+        <span class="ratio-message-role">{{
+          (message.role === ownerRole ? 'ratio.chat.role.owner' : 'ratio.chat.role.assistant') | translate
+        }}</span>
+        @if (message.segments.length > 0) {
+          @for (segment of message.segments; track $index) {
+            @if (segment.kind === pasted) {
+              <blockquote class="ratio-message-pasted">
+                <span class="ratio-message-pasted-label">{{ 'ratio.chat.pasted-label' | translate }}</span>
+                <span class="ratio-message-text">{{ segment.text }}</span>
+              </blockquote>
+            } @else {
+              <p class="ratio-message-text">{{ segment.text }}</p>
+            }
+          }
+        } @else {
+          <p class="ratio-message-text">{{ message.text }}</p>
+        }
+      </div>
+      @for (trace of tracesAt(run, $index + 1); track $index) {
+        <p class="ratio-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: trace.tool } }}</p>
+      }
+    }
+
+    @for (pending of run.pending; track pending.id) {
+      <article class="ratio-confirm-card card-outline" [attr.id]="'ratio-confirm-' + pending.id">
+        <h2 class="ratio-confirm-title">{{ 'ratio.confirm.title' | translate }}</h2>
+        @if (pending.earlierCallMayHaveRun) {
+          <p class="ratio-confirm-warning" role="alert">
+            {{ 'ratio.confirm.earlier-may-have-run' | translate: { app: pending.connectionName, tool: pending.toolName } }}
+          </p>
+        }
+        <dl class="ratio-confirm-facts">
+          <dt>{{ 'ratio.confirm.app' | translate }}</dt>
+          <dd class="ratio-confirm-app">{{ pending.connectionName }}</dd>
+          <dt>{{ 'ratio.confirm.tool' | translate }}</dt>
+          <dd class="ratio-confirm-tool">
+            @if (distinctTitle(pending); as title) {
+              {{ title }} <code class="ratio-confirm-tool-raw">{{ pending.toolName }}</code>
+            } @else {
+              <code class="ratio-confirm-tool-raw">{{ pending.toolName }}</code>
+            }
+          </dd>
+          <dt class="ratio-confirm-arguments-label">{{ 'ratio.confirm.arguments' | translate }}</dt>
+          <dd class="ratio-confirm-arguments-value">
+            <pre class="ratio-confirm-arguments">{{ pending.arguments }}</pre>
+          </dd>
+        </dl>
+        <p class="ratio-confirm-expires">
+          {{ 'ratio.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
+        </p>
+        <div class="ratio-confirm-actions">
+          <button type="button" class="btn btn-primary ratio-confirm-approve" [disabled]="!conversation.canDecide(run)" (click)="conversation.decide(run, pending, approve)">
+            {{ 'ratio.confirm.approve' | translate }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary ratio-confirm-decline"
+            [disabled]="!conversation.canDecide(run)"
+            (click)="conversation.decide(run, pending, decline)"
+          >
+            {{ 'ratio.confirm.decline' | translate }}
+          </button>
+        </div>
+      </article>
+    }
+
+    @for (notice of run.callNotices; track $index) {
+      <p class="ratio-call-notice card-outline" [class.ratio-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
+        {{ callNoticeKey(notice) | translate: { app: notice.app, tool: notice.tool } }}
+      </p>
+    }
+
+    @if (stopKey(run); as key) {
+      <p class="ratio-stop">{{ key | translate }}</p>
+    }
+    <ratio-run-memory class="ratio-run-memory" [memory]="run.memory" [lapsedNotice]="conversation.lapsedRuns().has(run.id)" (refresh)="conversation.reloadMemory(run.id)" (lapse)="conversation.markLapsed(run.id)" (activity)="conversation.clearLapsed(run.id)" />
+  } @empty {
+    <p id="ratio-chat-empty" class="ratio-chat-empty">{{ emptyKey() | translate }}</p>
+  }
+</div>

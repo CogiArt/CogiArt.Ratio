@@ -1,0 +1,26 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Stand-in for the conversation channel between bar and panel in specs: what the other window announces is a subject a spec fires, what
+ * this window posts is a spy.
+ */
+import { Provider } from '@angular/core';
+import { Subject } from 'rxjs';
+import { ConversationChannelService } from '../application/panel/conversation-channel.service';
+import { AcceptedRun } from '../domain/models/panel/accepted-run.interface';
+
+export function fakeConversationChannel() {
+  return {
+    accepted: new Subject<AcceptedRun>(),
+    cleared: new Subject<void>(),
+    closed: new Subject<void>(),
+    announceAccepted: vi.fn(),
+    announceCleared: vi.fn(),
+    announceClosed: vi.fn(),
+  };
+}
+
+export const conversationChannelProvider = (channel: ReturnType<typeof fakeConversationChannel>): Provider => ({
+  provide: ConversationChannelService,
+  useValue: channel,
+});
