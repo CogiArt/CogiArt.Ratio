@@ -169,8 +169,27 @@ describe('the scrolling of the conversation', () => {
       expect(approve(CARD_A).disabled).toBe(true);
     });
 
+    it('is held when the log changes its height, and freed again', () => {
+      const { conversation, show, approve } = render();
+      show();
+      resized(400, 500);
+      conversation.append(waitingRun(RUN_A, 1, CARD_A));
+      show();
+      settle(show);
+
+      resized(400, 420);
+      show();
+      expect(approve(CARD_A).disabled).toBe(true);
+
+      settle(show);
+      resized(400, 420);
+      show();
+      expect(approve(CARD_A).disabled).toBe(false);
+    });
+
     it('is held when a new width moves the text', () => {
       const { conversation, show, approve } = render();
+      show();
       resized(400, 500);
       conversation.append(waitingRun(RUN_A, 1, CARD_A));
       show();

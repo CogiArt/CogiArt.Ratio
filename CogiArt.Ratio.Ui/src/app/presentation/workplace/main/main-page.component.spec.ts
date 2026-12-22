@@ -9,7 +9,7 @@ import { By } from '@angular/platform-browser';
 import { KcBarComponent, KcBarFieldDirective, KcBarOrigin } from '@cogiart/common/bar';
 import { SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { TranslateService } from '@ngx-translate/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../../../domain/constants/memory.constants';
 import { activeItem, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
@@ -17,6 +17,8 @@ import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { beforeInput, inputEvent, pasteEvent } from '../../../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
+import { ConversationBroadcastChannel } from '../../../infrastructure/broadcast/conversation-broadcast.channel';
+import { SIGNED_OUT_MESSAGE } from '../../../domain/constants/panel.constants';
 import { POLL_RETRIES } from '../../../domain/constants/run.constants';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
@@ -156,6 +158,18 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.ratio-confirm-app')?.textContent).toContain('Dictor');
     expect(element.querySelector('.ratio-confirm-arguments')?.textContent).toContain('Dear team');
     expect(element.querySelector('#ratio-notices')?.textContent).toContain('ratio.notice.not-connected');
+  });
+
+  it('stops a running dictation on a sign-out elsewhere, so no recording puts text back', () => {
+    const messages = new Subject<unknown>();
+    TestBed.overrideProvider(ConversationBroadcastChannel, { useValue: { messages, post: () => undefined } });
+    const { fixture } = render();
+    const cancel = vi.spyOn(composerOf(fixture).speech, 'cancel');
+
+    messages.next({ type: SIGNED_OUT_MESSAGE });
+
+    TestBed.inject(HttpTestingController).match(() => true);
+    expect(cancel).toHaveBeenCalled();
   });
 
   it('cancels a pending send when the page is destroyed and starts no poll', async () => {

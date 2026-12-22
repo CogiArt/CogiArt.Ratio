@@ -14,7 +14,8 @@
  * it named; with nothing to name after restore() was used, it first shows the current conversation and reports success only when there
  * is none. forgetClosed() follows a new conversation started in another window. Allow and Decline are blocked while restore() reads and
  * for CARD_HOLD_MS after any change brought a new card (whatever brought it: a first read, the owner's own request, a poll, a
- * decision, a restore) or moved or removed something above a shown card, and whenever the log says so through holdCards() (a card
+ * decision, a restore) or moved or removed something above a shown card (also a line of an earlier run's memory part or its lapse
+ * notice), and whenever the log says so through holdCards() (a card
  * came into sight or the page scrolled). reset() empties everything at once after a sign-out and drops every request on its way, so
  * no late answer brings text back. Cancel takes the newest open run (an older one shown as open is stale).
  * @param runs - The runs of this conversation
@@ -307,10 +308,12 @@ export class RunConversationService {
   }
 
   markLapsed(runId: string): void {
+    this.holdIfAboveCard(runId, !this.lapsedRuns().has(runId));
     this.lapsedRuns.update((runs) => new Set(runs).add(runId));
   }
 
   clearLapsed(runId: string): void {
+    this.holdIfAboveCard(runId, this.lapsedRuns().has(runId));
     this.lapsedRuns.update((runs) => {
       const rest = new Set(runs);
       rest.delete(runId);
@@ -473,8 +476,10 @@ export class RunConversationService {
   }
 
   private markMemoryLate(runId: string): void {
-    this.runs.update((runs) =>
-      runs.map((existing) => (existing.id === runId ? { ...existing, memory: { ...existing.memory, state: MEMORY_LATE } } : existing)),
+    this.holdIfChanged(() =>
+      this.runs.update((runs) =>
+        runs.map((existing) => (existing.id === runId ? { ...existing, memory: { ...existing.memory, state: MEMORY_LATE } } : existing)),
+      ),
     );
   }
 
@@ -593,6 +598,13 @@ export class RunConversationService {
     const before = this.runs();
     change();
     if (cardsAppeared(before, this.runs()) || cardsMoved(before, this.runs())) {
+      this.holdCards();
+    }
+  }
+
+  private holdIfAboveCard(runId: string, changed: boolean): void {
+    const at = this.runs().findIndex((run) => run.id === runId);
+    if (changed && at >= 0 && this.runs().slice(at + 1).some((run) => run.pending.length > 0)) {
       this.holdCards();
     }
   }

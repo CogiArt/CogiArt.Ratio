@@ -67,6 +67,13 @@ Not done: a connect against a real Auditus, `scripts/e2e-dictor.ps1`.
   not run against real services.
 - Still not seen inside Ianus; no model, Dictor or microphone was involved. The e2e script has not been run since the API changes.
 
+## Card holds and dictation on sign-out (follow-up, specs only)
+- A memory line or lapse notice changing above a waiting card, and a new height of the log, now hold Allow/Decline. A sign-out
+  elsewhere also stops a dictation on the main page. None of this was seen rendered or with a microphone.
+- Still not held: changes inside the memory part that do not go through the conversation (a decided or refused candidate leaving, an
+  undone or changed item, a card's edit mode or error text, an opened list of applied items), and content that grows or shrinks
+  inside the log while its box keeps its size (beyond the changes above).
+
 ## Proposal for the owner: exception to hard rule 5 (not decided, AGENTS.md unchanged)
 
 > Exception, app link only: to take over AI providers (address, key, models) from a source app of the same owner, Ratio may call

@@ -194,7 +194,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   the owner's own request, a poll, a decision, a restore) or anything that moved a shown one (`card-positions.helper`); no path
   shows a card with live buttons at once. The log (`ratio-conversation-log`) brings a waiting card into view when it appears, when
   something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was hidden or had no
-  size, or the window becomes visible again); each of these, a programmatic scroll and a new width hold the buttons again. The
+  size, or the window becomes visible again); each of these, a programmatic scroll and a new width or height of the log hold the buttons again. The
   owner's own scroll does not. Memory cards (Keep, Change, Reject) are not held.
   "New conversation" on an empty page first shows the current conversation. The panel does not offer it while a run is being read,
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.

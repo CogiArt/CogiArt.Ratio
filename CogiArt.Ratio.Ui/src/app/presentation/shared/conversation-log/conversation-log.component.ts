@@ -6,7 +6,8 @@
  * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
- * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way holds its buttons for a moment. Model text is shown by interpolation only.
+ * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
+ * the log, holds its buttons for a moment. Model text is shown by interpolation only.
  * @param emptyKey - The i18n key of the text shown while there is no run
  */
 import { DatePipe, DOCUMENT } from '@angular/common';
@@ -147,7 +148,7 @@ export class ConversationLogComponent {
 
   private resized({ width, height }: { width: number; height: number }): void {
     const wasHidden = this.width === 0 || this.height === 0;
-    const reflowed = width !== this.width;
+    const resizedBox = width !== this.width || height !== this.height;
     this.width = width;
     this.height = height;
     if (width === 0 || height === 0) {
@@ -157,7 +158,7 @@ export class ConversationLogComponent {
     if (wasHidden) {
       this.cameIntoSight();
     } else if (this.conversation.waiting()) {
-      if (reflowed) {
+      if (resizedBox) {
         this.conversation.holdCards();
       }
 

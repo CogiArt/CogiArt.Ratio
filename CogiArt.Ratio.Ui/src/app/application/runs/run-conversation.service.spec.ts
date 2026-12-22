@@ -3,7 +3,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, CARD_EXPIRY_REREAD_DELAY_MS, ERROR_BUSY_KEY, ERROR_CARD_WAITING_KEY, ERROR_FAILED_KEY, POLL_INTERVAL_MS, STOPPED } from '../../domain/constants/run.constants';
+import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, CARD_EXPIRY_REREAD_DELAY_MS, ERROR_BUSY_KEY, ERROR_CARD_WAITING_KEY, ERROR_FAILED_KEY, POLL_INTERVAL_MS, POLL_RETRIES, STOPPED } from '../../domain/constants/run.constants';
+import { EMPTY_RUN_MEMORY, MEMORY_LATE, MEMORY_NOT_NOTED, MEMORY_PENDING } from '../../domain/constants/memory.constants';
+import { RunMemory } from '../../domain/models/memory/run-memory.interface';
+import { activeItem, ITEM_ID, memoryItem } from '../../testing/memory-fixtures.testing';
 import { answeredRun, CARD_A, CARD_B, CLOSE_URL, CURRENT_URL, RUN_A, RUN_B, RUN_C, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { RunConversationService } from './run-conversation.service';
 
@@ -26,6 +29,87 @@ describe('the conversation of a page', () => {
   const read = (id: string) => http.expectOne((request) => request.url === '/api/runs/' + id);
   const current = () => http.expectOne(CURRENT_URL);
   const gone = { status: 404, statusText: 'Not Found' };
+
+  describe('a memory line above a shown card', () => {
+    const live = () => conversation.canDecide(conversation.runs().at(-1)!);
+    const show = (memory: Partial<RunMemory> = {}) => {
+      conversation.append({ ...answeredRun(RUN_A, 1), memory: { ...EMPTY_RUN_MEMORY, ...memory } });
+      conversation.append(waitingRun(RUN_B, 2, CARD_B));
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+    };
+    const reload = (memory: Partial<RunMemory>) => {
+      conversation.reloadMemory(RUN_A);
+      read(RUN_A).flush({ ...answeredRun(RUN_A, 1), messages: [], memory: { ...EMPTY_RUN_MEMORY, ...memory } });
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+
+    it.each<[string, Partial<RunMemory>]>([
+      ['the state', { state: MEMORY_NOT_NOTED }],
+      ['incomplete', { incomplete: true }],
+      ['capReached', { capReached: true }],
+      ['commandDiscarded', { commandDiscarded: true }],
+      ['selectionCapped', { selectionCapped: true }],
+      ['pastedKeywordsSkipped', { pastedKeywordsSkipped: true }],
+      ['the applied items', { activeItems: [activeItem()] }],
+    ])('holds the buttons when %s changes', (_name, memory) => {
+      show();
+      expect(live()).toBe(true);
+
+      reload(memory);
+
+      expect(live()).toBe(false);
+    });
+
+    it('holds the buttons when a contradiction hint appears under a stored item', () => {
+      show({ stored: [memoryItem()] });
+
+      reload({ stored: [memoryItem()], mayContradict: [{ storedItemId: ITEM_ID, oldItemId: ITEM_ID, oldText: 'old' }] });
+
+      expect(live()).toBe(false);
+    });
+
+    it('leaves the buttons live when a read brings the same memory part', () => {
+      show({ state: MEMORY_NOT_NOTED });
+
+      reload({ state: MEMORY_NOT_NOTED });
+
+      expect(live()).toBe(true);
+    });
+
+    it('holds the buttons when the memory check fails and the late line appears', () => {
+      show({ state: MEMORY_PENDING });
+      vi.advanceTimersByTime(POLL_INTERVAL_MS - CARD_HOLD_MS);
+      for (let attempt = 0; attempt < POLL_RETRIES; attempt++) {
+        read(RUN_A).error(new ProgressEvent('offline'));
+        vi.advanceTimersByTime(2 * POLL_INTERVAL_MS);
+      }
+      expect(live()).toBe(true);
+
+      read(RUN_A).error(new ProgressEvent('offline'));
+
+      expect(conversation.runs()[0].memory.state).toBe(MEMORY_LATE);
+      expect(live()).toBe(false);
+    });
+
+    it('holds the buttons when a lapse notice appears or leaves above the card, and only then', () => {
+      show();
+
+      conversation.markLapsed(RUN_B);
+      expect(live()).toBe(true);
+      conversation.clearLapsed(RUN_A);
+      expect(live()).toBe(true);
+
+      conversation.markLapsed(RUN_A);
+      expect(live()).toBe(false);
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+      conversation.markLapsed(RUN_A);
+      expect(live()).toBe(true);
+
+      conversation.clearLapsed(RUN_A);
+      expect(live()).toBe(false);
+    });
+  });
 
   describe('a card that newly appears', () => {
     const live = () => conversation.canDecide(conversation.runs().at(-1)!);

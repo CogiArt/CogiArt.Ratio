@@ -2,7 +2,8 @@
 
 /**
  * Notices that a confirmation card may have moved under the owner's pointer. cardsMoved is true when cards were shown before and still
- * are, and an earlier card is gone or has something else above it (connection notices, earlier runs, earlier cards of its run), or a
+ * are, and an earlier card is gone or has something else above it (connection notices, earlier runs with every line of their memory
+ * part, earlier cards of its run), or a
  * run left the conversation (a log scrolled to its end then moves its content, also for a run below a card). cardsAppeared is true when
  * a card is shown that was not shown before.
  * @param before - The runs as the page showed them, oldest first
@@ -11,8 +12,21 @@
 import { STOPPED } from '../../domain/constants/run.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 
+const memoryLinesOf = ({ memory }: RunView): readonly unknown[] => [
+  memory.state,
+  memory.incomplete,
+  memory.capReached,
+  memory.commandDiscarded,
+  memory.selectionCapped,
+  memory.pastedKeywordsSkipped,
+  memory.offered.length,
+  memory.stored.length,
+  memory.stored.filter((item) => memory.mayContradict.some((entry) => entry.storedItemId === item.id)).length,
+  memory.activeItems.length > 0,
+];
+
 const heightOf = (run: RunView): string =>
-  [run.id, run.messages.length, run.callNotices.length, run.status === STOPPED, run.memory.offered.length, run.memory.stored.length].join();
+  [run.id, run.messages.length, run.callNotices.length, run.status === STOPPED, ...memoryLinesOf(run)].join();
 
 function cardPositions(runs: readonly RunView[]): ReadonlyMap<string, string> {
   const positions = new Map<string, string>();

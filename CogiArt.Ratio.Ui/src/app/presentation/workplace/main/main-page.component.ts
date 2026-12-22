@@ -19,7 +19,7 @@
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" closes the conversation on the server (a waiting
  * card is cancelled; refused while a run works) and then forgets the earlier runs. A new conversation started in the chat panel is
  * heard over the channel: finished and cancelled runs leave the page, runs that work or still wait stay. A sign-out in another window
- * empties conversation, cards and composer at once and reads the session again, so the page leads to the sign-in.
+ * empties conversation, cards and composer at once, stops a running dictation and reads the session again, so the page leads to the sign-in.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
  * scrolls into view, otherwise the scroll position stays. Each card the owner decided leaves a one-line trace (allowed or declined, app
  * and tool) where the conversation stood when it was decided; the run API keeps no decided cards, so the page keeps these traces per run
@@ -99,6 +99,7 @@ export class MainPageComponent {
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.conversation.forgetClosed());
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => {
       this.conversation.reset();
+      this.composer()?.speech.cancel();
       this.composer()?.clear();
       this.session.load().subscribe();
     });
