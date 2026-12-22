@@ -8,6 +8,8 @@ import { EMPTY_RUN_MEMORY, MEMORY_LATE, MEMORY_NOT_NOTED, MEMORY_PENDING } from 
 import { RunMemory } from '../../domain/models/memory/run-memory.interface';
 import { activeItem, ITEM_ID, memoryItem } from '../../testing/memory-fixtures.testing';
 import { answeredRun, CARD_A, CARD_B, CLOSE_URL, CURRENT_URL, RUN_A, RUN_B, RUN_C, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
+import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
+import { hostedShellHost } from '../../testing/shell-host.testing';
 import { RunConversationService } from './run-conversation.service';
 
 describe('the conversation of a page', () => {
@@ -650,5 +652,22 @@ describe('the conversation of a page', () => {
 
       expect(ids()).toEqual([]);
     });
+  });
+});
+
+describe('the conversation of a page inside the client shell', () => {
+  it('announces per run whether it works or waits, also for a run that was over when first seen', () => {
+    const channel = fakeConversationChannel();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService, hostedShellHost(), conversationChannelProvider(channel)],
+    });
+    const conversation = TestBed.inject(RunConversationService);
+
+    conversation.append(answeredRun(RUN_A, 1));
+    TestBed.tick();
+    conversation.append(waitingRun(RUN_B, 2, CARD_B));
+    TestBed.tick();
+
+    expect(channel.announceActivity.mock.calls).toEqual([[{ runId: RUN_A, open: false }], [{ runId: RUN_B, open: true }]]);
   });
 });

@@ -1,7 +1,9 @@
 <kc-bar
   #bar
-  role="conduct"
-  [roleName]="'ratio.role' | translate"
+  [role]="role()"
+  [roleName]="roleName() ?? ('ratio.role' | translate)"
+  [roleSwitchable]="roleSwitchable()"
+  (roleIconPressed)="roleIconPressed.emit()"
   [speech]="speech"
   [canFold]="shellControls()"
   [showGrip]="shellControls()"
@@ -21,7 +23,7 @@
   (stopRequested)="stopRequested.emit()"
   (dictated)="dictated($event)"
 >
-  @if (activityKey() || waiting() || errorKey()) {
+  @if (activityKey() || waiting() || errorKey() || noticeKey()) {
     <div kcBarStatus class="ratio-chat-status" [class.ratio-chat-status-line]="shellControls()">
       @if (activityKey(); as key) {
         <p id="ratio-chat-working" class="ratio-chat-working" role="status" [attr.title]="shellControls() ? (key | translate) : null">
@@ -35,7 +37,11 @@
       }
 
       @if (errorKey(); as key) {
-        <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
+        <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (key | translate: errorParams()) : null">{{ key | translate: errorParams() }}</p>
+      }
+
+      @if (noticeKey(); as key) {
+        <p id="ratio-chat-notice" class="ratio-chat-hint" role="status" [attr.title]="key | translate">{{ key | translate }}</p>
       }
     </div>
   }
@@ -85,6 +91,10 @@
     kcBarForeign="divert"
     [kcBarTalk]="bar.holdToTalk()"
     (input)="syncDraft()"
+    (compositionstart)="composing.set(true)"
+    (compositionend)="composing.set(false)"
+    (blur)="composing.set(false)"
+    (textChange)="draft.set($event.text)"
     (typedChange)="typed($event)"
     (textRestored)="restored($event)"
     (foreignDiverted)="takeForeign($event)"

@@ -26,6 +26,7 @@
  * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
  * continues that run. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
  * drops a request on its way.
+ * Hosted in a shell of contract 2 the bar also hands text over to the other apps' bars and takes theirs (BarHandOverService).
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param started - True after a request was accepted, until the next send
@@ -50,9 +51,10 @@ import { ShellSignalService } from '../../application/shell/shell-signal.service
 import { provideBarSpeechSettingsOpener } from '../../application/speech/provide-bar-speech-settings-opener';
 import { RATIO_URL } from '../../domain/constants/app-paths.constants';
 import { BAR_PAGE_CLASS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
-import { ERROR_CARD_WAITING_KEY, HTTP_NOT_FOUND, WORKING_KEY } from '../../domain/constants/run.constants';
+import { AWAITING_CONFIRMATION, ERROR_CARD_WAITING_KEY, HTTP_NOT_FOUND, WORKING_KEY } from '../../domain/constants/run.constants';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
 import { RequestComposerComponent } from '../shared/request-composer/request-composer.component';
+import { BarHandOverService } from './bar-hand-over.service';
 import { BarAccessFrameComponent } from './bar-access-frame/bar-access-frame.component';
 
 const SIGNED_IN = 'SignedIn';
@@ -61,7 +63,7 @@ const CONVERSATION_EXPIRED_KEY = 'ratio.bar.expired';
 @Component({
   selector: 'ratio-bar-page',
   imports: [TranslateModule, RouterLink, RequestComposerComponent, BarAccessFrameComponent],
-  providers: [provideBarSpeechSettingsOpener()],
+  providers: [provideBarSpeechSettingsOpener(), BarHandOverService],
   templateUrl: './bar-page.component.html',
   styleUrl: './bar-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +84,7 @@ export class BarPageComponent implements OnInit {
   private conversation = 0;
   private sends = 0;
   readonly shell = inject(ShellSignalService);
+  readonly handOver = inject(BarHandOverService);
   readonly hosted = inject(KcShellHostService).isHosted;
 
   readonly busy = signal(false);
@@ -105,6 +108,7 @@ export class BarPageComponent implements OnInit {
     this.channel.closed.pipe(takeUntilDestroyed()).subscribe(() => this.answerShown.set(false));
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
     afterNextRender(() => this.composer().focus());
+    this.handOver.connect({ composer: this.composer, busy: this.busy, errorKey: this.errorKey, access: this.access });
     afterRenderEffect(() => {
       const ready = this.takesRequests();
       if (this.hosted()) untracked(() => this.followAccess(ready));
@@ -113,6 +117,7 @@ export class BarPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.shell.ready();
+    if (this.hosted()) this.handOver.listen();
     this.recheckSession();
   }
 
@@ -144,6 +149,11 @@ export class BarPageComponent implements OnInit {
   }
 
   send(segments: RequestSegment[]): void {
+    if (this.handOver.routeSend()) {
+      this.errorKey.set(null);
+      return;
+    }
+
     this.busy.set(true);
     this.errorKey.set(null);
     this.started.set(false);
@@ -157,6 +167,7 @@ export class BarPageComponent implements OnInit {
         next: (run) => {
           this.composer().clear();
           this.sends++;
+          this.handOver.runState(run.id, run.status);
           this.started.set(true);
           this.busy.set(false);
           if (this.hosted()) {
@@ -198,6 +209,7 @@ export class BarPageComponent implements OnInit {
 
   private showWaiting(runId: string, conversation: number): void {
     this.sends++;
+    this.handOver.runState(runId, AWAITING_CONFIRMATION);
     if (conversation === this.conversation) this.lastRunId = runId;
     else this.takeCurrent();
     this.answerShown.set(true);
@@ -214,7 +226,28 @@ export class BarPageComponent implements OnInit {
       .pipe(retryTransient(), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (runIds) => {
-          if (conversation === this.conversation && sends === this.sends) this.lastRunId = runIds.at(-1) ?? null;
+          if (conversation !== this.conversation || sends !== this.sends) return;
+          this.lastRunId = runIds.at(-1) ?? null;
+          this.readRunState(conversation, sends);
+        },
+        error: () => undefined,
+      });
+  }
+
+  private readRunState(conversation: number, sends: number): void {
+    if (!this.handOver.listening()) return;
+    const runId = this.lastRunId;
+    if (runId === null) {
+      this.handOver.forgetRuns();
+      return;
+    }
+
+    this.service
+      .read(runId, 0)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (run) => {
+          if (conversation === this.conversation && sends === this.sends) this.handOver.runState(runId, run.status);
         },
         error: () => undefined,
       });

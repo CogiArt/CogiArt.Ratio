@@ -26,6 +26,11 @@
  * @param escaped - Escape was pressed while no recording ran
  * @param conversationToggled - The conversation toggle was used
  * @param settingsRequested - The settings command was used
+ * @param role - The role whose icon and colour the frame shows, with roleName its name (null: Ratio's own); with roleSwitchable the
+ *   icon is a button that emits roleIconPressed
+ * @param noticeKey - The i18n key of a hint beside the field, or null
+ * @param errorParams - The values the text of errorKey names
+ * @param composing - True between the start and the end of an input-method composition
  * @param draft - The owner's open words in the input
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
@@ -37,6 +42,9 @@ import {
   KcBarEscapeScope,
   KcBarFieldDirective,
   KcBarForeignInsertion,
+  KcBarRoleName,
+  KcBarRun,
+  KcHandOverSource,
   KcBarSegmentsDirective,
   KcBarStatusDirective,
   KcBarSubmission,
@@ -70,6 +78,7 @@ import { RequestSegment } from '../../../domain/models/runs/request-segment.inte
 export class RequestComposerComponent {
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
   private readonly field = viewChild.required(KcBarFieldDirective);
+  private readonly bar = viewChild.required(KcBarComponent);
   private readonly segmentList = viewChild<ElementRef<HTMLOListElement>>('segmentList');
   private readonly injector = inject(Injector);
 
@@ -89,6 +98,13 @@ export class RequestComposerComponent {
   readonly escaped = output<void>();
   readonly conversationToggled = output<void>();
   readonly settingsRequested = output<void>();
+  readonly role = input<KcBarRoleName>('conduct');
+  readonly roleName = input<string | null>(null);
+  readonly roleSwitchable = input(false);
+  readonly noticeKey = input<string | null>(null);
+  readonly errorParams = input<Readonly<Record<string, string>>>({});
+  readonly roleIconPressed = output<void>();
+  readonly composing = signal(false);
 
   readonly escapeScope = computed(() => (this.shellControls() ? KcBarEscapeScope.DOCUMENT : KcBarEscapeScope.BAR));
   readonly settingsIcon = faGear;
@@ -97,7 +113,8 @@ export class RequestComposerComponent {
   readonly segments = signal<RequestSegment[]>([]);
   readonly pasted = PASTED;
   readonly moreRowsKey = SEGMENT_MORE_ROWS_KEY;
-  readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && hasContent(this.segments(), this.draft()));
+  readonly hasText = computed(() => hasContent(this.segments(), this.draft()));
+  readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.hasText());
 
   constructor() {
     const speechSettings = inject(SpeechSettingsRevisionService);
@@ -118,6 +135,25 @@ export class RequestComposerComponent {
     }
 
     this.submitted.emit(segments);
+  }
+
+  guessRuns(): readonly KcBarRun[] {
+    return this.field().runs();
+  }
+
+  handOverSource(): KcHandOverSource {
+    return this.bar();
+  }
+
+  length(): number {
+    return this.segments().reduce((sum, segment) => sum + segment.text.length, this.draft().length);
+  }
+
+  /** Puts a text from elsewhere behind the owner's words as a pasted block. */
+  receive(text: string): void {
+    this.segments.update((segments) => withForeign(segments, this.field().takeSubmission(), text));
+    this.draft.set('');
+    this.showNewestBlock();
   }
 
   focus(): void {

@@ -4,7 +4,8 @@
  * What the input bar, the chat panel and the main page tell each other, only run ids and events (the main page inside the client shell
  * hears what the bar announces): the bar announces an accepted run (with the run it
  * continued, or null for a new conversation) or that a request was refused because a card waits (the panel then shows the current
- * conversation), the panel announces a new conversation and that it was closed, and a sign-out is announced so every other window
+ * conversation), the panel and the main page announce per run whether it works or waits (id and flag, so the bar switches no role
+ * meanwhile), the panel announces a new conversation and that it was closed, and a sign-out is announced so every other window
  * empties itself at once (the event only, no content). Anything else that
  * arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
@@ -15,10 +16,12 @@ import {
   CONVERSATION_CLEARED_MESSAGE,
   PANEL_CLOSED_MESSAGE,
   RUN_ACCEPTED_MESSAGE,
+  RUN_ACTIVITY_MESSAGE,
   RUN_ID_PATTERN,
   SIGNED_OUT_MESSAGE,
 } from '../../domain/constants/panel.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
+import { RunActivity } from '../../domain/models/panel/run-activity.interface';
 import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/conversation-broadcast.channel';
 
 const fieldsOf = (data: unknown): Record<string, unknown> => (typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {});
@@ -28,6 +31,11 @@ function acceptedRun(data: unknown): AcceptedRun | null {
   const { type, runId, continuedRunId } = fieldsOf(data);
   if (type !== RUN_ACCEPTED_MESSAGE || !isRunId(runId) || !(continuedRunId === null || isRunId(continuedRunId))) return null;
   return { runId, continuedRunId };
+}
+
+function runActivity(data: unknown): RunActivity | null {
+  const { type, runId, open } = fieldsOf(data);
+  return type === RUN_ACTIVITY_MESSAGE && isRunId(runId) && typeof open === 'boolean' ? { runId, open } : null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -42,6 +50,15 @@ export class ConversationChannelService {
   readonly closed: Observable<void> = this.event(PANEL_CLOSED_MESSAGE);
   readonly cardWaiting: Observable<void> = this.event(CARD_WAITING_MESSAGE);
   readonly signedOut: Observable<void> = this.event(SIGNED_OUT_MESSAGE);
+
+  readonly activity: Observable<RunActivity> = this.channel.messages.pipe(
+    map(runActivity),
+    filter((activity) => activity !== null),
+  );
+
+  announceActivity(activity: RunActivity): void {
+    this.channel.post({ type: RUN_ACTIVITY_MESSAGE, ...activity });
+  }
 
   announceAccepted(runId: string, continuedRunId: string | null): void {
     this.channel.post({ type: RUN_ACCEPTED_MESSAGE, runId, continuedRunId });

@@ -1,0 +1,199 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The hand-over of bar text between the apps (shell contract 2) as the hosted bar page uses it; without a shell of contract 2 it does
+ * nothing. While the owner writes it guesses the role the text is meant for and changes only the icon and colour; the window switches
+ * only on send (the guessed app) or on a click on the role icon (move to the next app of the ring; that choice stays for this text).
+ * It switches nothing while the bar is locked: a request on its way, a run that works or waits for a card (the bar's own accepted
+ * request, what panel and main page announce, and a read when the bar is shown) or a closed block in the composer, which is never
+ * split from the words around it. A text another app hands over lands as one pasted block, whatever origins it claims and whether or not
+ * the shell proved them: Ratio's UI saw no input event for it, so it never counts as the owner's words (AGENTS.md rule 6). It is never
+ * sent by itself, also with mode send: the owner presses Enter. Nothing is applied during an input-method composition.
+ * @param context - The composer, the busy state, the last error and the access state of the bar page
+ * @param shownRole - The role whose icon and colour the bar shows
+ * @param switchable - True while the role icon is a button
+ * @param noticeKey - The i18n key of the hint about a received text, or null
+ */
+import { afterRenderEffect, computed, DestroyRef, inject, Injectable, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { guessRole, KcBarRole, KcBarRoleName, KcHandOver, KcHandOverReasons, KcHandOverRefusal, KcHandOverService, KcHandOverTargetService } from '@cogiart/common/bar';
+import { KcShellBridgeService } from '@cogiart/common/core';
+import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
+import { BAR_ROLE_RING, BAR_SIGN_IN_STATES, BarAccessState, HAND_OVER_MAX_MESSAGE_CHARS, HAND_OVER_RECEIVED_KEY } from '../../domain/constants/bar-page.constants';
+import { AWAITING_CONFIRMATION, ERROR_CARD_WAITING_KEY, RunStatus, WORKING } from '../../domain/constants/run.constants';
+import { BarHandOverContext } from './bar-hand-over-context.interface';
+
+const SPEECH_IDLE = 'idle';
+
+@Injectable()
+export class BarHandOverService {
+  private readonly bridge = inject(KcShellBridgeService);
+  private readonly handOver = inject(KcHandOverService);
+  private readonly target = inject(KcHandOverTargetService);
+  private readonly channel = inject(ConversationChannelService);
+  private readonly destroyRef = inject(DestroyRef);
+  private context: BarHandOverContext | null = null;
+  private readonly manual = signal<KcBarRoleName | null>(null);
+  private readonly openRuns = signal<ReadonlySet<string>>(new Set());
+  private readonly waitingCommits: string[] = [];
+  private checkedId: string | null = null;
+  private hadText = false;
+  private wasPending = false;
+
+  readonly shownRole = signal<KcBarRoleName>(KcBarRole.CONDUCT);
+  readonly switchable = signal(false);
+  readonly noticeKey = signal<string | null>(null);
+  readonly pending = this.handOver.pending;
+  readonly failureKey = this.handOver.failureKey;
+  readonly failureParams = this.handOver.failureParams;
+  readonly shownRoleName = computed(() => {
+    const role = this.shownRole();
+    return role === KcBarRole.CONDUCT ? null : (this.bridge.roles()?.find((entry) => entry.role === role)?.name ?? null);
+  });
+
+  constructor() {
+    this.channel.activity.pipe(takeUntilDestroyed()).subscribe(({ runId, open }) => this.mark(runId, open));
+    this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.forgetRuns());
+    this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
+  }
+
+  connect(context: BarHandOverContext): void {
+    this.context = context;
+    afterRenderEffect(() => this.refresh(context));
+  }
+
+  listen(): void {
+    const leave = this.target.register({
+      check: (handOver) => this.check(handOver),
+      commit: (handOver) => this.commit(handOver),
+    });
+    this.destroyRef.onDestroy(leave);
+  }
+
+  listening(): boolean {
+    return this.bridge.listening();
+  }
+
+  runState(runId: string, status: RunStatus): void {
+    this.mark(runId, status === WORKING || status === AWAITING_CONFIRMATION);
+  }
+
+  forgetRuns(): void {
+    this.openRuns.set(new Set());
+  }
+
+  private mark(runId: string, open: boolean): void {
+    this.openRuns.update((runs) => {
+      const next = new Set(runs);
+      if (open) next.add(runId);
+      else next.delete(runId);
+      return next;
+    });
+  }
+
+  /** Hands the text over instead of sending it here when it is meant for another app; false means the page sends it itself. */
+  routeSend(): boolean {
+    this.handOver.clearFailure();
+    this.noticeKey.set(null);
+    const context = this.context;
+    if (context === null || !this.active() || this.locked(context)) return false;
+    const composer = context.composer();
+    const to = guessRole(composer.guessRuns(), this.state(true), this.handOver.availableRoles()).role;
+    if (to === KcBarRole.CONDUCT) return false;
+    void this.handOver.send(composer.handOverSource(), to, 'send');
+    return true;
+  }
+
+  pressRoleIcon(): void {
+    const context = this.context;
+    if (context === null || !this.active() || this.locked(context) || this.handOver.pending()) return;
+    const composer = context.composer();
+    if (composer.composing()) return;
+    const roles = BAR_ROLE_RING.filter((role) => this.handOver.availableRoles().includes(role));
+    const next = roles[(roles.indexOf(this.shownRole()) + 1) % roles.length];
+    this.manual.set(next);
+    this.shownRole.set(next);
+    this.noticeKey.set(null);
+    if (next !== KcBarRole.CONDUCT && composer.hasText()) void this.handOver.send(composer.handOverSource(), next, 'move');
+  }
+
+  private refresh(context: BarHandOverContext): void {
+    const composer = context.composer();
+    composer.draft();
+    composer.segments();
+    const hasText = composer.hasText();
+    const composing = composer.composing();
+    const pending = this.handOver.pending();
+    const active = this.active();
+    const locked = this.locked(context);
+    this.manual();
+    this.handOver.availableRoles();
+    untracked(() => {
+      if (this.hadText && !hasText) {
+        this.manual.set(null);
+        this.noticeKey.set(null);
+        this.handOver.clearFailure();
+      }
+      this.hadText = hasText;
+      if (this.wasPending && !pending) composer.focus();
+      this.wasPending = pending;
+      if (composing || pending) return;
+      this.waitingCommits.splice(0).forEach((text) => this.take(text));
+      this.switchable.set(active && !locked);
+      this.shownRole.set(active && !locked ? guessRole(composer.guessRuns(), this.state(false), this.handOver.availableRoles()).role : KcBarRole.CONDUCT);
+    });
+  }
+
+  private state(atSend: boolean) {
+    return { current: KcBarRole.CONDUCT, locked: false, manual: this.manual(), atSend };
+  }
+
+  private active(): boolean {
+    return this.bridge.listening() && this.handOver.availableRoles().length > 1;
+  }
+
+  private locked(context: BarHandOverContext): boolean {
+    return this.occupied(context) || context.composer().segments().length > 0;
+  }
+
+  private occupied(context: BarHandOverContext): boolean {
+    return context.busy() || this.openRuns().size > 0 || context.errorKey() === ERROR_CARD_WAITING_KEY;
+  }
+
+  private check(handOver: KcHandOver): KcHandOverRefusal | null {
+    const context = this.context;
+    if (context === null) return KcHandOverReasons.NOT_READY;
+    const access = context.access();
+    if (access !== BarAccessState.READY) return BAR_SIGN_IN_STATES.includes(access) ? KcHandOverReasons.SIGNED_OUT : KcHandOverReasons.NOT_READY;
+    const composer = context.composer();
+    if (this.occupied(context) || composer.composing() || composer.speech.phase() !== SPEECH_IDLE) return KcHandOverReasons.BUSY;
+    if (composer.length() + handOver.text.length > HAND_OVER_MAX_MESSAGE_CHARS) return KcHandOverReasons.TOO_LONG;
+    this.checkedId = handOver.id;
+    return null;
+  }
+
+  private commit(handOver: KcHandOver): void {
+    if (handOver.id !== this.checkedId) return;
+    if (this.context?.composer().composing()) this.waitingCommits.push(handOver.text);
+    else this.take(handOver.text);
+  }
+
+  private take(text: string): void {
+    const composer = this.context?.composer();
+    if (!composer) return;
+    composer.receive(text);
+    this.manual.set(null);
+    this.handOver.clearFailure();
+    this.noticeKey.set(HAND_OVER_RECEIVED_KEY);
+    composer.focus();
+  }
+
+  private signedOut(): void {
+    this.checkedId = null;
+    this.waitingCommits.length = 0;
+    this.forgetRuns();
+    this.manual.set(null);
+    this.noticeKey.set(null);
+    this.handOver.clearFailure();
+  }
+}

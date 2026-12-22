@@ -7,6 +7,7 @@
 import { Provider } from '@angular/core';
 import { Subject } from 'rxjs';
 import { ConversationChannelService } from '../application/panel/conversation-channel.service';
+import { RunActivity } from '../domain/models/panel/run-activity.interface';
 import { AcceptedRun } from '../domain/models/panel/accepted-run.interface';
 
 export function fakeConversationChannel() {
@@ -16,6 +17,8 @@ export function fakeConversationChannel() {
     closed: new Subject<void>(),
     cardWaiting: new Subject<void>(),
     signedOut: new Subject<void>(),
+    activity: new Subject<RunActivity>(),
+    announceActivity: vi.fn(),
     announceSignedOut: vi.fn(),
     announceCardWaiting: vi.fn(),
     announceAccepted: vi.fn(),

@@ -29,7 +29,8 @@
  * @param errorKey - The i18n key of the last failure, or null
  */
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import { KcShellHostService } from '@cogiart/common/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, forkJoin, map, MonoTypeOperatorFunction, Observable, of, retry, Subject, switchMap, takeUntil, throwError, timer } from 'rxjs';
 import {
@@ -51,6 +52,7 @@ import { DecisionTrace } from '../../domain/models/runs/decision-trace.interface
 import { PendingConfirmation } from '../../domain/models/runs/pending-confirmation.interface';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
+import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { nextCardExpiry } from './card-expiry.helper';
 import { cardsAppeared, cardsMoved } from './card-positions.helper';
 import { retryTransient } from './retry-transient.helper';
@@ -70,6 +72,8 @@ function inRunOrder(runs: readonly RunView[], view: RunView): RunView[] {
 export class RunConversationService {
   private readonly service = inject(RunsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly channel = inject(ConversationChannelService);
+  private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly stalled = new Set<string>();
   private readonly resets = new Subject<void>();
   private decidingRunId: string | null = null;
@@ -103,6 +107,12 @@ export class RunConversationService {
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.holdTimer));
+    const announced = new Map<string, boolean>();
+    effect(() => {
+      const runs = this.runs();
+      if (!this.hosted()) return;
+      untracked(() => this.announceActivity(runs, announced));
+    });
     effect((onCleanup) => {
       const expiry = nextCardExpiry(this.runs(), Date.now());
       if (expiry === null) {
@@ -112,6 +122,15 @@ export class RunConversationService {
       const timeout = setTimeout(() => this.rereadExpired(expiry.runId), expiry.at - Date.now());
       onCleanup(() => clearTimeout(timeout));
     });
+  }
+
+  private announceActivity(runs: readonly RunView[], announced: Map<string, boolean>): void {
+    for (const run of runs) {
+      const open = run.status === WORKING || run.status === AWAITING_CONFIRMATION;
+      if (announced.get(run.id) === open) continue;
+      announced.set(run.id, open);
+      this.channel.announceActivity({ runId: run.id, open });
+    }
   }
 
   reset(): void {
