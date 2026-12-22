@@ -6,7 +6,8 @@
  * control; it has no composer, header or navigation. It hears accepted runs from the bar (ids only) and reads the run named by the
  * query parameter order when it starts. It takes over the current conversation of the server when it starts and whenever it becomes
  * visible (at start the run of the address wins over another one, and it is never dropped by a later read; when the server no longer knows it,
- * the current conversation is taken instead). New conversation closes it on the server first and is not offered while a run is being read. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
+ * the current conversation is taken instead). When the bar says a request was refused because a card waits, it takes the current
+ * conversation, which is the waiting one. New conversation closes it on the server first and is not offered while a run is being read. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
  * (notices have no settings button) and closes by the × control or Escape through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
@@ -75,6 +76,7 @@ export class PanelPageComponent implements OnInit {
       this.intake.accept(run);
       this.recheckSession();
     });
+    this.channel.cardWaiting.pipe(takeUntilDestroyed()).subscribe(() => this.showWaitingRun());
     this.intake.missing.pipe(takeUntilDestroyed()).subscribe((runId) => this.dropAddressedRun(runId));
     effect(() => {
       if (this.access() !== BarAccessState.READY) return;
@@ -129,6 +131,13 @@ export class PanelPageComponent implements OnInit {
       this.intake.forget(closed);
       this.channel.announceCleared();
     });
+  }
+
+  private showWaitingRun(): void {
+    this.anchor = null;
+    this.conversation.touch();
+    this.recheckSession();
+    if (this.access() === BarAccessState.READY) this.takeCurrent();
   }
 
   private dropAddressedRun(runId: string): void {

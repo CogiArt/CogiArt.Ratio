@@ -20,4 +20,8 @@ public static class RunRoutes
     public const string MessageInvalidTitle = "The message is empty or too long.";
     public const string BodyInvalidTitle = "The request body is not valid.";
     public const string BusyTitle = "Another request of yours is still working.";
+    public const string ConfirmationWaitingTitle = "A confirmation card waits for your decision.";
+    public const string ConfirmationWaitingCode = "ConfirmationWaiting";
+    public const string ProblemCodeKey = "code";
+    public const string WaitingRunIdKey = "waitingRunId";
 }

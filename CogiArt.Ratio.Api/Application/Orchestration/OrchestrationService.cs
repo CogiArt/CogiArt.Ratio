@@ -34,7 +34,8 @@ public sealed class OrchestrationService(
     /// Takes the owner's request and starts its run in the background; answers at once with the run's view (status Working). Segments
     /// without text are dropped; the message needs one segment with text and at most <see cref="RatioOrchestrationOptions.MaxMessageChars"/>
     /// characters in all segments together. The first run's id is the conversation id; a continued run keeps the conversation of the
-    /// run it continues. The model gets speech and unclassified text as they are and every pasted segment wrapped (<see cref="PastedTextWrapper"/>),
+    /// run it continues. Refused while a run of the owner waits for a confirmation card; checked under the owner's work gate, which every
+    /// change to waiting happens under. The model gets speech and unclassified text as they are and every pasted segment wrapped (<see cref="PastedTextWrapper"/>),
     /// so a request in the old shape (one unclassified segment, already trimmed) reaches the model exactly as before.
     /// </summary>
     /// <param name="segments">The owner's segments in order</param>
@@ -56,6 +57,11 @@ public sealed class OrchestrationService(
         var launched = false;
         try
         {
+            if (store.WaitingRunId(owner.Value) is { } waiting)
+            {
+                return new OrchestrationStart(null, OrchestrationRefusal.ConfirmationWaiting, waiting);
+            }
+
             List<LLMMessage> history = [];
             OrchestrationRunState? previous = null;
             if (continueRunId is { } previousId)

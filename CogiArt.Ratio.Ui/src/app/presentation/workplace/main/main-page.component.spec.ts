@@ -391,6 +391,23 @@ describe('MainPageComponent', () => {
     expect((element.querySelector('.ratio-confirm-decline') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('keeps the request and shows the waiting card when a card refuses it', () => {
+    const waitingId = RUN_ID;
+    const { fixture, element } = render();
+    const http = TestBed.inject(HttpTestingController);
+    sendTyped(fixture, 'Keep me');
+    http
+      .expectOne('/api/runs')
+      .flush({ code: 'ConfirmationWaiting', waitingRunId: waitingId }, { status: 409, statusText: 'Conflict' });
+    http.expectOne('/api/runs/current').flush({ runIds: [waitingId] });
+    http.expectOne((request) => request.url === '/api/runs/' + waitingId).flush(waitingRun());
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('ratio.error.confirmation-waiting');
+    expect(composerOf(fixture).draft()).toBe('Keep me');
+    expect(element.querySelector<HTMLButtonElement>('.ratio-confirm-approve')!.disabled).toBe(true);
+  });
+
   it('shows the busy text on a 409', () => {
     const { fixture, element } = render();
     sendTyped(fixture, 'Hello');

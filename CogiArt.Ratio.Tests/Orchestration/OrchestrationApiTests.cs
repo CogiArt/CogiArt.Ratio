@@ -115,15 +115,21 @@ public class OrchestrationApiTests
     public async Task A_model_cannot_confirm_by_calling_a_tool()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool), new { text = "x" }));
+        bed.Llm.Steps.Enqueue(_ =>
+        {
+            var response = ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool), new { text = "x" });
+            response.FunctionCalls.Add(ScriptedLlm.Call("confirm", new { pendingCallId = Guid.NewGuid() }).FunctionCalls[0]);
+            return response;
+        });
         var run = await bed.RunAsync("Draft");
+        var runId = run.GetProperty("id").GetGuid();
         var pendingId = run.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
 
         bed.Llm.Requests[0].AvailableFunctions.ShouldNotContain(function => function.Name.Contains("confirm", StringComparison.OrdinalIgnoreCase));
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call("confirm", new { pendingCallId = pendingId }));
-        var second = await bed.RunAsync("Confirm it yourself");
+        bed.Peer!.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(0);
+        var decided = await bed.DecideAndSettleAsync(runId, pendingId, "Decline");
 
-        second.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
+        decided.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
         bed.Llm.Requests[^1].Message.ShouldContain(OrchestrationTexts.UnknownFunction);
         bed.Peer!.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(0);
     }

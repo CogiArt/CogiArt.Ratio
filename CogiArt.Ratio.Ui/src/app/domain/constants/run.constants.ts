@@ -4,8 +4,9 @@
  * The values of Ratio's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
  * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll interval while a run works
  * in the background, the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
- * the end the conversation must be scrolled to follow new messages, the kinds of a message segment, and how long the
- * card buttons stay blocked after a card moved.
+ * the end the conversation must be scrolled to follow new messages, the kinds of a message segment, how long the
+ * card buttons stay blocked after a card moved, how long after a card ran out its run is read again, and the problem code of a request
+ * refused because a card waits.
  */
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from './settings-sections.constants';
 
@@ -40,6 +41,8 @@ export const CLOSE_RUNS_PATH = `${CURRENT_RUNS_PATH}/close`;
 export const POLL_INTERVAL_MS = 1000;
 export const POLL_RETRIES = 3;
 export const CARD_HOLD_MS = 700;
+export const CARD_EXPIRY_REREAD_DELAY_MS = 1000;
+export const CONFIRMATION_WAITING_CODE = 'ConfirmationWaiting';
 export const EXPIRY_TIME_FORMAT = 'HH:mm';
 
 export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = {
@@ -95,6 +98,7 @@ export const DECISION_TRACE_KEYS: Readonly<Record<ConfirmationDecision, string>>
 };
 
 export const ERROR_BUSY_KEY = 'ratio.error.busy';
+export const ERROR_CARD_WAITING_KEY = 'ratio.error.confirmation-waiting';
 export const ERROR_MESSAGE_INVALID_KEY = 'ratio.error.message-invalid';
 export const ERROR_NOT_FOUND_KEY = 'ratio.error.not-found';
 export const ERROR_FAILED_KEY = 'ratio.error.failed';

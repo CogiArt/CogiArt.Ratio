@@ -14,6 +14,8 @@ export function fakeConversationChannel() {
     accepted: new Subject<AcceptedRun>(),
     cleared: new Subject<void>(),
     closed: new Subject<void>(),
+    cardWaiting: new Subject<void>(),
+    announceCardWaiting: vi.fn(),
     announceAccepted: vi.fn(),
     announceCleared: vi.fn(),
     announceClosed: vi.fn(),

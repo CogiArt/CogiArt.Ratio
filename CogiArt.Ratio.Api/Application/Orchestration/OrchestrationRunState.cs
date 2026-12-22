@@ -385,6 +385,25 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         return true;
     }
 
+    /// <summary>
+    /// A waiting run whose every card ran out stops, with a notice per card that a new confirmation is needed, so an expired card
+    /// neither stays on screen nor keeps the owner from sending the next request. A run with a card that can still be confirmed stays.
+    /// </summary>
+    /// <param name="nowUtc">The current time, the clock the library stamped the cards with</param>
+    internal void ExpireOverdue(DateTime nowUtc)
+    {
+        lock (_sync)
+        {
+            if (_status != OrchestrationRunStatus.AwaitingConfirmation || _pending.Count == 0 || _pending.Any(card => card.ExpiresUtc > nowUtc))
+            {
+                return;
+            }
+
+            _callNotices.AddRange(_pending.Select(card => new CallNoticeView(CallNoticeKind.NewConfirmationNeeded, card.ConnectionName, card.ToolName)));
+            StopLocked(OrchestrationStopReason.RunExpired);
+        }
+    }
+
     /// <param name="result">What the memory pass came to</param>
     internal void FinishMemory(MemoryPassResult result)
     {

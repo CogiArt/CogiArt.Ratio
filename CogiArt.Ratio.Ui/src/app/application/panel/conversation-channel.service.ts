@@ -2,12 +2,14 @@
 
 /**
  * What the input bar and the chat panel tell each other, only run ids and events: the bar announces an accepted run (with the run it
- * continued, or null for a new conversation), the panel announces a new conversation and that it was closed. Anything else that
+ * continued, or null for a new conversation) or that a request was refused because a card waits (the panel then shows the current
+ * conversation), the panel announces a new conversation and that it was closed. Anything else that
  * arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
 import { filter, map, Observable } from 'rxjs';
 import {
+  CARD_WAITING_MESSAGE,
   CONVERSATION_CLEARED_MESSAGE,
   PANEL_CLOSED_MESSAGE,
   RUN_ACCEPTED_MESSAGE,
@@ -35,6 +37,7 @@ export class ConversationChannelService {
   );
   readonly cleared: Observable<void> = this.event(CONVERSATION_CLEARED_MESSAGE);
   readonly closed: Observable<void> = this.event(PANEL_CLOSED_MESSAGE);
+  readonly cardWaiting: Observable<void> = this.event(CARD_WAITING_MESSAGE);
 
   announceAccepted(runId: string, continuedRunId: string | null): void {
     this.channel.post({ type: RUN_ACCEPTED_MESSAGE, runId, continuedRunId });
@@ -46,6 +49,10 @@ export class ConversationChannelService {
 
   announceClosed(): void {
     this.channel.post({ type: PANEL_CLOSED_MESSAGE });
+  }
+
+  announceCardWaiting(): void {
+    this.channel.post({ type: CARD_WAITING_MESSAGE });
   }
 
   private event(type: string): Observable<void> {

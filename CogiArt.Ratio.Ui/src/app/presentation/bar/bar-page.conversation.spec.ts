@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
-import { beforeInput, inputEvent } from '../../testing/input-events.testing';
+import { beforeInput, inputEvent, pasteEvent } from '../../testing/input-events.testing';
 import { mountRatioApp, RatioApp } from '../../testing/ratio-app.testing';
 import { composerOf } from '../../testing/request-composer.testing';
 import { fakeShellSignals, hostedShellHost, shellSignalsProvider } from '../../testing/shell-host.testing';
@@ -114,6 +114,62 @@ describe('the bar and the conversation', () => {
       refresh();
 
       expect(accept(FIRST)).toBeNull();
+    });
+  });
+
+  describe('a request refused because a confirmation card waits', () => {
+    const refusal = { code: 'ConfirmationWaiting', waitingRunId: SECOND };
+    const conflict = { status: 409, statusText: 'Conflict' };
+
+    const typeAndPaste = () => {
+      field().dispatchEvent(beforeInput('insertText', 'Typed '));
+      field().value = 'Typed ';
+      field().dispatchEvent(inputEvent('insertText', 'Typed '));
+      field().setSelectionRange(6, 6);
+      field().dispatchEvent(pasteEvent('PASTED'));
+      refresh();
+      click('ratio-request-composer .kc-bar-send');
+      return TestBed.inject(HttpTestingController).expectOne('/api/runs');
+    };
+
+    it.each([true, false])('keeps the text and its origins and says why (hosted %s)', async (hosted) => {
+      await mount(new FakeSessionState('SignedIn'), hosted);
+      typeAndPaste().flush(refusal, conflict);
+      refresh();
+
+      expect(find('#ratio-chat-error')?.textContent).toContain('ratio.error.confirmation-waiting');
+      expect(field().disabled).toBe(false);
+      click('ratio-request-composer .kc-bar-send');
+      expect(TestBed.inject(HttpTestingController).expectOne('/api/runs').request.body.segments).toEqual([
+        { kind: 'Speech', text: 'Typed ' },
+        { kind: 'Pasted', text: 'PASTED' },
+      ]);
+    });
+
+    it('shows the panel with the waiting run inside the shell, never by toggling, and continues that run', async () => {
+      await mount();
+      accept(FIRST);
+      signals.sent.mockClear();
+
+      submit('again').flush(refusal, conflict);
+      refresh();
+
+      expect(channel.announceCardWaiting).toHaveBeenCalledOnce();
+      expect(channel.announceCardWaiting.mock.invocationCallOrder[0]).toBeLessThan(signals.sent.mock.invocationCallOrder[0]);
+      expect(signals.sent).toHaveBeenCalledExactlyOnceWith(SECOND);
+      expect(signals.toggleAnswer).not.toHaveBeenCalled();
+      expect(expanded()).toBe('true');
+      click('ratio-request-composer .kc-bar-send');
+      expect(TestBed.inject(HttpTestingController).expectOne('/api/runs').request.body.continueRunId).toBe(SECOND);
+    });
+
+    it('signals nothing in a plain browser', async () => {
+      await mount(new FakeSessionState('SignedIn'), false);
+      submit().flush(refusal, conflict);
+      refresh();
+
+      expect(channel.announceCardWaiting).not.toHaveBeenCalled();
+      expect(signals.sent).not.toHaveBeenCalled();
     });
   });
 

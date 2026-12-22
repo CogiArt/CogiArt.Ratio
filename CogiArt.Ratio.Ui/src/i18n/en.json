@@ -57,6 +57,7 @@
   "ratio.decided.approved": "Allowed: {{app}} · {{tool}}",
   "ratio.decided.declined": "Declined: {{app}} · {{tool}}",
   "ratio.error.busy": "Another request is still being worked on. Wait a moment.",
+  "ratio.error.confirmation-waiting": "A confirmation card is waiting for you. Allow or decline it first; your text stays here.",
   "ratio.error.failed": "Ratio could not process the request.",
   "ratio.error.message-invalid": "The request is empty or too long.",
   "ratio.error.not-found": "This conversation or this call has expired. Start a new conversation.",

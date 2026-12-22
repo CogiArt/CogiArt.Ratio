@@ -60,7 +60,7 @@ public static class RunEndpoints
         }
 
         var started = await orchestration.StartAsync(segments, input.ContinueRunId);
-        return started.View is { } view ? Results.Ok(view) : RunEndpointConventions.Refused(started.Refusal);
+        return started.View is { } view ? Results.Ok(view) : RunEndpointConventions.Refused(started.Refusal, started.WaitingRunId);
     }
 
     private static async Task<IResult> ReadAsync(Guid runId, int? after, HttpContext http, OrchestrationService orchestration)

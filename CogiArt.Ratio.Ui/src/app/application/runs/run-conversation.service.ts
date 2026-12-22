@@ -7,15 +7,15 @@
  * owner's click on a confirmation card (the only way a waiting call runs), cancels, and keeps the decision traces and lapse notices,
  * which the run API does not return. A poll that broke off for another reason than a missing run is taken up again by resume(); a run
  * the server no longer knows counts as stopped; a decision answered with 404 reads the run again (the card may only have been decided
- * already). A final status is never replaced by a waiting or working one. restore() takes over the current conversation of the server (after a reload or when
+ * already). The server takes one open run per owner: a request it refuses because a card waits brings that run in (restore) and keeps
+ * the hint until the run ends, and a waiting run is read again when its last card ran out. A final status is never replaced by a waiting or working one. restore() takes over the current conversation of the server (after a reload or when
  * the window becomes visible): it adds missing runs in run order, never drops a run that works or waits, and drops its answer when the
  * owner sent or closed meanwhile (asked again when that send fails). close() asks the server for a new conversation and clears only what
  * it named; with nothing to name after restore() was used, it first shows the current conversation and reports success only when there
  * is none. forgetClosed() follows a new conversation started in another window. Allow and Decline are blocked while restore() reads and
- * for CARD_HOLD_MS after a restore, re-read or removal moved or removed something above a shown card, and after a restore, re-read or
- * the reveal of an older card brought a new card (the card of the owner's own request or of a poll is not held). Cancel takes the run
- * whose decision is on its way, else the working one, else the newest waiting one. Once restore() was used, a page that is left with
- * no run working or waiting (decision, cancel, close) asks again and adds an older conversation with an open card, dropping nothing.
+ * for CARD_HOLD_MS after a restore, re-read or removal moved or removed something above a shown card, and after a restore or re-read
+ * brought a new card (the card of the owner's own request or of a poll is not held). Cancel takes the newest open run (an older one
+ * shown as open is stale).
  * @param runs - The runs of this conversation
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
@@ -27,13 +27,14 @@
  * @param errorKey - The i18n key of the last failure, or null
  */
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, finalize, forkJoin, map, Observable, of, retry, switchMap, throwError, timer } from 'rxjs';
 import {
   AWAITING_CONFIRMATION,
   CARD_HOLD_MS,
   ConfirmationDecision,
+  ERROR_CARD_WAITING_KEY,
   HTTP_NOT_FOUND,
   POLL_INTERVAL_MS,
   POLL_RETRIES,
@@ -48,9 +49,10 @@ import { DecisionTrace } from '../../domain/models/runs/decision-trace.interface
 import { PendingConfirmation } from '../../domain/models/runs/pending-confirmation.interface';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
+import { nextCardExpiry } from './card-expiry.helper';
 import { cardsAppeared, cardsMoved } from './card-positions.helper';
 import { retryTransient } from './retry-transient.helper';
-import { runErrorKey } from './run-error-key.helper';
+import { runErrorKey, waitingRunIdOf } from './run-error-key.helper';
 import { RunsService } from './runs.service';
 
 const isMissing = (error: unknown): boolean => error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
@@ -98,6 +100,15 @@ export class RunConversationService {
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.holdTimer));
+    effect((onCleanup) => {
+      const expiry = nextCardExpiry(this.runs(), Date.now());
+      if (expiry === null) {
+        return;
+      }
+
+      const timeout = setTimeout(() => this.rereadExpired(expiry.runId), expiry.at - Date.now());
+      onCleanup(() => clearTimeout(timeout));
+    });
   }
 
   canDecide(run: RunView): boolean {
@@ -116,7 +127,7 @@ export class RunConversationService {
         this.append(view);
         accepted();
       },
-      () => this.repeatDroppedRestore(),
+      (error) => (waitingRunIdOf(error) === null ? this.repeatDroppedRestore() : this.restore()),
     );
   }
 
@@ -147,11 +158,7 @@ export class RunConversationService {
   }
 
   cancel(): void {
-    const runs = this.runs();
-    const run =
-      (this.decidingRunId === null ? undefined : runs.find((existing) => existing.id === this.decidingRunId)) ??
-      runs.find((existing) => existing.status === WORKING) ??
-      [...runs].reverse().find((existing) => existing.status === AWAITING_CONFIRMATION);
+    const run = [...this.runs()].reverse().find((existing) => !isSettled(existing));
     if (!run || this.busy()) {
       return;
     }
@@ -191,7 +198,6 @@ export class RunConversationService {
           this.holdIfMoved(() => this.remove(new Set(ids)));
           this.busy.set(false);
           done?.(ids);
-          this.revealOpenCards();
         },
         error: (error: unknown) => {
           this.errorKey.set(this.errorKeyOf(error));
@@ -498,31 +504,6 @@ export class RunConversationService {
     }
   }
 
-  private revealOpenCards(): void {
-    if (!this.followsServer || this.runs().some((run) => !isSettled(run))) {
-      return;
-    }
-
-    const epoch = this.epoch;
-    this.service
-      .current()
-      .pipe(
-        retryTransient(),
-        switchMap((ids) => this.readMissing(ids)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: ({ views }) => {
-          if (epoch !== this.epoch || views.every(isSettled)) {
-            return;
-          }
-
-          this.holdAppearing(() => views.forEach((view) => this.append(view)));
-        },
-        error: () => undefined,
-      });
-  }
-
   private take(ids: readonly string[], views: readonly RunView[], keep: string | null): void {
     if (views.length === 0) {
       return;
@@ -624,12 +605,19 @@ export class RunConversationService {
 
     const settles = isSettled(view) && this.runs().some((run) => run.id === view.id && !isSettled(run));
     this.holdIfMoved(() => this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing))));
-    if (settles) {
-      this.revealOpenCards();
+    if (settles && this.errorKey() === ERROR_CARD_WAITING_KEY) {
+      this.errorKey.set(null);
     }
   }
 
-  private track(request: Observable<RunView>, done: (view: RunView) => void, failed?: () => void): void {
+  private rereadExpired(runId: string): void {
+    const run = this.runs().find((existing) => existing.id === runId);
+    if (run && runId !== this.decidingRunId) {
+      this.reread(runId, run.messageCount);
+    }
+  }
+
+  private track(request: Observable<RunView>, done: (view: RunView) => void, failed?: (error: unknown) => void): void {
     this.busy.set(true);
     this.errorKey.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -640,7 +628,7 @@ export class RunConversationService {
       error: (error: unknown) => {
         this.errorKey.set(this.errorKeyOf(error));
         this.busy.set(false);
-        failed?.();
+        failed?.(error);
       },
     });
   }

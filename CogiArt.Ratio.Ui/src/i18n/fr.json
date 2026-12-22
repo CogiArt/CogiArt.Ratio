@@ -57,6 +57,7 @@
   "ratio.decided.approved": "Autorisé : {{app}} · {{tool}}",
   "ratio.decided.declined": "Refusé : {{app}} · {{tool}}",
   "ratio.error.busy": "Une autre demande est encore en cours. Attends un instant.",
+  "ratio.error.confirmation-waiting": "Une carte de confirmation t’attend. Autorise-la ou refuse-la d’abord, ton texte reste là.",
   "ratio.error.failed": "Ratio n’a pas pu traiter la demande.",
   "ratio.error.message-invalid": "La demande est vide ou trop longue.",
   "ratio.error.not-found": "Cette conversation ou cet appel a expiré. Commence une nouvelle conversation.",

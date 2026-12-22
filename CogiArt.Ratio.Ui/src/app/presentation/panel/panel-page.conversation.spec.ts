@@ -7,6 +7,7 @@ import { FakeSessionState } from '../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../testing/ratio-app.testing';
 import { answeredRun, CARD_A, CLOSE_URL, CURRENT_URL, RUN_A, RUN_B, RUN_C, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { fakeShellSignals, hostedShellHost, shellSignalsProvider } from '../../testing/shell-host.testing';
+import { CARD_HOLD_MS } from '../../domain/constants/run.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 
 describe('the conversation of the chat panel across reload and close', () => {
@@ -76,6 +77,36 @@ describe('the conversation of the chat panel across reload and close', () => {
     expect(find('.ratio-confirm-approve')).not.toBeNull();
   });
 
+  it('shows the waiting run when the bar was refused because of its card, held for a moment', async () => {
+    await mount();
+    current(RUN_A);
+    answer(answeredRun(RUN_A, 1));
+    vi.useFakeTimers();
+
+    channel.cardWaiting.next();
+    refresh();
+    current(RUN_B);
+    answer(waitingRun(RUN_B, 2));
+
+    expect(find<HTMLButtonElement>('.ratio-confirm-approve')!.disabled).toBe(true);
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+    refresh();
+    expect(find<HTMLButtonElement>('.ratio-confirm-approve')!.disabled).toBe(false);
+  });
+
+  it('shows the waiting run although the run of the address was not answered for yet', async () => {
+    await mount('/panel?order=' + RUN_A);
+    answer(answeredRun(RUN_A, 1));
+    current();
+
+    channel.cardWaiting.next();
+    refresh();
+    current(RUN_B);
+    answer(waitingRun(RUN_B, 2));
+
+    expect(find('.ratio-confirm-approve')).not.toBeNull();
+  });
+
   it('shows the earlier messages of the run of the address when the current conversation holds it', async () => {
     await mount('/panel?order=' + RUN_B);
     current(RUN_A, RUN_B);
@@ -137,7 +168,6 @@ describe('the conversation of the chat panel across reload and close', () => {
     expect(newButton().disabled).toBe(false);
     startOver();
     expect(closed()).toEqual({ runIds: [RUN_A] });
-    current();
     expect(channel.announceCleared).toHaveBeenCalledTimes(1);
   });
 
@@ -216,7 +246,6 @@ describe('the conversation of the chat panel across reload and close', () => {
     startOver();
 
     expect(closed()).toEqual({ runIds: [RUN_A] });
-    current();
     window.dispatchEvent(new Event('focus'));
     refresh();
     for (const request of http().match((pending) => pending.url === '/api/runs/' + RUN_B)) request.flush(waitingRun(RUN_B, 2, CARD_A));

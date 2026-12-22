@@ -49,32 +49,6 @@ public class CurrentConversationApiTests
     }
 
     [Test]
-    public async Task A_conversation_with_a_waiting_card_wins_over_a_newer_finished_one_until_it_is_decided()
-    {
-        await using var bed = await OrchestrationTestBed.StartAsync();
-        var (waiting, pendingId) = await WaitingRunAsync(bed);
-        var newer = await RunAsync(bed, "Hello");
-
-        (await CurrentAsync(bed)).ShouldBe([waiting]);
-        await bed.DecideAndSettleAsync(waiting, pendingId, "Decline");
-
-        (await CurrentAsync(bed)).ShouldBe([newer]);
-    }
-
-    [Test]
-    public async Task Of_two_waiting_conversations_the_newer_one_comes_first_and_the_older_one_after_it_is_gone()
-    {
-        await using var bed = await OrchestrationTestBed.StartAsync();
-        var (older, _) = await WaitingRunAsync(bed);
-        var (newer, _) = await WaitingRunAsync(bed);
-
-        (await CurrentAsync(bed)).ShouldBe([newer]);
-        (await CloseAsync(bed, newer)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-
-        (await CurrentAsync(bed)).ShouldBe([older]);
-    }
-
-    [Test]
     public async Task Close_cancels_the_waiting_card_and_current_does_not_bring_the_conversation_back()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
@@ -117,13 +91,13 @@ public class CurrentConversationApiTests
     }
 
     [Test]
-    public async Task Close_leaves_an_unnamed_waiting_run_between_the_named_ones_reachable()
+    public async Task Close_leaves_an_unnamed_waiting_run_after_the_named_ones_reachable()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var first = AddRun(bed, ownerOffset: 0, waits: false);
-        var unseen = AddRun(bed, ownerOffset: 0, conversationId: first.Id);
         var finished = AddRun(bed, ownerOffset: 0, conversationId: first.Id, waits: false);
         var last = AddRun(bed, ownerOffset: 0, conversationId: first.Id, waits: false);
+        var unseen = AddRun(bed, ownerOffset: 0, conversationId: first.Id);
 
         (await bed.Client.PostAsJsonAsync(ClosePath, new { runIds = new[] { first.Id, last.Id } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
@@ -230,10 +204,10 @@ public class CurrentConversationApiTests
     public async Task Close_naming_the_runs_of_two_conversations_hides_both()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
+        var older = await RunAsync(bed, "Hello");
         var (waiting, _) = await WaitingRunAsync(bed);
-        var newer = await RunAsync(bed, "Hello");
 
-        (await bed.Client.PostAsJsonAsync(ClosePath, new { runIds = new[] { waiting, newer } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await bed.Client.PostAsJsonAsync(ClosePath, new { runIds = new[] { older, waiting } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         (await bed.Client.GetAsync(CurrentPath)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await bed.ReadAsync(waiting)).GetProperty("pending").GetArrayLength().ShouldBe(0);

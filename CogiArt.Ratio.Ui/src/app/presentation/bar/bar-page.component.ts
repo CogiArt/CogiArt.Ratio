@@ -17,7 +17,9 @@
  * (ConversationChannelService, ids only). The conversation is forgotten when the panel starts a new one or the server no longer knows
  * it (404, the text stays); Escape, fold and a closed panel count the answer as not shown. Hosted, the run to continue is taken from the
  * server's current conversation when the bar can take requests, when it becomes visible and after a new conversation started while a
- * request was on its way, so a reload keeps the conversation and bar and panel agree.
+ * request was on its way, so a reload keeps the conversation and bar and panel agree. A request refused because a card waits keeps the
+ * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
+ * continues that run.
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
  * @param started - True after a request was accepted, until the next send
@@ -34,7 +36,7 @@ import { KcShellHostService } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { retryTransient } from '../../application/runs/retry-transient.helper';
-import { runErrorKey } from '../../application/runs/run-error-key.helper';
+import { runErrorKey, waitingRunIdOf } from '../../application/runs/run-error-key.helper';
 import { RunsService } from '../../application/runs/runs.service';
 import { pageAccess } from '../../application/session/page-access.helper';
 import { ShellSignalService } from '../../application/shell/shell-signal.service';
@@ -161,10 +163,21 @@ export class BarPageComponent implements OnInit {
         error: (error: unknown) => {
           const expired = continued !== null && error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
           if (expired) this.forgetConversation();
+          const waiting = waitingRunIdOf(error);
+          if (waiting !== null && this.hosted()) this.showWaiting(waiting, conversation);
           this.errorKey.set(expired ? CONVERSATION_EXPIRED_KEY : runErrorKey(error));
           this.busy.set(false);
         },
       });
+  }
+
+  private showWaiting(runId: string, conversation: number): void {
+    this.sends++;
+    if (conversation === this.conversation) this.lastRunId = runId;
+    else this.takeCurrent();
+    this.answerShown.set(true);
+    this.channel.announceCardWaiting();
+    this.shell.sent(runId);
   }
 
   private takeCurrent(): void {

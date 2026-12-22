@@ -165,26 +165,32 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   cancellation (never the request's abort), so the owner's cancel aborts it too: before its request left Ratio it did not run and its
   confirmation is used up (call notice `NewConfirmationNeeded`), after that its outcome is unknown (`OutcomeUnknown`). Shutdown cancels
   and awaits every run. Answered and Stopped are final.
+- **One open run per owner** (lead decision 2026-12-22): `POST api/runs` is refused while a run of the owner waits for a confirmation
+  card: `409` with problem code `ConfirmationWaiting` and `waitingRunId` (nothing else of that run). A working run still answers the plain
+  busy `409`. The check (`OrchestrationRunStore.WaitingRunId`) runs under the owner's work gate, and a run turns to waiting only inside work
+  that holds that gate, so there is no window and two concurrent requests never both get through. Released by the owner's decision,
+  cancel, "New conversation", or an **expired card**: a waiting run whose cards all ran out (the library's `PendingConfirmationMinutes`,
+  default 10) is stopped with `RunExpired` and a `NewConfirmationNeeded` notice per card on the next access of the run store (the
+  library only drops the pending call lazily, so Ratio compares `ExpiresUtc` itself); deciding on it afterwards answers `404`.
+  Tests: `ConfirmationLockApiTests` (expiry is proven with an injected past `ExpiresUtc` only).
 - **Current conversation** (the conversation survives a page reload and a hidden window, nothing is stored in the database):
   `GET api/runs/current` answers `{runIds}`, oldest first, at most 20 (`OrchestrationRunStore.MaxCurrentRuns`; unfinished runs are kept
-  first, then the newest): the newest conversation with a run that works or waits, else the conversation of the newest run; `204` when
+  first, then the newest): the conversation of the newest run (a run that works or waits is always the newest); `204` when
   there is none or the owner closed it. Same owner scope, cookie, recovery-session and `no-store` rules as `GET api/runs/{runId}`.
   `POST api/runs/current/close` `{runIds}` (guard header, unrestricted session) is "New conversation": each named run's conversation is
   closed up to that run, a named waiting run is cancelled (nothing runs), an unnamed unfinished run stays reachable, newer runs and other conversations stay. It holds the owner's
-  work gate, so it answers `409` while any run of the owner works; `404` when none of the named runs is known. With several unfinished
-  conversations current names the newest. `RunView.sequence`
+  work gate, so it answers `409` while any run of the owner works; `404` when none of the named runs is known. `RunView.sequence`
   orders the runs. **Everything here is in memory: a restart of the Ratio process loses all runs, cards and closes.** A run that does not work is also
   pruned after the library's run lifetime without a read, so a window parked longer comes back without it.
 - UI: the main page (when the shell says so, input `restores`), `/panel` and hosted `/bar` read current at start and when the document
   becomes visible; the composer is never touched. A page only adds missing runs (in sequence order) and never drops a run that works or
   waits; finished runs of another conversation leave it. Decision traces and lapse notices are not on the server, so a reload loses them.
-  `/bar` takes only the run to continue from it (plain browser `/bar` unchanged); because current prefers an unfinished conversation,
-  a follow-up after a window change continues the conversation with the open card. At start a run of the address
-  (`?order=`) wins over another current conversation, and a later read never drops it (it may add the conversation with an open card
-  beside it). An older open card comes back when the page is left with nothing working or waiting (decision, cancel, new
-  conversation), or at the next start or visibility change.
-  Allow and Decline are blocked while a restore reads and for `CARD_HOLD_MS` after anything moved a shown card, or a restore,
-  re-read or reveal brought a new one (`card-positions.helper`; a card of the owner's own request or of a poll is not held).
+  `/bar` takes only the run to continue from it (plain browser `/bar` unchanged). At start a run of the address
+  (`?order=`) wins over another current conversation, and a later read never drops it.
+  A shown waiting run is read again `CARD_EXPIRY_REREAD_DELAY_MS` after its last card ran out, so the main page composer unlocks.
+  Cancel takes the newest run shown as open (an older one is stale).
+  Allow and Decline are blocked while a restore reads and for `CARD_HOLD_MS` after anything moved a shown card, or a restore
+  or re-read brought a new one (`card-positions.helper`; a card of the owner's own request or of a poll is not held).
   "New conversation" on an empty page first shows the current conversation. The panel does not offer it while a run is being read,
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
@@ -592,13 +598,17 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   the main page: `RunConversationService` (provided per page) and `<ratio-conversation-log>` (no auto-scroll while a card that was
   already shown still waits).
 - Bar and panel talk over the BroadcastChannel `ratio-conversation` (`ConversationChannelService`): run ids and events only. Bar:
-  `run-accepted` (with the continued run or null; null or an unknown one starts a new subject in the panel: finished runs leave it, runs that work or wait stay). Panel:
+  `run-accepted` (with the continued run or null; null or an unknown one starts a new subject in the panel: finished runs leave it, runs that work or wait stay) and
+  `card-waiting` (no id: the panel takes the current conversation, which is the waiting one, with its card held). Panel:
   `conversation-cleared` (the bar stops continuing; the main page drops finished and cancelled runs, keeping those that work or wait; the main page announces it too), `panel-closed` (the bar's toggle shows "not shown"). A 404 on a follow-up resets
   the bar and keeps the text; a 409 keeps text and conversation.
+- A request refused because a card waits (bar hosted and plain, main page): the text and its origins stay, the hint
+  `ratio.error.confirmation-waiting` appears. Hosted, the bar posts `card-waiting`, sends `__sent?orderId=<waiting run>` (the signal that
+  shows the panel; never the toggle, which could hide it) and continues that run. The main page takes the current conversation.
 - Hosted pages have no header and navigation, so settings and memory link to each other.
-- Known limits: the bar does not know that a card waits, so it can send a follow-up the main page would hold back (the API accepts
-  it); a panel loaded with `?order=` shows the earlier runs only when the current conversation holds that run; a page shows one
-  conversation read from the server, so a second unfinished one appears only when the first is done (see "Current conversation").
+- Known limits: the bar learns that a card waits only from the refusal, and its hint stays until the next send; a plain browser bar
+  only says so (the main page shows the card when it next reads); a panel loaded with `?order=` shows the earlier runs only when the
+  current conversation holds that run. `__sent` for a run that was not just accepted has not been seen in a real shell.
   `visibilitychange` fires for bar, panel and text window in the shell (confirmed by the lead, 2026-12-22). The hidden panel rechecks the session only at load, on an accepted run, on focus and
   on `visibilitychange`, so a panel loaded signed out and shown by the toggle before the first send may still ask to sign in until it
   is clicked.

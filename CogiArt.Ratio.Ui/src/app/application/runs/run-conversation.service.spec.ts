@@ -3,7 +3,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, ERROR_BUSY_KEY, ERROR_FAILED_KEY, STOPPED } from '../../domain/constants/run.constants';
+import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, CARD_EXPIRY_REREAD_DELAY_MS, ERROR_BUSY_KEY, ERROR_CARD_WAITING_KEY, ERROR_FAILED_KEY, STOPPED } from '../../domain/constants/run.constants';
 import { answeredRun, CARD_A, CARD_B, CLOSE_URL, CURRENT_URL, RUN_A, RUN_B, RUN_C, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { RunConversationService } from './run-conversation.service';
 
@@ -28,24 +28,85 @@ describe('the conversation of a page', () => {
   const gone = { status: 404, statusText: 'Not Found' };
 
   describe('cancel', () => {
-    it('cancels the run whose decision is on its way, not an older waiting one', () => {
-      conversation.runs.set([waitingRun(RUN_A, 1, CARD_A), waitingRun(RUN_B, 2, CARD_B)]);
-      const run = conversation.runs()[1];
-      conversation.decide(run, run.pending[0], APPROVE);
+    it('takes the open run, not a finished one', () => {
+      conversation.runs.set([answeredRun(RUN_A, 1), waitingRun(RUN_B, 2, CARD_B)]);
 
       conversation.cancel();
 
       http.expectOne('/api/runs/' + RUN_B + '/cancel').flush(answeredRun(RUN_B, 2));
-      http.expectOne('/api/runs/' + RUN_B + '/confirmations/' + CARD_B).flush(answeredRun(RUN_B, 2));
     });
 
-    it('takes the newest waiting card when several wait and none is being decided', () => {
-      conversation.runs.set([waitingRun(RUN_A, 1, CARD_A), waitingRun(RUN_B, 2, CARD_B)]);
+    it('takes the newest open run over an older one whose card is stale in this window', () => {
+      conversation.runs.set([waitingRun(RUN_A, 1, CARD_A), workingRun(RUN_B, 2)]);
 
       conversation.cancel();
 
       http.expectOne('/api/runs/' + RUN_B + '/cancel').flush(answeredRun(RUN_B, 2));
-      expect(conversation.runs()[0].pending.length).toBe(1);
+    });
+  });
+
+  describe('a request refused because a confirmation card waits', () => {
+    const refused = (): void => {
+      conversation.send([], () => undefined);
+      http.expectOne('/api/runs').flush({ code: 'ConfirmationWaiting', waitingRunId: RUN_A }, { status: 409, statusText: 'Conflict' });
+    };
+
+    it('brings the waiting run in, holds its card and says why', () => {
+      vi.useFakeTimers();
+      let accepted = false;
+      conversation.send([], () => (accepted = true));
+      http.expectOne('/api/runs').flush({ code: 'ConfirmationWaiting', waitingRunId: RUN_A }, { status: 409, statusText: 'Conflict' });
+      current().flush({ runIds: [RUN_A] });
+      read(RUN_A).flush(waitingRun(RUN_A, 1));
+
+      expect(accepted).toBe(false);
+      expect(ids()).toEqual([RUN_A]);
+      expect(conversation.errorKey()).toBe(ERROR_CARD_WAITING_KEY);
+      expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
+    });
+
+    it('takes the hint back once the card is gone', () => {
+      refused();
+      current().flush({ runIds: [RUN_A] });
+      read(RUN_A).flush(waitingRun(RUN_A, 1));
+      conversation.cancel();
+      conversation.errorKey.set(ERROR_CARD_WAITING_KEY);
+      http.expectOne('/api/runs/' + RUN_A + '/cancel').flush({ ...answeredRun(RUN_A, 1), status: STOPPED });
+
+      expect(conversation.errorKey()).toBeNull();
+    });
+  });
+
+  describe('a card that runs out', () => {
+    const expiring = (milliseconds: number) => {
+      const run = waitingRun(RUN_A, 1);
+      return { ...run, pending: [{ ...run.pending[0], expiresUtc: new Date(Date.now() + milliseconds).toISOString() }] };
+    };
+
+    it('is read again then, so the page is not left locked', () => {
+      vi.useFakeTimers();
+      conversation.append(expiring(60_000));
+      TestBed.tick();
+      vi.advanceTimersByTime(60_000);
+      http.expectNone((request) => request.url === '/api/runs/' + RUN_A);
+      vi.advanceTimersByTime(CARD_EXPIRY_REREAD_DELAY_MS);
+
+      read(RUN_A).flush({ ...answeredRun(RUN_A, 1), status: STOPPED });
+
+      expect(conversation.waiting()).toBe(false);
+    });
+
+    it('is read only once when the server still calls it waiting', () => {
+      vi.useFakeTimers();
+      const run = expiring(1_000);
+      conversation.append(run);
+      TestBed.tick();
+      vi.advanceTimersByTime(1_000 + CARD_EXPIRY_REREAD_DELAY_MS);
+      read(RUN_A).flush(run);
+      TestBed.tick();
+      vi.advanceTimersByTime(60_000);
+
+      http.expectNone((request) => request.url === '/api/runs/' + RUN_A);
     });
   });
 
@@ -134,7 +195,6 @@ describe('the conversation of a page', () => {
       conversation.restore();
       current().flush({ runIds: [RUN_A] });
       read(RUN_A).flush({ ...answeredRun(RUN_A, 1), messages: [], messageCount: 1 });
-      current().flush(null, { status: 204, statusText: 'No Content' });
 
       expect(conversation.waiting()).toBe(false);
       expect(conversation.runs()[0].messages.length).toBe(1);
@@ -146,7 +206,6 @@ describe('the conversation of a page', () => {
       conversation.close();
       current().flush({ runIds: [RUN_A] });
       http.expectOne(CLOSE_URL).flush(null, { status: 204, statusText: 'No Content' });
-      current().flush(null, { status: 204, statusText: 'No Content' });
 
       expect(ids()).toEqual([]);
     });
@@ -199,7 +258,6 @@ describe('the conversation of a page', () => {
     const stale = read(RUN_A);
     conversation.cancel();
     http.expectOne('/api/runs/' + RUN_A + '/cancel').flush({ ...answeredRun(RUN_A, 1), status: STOPPED });
-    current().flush(null, { status: 204, statusText: 'No Content' });
 
     stale.flush({ ...waitingRun(RUN_A, 1), messages: [] });
 
@@ -327,20 +385,6 @@ describe('the conversation of a page', () => {
       expect(conversation.canDecide(conversation.runs()[0])).toBe(true);
     });
 
-    it('comes for the older card revealed once the last one is decided', () => {
-      vi.useFakeTimers();
-      conversation.restore();
-      current().flush(null, { status: 204, statusText: 'No Content' });
-      conversation.append(waitingRun(RUN_B, 2, CARD_B));
-      const run = conversation.runs()[0];
-      conversation.decide(run, run.pending[0], APPROVE);
-      http.expectOne('/api/runs/' + RUN_B + '/confirmations/' + CARD_B).flush(answeredRun(RUN_B, 2));
-      current().flush({ runIds: [RUN_A] });
-      read(RUN_A).flush(waitingRun(RUN_A, 1));
-
-      expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
-    });
-
     it('comes for a new card a re-read brings', () => {
       vi.useFakeTimers();
       conversation.append(waitingRun(RUN_A, 1, CARD_A));
@@ -378,50 +422,6 @@ describe('the conversation of a page', () => {
       conversation.append(answeredRun(RUN_B, 2));
 
       expect(conversation.canDecide(conversation.runs()[0])).toBe(true);
-    });
-  });
-
-  describe('after the last open run', () => {
-    const restoreNothing = (): void => {
-      conversation.restore();
-      current().flush(null, { status: 204, statusText: 'No Content' });
-    };
-
-    it('brings the next waiting card once the shown one is decided, keeping the answer', () => {
-      restoreNothing();
-      conversation.append(waitingRun(RUN_B, 2, CARD_B));
-      const run = conversation.runs()[0];
-
-      conversation.decide(run, run.pending[0], APPROVE);
-      http.expectOne('/api/runs/' + RUN_B + '/confirmations/' + CARD_B).flush(answeredRun(RUN_B, 2));
-      current().flush({ runIds: [RUN_A] });
-      read(RUN_A).flush(waitingRun(RUN_A, 1));
-
-      expect(ids()).toEqual([RUN_A, RUN_B]);
-    });
-
-    it('brings it after a new conversation too', () => {
-      restoreNothing();
-      conversation.append(answeredRun(RUN_B, 2));
-
-      conversation.close();
-      http.expectOne(CLOSE_URL).flush(null, { status: 204, statusText: 'No Content' });
-      current().flush({ runIds: [RUN_A] });
-      read(RUN_A).flush(waitingRun(RUN_A, 1));
-
-      expect(ids()).toEqual([RUN_A]);
-    });
-
-    it('adds no finished conversation that way', () => {
-      restoreNothing();
-      conversation.append(waitingRun(RUN_B, 2, CARD_B));
-
-      conversation.cancel();
-      http.expectOne('/api/runs/' + RUN_B + '/cancel').flush(answeredRun(RUN_B, 2));
-      current().flush({ runIds: [RUN_A] });
-      read(RUN_A).flush(answeredRun(RUN_A, 1));
-
-      expect(ids()).toEqual([RUN_B]);
     });
   });
 

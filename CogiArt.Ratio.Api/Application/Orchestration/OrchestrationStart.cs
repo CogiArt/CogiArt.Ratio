@@ -3,6 +3,6 @@
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// The answer to a run request: the run's view, or the refusal.
+/// The answer to a run request: the run's view, or the refusal (with the waiting run's id when a confirmation card refuses it).
 /// </summary>
-public sealed record OrchestrationStart(RunView? View, OrchestrationRefusal Refusal);
+public sealed record OrchestrationStart(RunView? View, OrchestrationRefusal Refusal, Guid? WaitingRunId = null);

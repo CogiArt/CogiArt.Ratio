@@ -10,7 +10,7 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <summary>
 /// What every orchestration route shares: the owner's cookie scheme of the Auth area, the recovery gate (a session opened with a recovery
 /// code is refused unless the route allows it one by one), <c>Cache-Control: no-store</c>, and the answer to
-/// a refusal (400 message invalid, 409 busy, 404 not found). Writes are in addition covered by the request guard header and the
+/// a refusal (400 message invalid, 409 busy, 409 with the code and the waiting run's id while a confirmation card waits, 404 not found). Writes are in addition covered by the request guard header and the
 /// library's Origin rule, as every write of Ratio.
 /// </summary>
 public static class RunEndpointConventions
@@ -28,8 +28,17 @@ public static class RunEndpointConventions
     }
 
     /// <param name="refusal">Why the request was not taken</param>
-    public static IResult Refused(OrchestrationRefusal refusal) => refusal switch
+    /// <param name="waitingRunId">The run whose card refuses the request; nothing else of it is answered</param>
+    public static IResult Refused(OrchestrationRefusal refusal, Guid? waitingRunId = null) => refusal switch
     {
+        OrchestrationRefusal.ConfirmationWaiting => Results.Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: RunRoutes.ConfirmationWaitingTitle,
+            extensions: new Dictionary<string, object?>
+            {
+                [RunRoutes.ProblemCodeKey] = RunRoutes.ConfirmationWaitingCode,
+                [RunRoutes.WaitingRunIdKey] = waitingRunId,
+            }),
         OrchestrationRefusal.MessageInvalid => Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: RunRoutes.MessageInvalidTitle),
         OrchestrationRefusal.Busy => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: RunRoutes.BusyTitle),
         _ => Results.NotFound(),

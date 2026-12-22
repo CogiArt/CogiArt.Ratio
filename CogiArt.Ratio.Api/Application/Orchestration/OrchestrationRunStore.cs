@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// The runs of this process in memory (singleton), each visible only to the owner who started it, dropped after the library's run
-/// lifetime without activity unless it still works; and one work gate per owner, so only one run works at a time. A run's background
+/// lifetime without activity unless it still works (a waiting run whose cards all ran out is stopped on the next access); and one work gate per owner, so only one run works at a time. A run's background
 /// work releases the gate right after it published its status, so entering waits up to <see cref="GateGraceMilliseconds"/> before it
 /// answers busy (a client that saw the status never gets a stale busy). The order numbers start at the process start time in
 /// milliseconds, so a page that outlives a restart still sorts new runs after the old ones it shows.
@@ -45,16 +45,27 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<CogiArtCo
     }
 
     /// <summary>
-    /// The run ids of the owner's current conversation, oldest first, at most <see cref="MaxCurrentRuns"/>: the newest conversation
-    /// with a not-finished run, else the conversation of the newest run unless the owner closed it. Runs the owner closed are left out;
-    /// when the list is too long, unfinished runs are kept first, then the newest.
+    /// The owner's run that waits for a confirmation card, or null. A new request is refused while there is one; the caller holds the
+    /// owner's work gate, so no run can turn to waiting meanwhile.
+    /// </summary>
+    /// <param name="ownerId">The owner</param>
+    public Guid? WaitingRunId(int ownerId)
+    {
+        Prune();
+        return _runs.Values.FirstOrDefault(run => run.OwnerId == ownerId && run.Status == OrchestrationRunStatus.AwaitingConfirmation)?.Id;
+    }
+
+    /// <summary>
+    /// The run ids of the owner's current conversation, oldest first, at most <see cref="MaxCurrentRuns"/>: the conversation of the
+    /// newest run unless the owner closed it (a not-finished run is always the newest, because no run is started while one works or
+    /// waits). Runs the owner closed are left out; when the list is too long, an unfinished run is kept first, then the newest.
     /// </summary>
     /// <param name="ownerId">The owner</param>
     public IReadOnlyList<Guid> CurrentRunIds(int ownerId)
     {
         Prune();
         var runs = _runs.Values.Where(run => run.OwnerId == ownerId).ToList();
-        var newest = runs.Where(run => run.IsUnfinished).MaxBy(run => run.Sequence) ?? runs.MaxBy(run => run.Sequence);
+        var newest = runs.MaxBy(run => run.Sequence);
         if (newest is null || newest.Dismissed)
         {
             return [];
@@ -95,9 +106,11 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<CogiArtCo
 
     private void Prune()
     {
-        var oldest = clock.GetUtcNow().UtcDateTime.AddMinutes(-common.Value.McpClient.RunLifetimeMinutes);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var oldest = now.AddMinutes(-common.Value.McpClient.RunLifetimeMinutes);
         foreach (var (id, state) in _runs)
         {
+            state.ExpireOverdue(now);
             if (state.TouchedUtc < oldest && state.Status != OrchestrationRunStatus.Working)
             {
                 _runs.TryRemove(id, out _);
