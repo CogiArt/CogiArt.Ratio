@@ -13,9 +13,14 @@
  * is only hidden and its microphone locked, so the draft survives and nothing records), and the session is checked again when the window
  * gets the focus or becomes visible. The shell's window is one bar high, so hosted nothing is added below the bar (no confirmation
  * line; the panel shows the run) and the composer shows its status as one line.
+ * The shell of contract 2 only hides a folded bar and never loads it anew (keepsOnFold): text, run to continue and the answer toggle
+ * stay (the shell opens the panel again with the bar, so fold resets nothing), a running recording ends because the window is hidden
+ * (CogiArt.Common), and when the bar is shown again it checks the session, takes the current conversation, drops the hint of a
+ * waiting card (it may be decided by now; a send says it again) and puts the focus back into the field. A new conversation is
+ * started in the panel, which the conversation toggle shows.
  * Only there a request continues the conversation of the last accepted one: the accepted run is announced to the chat panel
  * (ConversationChannelService, ids only). The conversation is forgotten when the panel starts a new one or the server no longer knows
- * it (404, the text stays); Escape, fold and a closed panel count the answer as not shown. Hosted, the run to continue is taken from the
+ * it (404, the text stays); Escape and a closed panel count the answer as not shown. Hosted, the run to continue is taken from the
  * server's current conversation when the bar can take requests, when it becomes visible and after a new conversation started while a
  * request was on its way, so a reload keeps the conversation and bar and panel agree. A request refused because a card waits keeps the
  * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
@@ -45,7 +50,7 @@ import { ShellSignalService } from '../../application/shell/shell-signal.service
 import { provideBarSpeechSettingsOpener } from '../../application/speech/provide-bar-speech-settings-opener';
 import { RATIO_URL } from '../../domain/constants/app-paths.constants';
 import { BAR_PAGE_CLASS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
-import { HTTP_NOT_FOUND, WORKING_KEY } from '../../domain/constants/run.constants';
+import { ERROR_CARD_WAITING_KEY, HTTP_NOT_FOUND, WORKING_KEY } from '../../domain/constants/run.constants';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
 import { RequestComposerComponent } from '../shared/request-composer/request-composer.component';
 import { BarAccessFrameComponent } from './bar-access-frame/bar-access-frame.component';
@@ -121,6 +126,7 @@ export class BarPageComponent implements OnInit {
     if (this.document.visibilityState !== PAGE_VISIBLE) return;
     this.recheckSession();
     this.takeCurrent();
+    this.shownAgain();
   }
 
   onEscape(): void {
@@ -129,7 +135,6 @@ export class BarPageComponent implements OnInit {
   }
 
   fold(): void {
-    this.answerShown.set(false);
     this.shell.close();
   }
 
@@ -172,6 +177,12 @@ export class BarPageComponent implements OnInit {
           this.busy.set(false);
         },
       });
+  }
+
+  private shownAgain(): void {
+    if (!this.hosted() || !this.takesRequests()) return;
+    if (this.errorKey() === ERROR_CARD_WAITING_KEY) this.errorKey.set(null);
+    this.composer().focus();
   }
 
   private signedOut(): void {

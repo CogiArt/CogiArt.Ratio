@@ -187,11 +187,11 @@ describe('the bar and the conversation', () => {
       expect(signals.toggleAnswer).toHaveBeenCalledTimes(1);
     });
 
-    it('is reset by fold', () => {
+    it('stays through a fold, because the shell opens the panel again with the bar', () => {
       show();
       click('ratio-request-composer .kc-bar-fold');
 
-      expect(expanded()).toBe('false');
+      expect(expanded()).toBe('true');
       expect(signals.close).toHaveBeenCalledTimes(1);
     });
   });
@@ -205,7 +205,10 @@ describe('the bar and the conversation', () => {
     expect(expanded()).toBe('false');
   });
 
-  it.each(['escape', 'fold'])('resets the answer toggle on %s from the access frame', async (command) => {
+  it.each([
+    ['escape', 'false'],
+    ['fold', 'true'],
+  ])('leaves the answer toggle right on %s from the access frame', async (command, shown) => {
     const session = new FakeSessionState('SignedIn');
     await mount(session);
     click('ratio-request-composer .kc-bar-conversation');
@@ -217,7 +220,7 @@ describe('the bar and the conversation', () => {
     session.set('SignedIn');
     refresh();
 
-    expect(expanded()).toBe('false');
+    expect(expanded()).toBe(shown);
   });
 
   it('empties the field at once when another window signed out, forgets the run to continue and takes no late answer', async () => {
