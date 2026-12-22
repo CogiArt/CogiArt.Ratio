@@ -598,8 +598,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   `visibilitychange` fires for bar, panel and text window in the shell (confirmed by the lead, 2026-12-22). The hidden panel rechecks the session only at load, on an accepted run, on focus and
   on `visibilitychange`, so a panel loaded signed out and shown by the toggle before the first send may still ask to sign in until it
   is clicked.
-- Open: the golden copy of the shell contract (the shell repo has none yet), stopping dictation when the window is hidden (comes with
-  CogiArt.Common), and no caller for `__shell/mic-privacy` (CogiArt.Common has no hook). Proven by spec only, never in a real shell.
+- A hidden window ends the recording (CogiArt.Common since `774c34a`).
+- Open: the golden copy of the shell contract (the shell repo has none yet) and no caller for `__shell/mic-privacy` (CogiArt.Common has no hook). Proven by spec only, never in a real shell.
 
 ## Main page layout
 
