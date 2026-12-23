@@ -614,7 +614,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - Icon commands: the base look is Common's `standard-icon-command.scss`; `icon-command-global-only.guard.spec.ts` forbids a mixin or
   a second load in Ratio. Symbols with a meaning (circling arrows, magnifying glass, step back, cloud with an arrow down) come only
   from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Ratio files. Ratio's icon
-  commands are the settings gear and the remove cross of a block in the hosted bar (`COMMAND_ICONS.remove`); its other buttons are
+  commands are the settings gear, the remove cross of a block in the hosted bar (`COMMAND_ICONS.remove`) and the muted speaker that
+  stops the voice (not a stop square: the bar's own stop cancels the run); its other buttons are
   text buttons (`btn`).
 - Ratio's own global stylesheet is `src/styles.scss` (listed after `kc-global.scss` in `angular.json`); it loads
   `src/assets/standard-styles/standard-card.scss` with `.card-outline` (thin `--cardBorderColor` border, `--radiusMd`).
@@ -835,7 +836,8 @@ taking or giving text.**
   the name list is `kc-speech-glossary-card`, both in the settings section "Speech"; their routes were already mapped).
 - **One window speaks:** the one that holds the send gesture and the microphone (hosted: the bar; plain browser: the main page or
   `/bar`). `SpokenAnswerService` is provided only by those two pages and speaks only a run its own window sent (`prepare` in the
-  send handler, `follow(runId)` after acceptance); it reads that run every second while spoken replies are on. The panel and the
+  send handler, `follow(runId)` after acceptance); it reads that run every second while spoken replies are on (so the bar polls
+  its own run then). The voice state is asked once the recognition status answered. The panel and the
   hosted main page never speak. A window that starts to speak says so on the channel (event only) and the others stop.
 - **What is said:** the run's last answer, prefixed by a fixed sentence when `RunView.foreignContent` is set (pasted text or any
   tool call in the conversation, kept by continued runs); or, when cards wait, fixed sentences only (the plain card's `what`/`effect`
@@ -843,7 +845,7 @@ taking or giving text.**
 - **Voice never decides.** The speech code names no decision (guard `spoken-answer.guard.spec.ts`); dictation only writes into the
   field and the owner sends.
 - **Silenced by:** a new send, a recording (also speech interruption), the stop command in the bar, Escape, fold, hidden answer, a
-  hand-over, cancel, New conversation, leaving the main page, sign-out, session end, and inside the shell a hidden window.
+  hand-over, the role icon, cancel, New conversation, leaving the main page, sign-out, session end, and inside the shell a hidden window.
 - **Outbound:** text goes to Ratio's own `api/speech/synthesize`; the server sends it only to `Speech:LocalSttUrl` (Klacks.Stt,
   the same service as recognition) and only with the local engine (a cloud engine answers `NotConfigured`). The library sets no
   host rule on that address. Nothing in the UI assumes browser and server share a machine; the microphone needs a secure context
@@ -851,7 +853,15 @@ taking or giving text.**
 - **Limits:** the first utterance uses the audio opened by the send; a later one (answer after a card decided in another window)
   is read only if the browser allows audio without a click, else it stays text, and speech interruption does not apply to it.
   CogiArt.Common has no rule that shortens long answers: they are read in full until stopped. There is no separate conversation
-  mode beyond the talk mode (hold the space bar) and speech interruption. Never heard with a real speaker or microphone.
+  mode beyond the talk mode (hold the space bar) and speech interruption (searched: Common Api, Ui and docs, and the Dictor and
+  Auditus clones). Never heard with a real speaker or microphone.
+- **Languages:** fixed spoken sentences are translation keys; the language sent to the voice is the owner's UI language from the
+  library. When the voice cannot speak (also for a language it lacks, if the service refuses it) the composer shows the library's
+  hint and the text stays. The library has no own message "no voice for this language", and what Klacks.Stt does with a language
+  it has no voice for is not verified.
+- **Open decisions on the mark:** remembered items pasted by command stand in the prompt without setting `foreignContent`; the flag
+  stays for the whole conversation. The "others stop" signal is a BroadcastChannel (same browser only); a second device stays
+  silent because a window speaks only its own sends.
 
 ## Start page "Conversations" (2026-12-23)
 
