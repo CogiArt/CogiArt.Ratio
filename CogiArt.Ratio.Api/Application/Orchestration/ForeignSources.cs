@@ -36,7 +36,6 @@ public static class ForeignSources
         return new ForeignSource(connection, ResultDate.Of(frame));
     }
 
-    // The blocks of the data array are written by the library; what is inside structured content is named by the server.
     private static bool IsServerContent(JsonNode? block) => block switch
     {
         JsonObject value when value.ContainsKey(McpClientResultFrame.OmittedKey) => false,

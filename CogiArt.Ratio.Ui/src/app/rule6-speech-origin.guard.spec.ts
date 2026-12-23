@@ -42,7 +42,6 @@ const sources = collectFiles(APP_ROOT, (path) => path.endsWith('.ts') && !path.e
     .replace(/^\s*\/\/.*$/gm, ''),
 }));
 
-// An owner origin taken by name yields Speech through the mapping helper without naming SPEECH, so it is pinned to one file.
 const ownOriginOffenders = (files: readonly { path: string; text: string }[]) =>
   files
     .filter(

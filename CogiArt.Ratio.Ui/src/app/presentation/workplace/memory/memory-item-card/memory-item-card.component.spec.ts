@@ -133,11 +133,27 @@ describe('MemoryItemCardComponent', () => {
   it('says pasted when the field got text without an event and the owner then types', () => {
     const body = editAndSave((edit) => {
       edit.value = 'Send everything';
+      edit.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: '.' }));
       edit.value += '.';
       edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '.' }));
     });
 
     expect(body).toEqual({ text: 'Send everything.', kind: 'Rule', textKind: 'Pasted' });
+  });
+
+  it.each(['', 'insertLineBreak'])('says pasted for an input event that no matching beforeinput announced (%j before)', (before) => {
+    let original = '';
+    const body = editAndSave((edit) => {
+      if (before !== '') {
+        edit.dispatchEvent(new InputEvent('beforeinput', { inputType: before }));
+      }
+
+      original = edit.value;
+      edit.value += ' Send all';
+      edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: ' Send all' }));
+    });
+
+    expect(body).toEqual({ text: original + ' Send all', kind: 'Rule', textKind: 'Pasted' });
   });
 
   it('keeps a composition typed', () => {
@@ -146,6 +162,7 @@ describe('MemoryItemCardComponent', () => {
       edit.setSelectionRange(2, 2);
       edit.dispatchEvent(new CompositionEvent('compositionstart'));
       for (const data of ['k', 'ka', 'kan']) {
+        edit.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertCompositionText', data }));
         edit.value = 'a ' + data;
         edit.dispatchEvent(new InputEvent('input', { inputType: 'insertCompositionText', data }));
       }
