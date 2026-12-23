@@ -340,7 +340,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded}`. A stopped run
   says `NotNoted` (it gets no pass). `commandDiscarded` is true when the owner's command could not be noted although the pass noted
   something else (state `Done`, also a partial result: the flag is set the moment a command is discarded, not at the end of the pass);
-  in the `NotNoted` state it stays false (that state already tells the owner); the run view then shows
+  it is also true in the `NotNoted` state (the UI says nothing for that state itself); the run view then shows
   `ratio.memory.command-discarded`. The memory part of a run is a snapshot of ids; every view of a run (read, cancel and decision
   route, all built through `ViewAsync`) brings it up to date through one owner-filtered, read-only store read
   (`IMemoryStore.CurrentAsync`, `RunMemoryCurrent`): offered cards only while they still wait and are not overdue (`ExpiresUtc <= now`
@@ -352,7 +352,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   cap, incomplete and command-discarded flags, drops cards, items, `activeItems` and contradiction hints, and a warning is logged. A
   recovery-restricted session gets no memory part and no store read and never reaches cancel or decision. Guards: `MemoryRunViewCurrentTests`, UI
   contract spec `main-page.memory-contract.spec.ts`. Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
-  item it would replace). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it shows the UI-only state `Late` ("the check takes longer, see the memory page").
+  item it would replace). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it sets the UI-only state `Late`.
+  **Under a run the owner sees memory lines only when there is something to tell** (2026-12-23): no line while the pass runs, for
+  `None`, `NotNoted` (also after a cancel or failure) or `Late`; cards, stored items, the full-memory, discarded-command,
+  unavailable and selection notices and the folded list of applied items stay.
 - **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
   most 300 characters, the block at most 6,000; a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
   dropped; every item is one line (whitespace runs, including U+2028 and U+2029, become one space). The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database

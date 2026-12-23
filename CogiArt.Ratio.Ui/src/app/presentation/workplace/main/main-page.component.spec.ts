@@ -915,13 +915,10 @@ describe('MainPageComponent', () => {
         const controller = TestBed.inject(HttpTestingController);
         controller.expectOne('/api/runs').flush(answeredRun({ state: 'Pending' }));
         fixture.detectChanges();
-        expect(element.querySelector('.ratio-run-memory-pending')?.textContent).toContain('ratio.memory.pending');
 
         vi.advanceTimersByTime(1000);
         controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
         fixture.detectChanges();
-
-        expect(element.querySelector('.ratio-run-memory-pending')).toBeNull();
         expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-text')?.textContent).toContain('Keep answers short.');
         expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-original')?.textContent).toContain('Antworte immer kurz.');
         vi.advanceTimersByTime(3000);
@@ -931,7 +928,7 @@ describe('MainPageComponent', () => {
       }
     });
 
-    it('stops polling the memory after the poll limit and says the check is late', () => {
+    it('stops polling the memory after the poll limit and says nothing', () => {
       vi.useFakeTimers();
       try {
         const { fixture, element } = render();
@@ -947,8 +944,7 @@ describe('MainPageComponent', () => {
         vi.advanceTimersByTime(5000);
         controller.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
         fixture.detectChanges();
-        expect(element.querySelector('.ratio-run-memory-pending')).toBeNull();
-        expect(element.querySelector('.ratio-run-memory-notice')?.textContent).toContain('ratio.memory.pending-late');
+        expect(element.querySelector('ratio-run-memory')?.textContent?.trim()).toBe('');
       } finally {
         vi.useRealTimers();
       }
@@ -957,7 +953,7 @@ describe('MainPageComponent', () => {
     it.each([
       ['an expired run (404)', { status: 404, statusText: 'Not Found' }],
       ['a network error', { status: 0, statusText: 'Unknown Error' }],
-    ])('says the check is late and stops polling when the memory read keeps failing with %s', (_label, failure) => {
+    ])('stops polling and says nothing when the memory read keeps failing with %s', (_label, failure) => {
       vi.useFakeTimers();
       try {
         const { fixture, element } = render();
@@ -969,15 +965,12 @@ describe('MainPageComponent', () => {
         for (let attempt = 0; attempt < POLL_RETRIES; attempt++) {
           controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(null, failure);
           fixture.detectChanges();
-          expect(element.querySelector('.ratio-run-memory-pending')).not.toBeNull();
           vi.advanceTimersByTime(2000);
         }
 
         controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(null, failure);
         fixture.detectChanges();
-
-        expect(element.querySelector('.ratio-run-memory-pending')).toBeNull();
-        expect(element.querySelector('.ratio-run-memory-notice')?.textContent).toContain('ratio.memory.pending-late');
+        expect(element.querySelector('ratio-run-memory')?.textContent?.trim()).toBe('');
         vi.advanceTimersByTime(5000);
         controller.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
       } finally {
@@ -996,13 +989,10 @@ describe('MainPageComponent', () => {
         vi.advanceTimersByTime(1000);
         controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(null, { status: 0, statusText: 'Unknown Error' });
         fixture.detectChanges();
-        expect(element.querySelector('.ratio-run-memory-pending')).not.toBeNull();
 
         vi.advanceTimersByTime(2000);
         controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
         fixture.detectChanges();
-
-        expect(element.querySelector('.ratio-run-memory-pending')).toBeNull();
         expect(element.querySelector('.ratio-run-memory-notice')).toBeNull();
         expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-text')?.textContent).toContain('Keep answers short.');
       } finally {
@@ -1254,6 +1244,14 @@ describe('MainPageComponent', () => {
       });
     });
 
+    it.each(['None', 'Pending', 'NotNoted', 'Late', 'Done'] as const)('says nothing under a run while nothing was remembered or proposed (%s)', (state) => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([answeredRun({ state })]);
+      fixture.detectChanges();
+
+      expect(element.querySelector('ratio-run-memory')?.textContent?.trim()).toBe('');
+    });
+
     it('shows a directly stored item with Undo, the active items of the run and the notices', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([
@@ -1268,7 +1266,7 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.ratio-run-memory-active li .ratio-memory-original')?.textContent).toContain('Antworte immer kurz.');
       expect(element.querySelector('.ratio-run-memory-active li .ratio-memory-original-label')?.textContent).toContain('ratio.memory.original');
       const notices = Array.from(element.querySelectorAll('.ratio-run-memory-notice')).map((node) => node.textContent?.trim());
-      expect(notices).toEqual(['ratio.memory.not-noted', 'ratio.memory.cap-reached', 'ratio.memory.unavailable']);
+      expect(notices).toEqual(['ratio.memory.cap-reached', 'ratio.memory.unavailable']);
       expect(element.querySelector('.ratio-run-memory-contradiction')).toBeNull();
     });
 

@@ -1,9 +1,3 @@
-@if (pending()) {
-  <p class="ratio-run-memory-pending" role="status">{{ 'ratio.memory.pending' | translate }}</p>
-}
-@if (notNoted()) {
-  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.not-noted' | translate }}</p>
-}
 @if (memory().incomplete) {
   <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.incomplete' | translate }}</p>
 }
@@ -15,9 +9,6 @@
 }
 @if (unavailable()) {
   <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.unavailable' | translate }}</p>
-}
-@if (late()) {
-  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.pending-late' | translate }}</p>
 }
 @if (memory().selectionCapped) {
   <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.selection-capped' | translate }}</p>

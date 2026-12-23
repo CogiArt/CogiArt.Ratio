@@ -1,7 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The memory part under one run: while the pass runs a short note; nothing noted, the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
+ * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel or a failure) or when it is late; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
  * under the run (Keep, Change, Reject; a decided card leaves); and, folded, the items that applied to this answer, each with its kind and, for a project or decision chosen by keywords, the keywords that chose it, with notices when more matched than fit and when pasted text named known ones. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
@@ -18,7 +18,7 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, outp
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
-import { MEMORY_KIND_KEYS, MEMORY_LATE, MEMORY_NOT_NOTED, MEMORY_PENDING, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
+import { MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
 import { joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
@@ -40,10 +40,7 @@ export class RunMemoryComponent {
   readonly offered = linkedSignal(() => this.memory().offered);
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly kindKeys = MEMORY_KIND_KEYS;
-  readonly pending = computed(() => this.memory().state === MEMORY_PENDING);
-  readonly notNoted = computed(() => this.memory().state === MEMORY_NOT_NOTED);
   readonly unavailable = computed(() => this.memory().state === MEMORY_UNAVAILABLE);
-  readonly late = computed(() => this.memory().state === MEMORY_LATE);
 
   keywordLine(keywords: readonly string[]): string {
     return joinKeywords(keywords);

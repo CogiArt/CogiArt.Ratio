@@ -196,7 +196,7 @@ public class MemoryPassTests
         var result = await PassAsync(bed, [[Speech("Merk dir Si")]]);
 
         result.State.ShouldBe(RunMemoryState.NotNoted);
-        result.CommandDiscarded.ShouldBeFalse();
+        result.CommandDiscarded.ShouldBeTrue();
         result.Stored.ShouldBeEmpty();
         await CountsAsync(items: 0, candidates: 0);
     }
@@ -676,7 +676,7 @@ public class MemoryPassTests
         var result = await PassAsync(bed, [[Speech("Merk dir: Atlas ist fuer die Spitex")]]);
 
         result.State.ShouldBe(RunMemoryState.NotNoted);
-        result.CommandDiscarded.ShouldBeFalse();
+        result.CommandDiscarded.ShouldBeTrue();
         await CountsAsync(items: 0, candidates: 0);
     }
 

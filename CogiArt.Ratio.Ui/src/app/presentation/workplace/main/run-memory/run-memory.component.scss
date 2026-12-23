@@ -4,7 +4,10 @@
   gap: var(--spaceSm);
 }
 
-.ratio-run-memory-pending,
+:host:empty {
+  display: none;
+}
+
 .ratio-run-memory-notice,
 .ratio-run-memory-contradiction,
 .ratio-run-memory-active {
