@@ -8,8 +8,11 @@
  * Dictated count as speech, Foreign as pasted: segmentKindOfOrigin); the composer turns a foreign text the field diverts into a pasted block
  * and a dictation announced by the bar into speech in the draft. On submit it emits the segments in order; the page that owns the
  * conversation sends them and calls clear() once the request was accepted. The composer owns the draft, so it keeps it while its page is only hidden.
- * A repeating Enter never reaches the field or a button; after a text from elsewhere (receive) or holdEnter() a plain Enter is ignored
- * until the key was let go or a short hold passed (EnterSendGuard).
+ * A held Enter never submits: the library's field does that itself and, after the window gained the focus or a text was taken over
+ * (receive), sends a plain Enter only on its release. The composer adds what the field cannot see: a repeating Enter on one of the
+ * buttons in the bar is cancelled, so it never clicks.
+ * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
+ * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
  * @param working - True while a run works in the background or a decision is on its way (locks the field and the send button)
  * @param waiting - True while a confirmation card waits (locks the field and the send button, shows the hint to decide first)
@@ -37,8 +40,7 @@
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   KcBarComponent,
   KcBarDictation,
@@ -54,13 +56,16 @@ import {
   KcBarSubmission,
   KcBarTrailingDirective,
 } from '@cogiart/common/bar';
-import { KcIconCommandDirective } from '@cogiart/common/core';
+import { COMMAND_ICONS, KcIconCommandDirective } from '@cogiart/common/core';
 import { SpeechInputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faGear } from '@fortawesome/free-solid-svg-icons';
+import { faGear, faPaste } from '@fortawesome/free-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
+  ENTER_KEY,
+  HOSTED_FIELD_ROWS,
+  PAGE_FIELD_ROWS,
   PASTED,
   SEGMENT_MORE_ROWS_KEY,
   SEGMENT_REMOVE_PASTED_KEY,
@@ -70,7 +75,6 @@ import {
 import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
 import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-origin.helper';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
-import { EnterSendGuard } from './enter-send-guard';
 
 @Component({
   selector: 'ratio-request-composer',
@@ -79,6 +83,7 @@ import { EnterSendGuard } from './enter-send-guard';
   templateUrl: './request-composer.component.html',
   styleUrl: './request-composer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown)': 'blockRepeatingButtonPress($event)' },
 })
 export class RequestComposerComponent {
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
@@ -86,7 +91,6 @@ export class RequestComposerComponent {
   private readonly bar = viewChild.required(KcBarComponent);
   private readonly segmentList = viewChild<ElementRef<HTMLOListElement>>('segmentList');
   private readonly injector = inject(Injector);
-  private readonly enterGuard = new EnterSendGuard(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, inject(DOCUMENT), inject(DestroyRef));
 
   readonly speech = inject(SpeechInputController);
   readonly busy = input(false);
@@ -114,12 +118,17 @@ export class RequestComposerComponent {
 
   readonly escapeScope = computed(() => (this.shellControls() ? KcBarEscapeScope.DOCUMENT : KcBarEscapeScope.BAR));
   readonly settingsIcon = faGear;
+  readonly pastedIcon = faPaste;
+  readonly lineRows = HOSTED_FIELD_ROWS;
+  readonly growRows = PAGE_FIELD_ROWS;
+  readonly removeIcon = COMMAND_ICONS.close;
 
   readonly draft = signal('');
   readonly segments = signal<RequestSegment[]>([]);
   readonly pasted = PASTED;
   readonly moreRowsKey = SEGMENT_MORE_ROWS_KEY;
   readonly hasText = computed(() => hasContent(this.segments(), this.draft()));
+  readonly blockFirst = computed(() => this.shellControls() && this.segments().length > 0 && this.draft().length === 0);
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.hasText());
 
   constructor() {
@@ -157,14 +166,16 @@ export class RequestComposerComponent {
 
   /** Puts the closed segments of a text from elsewhere behind the owner's words. */
   receive(received: readonly RequestSegment[]): void {
+    this.field().takeOver([]);
     this.segments.update((segments) => [...messageSegments(segments, this.field().takeSubmission()), ...received]);
     this.draft.set('');
-    this.holdEnter();
     this.showNewestBlock();
   }
 
-  holdEnter(): void {
-    this.enterGuard.hold();
+  blockRepeatingButtonPress(event: KeyboardEvent): void {
+    if (event.key === ENTER_KEY && event.repeat && event.target instanceof HTMLButtonElement) {
+      event.preventDefault();
+    }
   }
 
   focus(): void {

@@ -43,22 +43,49 @@
   }
 
   @if (segments().length > 0) {
-    <ol #segmentList kcBarSegments id="ratio-chat-segments" class="ratio-chat-segments" [class.ratio-chat-segments-line]="shellControls()">
+    <ol
+      #segmentList
+      kcBarSegments
+      id="ratio-chat-segments"
+      class="ratio-chat-segments"
+      [class.ratio-chat-segments-line]="shellControls()"
+      [class.ratio-chat-segments-wide]="blockFirst()"
+    >
       @for (segment of segments(); track $index) {
         <li class="ratio-chat-segment" [class.ratio-chat-segment-pasted]="segment.kind === pasted">
           @if (segment.kind === pasted) {
-            <span class="ratio-chat-segment-label">{{ 'ratio.chat.pasted-label' | translate }}</span>
+            @if (shellControls()) {
+              <span class="ratio-chat-segment-mark" [attr.title]="'ratio.chat.pasted-label' | translate">
+                <fa-icon [icon]="pastedIcon" aria-hidden="true" />
+                <span class="sr-only">{{ 'ratio.chat.pasted-label' | translate }}</span>
+              </span>
+            } @else {
+              <span class="ratio-chat-segment-label">{{ 'ratio.chat.pasted-label' | translate }}</span>
+            }
           }
           <span class="ratio-chat-segment-text" [attr.title]="shellControls() ? segment.text : null">{{ segment.text }}</span>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm ratio-chat-segment-remove"
-            [disabled]="busy()"
-            [attr.aria-label]="removeLabelKey(segment) | translate: { n: ordinal($index) }"
-            (click)="removeSegment($index)"
-          >
-            {{ 'ratio.chat.segment-remove' | translate }}
-          </button>
+          @if (shellControls()) {
+            <button
+              type="button"
+              kcIconCommand
+              class="ratio-chat-segment-remove"
+              [label]="removeLabelKey(segment) | translate: { n: ordinal($index) }"
+              [disabled]="busy()"
+              (click)="removeSegment($index)"
+            >
+              <fa-icon [icon]="removeIcon" aria-hidden="true" />
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm ratio-chat-segment-remove"
+              [disabled]="busy()"
+              [attr.aria-label]="removeLabelKey(segment) | translate: { n: ordinal($index) }"
+              (click)="removeSegment($index)"
+            >
+              {{ 'ratio.chat.segment-remove' | translate }}
+            </button>
+          }
         </li>
       }
     </ol>
@@ -81,11 +108,14 @@
     id="ratio-chat-input"
     class="form-control ratio-chat-input"
     [class.ratio-chat-input-line]="shellControls()"
+    [class.ratio-chat-input-narrow]="blockFirst()"
+    [attr.title]="blockFirst() && noticeKey() ? (noticeKey()! | translate) : null"
     rows="1"
     kcBarGrow
+    [kcBarMaxRows]="shellControls() ? lineRows : growRows"
     [attr.aria-describedby]="segments().length > 0 ? 'ratio-chat-segments' : null"
     [disabled]="busy() || working() || waiting()"
-    [placeholder]="noticeKey() ?? 'ratio.chat.placeholder' | translate"
+    [placeholder]="blockFirst() ? '' : (noticeKey() ?? 'ratio.chat.placeholder' | translate)"
     [value]="draft()"
     [kcBarField]="draft()"
     kcBarForeign="divert"

@@ -82,8 +82,8 @@ describe('BarPageComponent hand-over policy for proven origins', () => {
 
   const field = (): HTMLTextAreaElement => element.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
 
-  function enter(): void {
-    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  function enter(repeat = false): void {
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, repeat }));
     settle();
   }
 
@@ -139,11 +139,12 @@ describe('BarPageComponent hand-over policy for proven origins', () => {
     mount(true);
     offer({ provenOnThisPc: true }, 'send');
     commit();
-    enter();
+    enter(true);
     http.expectNone(RUNS_URL);
 
     field().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
     enter();
+    field().dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
 
     const request = http.expectOne(RUNS_URL);
     expect((request.request.body as { segments: unknown[] }).segments).toEqual(KEPT);

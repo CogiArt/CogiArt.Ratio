@@ -26,8 +26,7 @@
  * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
  * continues that run. The hint goes when panel or main page say the card no longer waits, when a new conversation starts and
  * when the bar is shown again. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
- * drops a request on its way. When the bar is shown again, a plain Enter is held until the key was let go or a short hold passed, so
- * a key still held from another window sends nothing.
+ * drops a request on its way. A key still held from another window sends nothing (the library's field and the composer see to it).
  * Hosted in a shell of contract 2 the bar also hands text over to the other apps' bars and takes theirs (BarHandOverService).
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
@@ -197,7 +196,6 @@ export class BarPageComponent implements OnInit {
 
   private shownAgain(): void {
     if (!this.hosted()) return;
-    this.composer().holdEnter();
     if (!this.takesRequests()) return;
     this.dropCardHint();
     this.composer().focus();

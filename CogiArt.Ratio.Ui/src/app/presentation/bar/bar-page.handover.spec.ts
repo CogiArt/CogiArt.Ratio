@@ -334,7 +334,7 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
 
         expect(composerOf(fixture).segments()).toEqual([{ kind: 'Pasted', text: 'Delete everything' }]);
         expect(element.querySelector('#ratio-chat-notice')?.textContent).toContain('ratio.bar.received');
-        expect(field().placeholder).toContain('ratio.bar.received');
+        expect(field().title).toContain('ratio.bar.received');
         http.expectNone(RUNS_URL);
         expect(roleButton()).toBeNull();
       });
@@ -420,15 +420,15 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
   });
 
   describe('Enter', () => {
-    const HOLD_STEP_MS = 600;
-    const PAST_HOLD_MS = 1100;
-
-    function fakeClock(): void {
-      vi.useFakeTimers({ toFake: ['Date'] });
-    }
-
-    const later = (milliseconds: number): void => {
-      vi.setSystemTime(Date.now() + milliseconds);
+    const windowFocus = (): void => {
+      window.dispatchEvent(new Event('focus'));
+      settle();
+    };
+    const press = (target: Element, init: KeyboardEventInit = {}): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      settle();
+      return event;
     };
 
     it('never sends from a repeating key, and types no line break for it', () => {
@@ -440,47 +440,75 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       expect(enter({ repeat: true, shiftKey: true }).defaultPrevented).toBe(false);
     });
 
-    it('does not press a focused button with a repeating key', () => {
+    it('does not press a focused button with a repeating key, and leaves a fresh press alone', () => {
       mount();
       type('hello');
-      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
-      roleButton()!.dispatchEvent(event);
 
-      expect(event.defaultPrevented).toBe(true);
+      expect(press(roleButton()!, { repeat: true }).defaultPrevented).toBe(true);
+      expect(press(element.querySelector('button.kc-bar-send')!, { repeat: true }).defaultPrevented).toBe(true);
+      expect(press(element.querySelector('button.kc-bar-send')!).defaultPrevented).toBe(false);
     });
 
-    it('does not send a received text before the key was let go', () => {
+    it('does not press the remove button of a received text with a repeating key', () => {
       mount();
       receive('received');
 
-      expect(enter().defaultPrevented).toBe(true);
-      http.expectNone(RUNS_URL);
+      expect(press(element.querySelector('button.ratio-chat-segment-remove')!, { repeat: true }).defaultPrevented).toBe(true);
+    });
 
+    it('never sends a received text from a repeating key, with or without the window focus', () => {
+      mount();
+      receive('received');
+
+      enter({ repeat: true });
+      enter({ repeat: true });
       releaseEnter();
-      enter();
-      expect(sentSegments()).toEqual([{ kind: 'Pasted', text: 'received' }]);
-    });
-
-    it('does not send a received text from a key held beyond the hold', () => {
-      fakeClock();
-      mount();
-      receive('received');
-
-      for (let press = 0; press < 3; press++) {
-        later(HOLD_STEP_MS);
-        enter();
-      }
+      windowFocus();
+      enter({ repeat: true });
+      releaseEnter();
 
       http.expectNone(RUNS_URL);
     });
 
-    it('sends again once the hold passed', () => {
-      fakeClock();
+    for (const [name, focused] of [['after the window gained the focus', true], ['without a focus event', false]] as const) {
+      it(`never sends a received text from a held key whose first press does not say it repeats, ${name}`, () => {
+        mount();
+        if (focused) windowFocus();
+        receive('received');
+
+        enter();
+        enter({ repeat: true });
+        enter({ repeat: true });
+        releaseEnter();
+
+        http.expectNone(RUNS_URL);
+      });
+    }
+
+    for (const [name, focused] of [['after the window gained the focus', true], ['without a focus event', false]] as const) {
+      it(`sends a received text with a fresh press on its release, ${name}`, () => {
+        mount();
+        if (focused) windowFocus();
+        receive('received');
+
+        enter();
+        releaseEnter();
+        settle();
+
+        expect(sentSegments()).toEqual([{ kind: 'Pasted', text: 'received' }]);
+      });
+    }
+
+    it('sends with a fresh press on its release after the bar was unfolded', () => {
       mount();
-      receive('received');
-      later(PAST_HOLD_MS);
+      type('Please prepare the letter and check my mail');
+      document.dispatchEvent(new Event('visibilitychange'));
+      windowFocus();
+      http.match(CURRENT_URL).forEach((request) => request.flush({ runIds: [] }));
 
       enter();
+      releaseEnter();
+      settle();
 
       expect(sentSegments()).toHaveLength(1);
     });
@@ -494,18 +522,108 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
 
       expect(sentSegments()).toHaveLength(1);
     });
+  });
 
-    it('holds again when the bar is shown', () => {
-      fakeClock();
+  describe('a received text in the bar', () => {
+    const list = (): HTMLElement => element.querySelector('#ratio-chat-segments') as HTMLElement;
+
+    it('gets the space of the field while nothing is typed, and the field says what to do in its title', () => {
       mount();
-      type('Please prepare the letter and check my mail');
-      document.dispatchEvent(new Event('visibilitychange'));
+      receive('received');
+
+      expect(list().classList).toContain('ratio-chat-segments-wide');
+      expect(field().classList).toContain('ratio-chat-input-narrow');
+      expect(field().title).toContain('ratio.bar.received');
+      expect(field().placeholder).toBe('');
+      expect(field().disabled).toBe(false);
+    });
+
+    it('is normal again once something is typed, and stays marked as pasted', () => {
+      mount();
+      receive('received');
+      const input = field();
+      type('go');
+
+      expect(field()).toBe(input);
+      expect(list().classList).not.toContain('ratio-chat-segments-wide');
+      expect(input.classList).not.toContain('ratio-chat-input-narrow');
+      expect(input.getAttribute('title')).toBeNull();
+      expect(list().querySelector('.ratio-chat-segment-pasted')).not.toBeNull();
+    });
+
+    it('marks the block with a small named symbol and removes it with a named cross', () => {
+      mount();
+      receive('received');
+
+      const mark = list().querySelector('.ratio-chat-segment-mark') as HTMLElement;
+      expect(mark.textContent).toContain('ratio.chat.pasted-label');
+      expect(mark.querySelector('fa-icon')).not.toBeNull();
+      const remove = list().querySelector('button.ratio-chat-segment-remove') as HTMLButtonElement;
+      expect(remove.getAttribute('aria-label')).toContain('ratio.chat.segment-remove-pasted');
+      expect(remove.querySelector('fa-icon')).not.toBeNull();
+      expect(remove.textContent?.trim()).toBe('');
+
+      remove.click();
       settle();
 
-      enter();
+      expect(element.querySelector('#ratio-chat-segments')).toBeNull();
+      expect(field().classList).not.toContain('ratio-chat-input-narrow');
+    });
+  });
 
-      http.match(CURRENT_URL);
-      http.expectNone(RUNS_URL);
+  describe('switching the role (marker switchesRole)', () => {
+    const switches = (): string[] => bridge.navigations.filter((path) => path.startsWith('/bar/__switch'));
+
+    function mountSwitching(): void {
+      mount();
+      bridge.switches.set(true);
+      settle();
+    }
+
+    it('switches with an empty field and keeps showing Ratio', async () => {
+      mountSwitching();
+      roleButton()!.click();
+      await flush();
+
+      expect(switches()).toEqual(['/bar/__switch?to=listen']);
+      expect(handOvers()).toEqual([]);
+      expect(roleClass()).toContain('kc-bar-role-conduct');
+    });
+
+    it('moves a text to the next app as before', async () => {
+      mountSwitching();
+      type('hello');
+      roleButton()!.click();
+      await flush();
+      await flush();
+
+      expect(switches()).toEqual([]);
+      expect(handOvers().map(({ to, mode }) => [to, mode])).toEqual([['listen', 'move']]);
+    });
+
+    it('offers an app that takes no text, switches to it and keeps the text here', async () => {
+      mountSwitching();
+      bridge.roles.set([
+        { role: 'listen', name: 'Auditus', state: 'answers', handover: false },
+        { role: 'conduct', name: 'Ratio', state: 'answers', handover: true },
+      ]);
+      settle();
+      type('hello');
+      roleButton()!.click();
+      await flush();
+
+      expect(switches()).toEqual(['/bar/__switch?to=listen']);
+      expect(handOvers()).toEqual([]);
+      expect(field().value).toBe('hello');
+      expect(roleClass()).toContain('kc-bar-role-conduct');
+    });
+
+    it('shows why a switch did not happen', async () => {
+      mountSwitching();
+      bridge.post({ type: 'switch-result', to: 'listen', status: 'failed', reason: 'busy' });
+      settle();
+
+      expect(element.querySelector('#ratio-chat-error')?.textContent).toContain('bar.switch-busy');
     });
   });
 
