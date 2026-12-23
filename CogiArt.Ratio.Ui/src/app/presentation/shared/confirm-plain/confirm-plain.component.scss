@@ -1,0 +1,62 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spaceSm);
+  min-width: 0;
+}
+
+.ratio-confirm-what {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ratio-confirm-effect,
+.ratio-confirm-content-label,
+.ratio-confirm-foreign {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ratio-confirm-content-label {
+  font-weight: 600;
+  color: var(--colorLabel);
+}
+
+.ratio-confirm-foreign {
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-confirm-values {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--spaceXs) var(--spaceLg);
+  margin: 0;
+
+  dt {
+    font-weight: 600;
+    color: var(--colorLabel);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.ratio-confirm-content {
+  align-self: stretch;
+  overflow: hidden;
+  padding: var(--spaceMd) var(--spaceLg);
+  border: var(--borderWidthThin) solid var(--inputBorderColor);
+  border-radius: var(--radiusMd);
+  background-color: var(--standartTextBackground);
+  color: var(--standartTextColor);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+  user-select: text;
+}

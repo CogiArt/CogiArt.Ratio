@@ -1,0 +1,20 @@
+<p class="ratio-confirm-what">{{ keys().what | translate: { app: app() } }}</p>
+<p class="ratio-confirm-effect">{{ keys().effect | translate: { app: app() } }}</p>
+<dl class="ratio-confirm-values">
+  @if (takesForm()) {
+    <dt>{{ 'ratio.confirm.form.label' | translate }}</dt>
+    <dd class="ratio-confirm-form">{{ formKey() | translate: { app: app() } }}</dd>
+  }
+  @if (plain().orderId; as orderId) {
+    <dt>{{ 'ratio.confirm.order' | translate }}</dt>
+    <dd class="ratio-confirm-order">{{ orderId }}</dd>
+  }
+</dl>
+<p class="ratio-confirm-content-label">{{ keys().content | translate: { app: app() } }}</p>
+<p class="ratio-confirm-foreign">{{ 'ratio.confirm.written-by-ratio' | translate }}</p>
+<div class="ratio-confirm-content">{{ expanded() ? plain().text : preview().shown }}</div>
+@if (preview().hidden > 0) {
+  <button type="button" class="btn btn-secondary ratio-confirm-more" [attr.aria-expanded]="expanded()" (click)="toggle()">
+    {{ (expanded() ? 'ratio.confirm.less' : 'ratio.confirm.more') | translate: { count: preview().hidden } }}
+  </button>
+}

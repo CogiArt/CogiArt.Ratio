@@ -113,6 +113,11 @@
   user-select: text;
 }
 
+.ratio-confirm-details summary {
+  cursor: pointer;
+  color: var(--colorLabel);
+}
+
 .ratio-confirm-expires,
 .ratio-stop {
   margin: 0;

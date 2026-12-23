@@ -337,6 +337,7 @@ public sealed class OrchestrationRunLoop(
             state.AddPending(PendingConfirmationView.Of(pending) with
             {
                 EarlierCallMayHaveRun = state.HadUnknownOutcome(pending.ConnectionName, pending.ToolName),
+                Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments),
             });
             return new RoundSlot(name, pending.Id, null);
         }

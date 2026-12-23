@@ -34,28 +34,28 @@
 
     @for (pending of run.pending; track pending.id) {
       <article class="ratio-confirm-card card-outline" [attr.id]="'ratio-confirm-' + pending.id">
-        <h2 class="ratio-confirm-title">{{ 'ratio.confirm.title' | translate }}</h2>
+        <h2 class="ratio-confirm-title">{{ (pending.plain ? 'ratio.confirm.title-plain' : 'ratio.confirm.title') | translate }}</h2>
         @if (pending.earlierCallMayHaveRun) {
           <p class="ratio-confirm-warning" role="alert">
-            {{ 'ratio.confirm.earlier-may-have-run' | translate: { app: pending.connectionName, tool: pending.toolName } }}
+            {{ (pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run') | translate: { app: pending.connectionName, tool: pending.toolName } }}
           </p>
         }
         <dl class="ratio-confirm-facts">
           <dt>{{ 'ratio.confirm.app' | translate }}</dt>
           <dd class="ratio-confirm-app">{{ pending.connectionName }}</dd>
-          <dt>{{ 'ratio.confirm.tool' | translate }}</dt>
-          <dd class="ratio-confirm-tool">
-            @if (distinctTitle(pending); as title) {
-              {{ title }} <code class="ratio-confirm-tool-raw">{{ pending.toolName }}</code>
-            } @else {
-              <code class="ratio-confirm-tool-raw">{{ pending.toolName }}</code>
-            }
-          </dd>
-          <dt class="ratio-confirm-arguments-label">{{ 'ratio.confirm.arguments' | translate }}</dt>
-          <dd class="ratio-confirm-arguments-value">
-            <pre class="ratio-confirm-arguments">{{ pending.arguments }}</pre>
-          </dd>
+          @if (!pending.plain) {
+            <ng-container *ngTemplateOutlet="technical; context: { pending: pending }" />
+          }
         </dl>
+        @if (pending.plain; as plain) {
+          <ratio-confirm-plain [app]="pending.connectionName" [plain]="plain" (resized)="conversation.holdCards()" />
+          <details class="ratio-confirm-details" (toggle)="conversation.holdCards()">
+            <summary (click)="conversation.holdCards()">{{ 'ratio.confirm.details' | translate }}</summary>
+            <dl class="ratio-confirm-facts">
+              <ng-container *ngTemplateOutlet="technical; context: { pending: pending }" />
+            </dl>
+          </details>
+        }
         <p class="ratio-confirm-expires">
           {{ 'ratio.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
         </p>
@@ -89,3 +89,18 @@
     <p id="ratio-chat-empty" class="ratio-chat-empty">{{ emptyKey() | translate }}</p>
   }
 </div>
+
+<ng-template #technical let-pending="pending">
+  <dt>{{ 'ratio.confirm.tool' | translate }}</dt>
+  <dd class="ratio-confirm-tool">
+    @if (distinctTitle(pending); as title) {
+      {{ title }} <code class="ratio-confirm-tool-raw">{{ pending.toolName }}</code>
+    } @else {
+      <code class="ratio-confirm-tool-raw">{{ pending.toolName }}</code>
+    }
+  </dd>
+  <dt class="ratio-confirm-arguments-label">{{ 'ratio.confirm.arguments' | translate }}</dt>
+  <dd class="ratio-confirm-arguments-value">
+    <pre class="ratio-confirm-arguments">{{ pending.arguments }}</pre>
+  </dd>
+</ng-template>

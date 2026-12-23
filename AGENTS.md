@@ -830,8 +830,21 @@ taking or giving text.**
   decision request succeeded, cleared by "Neues Gespräch"); what an allowed call came to stays with the server's call notices.
 - The run view has no phase (model, tool, Dictor job wait), so the indicator only tells "Ratio arbeitet" from "the confirmed call
   runs". Telling the phases apart needs a new field in `RunView` (proposal, not built).
-- The confirmation card shows the raw tool name, plus the app's display name only when it differs; the arguments are the exact
-  stored string in a monospace block (never parsed or reformatted, pinned by a spec).
+- **Confirmation card.** For Dictor's `create_draft` and `revise_draft` it tells in plain words which app, what happens, to whom
+  and with what content; tool name and exact stored arguments stand under "Details". Every other call shows as before: app, raw
+  tool name (display name only when it differs) and the exact stored string in a monospace block (never parsed or reformatted,
+  pinned by a spec).
+  - The server decides (`ConfirmationPlains`, from the stored arguments, `PendingConfirmationView.Plain`); the UI never parses the
+    argument string. Fail closed: only a connection with Dictor's server name, only exactly the known argument names in their known
+    shapes (no null, no other kind, a known form, `verbatim` only with letter, note or markdown, `orderId` a GUID), else no plain
+    view. `template` and `verbatim` change the sentences or are shown, never hidden. The order of a revision is shown by its id only
+    (a title would be text of a tool result). The sentences are read from Dictor's tool catalogue (`McpToolCatalog`, Dictor
+    `e360400`); Auditus (`88aeb26f`) offers only reading tools over MCP, so it has no template. **After a change of Dictor's tools,
+    check the templates.**
+  - `InvisibleText` reveals invisible characters in the plain texts and in the argument string (the JSON encoder already escaped characters outside the basic
+    plane there; the plain text needs the check itself).
+  - Argument values are never translation parameters: each stands in its own box, rendered as text. A content over 8 lines or 500
+    characters is cut with a button that says how many characters are left. Opening it or "Details" holds Allow and Decline.
 
 ## Next slices
 
@@ -839,7 +852,7 @@ taking or giving text.**
 - **Memory stage 2 (projects and decisions):** built (see "Memory, stage 2"). Open: the golden run against a real model (also for
   retrieval), the check in a real browser, the three owner questions of design section 16, and stage 3 (learned procedures; a design
   draft only).
-- **S3:** per-call trace and audit view in the chat; live test against Auditus (the live test against a real, throwaway Dictor is
+- **S3:** an audit view in the chat (the lines about calls say where Ratio looked and what failed, not every call); live test against Auditus (the live test against a real, throwaway Dictor is
   `scripts/e2e-dictor.ps1`, first green 2026-12-18).
 
 ## End-to-end test against a real Dictor

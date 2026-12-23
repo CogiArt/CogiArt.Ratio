@@ -2,7 +2,8 @@
 
 /**
  * The conversation of the page's RunConversationService: the owner's and Ratio's messages run by run (pasted segments marked), a
- * confirmation card for every waiting call (app, tool, exactly the stored arguments, until when; Allow and Decline, enabled only while
+ * confirmation card for every waiting call (app; in plain words what a known writing call does and passes on, with tool and exact
+ * arguments under Details, else tool and exactly the stored arguments; until when; Allow and Decline, enabled only while
  * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
@@ -10,7 +11,7 @@
  * the log, holds its buttons for a moment. Model text is shown by interpolation only.
  * @param emptyKey - The i18n key of the text shown while there is no run
  */
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
@@ -38,11 +39,12 @@ import { PendingConfirmation } from '../../../domain/models/runs/pending-confirm
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { ConfirmPlainComponent } from '../confirm-plain/confirm-plain.component';
 import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.component';
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, RunMemoryComponent, KcRefuseHeldKeyDirective],
+  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
