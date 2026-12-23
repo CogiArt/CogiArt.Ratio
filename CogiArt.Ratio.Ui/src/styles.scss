@@ -3,13 +3,6 @@
 
 @use "assets/standard-styles/standard-card.scss";
 
-// The library's tokens name Roboto; without the files the headings fall back to Arial on a PC that has no Roboto of that weight.
-@import "@fontsource/roboto/300.css";
-@import "@fontsource/roboto/400.css";
-@import "@fontsource/roboto/500.css";
-@import "@fontsource/roboto/600.css";
-@import "@fontsource/roboto/700.css";
-
 // The dark themes of CogiArt.Common set no color-scheme, so the browser draws light scrollbars and controls on them.
 :root[data-theme="dark"],
 :root[data-theme="oled"],

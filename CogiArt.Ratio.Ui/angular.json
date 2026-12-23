@@ -21,7 +21,7 @@
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [{ "glob": "favicon.svg", "input": "src/assets", "output": "assets" }],
-            "styles": ["../common/CogiArt.Common/CogiArt.Common.Ui/src/core/styles/kc-global.scss", "src/styles.scss"],
+            "styles": ["../common/CogiArt.Common/CogiArt.Common.Ui/src/core/styles/kc-global.scss", "../common/CogiArt.Common/CogiArt.Common.Ui/src/core/styles/standard-styles/kc-fonts.scss", "src/styles.scss"],
             "scripts": [],
             "stylePreprocessorOptions": {
               "includePaths": ["../common/CogiArt.Common/CogiArt.Common.Ui/src/core/styles/standard-styles", "node_modules/bootstrap/scss"]
