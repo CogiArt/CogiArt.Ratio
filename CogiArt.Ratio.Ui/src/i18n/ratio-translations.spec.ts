@@ -133,6 +133,23 @@ describe('Ratio language files', () => {
     expect(CATALOGUES[language]['bar.grip-hint']).toBe(text);
   });
 
+  it.each([
+    ['de', 'Achtung: Wurde der Entwurf Wort für Wort gespeichert, ersetzt der Text unten das ganze Dokument', 'Rückfrage', 'nur ein Wunsch'],
+    ['en', 'Warning: if the draft was saved word for word, the text below replaces the whole document', 'ask you a question', 'only a wish'],
+    ['fr', 'Attention : si le brouillon a été enregistré mot pour mot, le texte ci-dessous remplace tout le document', 'te poser une question', 'qu’un souhait'],
+    ['it', 'Attenzione: se la bozza è stata salvata parola per parola, il testo qui sotto sostituisce l’intero documento', 'farti una domanda', 'solo un desiderio'],
+  ])('%s warns first that a revision can replace the whole document, and says what else can happen', (language, warning, question, wish) => {
+    const catalogue = CATALOGUES[language];
+    const revise = catalogue['ratio.confirm.plain.dictor-revise-draft.effect'];
+    const create = catalogue['ratio.confirm.plain.dictor-draft.effect'];
+
+    expect(revise.startsWith(warning)).toBe(true);
+    expect(revise).toContain(question);
+    expect(create).toContain(question);
+    expect(create).toContain(wish);
+    expect(catalogue['ratio.confirm.plain.dictor-save-draft.effect']).not.toContain(question);
+  });
+
   it('have the same sorted keys in every language and no empty text', () => {
     const germanKeys = Object.keys(deTexts);
     expect(germanKeys).toEqual([...germanKeys].sort());
