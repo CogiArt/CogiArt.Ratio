@@ -81,6 +81,21 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<CogiArtCo
             .ToList();
     }
 
+    /// <summary>
+    /// The runs of the owner that are still in memory and were not closed, per conversation and oldest first. Reading them does not
+    /// count as activity, so a list never keeps a run alive longer.
+    /// </summary>
+    /// <param name="ownerId">The owner</param>
+    public IReadOnlyList<IReadOnlyList<OrchestrationRunState>> OpenConversations(int ownerId)
+    {
+        Prune();
+        return _runs.Values
+            .Where(run => run.OwnerId == ownerId && !run.Dismissed)
+            .GroupBy(run => run.ConversationId)
+            .Select(runs => (IReadOnlyList<OrchestrationRunState>)runs.OrderBy(run => run.Sequence).ToList())
+            .ToList();
+    }
+
     /// <summary>The runs of the run's conversation up to and including it, the candidates a close of what the owner saw looks at.</summary>
     /// <param name="state">The newest run of that conversation the owner saw</param>
     public IReadOnlyList<OrchestrationRunState> ConversationThrough(OrchestrationRunState state) =>

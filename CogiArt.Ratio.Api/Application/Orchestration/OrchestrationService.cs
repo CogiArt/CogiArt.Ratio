@@ -114,6 +114,11 @@ public sealed class OrchestrationService(
     /// <summary>The run ids of the owner's current conversation (see <see cref="OrchestrationRunStore.CurrentRunIds"/>).</summary>
     public IReadOnlyList<Guid> CurrentRunIds() => store.CurrentRunIds(owner.Value);
 
+    /// <summary>The owner's conversations that are still in memory and not closed (<see cref="ConversationOverviews"/>).</summary>
+    /// <param name="currentOnly">True for a session that may only see the current conversation</param>
+    public IReadOnlyList<ConversationOverview> Conversations(bool currentOnly) =>
+        ConversationOverviews.Of(store.OpenConversations(owner.Value), store.CurrentRunIds(owner.Value), currentOnly);
+
     /// <summary>
     /// The owner started a new conversation: closes the conversations of the named runs up to those runs, so the current conversation no
     /// longer brings them back. A named waiting run is cancelled (nothing runs). Of the earlier runs the owner did not name, only the

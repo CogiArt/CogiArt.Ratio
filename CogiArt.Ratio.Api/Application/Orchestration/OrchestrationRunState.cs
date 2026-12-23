@@ -37,6 +37,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private OrchestrationStopReason _stopReason = OrchestrationStopReason.None;
     private bool _cancelRequested;
     private bool _dismissed;
+    private bool _askedToWrite;
     private const string OwnerTextSeparator = "\n\n";
     private IReadOnlyList<ActiveItemView>? _activeItems;
     private RunMemoryState _memoryState = RunMemoryState.None;
@@ -54,6 +55,20 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     public int OwnerId { get; } = ownerId;
 
     public Guid ConversationId { get; } = conversationId;
+
+    public DateTime StartedUtc { get; } = nowUtc;
+
+    /// <summary>True once the run asked the owner to confirm a call that writes, also after the decision.</summary>
+    public bool AskedToWrite
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _askedToWrite;
+            }
+        }
+    }
 
     /// <summary>The order in which the run store took the run (a later run of a conversation has a higher number).</summary>
     public long Sequence { get; internal set; }
@@ -233,6 +248,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         lock (_sync)
         {
+            _askedToWrite = true;
             if (_pending.All(waiting => waiting.Id != pending.Id))
             {
                 _pending.Add(pending);
