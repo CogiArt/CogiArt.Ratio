@@ -413,4 +413,11 @@ describe('MemoryItemCardComponent', () => {
     expect(press(element, '.ratio-memory-edit', 'Enter', false)).toBe(false);
     expect(press(element, '.ratio-memory-edit', ' ', true)).toBe(false);
   });
+
+  it.each(['Enter', ' '])('takes a repeating %j keydown away from the Delete button of a withdrawn item, a first press stays', (key) => {
+    const { element } = render(memoryItem({ status: 'Withdrawn' }));
+
+    expect(press(element, '.ratio-memory-delete', key, true)).toBe(true);
+    expect(press(element, '.ratio-memory-delete', key, false)).toBe(false);
+  });
 });

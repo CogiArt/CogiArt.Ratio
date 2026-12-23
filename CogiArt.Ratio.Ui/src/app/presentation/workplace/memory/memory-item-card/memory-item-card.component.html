@@ -66,7 +66,7 @@
   <div class="ratio-memory-actions">
     @if (!active()) {
       <span class="ratio-memory-kind">{{ 'ratio.memory.page.withdrawn' | translate }}</span>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-delete" [disabled]="busy()" (click)="remove()"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-delete" [disabled]="busy()" (click)="remove()" (keydown)="refuseHeldKey($event)"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.delete' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.delete' | translate }}
