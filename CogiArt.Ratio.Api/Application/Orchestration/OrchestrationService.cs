@@ -77,6 +77,7 @@ public sealed class OrchestrationService(
 
             var runId = mcp.BeginRun().Id;
             var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, history, Now());
+            state.ForeignContent = previous?.ForeignContent == true;
             state.AddOwnerMessage(kept);
             state.NextMessage = PastedTextWrapper.ForModel(kept);
             store.Add(state);

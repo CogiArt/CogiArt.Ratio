@@ -38,6 +38,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _cancelRequested;
     private bool _dismissed;
     private bool _askedToWrite;
+    private bool _foreignContent;
     private const string OwnerTextSeparator = "\n\n";
     private IReadOnlyList<ActiveItemView>? _activeItems;
     private RunMemoryState _memoryState = RunMemoryState.None;
@@ -49,6 +50,26 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _commandDiscarded;
     private bool _selectionCapped;
     private bool _pastedKeywordsSkipped;
+
+    /// <summary>True once content that is not the owner's own words entered the conversation; a continued run keeps it.</summary>
+    public bool ForeignContent
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _foreignContent;
+            }
+        }
+
+        internal set
+        {
+            lock (_sync)
+            {
+                _foreignContent |= value;
+            }
+        }
+    }
 
     public Guid Id { get; } = id;
 
@@ -238,11 +259,16 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             OwnerSegments = segments.ToList();
+            _foreignContent |= OwnerSegments.Any(segment => segment.Kind != MessageSegmentKind.Speech);
             _messages.Add(new RunMessageView(RunMessageRole.Owner, string.Join(OwnerTextSeparator, OwnerSegments.Select(segment => segment.Text)), OwnerSegments));
         }
     }
 
-    internal void BeginRound(List<RoundSlot> slots) => _slots = slots;
+    internal void BeginRound(List<RoundSlot> slots)
+    {
+        _slots = slots;
+        ForeignContent = slots.Count > 0;
+    }
 
     internal void AddPending(PendingConfirmationView pending)
     {
@@ -491,7 +517,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var from = Math.Clamp(after, 0, _messages.Count);
             var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped);
             return new RunView(
-                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList());
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent);
         }
     }
 
