@@ -840,7 +840,8 @@ taking or giving text.**
     view. `template` and `verbatim` change the sentences or are shown, never hidden. The order of a revision is shown by its id only
     (a title would be text of a tool result). The sentences are read from Dictor's tool catalogue (`McpToolCatalog`, Dictor
     `e360400`); Auditus (`88aeb26f`) offers only reading tools over MCP, so it has no template. **After a change of Dictor's tools,
-    check the templates.**
+    check the templates.** A sentence must hold in every case the arguments cannot tell apart: `revise_draft` is a new text for a
+    word-for-word draft, a change request, or the answer to Dictor's question (maybe with no draft yet).
   - `InvisibleText` reveals invisible characters in the plain texts and in the argument string (the JSON encoder already escaped characters outside the basic
     plane there; the plain text needs the check itself).
   - Argument values are never translation parameters: each stands in its own box, rendered as text. A content over 8 lines or 500

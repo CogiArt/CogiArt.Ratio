@@ -134,11 +134,11 @@ describe('Ratio language files', () => {
   });
 
   it.each([
-    ['de', 'Achtung: Wurde der Entwurf Wort für Wort gespeichert, ersetzt der Text unten das ganze Dokument', 'Rückfrage', 'nur ein Wunsch'],
-    ['en', 'Warning: if the draft was saved word for word, the text below replaces the whole document', 'ask you a question', 'only a wish'],
-    ['fr', 'Attention : si le brouillon a été enregistré mot pour mot, le texte ci-dessous remplace tout le document', 'te poser une question', 'qu’un souhait'],
-    ['it', 'Attenzione: se la bozza è stata salvata parola per parola, il testo qui sotto sostituisce l’intero documento', 'farti una domanda', 'solo un desiderio'],
-  ])('%s warns first that a revision can replace the whole document, and says what else can happen', (language, warning, question, wish) => {
+    ['de', 'Achtung: Wurde der Entwurf Wort für Wort gespeichert, ersetzt der Text unten das ganze Dokument', 'Rückfrage', 'nur ein Wunsch', 'Antwort auf seine Rückfrage', 'falls es einen gibt', 'Wartet ein Entwurf auf deine Freigabe'],
+    ['en', 'Warning: if the draft was saved word for word, the text below replaces the whole document', 'ask a question', 'only a wish', 'the answer to its question', 'if there is one', 'If a draft waits for your release'],
+    ['fr', 'Attention : si le brouillon a été enregistré mot pour mot, le texte ci-dessous remplace tout le document', 'poser une question', 'qu’un souhait', 'réponse à sa question', 's’il y en a un', 'Si un brouillon attend ton accord'],
+    ['it', 'Attenzione: se la bozza è stata salvata parola per parola, il testo qui sotto sostituisce l’intero documento', 'fare una domanda', 'solo un desiderio', 'risposta alla sua domanda', 'se ce n’è una', 'Se una bozza aspetta il tuo via libera'],
+  ])('%s warns first that a revision can replace the whole document, and says what else can happen', (language, warning, question, wish, answer, ifAny, ifWaiting) => {
     const catalogue = CATALOGUES[language];
     const revise = catalogue['ratio.confirm.plain.dictor-revise-draft.effect'];
     const create = catalogue['ratio.confirm.plain.dictor-draft.effect'];
@@ -147,6 +147,9 @@ describe('Ratio language files', () => {
     expect(revise).toContain(question);
     expect(create).toContain(question);
     expect(create).toContain(wish);
+    for (const clause of [answer, ifAny, ifWaiting]) {
+      expect(revise).toContain(clause);
+    }
     expect(catalogue['ratio.confirm.plain.dictor-save-draft.effect']).not.toContain(question);
   });
 
