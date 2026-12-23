@@ -164,16 +164,21 @@ export class BarPageComponent implements OnInit {
     this.shell.toggleAnswer();
   }
 
+  /**
+   * Temporary order, to check at the next raise of CogiArt.Common: the recording is held before the hand-over is routed, because
+   * Common's dictationArrived counts a failed or empty recognition as arrived and would send the typed words alone. Once Common
+   * reports that, a routed send can wait for the words itself again.
+   */
   send(segments: RequestSegment[]): void {
-    if (this.handOver.routeSend()) {
-      this.spoken.silence();
-      this.errorKey.set(null);
-      return;
-    }
-
     if (this.composer().holdSendForRecording()) {
       this.errorKey.set(null);
       this.started.set(false);
+      return;
+    }
+
+    if (this.handOver.routeSend()) {
+      this.spoken.silence();
+      this.errorKey.set(null);
       return;
     }
 

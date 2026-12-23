@@ -217,35 +217,63 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       expect(element.querySelector('#ratio-chat-error')?.textContent).toContain('bar.handover-busy');
     });
 
-    it.each([
-      ['Enter', () => enter()],
-      ['the send button', () => (element.querySelector('.kc-bar-send') as HTMLButtonElement).click()],
-    ])('hands over the typed and the spoken words when %s routes a request while recording', async (_way, submit) => {
+    const transcription = () => http.expectOne((request) => request.url.endsWith('/speech/transcribe'));
+
+    async function recordAfterTyping(): Promise<void> {
       mount();
       fixture.autoDetectChanges();
       type(`${QUESTION} `);
       composerOf(fixture).speech.toggle();
       await flush();
       expect(composerOf(fixture).speech.phase()).toBe('recording');
+    }
+
+    it.each([
+      ['Enter', () => enter()],
+      ['the send button', () => (element.querySelector('.kc-bar-send') as HTMLButtonElement).click()],
+    ])('finishes the recording first when %s would route a request, and hands it over on the next send', async (_way, submit) => {
+      await recordAfterTyping();
 
       submit();
+      releaseEnter();
       settle();
 
       expect(capture.release).not.toHaveBeenCalled();
       expect(capture.stop).toHaveBeenCalledTimes(1);
-      http
-        .expectOne((request) => request.url.endsWith('/speech/transcribe'))
-        .flush({ text: 'and remind me', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+      expect(handOvers()).toEqual([]);
+      expect(element.querySelector('#ratio-chat-send-held')).not.toBeNull();
+      transcription().flush({ text: 'and remind me', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+      await flush();
+      expect(handOvers()).toEqual([]);
+
+      submit();
       await vi.waitFor(async () => {
         await flush();
         expect(handOvers()).toHaveLength(1);
       });
 
       expect(handOvers().map((entry) => entry.runs.map((run) => run.text).join(''))).toEqual([`${QUESTION} and remind me`]);
-      expect(element.querySelector('#ratio-chat-send-held')).toBeNull();
       http.expectNone(RUNS_URL);
       result('taken');
       await flush();
+    });
+
+    it.each([
+      ['fails', () => transcription().flush(null, { status: 500, statusText: 'x' })],
+      ['is empty', () => transcription().flush({ text: '', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED })],
+    ])('sends nothing anywhere by itself when the recognition of a routed request %s', async (_way, answer) => {
+      await recordAfterTyping();
+
+      enter();
+      releaseEnter();
+      settle();
+      answer();
+      await flush();
+      await flush();
+
+      expect(handOvers()).toEqual([]);
+      http.expectNone(RUNS_URL);
+      expect(field().value).toBe(`${QUESTION} `);
     });
 
     it.each([

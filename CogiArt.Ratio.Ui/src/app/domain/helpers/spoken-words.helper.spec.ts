@@ -24,6 +24,10 @@ describe('what Ratio says aloud', () => {
     expect(spokenAnswer({ ...answeredRun(RUN_A, 1, 'Mail says hi.'), foreignContent: true }, translate)).toBe('ratio.voice.foreign Mail says hi.');
   });
 
+  it('marks an answer when the server did not say whether it rests on foreign content', () => {
+    expect(spokenAnswer({ ...answeredRun(RUN_A, 1, 'Mail says hi.'), foreignContent: undefined }, translate)).toBe('ratio.voice.foreign Mail says hi.');
+  });
+
   it('says nothing for a run without an answer', () => {
     expect(spokenAnswer({ ...answeredRun(RUN_A, 1), messages: [{ role: 'Owner', text: 'q', segments: [] }] }, translate)).toBeNull();
     expect(spokenAnswer({ ...answeredRun(RUN_A, 1), status: 'Stopped' }, translate)).toBeNull();

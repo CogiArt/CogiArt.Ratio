@@ -23,6 +23,8 @@
  * empties conversation, cards and composer at once, stops a running dictation and reads the session again, so the page leads to the sign-in.
  * In a plain browser this page reads the answer of its own request aloud (SpokenAnswerService); inside the client shell it has no
  * composer and never speaks. Leaving the page, cancel and New conversation stop the voice.
+ * While the owner is on another page or reads a past conversation the composer stays mounted but its microphone is locked, and a
+ * recording ends there: a running one is finished, so its words stay in the field, a starting one is dropped.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
  * scrolls into view, otherwise the scroll position stays. Each card the owner decided leaves a one-line trace (allowed or declined, app
  * and tool) where the conversation stood when it was decided; the run API keeps no decided cards, so the page keeps these traces per run
@@ -121,6 +123,7 @@ export class MainPageComponent {
   readonly showCurrent = output<void>();
   readonly changed = output<void>();
 
+  readonly away = computed(() => !this.visible() || this.view() === 'past');
   readonly hosted = inject(KcShellHostService).isHosted;
   readonly emptyKey = CHAT_EMPTY_KEY;
   readonly hostedEmptyKey = PANEL_EMPTY_KEY;
@@ -167,6 +170,12 @@ export class MainPageComponent {
       const ended = this.wasBusy && !busy;
       this.wasBusy = busy;
       if (ended) untracked(() => this.settled.emit());
+    });
+    effect(() => {
+      if (!this.away()) return;
+      const composer = this.composer();
+      composer?.speech.phase();
+      untracked(() => composer?.endRecording());
     });
     let shown = '';
     effect(() => {

@@ -25,6 +25,7 @@ export const answeredRun = (id: string, sequence: number, text = 'answer ' + seq
   callNotices: [],
   memory: EMPTY_RUN_MEMORY,
   sequence,
+  foreignContent: false,
 });
 
 export const waitingRun = (id: string, sequence: number, card = CARD_A): RunView => ({

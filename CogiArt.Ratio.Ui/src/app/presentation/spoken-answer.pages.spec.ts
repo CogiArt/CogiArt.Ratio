@@ -169,8 +169,9 @@ describe.each([
       expect(output.said()).toEqual(['Here you go.']);
     });
 
-    it('leaves a starting recording running and keeps the text', async () => {
-      capture.start.mockImplementation(() => new Promise<string>(() => undefined));
+    it('drops a recording that is still starting and sends the typed text', async () => {
+      let allow: (answer: string) => void = () => undefined;
+      capture.start.mockImplementation(() => new Promise<string>((resolve) => (allow = resolve)));
       type('Hi');
       const speech = composerOf(fixture).speech;
       speech.toggle();
@@ -179,12 +180,38 @@ describe.each([
       submit();
       refresh();
 
-      expect(speech.phase()).toBe('starting');
-      expect(http.match(isPost)).toEqual([]);
-      expect(composerOf(fixture).draft()).toBe('Hi');
-      expect(hint()).not.toBeNull();
-      speech.cancel();
+      expect(speech.phase()).toBe('idle');
+      expect(capture.release).toHaveBeenCalled();
+      expect(hint()).toBeNull();
+      const post = http.expectOne(isPost);
+      expect(post.request.body.segments).toEqual([{ kind: 'Speech', text: 'Hi' }]);
+      allow('started');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(speech.phase()).toBe('idle');
+      post.flush(workingRun(RUN_A, 1));
     });
+  });
+
+  it('opens no microphone while the request is on its way, so nothing said is wiped by its answer', () => {
+    const speech = composerOf(fixture).speech;
+    const press = () => (element.querySelector('.kc-bar-microphone') as HTMLButtonElement);
+    type('Hi');
+    http
+      .match('/api/speech/status')
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush({ engine: 'Local', ready: true, reason: null, chosenModel: 'Ready' }));
+    refresh();
+    expect(press().getAttribute('aria-disabled')).not.toBe('true');
+
+    sendByButton();
+    refresh();
+
+    expect(press().getAttribute('aria-disabled')).toBe('true');
+    const post = http.expectOne(isPost);
+    expect(speech.phase()).toBe('idle');
+    post.flush(workingRun(RUN_A, 1));
+    refresh();
+    expect(press().getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('tells the other windows that it records and that it stopped', () => {

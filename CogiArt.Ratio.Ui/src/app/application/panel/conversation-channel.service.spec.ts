@@ -33,6 +33,9 @@ describe('ConversationChannelService', () => {
     service.signedOut.subscribe(() => heard.push('signed-out'));
     service.signedIn.subscribe(() => heard.push('signed-in'));
     service.cardSettled.subscribe(() => heard.push('card-settled'));
+    service.speaking.subscribe(() => heard.push('speaking'));
+    service.recordingStarted.subscribe((id) => heard.push(['recording-started', id]));
+    service.recordingEnded.subscribe((id) => heard.push(['recording-ended', id]));
   });
 
   it('posts only event names and run ids', () => {
@@ -67,7 +70,26 @@ describe('ConversationChannelService', () => {
     expect(heard).toEqual([['accepted', { runId: RUN, continuedRunId: null }], 'cleared', 'closed', 'card-waiting', 'signed-out', 'signed-in', 'card-settled']);
   });
 
+  it('posts the recording announcements with the recorder id and nothing else', () => {
+    service.announceSpeaking();
+    service.announceRecordingStarted(RUN);
+    service.announceRecordingEnded(RUN);
+
+    expect(channel.posted).toEqual([{ type: 'speaking' }, { type: 'recording-started', recorderId: RUN }, { type: 'recording-ended', recorderId: RUN }]);
+  });
+
+  it('reports the recording announcements of another window', () => {
+    channel.messages.next({ type: 'speaking' });
+    channel.messages.next({ type: 'recording-started', recorderId: RUN });
+    channel.messages.next({ type: 'recording-ended', recorderId: RUN });
+
+    expect(heard).toEqual(['speaking', ['recording-started', RUN], ['recording-ended', RUN]]);
+  });
+
   it.each([
+    { type: 'recording-started' },
+    { type: 'recording-started', recorderId: 'x' },
+    { type: 'recording-ended', recorderId: 7 },
     null,
     'run-accepted',
     { type: 'other' },

@@ -10,7 +10,8 @@
  * voice and drops the run: a new send, a recording (here or in another window), leaving, sign-out, a new conversation, a closed
  * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
- * said then is dropped. This service never decides a confirmation.
+ * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. This service never decides a
+ * confirmation.
  * @param runId - The id of the run the send of this window started
  */
 import { DOCUMENT } from '@angular/common';
@@ -46,6 +47,7 @@ export class SpokenAnswerService {
   private following: Subscription | null = null;
   private armed = false;
   private primed = false;
+  private announcing = false;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -61,7 +63,9 @@ export class SpokenAnswerService {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.silence());
     this.channel.cardSettled.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (!this.primed) this.output.stop();
+      if (!this.announcing) return;
+      this.announcing = false;
+      this.output.stop();
     });
     let spoke = false;
     effect(() => {
@@ -119,22 +123,24 @@ export class SpokenAnswerService {
     this.announced.clear();
     this.armed = false;
     this.primed = false;
+    this.announcing = false;
   }
 
   private hear(run: RunView): void {
     const cards = run.pending.filter((card) => !this.announced.has(card.id));
     if (cards.length > 0) {
       cards.forEach((card) => this.announced.add(card.id));
-      this.say(spokenCards(cards, this.translate));
+      this.say(spokenCards(cards, this.translate), true);
       return;
     }
 
     const answer = spokenAnswer(run, this.translate);
-    if (answer !== null) this.say(answer);
+    if (answer !== null) this.say(answer, false);
   }
 
-  private say(words: string): void {
+  private say(words: string, announcement: boolean): void {
     if (!this.output.enabled() || this.recordsHere() || this.otherRecordings.active()) return;
+    this.announcing = announcement;
     if (!this.primed) {
       void this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words);
       return;

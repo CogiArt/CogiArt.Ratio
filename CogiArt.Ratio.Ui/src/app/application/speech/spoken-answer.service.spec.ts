@@ -160,6 +160,18 @@ describe('SpokenAnswerService', () => {
     expect(output.read).toEqual(['Done.']);
   });
 
+  it('keeps the answer running when the news that the card was decided comes after it', () => {
+    setup();
+    send();
+    poll(waitingRun(RUN_A, 1, CARD_A));
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+    output.stop.mockClear();
+
+    channel.cardSettled.next();
+
+    expect(output.stop).not.toHaveBeenCalled();
+  });
+
   it('falls silent when the hosted window is hidden or the shell folds the bar', () => {
     setup(true);
     send();

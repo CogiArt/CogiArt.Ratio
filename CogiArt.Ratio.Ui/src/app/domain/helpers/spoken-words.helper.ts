@@ -1,8 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The words Ratio says aloud, built from a run: the last answer (marked first when it rests on content that is not the owner's own
- * words), or the announcement of waiting confirmation cards. The announcement uses only fixed sentences and the app name the owner
+ * The words Ratio says aloud, built from a run: the last answer (marked first unless the server says it rests on the owner's own
+ * words alone), or the announcement of waiting confirmation cards. The announcement uses only fixed sentences and the app name the owner
  * gave: never the text, arguments, tool name or title of a call, and never a sentence of the model.
  * @param run - The run as the API answers it
  * @param cards - The cards that wait and were not announced yet
@@ -22,7 +22,7 @@ export function spokenAnswer(run: RunView, translate: Translate): string | null 
   if (run.status !== ANSWERED) return null;
   const text = [...run.messages].reverse().find((message) => message.role === ASSISTANT_ROLE)?.text.trim();
   if (!text) return null;
-  return run.foreignContent ? [translate(SPOKEN_KEYS.foreign), text].join(SENTENCE_SEPARATOR) : text;
+  return run.foreignContent !== false ? [translate(SPOKEN_KEYS.foreign), text].join(SENTENCE_SEPARATOR) : text;
 }
 
 function cardWords(card: PendingConfirmation, translate: Translate): string[] {

@@ -47,6 +47,7 @@
       <ratio-request-composer
         class="ratio-composer"
         [hidden]="view() === 'past'"
+        [locked]="away()"
         [busy]="busy()"
         [working]="working()"
         [waiting]="waiting()"

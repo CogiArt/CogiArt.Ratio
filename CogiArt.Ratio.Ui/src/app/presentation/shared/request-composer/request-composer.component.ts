@@ -13,10 +13,11 @@
  * buttons in the bar is cancelled, so it never clicks.
  * A recording or talk that begins silences the voice and drops the spoken answer (SpokenAnswerService of the page); while Ratio reads
  * aloud a command stops it, and a quiet line says why a reply could not be spoken. Escape and a taken-over text silence it too. A send
- * emits also while a recording is not done, because the page may hand the text to another app, which takes the spoken words with it.
- * A page that sends to Ratio itself asks holdSendForRecording first: while a recording starts, runs or is recognised nothing is sent,
- * a running one is finished (never cancelled) so its words land in the field, a starting one stays, and a line asks to send again. So
- * nothing said is lost and the spoken answer never reaches an open microphone. Start and end of a recording are announced to the other
+ * emits also while a recording is not done; the page asks holdSendForRecording before it sends or hands the text to another app: while
+ * a recording runs or is recognised nothing leaves, a running one is finished (never cancelled) so its words land in the field, and a
+ * line asks to send again. A recording that is still starting (the permission is asked) has no words yet: it is dropped and the send
+ * goes on. So nothing said is lost and the spoken answer never reaches an open microphone. The microphone is locked while a request
+ * is on its way, because its accepted answer empties the field. Start and end of a recording are announced to the other
  * windows (ConversationChannelService).
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
  * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
@@ -26,7 +27,8 @@
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param errorKey - The i18n key of the last failure, or null
  * @param errorDetailKey - The i18n key of its long form, for the title and for screen readers, or null
- * @param locked - True while the composer is hidden behind another frame: the frame's microphone is locked, so the space bar talks nothing
+ * @param locked - True while the composer is not in front of the owner (behind another frame, on another page, behind a past
+ *   conversation): the frame's microphone is locked, so the space bar talks nothing
  * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
  * @param stopRequested - Emits when the owner presses the stop button of the frame
  * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
@@ -205,13 +207,23 @@ export class RequestComposerComponent {
     this.submitted.emit(segments);
   }
 
-  /** True while a recording is not done: the page must not send then. */
+  /** True while a recording has words on the way: the page must not send then. A start still waiting for the microphone is dropped. */
   holdSendForRecording(): boolean {
-    const phase = this.speech.phase();
-    if (phase === 'idle') return false;
+    if (this.speech.phase() === 'starting') this.speech.cancel();
+    if (this.speech.phase() === 'idle') return false;
     this.sendHeld.set(true);
-    if (phase === 'recording') this.speech.toggle();
+    this.finishRecording();
     return true;
+  }
+
+  /** For a page the owner leaves: a running recording is finished so its words stay in the field, a starting one is dropped. */
+  endRecording(): void {
+    if (this.speech.phase() === 'starting') this.speech.cancel();
+    this.finishRecording();
+  }
+
+  private finishRecording(): void {
+    if (this.speech.phase() === 'recording') this.speech.toggle();
   }
 
   guessRuns(): readonly KcBarRun[] {
