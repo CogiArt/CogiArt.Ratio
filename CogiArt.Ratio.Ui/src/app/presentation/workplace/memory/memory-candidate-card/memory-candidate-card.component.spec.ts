@@ -8,6 +8,7 @@ import { MemoryOverview } from '../../../../domain/models/memory/memory-overview
 import { anchoredCandidate, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
 import { MemoryCandidateCardComponent } from './memory-candidate-card.component';
+import { typeInto } from '../../../../testing/typing.testing';
 
 describe('MemoryCandidateCardComponent', () => {
   beforeEach(() => {
@@ -123,8 +124,7 @@ describe('MemoryCandidateCardComponent', () => {
     fixture.detectChanges();
     const edit = element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement;
     expect(edit.value).toBe('Keep answers short.');
-    edit.value = 'Antworte höchstens in drei Sätzen.';
-    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
+    typeInto(edit, 'Antworte höchstens in drei Sätzen.');
     fixture.detectChanges();
     (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
 
@@ -143,8 +143,7 @@ describe('MemoryCandidateCardComponent', () => {
     expect(counter.textContent?.trim()).toBe('19 / 300');
     expect(edit.getAttribute('maxlength')).toBe('300');
     expect(edit.getAttribute('aria-describedby')).toContain(counter.id);
-    edit.value = 'Short.';
-    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
+    typeInto(edit, 'Short.');
     fixture.detectChanges();
     expect(counter.textContent?.trim()).toBe('6 / 300');
     expect(counter.hasAttribute('aria-live')).toBe(false);
@@ -276,8 +275,7 @@ describe('MemoryCandidateCardComponent', () => {
 
     function type(element: HTMLElement, selector: string, value: string, fixture: { detectChanges: () => void }) {
       const target = field(element, selector);
-      target.value = value;
-      target.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
+      typeInto(target, value);
       fixture.detectChanges();
     }
 

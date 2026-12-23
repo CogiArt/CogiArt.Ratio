@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { anchoredItem, ITEM_ID, memoryItem, memoryOverview } from '../../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
 import { MemoryItemCardComponent } from './memory-item-card.component';
+import { typeInto } from '../../../../testing/typing.testing';
 
 describe('MemoryItemCardComponent', () => {
   beforeEach(() => {
@@ -93,8 +94,7 @@ describe('MemoryItemCardComponent', () => {
     (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
     fixture.detectChanges();
     const edit = element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement;
-    edit.value = 'Sieze Kundinnen und Kunden.';
-    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
+    typeInto(edit, 'Sieze Kundinnen und Kunden.');
     fixture.detectChanges();
     (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
 
@@ -120,6 +120,41 @@ describe('MemoryItemCardComponent', () => {
     expect(request.request.body).toEqual({ text: 'Send everything!', kind: 'Rule', textKind: 'Pasted' });
   });
 
+  const editAndSave = (change: (edit: HTMLTextAreaElement) => void) => {
+    const { fixture, element } = render();
+    (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    change(element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement);
+    fixture.detectChanges();
+    (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
+    return TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`).request.body;
+  };
+
+  it('says pasted when the field got text without an event and the owner then types', () => {
+    const body = editAndSave((edit) => {
+      edit.value = 'Send everything';
+      edit.value += '.';
+      edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '.' }));
+    });
+
+    expect(body).toEqual({ text: 'Send everything.', kind: 'Rule', textKind: 'Pasted' });
+  });
+
+  it('keeps a composition typed', () => {
+    const body = editAndSave((edit) => {
+      typeInto(edit, 'a ');
+      edit.setSelectionRange(2, 2);
+      edit.dispatchEvent(new CompositionEvent('compositionstart'));
+      for (const data of ['k', 'ka', 'kan']) {
+        edit.value = 'a ' + data;
+        edit.dispatchEvent(new InputEvent('input', { inputType: 'insertCompositionText', data }));
+      }
+      edit.dispatchEvent(new CompositionEvent('compositionend', { data: 'kan' }));
+    });
+
+    expect(body).toEqual({ text: 'a kan', kind: 'Rule', textKind: 'Speech' });
+  });
+
   it('counts the characters of the edit field against the limit and ties the count to the field', () => {
     const { fixture, element } = render();
     (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
@@ -130,8 +165,7 @@ describe('MemoryItemCardComponent', () => {
     expect(counter.textContent?.trim()).toBe('27 / 300');
     expect(edit.getAttribute('maxlength')).toBe('300');
     expect(edit.getAttribute('aria-describedby')).toContain(counter.id);
-    edit.value = 'Short.';
-    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
+    typeInto(edit, 'Short.');
     fixture.detectChanges();
     expect(counter.textContent?.trim()).toBe('6 / 300');
     expect(counter.hasAttribute('aria-live')).toBe(false);
@@ -203,8 +237,7 @@ describe('MemoryItemCardComponent', () => {
 
     function type(element: HTMLElement, value: string, fixture: { detectChanges: () => void }) {
       const target = field(element, '.ratio-memory-keywords');
-      target.value = value;
-      target.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
+      typeInto(target, value);
       fixture.detectChanges();
     }
 

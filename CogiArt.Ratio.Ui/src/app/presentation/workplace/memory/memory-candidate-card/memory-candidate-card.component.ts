@@ -40,7 +40,8 @@ import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from 
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
 import { PASTED, RequestSegmentKind } from '../../../../domain/constants/run.constants';
-import { isTypedEdit, TYPED_EDIT_KIND } from '../../../../domain/helpers/typed-edit.helper';
+import { TypedEditTracker } from '../../../../domain/helpers/typed-edit-tracker';
+import { TYPED_EDIT_KIND } from '../../../../domain/helpers/typed-edit.helper';
 import { refuseHeldEnter } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
@@ -69,6 +70,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly editing = signal(false);
   readonly draft = signal('');
   private readonly draftKind = signal<RequestSegmentKind>(TYPED_EDIT_KIND);
+  readonly edits = new TypedEditTracker();
   readonly kindDraft = signal<MemoryKind>('Preference');
   readonly keywordsDraft = signal('');
   readonly busy = signal(false);
@@ -106,6 +108,7 @@ export class MemoryCandidateCardComponent implements OnInit {
     this.kindDraft.set(this.candidate().kind);
     this.keywordsDraft.set(joinKeywords(this.candidate().keywords));
     this.draftKind.set(TYPED_EDIT_KIND);
+    this.edits.reset();
     this.errorKey.set(null);
     this.editing.set(true);
   }
@@ -132,8 +135,10 @@ export class MemoryCandidateCardComponent implements OnInit {
   }
 
   onDraft(event: Event): void {
-    this.draft.set((event.target as HTMLTextAreaElement).value);
-    if (!isTypedEdit(event)) {
+    const previous = this.draft();
+    const next = (event.target as HTMLTextAreaElement).value;
+    this.draft.set(next);
+    if (!this.edits.isTyped(event, previous, next)) {
       this.draftKind.set(PASTED);
     }
   }

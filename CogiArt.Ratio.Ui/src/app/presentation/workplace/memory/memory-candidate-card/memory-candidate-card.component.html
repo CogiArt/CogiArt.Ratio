@@ -36,6 +36,9 @@
       [attr.maxlength]="maxChars"
       [attr.aria-describedby]="'ratio-memory-candidate-count-' + candidate().id"
       [value]="draft()"
+      (beforeinput)="edits.beforeInput($event)"
+      (compositionstart)="edits.compositionStart($event, draft())"
+      (compositionend)="edits.compositionEnd()"
       (input)="onDraft($event)"
       (keydown)="refuseHeldEnter($event)"
     ></textarea>

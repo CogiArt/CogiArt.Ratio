@@ -25,6 +25,13 @@ const ORIGIN_LITERAL = /['"`](Typed|Dictated|Foreign)['"`]/;
 const ORIGIN_KEY = /(?<![A-Za-z0-9_.])(Typed|Dictated|Foreign)\s*:/;
 const ORIGIN_DECLARATION = /\b(?:const|let|var|enum|class|interface|type)\s+KcBarOrigin\b/;
 const ORIGIN_IMPORT = /import\s*\{[^}]*\bKcBarOrigin\b[^}]*\}\s*from\s*'@cogiart\/common\/bar'/;
+const OWN_SPEECH_ORIGIN = /\bKcBarOrigin\s*(?:\??\.\s*(?:TYPED|DICTATED)\b|\[)/;
+const TYPED_EDIT_KIND_NAME = /\bTYPED_EDIT_KIND\b/;
+const TYPED_EDIT_FILE = 'domain/helpers/typed-edit.helper.ts';
+const MEMORY_EDITOR_FILES: readonly string[] = [
+  'presentation/workplace/memory/memory-item-card/memory-item-card.component.ts',
+  'presentation/workplace/memory/memory-candidate-card/memory-candidate-card.component.ts',
+];
 const RULE = 'Rule 6 (AGENTS.md): only Typed and Dictated become Speech; Foreign and everything unknown becomes Pasted.';
 
 const sources = collectFiles(APP_ROOT, (path) => path.endsWith('.ts') && !path.endsWith('.spec.ts'), BUILD_OUTPUT_FOLDERS).map((path) => ({
@@ -34,6 +41,16 @@ const sources = collectFiles(APP_ROOT, (path) => path.endsWith('.ts') && !path.e
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, ''),
 }));
+
+// An owner origin taken by name yields Speech through the mapping helper without naming SPEECH, so it is pinned to one file.
+const ownOriginOffenders = (files: readonly { path: string; text: string }[]) =>
+  files
+    .filter(
+      (file) =>
+        (OWN_SPEECH_ORIGIN.test(file.text) && file.path !== TYPED_EDIT_FILE) ||
+        (TYPED_EDIT_KIND_NAME.test(file.text) && file.path !== TYPED_EDIT_FILE && !MEMORY_EDITOR_FILES.includes(file.path)),
+    )
+    .map((file) => file.path);
 
 describe('Rule 6: Speech segments stay tied to the origins Typed and Dictated', () => {
   it('scans the sources', () => {
@@ -95,5 +112,21 @@ describe('Rule 6: Speech segments stay tied to the origins Typed and Dictated', 
       }
     }
     expect(offenders, RULE).toEqual([]);
+  });
+
+  it('takes an owner origin by name only in the typed-edit helper, and its kind only in the two memory editors', () => {
+    expect(sources.map((source) => source.path)).toEqual(expect.arrayContaining([TYPED_EDIT_FILE, ...MEMORY_EDITOR_FILES]));
+    expect(ownOriginOffenders(sources), RULE).toEqual([]);
+  });
+
+  it('catches a third file that does any of it', () => {
+    const third = [
+      'const kind = segmentKindOfOrigin(KcBarOrigin.TYPED);',
+      'run.origin = KcBarOrigin.DICTATED;',
+      'const origin = KcBarOrigin[name];',
+      'const kind = TYPED_EDIT_KIND;',
+    ].map((text, index) => ({ path: `presentation/third-${index}.component.ts`, text }));
+
+    expect(ownOriginOffenders(third)).toEqual(third.map((file) => file.path));
   });
 });
