@@ -190,6 +190,18 @@ describe('the conversation of the chat panel across reload and close', () => {
     answer(waitingRun(RUN_A, 1));
   });
 
+  it('leaves Escape to the open question and does not close the panel behind it', async () => {
+    await mount();
+    current(RUN_A);
+    answer(waitingRun(RUN_A, 1));
+    startOver();
+
+    document.querySelector('ngb-modal-window')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(channel.announceClosed).not.toHaveBeenCalled();
+    await pressDialog('.cancel-btn');
+  });
+
   it('offers no new conversation while the current one is being read', async () => {
     await mount();
 

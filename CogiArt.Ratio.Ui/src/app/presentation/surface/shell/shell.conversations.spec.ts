@@ -315,6 +315,28 @@ describe('ShellComponent, the start page', () => {
     expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
   }, HOLD_SPEC_TIMEOUT_MS);
 
+  it('holds again when the opening waited for the leave question', async () => {
+    const app = await open([WAITING], '/ratio?conversation=current');
+    await answerCurrent(app, waitingRun);
+    await app.go('/memory');
+    app.element.querySelector('ratio-memory-page')!.appendChild(document.createElement('textarea'));
+    await openFromBell(app);
+    await held();
+    (document.querySelector('ngb-modal-window .btn-danger') as HTMLButtonElement).click();
+    await soon(app);
+    expect(app.router.url).toBe('/ratio?conversation=current');
+    expect(newButton(app).disabled).toBe(true);
+  }, HOLD_SPEC_TIMEOUT_MS);
+
+  it('does not flip the list by itself after the app started on another page with a failed first read', async () => {
+    const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/settings');
+    for (const request of http().match('/api/conversations')) request.flush('', { status: 500, statusText: 'Error' });
+    await settle(app);
+    await app.go('/ratio');
+    expect(app.element.querySelector('#ratio-conversations-error')).not.toBeNull();
+    expect(conversationShown(app)).toBe(false);
+  });
+
   it('still redirects to an unfinished conversation when a later read overtakes the first one', async () => {
     const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio');
     document.dispatchEvent(new Event('visibilitychange'));

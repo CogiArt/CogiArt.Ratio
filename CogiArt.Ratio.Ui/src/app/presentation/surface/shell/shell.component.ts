@@ -110,7 +110,7 @@ export class ShellComponent {
   });
   protected readonly view = computed<ConversationView>(() => {
     const requested = this.requested();
-    if (requested === null) return this.store.failed() && !this.store.loaded() ? 'current' : 'list';
+    if (requested === null) return 'list';
     if (requested === CURRENT_CONVERSATION) return 'current';
     return this.store.conversations().some((item) => item.id === requested && item.current) ? 'current' : 'past';
   });
@@ -179,11 +179,13 @@ export class ShellComponent {
   protected openConversation(conversation: ConversationOverview): void {
     this.notificationsOpen.set(false);
     this.openingHold.hold();
-    this.openView(conversation.current ? CURRENT_CONVERSATION : conversation.id);
+    void this.openView(conversation.current ? CURRENT_CONVERSATION : conversation.id).then((opened) => {
+      if (opened) this.openingHold.hold();
+    });
   }
 
-  protected openView(conversation: string): void {
-    void this.router.navigate([RATIO_URL], { queryParams: { [CONVERSATION_PARAMETER]: conversation } });
+  protected openView(conversation: string): Promise<boolean> {
+    return this.router.navigate([RATIO_URL], { queryParams: { [CONVERSATION_PARAMETER]: conversation } });
   }
 
   protected openNotifications(): void {

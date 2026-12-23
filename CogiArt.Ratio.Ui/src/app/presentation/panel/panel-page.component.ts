@@ -9,7 +9,7 @@
  * the current conversation is taken instead). When the bar says a request was refused because a card waits, it takes the current
  * conversation, which is the waiting one. A sign-out in another window empties the panel at once. New conversation closes it on the server first (after a dialog while a card waits) and is not offered while a run is being read. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
- * (notices have no settings button) and closes by the × control or Escape through ShellSignalService. In a plain browser it needs a
+ * (notices have no settings button) and closes by the × control or Escape (not while a dialog is open) through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
  * @param order - The id of a run to show at start; anything that is no id is ignored
  */
@@ -19,6 +19,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { PanelRunIntakeService } from '../../application/panel/panel-run-intake.service';
@@ -55,6 +56,7 @@ export class PanelPageComponent implements OnInit {
   private readonly document = inject(DOCUMENT);
   private readonly question = inject(NewConversationQuestionService);
   private readonly injector = inject(Injector);
+  private readonly modals = inject(NgbModal);
   readonly conversation = inject(RunConversationService);
   readonly hosted = inject(KcShellHostService).isHosted;
 
@@ -119,7 +121,7 @@ export class PanelPageComponent implements OnInit {
 
   onEscape(event: Event): void {
     const key = event as KeyboardEvent;
-    if (!this.hosted() || key.repeat || key.isComposing) return;
+    if (!this.hosted() || key.repeat || key.isComposing || this.modals.hasOpenModals()) return;
     this.close();
   }
 
