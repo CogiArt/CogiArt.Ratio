@@ -61,7 +61,18 @@ describe('ShellComponent', () => {
       expect(app.element.querySelectorAll('.kc-frame-filter option').length).toBe(4);
       await app.go('/memory');
       flushMemory();
-      expect(app.element.querySelector('.kc-frame-search')).not.toBeNull();
+      expect(app.element.querySelector('.kc-frame-search')?.hasAttribute('inert')).toBe(false);
+    });
+
+    it('keeps the place of search and filter on settings and profile, invisible and out of reach', async () => {
+      const app = await signedIn('/settings');
+      for (const url of ['/settings', '/profile']) {
+        await app.go(url);
+        for (const part of ['.kc-frame-search', '.kc-frame-filter']) {
+          expect(app.element.querySelector(part)?.classList.contains('kc-frame-concealed')).toBe(true);
+          expect(app.element.querySelector(part)?.hasAttribute('inert')).toBe(true);
+        }
+      }
     });
 
     it('lists Ratio and the memory in the rail and puts profile and settings at its foot', async () => {
