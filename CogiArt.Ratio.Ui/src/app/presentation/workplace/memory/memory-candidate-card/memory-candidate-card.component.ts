@@ -37,6 +37,7 @@ import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/me
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
+import { refuseHeldEnter, refuseHeldKey } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
 @Component({
@@ -67,6 +68,8 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly maxChars = MEMORY_ITEM_MAX_CHARS;
+  readonly refuseHeldKey = refuseHeldKey;
+  readonly refuseHeldEnter = refuseHeldEnter;
   readonly kinds = MEMORY_KINDS;
   readonly kindKeys = MEMORY_KIND_KEYS;
   readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED || this.candidate().status === CANDIDATE_EXPIRED);

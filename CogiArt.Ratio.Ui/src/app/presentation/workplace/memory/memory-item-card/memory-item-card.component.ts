@@ -35,6 +35,7 @@ import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from 
 import { MemoryItem } from '../../../../domain/models/memory/memory-item.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
+import { refuseHeldEnter, refuseHeldKey } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
 @Component({
@@ -64,6 +65,8 @@ export class MemoryItemCardComponent {
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly maxChars = MEMORY_ITEM_MAX_CHARS;
+  readonly refuseHeldKey = refuseHeldKey;
+  readonly refuseHeldEnter = refuseHeldEnter;
   readonly kinds = MEMORY_KINDS;
   readonly kindKeys = MEMORY_KIND_KEYS;
   readonly dateFormat = MEMORY_DATE_FORMAT;

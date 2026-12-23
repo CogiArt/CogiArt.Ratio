@@ -37,6 +37,7 @@
       [attr.aria-describedby]="'ratio-memory-candidate-count-' + candidate().id"
       [value]="draft()"
       (input)="onDraft($event)"
+      (keydown)="refuseHeldEnter($event)"
     ></textarea>
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
@@ -72,7 +73,7 @@
         {{ 'ratio.memory.delete' | translate }}
       </button>
     } @else if (editing()) {
-      <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()"
+      <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()" (keydown)="refuseHeldKey($event)"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.save' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.save' | translate }}
@@ -84,7 +85,7 @@
       </button>
     } @else {
       @if (hasText() && !needsKeywords()) {
-        <button type="button" class="btn btn-primary btn-sm ratio-memory-accept" [disabled]="busy()" (click)="accept()"
+        <button type="button" class="btn btn-primary btn-sm ratio-memory-accept" [disabled]="busy()" (click)="accept()" (keydown)="refuseHeldKey($event)"
           [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.accept' | translate), text: cardLabel() }"
         >
           {{ 'ratio.memory.accept' | translate }}
@@ -95,7 +96,7 @@
       >
         {{ 'ratio.memory.change' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-reject" [disabled]="busy()" (click)="reject()"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-reject" [disabled]="busy()" (click)="reject()" (keydown)="refuseHeldKey($event)"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.reject' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.reject' | translate }}

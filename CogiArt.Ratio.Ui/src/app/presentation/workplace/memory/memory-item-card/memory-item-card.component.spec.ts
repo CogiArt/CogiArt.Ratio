@@ -382,4 +382,35 @@ describe('MemoryItemCardComponent', () => {
     expect(document.activeElement).toBe(element.querySelector('.ratio-memory-change'));
     element.remove();
   });
+  function press(element: HTMLElement, selector: string, key: string, repeat: boolean): boolean {
+    const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+    element.querySelector(selector)!.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  function edit(fixture: { detectChanges(): void }, element: HTMLElement): void {
+    (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  it.each(['Enter', ' '])('takes a repeating %j keydown away from the buttons that write, a first press stays', (key) => {
+    const { fixture, element } = render();
+    const refused = (selector: string) => {
+      expect(press(element, selector, key, true)).toBe(true);
+      expect(press(element, selector, key, false)).toBe(false);
+    };
+
+    refused('.ratio-memory-withdraw');
+    edit(fixture, element);
+    refused('.ratio-memory-save');
+  });
+
+  it('lets a repeating Enter type no line into the editor, a first press stays', () => {
+    const { fixture, element } = render();
+    edit(fixture, element);
+
+    expect(press(element, '.ratio-memory-edit', 'Enter', true)).toBe(true);
+    expect(press(element, '.ratio-memory-edit', 'Enter', false)).toBe(false);
+    expect(press(element, '.ratio-memory-edit', ' ', true)).toBe(false);
+  });
 });

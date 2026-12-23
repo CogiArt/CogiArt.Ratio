@@ -37,6 +37,7 @@
       [attr.aria-describedby]="'ratio-memory-item-count-' + item().id"
       [value]="draft()"
       (input)="onDraft($event)"
+      (keydown)="refuseHeldEnter($event)"
     ></textarea>
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-item-count-' + item().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
@@ -71,7 +72,7 @@
         {{ 'ratio.memory.delete' | translate }}
       </button>
     } @else if (editing()) {
-      <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()"
+      <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()" (keydown)="refuseHeldKey($event)"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.save' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.save' | translate }}
@@ -87,7 +88,7 @@
       >
         {{ 'ratio.memory.change' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-withdraw" [disabled]="busy()" (click)="withdraw()"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-withdraw" [disabled]="busy()" (click)="withdraw()" (keydown)="refuseHeldKey($event)"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ((undo() ? 'ratio.memory.undo' : 'ratio.memory.withdraw') | translate), text: cardLabel() }"
       >
         {{ (undo() ? 'ratio.memory.undo' : 'ratio.memory.withdraw') | translate }}

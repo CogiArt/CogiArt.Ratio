@@ -197,7 +197,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   size, or the window becomes visible again); each of these, a programmatic scroll and a new width or height of the log hold the buttons again. The
   owner's own scroll does not. Memory cards (Keep, Change, Reject) are not held.
   A repeating (held) Enter or Space never presses Allow or Decline (`refuseHeldKey`): the browser would otherwise click a button that
-  only got the focus while the key was already down.
+  only got the focus while the key was already down. The same holds for the memory cards' Keep,
+  Reject, Withdraw and Save, and a repeating Enter types nothing into a card's text editor (`refuseHeldEnter`).
   "New conversation" on an empty page first shows the current conversation. The panel does not offer it while a run is being read,
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to

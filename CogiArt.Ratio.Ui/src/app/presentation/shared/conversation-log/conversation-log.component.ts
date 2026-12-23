@@ -15,7 +15,6 @@ import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component,
 import { TranslateModule } from '@ngx-translate/core';
 import {
   APPROVE,
-  BUTTON_ACTIVATION_KEYS,
   CALL_NOTICE_KEYS,
   CHAT_EMPTY_KEY,
   DECISION_TRACE_KEYS,
@@ -35,6 +34,7 @@ import { PendingConfirmation } from '../../../domain/models/runs/pending-confirm
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { refuseHeldKey } from '../held-key.helper';
 import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.component';
 
 @Component({
@@ -62,6 +62,7 @@ export class ConversationLogComponent {
   readonly approve = APPROVE;
   readonly decline = DECLINE;
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
+  readonly refuseHeldKey = refuseHeldKey;
   readonly outcomeUnknown = OUTCOME_UNKNOWN;
   private readonly itemCount = computed(() =>
     this.conversation.runs().reduce(
@@ -114,12 +115,6 @@ export class ConversationLogComponent {
   onLogScroll(): void {
     const log = this.chatLog().nativeElement;
     this.followEnd = log.scrollHeight - log.scrollTop - log.clientHeight <= FOLLOW_END_THRESHOLD_PX;
-  }
-
-  refuseHeldKey(event: KeyboardEvent): void {
-    if (event.repeat && BUTTON_ACTIVATION_KEYS.includes(event.key)) {
-      event.preventDefault();
-    }
   }
 
   callNoticeKey(notice: CallNotice): string {
