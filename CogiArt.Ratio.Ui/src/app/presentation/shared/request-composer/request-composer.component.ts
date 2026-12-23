@@ -13,8 +13,11 @@
  * buttons in the bar is cancelled, so it never clicks.
  * A recording or talk that begins silences the voice and drops the spoken answer (SpokenAnswerService of the page); while Ratio reads
  * aloud a command stops it, and a quiet line says why a reply could not be spoken. Escape and a taken-over text silence it too. A send
- * ends a recording that starts or runs and drops what it heard (the written words go out), so the spoken answer never reaches an open
- * microphone. Start and end of a recording are announced to the other windows (ConversationChannelService).
+ * emits also while a recording is not done, because the page may hand the text to another app, which takes the spoken words with it.
+ * A page that sends to Ratio itself asks holdSendForRecording first: while a recording starts, runs or is recognised nothing is sent,
+ * a running one is finished (never cancelled) so its words land in the field, a starting one stays, and a line asks to send again. So
+ * nothing said is lost and the spoken answer never reaches an open microphone. Start and end of a recording are announced to the other
+ * windows (ConversationChannelService).
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
  * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
@@ -74,6 +77,7 @@ import {
   SEGMENT_MORE_ROWS_KEY,
   SEGMENT_REMOVE_PASTED_KEY,
   SEGMENT_REMOVE_SPEECH_KEY,
+  SEND_HELD_KEY,
   TRAILING_WHITESPACE,
 } from '../../../domain/constants/run.constants';
 import { SPOKEN_KEYS } from '../../../domain/constants/voice.constants';
@@ -132,6 +136,7 @@ export class RequestComposerComponent {
   readonly errorParams = input<Readonly<Record<string, string>>>({});
   readonly roleIconPressed = output<void>();
   readonly composing = signal(false);
+  private readonly sendHeld = signal(false);
 
   readonly escapeScope = computed(() => (this.shellControls() ? KcBarEscapeScope.DOCUMENT : KcBarEscapeScope.BAR));
   readonly settingsIcon = faGear;
@@ -145,6 +150,7 @@ export class RequestComposerComponent {
   readonly pasted = PASTED;
   readonly moreRowsKey = SEGMENT_MORE_ROWS_KEY;
   readonly hasText = computed(() => hasContent(this.segments(), this.draft()));
+  readonly sendHeldKey = computed(() => (this.sendHeld() && this.hasText() ? SEND_HELD_KEY : null));
   readonly blockFirst = computed(() => this.shellControls() && this.segments().length > 0 && this.draft().length === 0);
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.hasText());
 
@@ -195,8 +201,17 @@ export class RequestComposerComponent {
       return;
     }
 
-    if (isMicrophoneOpen(this.speech.phase())) this.speech.cancel();
+    this.sendHeld.set(false);
     this.submitted.emit(segments);
+  }
+
+  /** True while a recording is not done: the page must not send then. */
+  holdSendForRecording(): boolean {
+    const phase = this.speech.phase();
+    if (phase === 'idle') return false;
+    this.sendHeld.set(true);
+    if (phase === 'recording') this.speech.toggle();
+    return true;
   }
 
   guessRuns(): readonly KcBarRun[] {
@@ -225,6 +240,7 @@ export class RequestComposerComponent {
   }
 
   clear(): void {
+    this.sendHeld.set(false);
     this.segments.set([]);
     this.draft.set('');
   }

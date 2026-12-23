@@ -6,9 +6,12 @@ import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KC_HANDOVER_ID } from '@cogiart/common/bar';
+import { SpeechCorrectionOutcome } from '@cogiart/common/speech';
+import { AudioCaptureService } from '@cogiart/common/speech/media/audio-capture.service';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
 import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/conversation-broadcast.channel';
 import { fakeShellBridge, shellBridgeProvider } from '../../testing/fake-shell-bridge.testing';
+import { fakeAudioCapture } from '../../testing/fake-audio-capture.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
 import { beforeInput, inputEvent, pasteEvent } from '../../testing/input-events.testing';
 import { ratioTestProviders } from '../../testing/ratio-test-providers.testing';
@@ -32,9 +35,11 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
   let fixture: ComponentFixture<BarPageComponent>;
   let element: HTMLElement;
   let http: HttpTestingController;
+  let capture: ReturnType<typeof fakeAudioCapture>;
 
   function mount(state = 'SignedIn'): void {
     bridge = fakeShellBridge();
+    capture = fakeAudioCapture();
     session = new FakeSessionState(state as SessionStateName);
     TestBed.configureTestingModule({
       imports: [BarPageComponent],
@@ -47,6 +52,7 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
         { provide: SessionStateService, useValue: session },
         { provide: ConversationBroadcastChannel, useValue: channel },
         { provide: KC_HANDOVER_ID, useValue: () => ID },
+        { provide: AudioCaptureService, useValue: capture },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -209,6 +215,66 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
 
       expect(field().value).toBe(QUESTION);
       expect(element.querySelector('#ratio-chat-error')?.textContent).toContain('bar.handover-busy');
+    });
+
+    it.each([
+      ['Enter', () => enter()],
+      ['the send button', () => (element.querySelector('.kc-bar-send') as HTMLButtonElement).click()],
+    ])('hands over the typed and the spoken words when %s routes a request while recording', async (_way, submit) => {
+      mount();
+      fixture.autoDetectChanges();
+      type(`${QUESTION} `);
+      composerOf(fixture).speech.toggle();
+      await flush();
+      expect(composerOf(fixture).speech.phase()).toBe('recording');
+
+      submit();
+      settle();
+
+      expect(capture.release).not.toHaveBeenCalled();
+      expect(capture.stop).toHaveBeenCalledTimes(1);
+      http
+        .expectOne((request) => request.url.endsWith('/speech/transcribe'))
+        .flush({ text: 'and remind me', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+      await vi.waitFor(async () => {
+        await flush();
+        expect(handOvers()).toHaveLength(1);
+      });
+
+      expect(handOvers().map((entry) => entry.runs.map((run) => run.text).join(''))).toEqual([`${QUESTION} and remind me`]);
+      expect(element.querySelector('#ratio-chat-send-held')).toBeNull();
+      http.expectNone(RUNS_URL);
+      result('taken');
+      await flush();
+    });
+
+    it.each([
+      ['Enter', () => enter()],
+      ['the send button', () => (element.querySelector('.kc-bar-send') as HTMLButtonElement).click()],
+    ])('finishes the recording first when %s sends a request for Ratio, and sends it on the next send', async (_way, submit) => {
+      mount();
+      type('Hello ');
+      composerOf(fixture).speech.toggle();
+      await flush();
+
+      submit();
+      releaseEnter();
+      settle();
+
+      http.expectNone(RUNS_URL);
+      expect(handOvers()).toEqual([]);
+      expect(capture.stop).toHaveBeenCalledTimes(1);
+      expect(capture.release).not.toHaveBeenCalled();
+      expect(element.querySelector('#ratio-chat-send-held')).not.toBeNull();
+      http
+        .expectOne((request) => request.url.endsWith('/speech/transcribe'))
+        .flush({ text: 'there', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+      await flush();
+
+      submit();
+
+      expect(sentSegments()).toEqual([{ kind: 'Speech', text: 'Hello there' }]);
+      expect(handOvers()).toEqual([]);
     });
 
     it('sends a request meant for Ratio to Ratio', () => {

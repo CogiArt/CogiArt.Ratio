@@ -839,9 +839,13 @@ taking or giving text.**
   send handler, `follow(runId)` after acceptance); it reads that run every second while spoken replies are on (so the bar polls
   its own run then). The voice state is asked once the recognition status answered. The panel and the
   hosted main page never speak. A window that starts to speak says so on the channel (event only) and the others stop.
-- **Never into a microphone (rule 6):** a send ends a recording that is starting or running and drops what it heard (the written
-  text goes out). Nothing is said while this window's recording is not idle, also while its words are still recognised; what would
-  have been said then is dropped. A recording announces start and end on the channel (event and a random recorder id, no content):
+- **Never into a microphone (rule 6):** Ratio's own send (bar and main page, Enter and button) sends nothing while this window's
+  recording is starting, running or being recognised (`RequestComposerComponent.holdSendForRecording`): a running one is finished, never
+  cancelled, so its words land in the field as dictated; a starting one stays; the field keeps its text, the line
+  `ratio.chat.send-held` asks the owner to send again. An empty field has no send, so the recording just goes on. A send the hosted
+  bar routes to another app leaves the recording alone: the library's hand-over ends it and waits for its text, so the spoken words
+  go along (specs `spoken-answer.pages.spec.ts`, `bar-page.handover.spec.ts`). Nothing is said while this window's recording is not idle, also while its words are still
+  recognised; what would have been said then is dropped. A recording announces start and end on the channel (event and a random recorder id, no content):
   other windows fall silent at once and say nothing until it ends, at most 35 s after its last announcement
   (`OtherRecordingsService`).
 - **What is said:** the run's last answer, prefixed by a fixed sentence when `RunView.foreignContent` is set (pasted text or any

@@ -61,6 +61,7 @@
   "ratio.chat.segment-remove": "Remove",
   "ratio.chat.segment-remove-pasted": "Remove pasted text {{n}}",
   "ratio.chat.segment-remove-speech": "Remove written text {{n}}",
+  "ratio.chat.send-held": "Not sent yet. Send again once your words are in the field.",
   "ratio.chat.title": "Conversation",
   "ratio.chat.working": "Ratio is working …",
   "ratio.chat.working-confirmed": "The confirmed call is running …",

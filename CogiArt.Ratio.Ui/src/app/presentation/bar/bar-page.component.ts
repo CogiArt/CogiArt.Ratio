@@ -171,6 +171,12 @@ export class BarPageComponent implements OnInit {
       return;
     }
 
+    if (this.composer().holdSendForRecording()) {
+      this.errorKey.set(null);
+      this.started.set(false);
+      return;
+    }
+
     this.busy.set(true);
     this.errorKey.set(null);
     this.started.set(false);

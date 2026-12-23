@@ -199,6 +199,7 @@ export class MainPageComponent {
   }
 
   send(segments: RequestSegment[]): void {
+    if (this.composer()?.holdSendForRecording()) return;
     this.log().follow();
     this.spoken.prepare();
     this.conversation.send(

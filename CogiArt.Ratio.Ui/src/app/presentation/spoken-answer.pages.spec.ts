@@ -8,10 +8,13 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { KcBarOrigin } from '@cogiart/common/bar';
+import { SpeechCorrectionOutcome } from '@cogiart/common/speech';
+import { AudioCaptureService } from '@cogiart/common/speech/media/audio-capture.service';
 import { POLL_INTERVAL_MS } from '../domain/constants/run.constants';
 import { EMPTY_RUN_MEMORY } from '../domain/constants/memory.constants';
 import { RunView } from '../domain/models/runs/run-view.interface';
 import { conversationChannelProvider, fakeConversationChannel } from '../testing/conversation-channel.testing';
+import { fakeAudioCapture } from '../testing/fake-audio-capture.testing';
 import { fakeSpeechOutput, speechOutputProvider } from '../testing/fake-speech-output.testing';
 import { beforeInput, inputEvent } from '../testing/input-events.testing';
 import { ratioTestProviders } from '../testing/ratio-test-providers.testing';
@@ -29,14 +32,16 @@ describe.each([
   let fixture: ComponentFixture<BarPageComponent | MainPageComponent>;
   let element: HTMLElement;
   let http: HttpTestingController;
+  let capture: ReturnType<typeof fakeAudioCapture>;
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     output = fakeSpeechOutput();
     channel = fakeConversationChannel();
+    capture = fakeAudioCapture();
     TestBed.configureTestingModule({
       imports: [page],
-      providers: [...ratioTestProviders(), provideRouter([]), speechOutputProvider(output), conversationChannelProvider(channel)],
+      providers: [...ratioTestProviders(), provideRouter([]), speechOutputProvider(output), conversationChannelProvider(channel), { provide: AudioCaptureService, useValue: capture }],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent<BarPageComponent | MainPageComponent>(page);
@@ -107,21 +112,79 @@ describe.each([
     refresh();
   };
 
-  it('ends a running recording on send, keeps the typed words and reads the answer', () => {
+  const isPost = (request: { method: string; url: string }) => request.method === 'POST' && request.url === '/api/runs';
+  const hint = () => element.querySelector('#ratio-chat-send-held');
+  const sendByButton = (): void => (element.querySelector('.kc-bar-send') as HTMLButtonElement).click();
+  const sendByEnter = (): void => {
+    const field = element.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    field.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+  };
+  const record = async () => {
     const speech = composerOf(fixture).speech;
-    type('Hi');
-    void speech.toggle();
-    expect(speech.phase()).not.toBe('idle');
-
-    (element.querySelector('.kc-bar-send') as HTMLButtonElement).click();
-
-    expect(speech.phase()).toBe('idle');
-    const post = http.expectOne((request) => request.method === 'POST' && request.url === '/api/runs');
-    expect(post.request.body.segments).toEqual([{ kind: 'Speech', text: 'Hi' }]);
-    post.flush(workingRun(RUN_A, 1));
+    speech.toggle();
+    await vi.advanceTimersByTimeAsync(0);
     refresh();
-    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
-    expect(output.said()).toEqual(['Here you go.']);
+    expect(speech.phase()).toBe('recording');
+    return speech;
+  };
+  const recognise = (text: string): void => {
+    http
+      .expectOne((request) => request.url.endsWith('/speech/transcribe'))
+      .flush({ text, beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+    refresh();
+  };
+
+  describe.each([
+    ['the send button', sendByButton],
+    ['Enter', sendByEnter],
+  ] as const)('sending with %s while a recording is not done', (_way, submit) => {
+    it('sends nothing, finishes the recording, and the second send carries the spoken words', async () => {
+      type('Hi ');
+      const speech = await record();
+
+      submit();
+      refresh();
+
+      expect(speech.phase()).toBe('sending');
+      expect(capture.release).not.toHaveBeenCalled();
+      expect(http.match(isPost)).toEqual([]);
+      expect(output.prepare).not.toHaveBeenCalled();
+      expect(hint()?.textContent).toContain('ratio.chat.send-held');
+
+      submit();
+      refresh();
+      expect(http.match(isPost)).toEqual([]);
+
+      recognise('there');
+      expect(composerOf(fixture).draft()).toBe('Hi there');
+
+      submit();
+      const post = http.expectOne(isPost);
+      expect(post.request.body.segments).toEqual([{ kind: 'Speech', text: 'Hi there' }]);
+      post.flush(workingRun(RUN_A, 1));
+      refresh();
+      expect(hint()).toBeNull();
+      tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+      expect(output.said()).toEqual(['Here you go.']);
+    });
+
+    it('leaves a starting recording running and keeps the text', async () => {
+      capture.start.mockImplementation(() => new Promise<string>(() => undefined));
+      type('Hi');
+      const speech = composerOf(fixture).speech;
+      speech.toggle();
+      refresh();
+
+      submit();
+      refresh();
+
+      expect(speech.phase()).toBe('starting');
+      expect(http.match(isPost)).toEqual([]);
+      expect(composerOf(fixture).draft()).toBe('Hi');
+      expect(hint()).not.toBeNull();
+      speech.cancel();
+    });
   });
 
   it('tells the other windows that it records and that it stopped', () => {

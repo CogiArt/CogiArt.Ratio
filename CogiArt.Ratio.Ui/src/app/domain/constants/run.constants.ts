@@ -35,6 +35,7 @@ export const PASTED: RequestSegmentKind = 'Pasted';
 export const SEGMENT_REMOVE_PASTED_KEY = 'ratio.chat.segment-remove-pasted';
 export const SEGMENT_REMOVE_SPEECH_KEY = 'ratio.chat.segment-remove-speech';
 export const SEGMENT_MORE_ROWS_KEY = 'ratio.chat.more-rows';
+export const SEND_HELD_KEY = 'ratio.chat.send-held';
 export const DICTATION_SEPARATOR = ' ';
 export const TRAILING_WHITESPACE = /\s$/;
 export const RUNS_PATH = '/api/runs';

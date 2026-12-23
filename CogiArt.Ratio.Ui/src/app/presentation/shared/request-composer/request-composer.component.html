@@ -23,7 +23,7 @@
   (stopRequested)="stopRequested.emit()"
   (dictated)="dictated($event)"
 >
-  @if (activityKey() || waiting() || errorKey() || voice.failureKey()) {
+  @if (activityKey() || waiting() || errorKey() || sendHeldKey() || voice.failureKey()) {
     <div kcBarStatus class="ratio-chat-status" [class.ratio-chat-status-line]="shellControls()">
       @if (activityKey(); as key) {
         <p id="ratio-chat-working" class="ratio-chat-working" role="status" [attr.title]="shellControls() ? (key | translate) : null">
@@ -36,7 +36,11 @@
         <p id="ratio-chat-decide-first" class="ratio-chat-hint">{{ 'ratio.chat.decide-first' | translate }}</p>
       }
 
-      @if (!errorKey() && voice.failureKey(); as key) {
+      @if (sendHeldKey(); as key) {
+        <p id="ratio-chat-send-held" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
+      }
+
+      @if (!errorKey() && !sendHeldKey() && voice.failureKey(); as key) {
         <p id="ratio-chat-voice-hint" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
       }
 

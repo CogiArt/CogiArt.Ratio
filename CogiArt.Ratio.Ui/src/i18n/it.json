@@ -61,6 +61,7 @@
   "ratio.chat.segment-remove": "Rimuovi",
   "ratio.chat.segment-remove-pasted": "Rimuovi il testo incollato {{n}}",
   "ratio.chat.segment-remove-speech": "Rimuovi il testo scritto {{n}}",
+  "ratio.chat.send-held": "Non ancora inviato. Invia di nuovo quando le tue parole sono nel campo.",
   "ratio.chat.title": "Conversazione",
   "ratio.chat.working": "Ratio sta lavorando …",
   "ratio.chat.working-confirmed": "La chiamata confermata è in corso …",
