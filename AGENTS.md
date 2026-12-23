@@ -199,8 +199,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   A held key never presses anything: CogiArt.Common's `kcRefuseHeldKey` stands on the button rows of the confirmation card (Allow,
   Decline) and of the memory cards (all buttons, Delete included) and on the request composer: a repeating Enter does nothing there, and
   a Space release presses a button only when that Space went down on it. The directive leaves a textarea its line breaks, so the
-  memory text editors keep Ratio's `refuseHeldEnter`. Proven by specs and once in headless Edge with auto-repeat keys on Allow (no
-  request; a fresh Enter sends one).
+  memory text editors keep Ratio's `refuseHeldEnter`. Proven by specs; in headless Edge only on Allow: auto-repeat Enter and auto-repeat
+  Space with its release sent no request, a fresh Enter and a fresh Space sent one. The memory card buttons are proven in jsdom only.
   "New conversation" on an empty page first shows the current conversation. The panel does not offer it while a run is being read,
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
@@ -373,7 +373,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (library; Ctrl+Enter does nothing special). The provenance cases run in the library (`src/bar/field`, `src/bar/provenance`); Ratio's
   `main-page.rule6-contract.spec.ts` drives the real page with the same events. Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
   (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
-  it (runs, cards and the draft survive), the memory and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
+  it (runs, cards and the draft survive), the memory, profile and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
   its memory part read once (no polling). Requests of the main page and of the cards end with the component (no polling after logout).
   Any other `409` refusal on a card in the run view makes the page re-read that run's memory part; the re-read gives current data
   because the server filters it (see "Run view"; not for a run still `None` or `Pending`). Hiding the main page may lose the
@@ -642,6 +642,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - Confirmation card: `conversation-log.component.scss` gives Allow and Decline the 2px focus outline of the library's cards, because the
   card is Ratio's own (in `/panel`, outside a role class, Bootstrap's halo was invisible). Allow is the role colour in the frame and the
   primary action colour in `/panel`. The memory cards in `/panel` have no such rule.
+- The foot of the memory note cards still carries the class `card-body`: the role colour no longer needs it (the library colours every
+  primary button below a role class), the small button size of the card interior still comes from it.
 - **Missing in the frame / library** (not rebuilt in Ratio):
   1. `kc-note-card` has a level-2 title, the same level as the section header above it; the app sections of `kc-app-sections` and
      Ratio's own sections below them are level 2 too.
@@ -658,7 +660,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   another app opens `/settings` or `/profile` at the section. `provideSectionOutline` keeps the page while the memory page holds an open
   editor. A click on another app's row loads `/__shell/open` (cancelled by the shell).
 - The `section` query parameter of the settings (notices of the main page) works as before.
-- Proven by specs and once in headless Edge (390, 780, 1280 px, light and dark, plain and with a faked shell). **Never seen in Ianus.**
+- Proven by specs and once in headless Edge (390, 780, 1280 px, light and dark, plain and with a faked shell). A jump asking for
+  height 120 landed at 120 on the settings; the profile page is too short to scroll, so a jump there cannot reach the asked height
+  (686 at 800 px window height). **Never seen in Ianus.**
+- `provideSectionOutline` is Ratio's own answer and covers only the memory page: half-typed input in a settings card is lost when a
+  jump leaves the settings.
 
 ## Client shell (Ianus)
 
