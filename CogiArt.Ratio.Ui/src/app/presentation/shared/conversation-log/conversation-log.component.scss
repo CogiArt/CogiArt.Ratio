@@ -122,6 +122,12 @@
 .ratio-confirm-actions {
   display: flex;
   gap: var(--spaceSm);
+
+  .btn:focus-visible {
+    outline: var(--focusRingWidth) solid var(--colorFocus);
+    outline-offset: var(--focusRingOffset);
+    box-shadow: none;
+  }
 }
 
 .ratio-decision-trace {
