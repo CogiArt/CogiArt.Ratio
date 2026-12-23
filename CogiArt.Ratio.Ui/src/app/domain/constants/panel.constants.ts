@@ -16,6 +16,7 @@ export const CARD_WAITING_MESSAGE = 'card-waiting';
 export const SIGNED_OUT_MESSAGE = 'signed-out';
 export const SIGNED_IN_MESSAGE = 'signed-in';
 export const CARD_SETTLED_MESSAGE = 'card-settled';
+export const SPEAKING_MESSAGE = 'speaking';
 export const RUN_ACTIVITY_MESSAGE = 'run-activity';
 export const PANEL_EMPTY_KEY = 'ratio.panel.empty';
 export const PANEL_EXPIRED_KEY = 'ratio.panel.expired';

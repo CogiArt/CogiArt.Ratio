@@ -20,4 +20,5 @@ export interface RunView {
   calls?: CallLine[];
   memory: RunMemory;
   sequence?: number;
+  foreignContent?: boolean;
 }

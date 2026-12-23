@@ -172,7 +172,7 @@ export class RunConversationService {
     return !moving && !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }
 
-  send(segments: RequestSegment[], accepted: () => void): void {
+  send(segments: RequestSegment[], accepted: (view: RunView) => void, refused?: () => void): void {
     this.touch();
     const previous = this.runs().at(-1)?.id ?? null;
     this.lapsedRuns.set(new Set());
@@ -181,9 +181,13 @@ export class RunConversationService {
       (view) => {
         this.touch();
         this.append(view);
-        accepted();
+        accepted(view);
       },
-      (error) => (waitingRunIdOf(error) === null ? this.repeatDroppedRestore() : this.restore()),
+      (error) => {
+        refused?.();
+        if (waitingRunIdOf(error) === null) this.repeatDroppedRestore();
+        else this.restore();
+      },
     );
   }
 

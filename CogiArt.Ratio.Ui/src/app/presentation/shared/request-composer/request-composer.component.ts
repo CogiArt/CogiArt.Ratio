@@ -11,6 +11,8 @@
  * A held Enter never submits: the library's field does that itself and, after the window gained the focus or a text was taken over
  * (receive), sends a plain Enter only on its release. The composer adds what the field cannot see: a repeating Enter on one of the
  * buttons in the bar is cancelled, so it never clicks.
+ * A recording or talk that begins silences the voice and drops the spoken answer (SpokenAnswerService of the page); while Ratio reads
+ * aloud a command stops it, and a quiet line says why a reply could not be spoken.
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
  * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
@@ -58,9 +60,9 @@ import {
   KcBarTrailingDirective,
 } from '@cogiart/common/bar';
 import { COMMAND_ICONS, KcIconCommandDirective, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
-import { SpeechInputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
+import { SpeechInputController, SpeechOutputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faGear, faPaste } from '@fortawesome/free-solid-svg-icons';
+import { faGear, faPaste, faStop } from '@fortawesome/free-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
@@ -72,6 +74,8 @@ import {
   SEGMENT_REMOVE_SPEECH_KEY,
   TRAILING_WHITESPACE,
 } from '../../../domain/constants/run.constants';
+import { SPOKEN_KEYS } from '../../../domain/constants/voice.constants';
+import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
 import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
 import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-origin.helper';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
@@ -93,6 +97,10 @@ export class RequestComposerComponent {
   private readonly injector = inject(Injector);
 
   readonly speech = inject(SpeechInputController);
+  readonly voice = inject(SpeechOutputController);
+  private readonly spokenAnswer = inject(SpokenAnswerService, { optional: true });
+  readonly stopVoiceKey = SPOKEN_KEYS.stop;
+  readonly stopVoiceIcon = faStop;
   readonly busy = input(false);
   readonly working = input(false);
   readonly waiting = input(false);
@@ -138,6 +146,17 @@ export class RequestComposerComponent {
       speechSettings.revision();
       untracked(() => this.speech.refresh());
     });
+    effect(() => {
+      if (this.speech.status() !== null) untracked(() => this.voice.refresh());
+    });
+    effect(() => {
+      if (this.speech.phase() !== 'idle') untracked(() => this.silenceVoice());
+    });
+  }
+
+  silenceVoice(): void {
+    if (this.spokenAnswer) this.spokenAnswer.silence();
+    else this.voice.stop();
   }
 
   send(submission: KcBarSubmission): void {

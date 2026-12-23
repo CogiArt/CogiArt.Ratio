@@ -27,6 +27,8 @@
  * continues that run. The hint goes when panel or main page say the card no longer waits, when a new conversation starts and
  * when the bar is shown again. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
  * drops a request on its way. A key still held from another window sends nothing (the library's field and the composer see to it).
+ * The bar is the window that reads the answer of its own request aloud (SpokenAnswerService) when spoken replies are on; Escape,
+ * fold, a hidden answer, a hand-over and anything that ends the session stop it.
  * Hosted in a shell of contract 2 the bar also hands text over to the other apps' bars and takes theirs (BarHandOverService).
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
@@ -47,6 +49,7 @@ import { ConversationChannelService } from '../../application/panel/conversation
 import { retryTransient } from '../../application/runs/retry-transient.helper';
 import { runErrorKey, waitingRunIdOf } from '../../application/runs/run-error-key.helper';
 import { RunsService } from '../../application/runs/runs.service';
+import { SpokenAnswerService } from '../../application/speech/spoken-answer.service';
 import { pageAccess } from '../../application/session/page-access.helper';
 import { ShellSignalService } from '../../application/shell/shell-signal.service';
 import { provideBarSpeechSettingsOpener } from '../../application/speech/provide-bar-speech-settings-opener';
@@ -64,7 +67,7 @@ const CONVERSATION_EXPIRED_KEY = 'ratio.bar.expired';
 @Component({
   selector: 'ratio-bar-page',
   imports: [TranslateModule, RouterLink, RequestComposerComponent, BarAccessFrameComponent],
-  providers: [provideBarSpeechSettingsOpener(), BarHandOverService],
+  providers: [provideBarSpeechSettingsOpener(), BarHandOverService, SpokenAnswerService],
   templateUrl: './bar-page.component.html',
   styleUrl: './bar-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,6 +84,7 @@ export class BarPageComponent implements OnInit {
   private readonly session = inject(SessionStateService);
   private readonly document = inject(DOCUMENT);
   private readonly channel = inject(ConversationChannelService);
+  private readonly spoken = inject(SpokenAnswerService);
   private lastRunId: string | null = null;
   private conversation = 0;
   private sends = 0;
@@ -139,21 +143,25 @@ export class BarPageComponent implements OnInit {
   }
 
   onEscape(): void {
+    this.spoken.silence();
     this.answerShown.set(false);
     this.shell.escape();
   }
 
   fold(): void {
+    this.spoken.silence();
     this.shell.close();
   }
 
   toggleAnswer(): void {
     this.answerShown.update((shown) => !shown);
+    if (!this.answerShown()) this.spoken.silence();
     this.shell.toggleAnswer();
   }
 
   send(segments: RequestSegment[]): void {
     if (this.handOver.routeSend()) {
+      this.spoken.silence();
       this.errorKey.set(null);
       return;
     }
@@ -164,12 +172,14 @@ export class BarPageComponent implements OnInit {
     const continued = this.hosted() ? this.lastRunId : null;
     const conversation = this.conversation;
     this.sends++;
+    this.spoken.prepare();
     this.service
       .start(segments, continued)
       .pipe(takeUntil(this.channel.signedOut), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (run) => {
           this.composer().clear();
+          this.spoken.follow(run.id);
           this.sends++;
           this.handOver.runState(run.id, run.status);
           this.started.set(true);
@@ -184,6 +194,7 @@ export class BarPageComponent implements OnInit {
           afterNextRender(() => this.composer().focus(), { injector: this.injector });
         },
         error: (error: unknown) => {
+          this.spoken.silence();
           const expired = continued !== null && error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
           if (expired) this.forgetConversation();
           const waiting = waitingRunIdOf(error);
@@ -270,6 +281,7 @@ export class BarPageComponent implements OnInit {
   private followAccess(ready: boolean): void {
     const composer = this.composer();
     if (!ready) {
+      this.spoken.silence();
       composer.speech.cancel();
       return;
     }

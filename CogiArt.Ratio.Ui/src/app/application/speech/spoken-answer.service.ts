@@ -1,0 +1,138 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Reads Ratio's answer aloud in the one window that holds the send gesture and the microphone (the input bar, or the main page in a
+ * plain browser); provided by that page. prepare must be called synchronously in the send handler (the audio of the browser opens
+ * only there) and follow takes the run the send started: its state is read every second until it ends. When a confirmation waits, its
+ * fixed announcement is said once per card; when it is answered, the answer is said once. Nothing else is ever spoken: no run that
+ * was not sent here, no restored or reloaded run. The first utterance goes through the audio opened by the send; a later one (after a
+ * decision made in another window) is read only if the browser allows audio without a click, else it stays text. silence stops the
+ * voice and drops the run: a new send, a recording, leaving, sign-out, a new conversation, a closed panel, another window starting to
+ * speak and, inside the client shell, a hidden window or a folded bar. This service never decides a confirmation.
+ * @param runId - The id of the run the send of this window started
+ */
+import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { KcShellBridgeService, KcShellHostService, KcShellMessageType } from '@cogiart/common/core';
+import { SpeechOutputController } from '@cogiart/common/speech';
+import { TranslateService } from '@ngx-translate/core';
+import { exhaustMap, merge, retry, Subscription, takeWhile, throwError, timer } from 'rxjs';
+import { AWAITING_CONFIRMATION, HTTP_NOT_FOUND, POLL_INTERVAL_MS, POLL_RETRIES, WORKING } from '../../domain/constants/run.constants';
+import { SPOKEN_ANSWER_READ_KEY } from '../../domain/constants/voice.constants';
+import { spokenAnswer, spokenCards, Translate } from '../../domain/helpers/spoken-words.helper';
+import { RunView } from '../../domain/models/runs/run-view.interface';
+import { ConversationChannelService } from '../panel/conversation-channel.service';
+import { RunsService } from '../runs/runs.service';
+
+const VISIBILITY_EVENT = 'visibilitychange';
+const HIDDEN_STATE: DocumentVisibilityState = 'hidden';
+
+@Injectable()
+export class SpokenAnswerService {
+  private readonly output = inject(SpeechOutputController);
+  private readonly runs = inject(RunsService);
+  private readonly channel = inject(ConversationChannelService);
+  private readonly translator = inject(TranslateService);
+  private readonly document = inject(DOCUMENT);
+  private readonly announced = new Set<string>();
+  private readonly translate: Translate = (key, params) => this.translator.instant(key, params) as string;
+  private following: Subscription | null = null;
+  private armed = false;
+  private primed = false;
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    const hosted = inject(KcShellHostService).isHosted;
+    const onVisibilityChange = (): void => {
+      if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.silence();
+    };
+    this.document.addEventListener(VISIBILITY_EVENT, onVisibilityChange);
+    const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
+      if (message.type === KcShellMessageType.FOLDED) this.silence();
+    });
+    merge(this.channel.signedOut, this.channel.cleared, this.channel.closed, this.channel.speaking)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.silence());
+    this.channel.cardSettled.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.primed) this.output.stop();
+    });
+    let spoke = false;
+    effect(() => {
+      const speaking = this.output.speaking();
+      if (speaking && !spoke) untracked(() => this.channel.announceSpeaking());
+      spoke = speaking;
+    });
+    destroyRef.onDestroy(() => {
+      this.document.removeEventListener(VISIBILITY_EVENT, onVisibilityChange);
+      leaveShell();
+      this.silence();
+    });
+  }
+
+  prepare(): void {
+    this.drop();
+    this.output.prepare();
+    this.armed = this.output.enabled();
+    this.primed = this.armed;
+    if (this.armed) this.output.refresh();
+  }
+
+  follow(runId: string): void {
+    if (!this.armed) return;
+    this.following?.unsubscribe();
+    this.following = timer(POLL_INTERVAL_MS, POLL_INTERVAL_MS)
+      .pipe(
+        exhaustMap(() => this.runs.read(runId, 0)),
+        retry({
+          count: POLL_RETRIES,
+          resetOnSuccess: true,
+          delay: (error: unknown) => (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND ? throwError(() => error) : timer(POLL_INTERVAL_MS)),
+        }),
+        takeWhile((run) => run.status === WORKING || run.status === AWAITING_CONFIRMATION, true),
+      )
+      .subscribe({
+        next: (run) => this.hear(run),
+        error: () => this.silence(),
+      });
+  }
+
+  silence(): void {
+    this.drop();
+    this.output.stop();
+  }
+
+  private drop(): void {
+    this.following?.unsubscribe();
+    this.following = null;
+    this.announced.clear();
+    this.armed = false;
+    this.primed = false;
+  }
+
+  private hear(run: RunView): void {
+    const cards = run.pending.filter((card) => !this.announced.has(card.id));
+    if (cards.length > 0) {
+      cards.forEach((card) => this.announced.add(card.id));
+      this.say(spokenCards(cards, this.translate));
+      return;
+    }
+
+    const answer = spokenAnswer(run, this.translate);
+    if (answer !== null) this.say(answer);
+  }
+
+  private say(words: string): void {
+    if (!this.output.enabled()) return;
+    if (!this.primed) {
+      void this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words);
+      return;
+    }
+
+    this.primed = false;
+    this.output.answer({ kind: 'begin' });
+    this.output.answer({ kind: 'text', text: words });
+    this.output.answer({ kind: 'end' });
+  }
+}

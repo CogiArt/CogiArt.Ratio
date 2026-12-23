@@ -20,6 +20,8 @@ export function fakeConversationChannel() {
     signedIn: new Subject<void>(),
     cardSettled: new Subject<void>(),
     activity: new Subject<RunActivity>(),
+    speaking: new Subject<void>(),
+    announceSpeaking: vi.fn(),
     announceSignedIn: vi.fn(),
     announceCardSettled: vi.fn(),
     announceActivity: vi.fn(),

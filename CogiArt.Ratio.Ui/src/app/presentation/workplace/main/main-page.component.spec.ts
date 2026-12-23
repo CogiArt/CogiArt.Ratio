@@ -27,6 +27,7 @@ const RUN_ID = '11111111-1111-1111-1111-111111111111';
 const PENDING_ID = '22222222-2222-2222-2222-222222222222';
 const SEND_BUTTON = '.kc-bar-send';
 const SPEECH_STATUS_URL = '/api/speech/status';
+const SPEECH_VOICE_URL = '/api/speech/voice';
 const UNREACHABLE_STATUS = { engine: 'Local', ready: false, reason: 'Unreachable', chosenModel: null };
 const READY_STATUS = { engine: 'Local', ready: true, reason: null, chosenModel: 'Ready' };
 
@@ -65,6 +66,7 @@ describe('MainPageComponent', () => {
   afterEach(() => {
     const http = TestBed.inject(HttpTestingController);
     http.match(SPEECH_STATUS_URL);
+    http.match(SPEECH_VOICE_URL);
     http.verify();
   });
 

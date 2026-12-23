@@ -1,0 +1,189 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { fakeShellBridge, shellBridgeProvider } from '../../testing/fake-shell-bridge.testing';
+import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
+import { fakeSpeechOutput, speechOutputProvider } from '../../testing/fake-speech-output.testing';
+import { ratioTestProviders } from '../../testing/ratio-test-providers.testing';
+import { answeredRun, CARD_A, CARD_B, RUN_A, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
+import { hostedShellHost } from '../../testing/shell-host.testing';
+import { POLL_INTERVAL_MS } from '../../domain/constants/run.constants';
+import { RunView } from '../../domain/models/runs/run-view.interface';
+import { SpokenAnswerService } from './spoken-answer.service';
+
+const URL = `/api/runs/${RUN_A}?after=0`;
+
+describe('SpokenAnswerService', () => {
+  let output: ReturnType<typeof fakeSpeechOutput>;
+  let channel: ReturnType<typeof fakeConversationChannel>;
+  let bridge: ReturnType<typeof fakeShellBridge>;
+  let service: SpokenAnswerService;
+  let http: HttpTestingController;
+  let visibility: DocumentVisibilityState;
+
+  const setup = (hosted = false, spokenReplies = true): void => {
+    output = fakeSpeechOutput(spokenReplies);
+    channel = fakeConversationChannel();
+    bridge = fakeShellBridge();
+    TestBed.configureTestingModule({
+      providers: [
+        ...ratioTestProviders(),
+        SpokenAnswerService,
+        speechOutputProvider(output),
+        conversationChannelProvider(channel),
+        shellBridgeProvider(bridge),
+        ...(hosted ? [hostedShellHost()] : []),
+      ],
+    });
+    service = TestBed.inject(SpokenAnswerService);
+    http = TestBed.inject(HttpTestingController);
+  };
+  const poll = (run: RunView): void => {
+    vi.advanceTimersByTime(POLL_INTERVAL_MS);
+    http.expectOne(URL).flush(run);
+  };
+  const quiet = (): void => {
+    vi.advanceTimersByTime(POLL_INTERVAL_MS * 3);
+    http.expectNone(URL);
+  };
+  const send = (): void => {
+    service.prepare();
+    service.follow(RUN_A);
+  };
+
+  beforeEach(() => {
+    visibility = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  it('opens the audio in the send and reads the answer once when it is there, then stops asking', () => {
+    setup();
+
+    send();
+    expect(output.prepare).toHaveBeenCalledTimes(1);
+    poll(workingRun(RUN_A, 1));
+    expect(output.said()).toEqual([]);
+    poll(answeredRun(RUN_A, 1, 'Hello owner.'));
+
+    expect(output.spoken).toEqual(['Hello owner.']);
+    expect(output.readAutomatically).not.toHaveBeenCalled();
+    quiet();
+  });
+
+  it('does not ask for anything while spoken replies are off', () => {
+    setup(false, false);
+
+    send();
+
+    quiet();
+    expect(output.said()).toEqual([]);
+  });
+
+  it('says nothing for a run it was not asked to follow from a send', () => {
+    setup();
+
+    service.follow(RUN_A);
+
+    quiet();
+  });
+
+  it('announces a waiting card once and reads the answer after the owner decided elsewhere', () => {
+    setup();
+    send();
+
+    poll(waitingRun(RUN_A, 1, CARD_A));
+    poll(waitingRun(RUN_A, 1, CARD_A));
+    expect(output.spoken).toHaveLength(1);
+    expect(output.spoken[0]).toContain('ratio.voice.waiting');
+    poll(workingRun(RUN_A, 1));
+    poll(waitingRun(RUN_A, 1, CARD_B));
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+
+    expect(output.spoken).toHaveLength(1);
+    expect(output.read).toHaveLength(2);
+    expect(output.read[1]).toBe('Done.');
+    quiet();
+  });
+
+  it('stops quietly when the run stopped without an answer', () => {
+    setup();
+    send();
+
+    poll({ ...answeredRun(RUN_A, 1), status: 'Stopped' });
+
+    expect(output.said()).toEqual([]);
+    quiet();
+  });
+
+  it('does not speak a run it was silenced on', () => {
+    setup();
+    send();
+
+    service.silence();
+
+    expect(output.stop).toHaveBeenCalled();
+    quiet();
+  });
+
+  it.each(['signedOut', 'cleared', 'closed', 'speaking'] as const)('falls silent when the other window says %s', (event) => {
+    setup();
+    send();
+
+    channel[event].next();
+
+    expect(output.stop).toHaveBeenCalled();
+    quiet();
+  });
+
+  it('stops the announcement, not the following, when the card was decided elsewhere', () => {
+    setup();
+    send();
+    poll(waitingRun(RUN_A, 1, CARD_A));
+    output.stop.mockClear();
+
+    channel.cardSettled.next();
+
+    expect(output.stop).toHaveBeenCalledTimes(1);
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+    expect(output.read).toEqual(['Done.']);
+  });
+
+  it('falls silent when the hosted window is hidden or the shell folds the bar', () => {
+    setup(true);
+    send();
+    visibility = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    quiet();
+
+    visibility = 'visible';
+    send();
+    bridge.post({ type: 'folded' } as never);
+    quiet();
+  });
+
+  it('tells the other windows when this one starts to speak', () => {
+    setup();
+
+    output.speaking.set(true);
+    TestBed.tick();
+
+    expect(channel.announceSpeaking).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up on a run the server no longer knows', () => {
+    setup();
+    send();
+    vi.advanceTimersByTime(POLL_INTERVAL_MS);
+    http.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
+
+    quiet();
+  });
+});

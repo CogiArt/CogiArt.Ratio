@@ -21,6 +21,8 @@
  * blocked for a moment after an opening from the list or the bell) and then forgets the earlier runs. A new conversation started in the chat panel is
  * heard over the channel: finished and cancelled runs leave the page, runs that work or still wait stay. A sign-out in another window
  * empties conversation, cards and composer at once, stops a running dictation and reads the session again, so the page leads to the sign-in.
+ * In a plain browser this page reads the answer of its own request aloud (SpokenAnswerService); inside the client shell it has no
+ * composer and never speaks. Leaving the page, cancel and New conversation stop the voice.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
  * scrolls into view, otherwise the scroll position stays. Each card the owner decided leaves a one-line trace (allowed or declined, app
  * and tool) where the conversation stood when it was decided; the run API keeps no decided cards, so the page keeps these traces per run
@@ -63,6 +65,7 @@ import { merge } from 'rxjs';
 import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { PANEL_EMPTY_KEY } from '../../../domain/constants/panel.constants';
 import { CHAT_EMPTY_KEY, CHAT_TITLE_KEY } from '../../../domain/constants/run.constants';
@@ -89,7 +92,7 @@ import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.
     ConversationListComponent,
     PastConversationComponent,
   ],
-  providers: [RunConversationService],
+  providers: [RunConversationService, SpokenAnswerService],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,6 +100,7 @@ import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.
 })
 export class MainPageComponent {
   private readonly conversation = inject(RunConversationService);
+  private readonly spoken = inject(SpokenAnswerService);
   private readonly composer = viewChild(RequestComposerComponent);
   private readonly log = viewChild.required(ConversationLogComponent);
   private readonly channel = inject(ConversationChannelService);
@@ -153,6 +157,7 @@ export class MainPageComponent {
       const visible = this.visible();
       const returned = visible && this.wasHidden;
       this.wasHidden = !visible;
+      if (!visible) untracked(() => this.spoken.silence());
       if (returned) {
         untracked(() => this.conversation.reloadShownMemory());
       }
@@ -177,6 +182,7 @@ export class MainPageComponent {
       const view = this.view();
       const entered = view === 'current' && previous !== null && previous !== 'current';
       previous = view;
+      if (view !== 'current') untracked(() => this.spoken.silence());
       if (entered) untracked(() => this.enterConversation());
     });
   }
@@ -194,14 +200,21 @@ export class MainPageComponent {
 
   send(segments: RequestSegment[]): void {
     this.log().follow();
-    this.conversation.send(segments, () => {
-      this.composer()?.clear();
-      if (this.view() !== 'current') this.showCurrent.emit();
-    });
+    this.spoken.prepare();
+    this.conversation.send(
+      segments,
+      (run) => {
+        this.composer()?.clear();
+        this.spoken.follow(run.id);
+        if (this.view() !== 'current') this.showCurrent.emit();
+      },
+      () => this.spoken.silence(),
+    );
   }
 
   cancel(): void {
     if (this.openingHeld()) return;
+    this.spoken.silence();
     this.conversation.cancel();
   }
 
@@ -223,6 +236,7 @@ export class MainPageComponent {
   }
 
   private closeConversation(): void {
+    this.spoken.silence();
     this.conversation.close([], () => {
       this.log().follow();
       this.channel.announceCleared();

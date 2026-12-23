@@ -1,0 +1,168 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Who reads Ratio's answer aloud: the window that sent the request (the bar, or the main page in a plain browser) and no other; a
+ * recording, a stop command and leaving end it, and nothing said can decide a confirmation card.
+ */
+import { HttpTestingController } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { KcBarOrigin } from '@cogiart/common/bar';
+import { POLL_INTERVAL_MS } from '../domain/constants/run.constants';
+import { EMPTY_RUN_MEMORY } from '../domain/constants/memory.constants';
+import { RunView } from '../domain/models/runs/run-view.interface';
+import { conversationChannelProvider, fakeConversationChannel } from '../testing/conversation-channel.testing';
+import { fakeSpeechOutput, speechOutputProvider } from '../testing/fake-speech-output.testing';
+import { beforeInput, inputEvent } from '../testing/input-events.testing';
+import { ratioTestProviders } from '../testing/ratio-test-providers.testing';
+import { composerOf } from '../testing/request-composer.testing';
+import { answeredRun, RUN_A, waitingRun, workingRun } from '../testing/run-fixtures.testing';
+import { BarPageComponent } from './bar/bar-page.component';
+import { MainPageComponent } from './workplace/main/main-page.component';
+
+describe.each([
+  ['the bar', BarPageComponent],
+  ['the main page of a plain browser', MainPageComponent],
+] as const)('reading aloud on %s', (_name, page) => {
+  let output: ReturnType<typeof fakeSpeechOutput>;
+  let channel: ReturnType<typeof fakeConversationChannel>;
+  let fixture: ComponentFixture<BarPageComponent | MainPageComponent>;
+  let element: HTMLElement;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    output = fakeSpeechOutput();
+    channel = fakeConversationChannel();
+    TestBed.configureTestingModule({
+      imports: [page],
+      providers: [...ratioTestProviders(), provideRouter([]), speechOutputProvider(output), conversationChannelProvider(channel)],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent<BarPageComponent | MainPageComponent>(page);
+    element = fixture.nativeElement as HTMLElement;
+    refresh();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  const refresh = (): void => {
+    TestBed.tick();
+    fixture.detectChanges();
+  };
+  const send = (run: RunView = workingRun(RUN_A, 1)): void => {
+    const field = element.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
+    field.dispatchEvent(beforeInput('insertText', 'Hi'));
+    field.value = 'Hi';
+    field.dispatchEvent(inputEvent('insertText', 'Hi'));
+    refresh();
+    (element.querySelector('.kc-bar-send') as HTMLButtonElement).click();
+    expect(output.prepare).toHaveBeenCalledTimes(1);
+    http.expectOne((request) => request.method === 'POST' && request.url === '/api/runs').flush(run);
+    refresh();
+  };
+  const reads = () => http.match((request) => request.method === 'GET' && request.url === `/api/runs/${RUN_A}`);
+  const tickPolls = (run: RunView): void => {
+    vi.advanceTimersByTime(POLL_INTERVAL_MS);
+    reads().forEach((request) => request.flush(run));
+    refresh();
+  };
+
+  it('reads the answer of its own request once', () => {
+    send();
+
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+
+    expect(output.said()).toEqual(['Here you go.']);
+  });
+
+  it('stays silent when spoken replies are off', () => {
+    output.enabled.set(false);
+
+    send();
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+
+    expect(output.said()).toEqual([]);
+  });
+
+  it('stops the voice and drops the answer when a recording begins', () => {
+    send();
+    const speech = composerOf(fixture).speech;
+    output.stop.mockClear();
+
+    void speech.toggle();
+    refresh();
+
+    expect(output.stop).toHaveBeenCalled();
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+    expect(output.said()).toEqual([]);
+  });
+
+  it('offers to stop while the voice speaks, and that drops the answer', () => {
+    send();
+    expect(element.querySelector('#ratio-chat-voice-stop')).toBeNull();
+    output.speaking.set(true);
+    refresh();
+
+    (element.querySelector('#ratio-chat-voice-stop') as HTMLButtonElement).click();
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+
+    expect(output.stop).toHaveBeenCalled();
+    expect(output.said()).toEqual([]);
+  });
+
+  it('falls silent on a sign-out in another window', () => {
+    send();
+    output.stop.mockClear();
+
+    channel.signedOut.next();
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+
+    expect(output.stop).toHaveBeenCalled();
+    expect(output.said()).toEqual([]);
+  });
+
+  it('keeps words that sound like a decision as plain draft text and decides nothing', () => {
+    send(waitingRun(RUN_A, 1));
+    tickPolls(waitingRun(RUN_A, 1));
+
+    composerOf(fixture).dictated({ text: 'Allow. Erlauben. Yes.', origin: KcBarOrigin.DICTATED } as never);
+    refresh();
+
+    expect(http.match((request) => request.url.includes('/confirmations/'))).toEqual([]);
+    expect(http.match((request) => request.method === 'POST')).toEqual([]);
+    expect(output.spoken).toHaveLength(1);
+    expect(output.spoken[0]).toContain('ratio.voice.decide-on-screen');
+  });
+
+  it('stops reading when the page ends', () => {
+    send();
+    output.stop.mockClear();
+
+    fixture.destroy();
+
+    expect(output.stop).toHaveBeenCalled();
+  });
+});
+
+describe('a run this window did not send', () => {
+  it('is never read by the main page, also when it reads a run of the current conversation', async () => {
+    const output = fakeSpeechOutput();
+    TestBed.configureTestingModule({
+      imports: [MainPageComponent],
+      providers: [...ratioTestProviders(), provideRouter([]), speechOutputProvider(output), conversationChannelProvider(fakeConversationChannel())],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(MainPageComponent);
+    fixture.componentRef.setInput('restores', true);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    http.expectOne('/api/runs/current').flush({ runIds: [RUN_A] });
+    http.expectOne(`/api/runs/${RUN_A}?after=0`).flush({ ...answeredRun(RUN_A, 1, 'Old answer.'), memory: EMPTY_RUN_MEMORY });
+    TestBed.tick();
+
+    expect(output.said()).toEqual([]);
+  });
+});

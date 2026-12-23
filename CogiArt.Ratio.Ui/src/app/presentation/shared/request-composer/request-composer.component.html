@@ -23,7 +23,7 @@
   (stopRequested)="stopRequested.emit()"
   (dictated)="dictated($event)"
 >
-  @if (activityKey() || waiting() || errorKey()) {
+  @if (activityKey() || waiting() || errorKey() || voice.failureKey()) {
     <div kcBarStatus class="ratio-chat-status" [class.ratio-chat-status-line]="shellControls()">
       @if (activityKey(); as key) {
         <p id="ratio-chat-working" class="ratio-chat-working" role="status" [attr.title]="shellControls() ? (key | translate) : null">
@@ -34,6 +34,10 @@
 
       @if (waiting()) {
         <p id="ratio-chat-decide-first" class="ratio-chat-hint">{{ 'ratio.chat.decide-first' | translate }}</p>
+      }
+
+      @if (!errorKey() && voice.failureKey(); as key) {
+        <p id="ratio-chat-voice-hint" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
       }
 
       @if (errorKey(); as key) {
@@ -136,6 +140,12 @@
     (textRestored)="restored($event)"
     (foreignDiverted)="takeForeign($event)"
   ></textarea>
+
+  @if (voice.speaking()) {
+    <button kcBarTrailing type="button" kcIconCommand id="ratio-chat-voice-stop" tone="attention" [label]="stopVoiceKey | translate" (click)="silenceVoice()">
+      <fa-icon [icon]="stopVoiceIcon" aria-hidden="true" />
+    </button>
+  }
 
   @if (shellControls()) {
     <button kcBarTrailing type="button" kcIconCommand id="ratio-bar-settings" [label]="'ratio.bar.settings' | translate" (click)="settingsRequested.emit()">
