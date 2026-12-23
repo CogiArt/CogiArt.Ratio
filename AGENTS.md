@@ -840,6 +840,10 @@ taking or giving text.**
 - Bell (`ratio-attention-panel`): waiting conversations, conversations with an app to check, and the readiness notices. The count
   stays until the conversation is closed or gone; there is no "read" state.
 
+- `cookie-only-session.guard.spec.ts` allows `sessionStorage` in exactly one library file, the reload after an update
+  (`reload/kc-reload-after-update.service.ts`), and only with its reload marks key.
+- Screens: `docs/screens/conversations-*.png` (invented data). The older `ratio-shell-*.png` still show the previous header.
+
 ## Main page layout
 
 - The shell (`ShellComponent`, routed, behind `signedInGuard`) is the library's app frame (`kc-app-frame`, role `conduct`, `100vh`): header
