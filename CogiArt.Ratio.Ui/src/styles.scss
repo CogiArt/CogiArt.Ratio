@@ -39,12 +39,6 @@ html.ratio-panel-page:root[data-theme="dimmed"] body {
   color-scheme: dark;
 }
 
-// The app frame of CogiArt.Common always draws a notification bell; Ratio has no notifications, so the bell is left out and
-// its place stays empty. A switch in the frame would make this rule unnecessary.
-kc-app-frame .kc-frame-bell {
-  visibility: hidden;
-}
-
 // One frame only around the card of the other app's settings: the tile draws it.
 .ratio-settings-app-link .ratio-settings-app-link-recommended {
   padding-inline: var(--cardInset);

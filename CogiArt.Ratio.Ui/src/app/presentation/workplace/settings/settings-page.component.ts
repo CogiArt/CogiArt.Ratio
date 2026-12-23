@@ -1,8 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Settings page of Ratio, laid out like the settings pages of the sister apps: in the section "Appearance" the library's appearance
- * card (colour scheme and UI language), in the section "AI" the library's LLM section (providers, models, model per task with the tasks
+ * Settings page of Ratio in the outline all apps share (kc-app-sections): theme and language are in the profile, everything below is
+ * Ratio's own section: in the section "AI" the library's LLM section (providers, models, model per task with the tasks
  * orchestration and summary, sync log, and the card "Settings from another app", which links the app that keeps the AI
  * providers; while no provider is entered it stands first and is recommended, AiSourceFirstDirective), in the section "Other apps" the connections and audit cards of the McpClient area (the apps on
  * this PC whose tools Ratio may use), in the section "Speech" the recognition choice and the microphone test of the Speech area (the hint that the speech
@@ -12,8 +12,8 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
-import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
-import { AppearanceCardComponent } from '@cogiart/common/appearance/card';
+import { KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
+import { KcBarRole } from '@cogiart/common/bar';
 import { KcSignInLogCardComponent, KcTotpCardComponent } from '@cogiart/common/auth';
 import { KcLlmSettingsSectionComponent } from '@cogiart/common/llm';
 import { KcMcpClientAuditCardComponent, KcMcpClientConnectionsCardComponent } from '@cogiart/common/mcp-client';
@@ -28,7 +28,7 @@ import { AiSourceFirstDirective } from './ai-source-first.directive';
     TranslateModule,
     KcPageTitleComponent,
     KcSectionHeaderComponent,
-    AppearanceCardComponent,
+    KcAppSectionsComponent,
     KcLlmSettingsSectionComponent,
     KcAppLinkSourceCardComponent,
     AiSourceFirstDirective,
@@ -45,6 +45,7 @@ import { AiSourceFirstDirective } from './ai-source-first.directive';
 })
 export class SettingsPageComponent {
   readonly section = input<SettingsSection | null, string | null | undefined>(null, { transform: toSettingsSection });
+  protected readonly role = KcBarRole.CONDUCT;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {

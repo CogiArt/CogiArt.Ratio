@@ -16,7 +16,7 @@ const SHORT_MS = 600;
 const WIDE = [1100, 720];
 const NARROW = [420, 800];
 const THEMES = ['light', 'dark'];
-const PAGES = [['/ratio', 'main'], ['/memory', 'memory'], ['/settings', 'settings']];
+const PAGES = [['/ratio', 'main'], ['/memory', 'memory'], ['/settings', 'settings'], ['/profile', 'profile']];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -59,7 +59,7 @@ async function open(path, [width, height]) {
 }
 
 async function chooseTheme(theme, size) {
-  await open('/settings', size);
+  await open('/profile', size);
   await evaluate(`(() => { const select = document.querySelector('${THEME_SELECT}'); select.value = '${theme}'; select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await sleep(SHORT_MS);
 }
@@ -70,7 +70,7 @@ async function shoot(path, name, theme, size) {
   await sleep(SHORT_MS);
   const rendered = await evaluate(`document.documentElement.getAttribute('data-theme')`);
   if (rendered !== theme) throw new Error(`${name}: rendered theme ${rendered}, expected ${theme}`);
-  if (path === '/settings') {
+  if (path === '/profile') {
     const shown = await evaluate(`(() => { const select = document.querySelector('${THEME_SELECT}'); return select.value + '|' + select.selectedOptions[0].text.trim(); })()`);
     if (!shown.startsWith(`${theme}|`)) throw new Error(`${name}: the select shows ${shown}, expected ${theme}`);
     console.log(`${name}: select shows "${shown.split('|')[1]}"`);

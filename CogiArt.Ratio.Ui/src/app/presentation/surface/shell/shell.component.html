@@ -6,6 +6,9 @@
   [footerLinks]="footerLinks()"
   [showSearch]="false"
   [showFilter]="false"
+  [showNotifications]="false"
+  [logoPath]="startPath"
+  [signOutBusy]="signingOut()"
   (signOutSelected)="signOut()"
 >
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">

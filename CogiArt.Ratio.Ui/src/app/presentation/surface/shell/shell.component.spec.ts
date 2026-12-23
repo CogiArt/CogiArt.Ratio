@@ -1,17 +1,21 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { HttpTestingController } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
+import { fakeShellBridge, shellBridgeProvider } from '../../../testing/fake-shell-bridge.testing';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../../testing/fake-session-state.testing';
 import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
 import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
+import { ShellComponent } from './shell.component';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 
 const RUN_ID = '33333333-3333-3333-3333-333333333333';
@@ -41,7 +45,7 @@ describe('ShellComponent', () => {
   describe('frame', () => {
     it('shows the role logo named after the app, the sign-out, the nav landmark and the footer link', async () => {
       const { element } = await signedIn();
-      expect(element.querySelector('.kc-frame-logo')?.getAttribute('aria-label')).toBe('ratio.app.name');
+      expect(element.querySelector('.kc-frame-logo')?.getAttribute('aria-label')).toBe('frame.logo-start-page');
       expect(element.querySelector('.kc-frame-logo kc-icon-brain')).not.toBeNull();
       expect(element.querySelector('header .kc-frame-sign-out')).not.toBeNull();
       expect(element.querySelector('nav')?.getAttribute('aria-label')).toBe('frame.navigation');
@@ -64,13 +68,20 @@ describe('ShellComponent', () => {
       expect(hrefs('.kc-frame-nav-foot a')).toEqual(['/profile', '/settings']);
     });
 
-    it('leaves no role attribute on the frame and lands on the main page from the profile link, which has no page', async () => {
+    it('leaves no role attribute on the frame and opens the profile from its link', async () => {
       const app = await signedIn('/settings');
       expect(app.element.querySelector('kc-app-frame')?.getAttribute('role')).toBeNull();
       (app.element.querySelector('#kc-frame-nav-profile') as HTMLAnchorElement).click();
       await app.fixture.whenStable();
       app.fixture.detectChanges();
-      expect(app.router.url).toBe('/ratio');
+      expect(app.router.url).toBe('/profile');
+      expect(app.element.querySelector('ratio-profile-page kc-appearance-card')).not.toBeNull();
+    });
+
+    it('shows no notification bell and links the logo to the main page', async () => {
+      const app = await signedIn('/settings');
+      expect(app.element.querySelector('.kc-frame-bell')).toBeNull();
+      expect(app.element.querySelector('a.kc-frame-logo')?.getAttribute('href')).toBe('/ratio');
     });
 
     it('marks only the link of the open page with aria-current', async () => {
@@ -288,6 +299,47 @@ describe('ShellComponent', () => {
       http.expectOne('/api/readiness').flush({ notices: [] });
       app.fixture.detectChanges();
       expect(app.element.querySelector('.ratio-notice-text')).toBeNull();
+    });
+  });
+
+  describe('shared settings outline', () => {
+    it('listens to the client shell from the main window', async () => {
+      const bridge = fakeShellBridge();
+      await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio', [...hostedProviders, shellBridgeProvider(bridge)]);
+      expect(bridge.listening()).toBe(true);
+    });
+
+    it.each(['settings', 'profile'] as const)('goes to the %s page when the shell asks for its section', async (page) => {
+      const bridge = fakeShellBridge();
+      const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio', [...hostedProviders, shellBridgeProvider(bridge)]);
+      bridge.post({ type: 'open', page, section: 'conduct', top: 0 });
+      await app.fixture.whenStable();
+      app.fixture.detectChanges();
+      expect(app.router.url).toBe(`/${page}`);
+    });
+
+    it('keeps the memory page when it holds an open editor', async () => {
+      const bridge = fakeShellBridge();
+      const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/memory', [
+        ...hostedProviders,
+        shellBridgeProvider(bridge),
+        provideSectionOutline(),
+      ]);
+      const page = app.element.querySelector('ratio-memory-page') as HTMLElement;
+      page.appendChild(document.createElement('textarea'));
+      bridge.post({ type: 'open', page: 'settings', section: 'conduct', top: 0 });
+      await app.fixture.whenStable();
+      expect(app.router.url).toBe('/memory');
+    });
+  });
+
+  describe('sign-out', () => {
+    it('disables the button while the sign-out runs', async () => {
+      const app = await signedIn();
+      const shell = app.fixture.debugElement.query(By.directive(ShellComponent)).componentInstance as { signingOut: WritableSignal<boolean> };
+      shell.signingOut.set(true);
+      app.fixture.detectChanges();
+      expect((app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement).disabled).toBe(true);
     });
   });
 });

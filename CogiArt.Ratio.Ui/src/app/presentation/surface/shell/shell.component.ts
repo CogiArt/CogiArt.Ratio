@@ -3,7 +3,8 @@
 /**
  * Frame of every signed-in page: the library's app frame (header with the round brain logo and the sign-out, the icon rail with Ratio
  * and the memory above and profile and settings at its foot, the footer with the source code link) around the page. Ratio has no
- * search, filter or notifications, so the frame shows none. The main page "Ratio" is part of the frame, not a routed page: it stays
+ * search, filter or notifications, so the frame shows none.
+ * As the main window it listens to the client shell, so that a jump from another app's settings or profile reaches Ratio's page. The main page "Ratio" is part of the frame, not a routed page: it stays
  * mounted and is only hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a running run
  * survive a visit to another page. A request from outside the shell to open the settings at a section (the speech hint of the library's
  * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page. The frame
@@ -18,7 +19,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
-import { KcAppFrameComponent, KcFrameLink, KcFramePage } from '@cogiart/common/frame';
+import { KcAppFrameComponent, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
 import { TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map } from 'rxjs';
 import { ReadinessService } from '../../../application/runs/readiness.service';
@@ -62,6 +63,7 @@ export class ShellComponent {
     { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
   ]);
   protected readonly role = KcBarRole.CONDUCT;
+  protected readonly startPath = RATIO_URL;
   readonly signingOut = signal(false);
   private readonly readinessService = inject(ReadinessService);
   protected readonly readiness = signal<readonly ConnectionNotice[] | null>(null);
@@ -75,6 +77,7 @@ export class ShellComponent {
   protected readonly onMainPage = computed(() => this.url().split(PATH_END)[0] === RATIO_URL);
 
   constructor() {
+    inject(KcSectionJumpService).start();
     effect(() => {
       if (this.onMainPage()) untracked(() => this.refreshReadiness());
     });

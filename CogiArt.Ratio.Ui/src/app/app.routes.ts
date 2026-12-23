@@ -3,7 +3,7 @@
 /**
  * Routes of Ratio: the sign-in and setup pages (lazy, each only for its session state) and the bar page /bar and the chat panel /panel (lazy, shell page guard, outside the shell: no header, footer or navigation) and the shell with its pages behind the
  * signed-in guard. The main page "Ratio" is part of the shell (it stays mounted, see ShellComponent), so its route has no component;
- * the memory page and the settings are lazy. The settings take the section to bring into view from the query parameter section.
+ * the memory page, the profile and the settings are lazy. The settings take the section to bring into view from the query parameter section.
  */
 import { Routes } from '@angular/router';
 import { setupRequiredGuard } from './application/session/setup-required.guard';
@@ -44,6 +44,10 @@ export const routes: Routes = [
       {
         path: AppPaths.MEMORY,
         loadComponent: () => import('./presentation/workplace/memory/memory-page.component').then((m) => m.MemoryPageComponent),
+      },
+      {
+        path: AppPaths.PROFILE,
+        loadComponent: () => import('./presentation/workplace/profile/profile-page.component').then((m) => m.ProfilePageComponent),
       },
       {
         path: AppPaths.SETTINGS,

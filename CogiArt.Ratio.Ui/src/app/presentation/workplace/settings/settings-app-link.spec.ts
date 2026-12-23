@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { SettingsPageComponent } from './settings-page.component';
 
@@ -85,7 +86,7 @@ describe('SettingsPageComponent AI providers from another app', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [SettingsPageComponent], providers: ratioTestProviders() });
+    TestBed.configureTestingModule({ imports: [SettingsPageComponent], providers: [...ratioTestProviders(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
   });
 

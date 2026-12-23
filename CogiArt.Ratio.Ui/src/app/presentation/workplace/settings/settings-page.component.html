@@ -1,67 +1,60 @@
 <div id="ratio-settings-container" class="ratio-settings-page">
   <kc-page-title [heading]="'ratio.settings.title' | translate" headingId="ratio-settings-headline" />
 
-  <section aria-labelledby="ratio-settings-appearance-heading">
-    <kc-section-header id="ratio-settings-appearance-heading" [heading]="'ratio.settings.section.appearance' | translate" />
+  <kc-app-sections page="settings" [role]="role">
+    <div kcSectionOwn>
+      <section aria-labelledby="ratio-settings-ai-heading">
+        <kc-section-header id="ratio-settings-ai-heading" [heading]="'ratio.settings.section.ai' | translate" />
 
-    <div id="ratio-settings-appearance-row" class="container-profilline ratio-settings-row">
-      <kc-appearance-card
-        id="ratio-appearance-card"
-        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-      />
+        <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm">
+          <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
+            @if (aiSource.recommended()) {
+              <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">
+                {{ 'ratio.settings.app-link-recommended' | translate }}
+              </p>
+            }
+            <kc-app-link-source-card />
+          </div>
+        </kc-llm-settings-section>
+      </section>
+
+      <section aria-labelledby="ratio-settings-mcp-client-heading">
+        <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
+
+        <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
+          <kc-mcp-client-connections-card
+            id="ratio-mcp-client-connections-card"
+            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+          />
+          <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-profile-small border-right-card border-bottom-card" />
+        </div>
+      </section>
+
+      <section aria-labelledby="ratio-settings-speech-heading">
+        <kc-section-header id="ratio-settings-speech-heading" [heading]="'ratio.settings.section.speech' | translate" />
+
+        <div id="ratio-settings-speech-row" class="container-profilline ratio-settings-row">
+          <kc-speech-settings-card
+            id="ratio-speech-settings-card"
+            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+          />
+          <kc-speech-microphone-test-card id="ratio-speech-microphone-test-card" class="container-profile-small border-right-card border-bottom-card" />
+        </div>
+      </section>
+
+      <section aria-labelledby="ratio-settings-security-heading">
+        <kc-section-header id="ratio-settings-security-heading" [heading]="'ratio.settings.section.security' | translate" />
+
+        <div id="ratio-settings-security-row" class="container-profilline ratio-settings-row">
+          <kc-totp-card
+            id="ratio-totp-card"
+            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+          />
+          <kc-sign-in-log-card id="ratio-sign-in-log-card" class="container-profile-small border-right-card border-bottom-card" />
+        </div>
+      </section>
     </div>
-  </section>
-
-  <section aria-labelledby="ratio-settings-ai-heading">
-    <kc-section-header id="ratio-settings-ai-heading" [heading]="'ratio.settings.section.ai' | translate" />
-
-    <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm">
-      <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
-        @if (aiSource.recommended()) {
-          <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">
-            {{ 'ratio.settings.app-link-recommended' | translate }}
-          </p>
-        }
-        <kc-app-link-source-card />
-      </div>
-    </kc-llm-settings-section>
-  </section>
-
-  <section aria-labelledby="ratio-settings-mcp-client-heading">
-    <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
-
-    <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
-      <kc-mcp-client-connections-card
-        id="ratio-mcp-client-connections-card"
-        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-      />
-      <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-profile-small border-right-card border-bottom-card" />
-    </div>
-  </section>
-
-  <section aria-labelledby="ratio-settings-speech-heading">
-    <kc-section-header id="ratio-settings-speech-heading" [heading]="'ratio.settings.section.speech' | translate" />
-
-    <div id="ratio-settings-speech-row" class="container-profilline ratio-settings-row">
-      <kc-speech-settings-card
-        id="ratio-speech-settings-card"
-        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-      />
-      <kc-speech-microphone-test-card id="ratio-speech-microphone-test-card" class="container-profile-small border-right-card border-bottom-card" />
-    </div>
-  </section>
-
-  <section aria-labelledby="ratio-settings-security-heading">
-    <kc-section-header id="ratio-settings-security-heading" [heading]="'ratio.settings.section.security' | translate" />
-
-    <div id="ratio-settings-security-row" class="container-profilline ratio-settings-row">
-      <kc-totp-card
-        id="ratio-totp-card"
-        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-      />
-      <kc-sign-in-log-card id="ratio-sign-in-log-card" class="container-profile-small border-right-card border-bottom-card" />
-    </div>
-  </section>
+  </kc-app-sections>
 
   <div class="bottom-border-space"></div>
 </div>

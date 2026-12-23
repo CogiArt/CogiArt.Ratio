@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-Re-shoots the shell screens under docs/screens (main, memory and settings in light and dark, plus the narrow main page). Starts its
+Re-shoots the shell screens under docs/screens (main, memory, settings and profile in light and dark, plus the narrow main page). Starts its
 own Ratio API on a free loopback port with a scratch database and a scratch data folder, shoots with headless Edge (scripts/screens/
 shoot-shell.mjs) and removes the scratch database, the data folder and the API afterwards. The theme is set only through the app's
 own appearance select, and the script fails when the select does not show the rendered theme. Needs the built UI in

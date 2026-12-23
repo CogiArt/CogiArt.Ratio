@@ -1,11 +1,11 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { SettingsPageComponent } from './settings-page.component';
 
 const LIBRARY_CARDS: readonly string[] = [
-  'kc-appearance-card',
   'kc-llm-settings-section',
   'kc-app-link-source-card',
   'kc-mcp-client-connections-card',
@@ -16,7 +16,7 @@ const LIBRARY_CARDS: readonly string[] = [
 
 describe('SettingsPageComponent', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [SettingsPageComponent], providers: ratioTestProviders() });
+    TestBed.configureTestingModule({ imports: [SettingsPageComponent], providers: [...ratioTestProviders(), provideRouter([])] });
   });
 
   it('renders the library cards in their sections', () => {
@@ -27,7 +27,17 @@ describe('SettingsPageComponent', () => {
     for (const card of LIBRARY_CARDS) {
       expect(element.querySelector(card), card).not.toBeNull();
     }
-    expect(element.querySelectorAll('kc-section-header h2').length).toBe(5);
+    expect(element.querySelectorAll('kc-section-header h2').length).toBe(6);
+  });
+
+  it('is the shared outline: theme and language are in the profile, everything else is the own section', () => {
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('#kc-section-all a')?.getAttribute('href')).toBe('/profile');
+    expect(element.querySelector('#kc-section-conduct kc-totp-card')).not.toBeNull();
+    expect(element.querySelector('kc-appearance-card')).toBeNull();
   });
 
   it('brings the speech section into view when the speech hint opens it', () => {

@@ -2,7 +2,7 @@
 
 /**
  * The routes of Ratio and the URLs built from them.
- * @param AppPaths - Path segments: the two auth pages, the main page "Ratio", the bar page (the Ratio bar alone), the chat panel, the memory page and the settings
+ * @param AppPaths - Path segments: the two auth pages, the main page "Ratio", the bar page (the Ratio bar alone), the chat panel, the memory page, the profile and the settings
  * @param RETURN_URL_PARAMETER - Query parameter of the sign-in page that carries the page the owner wanted
  * @param SETTINGS_SECTION_PARAMETER - Query parameter of the settings page that names the section to bring into view
  */
@@ -13,6 +13,7 @@ export const AppPaths = {
   BAR: 'bar',
   PANEL: 'panel',
   MEMORY: 'memory',
+  PROFILE: 'profile',
   SETTINGS: 'settings',
 } as const;
 
