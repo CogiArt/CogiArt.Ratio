@@ -191,7 +191,7 @@ public sealed class OrchestrationRunLoop(
                 .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords)))
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
-            var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => item.Origin == MemoryItemOrigin.PastedByCommand);
+            var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => item.Origin is not (MemoryItemOrigin.Proposed or MemoryItemOrigin.OwnerCommand));
             return new SelectedMemory(always.Select(item => item.Text).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

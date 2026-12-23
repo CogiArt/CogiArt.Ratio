@@ -61,6 +61,8 @@ public class ForeignContentApiTests
     [TestCase(MemoryKind.Project, MemoryItemOrigin.PastedByCommand, "What about Atlas?", true)]
     [TestCase(MemoryKind.Project, MemoryItemOrigin.PastedByCommand, "Hi.", false)]
     [TestCase(MemoryKind.Rule, MemoryItemOrigin.OwnerCommand, "Hi.", false)]
+    [TestCase(MemoryKind.Rule, MemoryItemOrigin.Proposed, "Hi.", false)]
+    [TestCase(MemoryKind.Rule, (MemoryItemOrigin)99, "Hi.", true)]
     public async Task A_remembered_item_of_pasted_origin_in_the_prompt_marks_the_run(
         MemoryKind kind, MemoryItemOrigin origin, string message, bool foreign)
     {
