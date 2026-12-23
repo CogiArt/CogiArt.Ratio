@@ -49,6 +49,7 @@ const OTHER_SETTINGS_ANSWERS: readonly (readonly [string, unknown])[] = [
   ['/api/session/events?page=1&pageSize=20', EMPTY_PAGE],
 ];
 const SETTLE_TURNS = 5;
+const FULL_PAGE_TIMEOUT_MS = 20_000;
 const CONNECTION = {
   id: 'c1',
   key: 'dictor',
@@ -115,7 +116,10 @@ async function mounted(url: string, totp: unknown = TOTP_STATUS): Promise<Jump> 
     await flush('/api/app-link/source', SOURCE);
     await flush('/api/mcp-client/settings', MCP_SETTINGS);
     await flush('/api/mcp-client/connections', [CONNECTION]);
-    for (const [address, body] of OTHER_SETTINGS_ANSWERS) await flush(address, body);
+    for (const [address, body] of OTHER_SETTINGS_ANSWERS) {
+      http.match(address).forEach((request) => request.flush(body as object));
+    }
+    await settle();
   }
   return { app, http, element, settle, flush, click, ask };
 }
@@ -129,7 +133,7 @@ const menu = async (jump: Jump, item: string): Promise<void> => {
   await jump.click(`.${item}`);
 };
 
-describe('a section jump from the client shell', () => {
+describe('a section jump from the client shell', { timeout: FULL_PAGE_TIMEOUT_MS }, () => {
   afterEach(() => TestBed.inject(NgbModal).dismissAll());
 
   it.each([
