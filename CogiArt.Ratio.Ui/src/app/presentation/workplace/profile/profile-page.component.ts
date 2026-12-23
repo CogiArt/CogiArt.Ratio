@@ -2,17 +2,27 @@
 
 /**
  * Profile page of Ratio in the outline all apps share: the section for all apps holds the library's appearance card (colour scheme and
- * UI language); Ratio has nothing of its own here, and inside the client shell the other apps stand as rows.
+ * UI language); Ratio's own section holds the sign-in to Ratio: the authenticator card with its recovery codes and the sign-in log
+ * of the Auth area. A session opened with a recovery code gets the same page; the API refuses what it must not change.
  */
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { AppearanceCardComponent } from '@cogiart/common/appearance/card';
+import { KcSignInLogCardComponent, KcTotpCardComponent } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
-import { KcAppSectionsComponent, KcPageTitleComponent } from '@cogiart/common/frame';
+import { KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
 
 @Component({
   selector: 'ratio-profile-page',
-  imports: [TranslateModule, KcPageTitleComponent, KcAppSectionsComponent, AppearanceCardComponent],
+  imports: [
+    TranslateModule,
+    KcPageTitleComponent,
+    KcSectionHeaderComponent,
+    KcAppSectionsComponent,
+    AppearanceCardComponent,
+    KcTotpCardComponent,
+    KcSignInLogCardComponent,
+  ],
   templateUrl: './profile-page.component.html',
   styleUrl: '../settings/settings-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

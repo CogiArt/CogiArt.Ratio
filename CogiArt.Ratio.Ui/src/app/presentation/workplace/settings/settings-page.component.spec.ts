@@ -10,8 +10,6 @@ const LIBRARY_CARDS: readonly string[] = [
   'kc-app-link-source-card',
   'kc-mcp-client-connections-card',
   'kc-mcp-client-audit-card',
-  'kc-totp-card',
-  'kc-sign-in-log-card',
 ];
 
 describe('SettingsPageComponent', () => {
@@ -27,16 +25,17 @@ describe('SettingsPageComponent', () => {
     for (const card of LIBRARY_CARDS) {
       expect(element.querySelector(card), card).not.toBeNull();
     }
-    expect(element.querySelectorAll('kc-section-header h2').length).toBe(6);
+    expect(element.querySelectorAll('kc-section-header h2').length).toBe(5);
   });
 
-  it('is the shared outline: theme and language are in the profile, everything else is the own section', () => {
+  it('is the shared outline: theme, language and sign-in are in the profile, everything else is the own section', () => {
     const fixture = TestBed.createComponent(SettingsPageComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('#kc-section-all a')?.getAttribute('href')).toBe('/profile');
-    expect(element.querySelector('#kc-section-conduct kc-totp-card')).not.toBeNull();
+    expect(element.querySelector('#kc-section-conduct kc-llm-settings-section')).not.toBeNull();
+    expect(element.querySelector('kc-totp-card, kc-sign-in-log-card')).toBeNull();
     expect(element.querySelector('kc-appearance-card')).toBeNull();
   });
 

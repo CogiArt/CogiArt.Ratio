@@ -46,7 +46,6 @@ const OTHER_SETTINGS_ANSWERS: readonly (readonly [string, unknown])[] = [
   ['/api/mcp-client/audit?page=1&pageSize=20', EMPTY_PAGE],
   ['/api/speech/settings', SPEECH_SETTINGS],
   ['/api/speech/status', SPEECH_STATUS],
-  ['/api/session/events?page=1&pageSize=20', EMPTY_PAGE],
 ];
 const SETTLE_TURNS = 5;
 const FULL_PAGE_TIMEOUT_MS = 20_000;
@@ -115,8 +114,12 @@ async function mounted(url: string, totp: unknown = TOTP_STATUS): Promise<Jump> 
     await settle();
     return app.router.url;
   };
-  if (url === '/settings') {
+  if (url === '/profile') {
     await flush('/api/session/second-factor', totp);
+    http.match('/api/session/events?page=1&pageSize=20').forEach((request) => request.flush(EMPTY_PAGE));
+    await settle();
+  }
+  if (url === '/settings') {
     await flush('/api/app-link/source', SOURCE);
     await flush('/api/mcp-client/settings', MCP_SETTINGS);
     await flush('/api/mcp-client/connections', [CONNECTION]);
@@ -145,8 +148,14 @@ describe('a section jump from the client shell', { timeout: FULL_PAGE_TIMEOUT_MS
   it.each([
     ['off', TOTP_STATUS],
     ['on', TOTP_ON],
-  ])('leaves the loaded settings when nothing there would be lost (authenticator %s)', async (_state, totp) => {
-    const jump = await mounted('/settings', totp);
+  ])('leaves the loaded profile when nothing there would be lost (authenticator %s)', async (_state, totp) => {
+    const jump = await mounted('/profile', totp);
+
+    expect(await jump.ask('settings')).toBe('/settings');
+  });
+
+  it('leaves the loaded settings when nothing there would be lost', async () => {
+    const jump = await mounted('/settings');
 
     expect(await jump.ask('profile')).toBe('/profile');
   });
@@ -167,34 +176,34 @@ describe('a section jump from the client shell', { timeout: FULL_PAGE_TIMEOUT_MS
   });
 
   it('keeps an unconfirmed authenticator secret, also before a code is typed', async () => {
-    const jump = await mounted('/settings');
+    const jump = await mounted('/profile');
     await jump.click('#kc-totp-start');
     await jump.flush('/api/session/totp/enrolment', ENROLMENT);
     expect(jump.element.querySelector('#kc-totp-secret')).not.toBeNull();
 
-    expect(await jump.ask('profile')).toBe('/settings');
+    expect(await jump.ask('settings')).toBe('/profile');
   });
 
   it('keeps the recovery codes that are shown once', async () => {
-    const jump = await mounted('/settings', TOTP_ON);
+    const jump = await mounted('/profile', TOTP_ON);
     await jump.click('#kc-totp-renew');
     await jump.flush('/api/session/recovery-codes', { recoveryCodes: ['one', 'two'] });
     jump.http.match('/api/session/second-factor').forEach((request) => request.flush(TOTP_ON));
     await jump.settle();
     expect(jump.element.querySelector('kc-recovery-codes')).not.toBeNull();
 
-    expect(await jump.ask('profile')).toBe('/settings');
+    expect(await jump.ask('settings')).toBe('/profile');
   });
 
   it('keeps the page while new recovery codes are on their way', async () => {
-    const jump = await mounted('/settings', TOTP_ON);
+    const jump = await mounted('/profile', TOTP_ON);
     await jump.click('#kc-totp-renew');
 
-    expect(await jump.ask('profile')).toBe('/settings');
+    expect(await jump.ask('settings')).toBe('/profile');
   });
 
   it('keeps the form that asks for the password again', async () => {
-    const jump = await mounted('/settings', TOTP_ON);
+    const jump = await mounted('/profile', TOTP_ON);
     await jump.click('#kc-totp-renew');
     jump.http
       .expectOne('/api/session/recovery-codes')
@@ -202,7 +211,7 @@ describe('a section jump from the client shell', { timeout: FULL_PAGE_TIMEOUT_MS
     await jump.settle();
     expect(jump.element.querySelector('kc-step-up-form')).not.toBeNull();
 
-    expect(await jump.ask('profile')).toBe('/settings');
+    expect(await jump.ask('settings')).toBe('/profile');
   });
 
   it('keeps a filled panel for a new connection', async () => {
@@ -307,34 +316,34 @@ describe('leaving a page inside the app', { timeout: FULL_PAGE_TIMEOUT_MS }, () 
   };
 
   it('asks before an unconfirmed authenticator secret is left', async () => {
-    const jump = await mounted('/settings');
+    const jump = await mounted('/profile');
     await jump.click('#kc-totp-start');
     await jump.flush('/api/session/totp/enrolment', ENROLMENT);
 
-    expect(await leave(jump)).toBe('/settings');
+    expect(await leave(jump)).toBe('/profile');
     expect(dialog()?.textContent).toContain('frame.discard-once-message');
   });
 
   it('asks before recovery codes shown once are left', async () => {
-    const jump = await mounted('/settings', TOTP_ON);
+    const jump = await mounted('/profile', TOTP_ON);
     await jump.click('#kc-totp-renew');
     await jump.flush('/api/session/recovery-codes', { recoveryCodes: ['one', 'two'] });
     jump.http.match('/api/session/second-factor').forEach((request) => request.flush(TOTP_ON));
     await jump.settle();
 
-    expect(await leave(jump)).toBe('/settings');
+    expect(await leave(jump)).toBe('/profile');
     expect(dialog()?.textContent).toContain('frame.discard-once-message');
   });
 
   it('asks before the form that wants the password again is left', async () => {
-    const jump = await mounted('/settings', TOTP_ON);
+    const jump = await mounted('/profile', TOTP_ON);
     await jump.click('#kc-totp-renew');
     jump.http
       .expectOne('/api/session/recovery-codes')
       .flush(null, { status: 403, statusText: 'Forbidden', headers: { 'X-Kc-Fresh-Sign-In': 'required' } });
     await jump.settle();
 
-    expect(await leave(jump)).toBe('/settings');
+    expect(await leave(jump)).toBe('/profile');
     expect(dialog()?.textContent).toContain('frame.discard-message');
   });
 
@@ -348,14 +357,14 @@ describe('leaving a page inside the app', { timeout: FULL_PAGE_TIMEOUT_MS }, () 
   });
 
   it('leaves untouched settings without a question', async () => {
-    const jump = await mounted('/settings', TOTP_ON);
+    const jump = await mounted('/profile', TOTP_ON);
 
     expect(await leave(jump)).toBe('/ratio');
     expect(dialog()).toBeNull();
   });
 
   it('leaves for the sign-in page without a question when the session ended', async () => {
-    const jump = await mounted('/settings');
+    const jump = await mounted('/profile');
     await jump.click('#kc-totp-start');
     await jump.flush('/api/session/totp/enrolment', ENROLMENT);
     jump.session.set('SignedOut');

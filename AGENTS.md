@@ -637,7 +637,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `a51072e`)
+## App frame (CogiArt.Common `frame`, submodule pinned `c37e809`)
 
 - Used: `kc-app-frame` (shell; no search, filter or bell; the logo links to the main page; sign-out is disabled while it runs),
   `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with
@@ -645,6 +645,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   compact card stays), `kc-app-sections` (see "Settings and profile"). The frame entry needs `@angular/router` in the `paths` of both
   tsconfig files.
 - `kc-settings-card` is not used: every card on the settings page is a library card that draws its own head and body.
+- Roboto comes from the library (`kc-fonts.scss` in `angular.json` `styles`, weights 400–700); Ratio has no font package of its own.
 - The settings section ids (`ratio-settings-*-heading`) sit on the `kc-section-header` element (it has no id input).
 - Confirmation card: `conversation-log.component.scss` gives Allow and Decline the 2px focus outline of the library's cards, because the
   card is Ratio's own (in `/panel`, outside a role class, Bootstrap's halo was invisible). Allow is the role colour in the frame and the
@@ -659,22 +660,28 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 ## Settings and profile (shared outline, 2026-12-23)
 
 - `/settings` and `/profile` render `kc-app-sections` (role `conduct`): the section of all apps, then one place per app the client shell
-  lists. Ratio's own section on the settings page holds AI, Other apps, Speech and Security; the section for all apps is left to the
-  library, which points to the profile. The profile page holds the appearance card (theme, language) in the section for all apps.
-- **Ratio has nothing of its own for the profile**, so its section there is a heading without content (the library always renders the own
-  section). Nothing was invented for it.
+  lists. Order of the design: the profile holds first theme and language (all apps), then per app the sign-in to that app.
+- **Profile, Ratio's section:** "Security" with the authenticator card (incl. recovery codes) and the sign-in log. **Settings, Ratio's
+  section:** AI, Other apps, Speech; theme/language only as a pointer to the profile.
+- **No password change and no session list in the UI:** the library has the route `POST api/session/password` but no card
+  (wish for CogiArt.Common); sign-out is the frame's header button. A card for either belongs on the profile.
+- A session opened with a recovery code gets the same profile page; the API refuses password and authenticator writes (library rule,
+  403 `X-Kc-Restricted`, no sign-out). Restoring access then needs the owner reset (`--reset-owner`).
+- No link, notice or section parameter ever pointed at the moved cards (the `section` values are `ai`, `mcp-client`, `speech`), so
+  there is no redirect.
 - The shell component (main window only) calls `KcSectionJumpService.start()`, so a hosted main window sends `listen` and a jump from
-  another app opens `/settings` or `/profile` at the section. `provideSectionOutline` keeps the page while it holds input that would be lost
-  (below). A click on another app's row loads `/__shell/open` (cancelled by the shell).
+  another app opens `/settings` or `/profile` at the section. The jump keeps the page while it holds input that would be lost (below). A click on another app's row loads `/__shell/open` (cancelled by the shell).
 - The `section` query parameter of the settings (notices of the main page) works as before.
 - Proven by specs and once in headless Edge (390, 780, 1280 px, light and dark, plain and with a faked shell). A jump asking for
   height 120 landed at 120 on the settings; the profile page is too short to scroll, so a jump there cannot reach the asked height
   (686 at 800 px window height). **Never seen in Ianus.**
-- `provideSectionOutline` is Ratio's own answer: the library's cards expose no "unsaved" state, so it reads the page
-  (`section-outline.constants.ts`) and in doubt stays: memory editor, open dialog, recovery codes, unconfirmed authenticator secret,
-  password form, open connection panel, credentials form or rename field, saveable tool policy, filled field on settings or profile,
-  a policy save, renew, confirm or connect still on the way. **These are the library's element names and ids**: after a library update run
-  `provide-section-outline.spec.ts`, and give a new card with typed or shown-once content its case there.
+- **Unsaved input:** the library's cards report typed and once-shown values themselves (`kcReportUnsavedInput`). `provideSectionOutline`
+  adds only what they do not: the memory editor, an open dialog, the password-again form (`kc-step-up-form`) and recovery codes on their
+  way (`section-outline.constants.ts`; **library element names and ids**, so after a library update run `provide-section-outline.spec.ts`).
+  An opened but untouched connection panel or credentials form is no longer "unsaved".
+- `/memory`, `/profile` and `/settings` have `canDeactivate: [unsavedInputGuard]`: the library's `kcUnsavedInputGuard` ("Discard
+  changes?") while signed in; once the session ended (sign-out, expiry) the page is left without a question (a sign-out therefore does
+  not ask). Closing the window or tab is not covered.
 
 ## Client shell (Ianus)
 
