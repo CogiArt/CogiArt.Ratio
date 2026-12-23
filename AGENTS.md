@@ -258,8 +258,14 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   were: the owner can still configure a model.
 - UI: the card stands inside the AI section of the settings; while no provider is entered (no key, nothing shared, no enabled
   provider without a key) it stands first and is recommended (`AiSourceFirstDirective`, as in Dictor). A refusal for a missing fresh
-  sign-in shows the step-up form inside the card; Ratio has no other step-up handling (`settings-app-link.spec.ts`). The card was
-  seen rendered unconnected only; connecting and applying are proven by specs and API tests, never against a source.
+  sign-in shows the step-up form inside the card; Ratio has no other step-up handling (`settings-app-link.spec.ts`). Run end to
+  end on 2026-12-23 against a test instance of Auditus with fake keys (connect, preview, apply, question, key change, both
+  disconnects, source reset, source down).
+- **Disconnect and reset (seen in that run, library behaviour):** disconnecting in Ratio keeps the copied providers and keys as
+  Ratio's own and does not tell the source, which keeps listing Ratio as connected until the owner removes it there. Disconnecting
+  in the source or resetting the source's owner removes the keys at the next check. **Ratio's own `--reset-owner` keeps the link and
+  the keys** (`OwnerReset` of the library does not touch `app_link_source`); after a takeover also disconnect in Ratio and in the
+  source.
 - Routes: the library's `api/app-link/source` (status, connect with a code, disconnect), `/preview`, `/apply`, `/refresh`, pinned to
   the owner cookie. Connect and apply need a fresh sign-in (`KcAppLinkFreshSignIn.LibraryAuth`, 15 minutes); a recovery session may
   only read the status and refresh. Ratio's `RequireOwner` ignores the endpoint kind; the library adds the demand itself
