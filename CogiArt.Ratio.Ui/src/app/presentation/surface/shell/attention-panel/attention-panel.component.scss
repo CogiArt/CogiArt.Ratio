@@ -1,0 +1,15 @@
+.ratio-attention {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceMd);
+}
+
+.ratio-attention-entry {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ratio-attention-none {
+  margin: 0;
+  color: var(--colorLabel);
+}

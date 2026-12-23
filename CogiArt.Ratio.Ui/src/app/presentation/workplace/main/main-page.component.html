@@ -1,7 +1,15 @@
 <div id="ratio-main-page" class="ratio-main">
 
   <section id="ratio-chat" class="ratio-chat" [attr.aria-label]="'ratio.chat.label' | translate">
-    <div id="ratio-conversation" class="ratio-conversation">
+    @if (view() === 'list') {
+      <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
+      <ratio-conversation-list [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" (opened)="conversationOpened.emit($event)" />
+    } @else if (view() === 'past') {
+      @for (id of [pastId()]; track id) {
+        <ratio-past-conversation [conversationId]="id" />
+      }
+    }
+    <div id="ratio-conversation" class="ratio-conversation" [hidden]="view() !== 'current'">
       <kc-page-title class="ratio-main-title" [heading]="titleKey | translate" headingId="ratio-main-headline">
         <button
           kcPageTitleCommands
@@ -19,7 +27,9 @@
           </button>
         }
       </kc-page-title>
-      <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
+      @if (view() === 'current') {
+        <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
+      }
       <ratio-conversation-log [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" />
     </div>
 
@@ -36,6 +46,7 @@
     } @else {
       <ratio-request-composer
         class="ratio-composer"
+        [hidden]="view() === 'past'"
         [busy]="busy()"
         [working]="working()"
         [waiting]="waiting()"

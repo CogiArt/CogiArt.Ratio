@@ -4,15 +4,48 @@
   [logoLabel]="logoLabel()"
   [pages]="pages()"
   [footerLinks]="footerLinks()"
-  [showSearch]="false"
-  [showFilter]="false"
-  [showNotifications]="false"
+  [showSearch]="searchShown()"
+  [searchPlaceholder]="searchPlaceholder()"
+  [searchValue]="store.query()"
+  (searchValueChange)="search($event)"
+  [showFilter]="searchShown()"
+  [filterOptions]="filterOptions()"
+  [filterValue]="store.filter()"
+  (filterValueChange)="chooseFilter($event)"
+  [filterLabel]="'frame.filter' | translate"
+  [notificationCount]="notificationCount()"
+  [notificationProblem]="(readiness()?.length ?? 0) > 0"
+  [notificationPanel]="attention"
+  [(notificationsOpen)]="notificationsOpen"
+  (notificationsSelected)="openNotifications()"
   [logoPath]="startPath"
   [signOutBusy]="signingOut()"
   (signOutSelected)="signOut()"
 >
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">
-    <ratio-main-page [hidden]="!onMainPage()" [visible]="onMainPage()" [restores]="true" [readiness]="readiness()" (settled)="refreshReadiness()" (openSettings)="openSettings($event)" />
+    <ratio-main-page
+      [hidden]="!onMainPage()"
+      [visible]="onMainPage()"
+      [restores]="true"
+      [readiness]="readiness()"
+      [view]="view()"
+      [pastId]="pastId()"
+      (settled)="refreshReadiness()"
+      (openSettings)="openSettings($event)"
+      (conversationOpened)="openConversation($event)"
+      (showCurrent)="openView(currentConversation)"
+      (changed)="store.load()"
+    />
     <router-outlet />
   </div>
 </kc-app-frame>
+
+<ng-template #attention let-close>
+  <ratio-attention-panel
+    [waiting]="waiting()"
+    [toCheck]="toCheck()"
+    [notices]="readiness() ?? []"
+    (opened)="close(); openConversation($event)"
+    (openSettings)="close(); openSettings($event)"
+  />
+</ng-template>

@@ -1,0 +1,16 @@
+<kc-settings-card [heading]="'ratio.profile.preferences' | translate">
+  @if (errorKey(); as key) {
+    <p class="ratio-preferences-error" role="alert">{{ key | translate }}</p>
+  } @else if (items() !== null) {
+    @if (preferences().length === 0) {
+      <p class="ratio-preferences-empty">{{ 'ratio.profile.preferences-empty' | translate }}</p>
+    } @else {
+      <ul class="ratio-preferences-list">
+        @for (preference of preferences(); track preference.id) {
+          <li>{{ preference.text }}</li>
+        }
+      </ul>
+    }
+    <a class="ratio-preferences-link" [routerLink]="memoryUrl">{{ 'ratio.profile.preferences-change' | translate }}</a>
+  }
+</kc-settings-card>

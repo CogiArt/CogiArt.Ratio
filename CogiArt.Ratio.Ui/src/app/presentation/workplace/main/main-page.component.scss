@@ -31,6 +31,11 @@
   min-height: 0;
 }
 
+.ratio-conversation[hidden],
+.ratio-composer[hidden] {
+  display: none;
+}
+
 .ratio-main-title {
   flex: 0 0 auto;
   margin-bottom: 0;

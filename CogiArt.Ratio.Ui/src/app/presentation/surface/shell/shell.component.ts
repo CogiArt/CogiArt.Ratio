@@ -1,9 +1,12 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Frame of every signed-in page: the library's app frame (header with the round brain logo and the sign-out, the icon rail with Ratio
- * and the memory above and profile and settings at its foot, the footer with the source code link) around the page. Ratio has no
- * search, filter or notifications, so the frame shows none.
+ * Frame of every signed-in page: the library's app frame (header with the round brain logo, the search over the conversations, their
+ * filter, the bell and the sign-out; the icon rail with the conversations and the memory above and profile and settings at its foot;
+ * the footer with the source code link) around the page. Settings and profile show no search and no filter.
+ * The start page is the list of conversations; the address parameter "conversation" opens one (the current one, or a finished
+ * other one). A conversation that works or waits when the app starts is opened at once, and the bell counts only real states
+ * (waiting cards, apps to check, what is missing before the next request).
  * As the main window it listens to the client shell, so that a jump from another app's settings or profile reaches Ratio's page. The main page "Ratio" is part of the frame, not a routed page: it stays
  * mounted and is only hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a running run
  * survive a visit to another page. A request from outside the shell to open the settings at a section (the speech hint of the library's
@@ -15,22 +18,34 @@
  */
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
-import { KcAppFrameComponent, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
-import { TranslateService } from '@ngx-translate/core';
-import { filter, finalize, map } from 'rxjs';
+import { KcAppFrameComponent, KcFrameFilterOption, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { filter, finalize, map, merge } from 'rxjs';
+import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { ReadinessService } from '../../../application/runs/readiness.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { SettingsRequestService } from '../../../application/speech/settings-request.service';
-import { LOGIN_URL, RATIO_URL, SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../../domain/constants/app-paths.constants';
+import {
+  CONVERSATION_PARAMETER,
+  ConversationFilter,
+  ConversationView,
+  CURRENT_CONVERSATION,
+  FILTER_KEYS,
+  SEARCH_PLACEHOLDER_KEY,
+} from '../../../domain/constants/conversation.constants';
+import { isUnfinished, isWaiting, needsCheck } from '../../../domain/helpers/conversation-card.helper';
+import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
+import { LOGIN_URL, PROFILE_URL, RATIO_URL, SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../../domain/constants/app-paths.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 import { SOURCE_CODE_URL } from '../../../domain/constants/source-code.constants';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
+import { AttentionPanelComponent } from './attention-panel/attention-panel.component';
 import { SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
 
 const PATH_END = /[?#]/;
@@ -38,7 +53,7 @@ const SIGNED_IN: SessionStateName = 'SignedIn';
 
 @Component({
   selector: 'ratio-shell',
-  imports: [KcAppFrameComponent, RouterOutlet, MainPageComponent],
+  imports: [KcAppFrameComponent, RouterOutlet, MainPageComponent, AttentionPanelComponent, TranslateModule],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,7 +67,13 @@ export class ShellComponent {
   private readonly session = inject(SessionStateService);
   private readonly channel = inject(ConversationChannelService);
   private readonly texts = toSignal<Record<string, string>>(
-    inject(TranslateService).stream([SHELL_APP_NAME_KEY, SHELL_SOURCE_LABEL_KEY, ...SHELL_PAGES.map((page) => page.labelKey)]),
+    inject(TranslateService).stream([
+      SHELL_APP_NAME_KEY,
+      SHELL_SOURCE_LABEL_KEY,
+      SEARCH_PLACEHOLDER_KEY,
+      ...Object.values(FILTER_KEYS),
+      ...SHELL_PAGES.map((page) => page.labelKey),
+    ]),
   );
 
   protected readonly logoLabel = computed(() => this.text(SHELL_APP_NAME_KEY));
@@ -63,6 +84,7 @@ export class ShellComponent {
     { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
   ]);
   protected readonly role = KcBarRole.CONDUCT;
+  protected readonly currentConversation = CURRENT_CONVERSATION;
   protected readonly startPath = RATIO_URL;
   readonly signingOut = signal(false);
   private readonly readinessService = inject(ReadinessService);
@@ -74,12 +96,46 @@ export class ShellComponent {
     ),
     { initialValue: this.router.url },
   );
-  protected readonly onMainPage = computed(() => this.url().split(PATH_END)[0] === RATIO_URL);
+  protected readonly path = computed(() => this.url().split(PATH_END)[0]);
+  protected readonly onMainPage = computed(() => this.path() === RATIO_URL);
+  protected readonly searchShown = computed(() => this.path() !== SETTINGS_URL && this.path() !== PROFILE_URL);
+
+  protected readonly store = inject(ConversationsStore);
+  private readonly requested = computed(() => {
+    const parameter = this.router.parseUrl(this.url()).queryParams[CONVERSATION_PARAMETER];
+    return typeof parameter === 'string' ? parameter : null;
+  });
+  protected readonly view = computed<ConversationView>(() => {
+    const requested = this.requested();
+    if (requested === null) return this.store.failed() && !this.store.loaded() ? 'current' : 'list';
+    if (requested === CURRENT_CONVERSATION) return 'current';
+    return this.store.conversations().some((item) => item.id === requested && item.current) ? 'current' : 'past';
+  });
+  protected readonly pastId = computed(() => this.requested() ?? CURRENT_CONVERSATION);
+  protected readonly searchPlaceholder = computed(() => this.text(SEARCH_PLACEHOLDER_KEY));
+  protected readonly filterOptions = computed<readonly KcFrameFilterOption[]>(() =>
+    Object.entries(FILTER_KEYS).map(([value, key]) => ({ value, label: this.text(key) })),
+  );
+  protected readonly waiting = computed(() => this.store.conversations().filter(isWaiting));
+  protected readonly toCheck = computed(() => this.store.conversations().filter((item) => needsCheck(item) && !isWaiting(item)));
+  protected readonly notificationCount = computed(() => this.waiting().length + this.toCheck().length + (this.readiness()?.length ?? 0));
+  protected readonly notificationsOpen = signal(false);
+  private firstList = true;
 
   constructor() {
     inject(KcSectionJumpService).start();
+    this.store.load(() => this.openUnfinished());
+    merge(this.channel.accepted, this.channel.cardWaiting, this.channel.cardSettled, this.channel.cleared)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.store.load());
+    this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.store.reset());
     effect(() => {
-      if (this.onMainPage()) untracked(() => this.refreshReadiness());
+      if (!this.onMainPage()) return;
+      this.view();
+      untracked(() => this.refreshReadiness());
+    });
+    effect(() => {
+      if (this.onMainPage() && this.requested() === null) untracked(() => this.store.load(() => this.openUnfinished()));
     });
     effect(() => {
       const section = this.settingsRequests.requested();
@@ -97,7 +153,46 @@ export class ShellComponent {
   }
 
   protected onVisibilityChange(): void {
-    if (this.onMainPage() && this.document.visibilityState === PAGE_VISIBLE) this.refreshReadiness();
+    if (this.document.visibilityState !== PAGE_VISIBLE) return;
+    this.store.load();
+    if (this.onMainPage()) this.refreshReadiness();
+  }
+
+  protected search(query: string): void {
+    this.store.query.set(query);
+    this.showList();
+  }
+
+  protected chooseFilter(value: string): void {
+    this.store.filter.set(value as ConversationFilter);
+    this.showList();
+  }
+
+  protected openConversation(conversation: ConversationOverview): void {
+    this.notificationsOpen.set(false);
+    this.openView(conversation.current ? CURRENT_CONVERSATION : conversation.id);
+  }
+
+  protected openView(conversation: string): void {
+    void this.router.navigate([RATIO_URL], { queryParams: { [CONVERSATION_PARAMETER]: conversation } });
+  }
+
+  protected openNotifications(): void {
+    this.store.load();
+    this.refreshReadiness();
+  }
+
+  private showList(): void {
+    if (!this.onMainPage() || this.requested() !== null) void this.router.navigateByUrl(RATIO_URL);
+  }
+
+  private openUnfinished(): void {
+    if (!this.firstList) return;
+    this.firstList = false;
+    if (this.path() !== RATIO_URL || this.requested() !== null) return;
+    if (this.store.conversations().some((item) => item.current && isUnfinished(item))) {
+      void this.router.navigate([RATIO_URL], { queryParams: { [CONVERSATION_PARAMETER]: CURRENT_CONVERSATION }, replaceUrl: true });
+    }
   }
 
   protected signOut(): void {
@@ -107,7 +202,10 @@ export class ShellComponent {
       .signOut()
       .pipe(finalize(() => this.signingOut.set(false)))
       .subscribe(() => {
-        if (this.session.state()?.state !== SIGNED_IN) this.channel.announceSignedOut();
+        if (this.session.state()?.state !== SIGNED_IN) {
+          this.store.reset();
+          this.channel.announceSignedOut();
+        }
         void this.router.navigateByUrl(LOGIN_URL);
       });
   }

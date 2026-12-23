@@ -3,6 +3,18 @@
 
   <kc-app-sections page="settings" [role]="role">
     <div kcSectionOwn>
+      <section aria-labelledby="ratio-settings-mcp-client-heading">
+        <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
+
+        <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
+          <kc-mcp-client-connections-card
+            id="ratio-mcp-client-connections-card"
+            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+          />
+          <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-profile-small border-right-card border-bottom-card" />
+        </div>
+      </section>
+
       <section aria-labelledby="ratio-settings-ai-heading">
         <kc-section-header id="ratio-settings-ai-heading" [heading]="'ratio.settings.section.ai' | translate" />
 
@@ -16,18 +28,6 @@
             <kc-app-link-source-card />
           </div>
         </kc-llm-settings-section>
-      </section>
-
-      <section aria-labelledby="ratio-settings-mcp-client-heading">
-        <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
-
-        <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
-          <kc-mcp-client-connections-card
-            id="ratio-mcp-client-connections-card"
-            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-          />
-          <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-profile-small border-right-card border-bottom-card" />
-        </div>
       </section>
 
       <section aria-labelledby="ratio-settings-speech-heading">

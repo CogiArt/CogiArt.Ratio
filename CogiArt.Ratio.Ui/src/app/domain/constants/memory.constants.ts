@@ -40,6 +40,7 @@ export const DECISION_SEGMENT = 'decision';
 export const ITEMS_SEGMENT = 'items';
 export const WITHDRAW_SEGMENT = 'withdraw';
 export const PROBLEM_CODE_FIELD = 'code';
+export const PREFERENCE_KIND: MemoryKind = 'Preference';
 export const MEMORY_KINDS: readonly MemoryKind[] = ['Preference', 'Rule', 'Project', 'Decision'];
 export const ANCHORED_KINDS: readonly MemoryKind[] = ['Project', 'Decision'];
 export const KEYWORD_SEPARATOR_PATTERN = /[,\n]/;

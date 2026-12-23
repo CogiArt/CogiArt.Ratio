@@ -1,0 +1,64 @@
+<div id="ratio-conversation-list" class="ratio-conversation-list">
+  <kc-page-title [heading]="'ratio.nav.main' | translate" headingId="ratio-conversations-headline" />
+
+  @if (store.failed()) {
+    <p id="ratio-conversations-error" class="ratio-conversations-error" role="alert">
+      {{ 'ratio.conversations.failed' | translate }}
+      <button type="button" class="btn btn-secondary btn-sm" (click)="reload()">{{ 'ratio.session.retry' | translate }}</button>
+    </p>
+  }
+
+  @if (!store.loaded()) {
+    @if (!store.failed()) {
+      <p class="ratio-conversations-status" role="status">{{ 'ratio.bar.loading' | translate }}</p>
+    }
+  } @else if (store.conversations().length === 0) {
+    <p id="ratio-conversations-empty" class="ratio-conversations-status">{{ emptyKey() | translate }}</p>
+  } @else if (store.visible().length === 0) {
+    <p id="ratio-conversations-none" class="ratio-conversations-status" role="status">{{ 'ratio.conversations.none-found' | translate }}</p>
+  } @else {
+    <div class="ratio-conversation-cards">
+      @for (conversation of store.visible(); track conversation.id) {
+        <kc-note-card
+          class="ratio-conversation-card"
+          [attr.id]="'ratio-conversation-card-' + conversation.id"
+          [heading]="conversation.title || ('ratio.chat.pasted-label' | translate)"
+          (click)="opened.emit(conversation)"
+        >
+          <kc-icon-chat kcNoteCardIcon />
+          <time kcNoteCardMeta [attr.datetime]="conversation.startedUtc">{{ conversation.startedUtc | date: timeFormat }}</time>
+          <ng-container ngProjectAs="[kcNoteCardBadges]">
+            @for (chip of chipsOf(conversation); track chip.key) {
+              <span class="chip" [class]="'chip ratio-chip-' + chip.tone">{{ chip.key | translate }}</span>
+            }
+          </ng-container>
+          <p class="ratio-conversation-sentence">
+            @if (sentenceKey(conversation); as sentence) {
+              {{ sentence.key | translate: { app: sentence.app } }}
+            } @else {
+              {{ sentenceText(conversation) }}
+            }
+          </p>
+          @if (todoOf(conversation); as todo) {
+            <p class="ratio-conversation-todo">
+              <span class="ratio-conversation-todo-label">{{ 'ratio.conversations.todo.label' | translate }}</span>
+              <span>{{ todo.key | translate: { app: todo.app } }}</span>
+            </p>
+          }
+          <button
+            kcNoteCardFoot
+            type="button"
+            class="btn btn-secondary btn-sm ratio-conversation-open"
+            [attr.aria-label]="'ratio.conversations.open-named' | translate: { title: conversation.title }"
+          >
+            {{ 'ratio.conversations.open' | translate }}
+          </button>
+        </kc-note-card>
+      }
+    </div>
+  }
+
+  @if (store.loaded() && store.keptMinutes(); as minutes) {
+    <p id="ratio-conversations-kept" class="ratio-conversations-status">{{ 'ratio.conversations.kept' | translate: { minutes: minutes } }}</p>
+  }
+</div>

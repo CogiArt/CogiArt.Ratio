@@ -7,7 +7,9 @@
  * Ratio's prefix: the theme, the language and the speech input preferences of this device (microphone id and name, speech pause, talk
  * mode, the speech interruption switch) and which explanations are open. None of them is a secret or a session. The one file that
  * names the bearer header is the connection example of the MCP token card of CogiArt.Common: it builds the text the owner copies into
- * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing.
+ * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. The one file that touches sessionStorage is the
+ * reload after an update of CogiArt.Common: it remembers which address was loaded again and when, so that it never loops; no secret
+ * and no session stands there.
  */
 import { readFileSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
@@ -22,6 +24,7 @@ const COMMON_UI_SOURCES = '../common/CogiArt.Common/CogiArt.Common.Ui/src';
 const PREFERENCE_STORE = `${COMMON_UI_SOURCES}/core/preference-storage.service.ts`;
 const STORAGE_KEY_TYPE = `${COMMON_UI_SOURCES}/core/kc-storage-key.type.ts`;
 const MCP_SNIPPET_HELPER = `${COMMON_UI_SOURCES}/mcp/shared/mcp-connection-snippets.helper.ts`;
+const RELOAD_MARKS = `${COMMON_UI_SOURCES}/reload/kc-reload-after-update.service.ts`;
 const STORAGE_KEY_UNION = /=\s*([^;]+);/;
 const ALLOWED_STORAGE_KEYS: readonly string[] = [
   'ratio.language',
@@ -89,6 +92,7 @@ describe('cookie-only session', () => {
     const offenders = files
       .map((file) => ({ path: file.path, found: findForbidden(file.source) }))
       .filter((file) => file.found.length > 0 && file.path !== MCP_SNIPPET_HELPER)
+      .filter((file) => !(file.path === RELOAD_MARKS && file.found.join() === 'sessionStorage'))
       .map((file) => `${file.path}: ${file.found.join(', ')}`);
     expect(offenders).toEqual([]);
   });
@@ -97,6 +101,14 @@ describe('cookie-only session', () => {
     const helper = files.find((file) => file.path === MCP_SNIPPET_HELPER);
     expect(helper?.source).toContain('<TOKEN>');
     expect(helper?.source).not.toMatch(/\bHttpClient\b|\bfetch\(|setHeader|headers\.set/);
+  });
+
+  it('lets the reload after an update keep only its marks in sessionStorage', () => {
+    const service = files.find((file) => file.path === RELOAD_MARKS)?.source ?? '';
+    const calls = service.match(/sessionStorage\.\w+\([^,)]*/g) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((call) => call.endsWith('(KC_RELOAD_MARKS_KEY'))).toBe(true);
+    expect(service.match(/sessionStorage/g)?.length).toBe(calls.length);
   });
 
   it('uses localStorage only in the preference store of CogiArt.Common', () => {

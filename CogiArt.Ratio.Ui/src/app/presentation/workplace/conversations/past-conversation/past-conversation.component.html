@@ -1,0 +1,7 @@
+<kc-page-title class="ratio-past-title" [heading]="'ratio.chat.title' | translate" headingId="ratio-past-headline" />
+@if (gone()) {
+  <p id="ratio-past-gone" class="ratio-past-hint" role="status">{{ 'ratio.conversations.gone' | translate }}</p>
+} @else {
+  <p class="ratio-past-hint">{{ 'ratio.conversations.finished' | translate }}</p>
+  <ratio-conversation-log logId="ratio-past-log" [emptyKey]="emptyKey" />
+}

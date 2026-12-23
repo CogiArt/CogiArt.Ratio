@@ -55,10 +55,13 @@ describe('ShellComponent', () => {
       expect(source.getAttribute('target')).toBe('_blank');
     });
 
-    it('shows no search and no filter', async () => {
-      const { element } = await signedIn();
-      expect(element.querySelector('.kc-frame-search')).toBeNull();
-      expect(element.querySelector('.kc-frame-filter')).toBeNull();
+    it('shows the search over the conversations and their filter on the main page and the memory', async () => {
+      const app = await signedIn();
+      expect(app.element.querySelector('.kc-frame-search input')?.getAttribute('placeholder')).toBe('ratio.conversations.search');
+      expect(app.element.querySelectorAll('.kc-frame-filter option').length).toBe(4);
+      await app.go('/memory');
+      flushMemory();
+      expect(app.element.querySelector('.kc-frame-search')).not.toBeNull();
     });
 
     it('lists Ratio and the memory in the rail and puts profile and settings at its foot', async () => {
@@ -78,9 +81,11 @@ describe('ShellComponent', () => {
       expect(app.element.querySelector('ratio-profile-page kc-appearance-card')).not.toBeNull();
     });
 
-    it('shows no notification bell and links the logo to the main page', async () => {
+    it('shows the bell left of the sign-out and links the logo to the main page', async () => {
       const app = await signedIn('/settings');
-      expect(app.element.querySelector('.kc-frame-bell')).toBeNull();
+      const actions = app.element.querySelector('.kc-frame-actions') as HTMLElement;
+      expect(actions.lastElementChild?.classList.contains('kc-frame-sign-out')).toBe(true);
+      expect(actions.querySelector('.kc-frame-bell')).not.toBeNull();
       expect(app.element.querySelector('a.kc-frame-logo')?.getAttribute('href')).toBe('/ratio');
     });
 

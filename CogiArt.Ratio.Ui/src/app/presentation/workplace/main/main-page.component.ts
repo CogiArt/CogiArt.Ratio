@@ -43,6 +43,13 @@
  * @param openSettings - Emits the settings section a notice's button opens
  * @param readiness - What is missing before the next request; shown instead of the newest run's notices while no run works or waits
  * @param settled - Emits when a run no longer works or waits, so the readiness is read again
+ * @param view - What the page shows: the list of conversations, the current conversation (default) or a finished other one. The
+ * current conversation stays mounted while it is not shown, so its runs, cards and the owner's unsent words survive; showing it again
+ * holds a waiting card's buttons for a moment
+ * @param pastId - The finished conversation to show in the view "past"
+ * @param conversationOpened - The card of a conversation the owner clicked
+ * @param showCurrent - Emits after an accepted request, so the current conversation shows
+ * @param changed - Emits when the runs, their status or their waiting cards change, so the list is read again
  */
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
@@ -62,11 +69,23 @@ import { RequestSegment } from '../../../domain/models/runs/request-segment.inte
 import { ConnectionNoticesComponent } from '../../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../../shared/conversation-log/conversation-log.component';
 import { RequestComposerComponent } from '../../shared/request-composer/request-composer.component';
+import { ConversationListComponent } from '../conversations/conversation-list/conversation-list.component';
+import { PastConversationComponent } from '../conversations/past-conversation/past-conversation.component';
+import { ConversationView, CURRENT_CONVERSATION } from '../../../domain/constants/conversation.constants';
+import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 
 @Component({
   selector: 'ratio-main-page',
-  imports: [TranslateModule, KcPageTitleComponent, ConnectionNoticesComponent, ConversationLogComponent, RequestComposerComponent],
+  imports: [
+    TranslateModule,
+    KcPageTitleComponent,
+    ConnectionNoticesComponent,
+    ConversationLogComponent,
+    RequestComposerComponent,
+    ConversationListComponent,
+    PastConversationComponent,
+  ],
   providers: [RunConversationService],
   templateUrl: './main-page.component.html',
   styleUrl: './main-page.component.scss',
@@ -87,6 +106,11 @@ export class MainPageComponent {
   readonly readiness = input<readonly ConnectionNotice[] | null>(null);
   readonly settled = output<void>();
   readonly openSettings = output<SettingsSection>();
+  readonly view = input<ConversationView>('current');
+  readonly pastId = input(CURRENT_CONVERSATION);
+  readonly conversationOpened = output<ConversationOverview>();
+  readonly showCurrent = output<void>();
+  readonly changed = output<void>();
 
   readonly hosted = inject(KcShellHostService).isHosted;
   readonly emptyKey = CHAT_EMPTY_KEY;
@@ -133,6 +157,27 @@ export class MainPageComponent {
       this.wasBusy = busy;
       if (ended) untracked(() => this.settled.emit());
     });
+    let shown = '';
+    effect(() => {
+      const state = this.runs()
+        .map((run) => `${run.id}:${run.status}:${run.pending.length}`)
+        .join();
+      if (state === shown) return;
+      shown = state;
+      untracked(() => this.changed.emit());
+    });
+    let previous: ConversationView | null = null;
+    effect(() => {
+      const view = this.view();
+      const entered = view === 'current' && previous !== null && previous !== 'current';
+      previous = view;
+      if (entered) untracked(() => this.enterConversation());
+    });
+  }
+
+  private enterConversation(): void {
+    if (this.conversation.waiting()) this.conversation.holdCards();
+    if (this.restores()) this.conversation.restore();
   }
 
   onVisibilityChange(): void {
@@ -143,7 +188,10 @@ export class MainPageComponent {
 
   send(segments: RequestSegment[]): void {
     this.log().follow();
-    this.conversation.send(segments, () => this.composer()?.clear());
+    this.conversation.send(segments, () => {
+      this.composer()?.clear();
+      if (this.view() !== 'current') this.showCurrent.emit();
+    });
   }
 
   cancel(): void {

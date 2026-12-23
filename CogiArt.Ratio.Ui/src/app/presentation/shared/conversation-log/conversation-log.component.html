@@ -1,4 +1,4 @@
-<div id="ratio-chat-log" #chatLog class="ratio-chat-log card-outline" role="log" aria-live="polite" (scroll)="onLogScroll()">
+<div id="ratio-chat-log" [attr.id]="logId()" #chatLog class="ratio-chat-log card-outline" role="log" aria-live="polite" (scroll)="onLogScroll()">
   @for (run of conversation.runs(); track run.id) {
     @for (message of run.messages; track $index) {
       <div

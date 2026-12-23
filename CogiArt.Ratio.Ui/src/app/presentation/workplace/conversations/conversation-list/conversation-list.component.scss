@@ -1,0 +1,69 @@
+$card-min-width: 340px;
+
+:host {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ratio-conversation-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceLg);
+}
+
+.ratio-conversation-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, $card-min-width), 1fr));
+  gap: var(--spaceLg);
+}
+
+.ratio-conversation-card {
+  cursor: pointer;
+}
+
+.ratio-chip-waiting,
+.ratio-chip-check {
+  background-color: var(--alertWarningBackground);
+  border-color: var(--alertWarningBorder);
+  color: var(--alertWarningText);
+}
+
+.ratio-chip-neutral {
+  background-color: var(--alertNeutralBackground);
+  color: var(--alertNeutralText);
+}
+
+.ratio-chip-done {
+  background-color: var(--alertNeutralBackground);
+  color: var(--alertSuccessText);
+}
+
+.ratio-conversation-sentence {
+  margin: 0;
+}
+
+.ratio-conversation-todo {
+  display: flex;
+  flex-direction: column;
+  margin: var(--spaceMd) 0 0;
+}
+
+.ratio-conversation-todo-label {
+  font-size: var(--fontSizeLabel);
+  font-weight: 600;
+  color: var(--colorLabel);
+}
+
+.ratio-conversations-status {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-conversations-error {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorInvalid);
+}

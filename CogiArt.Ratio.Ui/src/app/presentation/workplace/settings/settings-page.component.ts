@@ -2,7 +2,7 @@
 
 /**
  * Settings page of Ratio in the outline all apps share (kc-app-sections): theme, language and the sign-in to Ratio are in the profile, everything below is
- * Ratio's own section: in the section "AI" the library's LLM section (providers, models, model per task with the tasks
+ * Ratio's own section, the connected apps and what they may do first: in the section "AI" the library's LLM section (providers, models, model per task with the tasks
  * orchestration and summary, sync log, and the card "Settings from another app", which links the app that keeps the AI
  * providers; while no provider is entered it stands first and is recommended, AiSourceFirstDirective), in the section "Other apps" the connections and audit cards of the McpClient area (the apps on
  * this PC whose tools Ratio may use), and in the section "Speech" the recognition choice and the microphone test of the Speech area (the hint that the speech

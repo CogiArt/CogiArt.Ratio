@@ -10,6 +10,7 @@
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
  * the log, holds its buttons for a moment. Model text is shown by interpolation only.
  * @param emptyKey - The i18n key of the text shown while there is no run
+ * @param logId - Id of the log element; a second log on the same page gets its own
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
@@ -62,6 +63,7 @@ export class ConversationLogComponent {
 
   readonly conversation = inject(RunConversationService);
   readonly emptyKey = input(CHAT_EMPTY_KEY);
+  readonly logId = input('ratio-chat-log');
   readonly pasted = PASTED;
   readonly ownerRole = OWNER_ROLE;
   readonly approve = APPROVE;

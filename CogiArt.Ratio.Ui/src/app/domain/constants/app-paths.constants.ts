@@ -24,6 +24,7 @@ export const BAR_URL = `/${AppPaths.BAR}`;
 export const PANEL_URL = `/${AppPaths.PANEL}`;
 export const RATIO_URL = `/${AppPaths.RATIO}`;
 export const MEMORY_URL = `/${AppPaths.MEMORY}`;
+export const PROFILE_URL = `/${AppPaths.PROFILE}`;
 export const SETTINGS_URL = `/${AppPaths.SETTINGS}`;
 export const DEFAULT_SIGNED_IN_URL = RATIO_URL;
 export const RETURN_URL_PARAMETER = 'returnUrl';
