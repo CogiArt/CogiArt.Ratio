@@ -829,6 +829,30 @@ taking or giving text.**
 - A failed hand-over or switch shows the library's short text in the bar; the title and the screen reader text are the long form
   (`failureDetailKey` with `failureParams`).
 
+## Voice: reading answers aloud (2026-12-23)
+
+- The library's `SpeechOutputController` speaks; on/off and voice are the library's voice settings (card `kc-speech-voice-card`;
+  the name list is `kc-speech-glossary-card`, both in the settings section "Speech"; their routes were already mapped).
+- **One window speaks:** the one that holds the send gesture and the microphone (hosted: the bar; plain browser: the main page or
+  `/bar`). `SpokenAnswerService` is provided only by those two pages and speaks only a run its own window sent (`prepare` in the
+  send handler, `follow(runId)` after acceptance); it reads that run every second while spoken replies are on. The panel and the
+  hosted main page never speak. A window that starts to speak says so on the channel (event only) and the others stop.
+- **What is said:** the run's last answer, prefixed by a fixed sentence when `RunView.foreignContent` is set (pasted text or any
+  tool call in the conversation, kept by continued runs); or, when cards wait, fixed sentences only (the plain card's `what`/`effect`
+  keys or a generic one, plus the app name). Never the model's words, arguments, title or tool name of a card.
+- **Voice never decides.** The speech code names no decision (guard `spoken-answer.guard.spec.ts`); dictation only writes into the
+  field and the owner sends.
+- **Silenced by:** a new send, a recording (also speech interruption), the stop command in the bar, Escape, fold, hidden answer, a
+  hand-over, cancel, New conversation, leaving the main page, sign-out, session end, and inside the shell a hidden window.
+- **Outbound:** text goes to Ratio's own `api/speech/synthesize`; the server sends it only to `Speech:LocalSttUrl` (Klacks.Stt,
+  the same service as recognition) and only with the local engine (a cloud engine answers `NotConfigured`). The library sets no
+  host rule on that address. Nothing in the UI assumes browser and server share a machine; the microphone needs a secure context
+  (https or localhost) in the browser.
+- **Limits:** the first utterance uses the audio opened by the send; a later one (answer after a card decided in another window)
+  is read only if the browser allows audio without a click, else it stays text, and speech interruption does not apply to it.
+  CogiArt.Common has no rule that shortens long answers: they are read in full until stopped. There is no separate conversation
+  mode beyond the talk mode (hold the space bar) and speech interruption. Never heard with a real speaker or microphone.
+
 ## Start page "Conversations" (2026-12-23)
 
 - `/ratio` is the list of conversations (one `kc-note-card` each: title, time, chips, one sentence, "what to do");
