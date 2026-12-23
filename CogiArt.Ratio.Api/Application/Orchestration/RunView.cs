@@ -7,7 +7,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// cursor of the next read), the calls waiting for the owner, the notices about missing connections, the notices about writing calls
 /// (unknown outcome, not run, refused, repeat refused), which stay when the run stops, the lines about calls (where Ratio looked, what failed), and the memory part (left out, with state None, for a recovery-restricted session). <see cref="Sequence"/> orders the runs of the owner.
 /// <see cref="ForeignContent"/> is true once content that is not the owner's own words entered the conversation (pasted text, the old
-/// message shape or a call of a tool), so the UI marks an answer before it reads it aloud.
+/// message shape, a call of a tool or a remembered item of pasted origin in the prompt), so the UI marks an answer before it reads it aloud.
 /// </summary>
 public sealed record RunView(
     Guid Id, OrchestrationRunStatus Status, OrchestrationStopReason StopReason, IReadOnlyList<RunMessageView> Messages, int MessageCount,

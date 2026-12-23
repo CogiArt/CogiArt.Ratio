@@ -72,6 +72,7 @@ public sealed class OrchestrationRunLoop(
                 OrchestrationToolset.From(catalog, apps),
                 OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped);
+            state.ForeignContent = selected.IncludesPastedItem;
             if (llm is null)
             {
                 state.Stop(OrchestrationStopReason.NoModel);
@@ -190,7 +191,8 @@ public sealed class OrchestrationRunLoop(
                 .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords)))
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
-            return new SelectedMemory(always.Select(item => item.Text).ToList(), block.Text, views, selection.Capped || block.Capped, skipped);
+            var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => item.Origin == MemoryItemOrigin.PastedByCommand);
+            return new SelectedMemory(always.Select(item => item.Text).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
