@@ -276,6 +276,61 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       expect(field().value).toBe(`${QUESTION} `);
     });
 
+    it('hands nothing over without the spoken words when Escape ends the recognition of a routed request', async () => {
+      await recordAfterTyping();
+
+      enter();
+      releaseEnter();
+      settle();
+      expect(composerOf(fixture).speech.phase()).not.toBe('recording');
+      const request = transcription();
+      (element.querySelector('.kc-bar-row') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      settle();
+      expect(composerOf(fixture).speech.phase()).toBe('idle');
+      expect(request.cancelled).toBe(true);
+      for (let round = 0; round < 5; round++) await flush();
+
+      expect(handOvers()).toEqual([]);
+      http.expectNone(RUNS_URL);
+      expect(field().value).toBe(`${QUESTION} `);
+    });
+
+    it('drops an older switch failure when a send is held for the recording', async () => {
+      mount();
+      type('Please prepare the letter and check my mail ');
+      bridge.post({ type: 'switch-result', to: 'listen', status: 'failed', reason: 'busy' });
+      settle();
+      expect(element.querySelector('#ratio-chat-error')).not.toBeNull();
+      composerOf(fixture).speech.toggle();
+      await flush();
+
+      enter();
+      releaseEnter();
+      settle();
+
+      expect(element.querySelector('#ratio-chat-send-held')).not.toBeNull();
+      expect(element.querySelector('#ratio-chat-error')).toBeNull();
+      transcription().flush({ text: 'now', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+      await flush();
+    });
+
+    it('drops the hint about a received text when a send is held for the recording', async () => {
+      mount();
+      receive('From elsewhere');
+      expect(element.querySelector('#ratio-chat-notice')).not.toBeNull();
+      composerOf(fixture).speech.toggle();
+      await flush();
+
+      enter();
+      releaseEnter();
+      settle();
+
+      expect(element.querySelector('#ratio-chat-send-held')).not.toBeNull();
+      expect(element.querySelector('#ratio-chat-notice')).toBeNull();
+      transcription().flush({ text: 'now', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
+      await flush();
+    });
+
     it.each([
       ['Enter', () => enter()],
       ['the send button', () => (element.querySelector('.kc-bar-send') as HTMLButtonElement).click()],
@@ -318,6 +373,21 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
   });
 
   describe('the role icon', () => {
+    it('reaches an app of a further role the shell lists, without a list of its own', async () => {
+      mount();
+      bridge.switches.set(true);
+      bridge.roles.set([
+        { role: 'research', name: 'Quillon', state: 'answers', handover: true },
+        { role: 'conduct', name: 'Ratio', state: 'answers', handover: true },
+      ]);
+      settle();
+
+      (roleButton() as HTMLButtonElement).click();
+      await flush();
+
+      expect(bridge.navigations).toContain('/bar/__switch?to=research');
+    });
+
     it('moves the text to the next app and keeps that choice', async () => {
       mount();
       type('hello');

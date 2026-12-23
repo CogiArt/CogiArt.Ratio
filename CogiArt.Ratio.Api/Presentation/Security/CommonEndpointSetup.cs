@@ -17,7 +17,7 @@ namespace CogiArt.Ratio.Api.Presentation.Security;
 /// log), the preferences, the speech settings (recognition, transcription, glossary), the LLM settings, the connections to other apps
 /// (McpClient) and the linked side of AppLink (the link to the app that manages the AI providers). Every preference, speech, LLM and
 /// AppLink route, reads included, is pinned to the owner's cookie scheme of the Auth area; the Auth and McpClient routes pin themselves.
-/// Connecting and applying a link need a fresh sign-in (<see cref="KcAppLinkFreshSignIn.LibraryAuth"/>): the library adds that demand
+/// Connecting, applying and adopting a link, and adding an AI provider or sending a new address or key, need a fresh sign-in (<see cref="KcAppLinkFreshSignIn.LibraryAuth"/>): the library adds that demand
 /// after <c>RequireOwner</c>, which ignores the endpoint kind. Writes are in addition covered by the request guard header
 /// (<c>RequestGuardMiddleware</c>) and the library's Origin rule.
 /// </summary>

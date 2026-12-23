@@ -25,6 +25,8 @@ export function fakeShellBridge() {
     start: () => listening.set(true),
     switches,
     switchesRole: () => switches(),
+    hasHouse: () => false,
+    nav: signal(null),
     navigate: (path: string) => void navigations.push(path),
     origin: () => 'http://127.0.0.1:5100',
     onMessage: (listener: (message: KcShellMessage) => void) => {

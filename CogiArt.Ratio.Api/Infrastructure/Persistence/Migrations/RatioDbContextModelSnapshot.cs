@@ -23,6 +23,34 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CogiArt.Common.Api.AppLink.Linked.AppLinkSharedSection", b =>
+                {
+                    b.Property<string>("Section")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("section");
+
+                    b.Property<byte[]>("Content")
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Tag")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tag");
+
+                    b.HasKey("Section")
+                        .HasName("pk_app_link_shared_section");
+
+                    b.ToTable("app_link_shared_section", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Common.Api.AppLink.Linked.AppLinkSource", b =>
                 {
                     b.Property<int>("Id")
@@ -974,6 +1002,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("reply_voice");
+
+                    b.Property<int?>("SpeechPauseMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("speech_pause_ms");
 
                     b.Property<bool?>("SpokenReplies")
                         .HasColumnType("boolean")

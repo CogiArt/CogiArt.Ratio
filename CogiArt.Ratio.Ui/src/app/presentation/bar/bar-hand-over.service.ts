@@ -24,7 +24,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { guessRole, KcBarRole, KcBarRoleName, KcHandOver, KcHandOverReasons, KcHandOverRefusal, KcHandOverService, KcHandOverTargetService } from '@cogiart/common/bar';
 import { KcShellBridgeService, KcShellHandOverMode } from '@cogiart/common/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
-import { BAR_ROLE_RING, BAR_SIGN_IN_STATES, BarAccessState, HAND_OVER_MAX_MESSAGE_CHARS, HAND_OVER_RECEIVED_KEY } from '../../domain/constants/bar-page.constants';
+import { BAR_SIGN_IN_STATES, BarAccessState, HAND_OVER_MAX_MESSAGE_CHARS, HAND_OVER_RECEIVED_KEY } from '../../domain/constants/bar-page.constants';
 import { received } from '../../domain/helpers/received-segments.helper';
 import { AWAITING_CONFIRMATION, ERROR_CARD_WAITING_KEY, RunStatus, WORKING } from '../../domain/constants/run.constants';
 import { BarHandOverContext } from './bar-hand-over-context.interface';
@@ -102,10 +102,15 @@ export class BarHandOverService {
     });
   }
 
-  /** Hands the text over instead of sending it here when it is meant for another app; false means the page sends it itself. */
-  routeSend(): boolean {
+  /** Drops the failure of an earlier hand-over or switch and the hint about a received text, as every new send does. */
+  clearMessages(): void {
     this.handOver.clearFailure();
     this.noticeKey.set(null);
+  }
+
+  /** Hands the text over instead of sending it here when it is meant for another app; false means the page sends it itself. */
+  routeSend(): boolean {
+    this.clearMessages();
     const context = this.context;
     if (context === null || !this.active() || this.locked(context)) return false;
     const composer = context.composer();
@@ -120,7 +125,7 @@ export class BarHandOverService {
     if (context === null || !this.active() || this.locked(context) || this.handOver.pending()) return;
     const composer = context.composer();
     if (composer.composing()) return;
-    const roles = BAR_ROLE_RING.filter((role) => this.ringRoles().includes(role));
+    const roles = this.ringRoles();
     const next = roles[(roles.indexOf(this.shownRole()) + 1) % roles.length];
     const switches = next !== KcBarRole.CONDUCT && this.handOver.switchableRoles().includes(next);
     const staysHere = switches && (!composer.hasText() || !this.handOver.availableRoles().includes(next));
@@ -133,7 +138,7 @@ export class BarHandOverService {
     void this.handOver.pressRole(composer.handOverSource(), next);
   }
 
-  /** The roles the icon steps through: with a shell that switches roles also those that take no text. */
+  /** The roles the icon steps through, this page's own first, then as the shell lists them; with a shell that switches roles also those that take no text. */
   private ringRoles(): readonly KcBarRoleName[] {
     const switchable = this.handOver.switchableRoles();
     return switchable.length > 1 ? switchable : this.handOver.availableRoles();

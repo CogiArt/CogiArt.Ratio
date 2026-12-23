@@ -8,8 +8,9 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { KcBarOrigin } from '@cogiart/common/bar';
-import { SpeechCorrectionOutcome } from '@cogiart/common/speech';
+import { SpeechCorrectionOutcome, SpeechInputPreferencesService } from '@cogiart/common/speech';
 import { AudioCaptureService } from '@cogiart/common/speech/media/audio-capture.service';
+import { MicrophoneAccessService } from '@cogiart/common/speech/media/microphone-access.service';
 import { POLL_INTERVAL_MS } from '../domain/constants/run.constants';
 import { EMPTY_RUN_MEMORY } from '../domain/constants/memory.constants';
 import { RunView } from '../domain/models/runs/run-view.interface';
@@ -49,7 +50,10 @@ describe.each([
     refresh();
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
 
   const refresh = (): void => {
     TestBed.tick();
@@ -190,6 +194,39 @@ describe.each([
       expect(speech.phase()).toBe('idle');
       post.flush(workingRun(RUN_A, 1));
     });
+  });
+
+  it.each([
+    ['the send button', sendByButton],
+    ['Enter', sendByEnter],
+  ] as const)('stops listening for an interruption with %s, so nothing said right after starts a recording', async (_way, submit) => {
+    const access = TestBed.inject(MicrophoneAccessService);
+    vi.spyOn(access, 'probe').mockResolvedValue('ok');
+    vi.spyOn(access, 'microphoneGranted').mockResolvedValue(true);
+    await TestBed.inject(SpeechInputPreferencesService).switchBargeIn(true);
+    http
+      .match('/api/speech/status')
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush({ engine: 'Local', ready: true, reason: null, chosenModel: 'Ready' }));
+    output.prepare.mockImplementation(() => output.answering.set(false));
+    const speech = composerOf(fixture).speech;
+    type('Hi');
+    output.answering.set(true);
+    refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    refresh();
+    expect(speech.listening()).toBe(true);
+
+    submit();
+    refresh();
+    const onBlock = (capture.start.mock.calls.at(-1) as unknown[])[4] as (rms: number, blockMs: number) => void;
+    Array.from({ length: 10 }, () => onBlock(1, 100));
+    refresh();
+
+    expect(speech.phase()).toBe('idle');
+    expect(speech.listening()).toBe(false);
+    expect(capture.release).toHaveBeenCalled();
+    http.expectOne(isPost).flush(workingRun(RUN_A, 1));
   });
 
   it('opens no microphone while the request is on its way, so nothing said is wiped by its answer', () => {

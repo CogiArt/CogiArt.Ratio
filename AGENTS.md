@@ -63,7 +63,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | LLM | on | own keys (purpose `CogiArt.Ratio.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass` |
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
-| Speech | on | recognition and voice through Klacks.Stt; local only; pinned by `AreaSwitchTests` (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
+| Speech | on | recognition and voice through Klacks.Stt on this PC by default; a cloud recognition model sends the recordings away (the owner's own choice, or a linked source's settings, see "Recordings and shared speech settings"), so "local only" does not hold for it; `AreaSwitchTests` pins the area, the local client and merged post-processing, not the choice of model (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
 | AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus; card in the AI settings); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
 | MCP server, Devices, AppLink source, shared sign-in | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
@@ -310,7 +310,51 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - Outbound: `AppLinkSourceClient` calls the address inside the pasted link code (https to any host, or http to this computer), at
   connect, preview, apply, refresh, and while a link is stored at every start and every 5 minutes. The link code may name an https
   host on another machine and Ratio has no switch to forbid it; how this fits hard rule 5 ("Only apps on this PC") is an open owner
-  decision.
+  decision. **The same open decision covers R1:** a linked source can change which default model gets the prompts and where
+  recordings go (see "Recordings and shared speech settings"), and Ratio has no switch against either beyond disconnecting.
+- **R1 of CogiArt.Common, new routes of a linked Ratio** (all pinned to the owner cookie): `POST api/app-link/source/adopt` (fresh
+  sign-in; refused while Ratio has a usable provider of its own; keeps the chosen copied providers as Ratio's own, deletes the other
+  copies, copies the shared speech settings and names into Ratio's own rows (the profile is skipped, its area is off) and removes the
+  link);
+  `POST api/app-link/source/default`, the answer to the question about the default model (**no fresh sign-in**, although "adopt"
+  there can move the default from a local to a cloud model); `GET api/app-link/source/picture` (the copy of the source's profile
+  picture); and `PUT api/speech/voice/spoken-replies` (Ratio's own switch, also while linked). Adding an AI provider and a change
+  that sends a new address or key need a fresh sign-in; the dialogs ask inline (`settings-ai-step-up.spec.ts`). The profile area
+  stays off (`AreaSwitchTests`).
+- **The source's default AI model now follows by itself** (read in the library's code, not run here): at apply and at every check
+  with changed content. Before R1 it was only taken at linking, when Ratio had no default. A local default model (on this PC or in the own
+  network; switched on, or noted by the link earlier and switched off since) is never replaced by a cloud one without asking: a question appears, and nothing changes until the owner answers (a declined model is
+  not asked about again). Only otherwise does the source's default follow by itself. While the current default belongs to a shared,
+  switched-on provider, it cannot be changed in Ratio (`llmManagedElsewhere`).
+- **Shared settings (R1, read in the library's code, not run here):** besides the providers, a linked Ratio takes whatever of these
+  the source offers and grants, at apply and at every check: **speech settings** (they apply instead of Ratio's own, writes are
+  refused except the switch for spoken replies), the **name list** (merged into the recognised text) and the **profile** (stored;
+  Ratio's profile area is off).
+- **Recordings and shared speech settings:** through a linked source's speech settings a recording leaves this PC only while all of
+  this holds:
+  1. the link is applied (state `Active`);
+  2. the source offers the speech section and this connection has the right to it: a code made by an R1 source has "Shared
+     settings" ticked by default; a connection made before the source ran R1 has the providers only, until the owner ticks it for
+     this connection at the source (no new code);
+  3. the shared settings have speech input on and name a cloud recognition model (OpenAI, Mistral or Groq); a source without a
+     local speech service always names one, also if nobody chose it there;
+  4. Ratio has that provider switched on with a readable key (the copy from the link itself, or one entered here). Without it the
+     recognition fails (`CloudKeyMissing`); it does not fall back to Klacks.Stt.
+
+  The recording then goes to the address Ratio holds for that provider (for a copy from the link, the address the source set), not to
+  the source app itself. **No click in Ratio is needed:** an existing link takes the settings
+  at its next check (start, every 5 minutes, refresh) once the tick is set, also when it was already set before Ratio was upgraded.
+  The preview before an apply says so in one sentence (`app-link.source.speech-follows`); an already applied link takes them without
+  that sentence being shown.
+  Where the source has them on, a switched-off speech input or AI correction is switched on again (the correction sends the recognised text, not
+  the recording, to the model of the task `speech-postprocess`, and only if one is chosen). **Ratio cannot refuse:** there is no
+  switch; only disconnecting in Ratio, or removing the tick at the source (it takes effect at the next successful check; while the
+  source cannot be reached the held copy stays in force). After a plain disconnect Ratio's own speech settings apply again; after `adopt` the copied values are Ratio's own
+  settings, so a cloud model stays.
+  **Before upgrading a linked PC, check the tick at the source.** On 2026-12-23 the `main` branch of Auditus (`f1def16`) still pins
+  CogiArt.Common `0674c97`, which has no speech section, so it cannot send one; the installed version was not checked.
+- **Database (R1):** migration `CommonR1` only adds the table `app_link_shared_section` and the nullable column
+  `speech_setting.speech_pause_ms` (`CommonR1MigrationGuardTests`), so the version before it runs on the migrated database.
 - **Database:** migration `AppLinkLinked` adds `llm_provider_setting.is_shared` and the table `app_link_source`; the provider row
   version is PostgreSQL's `xmin` (snapshot only, `AppLinkMigrationGuardTests`). **Ratio migrates its database on every start**
   (`Program.cs`, also as the Windows service; not for the owner command line): **back up the owner database before upgrading.**
@@ -672,7 +716,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `5810b7d`)
+## App frame (CogiArt.Common `frame`, submodule pinned `d15d1c0`)
 
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
@@ -807,12 +851,13 @@ taking or giving text.**
   is navigated. Enter hands over (`send`) when the guess or the owner's choice is another app, else the request is sent here. The
   text stays, the field is disabled, until `taken`; a refusal keeps the text and shows the library's reason. Origins of the runs go
   out unchanged.
-- **Role icon** (`KcHandOverService.pressRole`, pin `42ab2a6`): a click steps from the shown role to the next one of the ring listen,
-  write, conduct. **With a shell that announces `switchesRole`** the ring is `switchableRoles()` (also apps that take no text): an
+- **Role icon** (`KcHandOverService.pressRole`, pin `42ab2a6`): a click steps from the shown role to the next one of the shell's list
+  (Ratio first, then as the shell lists them; Ratio keeps no list of roles, so a further app joins without a change here). **With a shell that announces `switchesRole`** the ring is `switchableRoles()` (also apps that take no text): an
   empty field, or a target that takes no text, switches the window there (`/bar/__switch?to=`; nothing moves, the text stays, this
   bar keeps showing Ratio), otherwise the text is moved and the choice stays for this text; a failed switch shows the library's
   reason. That the ring's next role is the target is an assumption of Ratio (to confirm; the three apps should step alike):
-  with the marker and an empty field a click from Ratio always goes to Auditus. **Without the marker** (as before) the ring is `availableRoles()`: a step on an empty field only chooses, with text it
+  with the marker and an empty field a click from Ratio always goes to the first app the shell lists after
+  leaving Ratio out (today Auditus). **Without the marker** (as before) the ring is `availableRoles()`: a step on an empty field only chooses, with text it
   moves. A step back to Ratio only chooses. Proven by specs; never seen in Ianus.
 - **Locked (no switching, icon is no button):** a request on its way, a run that works or waits (the bar's accepted request, the
   `run-activity` of panel and main page, a read when the bar is shown again), the "card waits" hint, or a closed block in the
@@ -860,10 +905,14 @@ taking or giving text.**
   cancelled, so its words land in the field as dictated; the field keeps its text, the line `ratio.chat.send-held` asks the owner to
   send again. A recording that is still starting (the permission prompt is unanswered) has no words: it is dropped and the send goes
   on, so a late permission opens no microphone. An empty field has no send, so the recording just goes on. **A send the hosted bar
-  would route to another app waits the same way** (hold first, then route; this replaces the earlier decision that the spoken words
-  "go along" in one send): Common's `dictationArrived` counts a failed or empty recognition as arrived and would hand over the typed
-  words alone. Temporary; check at the next raise of CogiArt.Common (specs `spoken-answer.pages.spec.ts`,
-  `bar-page.handover.spec.ts`). The microphone is locked while a request is on its way (an accepted one empties the field). Nothing
+  would route to another app waits the same way** (hold first, then route). Temporary, until CogiArt.Common treats a cancelled
+  recognition as not handed over: its hand-over waits for the words and stops on a failed recording, but a cancel during that wait
+  (Escape, a language change) does not count as lost and it would hand over the typed words alone (specs
+  `spoken-answer.pages.spec.ts`, `bar-page.handover.spec.ts`). Check at the next raise of the library. **A send also ends the
+  listening for a speech interruption at once** (`closeInterruption`, temporary until CogiArt.Common's `bargeIn` respects a locked
+  microphone, to be fixed after R1): the library would keep listening for 500 ms after the voice stopped and could start a
+  recording behind the send, past the locked microphone. The microphone is locked while a request is on its way (an accepted one
+  empties the field). Nothing
   is said while this window's recording is not idle, also while its words are still recognised; what would have been said then is
   dropped. A recording announces start and end on the channel (event and a random recorder id, no content): other windows fall
   silent at once and say nothing until it ends, at most 35 s after its last announcement (`OtherRecordingsService`).
@@ -894,10 +943,18 @@ taking or giving text.**
   hint and the text stays. The library has no own message "no voice for this language", and what Klacks.Stt does with a language
   it has no voice for is not verified.
 - **Known limits (recorded, not fixed):**
-  - A click on the role icon while a recording runs or is recognised still goes through Common's `dictationArrived`: a failed or
-    empty recognition hands over or switches with the typed words alone (in CogiArt.Common).
-  - Suspected, not proven: Enter pressed exactly between the recognition turning idle and the next render may lose the recognised
-    words.
+  - A click on the role icon while a recording runs or is recognised still takes the library's own wait: it hands over or switches
+    with the typed words alone when the recognition is empty, and also when Escape or a language change cancels it (a failed
+    recording stops it). Read in the library's code; for the cancel case only the send path was run (a spec failed without the hold),
+    never the icon.
+  - A field that holds only another app's name: Enter or the send button switches the apps inside the library's bar
+    (`KcBarComponent.switchByCommand`), before Ratio's recording hold and also while a run works or a card waits. The name is removed, `/bar/__switch` is loaded and a running
+    recording is neither ended nor waited for. By reading, its words are not lost: the recording goes on (the hidden window ends and
+    sends it) and lands in Ratio's field, not in the other app. Never tried in Ianus.
+  - Confirmed by reading, very narrow: Enter between the recognition turning idle and the next render sends the text without the
+    recognised words (the textarea does not hold them yet), and the accepted request then clears them away. A routed hand-over takes
+    them along, marked as foreign text.
+  - The library's listening for a speech interruption knows nothing of a locked microphone; Ratio ends it only for its sends.
   - Foreign text pasted into an entry on the memory page keeps the entry's old origin (`MemoryStore`, the owner's text edit), so it
     does not mark an answer as foreign. Tool descriptions of connected apps reach the model unmarked and do not set the flag.
   - A window opened while another window reads a foreign answer aloud, or late into a recording, does not know of the other side

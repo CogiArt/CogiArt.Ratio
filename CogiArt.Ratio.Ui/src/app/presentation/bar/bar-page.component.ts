@@ -165,12 +165,13 @@ export class BarPageComponent implements OnInit {
   }
 
   /**
-   * Temporary order, to check at the next raise of CogiArt.Common: the recording is held before the hand-over is routed, because
-   * Common's dictationArrived counts a failed or empty recognition as arrived and would send the typed words alone. Once Common
-   * reports that, a routed send can wait for the words itself again.
+   * Temporary order, until CogiArt.Common treats a cancelled recognition as not handed over: the recording is held before the
+   * hand-over is routed, because Common's wait for the words does not count a cancel (Escape, a language change) as lost and would
+   * send the typed words alone. Check at the next raise of the library; then a routed send can wait for the words itself again.
    */
   send(segments: RequestSegment[]): void {
     if (this.composer().holdSendForRecording()) {
+      this.handOver.clearMessages();
       this.errorKey.set(null);
       this.started.set(false);
       return;

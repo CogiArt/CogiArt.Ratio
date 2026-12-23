@@ -16,7 +16,8 @@
  * emits also while a recording is not done; the page asks holdSendForRecording before it sends or hands the text to another app: while
  * a recording runs or is recognised nothing leaves, a running one is finished (never cancelled) so its words land in the field, and a
  * line asks to send again. A recording that is still starting (the permission is asked) has no words yet: it is dropped and the send
- * goes on. So nothing said is lost and the spoken answer never reaches an open microphone. The microphone is locked while a request
+ * goes on. A send also ends the listening for a speech interruption at once (the library would keep it for a moment after the voice
+ * stopped, long enough to start a recording behind the send). So nothing said is lost and the spoken answer never reaches an open microphone. The microphone is locked while a request
  * is on its way, because its accepted answer empties the field. Start and end of a recording are announced to the other
  * windows (ConversationChannelService).
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
@@ -210,10 +211,21 @@ export class RequestComposerComponent {
   /** True while a recording has words on the way: the page must not send then. A start still waiting for the microphone is dropped. */
   holdSendForRecording(): boolean {
     if (this.speech.phase() === 'starting') this.speech.cancel();
-    if (this.speech.phase() === 'idle') return false;
+    if (this.speech.phase() === 'idle') {
+      this.closeInterruption();
+      return false;
+    }
     this.sendHeld.set(true);
     this.finishRecording();
     return true;
+  }
+
+  /**
+   * Ends the listening for a speech interruption; a recording that runs, starts or is recognised stays. Temporary workaround:
+   * CogiArt.Common's bargeIn ignores a locked microphone and is to be fixed after R1; check at the next raise of the library.
+   */
+  private closeInterruption(): void {
+    if (this.speech.phase() === 'idle') this.speech.cancel();
   }
 
   /** For a page the owner leaves: a running recording is finished so its words stay in the field, a starting one is dropped. */
