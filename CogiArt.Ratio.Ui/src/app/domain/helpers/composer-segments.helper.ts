@@ -12,7 +12,7 @@
  * @param runs - The runs of the open draft with their origins, as the bar's field reports them at send time
  * @param draft - The owner's open words in the input
  */
-import { KcBarOrigin, KcBarRun } from '@cogiart/common/bar';
+import { kcCutText, KcBarOrigin, KcBarRun } from '@cogiart/common/bar';
 import { RequestSegment } from '../models/runs/request-segment.interface';
 import { PASTED } from '../constants/run.constants';
 import { segmentKindOfOrigin } from './segment-kind-of-origin.helper';
@@ -30,9 +30,9 @@ export function liveRunsBefore(live: readonly KcBarRun[], before: string): KcBar
       break;
     }
 
-    const piece = run.text.slice(0, remaining);
+    const piece = kcCutText(run.text, remaining);
     prefix.push({ origin: run.origin, text: piece });
-    remaining -= piece.length;
+    remaining -= Math.min(remaining, run.text.length);
   }
 
   return prefix;

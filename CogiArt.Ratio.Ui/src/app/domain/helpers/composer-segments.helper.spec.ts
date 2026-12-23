@@ -29,6 +29,12 @@ describe('composer segments', () => {
     expect(liveRunsBefore([], '')).toEqual([]);
   });
 
+  it('never cuts a character in half, and takes nothing from the next run for the half left out', () => {
+    const live = [run('Typed', 'a\u{1F600}'), run('Foreign', 'xyz')];
+
+    expect(liveRunsBefore(live, 'a\uD83D')).toEqual([run('Typed', 'a')]);
+  });
+
   it('adds the runs of the open draft after the closed segments, the kind from the origin only', () => {
     expect(messageSegments([{ kind: 'Pasted', text: 'A' }], [run('Typed', 'Thanks')])).toEqual([
       { kind: 'Pasted', text: 'A' },
