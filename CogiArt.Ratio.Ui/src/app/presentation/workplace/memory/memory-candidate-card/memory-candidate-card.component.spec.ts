@@ -520,4 +520,24 @@ describe('MemoryCandidateCardComponent', () => {
       });
     });
   });
+
+  it('moves the focus into the editor on Change, and Escape cancels it and gives the focus back', async () => {
+    const { fixture, element } = render();
+    document.body.appendChild(element);
+    (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const editor = element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(editor);
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    editor.dispatchEvent(escape);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(element.querySelector('.ratio-memory-edit')).toBeNull();
+    expect(document.activeElement).toBe(element.querySelector('.ratio-memory-change'));
+    element.remove();
+  });
 });

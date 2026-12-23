@@ -3,7 +3,7 @@
 /**
  * A memory candidate as a card, used under a run and on the memory page: the kind, the English text Ratio would store (or, for a
  * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
- * buttons Keep, Change (an editor whose text is stored exactly as written) and Reject; a rejected or expired candidate offers only Delete. The
+ * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
  * @param changed - Emits the overview the server answered with after a decision
@@ -26,7 +26,7 @@
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
  */
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
@@ -37,6 +37,7 @@ import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/me
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
+import { focusAfterRender } from '../focus-after-render.helper';
 
 @Component({
   selector: 'ratio-memory-candidate-card',
@@ -44,10 +45,13 @@ import { MemoryService } from '../../../../application/memory/memory.service';
   templateUrl: './memory-candidate-card.component.html',
   styleUrl: './memory-candidate-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown.escape)': 'onEscape($event)' },
 })
 export class MemoryCandidateCardComponent implements OnInit {
   private readonly service = inject(MemoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly candidate = input.required<MemoryCandidate>();
   readonly onPage = input(false);
@@ -95,6 +99,23 @@ export class MemoryCandidateCardComponent implements OnInit {
     this.keywordsDraft.set(joinKeywords(this.candidate().keywords));
     this.errorKey.set(null);
     this.editing.set(true);
+  }
+
+  openEdit(): void {
+    this.startEdit();
+    focusAfterRender(this.host.nativeElement, this.injector, '.ratio-memory-edit');
+  }
+
+  closeEdit(): void {
+    this.cancelEdit();
+    focusAfterRender(this.host.nativeElement, this.injector, '.ratio-memory-change');
+  }
+
+  onEscape(event: Event): void {
+    if (!this.editing() || this.busy() || (event as KeyboardEvent).isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeEdit();
   }
 
   cancelEdit(): void {

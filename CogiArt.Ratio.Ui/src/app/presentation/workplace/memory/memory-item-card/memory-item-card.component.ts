@@ -3,7 +3,7 @@
 /**
  * A stored memory item as a card, used under a run (items stored by the owner's command) and on the memory page: the kind, the stored
  * text, always the owner's original sentence beside it, since when it applies and when to review it; an active item offers Change (an
- * editor whose text is stored exactly as written) and Withdraw (labelled Undo under a run), a withdrawn item offers Delete. The card
+ * editor whose text is stored exactly as written; it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Withdraw (labelled Undo under a run), a withdrawn item offers Delete. The card
  * sends the change itself and emits the new overview; a refusal shows its text on the card.
  * @param item - The item shown
  * @param undo - True under a run, where withdrawing is the undo of a direct command
@@ -24,7 +24,7 @@
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text
  */
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
@@ -35,6 +35,7 @@ import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from 
 import { MemoryItem } from '../../../../domain/models/memory/memory-item.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
+import { focusAfterRender } from '../focus-after-render.helper';
 
 @Component({
   selector: 'ratio-memory-item-card',
@@ -42,10 +43,13 @@ import { MemoryService } from '../../../../application/memory/memory.service';
   templateUrl: './memory-item-card.component.html',
   styleUrl: './memory-item-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown.escape)': 'onEscape($event)' },
 })
 export class MemoryItemCardComponent {
   private readonly service = inject(MemoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly item = input.required<MemoryItem>();
   readonly undo = input(false);
@@ -81,6 +85,23 @@ export class MemoryItemCardComponent {
     this.keywordsDraft.set(joinKeywords(this.item().keywords));
     this.errorKey.set(null);
     this.editing.set(true);
+  }
+
+  openEdit(): void {
+    this.startEdit();
+    focusAfterRender(this.host.nativeElement, this.injector, '.ratio-memory-edit');
+  }
+
+  closeEdit(): void {
+    this.cancelEdit();
+    focusAfterRender(this.host.nativeElement, this.injector, '.ratio-memory-change');
+  }
+
+  onEscape(event: Event): void {
+    if (!this.editing() || this.busy() || (event as KeyboardEvent).isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeEdit();
   }
 
   cancelEdit(): void {

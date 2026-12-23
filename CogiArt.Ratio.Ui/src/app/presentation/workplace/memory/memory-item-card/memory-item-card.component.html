@@ -76,13 +76,13 @@
       >
         {{ 'ratio.memory.save' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-cancel" [disabled]="busy()" (click)="cancelEdit()"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-cancel" [disabled]="busy()" (click)="closeEdit()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.cancel-edit' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.cancel-edit' | translate }}
       </button>
     } @else {
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-change" [disabled]="busy()" (click)="startEdit()"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-change" [disabled]="busy()" (click)="openEdit()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.change' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.change' | translate }}
