@@ -154,7 +154,7 @@
   "ratio.settings.section.speech": "Parole",
   "ratio.settings.title": "Paramètres",
   "ratio.stop.cancelled": "La demande a été annulée. Ratio n’exécute plus d’autres étapes.",
-  "ratio.stop.model-failed": "Ratio s’est arrêté : le modèle de langage n’a pas donné de réponse utilisable. Réessaie ou vérifie le modèle dans Paramètres, IA.",
+  "ratio.stop.model-failed": "Ratio s’est arrêté : le modèle de langage n’a pas donné de réponse utilisable. Vérifie d’abord ce qui a déjà été fait avant de redemander quoi que ce soit. Le modèle se trouve dans Paramètres, IA.",
   "ratio.stop.no-model": "Ratio s’est arrêté : aucun modèle de langage n’est prêt.",
   "ratio.stop.round-limit": "Ratio s’est arrêté : la demande exigeait trop d’étapes. Pose-la en plusieurs parties.",
   "ratio.stop.run-expired": "Ratio s’est arrêté : la demande a expiré.",

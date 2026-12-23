@@ -151,11 +151,11 @@
   margin: var(--spaceXs) 0;
   padding: var(--spaceXs) var(--spaceSm);
   border-left: var(--borderWidthThin) solid var(--cardBorderColor);
+  color: var(--standartTextColor);
   background: var(--backgroundColorSubCards);
 }
 
 .ratio-message-pasted-label {
   display: block;
   font-size: var(--fontSizeSmall);
-  color: var(--colorLabel);
 }

@@ -154,7 +154,7 @@
   "ratio.settings.section.speech": "Sprache",
   "ratio.settings.title": "Einstellungen",
   "ratio.stop.cancelled": "Die Anfrage wurde abgebrochen. Ratio führt keine weiteren Schritte aus.",
-  "ratio.stop.model-failed": "Ratio hat abgebrochen: Das Sprachmodell gab keine brauchbare Antwort. Versuch es noch einmal oder prüfe das Modell unter Einstellungen, KI.",
+  "ratio.stop.model-failed": "Ratio hat abgebrochen: Das Sprachmodell gab keine brauchbare Antwort. Prüfe zuerst, was schon erledigt wurde, bevor du etwas erneut verlangst. Das Modell findest du unter Einstellungen, KI.",
   "ratio.stop.no-model": "Ratio hat abgebrochen: Kein Sprachmodell ist bereit.",
   "ratio.stop.round-limit": "Ratio hat abgebrochen: Die Anfrage brauchte zu viele Schritte. Stell sie in kleineren Teilen.",
   "ratio.stop.run-expired": "Ratio hat abgebrochen: Die Anfrage ist abgelaufen.",
