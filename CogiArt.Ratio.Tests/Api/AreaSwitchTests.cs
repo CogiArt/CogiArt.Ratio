@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.AppLink;
+using CogiArt.Common.Api.AppLink.SignIn.Linked;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm;
 using CogiArt.Common.Api.McpClient;
@@ -21,7 +22,7 @@ namespace CogiArt.Ratio.Tests.Api;
 /// <summary>
 /// Pins which areas of CogiArt.Common Ratio runs: the McpClient area is on (Ratio calls the tools of other apps) with its own token
 /// purpose and no https host (only apps on this PC over loopback), the Auth and LLM areas are on, and the MCP server and Devices are
-/// off: none of their options is on and the model has none of their tables. Of AppLink only the linked side is on (Ratio takes its AI
+/// off: none of their options is on and the model has none of their tables. The shared sign-in of AppLink is not registered. Of AppLink only the linked side is on (Ratio takes its AI
 /// providers from Auditus), with its own secret purpose and only the source table. The Speech area is on for the microphone of the shared bar
 /// (local Klacks.Stt client, merged post-processing, the speech tables); the test host points the Stt address to a closed loopback port,
 /// so a test host can never reach the owner's running Klacks.Stt.
@@ -101,6 +102,18 @@ public class AreaSwitchTests
             .ToList();
         tables.ShouldContain(AppLinkTables.Source);
         tables.ShouldNotContain(AppLinkTables.Client);
+    }
+
+    [Test]
+    public void The_shared_sign_in_is_not_registered()
+    {
+        using var scope = _factory!.Services.CreateScope();
+
+        scope.ServiceProvider.GetService<SignInSourceClient>().ShouldBeNull();
+        scope.ServiceProvider.GetRequiredService<RatioDbContext>().Model.GetEntityTypes()
+            .Select(entity => entity.ClrType.Namespace ?? string.Empty)
+            .Where(ns => ns.StartsWith(CommonNamespace + "AppLink.SignIn", StringComparison.Ordinal))
+            .ShouldBeEmpty();
     }
 
     [Test]

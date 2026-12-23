@@ -22,6 +22,9 @@ namespace CogiArt.Ratio.Tests.Architecture;
 /// Since the submodule pin 6e22efe the linked side of AppLink is ON: <c>AppLink/Linked/AppLinkSourceClient.cs</c> is a live caller. It calls only
 /// the address inside the link code the owner pasted (https, or http to this computer; no redirects, no proxy, no cookies), and after that only
 /// while a link is stored. The README section 7 list of the library does not name the AppLink files (checked at 6e22efe).
+/// Since the submodule pin 0674c97 <c>AppLink/SignIn/Linked/SignInSourceClient.cs</c> (the linked side of the library's shared sign-in)
+/// is compiled in and listed. It is not live: Ratio does not register the sign-in (<c>AreaSwitchTests</c> pins that the client is not
+/// in the services). Registering it is an owner decision.
 /// </summary>
 [TestFixture]
 public class OutboundHttpGuardTests
@@ -36,6 +39,7 @@ public class OutboundHttpGuardTests
     private static readonly string[] LibraryCallers =
     [
         CommonApi + "AppLink/Linked/AppLinkSourceClient.cs",
+        CommonApi + "AppLink/SignIn/Linked/SignInSourceClient.cs",
         CommonApi + "Llm/Clients/Anthropic/AnthropicLlmProviderClient.cs",
         CommonApi + "Llm/Clients/BaseHttpLlmProviderClient.cs",
         CommonApi + "Llm/Clients/DeepSeekLlmProviderClient.cs",

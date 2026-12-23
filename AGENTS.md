@@ -64,7 +64,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
 | Speech | on | recognition and voice through Klacks.Stt; local only; pinned by `AreaSwitchTests` (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
 | AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus; card in the AI settings); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
-| MCP server, Devices, AppLink source | off | pinned by `AreaSwitchTests` |
+| MCP server, Devices, AppLink source, shared sign-in | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
 
 ## Running and testing
