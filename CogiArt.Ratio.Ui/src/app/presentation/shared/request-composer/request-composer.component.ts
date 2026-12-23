@@ -62,7 +62,7 @@ import {
 import { COMMAND_ICONS, KcIconCommandDirective, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { SpeechInputController, SpeechOutputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faGear, faPaste, faStop } from '@fortawesome/free-solid-svg-icons';
+import { faGear, faPaste, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
@@ -100,7 +100,7 @@ export class RequestComposerComponent {
   readonly voice = inject(SpeechOutputController);
   private readonly spokenAnswer = inject(SpokenAnswerService, { optional: true });
   readonly stopVoiceKey = SPOKEN_KEYS.stop;
-  readonly stopVoiceIcon = faStop;
+  readonly stopVoiceIcon = faVolumeXmark;
   readonly busy = input(false);
   readonly working = input(false);
   readonly waiting = input(false);

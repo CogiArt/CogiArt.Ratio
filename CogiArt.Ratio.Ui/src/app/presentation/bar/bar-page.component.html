@@ -29,7 +29,7 @@
     [role]="handOver.shownRole()"
     [roleName]="handOver.shownRoleName()"
     [roleSwitchable]="handOver.switchable()"
-    (roleIconPressed)="handOver.pressRoleIcon()"
+    (roleIconPressed)="pressRoleIcon()"
     (submitted)="send($event)"
     (moveStarted)="shell.drag()"
     (foldRequested)="fold()"

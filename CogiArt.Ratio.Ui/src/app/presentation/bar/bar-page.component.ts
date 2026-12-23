@@ -4,8 +4,8 @@
  * The bar page /bar: the Ratio bar alone (the request composer with the brain role icon and stripe, the microphone and the send button)
  * without header, footer, navigation or conversation, for the client shell that frames it. The owner writes or dictates a request and
  * sends it; the page starts the run through RunsService exactly like the main page does (the segments the composer emits, no earlier
- * run to continue in a plain browser), clears the composer once the request was accepted and shows one confirmation line. The page does not poll and keeps
- * no conversation. It owns its own composer, so the draft of the main page is never touched. The page background is transparent (class
+ * run to continue in a plain browser), clears the composer once the request was accepted and shows one confirmation line. The page keeps no conversation; it
+ * reads the run it sent every second only while spoken replies are on, to say the answer. It owns its own composer, so the draft of the main page is never touched. The page background is transparent (class
  * on the html element while the page lives) and the field has the focus when the page opens and after each send.
  * In a plain browser the confirmation links to the main page, where the run appears in the conversation. Inside the client shell
  * (KcShellHostService) the page reports ready at once, the composer shows grip, fold, settings and conversation toggle, each sent to
@@ -28,7 +28,7 @@
  * when the bar is shown again. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
  * drops a request on its way. A key still held from another window sends nothing (the library's field and the composer see to it).
  * The bar is the window that reads the answer of its own request aloud (SpokenAnswerService) when spoken replies are on; Escape,
- * fold, a hidden answer, a hand-over and anything that ends the session stop it.
+ * fold, the role icon, a hidden answer, a hand-over and anything that ends the session stop it.
  * Hosted in a shell of contract 2 the bar also hands text over to the other apps' bars and takes theirs (BarHandOverService).
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
@@ -151,6 +151,11 @@ export class BarPageComponent implements OnInit {
   fold(): void {
     this.spoken.silence();
     this.shell.close();
+  }
+
+  pressRoleIcon(): void {
+    this.spoken.silence();
+    this.handOver.pressRoleIcon();
   }
 
   toggleAnswer(): void {

@@ -126,7 +126,7 @@ describe('BarPageComponent', () => {
       expect(link.getAttribute('href')).toBe('/ratio');
     });
 
-    it('clears the composer after the request was accepted, keeps the focus there and does not poll', () => {
+    it('clears the composer after the request was accepted, keeps the focus there and does not poll while the voice is off', () => {
       typeText('Draft a letter');
       sent();
       fixture.detectChanges();
