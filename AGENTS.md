@@ -195,7 +195,12 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   shows a card with live buttons at once. The log (`ratio-conversation-log`) brings a waiting card into view when it appears, when
   something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was hidden or had no
   size, or the window becomes visible again); each of these, a programmatic scroll and a new width or height of the log hold the buttons again. The
-  owner's own scroll does not. Memory cards (Keep, Change, Reject) are not held.
+  owner's own scroll does not. Card moves do not hold the memory cards.
+  **Opening hold** (`OpeningHoldService`): every opening of a conversation from the list or the bell, also of the one already shown,
+  blocks for `CARD_HOLD_MS` New conversation, the hosted Cancel, Allow and Decline and the memory cards' Keep, Reject, Undo and
+  Withdraw, so the second click of a double-click hits nothing. While a card waits, New conversation (main page and `/panel`) asks
+  first (`NewConversationQuestionService`, the library's confirm dialog).
+  In specs `whenStable()` also waits for the hold's timer: check a held button after plain macrotasks and `detectChanges()`.
   A held key never presses anything: CogiArt.Common's `kcRefuseHeldKey` stands on the button rows of the confirmation card (Allow,
   Decline) and of the memory cards (all buttons, Delete included) and on the request composer: a repeating Enter does nothing there, and
   a Space release presses a button only when that Space went down on it. The directive leaves a textarea its line breaks, so the
@@ -208,6 +213,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Readiness (2026-12-23):** `GET api/readiness` answers the same notices as a run (`ConnectionNotices`, plus `NoModel`) from the
   stored connection state, without calling another app or a model. The shell reads it when the main page shows, becomes visible or a
   run ends, so a new owner sees what is missing before the first request; while a run works or waits the run's own notices show.
+  The start redirect to an unfinished conversation is decided by the first answer of the list; a failed first read opens
+  `?conversation=current` and stays there. A past conversation says "gone" only on `404` or when the list no longer names it, else it
+  offers to read again. `ConversationsStore` is emptied when the session ends (`SessionRouteService`).
   An app that did not answer the last check is `NotReachable` (not `NeedsAttention`).
 - Dictor and Auditus count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
   before the first acceptance the name seen): `cogiart-dictor` and `cogiart-auditus` (`RatioKnownApps`, read from the apps'

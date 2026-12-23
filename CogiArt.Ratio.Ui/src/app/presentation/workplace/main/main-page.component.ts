@@ -17,7 +17,8 @@
  * again, keeping the card's error text. Cancel stays usable
  * while a confirmed call runs, so the owner can stop it; when a decision request fails, the page reads the run again, because the
  * call may have run on the server meanwhile. Model text is shown by interpolation only. "New conversation" closes the conversation on the server (a waiting
- * card is cancelled; refused while a run works) and then forgets the earlier runs. A new conversation started in the chat panel is
+ * card is cancelled, after the owner confirmed it in a dialog; refused while a run works; New conversation and the hosted Cancel are
+ * blocked for a moment after an opening from the list or the bell) and then forgets the earlier runs. A new conversation started in the chat panel is
  * heard over the channel: finished and cancelled runs leave the page, runs that work or still wait stay. A sign-out in another window
  * empties conversation, cards and composer at once, stops a running dictation and reads the session again, so the page leads to the sign-in.
  * The conversation fills the page and scrolls on its own, the input stays below it; while the owner reads near the end, new content
@@ -52,13 +53,14 @@
  * @param changed - Emits when the runs, their status or their waiting cards change, so the list is read again
  */
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, output, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
 import { KcPageTitleComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
 import { merge } from 'rxjs';
+import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
@@ -68,6 +70,7 @@ import { SettingsSection } from '../../../domain/constants/settings-sections.con
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
 import { ConnectionNoticesComponent } from '../../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../../shared/conversation-log/conversation-log.component';
+import { NewConversationQuestionService } from '../../shared/new-conversation-question.service';
 import { RequestComposerComponent } from '../../shared/request-composer/request-composer.component';
 import { ConversationListComponent } from '../conversations/conversation-list/conversation-list.component';
 import { PastConversationComponent } from '../conversations/past-conversation/past-conversation.component';
@@ -99,6 +102,8 @@ export class MainPageComponent {
   private readonly channel = inject(ConversationChannelService);
   private readonly document = inject(DOCUMENT);
   private readonly session = inject(SessionStateService);
+  private readonly question = inject(NewConversationQuestionService);
+  private readonly injector = inject(Injector);
   private wasHidden = false;
 
   readonly visible = input(true);
@@ -118,6 +123,7 @@ export class MainPageComponent {
 
   readonly runs = this.conversation.runs;
   readonly busy = this.conversation.busy;
+  readonly openingHeld = inject(OpeningHoldService).held;
   readonly decisions = this.conversation.decisions;
   readonly errorKey = this.conversation.errorKey;
   readonly titleKey = CHAT_TITLE_KEY;
@@ -195,6 +201,7 @@ export class MainPageComponent {
   }
 
   cancel(): void {
+    if (this.openingHeld()) return;
     this.conversation.cancel();
   }
 
@@ -205,6 +212,17 @@ export class MainPageComponent {
   }
 
   startOver(): void {
+    if (this.openingHeld()) return;
+    if (!this.waiting()) {
+      this.closeConversation();
+      return;
+    }
+    void this.question.ask(this.injector).then((discard) => {
+      if (discard) this.closeConversation();
+    });
+  }
+
+  private closeConversation(): void {
     this.conversation.close([], () => {
       this.log().follow();
       this.channel.announceCleared();

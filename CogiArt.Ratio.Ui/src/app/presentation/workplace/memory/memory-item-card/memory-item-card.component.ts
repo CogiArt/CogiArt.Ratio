@@ -31,6 +31,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../../../../domain/constants/memory.constants';
+import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryItem } from '../../../../domain/models/memory/memory-item.interface';
@@ -52,6 +53,7 @@ export class MemoryItemCardComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);
+  readonly openingHeld = inject(OpeningHoldService).held;
 
   readonly item = input.required<MemoryItem>();
   readonly undo = input(false);

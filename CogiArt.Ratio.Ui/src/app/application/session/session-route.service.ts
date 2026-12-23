@@ -7,13 +7,14 @@
  * from themselves); a sign-in or setup that succeeded leads from the auth page to the page the owner wanted. Created once by the root
  * component. Inside the client shell the bar page and the chat panel are left where they are: they show the session state themselves.
  * A sign-in or setup done on an auth page is announced to the other windows, and every window reads the session state again when
- * another one announces it.
+ * another one announces it. When the session ends it also empties the list of conversations.
  */
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
+import { ConversationsStore } from '../conversations/conversations.store';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { BAR_URL, LOGIN_URL, PANEL_URL, RETURN_URL_PARAMETER, SETUP_URL } from '../../domain/constants/app-paths.constants';
 import { isAuthPageUrl, isSetupPageUrl, isUrlOfPage, safeReturnUrl } from '../../domain/helpers/return-url.helper';
@@ -28,6 +29,7 @@ export class SessionRouteService {
   private readonly router = inject(Router);
   private readonly host = inject(KcShellHostService);
   private readonly channel = inject(ConversationChannelService);
+  private readonly conversations = inject(ConversationsStore);
 
   constructor() {
     this.channel.signedIn.pipe(takeUntilDestroyed()).subscribe(() => this.session.load().subscribe());
@@ -40,6 +42,7 @@ export class SessionRouteService {
   }
 
   private follow(name: SessionStateName): void {
+    if (name !== SIGNED_IN) this.conversations.reset();
     const url = this.pageUrl();
     if (this.host.isHosted() && SHELL_PAGE_URLS.some((page) => isUrlOfPage(url, page))) return;
     const onAuthPage = isAuthPageUrl(url);

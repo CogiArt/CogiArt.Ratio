@@ -5,6 +5,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { KcShellHostService } from '@cogiart/common/core';
+import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
@@ -13,6 +14,7 @@ import { provideSectionOutline } from '../../../application/shell/provide-sectio
 import { conversation } from '../../../testing/conversation-fixtures.testing';
 import { FakeSessionState } from '../../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
+import { memoryCandidate, memoryItem } from '../../../testing/memory-fixtures.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
 
 const CURRENT = conversation({ id: 'aaaaaaaa-1111-1111-1111-111111111111' });
@@ -246,5 +248,119 @@ describe('ShellComponent, the start page', () => {
     for (const request of http().match('/api/conversations')) request.flush('', { status: 500, statusText: 'Error' });
     await settle(app);
     expect(conversationShown(app)).toBe(true);
+  });
+
+  const soon = async (app: RatioApp): Promise<void> => {
+    for (let turn = 0; turn < 3; turn++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      app.fixture.detectChanges();
+    }
+  };
+  const newButton = (app: RatioApp) => app.element.querySelector('#ratio-chat-new') as HTMLButtonElement;
+  const answerCurrent = async (app: RatioApp, run: RunView): Promise<void> => {
+    for (const request of http().match('/api/runs/current')) request.flush({ runIds: [run.id] });
+    await settle(app);
+    for (const request of http().match((sent) => sent.url === `/api/runs/${run.id}`)) request.flush(run);
+    await settle(app);
+  };
+  const openFromBell = async (app: RatioApp): Promise<void> => {
+    (app.element.querySelector('.kc-frame-bell') as HTMLButtonElement).click();
+    await settle(app);
+    (app.element.querySelector('.ratio-attention-waiting') as HTMLAnchorElement).click();
+    await soon(app);
+  };
+
+  it('holds New conversation and the memory buttons after an opening from the list, so a double-click hits nothing', async () => {
+    const answered: RunView = {
+      ...answeredRun(CURRENT.id, 'Remember this'),
+      memory: { ...EMPTY_RUN_MEMORY, state: 'Done', offered: [memoryCandidate()], stored: [memoryItem()] },
+    };
+    const app = await open([CURRENT]);
+    await answerCurrent(app, answered);
+    const buttons = () => [
+      newButton(app),
+      ...['.ratio-memory-accept', '.ratio-memory-reject', '.ratio-memory-withdraw'].map((selector) => app.element.querySelector(selector) as HTMLButtonElement),
+    ];
+    await held();
+    await settle(app);
+    expect(buttons().map((button) => button.disabled)).toEqual([false, false, false, false]);
+
+    (app.element.querySelector('.ratio-conversation-open') as HTMLButtonElement).click();
+    newButton(app).click();
+    await soon(app);
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true, true, true]);
+    await answerCurrent(app, answered);
+    http().expectNone('/api/runs/current/close');
+    await held();
+    await settle(app);
+    expect(buttons().map((button) => button.disabled)).toEqual([false, false, false, false]);
+  }, HOLD_SPEC_TIMEOUT_MS);
+
+  it('holds New conversation, Cancel and the card buttons when the bell opens the conversation already shown', async () => {
+    const hosted = [{ provide: KcShellHostService, useValue: { isHosted: signal(true), contract: signal(1) } }, provideSectionOutline()];
+    const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio?conversation=current', hosted);
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptMinutes: 30 });
+    await settle(app);
+    await answerCurrent(app, waitingRun);
+    const buttons = () =>
+      ['#ratio-chat-new', '#ratio-chat-cancel', '.ratio-confirm-approve'].map((selector) => app.element.querySelector(selector) as HTMLButtonElement);
+    await held();
+    await settle(app);
+    expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
+
+    await openFromBell(app);
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true, true]);
+    await held();
+    await settle(app);
+    expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
+  }, HOLD_SPEC_TIMEOUT_MS);
+
+  it('still redirects to an unfinished conversation when a later read overtakes the first one', async () => {
+    const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio');
+    document.dispatchEvent(new Event('visibilitychange'));
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptMinutes: 30 });
+    await settle(app);
+    expect(app.router.url).toBe('/ratio?conversation=current');
+  });
+
+  it('does not leave the conversation by itself when a later read succeeds after the first one failed', async () => {
+    const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio');
+    for (const request of http().match('/api/conversations')) request.flush('', { status: 500, statusText: 'Error' });
+    await settle(app);
+    document.dispatchEvent(new Event('visibilitychange'));
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [CURRENT], keptMinutes: 30 });
+    await settle(app);
+    expect(conversationShown(app)).toBe(true);
+  });
+
+  it('says a past conversation could not be read and reads it again on request, but says gone only when not found', async () => {
+    const app = await open([CURRENT, OTHER], `/ratio?conversation=${OTHER.id}`);
+    const run = () => http().expectOne((request) => request.url === `/api/runs/${OTHER.id}`);
+    run().flush('', { status: 500, statusText: 'Error' });
+    await settle(app);
+    expect(app.element.querySelector('#ratio-past-gone')).toBeNull();
+    (app.element.querySelector('#ratio-past-unreadable button') as HTMLButtonElement).click();
+    await settle(app);
+    run().flush(answeredRun(OTHER.id, 'An older subject'));
+    await settle(app);
+    expect(app.element.querySelector('#ratio-past-unreadable')).toBeNull();
+    expect(app.element.querySelector('#ratio-past-log')?.textContent).toContain('An older subject');
+  });
+
+  it('says a past conversation is gone when the server does not know its run', async () => {
+    const app = await open([CURRENT, OTHER], `/ratio?conversation=${OTHER.id}`);
+    http().expectOne((request) => request.url === `/api/runs/${OTHER.id}`).flush('', { status: 404, statusText: 'Not Found' });
+    await settle(app);
+    expect(app.element.querySelector('#ratio-past-gone')).not.toBeNull();
+    expect(app.element.querySelector('#ratio-past-unreadable')).toBeNull();
+  });
+
+  it('forgets the conversations when the session ends', async () => {
+    const app = await open([CURRENT, OTHER]);
+    const store = TestBed.inject(ConversationsStore);
+    app.session.set('SignedOut');
+    await settle(app);
+    expect(store.conversations()).toEqual([]);
+    expect(store.loaded()).toBe(false);
   });
 });

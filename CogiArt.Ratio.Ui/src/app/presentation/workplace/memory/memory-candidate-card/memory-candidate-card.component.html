@@ -85,7 +85,7 @@
       </button>
     } @else {
       @if (hasText() && !needsKeywords()) {
-        <button type="button" class="btn btn-primary btn-sm ratio-memory-accept" [disabled]="busy()" (click)="accept()"
+        <button type="button" class="btn btn-primary btn-sm ratio-memory-accept" [disabled]="busy() || openingHeld()" (click)="accept()"
           [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.accept' | translate), text: cardLabel() }"
         >
           {{ 'ratio.memory.accept' | translate }}
@@ -96,7 +96,7 @@
       >
         {{ 'ratio.memory.change' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-reject" [disabled]="busy()" (click)="reject()"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-reject" [disabled]="busy() || openingHeld()" (click)="reject()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.reject' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.reject' | translate }}

@@ -1,6 +1,11 @@
 <kc-page-title class="ratio-past-title" [heading]="'ratio.chat.title' | translate" headingId="ratio-past-headline" />
 @if (gone()) {
   <p id="ratio-past-gone" class="ratio-past-hint" role="status">{{ 'ratio.conversations.gone' | translate }}</p>
+} @else if (unreadable()) {
+  <p id="ratio-past-unreadable" class="ratio-past-hint" role="alert">
+    {{ 'ratio.conversations.unreadable' | translate }}
+    <button type="button" class="btn btn-secondary btn-sm" (click)="retry()">{{ 'ratio.session.retry' | translate }}</button>
+  </p>
 } @else {
   <p class="ratio-past-hint">{{ 'ratio.conversations.finished' | translate }}</p>
   <ratio-conversation-log logId="ratio-past-log" [emptyKey]="emptyKey" />

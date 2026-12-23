@@ -34,6 +34,7 @@ import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
 import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../../../../domain/constants/memory.constants';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
+import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
@@ -54,6 +55,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);
+  readonly openingHeld = inject(OpeningHoldService).held;
 
   readonly candidate = input.required<MemoryCandidate>();
   readonly onPage = input(false);

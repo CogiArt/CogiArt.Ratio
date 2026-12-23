@@ -305,6 +305,30 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.ratio-decision-trace')).toBeNull();
   });
 
+  it('asks before a new conversation discards a waiting confirmation', async () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.runs.set([waitingRun()]);
+    fixture.detectChanges();
+    const controller = TestBed.inject(HttpTestingController);
+    const press = async (selector: string): Promise<void> => {
+      (document.querySelector(selector) as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    await press('#ratio-chat-new');
+    expect(document.querySelector('ngb-modal-window')?.textContent).toContain('ratio.chat.new-discard.message');
+    await press('ngb-modal-window .cancel-btn');
+    controller.expectNone('/api/runs/current/close');
+    expect(element.querySelector('.ratio-confirm-card')).not.toBeNull();
+
+    await press('#ratio-chat-new');
+    await press('ngb-modal-window .btn-danger');
+    controller.expectOne('/api/runs/current/close').flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(element.querySelector('.ratio-confirm-card')).toBeNull();
+  });
+
   it('drops the cards of a run whose call has expired (404), so the owner can go on', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([waitingRun()]);

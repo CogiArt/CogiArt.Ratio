@@ -62,6 +62,11 @@ describe('the conversation of the chat panel across reload and close', () => {
     refresh();
     return request.request.body;
   };
+  const pressDialog = async (selector: string): Promise<void> => {
+    (document.querySelector(`ngb-modal-window ${selector}`) as HTMLButtonElement).click();
+    await new Promise((resolve) => setTimeout(resolve));
+    refresh();
+  };
   const becomeVisible = (): void => {
     document.dispatchEvent(new Event('visibilitychange'));
     refresh();
@@ -167,6 +172,8 @@ describe('the conversation of the chat panel across reload and close', () => {
 
     expect(newButton().disabled).toBe(false);
     startOver();
+    http().expectNone(CLOSE_URL);
+    await pressDialog('.btn-danger');
     expect(closed()).toEqual({ runIds: [RUN_A] });
     expect(channel.announceCleared).toHaveBeenCalledTimes(1);
   });

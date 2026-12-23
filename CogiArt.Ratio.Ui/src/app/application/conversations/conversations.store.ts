@@ -3,7 +3,7 @@
 /**
  * The conversations as the header and the start page see them: the list of the server, the search text and the filter of the header.
  * load() reads the list again and drops an older answer that arrives late; while a conversation works it is read again by itself,
- * and once after the first waiting card ran out. reset() empties everything after a sign-out.
+ * and once after the first waiting card ran out. reset() empties everything after a sign-out or when the session ends.
  * @param conversations - The list, newest and unfinished first
  * @param keptMinutes - After how many minutes without use a conversation is gone
  * @param loaded - True once a list arrived
@@ -42,13 +42,12 @@ export class ConversationsStore {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
-  load(done?: () => void): void {
+  load(): void {
     const epoch = ++this.epoch;
     this.service.list().subscribe({
       next: (list) => {
         if (epoch !== this.epoch) return;
         this.take(list);
-        done?.();
       },
       error: () => {
         if (epoch === this.epoch) this.failed.set(true);

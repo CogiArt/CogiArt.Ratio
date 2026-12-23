@@ -16,7 +16,7 @@
  * for CARD_HOLD_MS after any change brought a new card (whatever brought it: a first read, the owner's own request, a poll, a
  * decision, a restore) or moved or removed something above a shown card (also a line of an earlier run's memory part or its lapse
  * notice), and whenever the log says so through holdCards() (a card
- * came into sight or the page scrolled). reset() empties everything at once after a sign-out and drops every request on its way, so
+ * came into sight or the page scrolled); they are also blocked while OpeningHoldService holds after an opening. reset() empties everything at once after a sign-out and drops every request on its way, so
  * no late answer brings text back. Cancel takes the newest open run (an older one shown as open is stale).
  * @param runs - The runs of this conversation
  * @param busy - True while a request or a cancel is on its way
@@ -52,6 +52,7 @@ import { DecisionTrace } from '../../domain/models/runs/decision-trace.interface
 import { PendingConfirmation } from '../../domain/models/runs/pending-confirmation.interface';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
+import { OpeningHoldService } from '../conversations/opening-hold.service';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { nextCardExpiry } from './card-expiry.helper';
 import { cardsAppeared, cardsMoved } from './card-positions.helper';
@@ -73,6 +74,7 @@ export class RunConversationService {
   private readonly service = inject(RunsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly channel = inject(ConversationChannelService);
+  private readonly openingHold = inject(OpeningHoldService);
   private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly stalled = new Set<string>();
   private readonly resets = new Subject<void>();
@@ -166,7 +168,7 @@ export class RunConversationService {
   }
 
   canDecide(run: RunView): boolean {
-    const moving = this.restoring() || this.rereading() > 0 || this.held();
+    const moving = this.restoring() || this.rereading() > 0 || this.held() || this.openingHold.held();
     return !moving && !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }
 

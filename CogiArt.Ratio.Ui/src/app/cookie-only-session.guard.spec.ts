@@ -25,6 +25,8 @@ const PREFERENCE_STORE = `${COMMON_UI_SOURCES}/core/preference-storage.service.t
 const STORAGE_KEY_TYPE = `${COMMON_UI_SOURCES}/core/kc-storage-key.type.ts`;
 const MCP_SNIPPET_HELPER = `${COMMON_UI_SOURCES}/mcp/shared/mcp-connection-snippets.helper.ts`;
 const RELOAD_MARKS = `${COMMON_UI_SOURCES}/reload/kc-reload-after-update.service.ts`;
+const RELOAD_CONSTANTS = `${COMMON_UI_SOURCES}/reload/kc-reload.constants.ts`;
+const RELOAD_MARKS_DECLARATION = "export const KC_RELOAD_MARKS_KEY = 'kc.reload-after-update';";
 const STORAGE_KEY_UNION = /=\s*([^;]+);/;
 const ALLOWED_STORAGE_KEYS: readonly string[] = [
   'ratio.language',
@@ -109,6 +111,7 @@ describe('cookie-only session', () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.every((call) => call.endsWith('(KC_RELOAD_MARKS_KEY'))).toBe(true);
     expect(service.match(/sessionStorage/g)?.length).toBe(calls.length);
+    expect(files.find((file) => file.path === RELOAD_CONSTANTS)?.source).toContain(RELOAD_MARKS_DECLARATION);
   });
 
   it('uses localStorage only in the preference store of CogiArt.Common', () => {

@@ -88,7 +88,7 @@
       >
         {{ 'ratio.memory.change' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-withdraw" [disabled]="busy()" (click)="withdraw()"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-withdraw" [disabled]="busy() || openingHeld()" (click)="withdraw()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ((undo() ? 'ratio.memory.undo' : 'ratio.memory.withdraw') | translate), text: cardLabel() }"
       >
         {{ (undo() ? 'ratio.memory.undo' : 'ratio.memory.withdraw') | translate }}

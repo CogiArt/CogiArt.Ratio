@@ -16,13 +16,13 @@
           type="button"
           class="btn btn-secondary btn-sm"
           id="ratio-chat-new"
-          [disabled]="busy() || working() || runs().length === 0"
+          [disabled]="openingHeld() || busy() || working() || runs().length === 0"
           (click)="startOver()"
         >
           {{ 'ratio.chat.new' | translate }}
         </button>
         @if (hosted() && (working() || waiting())) {
-          <button kcPageTitleCommands type="button" class="btn btn-secondary btn-sm" id="ratio-chat-cancel" [disabled]="busy()" (click)="cancel()">
+          <button kcPageTitleCommands type="button" class="btn btn-secondary btn-sm" id="ratio-chat-cancel" [disabled]="openingHeld() || busy()" (click)="cancel()">
             {{ 'ratio.panel.cancel' | translate }}
           </button>
         }

@@ -5,7 +5,8 @@
  * filter, the bell and the sign-out; the icon rail with the conversations and the memory above and profile and settings at its foot;
  * the footer with the source code link) around the page. Settings and profile show no search and no filter.
  * The start page is the list of conversations; the address parameter "conversation" opens one (the current one, or a finished
- * other one). A conversation that works or waits when the app starts is opened at once, and the bell counts only real states
+ * other one). A conversation that works or waits when the app starts is opened at once (decided by the first answer of the list; a failed
+ * first read opens the current conversation and stays there), and the bell counts only real states
  * (waiting cards, apps to check, what is missing before the next request).
  * As the main window it listens to the client shell, so that a jump from another app's settings or profile reaches Ratio's page. The main page "Ratio" is part of the frame, not a routed page: it stays
  * mounted and is only hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a running run
@@ -26,6 +27,7 @@ import { KcAppFrameComponent, KcFrameFilterOption, KcFrameLink, KcFramePage, KcS
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map, merge } from 'rxjs';
 import { ConversationsStore } from '../../../application/conversations/conversations.store';
+import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
 import { ReadinessService } from '../../../application/runs/readiness.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { SettingsRequestService } from '../../../application/speech/settings-request.service';
@@ -101,6 +103,7 @@ export class ShellComponent {
   protected readonly searchShown = computed(() => this.path() !== SETTINGS_URL && this.path() !== PROFILE_URL);
 
   protected readonly store = inject(ConversationsStore);
+  private readonly openingHold = inject(OpeningHoldService);
   private readonly requested = computed(() => {
     const parameter = this.router.parseUrl(this.url()).queryParams[CONVERSATION_PARAMETER];
     return typeof parameter === 'string' ? parameter : null;
@@ -124,7 +127,7 @@ export class ShellComponent {
 
   constructor() {
     inject(KcSectionJumpService).start();
-    this.store.load(() => this.openUnfinished());
+    this.store.load();
     merge(this.channel.accepted, this.channel.cardWaiting, this.channel.cardSettled, this.channel.cleared)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.store.load());
@@ -137,7 +140,10 @@ export class ShellComponent {
       });
     });
     effect(() => {
-      if (this.onMainPage() && this.requested() === null) untracked(() => this.store.load(() => this.openUnfinished()));
+      if (this.onMainPage() && this.requested() === null) untracked(() => this.store.load());
+    });
+    effect(() => {
+      if (this.store.loaded() || this.store.failed()) untracked(() => this.followFirstList());
     });
     effect(() => {
       const section = this.settingsRequests.requested();
@@ -172,6 +178,7 @@ export class ShellComponent {
 
   protected openConversation(conversation: ConversationOverview): void {
     this.notificationsOpen.set(false);
+    this.openingHold.hold();
     this.openView(conversation.current ? CURRENT_CONVERSATION : conversation.id);
   }
 
@@ -188,11 +195,11 @@ export class ShellComponent {
     if (!this.onMainPage() || this.requested() !== null) void this.router.navigateByUrl(RATIO_URL);
   }
 
-  private openUnfinished(): void {
+  private followFirstList(): void {
     if (!this.firstList) return;
     this.firstList = false;
     if (this.path() !== RATIO_URL || this.requested() !== null) return;
-    if (this.store.conversations().some((item) => item.current && isUnfinished(item))) {
+    if (!this.store.loaded() || this.store.conversations().some((item) => item.current && isUnfinished(item))) {
       void this.router.navigate([RATIO_URL], { queryParams: { [CONVERSATION_PARAMETER]: CURRENT_CONVERSATION }, replaceUrl: true });
     }
   }

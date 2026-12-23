@@ -7,14 +7,14 @@
  * query parameter order when it starts. It takes over the current conversation of the server when it starts and whenever it becomes
  * visible (at start the run of the address wins over another one, and it is never dropped by a later read; when the server no longer knows it,
  * the current conversation is taken instead). When the bar says a request was refused because a card waits, it takes the current
- * conversation, which is the waiting one. A sign-out in another window empties the panel at once. New conversation closes it on the server first and is not offered while a run is being read. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
+ * conversation, which is the waiting one. A sign-out in another window empties the panel at once. New conversation closes it on the server first (after a dialog while a card waits) and is not offered while a run is being read. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
  * (notices have no settings button) and closes by the × control or Escape through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
  * @param order - The id of a run to show at start; anything that is no id is ignored
  */
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, Injector, input, OnInit, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
@@ -31,6 +31,7 @@ import { PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } 
 import { SettingsSection } from '../../domain/constants/settings-sections.constants';
 import { ConnectionNoticesComponent } from '../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../shared/conversation-log/conversation-log.component';
+import { NewConversationQuestionService } from '../shared/new-conversation-question.service';
 
 @Component({
   selector: 'ratio-panel-page',
@@ -52,6 +53,8 @@ export class PanelPageComponent implements OnInit {
   private readonly intake = inject(PanelRunIntakeService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly question = inject(NewConversationQuestionService);
+  private readonly injector = inject(Injector);
   readonly conversation = inject(RunConversationService);
   readonly hosted = inject(KcShellHostService).isHosted;
 
@@ -128,6 +131,16 @@ export class PanelPageComponent implements OnInit {
 
   startOver(): void {
     if (this.reading()) return;
+    if (!this.conversation.waiting()) {
+      this.closeConversation();
+      return;
+    }
+    void this.question.ask(this.injector).then((discard) => {
+      if (discard && !this.reading()) this.closeConversation();
+    });
+  }
+
+  private closeConversation(): void {
     this.conversation.close(this.intake.pendingIds(), (closed) => {
       this.intake.forget(closed);
       this.channel.announceCleared();
