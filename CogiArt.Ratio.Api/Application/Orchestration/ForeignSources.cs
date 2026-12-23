@@ -7,9 +7,10 @@ using CogiArt.Common.Api.McpClient.Run;
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// Decides from a result as the model gets it whether it brought foreign text into the conversation: only a successful call whose
-/// frame holds at least one non-empty text. A declined, failed, withheld or unknown call has no such frame or another outcome. The
-/// connection's name is the one the library wrote into the frame from the owner's connection, never a text of the server.
+/// Decides from a result as the model gets it whether it brought foreign text into the conversation: a call that was run, successful
+/// or answered with an error, whose frame carries content of the server. A declined, refused, withheld or unknown call has no such
+/// frame or another outcome. In doubt the answer is yes: only the library's own note of an omitted block and empty content do not
+/// count. The connection's name is the one the library wrote into the frame from the owner's connection, never a text of the server.
 /// </summary>
 public static class ForeignSources
 {
@@ -22,12 +23,12 @@ public static class ForeignSources
     /// <param name="modelResult">The result of one call as built by <see cref="ToolResultForModel"/></param>
     public static ForeignSource? Of(JsonObject modelResult)
     {
-        if (modelResult[ToolResultForModel.OutcomeKey]?.GetValue<string>() != nameof(McpClientCallOutcome.Ok)
+        if (modelResult[ToolResultForModel.OutcomeKey]?.GetValue<string>() is not (nameof(McpClientCallOutcome.Ok) or nameof(McpClientCallOutcome.ToolError))
             || modelResult[ToolResultForModel.ResultKey] is not JsonObject frame
             || frame[McpClientResultFrame.SourceKey]?[McpClientResultFrame.ConnectionKey]?.GetValue<string>() is not { } connection
             || !BringsForeignText(connection)
             || frame[McpUntrustedFrame.DataKey] is not JsonArray data
-            || !data.Any(HoldsText))
+            || !data.Any(IsServerContent))
         {
             return null;
         }
@@ -35,11 +36,20 @@ public static class ForeignSources
         return new ForeignSource(connection, ResultDate.Of(frame));
     }
 
-    private static bool HoldsText(JsonNode? node) => node switch
+    // The blocks of the data array are written by the library; what is inside structured content is named by the server.
+    private static bool IsServerContent(JsonNode? block) => block switch
     {
-        JsonObject value => !value.ContainsKey(McpClientResultFrame.OmittedKey) && value.Any(pair => HoldsText(pair.Value)),
-        JsonArray items => items.Any(HoldsText),
-        JsonValue leaf => leaf.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text),
+        JsonObject value when value.ContainsKey(McpClientResultFrame.OmittedKey) => false,
+        JsonObject value when value.TryGetPropertyValue(McpClientResultFrame.StructuredKey, out var structured) => !IsEmpty(structured),
+        _ => !IsEmpty(block),
+    };
+
+    private static bool IsEmpty(JsonNode? node) => node switch
+    {
+        null => true,
+        JsonObject value => value.Count == 0,
+        JsonArray items => items.Count == 0,
+        JsonValue leaf => leaf.TryGetValue<string>(out var text) && string.IsNullOrWhiteSpace(text),
         _ => false,
     };
 }

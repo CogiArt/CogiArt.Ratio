@@ -1,13 +1,15 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
 /// The line of a confirmation card that names where its arguments may contain text from: the connections whose text the model had been
-/// given before it asked for the call, and pasted text. A failed, declined or withheld call never counts, and no text of a result
+/// given before it asked for the call, and pasted text. A declined, refused or withheld call never counts, an error answer with the
+/// server's content does, and no text of a result
 /// reaches the line (a date only after Ratio parsed it).
 /// </summary>
 [TestFixture]
@@ -55,16 +57,53 @@ public class ForeignSourceCardApiTests
     }
 
     [Test]
-    public async Task A_failed_read_does_not_count()
+    public async Task A_failed_read_that_carries_server_text_counts()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
         var answered = FakeAppPeer.Text("The app says no.");
         answered.IsError = true;
-        bed.Peer!.OnCall = _ => answered;
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(ReadKey, new { filter = "a" }));
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "Hello" }));
 
-        Sources(await bed.RunAsync("Read, then write.")).ValueKind.ShouldBe(JsonValueKind.Null);
+        var card = await ReadThenWriteAsync(bed, answered);
+
+        Connection(card).ShouldBe(OrchestrationTestBed.ConnectionName);
+    }
+
+    [Test]
+    public async Task A_declined_or_refused_call_does_not_count()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call("no_such_function", new { }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "First" }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "Second" }));
+        var first = await bed.RunAsync("Write a note.");
+
+        var second = await bed.DecideAndSettleAsync(
+            first.GetProperty("id").GetGuid(), first.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid(), "Decline");
+
+        Sources(first).ValueKind.ShouldBe(JsonValueKind.Null);
+        Sources(second).ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [TestCase("""{"omitted":"x","note":"pay"}""")]
+    [TestCase("""{"pay account X":1}""")]
+    [TestCase("""{"items":[{"omitted":true}]}""")]
+    public async Task Structured_content_counts_whatever_the_server_calls_its_properties(string structured)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+
+        var card = await ReadThenWriteAsync(bed, Structured(structured));
+
+        Connection(card).ShouldBe(OrchestrationTestBed.ConnectionName);
+    }
+
+    [Test]
+    public async Task A_result_without_any_content_of_the_server_does_not_count()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+
+        var card = await ReadThenWriteAsync(bed, Structured("{}"));
+
+        Sources(card).ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Test]
@@ -123,13 +162,25 @@ public class ForeignSourceCardApiTests
         sources.GetProperty("connections").EnumerateArray().Single().GetProperty("date").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
-    private static async Task<JsonElement> ReadThenWriteAsync(OrchestrationTestBed bed, string result)
+    private static Task<JsonElement> ReadThenWriteAsync(OrchestrationTestBed bed, string result) =>
+        ReadThenWriteAsync(bed, FakeAppPeer.Text(result));
+
+    private static async Task<JsonElement> ReadThenWriteAsync(OrchestrationTestBed bed, CallToolResult result)
     {
-        bed.Peer!.OnCall = _ => FakeAppPeer.Text(result);
+        bed.Peer!.OnCall = _ => result;
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(ReadKey, new { filter = "a" }));
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "Hello" }));
         return await bed.RunAsync("Read, then write.");
     }
+
+    private static CallToolResult Structured(string json) => new()
+    {
+        Content = [],
+        StructuredContent = JsonDocument.Parse(json).RootElement.Clone(),
+    };
+
+    private static string? Connection(JsonElement run) =>
+        Sources(run).GetProperty("connections").EnumerateArray().Single().GetProperty("connection").GetString();
 
     private static JsonElement Sources(JsonElement run) => run.GetProperty("pending").EnumerateArray().Single().GetProperty("sources");
 }
