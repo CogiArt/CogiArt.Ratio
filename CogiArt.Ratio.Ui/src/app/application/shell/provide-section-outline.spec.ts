@@ -37,7 +37,7 @@ const SPEECH_SETTINGS = {
 };
 const SPEECH_STATUS = { engine: 'LocalStt', ready: true, reason: null, chosenModel: 'Installed' };
 const EMPTY_PAGE = { items: [], total: 0, totalCount: 0, page: 1, pageSize: 20 };
-const OTHER_SETTINGS_ANSWERS: ReadonlyArray<readonly [string, unknown]> = [
+const OTHER_SETTINGS_ANSWERS: readonly (readonly [string, unknown])[] = [
   ['/api/llm/providers', []],
   ['/api/llm/models', []],
   ['/api/llm/tasks', []],
