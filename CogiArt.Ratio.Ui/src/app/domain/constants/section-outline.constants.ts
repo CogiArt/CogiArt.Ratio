@@ -3,8 +3,8 @@
 /**
  * Where input lives that a jump from the client shell would destroy. UNSAVED_MARKER_SELECTOR matches whenever one of these elements
  * exists: an editor of the memory page, an open dialog, recovery codes or an authenticator secret shown once, the password form asked
- * for again, an open panel or field of the connections card, a tool policy that can be saved, and a button that is disabled because its
- * answer is still on the way. TYPED_FIELD_SELECTOR matches the fields of the settings and the profile that are lost when they hold text
+ * for again, an open panel or field of the connections card, a tool policy that can be saved or is being saved, and a button that is
+ * disabled because its answer is still on the way. TYPED_FIELD_SELECTOR matches the fields of the settings and the profile that are lost when they hold text
  * (search fields, switches, sliders and selects are not among them: they filter or are saved at once).
  */
 export const UNSAVED_MARKER_SELECTOR = [
@@ -17,6 +17,7 @@ export const UNSAVED_MARKER_SELECTOR = [
   'kc-mcp-client-credentials-form',
   'kc-mcp-client-connections-card .rename-input',
   'kc-mcp-client-tools-panel .tool-save:not(:disabled)',
+  'kc-mcp-client-tools-panel .tool-policy:disabled',
   '#kc-totp-renew:disabled',
   '#kc-totp-confirm:disabled',
   '#kc-app-link-connect:disabled',

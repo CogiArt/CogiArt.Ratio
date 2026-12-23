@@ -666,7 +666,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - `provideSectionOutline` is Ratio's own answer: the library's cards expose no "unsaved" state, so it reads the page
   (`section-outline.constants.ts`) and in doubt stays: memory editor, open dialog, recovery codes, unconfirmed authenticator secret,
   password form, open connection panel, credentials form or rename field, saveable tool policy, filled field on settings or profile,
-  renew, confirm or connect still on the way. **These are the library's element names and ids**: after a library update run
+  a policy save, renew, confirm or connect still on the way. **These are the library's element names and ids**: after a library update run
   `provide-section-outline.spec.ts`, and give a new card with typed or shown-once content its case there.
 
 ## Client shell (Ianus)

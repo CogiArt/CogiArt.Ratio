@@ -7,6 +7,7 @@ import { KcShellHostService } from '@cogiart/common/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { fakeShellBridge, shellBridgeProvider } from '../../testing/fake-shell-bridge.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
+import { memoryCandidate, memoryOverview } from '../../testing/memory-fixtures.testing';
 import { mountRatioApp, RatioApp } from '../../testing/ratio-app.testing';
 import { provideSectionOutline } from './provide-section-outline';
 
@@ -23,6 +24,30 @@ const MCP_SETTINGS = {
   maxConcurrentCalls: 1,
   maxConnections: 5,
 };
+const SPEECH_SETTINGS = {
+  engine: 'LocalStt',
+  spokenReplies: false,
+  replyVoice: 'none',
+  aiCorrection: false,
+  cleanup: false,
+  cleanupService: 'NotConfigured',
+  cleanupOftenSlow: false,
+  recognitionModel: 'parakeet',
+  usableCloudModels: [],
+};
+const SPEECH_STATUS = { engine: 'LocalStt', ready: true, reason: null, chosenModel: 'Installed' };
+const EMPTY_PAGE = { items: [], total: 0, totalCount: 0, page: 1, pageSize: 20 };
+const OTHER_SETTINGS_ANSWERS: ReadonlyArray<readonly [string, unknown]> = [
+  ['/api/llm/providers', []],
+  ['/api/llm/models', []],
+  ['/api/llm/tasks', []],
+  ['/api/llm/models/sync-log?limit=20', []],
+  ['/api/llm/administration', { providerSettingsLocked: false }],
+  ['/api/mcp-client/audit?page=1&pageSize=20', EMPTY_PAGE],
+  ['/api/speech/settings', SPEECH_SETTINGS],
+  ['/api/speech/status', SPEECH_STATUS],
+  ['/api/session/events?page=1&pageSize=20', EMPTY_PAGE],
+];
 const SETTLE_TURNS = 5;
 const CONNECTION = {
   id: 'c1',
@@ -90,6 +115,7 @@ async function mounted(url: string, totp: unknown = TOTP_STATUS): Promise<Jump> 
     await flush('/api/app-link/source', SOURCE);
     await flush('/api/mcp-client/settings', MCP_SETTINGS);
     await flush('/api/mcp-client/connections', [CONNECTION]);
+    for (const [address, body] of OTHER_SETTINGS_ANSWERS) await flush(address, body);
   }
   return { app, http, element, settle, flush, click, ask };
 }
@@ -106,8 +132,11 @@ const menu = async (jump: Jump, item: string): Promise<void> => {
 describe('a section jump from the client shell', () => {
   afterEach(() => TestBed.inject(NgbModal).dismissAll());
 
-  it('leaves the settings when nothing there would be lost', async () => {
-    const jump = await mounted('/settings');
+  it.each([
+    ['off', TOTP_STATUS],
+    ['on', TOTP_ON],
+  ])('leaves the loaded settings when nothing there would be lost (authenticator %s)', async (_state, totp) => {
+    const jump = await mounted('/settings', totp);
 
     expect(await jump.ask('profile')).toBe('/profile');
   });
@@ -188,7 +217,7 @@ describe('a section jump from the client shell', () => {
     expect(await jump.ask('profile')).toBe('/settings');
   });
 
-  it('keeps a tool policy that was picked and not saved', async () => {
+  it.each([false, true])('keeps a tool policy that was picked and not yet stored (save on the way: %s)', async (saving) => {
     const jump = await mounted('/settings');
     await jump.click('.connection-tools');
     await jump.flush('/api/mcp-client/connections/c1/tools', [
@@ -216,11 +245,20 @@ describe('a section jump from the client shell', () => {
     const radios = jump.element.querySelectorAll<HTMLInputElement>('.tool-policy input[type=radio]');
     radios[1].click();
     await jump.settle();
+    if (saving) await jump.click('.tool-save');
 
     expect(await jump.ask('profile')).toBe('/settings');
   });
 
-  it('keeps an open dialog', async () => {
+  it('keeps the dialog for a new AI provider', async () => {
+    const jump = await mounted('/settings');
+    await jump.click('.add-provider');
+    expect(document.querySelector('#kc-provider-add-id')).not.toBeNull();
+
+    expect(await jump.ask('profile')).toBe('/settings');
+  });
+
+  it('keeps any other open dialog', async () => {
     const jump = await mounted('/settings');
     TestBed.inject(NgbModal).open('open');
     await jump.settle();
@@ -228,10 +266,11 @@ describe('a section jump from the client shell', () => {
     expect(await jump.ask('profile')).toBe('/settings');
   });
 
-  it('keeps the memory page while a candidate or item is edited', async () => {
+  it('keeps the memory page while a candidate is edited', async () => {
     const jump = await mounted('/memory');
-    const editor = document.createElement('textarea');
-    (jump.element.querySelector('ratio-memory-page') as HTMLElement).appendChild(editor);
+    await jump.flush('/api/memory', memoryOverview([], [memoryCandidate()]));
+    await jump.click('.ratio-memory-change');
+    expect(jump.element.querySelector('textarea.ratio-memory-edit')).not.toBeNull();
 
     expect(await jump.ask('settings')).toBe('/memory');
   });
