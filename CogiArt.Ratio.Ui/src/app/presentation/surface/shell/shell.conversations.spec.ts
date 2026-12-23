@@ -3,14 +3,17 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { KcShellHostService } from '@cogiart/common/core';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
 import { conversation } from '../../../testing/conversation-fixtures.testing';
 import { FakeSessionState } from '../../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
+import { composerOf } from '../../../testing/request-composer.testing';
 
 const CURRENT = conversation({ id: 'aaaaaaaa-1111-1111-1111-111111111111' });
 const OTHER = conversation({
@@ -57,6 +60,7 @@ const waitingRun: RunView = {
   ],
 };
 
+const HOLD_SPEC_TIMEOUT_MS = 20_000;
 const held = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, CARD_HOLD_MS + 50));
 const http = (): HttpTestingController => TestBed.inject(HttpTestingController);
 const settle = async (app: RatioApp): Promise<void> => {
@@ -66,7 +70,7 @@ const settle = async (app: RatioApp): Promise<void> => {
 };
 
 async function open(conversations: readonly ConversationOverview[], url = '/ratio'): Promise<RatioApp> {
-  const app = await mountRatioApp(new FakeSessionState('SignedIn'), url);
+  const app = await mountRatioApp(new FakeSessionState('SignedIn'), url, [provideSectionOutline()]);
   for (const request of http().match('/api/conversations')) request.flush({ conversations, keptMinutes: 30 });
   await settle(app);
   return app;
@@ -181,6 +185,40 @@ describe('ShellComponent, the start page', () => {
       await settle(app);
       expect(approve().disabled).toBe(false);
     }
+  }, HOLD_SPEC_TIMEOUT_MS);
+
+  it('asks before the search of the header or the bell leave unsaved input of a page', async () => {
+    const app = await open([WAITING], '/ratio?conversation=current');
+    await app.go('/memory');
+    app.element.querySelector('ratio-memory-page')!.appendChild(document.createElement('textarea'));
+    const leave = async (act: () => void): Promise<void> => {
+      act();
+      app.fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(document.querySelector('ngb-modal-window')).not.toBeNull();
+      expect(app.router.url).toBe('/memory');
+    };
+    await leave(() => {
+      const search = app.element.querySelector('.kc-frame-search input') as HTMLInputElement;
+      search.value = 'a';
+      search.dispatchEvent(new Event('input'));
+    });
+    TestBed.inject(NgbModal).dismissAll();
+    await settle(app);
+    (app.element.querySelector('.kc-frame-bell') as HTMLButtonElement).click();
+    await settle(app);
+    await leave(() => (app.element.querySelector('.ratio-attention-waiting') as HTMLButtonElement).click());
+    TestBed.inject(NgbModal).dismissAll();
+  });
+
+  it('keeps the unsent words over the list and a past conversation', async () => {
+    const app = await open([CURRENT, OTHER], '/ratio?conversation=current');
+    composerOf(app.fixture).draft.set('unsent words');
+    await app.go('/ratio');
+    (app.element.querySelectorAll('.ratio-conversation-open')[1] as HTMLButtonElement).click();
+    await settle(app);
+    await app.go('/ratio?conversation=current');
+    expect(composerOf(app.fixture).draft()).toBe('unsent words');
   });
 
   it('shows no request input in the list and in a past conversation inside the client shell', async () => {
