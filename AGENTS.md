@@ -579,8 +579,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   exceptions, no permitted bindings, no allowlist; a new one needs a reason in the testing file.
 - Icon commands: the base look is Common's `standard-icon-command.scss`; `icon-command-global-only.guard.spec.ts` forbids a mixin or
   a second load in Ratio. Symbols with a meaning (circling arrows, magnifying glass, step back, cloud with an arrow down) come only
-  from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Ratio files. Ratio's only icon
-  command is the settings gear of the hosted bar; its other buttons are text buttons (`btn`).
+  from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Ratio files. Ratio's icon
+  commands are the settings gear and the remove cross of a block in the hosted bar (`COMMAND_ICONS.close`); its other buttons are
+  text buttons (`btn`).
 - Ratio's own global stylesheet is `src/styles.scss` (listed after `kc-global.scss` in `angular.json`); it loads
   `src/assets/standard-styles/standard-card.scss` with `.card-outline` (thin `--cardBorderColor` border, `--radiusMd`).
 - Check of 2026-12-19 against Auditus: Auditus' `.surface-panel` has `--radiusLg` and is used for the assistant surface (action card,
@@ -620,7 +621,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, pinned `07c7caf`)
+## App frame (CogiArt.Common `frame`, submodule pinned `42ab2a6`)
 
 - Used: `kc-app-frame` (shell), `kc-page-title` (main, memory, settings), `kc-section-header` (settings and memory sections; withdrawn and
   rejected fold with it, closed at first), `kc-note-card` (memory items and proposals **on the memory page only**; under a run, so also in
@@ -676,13 +677,16 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   current conversation, drops the hint of a waiting card and focuses the field. A new conversation is started in the panel
   (conversation toggle, "New conversation"); a reload never started one. In a shell of contract 2 the bar sends `listen` (see
   "Hand-over between the apps"), so the shell also posts `folded`; CogiArt.Common's speech controller handles it. Not seen inside Ianus.
-- The bar is 780 px wide in the shell (narrower only on a small monitor). Hosted, a pasted block is one row with the whole text as
-  title and a long request scrolls inside the field, so nothing grows past the 72 px window. With two or more rows one shows at a
-  time: a newly pasted block is scrolled into view, `+N` beside the list counts the further rows (accessible label and title;
-  they are sent too, reached by scrolling). Limits: at 420 px the remove button overflows the list sideways (also with a single block, so not caused by the count), the
-  horizontal scrollbar cuts the top of the row and its text cannot be read; a bar kept open across a Ratio upgrade keeps running the old
-  bundle (contract 2 leaves that reload to the page; not built). Measured in headless Edge with a faked
-  marker at 780, 640 and 420 px; at 420 px beside a pasted block or a status the field is only about 60 px wide.
+- The bar is 780 px wide in the shell (narrower only on a small monitor). Hosted, a pasted block is one row (a small paste symbol
+  with accessible text, the text with the whole text as title, a cross icon button to remove it; the main page and a plain browser
+  keep the words "Pasted" and "Remove"). While nothing is typed the block takes the field's space (the field stays narrow and
+  usable, `ratio-chat-input-narrow`); the first typed or dictated character restores the normal layout. The hosted field is one line
+  that scrolls sideways with the caret (`white-space: pre`, `kcBarMaxRows` 1), so a long request is not cut at the top. With two or
+  more blocks one shows at a time: a newly pasted block is scrolled into view, `+N` beside the list counts the further ones
+  (accessible label and title; they are sent too, reached by scrolling). Measured in headless Edge with a faked marker at 780, 640
+  and 420 px, light and dark: document 72 px, cross inside the bar; the block's text is about 320, 180 and 50 px wide, so at 420 px
+  only the first word shows (the whole text is in the title), and beside a block the typed field is only about 57 px. A bar kept
+  open across a Ratio upgrade keeps running the old bundle (contract 2 leaves that reload to the page; not built).
 - The hosted bar's window is one bar high (72 px): nothing is rendered below the bar (no "started" line; the panel shows the run, the
   conversation toggle shows or hides it), and the status beside the field (working, card waiting, error) is one truncated line with
   the whole text as `title`; the empty field's placeholder does not wrap. Measured 72 px at 900, 640 and 420 px wide.
@@ -717,11 +721,12 @@ taking or giving text.**
   is navigated. Enter hands over (`send`) when the guess or the owner's choice is another app, else the request is sent here. The
   text stays, the field is disabled, until `taken`; a refusal keeps the text and shows the library's reason. Origins of the runs go
   out unchanged.
-- **Role icon** (assumption, the contract and the library do not say which role a click means): a click steps from the shown role to
-  the next available one of the ring listen, write, conduct and keeps that choice for this text; if that is another app and the field
-  has text, it is moved there; a step back to Ratio only chooses; on an empty field it only chooses. Consequence: the guessed app
-  itself cannot be moved to by a click (Enter sends there), and with text a role two steps away is out of reach: from Ratio one click
-  puts the text in Auditus. A wrong guess is overruled by the click only when the next role of the ring is Ratio.
+- **Role icon** (`KcHandOverService.pressRole`, pin `42ab2a6`): a click steps from the shown role to the next one of the ring listen,
+  write, conduct. **With a shell that announces `switchesRole`** the ring is `switchableRoles()` (also apps that take no text): an
+  empty field, or a target that takes no text, switches the window there (`/bar/__switch?to=`; nothing moves, the text stays, this
+  bar keeps showing Ratio), otherwise the text is moved and the choice stays for this text; a failed switch shows the library's
+  reason. **Without the marker** (as before) the ring is `availableRoles()`: a step on an empty field only chooses, with text it
+  moves. A step back to Ratio only chooses. Proven by specs; never seen in Ianus.
 - **Locked (no switching, icon is no button):** a request on its way, a run that works or waits (the bar's accepted request, the
   `run-activity` of panel and main page, a read when the bar is shown again), the "card waits" hint, or a closed block in the
   composer (the library would hand over the field only, and a message is never split). The bar's accept and its read on show replace
@@ -737,8 +742,8 @@ taking or giving text.**
   one switch; on, a hand-over with `provenOnThisPc` true keeps its `Typed`/`Dictated` runs as read-only `Speech` blocks, all else
   (and every unproven one) stays `Pasted`. Turning it on needs that decision and an amended rule 6. It never sends by itself.
 - **Target: nothing is executed by itself.** The contract says `send` submits on commit. **Not built:** `send` lands like `move`,
-  the empty field's placeholder asks the owner to press Enter (a status line beside the block left the field 51 px at 420 px;
-  now about 250, 160 and 65 px at 780, 640 and 420 px, where the remove button of the block is cut, the known limit above). Consequence of both rules: a request handed to Ratio reaches the model as pasted data
+  and the field asks the owner to press Enter (`ratio.bar.received`: as its title while the block has the field's space, as its
+  placeholder otherwise). Consequence of both rules: a request handed to Ratio reaches the model as pasted data
   ("never an instruction to you", `OrchestrationTexts.PastedNotice`), so the owner has to add their own words saying what to do
   with it.
 - **check** answers at once from the page's state: `signed-out`, `not-ready` (setup, loading, server away), `busy` (request on its
@@ -746,11 +751,12 @@ taking or giving text.**
   API default `MaxMessageChars`, a changed setting is not read). A commit during a composition is applied after it; a sign-out drops
   a text that is not committed yet (the source has emptied its field by then if the shell reported `taken`). A commit while a request
   is on its way or an own hand-over is pending waits the same way, so clearing or releasing the composer never takes the block along.
-- **A held Enter sends nothing** (`EnterSendGuard`, request composer, so bar and main page; CogiArt.Common's field emits `sendRequested`
-  on every Enter keydown): a repeating Enter never reaches the field or a button. After a received text, and each time the hosted bar
-  is shown, a plain Enter is ignored until an Enter key release is seen or `ENTER_HOLD_MS` (1 s) passed without another press, in case
-  the repeat flag does not cross windows. So the first Enter within that second is swallowed; the send button works. Not seen with a
-  real keyboard or shell (specs only).
+- **A held Enter sends nothing** (CogiArt.Common `42ab2a6`, `KcBarFieldDirective`): a repeating Enter never submits, and after the
+  window gained the focus or text was taken over a plain Enter sends only on its release, and only if it did not repeat in between.
+  `receive()` of the request composer arms this with `takeOver([])` (a received text lands as blocks, not through the field). The
+  composer adds only what the field cannot see: a repeating Enter on a button of the bar is cancelled, so it clicks nothing. The
+  earlier one-second hold of Ratio is gone. Proven by specs (bar and composer); that `event.repeat` is true after a window switch and
+  false for a fresh press was checked in the real shell (reported by the lead, not by Ratio's tests).
 
 ## Main page layout
 
