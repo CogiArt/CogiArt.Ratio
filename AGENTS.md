@@ -49,9 +49,6 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
-   **The memory editors are a second place that decides `Speech`** (2026-12-23): for the `textKind` of an edit no bar gives an
-   origin, so `isTypedEdit` reads the input event itself and `TYPED_EDIT_KIND` takes the value of the origin `Typed` from the
-   mapping table. `rule6-speech-origin.guard.spec.ts` does not see this; `typed-edit.helper.spec.ts` pins the rule.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
@@ -437,6 +434,12 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   **Under a run the owner sees memory lines only when there is something to tell** (2026-12-23): no line while the pass runs, for
   `None`, `NotNoted` (also after a cancel or failure) or `Late`; cards, stored items, the full-memory, discarded-command,
   unavailable and selection notices and the folded list of applied items stay.
+- **Origin of an edited text** (`textKind`, 2026-12-23): no bar stands behind the two memory editors, so they are a second place
+  that decides what counts as typed. `TypedEditTracker` and `isTypedEdit` read the input events (the inserted part must be what the
+  event reports; a composition must keep the words around it; a delete must insert nothing; all else is pasted), a mirror of the
+  library's rules, which it does not export (wish: CogiArt.Common does). `TYPED_EDIT_KIND` takes the kind of the origin `Typed`
+  from the mapping table; `rule6-speech-origin.guard.spec.ts` keeps that in the typed-edit helper and the two editors. A text that
+  was not typed makes the item's origin pasted (only a changed text; typing never turns it back).
 - **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
   most 300 characters, the block at most 6,000 (an item of pasted origin ends with "(source: pasted by the owner)", as in the selected
   block, and the mark counts; a full block from before this mark may pass the cap, nothing is dropped, further items are refused); a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
@@ -962,11 +965,9 @@ taking or giving text.**
     recognised words (the textarea does not hold them yet), and the accepted request then clears them away. A routed hand-over takes
     them along, marked as foreign text.
   - The library's listening for a speech interruption knows nothing of a locked microphone; Ratio ends it only for its sends.
-  - Text pasted into an entry (item editor or Change of a proposal) makes the item's origin pasted (`textKind` of the request;
-    missing or unknown counts as pasted; only a changed text; typing never turns it back). The UI decides from the input event
-    (`isTypedEdit`, a simpler rule than the library's: it does not compare the inserted text with `data`; wish: CogiArt.Common
-    exports its own rule); what a browser or writing extension reports as `insertText` with data counts as typed, as in the composer.
-    An item of a direct command that becomes pasted counts again in the proposal counts if it came from a proposal card. Tool descriptions of connected apps reach the model unmarked and do not set the flag.
+  - Text pasted into an entry (item editor or Change of a proposal) makes the item's origin pasted (see "Origin of an edited text");
+    what a browser or writing extension reports as `insertText` with the inserted text counts as typed, as in the composer. An item
+    of a direct command that becomes pasted counts again in the proposal counts if it came from a proposal card. Tool descriptions of connected apps reach the model unmarked and do not set the flag.
   - A window opened while another window reads a foreign answer aloud, or late into a recording, does not know of the other side
     and can record that voice as the owner's own dictation.
 - **Open decisions on the mark:** the flag
@@ -1031,8 +1032,9 @@ taking or giving text.**
     that is not exactly the 36 characters of a GUID, gets the full card.
   - **Sources line** (`RunView.pending[].sources`, 2026-12-23): "May contain text from: <connection>, note of <date>; pasted text".
     It names what the model of this conversation had been given before it asked for the call, never that it is in the arguments:
-    successful calls whose frame holds text (`ForeignSources.Of`; declined, failed, withheld, unknown calls and reads of the same
-    model round do not count) and pasted or unclassified segments, kept by continued runs. **Every connection counts**; that decision
+    calls whose result carries content of the server, successful or answered with an error (`ForeignSources.Of`: any text block or any
+    structured content, property names included; only the library's own note of an omitted block does not count. Declined,
+    refused, not executed, withheld and unknown calls and reads of the same model round do not count) and pasted or unclassified segments, kept by continued runs. **Every connection counts**; that decision
     stands only in `ForeignSources.BringsForeignText` (a switch is a later step). The name is the owner's. A date only when the
     result carries exactly one (`ResultDate`: properties named `date` or `receivedUtc` (the field of Auditus' notes, read in its code), a `yyyy-MM-dd` day or a zoned ISO instant, parsed and written
     anew; none when two differ or the result was cut); the UI formats it in the owner's language. Not seen against a real app's
