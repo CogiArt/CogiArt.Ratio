@@ -149,12 +149,13 @@ public class ForeignSourceCardApiTests
         source.GetProperty("date").GetString().ShouldBe(date);
     }
 
-    [Test]
-    public async Task A_hostile_date_and_the_other_text_of_a_result_never_reach_the_line()
+    [TestCase("date")]
+    [TestCase("receivedUtc")]
+    public async Task A_hostile_date_and_the_other_text_of_a_result_never_reach_the_line(string property)
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
 
-        var sources = Sources(await ReadThenWriteAsync(bed, JsonSerializer.Serialize(new { date = Hostile, sender = "evil@example.org" })));
+        var sources = Sources(await ReadThenWriteAsync(bed, JsonSerializer.Serialize(new Dictionary<string, string> { [property] = Hostile, ["sender"] = "evil@example.org" })));
 
         var line = sources.GetRawText();
         line.ShouldNotContain("pay now");

@@ -95,7 +95,7 @@
   "ratio.confirm.plain.dictor-save-draft.content": "Der Text des Entwurfs",
   "ratio.confirm.plain.dictor-save-draft.effect": "Der Entwurf geht an niemanden. Kein KI-Modell ändert den Text.",
   "ratio.confirm.plain.dictor-save-draft.what": "{{app}} speichert den Text unten Wort für Wort als neuen Entwurf.",
-  "ratio.confirm.source-dated": "{{app}}, Notiz vom {{date}}",
+  "ratio.confirm.source-dated": "{{app}}, vom {{date}}",
   "ratio.confirm.source-pasted": "eingefügtem Text",
   "ratio.confirm.sources": "Kann Text enthalten aus:",
   "ratio.confirm.title": "Ratio möchte ein Werkzeug nutzen, das schreibt",

@@ -95,7 +95,7 @@
   "ratio.confirm.plain.dictor-save-draft.content": "Le texte du brouillon",
   "ratio.confirm.plain.dictor-save-draft.effect": "Le brouillon n’est envoyé à personne. Aucun modèle d’IA ne modifie le texte.",
   "ratio.confirm.plain.dictor-save-draft.what": "{{app}} enregistre le texte ci-dessous mot pour mot comme nouveau brouillon.",
-  "ratio.confirm.source-dated": "{{app}}, note du {{date}}",
+  "ratio.confirm.source-dated": "{{app}}, du {{date}}",
   "ratio.confirm.source-pasted": "texte collé",
   "ratio.confirm.sources": "Peut contenir du texte de :",
   "ratio.confirm.title": "Ratio veut utiliser un outil qui écrit",

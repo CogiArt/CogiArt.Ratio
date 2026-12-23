@@ -95,7 +95,7 @@
   "ratio.confirm.plain.dictor-save-draft.content": "Il testo della bozza",
   "ratio.confirm.plain.dictor-save-draft.effect": "La bozza non viene inviata a nessuno. Nessun modello di IA modifica il testo.",
   "ratio.confirm.plain.dictor-save-draft.what": "{{app}} salva il testo qui sotto parola per parola come nuova bozza.",
-  "ratio.confirm.source-dated": "{{app}}, nota del {{date}}",
+  "ratio.confirm.source-dated": "{{app}}, in data {{date}}",
   "ratio.confirm.source-pasted": "testo incollato",
   "ratio.confirm.sources": "Può contenere testo da:",
   "ratio.confirm.title": "Ratio vuole usare uno strumento che scrive",

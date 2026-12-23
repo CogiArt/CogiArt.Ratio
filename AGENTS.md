@@ -1030,7 +1030,7 @@ taking or giving text.**
     all or the appearing button holds the buttons like every card move.
   - **A plain card covers all arguments** (checked 2026-12-23): an unknown, missing or differently typed argument, or an `orderId`
     that is not exactly the 36 characters of a GUID, gets the full card.
-  - **Sources line** (`RunView.pending[].sources`, 2026-12-23): "May contain text from: <connection>, note of <date>; pasted text".
+  - **Sources line** (`RunView.pending[].sources`, 2026-12-23): "May contain text from: <connection>, dated <date>; pasted text".
     It names what the model of this conversation had been given before it asked for the call, never that it is in the arguments:
     calls whose result carries content of the server, successful or answered with an error (`ForeignSources.Of`: any text block or any
     structured content, property names included; only the library's own note of an omitted block does not count. Declined,
@@ -1039,7 +1039,7 @@ taking or giving text.**
     result carries exactly one (`ResultDate`: properties named `date` or `receivedUtc` (the field of Auditus' notes, read in its code), a `yyyy-MM-dd` day or a zoned ISO instant, parsed and written
     anew; none when two differ or the result was cut); the UI formats it in the owner's language. Not seen against a real app's
     answer. A list of notes with different times therefore shows no date. No card, no line: this is a hint for the owner, not a protection. Not counted: remembered items of pasted origin
-    in the prompt. The word "note" is fixed also when a dated source is not a note.
+    in the prompt.
   - `InvisibleText` reveals invisible characters in the plain texts and in the argument string (the JSON encoder already escaped characters outside the basic
     plane there; the plain text needs the check itself).
   - Argument values are never translation parameters: each stands in its own box, rendered as text. A content over 8 lines or 500

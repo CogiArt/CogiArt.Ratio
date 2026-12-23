@@ -95,7 +95,7 @@
   "ratio.confirm.plain.dictor-save-draft.content": "The text of the draft",
   "ratio.confirm.plain.dictor-save-draft.effect": "The draft is not sent to anyone. No AI model changes the text.",
   "ratio.confirm.plain.dictor-save-draft.what": "{{app}} saves the text below as a new draft, word for word.",
-  "ratio.confirm.source-dated": "{{app}}, note of {{date}}",
+  "ratio.confirm.source-dated": "{{app}}, dated {{date}}",
   "ratio.confirm.source-pasted": "pasted text",
   "ratio.confirm.sources": "May contain text from:",
   "ratio.confirm.title": "Ratio wants to use a tool that writes",
