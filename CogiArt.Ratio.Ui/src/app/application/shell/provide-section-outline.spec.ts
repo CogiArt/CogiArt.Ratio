@@ -72,6 +72,7 @@ const CONNECTION = {
 
 interface Jump {
   readonly app: RatioApp;
+  readonly session: FakeSessionState;
   readonly http: HttpTestingController;
   readonly element: HTMLElement;
   readonly settle: () => Promise<void>;
@@ -82,7 +83,8 @@ interface Jump {
 
 async function mounted(url: string, totp: unknown = TOTP_STATUS): Promise<Jump> {
   const bridge = fakeShellBridge();
-  const app = await mountRatioApp(new FakeSessionState('SignedIn'), url, [
+  const session = new FakeSessionState('SignedIn');
+  const app = await mountRatioApp(session, url, [
     { provide: KcShellHostService, useValue: { isHosted: signal(true), contract: signal(1) } },
     shellBridgeProvider(bridge),
     provideSectionOutline(),
@@ -109,6 +111,8 @@ async function mounted(url: string, totp: unknown = TOTP_STATUS): Promise<Jump> 
   const ask = async (page: 'settings' | 'profile'): Promise<string> => {
     bridge.post({ type: 'open', page, section: 'conduct', top: 0 });
     await settle();
+    await app.fixture.whenStable();
+    await settle();
     return app.router.url;
   };
   if (url === '/settings') {
@@ -121,11 +125,13 @@ async function mounted(url: string, totp: unknown = TOTP_STATUS): Promise<Jump> 
     }
     await settle();
   }
-  return { app, http, element, settle, flush, click, ask };
+  return { app, session, http, element, settle, flush, click, ask };
 }
 
 const type = (element: HTMLElement, selector: string, value: string): void => {
-  (element.querySelector(selector) as HTMLInputElement).value = value;
+  const field = element.querySelector(selector) as HTMLInputElement;
+  field.value = value;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
 };
 
 const menu = async (jump: Jump, item: string): Promise<void> => {
@@ -199,16 +205,18 @@ describe('a section jump from the client shell', { timeout: FULL_PAGE_TIMEOUT_MS
     expect(await jump.ask('profile')).toBe('/settings');
   });
 
-  it('keeps the open panel for a new connection', async () => {
+  it('keeps a filled panel for a new connection', async () => {
     const jump = await mounted('/settings');
     await jump.click('#kc-mcp-client-add');
+    type(jump.element, '#kc-mcp-client-add-token', 'secret');
 
     expect(await jump.ask('profile')).toBe('/settings');
   });
 
-  it.each(['connection-replace-secret', 'connection-change-address'])('keeps the open credentials form (%s)', async (item) => {
+  it.each(['connection-replace-secret', 'connection-change-address'])('keeps a filled credentials form (%s)', async (item) => {
     const jump = await mounted('/settings');
     await menu(jump, item);
+    type(jump.element, '.credentials-secret', 'secret');
 
     expect(await jump.ask('profile')).toBe('/settings');
   });
@@ -285,5 +293,75 @@ describe('a section jump from the client shell', { timeout: FULL_PAGE_TIMEOUT_MS
 
     expect(await jump.ask('settings')).toBe('/settings');
     expect(jump.element.querySelector('ratio-main-page')).not.toBeNull();
+  });
+});
+
+describe('leaving a page inside the app', { timeout: FULL_PAGE_TIMEOUT_MS }, () => {
+  afterEach(() => TestBed.inject(NgbModal).dismissAll());
+
+  const dialog = (): Element | null => document.querySelector('ngb-modal-window');
+  const leave = async (jump: Jump, url = '/ratio'): Promise<string> => {
+    void jump.app.router.navigateByUrl(url);
+    await jump.settle();
+    return jump.app.router.url;
+  };
+
+  it('asks before an unconfirmed authenticator secret is left', async () => {
+    const jump = await mounted('/settings');
+    await jump.click('#kc-totp-start');
+    await jump.flush('/api/session/totp/enrolment', ENROLMENT);
+
+    expect(await leave(jump)).toBe('/settings');
+    expect(dialog()?.textContent).toContain('frame.discard-once-message');
+  });
+
+  it('asks before recovery codes shown once are left', async () => {
+    const jump = await mounted('/settings', TOTP_ON);
+    await jump.click('#kc-totp-renew');
+    await jump.flush('/api/session/recovery-codes', { recoveryCodes: ['one', 'two'] });
+    jump.http.match('/api/session/second-factor').forEach((request) => request.flush(TOTP_ON));
+    await jump.settle();
+
+    expect(await leave(jump)).toBe('/settings');
+    expect(dialog()?.textContent).toContain('frame.discard-once-message');
+  });
+
+  it('asks before the form that wants the password again is left', async () => {
+    const jump = await mounted('/settings', TOTP_ON);
+    await jump.click('#kc-totp-renew');
+    jump.http
+      .expectOne('/api/session/recovery-codes')
+      .flush(null, { status: 403, statusText: 'Forbidden', headers: { 'X-Kc-Fresh-Sign-In': 'required' } });
+    await jump.settle();
+
+    expect(await leave(jump)).toBe('/settings');
+    expect(dialog()?.textContent).toContain('frame.discard-message');
+  });
+
+  it('asks before an edited memory candidate is left', async () => {
+    const jump = await mounted('/memory');
+    await jump.flush('/api/memory', memoryOverview([], [memoryCandidate()]));
+    await jump.click('.ratio-memory-change');
+
+    expect(await leave(jump)).toBe('/memory');
+    expect(dialog()?.textContent).toContain('frame.discard-message');
+  });
+
+  it('leaves untouched settings without a question', async () => {
+    const jump = await mounted('/settings', TOTP_ON);
+
+    expect(await leave(jump)).toBe('/ratio');
+    expect(dialog()).toBeNull();
+  });
+
+  it('leaves for the sign-in page without a question when the session ended', async () => {
+    const jump = await mounted('/settings');
+    await jump.click('#kc-totp-start');
+    await jump.flush('/api/session/totp/enrolment', ENROLMENT);
+    jump.session.set('SignedOut');
+    await jump.settle();
+
+    expect(jump.app.router.url).toContain('/login');
+    expect(dialog()).toBeNull();
   });
 });

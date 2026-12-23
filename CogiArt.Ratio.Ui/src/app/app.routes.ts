@@ -3,13 +3,14 @@
 /**
  * Routes of Ratio: the sign-in and setup pages (lazy, each only for its session state) and the bar page /bar and the chat panel /panel (lazy, shell page guard, outside the shell: no header, footer or navigation) and the shell with its pages behind the
  * signed-in guard. The main page "Ratio" is part of the shell (it stays mounted, see ShellComponent), so its route has no component;
- * the memory page, the profile and the settings are lazy. The settings take the section to bring into view from the query parameter section.
+ * the memory page, the profile and the settings are lazy and ask before unsaved input is left. The settings take the section to bring into view from the query parameter section.
  */
 import { Routes } from '@angular/router';
 import { setupRequiredGuard } from './application/session/setup-required.guard';
 import { shellPageGuard } from './application/session/shell-page.guard';
 import { signedInGuard } from './application/session/signed-in.guard';
 import { signedOutGuard } from './application/session/signed-out.guard';
+import { unsavedInputGuard } from './application/shell/unsaved-input.guard';
 import { AppPaths } from './domain/constants/app-paths.constants';
 import { ShellComponent } from './presentation/surface/shell/shell.component';
 
@@ -43,14 +44,17 @@ export const routes: Routes = [
       { path: AppPaths.RATIO, children: [] },
       {
         path: AppPaths.MEMORY,
+        canDeactivate: [unsavedInputGuard],
         loadComponent: () => import('./presentation/workplace/memory/memory-page.component').then((m) => m.MemoryPageComponent),
       },
       {
         path: AppPaths.PROFILE,
+        canDeactivate: [unsavedInputGuard],
         loadComponent: () => import('./presentation/workplace/profile/profile-page.component').then((m) => m.ProfilePageComponent),
       },
       {
         path: AppPaths.SETTINGS,
+        canDeactivate: [unsavedInputGuard],
         loadComponent: () => import('./presentation/workplace/settings/settings-page.component').then((m) => m.SettingsPageComponent),
       },
     ],
