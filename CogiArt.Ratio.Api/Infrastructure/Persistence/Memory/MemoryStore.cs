@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 
 /// <summary>
 /// The memory tables of Ratio's database (scoped, one database context) and the only code that sets an item active: text 1-300
-/// characters, no duplicate of an active text (over every kind), the always-on items (preference, rule) within the items block cap and the anchored items (project, decision) within their own count cap, keywords that fit the kind, a waiting candidate marked Accepted or Changed, a
+/// characters, no duplicate of an active text (over every kind), the always-on items (preference, rule) within the items block cap and the anchored items (project, decision) within their own count cap, keywords that fit the kind, a changed text that was not typed or dictated making the item's origin pasted (never back), a waiting candidate marked Accepted or Changed, a
 /// replaced item withdrawn, all in one save. A change proposal whose replaced item was edited or withdrawn after the card was made is
 /// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired (under the owner lock) whenever candidates are listed, found, offered or the overview is read;
 /// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
@@ -164,7 +165,7 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             return new MemoryActivationResult(MemoryOutcome.Duplicate, null);
         }
 
-        if (!FitsGroup(remaining, activation.Kind, text))
+        if (!FitsGroup(remaining, activation.Kind, MemoryPromptBlock.Entry(text, MemoryOrigins.IsPasted(activation.Origin))))
         {
             return new MemoryActivationResult(MemoryOutcome.CapReached, null);
         }
@@ -222,11 +223,13 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
     }
 
     public Task<MemoryOutcome> ChangeItemAsync(
-        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken) =>
-        locks.RunAsync(ownerId, () => ChangeItemCoreAsync(ownerId, itemId, text, kind, keywords, cancellationToken), cancellationToken);
+        int ownerId, Guid itemId, string text, MessageSegmentKind textKind, MemoryKind? kind, IReadOnlyList<string>? keywords,
+        CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => ChangeItemCoreAsync(ownerId, itemId, text, textKind, kind, keywords, cancellationToken), cancellationToken);
 
     private async Task<MemoryOutcome> ChangeItemCoreAsync(
-        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken)
+        int ownerId, Guid itemId, string text, MessageSegmentKind textKind, MemoryKind? kind, IReadOnlyList<string>? keywords,
+        CancellationToken cancellationToken)
     {
         var active = await ActiveTrackedAsync(ownerId, cancellationToken);
         var item = active.FirstOrDefault(row => row.Id == itemId);
@@ -248,6 +251,9 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             return MemoryOutcome.KeywordsInvalid;
         }
 
+        var origin = textKind != MessageSegmentKind.Speech && !string.Equals(item.Text, trimmed, StringComparison.Ordinal)
+            ? MemoryItemOrigin.PastedByCommand
+            : item.Origin;
         var others = active.Where(row => row != item).ToList();
         if (others.Any(row => SameText(row.Text, trimmed)))
         {
@@ -255,11 +261,12 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         }
 
         var staysInGroup = MemoryKinds.IsAnchored(newKind) == MemoryKinds.IsAnchored(item.Kind);
-        if (!FitsGroup(others, newKind, trimmed, staysInGroup))
+        if (!FitsGroup(others, newKind, MemoryPromptBlock.Entry(trimmed, MemoryOrigins.IsPasted(origin)), staysInGroup))
         {
             return MemoryOutcome.CapReached;
         }
 
+        item.Origin = origin;
         item.Text = trimmed;
         item.Kind = newKind;
         item.Keywords = newKeywords.ToList();
@@ -441,11 +448,11 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return cleaned.Count > 0 ? cleaned : null;
     }
 
-    private static bool FitsGroup(IReadOnlyList<MemoryItem> others, MemoryKind kind, string text, bool staysInGroup = false)
+    private static bool FitsGroup(IReadOnlyList<MemoryItem> others, MemoryKind kind, string entry, bool staysInGroup = false)
     {
         if (!MemoryKinds.IsAnchored(kind))
         {
-            return MemoryPromptBlock.Fits(others.Where(item => !MemoryKinds.IsAnchored(item.Kind)).Select(item => item.Text).Append(text));
+            return MemoryPromptBlock.Fits(others.Where(item => !MemoryKinds.IsAnchored(item.Kind)).Select(MemoryPromptBlock.Entry).Append(entry));
         }
 
         return staysInGroup || others.Count(item => MemoryKinds.IsAnchored(item.Kind)) < MemoryLimits.AnchoredMaxActive;

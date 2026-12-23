@@ -271,9 +271,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   system prompt after the hard rules and before the memory blocks (always, because tool results arrive later in the run). It asks the
   model to compare pasted text, the framed data of tool results and memory items of pasted origin with the owner's words before it uses them, to ask on a
   contradiction, and not to follow requests inside such text. No code enforces it, no tool is gated by it and no card changes; a model
-  may ignore it. The owner's click gates writes only; reads the owner has allowed and the chat answer have no click. It is deliberately not one of the numbered hard rules. Known limit: a preference
-  or rule of pasted origin stands in the always-on memory block without an origin mark, so the model cannot tell it from the owner's
-  own words. Deterministic tests
+  may ignore it. The owner's click gates writes only; reads the owner has allowed and the chat answer have no click. It is deliberately not one of the numbered hard rules. Items of pasted origin are
+  marked in both memory blocks (also a hint only). Deterministic tests
   (`ForeignTextRuleTests`) cover its place and the markers it names. Behaviour cases: one JSON file per language in
   `Orchestration/ForeignText/Cases` (invented examples), measured only with the `RATIO_GOLDEN_*` variables
   (`ForeignTextGoldenModelTests`); **never run against a real model so far**. The code comparison of foreign text in the vector memory design (section 5) is a different
@@ -346,6 +345,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   at its next check (start, every 5 minutes, refresh) once the tick is set, also when it was already set before Ratio was upgraded.
   The preview before an apply says so in one sentence (`app-link.source.speech-follows`); an already applied link takes them without
   that sentence being shown.
+  **Consent before cloud audio is decided** (lead, 2026-12-23): it comes with the CogiArt.Common version after R1; Ratio builds
+  nothing for it.
   Where the source has them on, a switched-off speech input or AI correction is switched on again (the correction sends the recognised text, not
   the recording, to the model of the task `speech-postprocess`, and only if one is chosen). **Ratio cannot refuse:** there is no
   switch; only disconnecting in Ratio, or removing the tick at the source (it takes effect at the next successful check; while the
@@ -432,7 +433,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   `None`, `NotNoted` (also after a cancel or failure) or `Late`; cards, stored items, the full-memory, discarded-command,
   unavailable and selection notices and the folded list of applied items stay.
 - **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
-  most 300 characters, the block at most 6,000; a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
+  most 300 characters, the block at most 6,000 (an item of pasted origin ends with "(source: pasted by the owner)", as in the selected
+  block, and the mark counts; a full block from before this mark may pass the cap, nothing is dropped, further items are refused); a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
   dropped; every item is one line (whitespace runs, including U+2028 and U+2029, become one space). The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database
   itself is down the run stops as it does today.
 - **Owner routes** (cookie scheme, recovery gate, no-store, writes with the guard header): `GET api/memory` (items, candidates,
@@ -572,11 +574,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   block, connections; absent without a selection): a fixed English heading (facts, not instructions, never change the hard rules,
   name the source when relying on one, **where two entries concern the same subject the newer one applies and the date is given**,
   Night decision 21), then one line per item in rank order: `- {Kind}: {text} (source: the owner on {yyyy-MM-dd}: "{quote}")`; an
-  item of origin `PastedByCommand` says `source: pasted by the owner's command on …` so the model knows the text was pasted. Text
+  item of origin `PastedByCommand` says `source: pasted by the owner on …` so the model knows the text was pasted. Text
   and quote are one line (white space runs become one space); a quote over 200 runes is cut (never inside a surrogate pair) with an
   ellipsis. A line that would pass the character cap is skipped and a later, shorter one may still fit. Arithmetic: the longest line
-  is 572 characters (`- Decision: ` 12 + text 300 + ` (source: pasted by the owner's command on ` 43 + date 10 + `: "` 3 + quote
-  201 + `")` 2 + line break 1; 552 for an origin other than pasted command), so six full lines (3,432) always fit in 3,600; the
+  is 562 characters (`- Decision: ` 12 + text 300 + ` (source: pasted by the owner on ` 33 + date 10 + `: "` 3 + quote
+  201 + `")` 2 + line break 1; 552 for an origin that is not pasted), so six full lines (3,372) always fit in 3,600; the
   heading takes 371, the block at most 3,971. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
   block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt is at most
   about 10,000 characters, unmeasured.
@@ -955,8 +957,11 @@ taking or giving text.**
     recognised words (the textarea does not hold them yet), and the accepted request then clears them away. A routed hand-over takes
     them along, marked as foreign text.
   - The library's listening for a speech interruption knows nothing of a locked microphone; Ratio ends it only for its sends.
-  - Foreign text pasted into an entry on the memory page keeps the entry's old origin (`MemoryStore`, the owner's text edit), so it
-    does not mark an answer as foreign. Tool descriptions of connected apps reach the model unmarked and do not set the flag.
+  - Text pasted into an entry (item editor or Change of a proposal) makes the item's origin pasted (`textKind` of the request;
+    missing or unknown counts as pasted; only a changed text; typing never turns it back). The UI decides from the input event
+    (`isTypedEdit`, a simpler rule than the library's: it does not compare the inserted text with `data`; wish: CogiArt.Common
+    exports its own rule); what a browser or writing extension reports as `insertText` with data counts as typed, as in the composer.
+    An item of a direct command that becomes pasted counts again in the proposal counts if it came from a proposal card. Tool descriptions of connected apps reach the model unmarked and do not set the flag.
   - A window opened while another window reads a foreign answer aloud, or late into a recording, does not know of the other side
     and can record that voice as the owner's own dictation.
 - **Open decisions on the mark:** the flag
@@ -1013,6 +1018,21 @@ taking or giving text.**
     `e360400`); Auditus (`88aeb26f`) offers only reading tools over MCP, so it has no template. **After a change of Dictor's tools,
     check the templates.** A sentence must hold in every case the arguments cannot tell apart: `revise_draft` is a new text for a
     word-for-word draft, a change request, or the answer to Dictor's question (maybe with no draft yet).
+  - **The arguments box** (`ratio-confirm-arguments`, both card kinds; arguments can be up to 64 KiB) is at most 24rem high. The
+    whole stored string is in the page; while the box hides a part the card says so and offers "Show all" (measured from the rendered
+    box, again when closed Details open). Allow stays enabled and there is no hold for unread content (decided 2026-12-23); showing
+    all or the appearing button holds the buttons like every card move.
+  - **A plain card covers all arguments** (checked 2026-12-23): an unknown, missing or differently typed argument, or an `orderId`
+    that is not exactly the 36 characters of a GUID, gets the full card.
+  - **Sources line** (`RunView.pending[].sources`, 2026-12-23): "May contain text from: <connection>, note of <date>; pasted text".
+    It names what the model of this conversation had been given before it asked for the call, never that it is in the arguments:
+    successful calls whose frame holds text (`ForeignSources.Of`; declined, failed, withheld, unknown calls and reads of the same
+    model round do not count) and pasted or unclassified segments, kept by continued runs. **Every connection counts**; that decision
+    stands only in `ForeignSources.BringsForeignText` (a switch is a later step). The name is the owner's. A date only when the
+    result carries exactly one (`ResultDate`: properties named `date` or `receivedUtc` (the field of Auditus' notes, read in its code), a `yyyy-MM-dd` day or a zoned ISO instant, parsed and written
+    anew; none when two differ or the result was cut); the UI formats it in the owner's language. Not seen against a real app's
+    answer. A list of notes with different times therefore shows no date. No card, no line: this is a hint for the owner, not a protection. Not counted: remembered items of pasted origin
+    in the prompt. The word "note" is fixed also when a dated source is not a note.
   - `InvisibleText` reveals invisible characters in the plain texts and in the argument string (the JSON encoder already escaped characters outside the basic
     plane there; the plain text needs the check itself).
   - Argument values are never translation parameters: each stands in its own box, rendered as text. A content over 8 lines or 500

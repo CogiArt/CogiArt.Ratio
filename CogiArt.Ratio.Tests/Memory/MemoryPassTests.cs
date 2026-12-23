@@ -553,7 +553,7 @@ public class MemoryPassTests
     private static async Task EditItemAsync(OrchestrationTestBed bed, Guid itemId, string text)
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();
-        (await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ChangeItemAsync(SingleOwnerId.OwnerId, itemId, text, null, null, CancellationToken.None))
+        (await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ChangeItemAsync(SingleOwnerId.OwnerId, itemId, text, MessageSegmentKind.Speech, null, null, CancellationToken.None))
             .ShouldBe(MemoryOutcome.Done);
     }
 

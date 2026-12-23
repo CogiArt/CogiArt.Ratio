@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -66,7 +67,7 @@ public class MemoryStoreTests
         (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Done);
         var second = await Store().ActivateItemAsync(Command("Use metric units."), CancellationToken.None);
 
-        (await Store().ChangeItemAsync(Owner, second.Item!.Id, "KEEP  answers short.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Duplicate);
+        (await Store().ChangeItemAsync(Owner, second.Item!.Id, "KEEP  answers short.", MessageSegmentKind.Speech, null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Duplicate);
     }
 
     [Test]
@@ -311,9 +312,9 @@ public class MemoryStoreTests
         var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
         var longLived = Store();
         _clock.Now = _clock.Now.AddMinutes(1);
-        (await longLived.ChangeItemAsync(Owner, other.Id, "Keep answers very short.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await longLived.ChangeItemAsync(Owner, other.Id, "Keep answers very short.", MessageSegmentKind.Speech, null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         _clock.Now = _clock.Now.AddMinutes(5);
-        (await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", MessageSegmentKind.Speech, null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
 
         (await longLived.ActivateItemAsync(
                 FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None))
@@ -332,7 +333,7 @@ public class MemoryStoreTests
         var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
         var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
         _clock.Now = _clock.Now.AddMinutes(5);
-        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", null, null, CancellationToken.None);
+        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", MessageSegmentKind.Speech, null, null, CancellationToken.None);
 
         (await Store().ActivateItemAsync(
                 FromCandidate(candidate, decision == MemoryCandidateStatus.Changed ? "Answer briefly." : candidate.ProposedText, decision) with { ReplacesItemId = old.Id },
@@ -351,7 +352,7 @@ public class MemoryStoreTests
         var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
         var candidate = await AddCandidateAsync("Answer in two sentences.", replaces: old.Id);
         _clock.Now = _clock.Now.AddMinutes(5);
-        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", null, null, CancellationToken.None);
+        await Store().ChangeItemAsync(Owner, old.Id, "Answer in four sentences.", MessageSegmentKind.Speech, null, null, CancellationToken.None);
         await Store().ActivateItemAsync(
             FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted) with { ReplacesItemId = old.Id }, CancellationToken.None);
 
@@ -368,7 +369,7 @@ public class MemoryStoreTests
         var other = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
         var candidate = await AddCandidateAsync("Greet formally.");
         _clock.Now = _clock.Now.AddMinutes(5);
-        await Store().ChangeItemAsync(Owner, other.Id, "Keep answers very short.", null, null, CancellationToken.None);
+        await Store().ChangeItemAsync(Owner, other.Id, "Keep answers very short.", MessageSegmentKind.Speech, null, null, CancellationToken.None);
 
         (await Store().ActivateItemAsync(FromCandidate(candidate, candidate.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None))
             .Outcome.ShouldBe(MemoryOutcome.Done);
@@ -382,10 +383,10 @@ public class MemoryStoreTests
         var waiting = await AddCandidateAsync("Waiting.");
         await Store().RejectCandidateAsync(Owner, rejected.Id, CancellationToken.None);
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Keep answers very short.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Keep answers very short.", MessageSegmentKind.Speech, null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         (await Store().DeleteItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.NotAllowed);
         (await Store().WithdrawItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
-        (await Store().ChangeItemAsync(Owner, item.Id, "Again.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.NotFound);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Again.", MessageSegmentKind.Speech, null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.NotFound);
         (await Store().DeleteItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         (await Store().DeleteCandidateAsync(Owner, waiting.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.NotAllowed);
         (await Store().DeleteCandidateAsync(Owner, rejected.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
@@ -493,7 +494,7 @@ public class MemoryStoreTests
 
         var rule = (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).First(item => item.Kind == MemoryKind.Rule);
 
-        (await Store().ChangeItemAsync(Owner, rule.Id, "Shorter rule.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, rule.Id, "Shorter rule.", MessageSegmentKind.Speech, null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
     }
 
     [Test]
@@ -521,10 +522,10 @@ public class MemoryStoreTests
     {
         var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas", "Abgabe");
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, due in March.", null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, due in March.", MessageSegmentKind.Speech, null, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         (await ReadItemAsync(item.Id)).Keywords.ShouldBe(["Atlas", "Abgabe"]);
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, due in March.", null, ["Atlas", "deadline"], CancellationToken.None))
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, due in March.", MessageSegmentKind.Speech, null, ["Atlas", "deadline"], CancellationToken.None))
             .ShouldBe(MemoryOutcome.Done);
         (await ReadItemAsync(item.Id)).Keywords.ShouldBe(["Atlas", "deadline"]);
     }
@@ -535,7 +536,7 @@ public class MemoryStoreTests
         var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas");
         _clock.Now = _clock.Now.AddHours(1);
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas.", null, ["Atlas", "Zurich"], CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas.", MessageSegmentKind.Speech, null, ["Atlas", "Zurich"], CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
 
         var changed = await ReadItemAsync(item.Id);
         changed.Keywords.ShouldBe(["Atlas", "Zurich"]);
@@ -548,8 +549,8 @@ public class MemoryStoreTests
     {
         var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas");
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, new.", null, [], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
-        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, new.", null, ["X"], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, new.", MessageSegmentKind.Speech, null, [], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas, new.", MessageSegmentKind.Speech, null, ["X"], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
 
         var stored = await ReadItemAsync(item.Id);
         stored.Text.ShouldBe("Project Atlas.");
@@ -561,7 +562,7 @@ public class MemoryStoreTests
     {
         var item = await ActivateAsync("Keep answers short.", MemoryKind.Rule);
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Keep answers short.", null, ["Atlas"], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Keep answers short.", MessageSegmentKind.Speech, null, ["Atlas"], CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
     }
 
     [Test]
@@ -569,7 +570,7 @@ public class MemoryStoreTests
     {
         var item = await ActivateAsync("Project Atlas.", MemoryKind.Project, "Atlas");
 
-        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas.", MemoryKind.Rule, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, item.Id, "Project Atlas.", MessageSegmentKind.Speech, MemoryKind.Rule, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
 
         var stored = await ReadItemAsync(item.Id);
         stored.Kind.ShouldBe(MemoryKind.Rule);
@@ -582,7 +583,7 @@ public class MemoryStoreTests
         await FillAlwaysOnAsync();
         var item = await ActivateAsync(new string('p', 300), MemoryKind.Project, "Atlas");
 
-        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MemoryKind.Rule, null, CancellationToken.None)).ShouldBe(MemoryOutcome.CapReached);
+        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MessageSegmentKind.Speech, MemoryKind.Rule, null, CancellationToken.None)).ShouldBe(MemoryOutcome.CapReached);
 
         var stored = await ReadItemAsync(item.Id);
         stored.Kind.ShouldBe(MemoryKind.Project);
@@ -595,10 +596,10 @@ public class MemoryStoreTests
     {
         var item = await ActivateAsync("Atlas is for the Spitex.", MemoryKind.Rule);
 
-        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MemoryKind.Project, null, CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
+        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MessageSegmentKind.Speech, MemoryKind.Project, null, CancellationToken.None)).ShouldBe(MemoryOutcome.KeywordsInvalid);
         (await ReadItemAsync(item.Id)).Kind.ShouldBe(MemoryKind.Rule);
 
-        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MemoryKind.Project, ["Atlas"], CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, item.Id, item.Text, MessageSegmentKind.Speech, MemoryKind.Project, ["Atlas"], CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
         var stored = await ReadItemAsync(item.Id);
         stored.Kind.ShouldBe(MemoryKind.Project);
         stored.Keywords.ShouldBe(["Atlas"]);
@@ -622,9 +623,9 @@ public class MemoryStoreTests
         var rule = await ActivateAsync("A rule.", MemoryKind.Rule);
         var project = (await Store().ActiveItemsAsync(Owner, CancellationToken.None)).First(item => item.Kind == MemoryKind.Project);
 
-        (await Store().ChangeItemAsync(Owner, rule.Id, rule.Text, MemoryKind.Project, ["Extra"], CancellationToken.None)).ShouldBe(MemoryOutcome.CapReached);
+        (await Store().ChangeItemAsync(Owner, rule.Id, rule.Text, MessageSegmentKind.Speech, MemoryKind.Project, ["Extra"], CancellationToken.None)).ShouldBe(MemoryOutcome.CapReached);
         (await ReadItemAsync(rule.Id)).Kind.ShouldBe(MemoryKind.Rule);
-        (await Store().ChangeItemAsync(Owner, project.Id, "Project renamed.", MemoryKind.Decision, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+        (await Store().ChangeItemAsync(Owner, project.Id, "Project renamed.", MessageSegmentKind.Speech, MemoryKind.Decision, null, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
     }
 
     [Test]

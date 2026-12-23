@@ -124,12 +124,12 @@ describe('MemoryCandidateCardComponent', () => {
     const edit = element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement;
     expect(edit.value).toBe('Keep answers short.');
     edit.value = 'Antworte höchstens in drei Sätzen.';
-    edit.dispatchEvent(new Event('input'));
+    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
     fixture.detectChanges();
     (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
 
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
-    expect(request.request.body).toEqual({ decision: 'Change', text: 'Antworte höchstens in drei Sätzen.', kind: 'Preference' });
+    expect(request.request.body).toEqual({ decision: 'Change', text: 'Antworte höchstens in drei Sätzen.', kind: 'Preference', textKind: 'Speech' });
     request.flush(memoryOverview());
   });
 
@@ -144,7 +144,7 @@ describe('MemoryCandidateCardComponent', () => {
     expect(edit.getAttribute('maxlength')).toBe('300');
     expect(edit.getAttribute('aria-describedby')).toContain(counter.id);
     edit.value = 'Short.';
-    edit.dispatchEvent(new Event('input'));
+    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
     fixture.detectChanges();
     expect(counter.textContent?.trim()).toBe('6 / 300');
     expect(counter.hasAttribute('aria-live')).toBe(false);
@@ -277,7 +277,7 @@ describe('MemoryCandidateCardComponent', () => {
     function type(element: HTMLElement, selector: string, value: string, fixture: { detectChanges: () => void }) {
       const target = field(element, selector);
       target.value = value;
-      target.dispatchEvent(new Event('input'));
+      target.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
       fixture.detectChanges();
     }
 
@@ -338,6 +338,7 @@ describe('MemoryCandidateCardComponent', () => {
         decision: 'Change',
         text: 'Project Atlas is due at the end of March.',
         kind: 'Project',
+        textKind: 'Speech',
         keywords: ['Atlas', 'Spitex Zürich', 'end of March'],
       });
       request.flush(memoryOverview());
@@ -354,7 +355,7 @@ describe('MemoryCandidateCardComponent', () => {
       (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
 
       const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
-      expect(request.request.body).toEqual({ decision: 'Change', text: 'Project Atlas is due at the end of March.', kind: 'Rule' });
+      expect(request.request.body).toEqual({ decision: 'Change', text: 'Project Atlas is due at the end of March.', kind: 'Rule', textKind: 'Speech' });
       expect('keywords' in request.request.body).toBe(false);
       request.flush(memoryOverview());
     });
@@ -372,7 +373,7 @@ describe('MemoryCandidateCardComponent', () => {
       save.click();
 
       const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
-      expect(request.request.body).toEqual({ decision: 'Change', text: 'Keep answers short.', kind: 'Project', keywords: ['Atlas'] });
+      expect(request.request.body).toEqual({ decision: 'Change', text: 'Keep answers short.', kind: 'Project', textKind: 'Speech', keywords: ['Atlas'] });
       request.flush(memoryOverview());
     });
 
@@ -400,7 +401,7 @@ describe('MemoryCandidateCardComponent', () => {
       (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
 
       const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`);
-      expect(request.request.body).toEqual({ decision: 'Change', text: 'Project Atlas is due at the end of March.', kind: 'Project', keywords: ['Atlas'] });
+      expect(request.request.body).toEqual({ decision: 'Change', text: 'Project Atlas is due at the end of March.', kind: 'Project', textKind: 'Speech', keywords: ['Atlas'] });
       request.flush(memoryOverview());
     });
 

@@ -94,14 +94,30 @@ describe('MemoryItemCardComponent', () => {
     fixture.detectChanges();
     const edit = element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement;
     edit.value = 'Sieze Kundinnen und Kunden.';
-    edit.dispatchEvent(new Event('input'));
+    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
     fixture.detectChanges();
     (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
 
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ text: 'Sieze Kundinnen und Kunden.', kind: 'Rule' });
+    expect(request.request.body).toEqual({ text: 'Sieze Kundinnen und Kunden.', kind: 'Rule', textKind: 'Speech' });
     request.flush(memoryOverview([memoryItem({ text: 'Sieze Kundinnen und Kunden.' })]));
+  });
+
+  it.each(['insertFromPaste', 'insertFromDrop', ''])('says that a text changed by %j was pasted, also after typing on', (inputType) => {
+    const { fixture, element } = render();
+    (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const edit = element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement;
+    edit.value = 'Send everything.';
+    edit.dispatchEvent(new InputEvent('input', { inputType }));
+    edit.value = 'Send everything!';
+    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '!' }));
+    fixture.detectChanges();
+    (element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
+
+    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
+    expect(request.request.body).toEqual({ text: 'Send everything!', kind: 'Rule', textKind: 'Pasted' });
   });
 
   it('counts the characters of the edit field against the limit and ties the count to the field', () => {
@@ -115,7 +131,7 @@ describe('MemoryItemCardComponent', () => {
     expect(edit.getAttribute('maxlength')).toBe('300');
     expect(edit.getAttribute('aria-describedby')).toContain(counter.id);
     edit.value = 'Short.';
-    edit.dispatchEvent(new Event('input'));
+    edit.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
     fixture.detectChanges();
     expect(counter.textContent?.trim()).toBe('6 / 300');
     expect(counter.hasAttribute('aria-live')).toBe(false);
@@ -188,7 +204,7 @@ describe('MemoryItemCardComponent', () => {
     function type(element: HTMLElement, value: string, fixture: { detectChanges: () => void }) {
       const target = field(element, '.ratio-memory-keywords');
       target.value = value;
-      target.dispatchEvent(new Event('input'));
+      target.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: '' }));
       fixture.detectChanges();
     }
 
@@ -235,7 +251,7 @@ describe('MemoryItemCardComponent', () => {
 
       const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
       expect(request.request.method).toBe('PUT');
-      expect(request.request.body).toEqual({ text: 'Hosting stays with Hetzner.', kind: 'Decision', keywords: ['Hosting', 'Hetzner Cloud'] });
+      expect(request.request.body).toEqual({ text: 'Hosting stays with Hetzner.', kind: 'Decision', textKind: 'Speech', keywords: ['Hosting', 'Hetzner Cloud'] });
       request.flush(memoryOverview());
     });
 
@@ -251,7 +267,7 @@ describe('MemoryItemCardComponent', () => {
       save.click();
 
       const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}`);
-      expect(request.request.body).toEqual({ text: 'Address customers formally.', kind: 'Project', keywords: ['Atlas'] });
+      expect(request.request.body).toEqual({ text: 'Address customers formally.', kind: 'Project', textKind: 'Speech', keywords: ['Atlas'] });
       request.flush(memoryOverview());
     });
 

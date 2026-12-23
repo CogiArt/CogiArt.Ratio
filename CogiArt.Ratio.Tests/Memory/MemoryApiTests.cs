@@ -134,6 +134,37 @@ public class MemoryApiTests
         await ProblemAsync(await DecideAsync(bed, candidate, new { decision = "Accept" }), HttpStatusCode.Conflict, "MemoryFull");
     }
 
+    [TestCase("Speech", "Keep answers very short.", nameof(MemoryItemOrigin.OwnerCommand))]
+    [TestCase("Pasted", "Keep answers very short.", nameof(MemoryItemOrigin.PastedByCommand))]
+    [TestCase(null, "Keep answers very short.", nameof(MemoryItemOrigin.PastedByCommand))]
+    [TestCase("speech", "Keep answers very short.", nameof(MemoryItemOrigin.PastedByCommand))]
+    [TestCase("Pasted", "Keep answers short.", nameof(MemoryItemOrigin.OwnerCommand))]
+    public async Task A_changed_text_that_was_not_typed_makes_the_item_pasted_and_typing_never_makes_it_the_owners_again(
+        string? textKind, string text, string origin)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var item = await SeedItemAsync("Keep answers short.", MemoryItemStatus.Active);
+
+        var changed = await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{item}", new { text, textKind }));
+        var typedAfter = await OkAsync(await bed.Client.PutAsJsonAsync($"{Overview}/items/{item}", new { text = "Typed again.", textKind = "Speech" }));
+
+        changed.GetProperty("items").EnumerateArray().Single().GetProperty("origin").GetString().ShouldBe(origin);
+        typedAfter.GetProperty("items").EnumerateArray().Single().GetProperty("origin").GetString().ShouldBe(origin);
+    }
+
+    [TestCase("Speech", nameof(MemoryItemOrigin.Proposed))]
+    [TestCase("Pasted", nameof(MemoryItemOrigin.PastedByCommand))]
+    public async Task A_change_of_a_proposal_follows_how_its_text_was_entered(string textKind, string origin)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var card = await SeedCandidateAsync("Keep answers short.", "Short please.");
+
+        var overview = await OkAsync(await bed.Client.PostAsJsonAsync(
+            $"{Overview}/candidates/{card}/decision", new { decision = "Change", text = "Keep answers very short.", textKind }));
+
+        overview.GetProperty("items").EnumerateArray().Single().GetProperty("origin").GetString().ShouldBe(origin);
+    }
+
     [Test]
     public async Task Change_withdraw_and_delete_follow_the_item_state()
     {

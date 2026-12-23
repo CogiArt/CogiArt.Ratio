@@ -1,0 +1,12 @@
+<p class="ratio-confirm-sources">
+  {{ 'ratio.confirm.sources' | translate }}
+  @for (entry of entries(); track entry.connection; let last = $last) {
+    <span class="ratio-confirm-source">{{
+      entry.date === null ? entry.connection : ('ratio.confirm.source-dated' | translate: { app: entry.connection, date: entry.date })
+    }}</span
+    >@if (!last || sources().pastedText) {<span>{{ separator }}</span>}
+  }
+  @if (sources().pastedText) {
+    <span class="ratio-confirm-source">{{ 'ratio.confirm.source-pasted' | translate }}</span>
+  }
+</p>

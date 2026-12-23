@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Memory;
@@ -30,7 +31,7 @@ public interface IMemoryStore
     /// <param name="kind">The new kind, or null to keep the kind</param>
     /// <param name="keywords">The new keywords, or null to keep them (an always-on result clears them when none are given)</param>
     Task<MemoryOutcome> ChangeItemAsync(
-        int ownerId, Guid itemId, string text, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken);
+        int ownerId, Guid itemId, string text, MessageSegmentKind textKind, MemoryKind? kind, IReadOnlyList<string>? keywords, CancellationToken cancellationToken);
 
     Task<MemoryOutcome> WithdrawItemAsync(int ownerId, Guid itemId, CancellationToken cancellationToken);
 

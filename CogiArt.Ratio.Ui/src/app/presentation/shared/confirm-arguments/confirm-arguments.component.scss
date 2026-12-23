@@ -1,0 +1,34 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spaceXs);
+  min-width: 0;
+}
+
+.ratio-confirm-arguments {
+  align-self: stretch;
+  max-height: 24rem;
+  overflow: auto;
+  margin: 0;
+  padding: var(--spaceMd) var(--spaceLg);
+  border: var(--borderWidthThin) solid var(--inputBorderColor);
+  border-radius: var(--radiusMd);
+  background-color: var(--standartTextBackground);
+  color: var(--standartTextColor);
+  font-family: var(--fontFamilyMono);
+  font-size: var(--fontSizeSmall);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ratio-confirm-arguments-all {
+  max-height: none;
+}
+
+.ratio-confirm-arguments-cut {
+  margin: 0;
+  font-weight: 600;
+}

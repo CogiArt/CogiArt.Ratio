@@ -39,6 +39,8 @@ import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/me
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
+import { PASTED, RequestSegmentKind } from '../../../../domain/constants/run.constants';
+import { isTypedEdit, TYPED_EDIT_KIND } from '../../../../domain/helpers/typed-edit.helper';
 import { refuseHeldEnter } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
@@ -66,6 +68,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly started = output<void>();
   readonly editing = signal(false);
   readonly draft = signal('');
+  private readonly draftKind = signal<RequestSegmentKind>(TYPED_EDIT_KIND);
   readonly kindDraft = signal<MemoryKind>('Preference');
   readonly keywordsDraft = signal('');
   readonly busy = signal(false);
@@ -102,6 +105,7 @@ export class MemoryCandidateCardComponent implements OnInit {
     this.draft.set(this.candidate().proposedText);
     this.kindDraft.set(this.candidate().kind);
     this.keywordsDraft.set(joinKeywords(this.candidate().keywords));
+    this.draftKind.set(TYPED_EDIT_KIND);
     this.errorKey.set(null);
     this.editing.set(true);
   }
@@ -129,6 +133,9 @@ export class MemoryCandidateCardComponent implements OnInit {
 
   onDraft(event: Event): void {
     this.draft.set((event.target as HTMLTextAreaElement).value);
+    if (!isTypedEdit(event)) {
+      this.draftKind.set(PASTED);
+    }
   }
 
   onKind(event: Event): void {
@@ -141,7 +148,7 @@ export class MemoryCandidateCardComponent implements OnInit {
 
   save(): void {
     const keywords = this.anchoredDraft() ? { keywords: splitKeywords(this.keywordsDraft()) } : {};
-    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), ...keywords }));
+    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords }));
   }
 
   reject(): void {

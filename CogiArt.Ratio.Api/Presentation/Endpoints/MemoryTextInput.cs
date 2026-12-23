@@ -10,4 +10,5 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <param name="Text">The owner's text</param>
 /// <param name="Keywords">The owner's keywords (replace the stored ones; absent keeps them); a null element is refused</param>
 /// <param name="Kind">The owner's kind (absent keeps the stored kind); an undefined value is a bad body</param>
-public sealed record MemoryTextInput(string? Text, IReadOnlyList<string?>? Keywords = null, MemoryKind? Kind = null);
+/// <param name="TextKind">"Speech" when the owner typed or dictated the text; anything else counts as pasted</param>
+public sealed record MemoryTextInput(string? Text, IReadOnlyList<string?>? Keywords = null, MemoryKind? Kind = null, string? TextKind = null);

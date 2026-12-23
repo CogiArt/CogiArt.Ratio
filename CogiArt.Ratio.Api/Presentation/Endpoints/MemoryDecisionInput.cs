@@ -11,4 +11,5 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <param name="Text">The owner's text for Change, stored exactly as written</param>
 /// <param name="Keywords">For Change: the owner's keywords (replace the candidate's; absent keeps them); a null element is refused</param>
 /// <param name="Kind">For Change: the owner's kind (absent keeps the candidate's); an undefined value is a bad body</param>
-public sealed record MemoryDecisionInput(MemoryCandidateDecision? Decision, string? Text, IReadOnlyList<string?>? Keywords = null, MemoryKind? Kind = null);
+/// <param name="TextKind">"Speech" when the owner typed or dictated the text; anything else counts as pasted</param>
+public sealed record MemoryDecisionInput(MemoryCandidateDecision? Decision, string? Text, IReadOnlyList<string?>? Keywords = null, MemoryKind? Kind = null, string? TextKind = null);

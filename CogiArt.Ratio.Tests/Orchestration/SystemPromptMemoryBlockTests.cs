@@ -108,4 +108,15 @@ public class SystemPromptMemoryBlockTests
     {
         OrchestrationSystemPrompt.Build(NoApps, [], [], string.Empty).ShouldNotContain(MemoryTexts.PromptBlockHeading);
     }
+
+    [TestCase(MemoryItemOrigin.PastedByCommand, true)]
+    [TestCase((MemoryItemOrigin)99, true)]
+    [TestCase(MemoryItemOrigin.OwnerCommand, false)]
+    [TestCase(MemoryItemOrigin.Proposed, false)]
+    public void An_always_on_item_of_pasted_origin_is_marked_on_its_line(MemoryItemOrigin origin, bool marked)
+    {
+        var block = MemoryPromptBlock.Build([MemoryPromptBlock.Entry(new MemoryItem { Text = "Keep answers\nshort.", Origin = origin })]);
+
+        block.ShouldContain(marked ? "- Keep answers short. (source: pasted by the owner)\n" : "- Keep answers short.\n");
+    }
 }

@@ -98,4 +98,40 @@ describe('the plain confirmation card', () => {
 
     expect(approve().disabled).toBe(true);
   });
+
+  it('says when the arguments box hides a part and shows all on request', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+    const content = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    for (const plainView of [null, plain('Dear team')]) {
+      TestBed.resetTestingModule();
+      const { find, approve, show } = render({ arguments: 'x'.repeat(60000), plain: plainView });
+      show();
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+      show();
+      expect(find('.ratio-confirm-arguments-cut')?.textContent).toBe('ratio.confirm.arguments-cut');
+      expect(approve().disabled).toBe(false);
+
+      find<HTMLButtonElement>('.ratio-confirm-arguments-more')!.click();
+      show();
+
+      expect(find('.ratio-confirm-arguments')?.classList).toContain('ratio-confirm-arguments-all');
+      expect(find('.ratio-confirm-arguments')?.textContent).toHaveLength(60000);
+      expect(find('.ratio-confirm-arguments-more')?.textContent?.trim()).toBe('ratio.confirm.less');
+      expect(approve().disabled).toBe(true);
+    }
+    height.mockRestore();
+    content.mockRestore();
+  });
+
+  it('names in one line what the arguments may contain text from, and nothing without a source', () => {
+    const sources = { connections: [{ connection: 'Notes', date: null }, { connection: 'Mail <b>', date: '2026-12-23' }], pastedText: true };
+    const { find, element } = render({ sources });
+
+    const line = find('.ratio-confirm-sources')!;
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('ratio.confirm.sources Notes; ratio.confirm.source-dated; ratio.confirm.source-pasted');
+    expect(element.querySelector('.ratio-confirm-sources b')).toBeNull();
+
+    TestBed.resetTestingModule();
+    expect(render({ sources: null }).find('.ratio-confirm-sources')).toBeNull();
+  });
 });

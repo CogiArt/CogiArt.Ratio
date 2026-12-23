@@ -96,23 +96,6 @@
   color: var(--standartTextColor);
 }
 
-.ratio-confirm-arguments {
-  max-height: 24rem;
-  overflow: auto;
-  margin: 0;
-  padding: var(--spaceMd) var(--spaceLg);
-  border: var(--borderWidthThin) solid var(--inputBorderColor);
-  border-radius: var(--radiusMd);
-  background-color: var(--standartTextBackground);
-  color: var(--standartTextColor);
-  font-family: var(--fontFamilyMono);
-  font-size: var(--fontSizeSmall);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
 .ratio-confirm-details summary {
   cursor: pointer;
   color: var(--colorLabel);

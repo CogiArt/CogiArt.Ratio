@@ -20,8 +20,10 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="ExpiresUtc">Until when the call can be confirmed</param>
 /// <param name="EarlierCallMayHaveRun">True when an earlier call of the same tool in this run ended with an unknown outcome, so the card
 /// warns the owner to check in the app before allowing another</param>
+/// <param name="Sources">What had been read or pasted in the conversation when the call was asked for, or null</param>
 public sealed record PendingConfirmationView(
-    Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc, bool EarlierCallMayHaveRun = false, ConfirmationPlain? Plain = null)
+    Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc, bool EarlierCallMayHaveRun = false, ConfirmationPlain? Plain = null,
+    CardSources? Sources = null)
 {
     private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true };
 

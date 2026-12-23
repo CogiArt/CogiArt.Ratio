@@ -46,7 +46,7 @@ public class MemorySelectedBlockTests
     {
         var result = MemorySelectedBlock.Build([Match(MemoryKind.Project, "T", "quote", MemoryItemOrigin.PastedByCommand)], MemoryLimits.SelectedBlockMaxChars);
 
-        result.Text.ShouldContain("(source: pasted by the owner's command on 2026-12-19: \"quote\")");
+        result.Text.ShouldContain("(source: pasted by the owner on 2026-12-19: \"quote\")");
     }
 
     [Test]

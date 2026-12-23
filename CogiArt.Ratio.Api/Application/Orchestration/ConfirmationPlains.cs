@@ -20,6 +20,7 @@ public static class ConfirmationPlains
     private const string Verbatim = "verbatim";
     private const string OrderIdKey = "orderId";
     private const string OrderIdFormat = "D";
+    private const int OrderIdLength = 36;
 
     private static readonly string[] Forms = ["letter", "offer", "note", "markdown", "sheet", "slides"];
     private static readonly string[] VerbatimForms = ["letter", "note", "markdown"];
@@ -72,6 +73,7 @@ public static class ConfirmationPlains
         Only(arguments, OrderIdKey, Instruction)
         && Text(arguments, Instruction) is { } instruction
         && Text(arguments, OrderIdKey) is { } orderId
+        && orderId.Length == OrderIdLength
         && Guid.TryParseExact(orderId, OrderIdFormat, out _)
             ? new ConfirmationPlain(ConfirmationTemplate.DictorReviseDraft, InvisibleText.Reveal(instruction), null, orderId)
             : null;

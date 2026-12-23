@@ -56,6 +56,9 @@
             </dl>
           </details>
         }
+        @if (pending.sources; as sources) {
+          <ratio-card-sources [sources]="sources" />
+        }
         <p class="ratio-confirm-expires">
           {{ 'ratio.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
         </p>
@@ -101,6 +104,6 @@
   </dd>
   <dt class="ratio-confirm-arguments-label">{{ 'ratio.confirm.arguments' | translate }}</dt>
   <dd class="ratio-confirm-arguments-value">
-    <pre class="ratio-confirm-arguments">{{ pending.arguments }}</pre>
+    <ratio-confirm-arguments [text]="pending.arguments" (resized)="conversation.holdCards()" />
   </dd>
 </ng-template>

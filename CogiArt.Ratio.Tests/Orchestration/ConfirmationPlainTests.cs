@@ -42,6 +42,8 @@ public class ConfirmationPlainTests
     [TestCase("revise_draft", """{"instruction":"a"}""")]
     [TestCase("revise_draft", """{"orderId":"the last one","instruction":"a"}""")]
     [TestCase("revise_draft", """{"orderId":"3f2504e0-4f89-41d3-9a0c-0305e82c3301","instruction":"a","verbatim":true}""")]
+    [TestCase("revise_draft", """{"orderId":" 3f2504e0-4f89-41d3-9a0c-0305e82c3301","instruction":"a"}""")]
+    [TestCase("revise_draft", """{"orderId":"3f2504e0-4f89-41d3-9a0c-0305e82c3301\u2028\u00a0","instruction":"a"}""")]
     [TestCase("get_draft", """{"instruction":"a"}""")]
     public void Anything_else_gets_no_plain_view(string tool, string json) => Plain(tool, json).ShouldBeNull();
 

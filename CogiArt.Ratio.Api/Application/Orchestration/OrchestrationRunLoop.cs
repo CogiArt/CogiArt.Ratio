@@ -129,6 +129,7 @@ public sealed class OrchestrationRunLoop(
                 return;
             }
 
+            state.ReadResults(state.Slots.Select(slot => slot.Result!));
             state.NextMessage = ToolResultForModel.Message(state.Slots.Select(slot => slot.Result!));
             state.BeginRound([]);
             var llm = await llms.ResolveForTaskAsync(RatioLlmTaskKeys.Orchestration, token);
@@ -191,8 +192,8 @@ public sealed class OrchestrationRunLoop(
                 .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords)))
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
-            var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => item.Origin is not (MemoryItemOrigin.Proposed or MemoryItemOrigin.OwnerCommand));
-            return new SelectedMemory(always.Select(item => item.Text).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted);
+            var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => MemoryOrigins.IsPasted(item.Origin));
+            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -310,6 +311,7 @@ public sealed class OrchestrationRunLoop(
             return false;
         }
 
+        state.ReadResults(slots.Select(slot => slot.Result!));
         state.NextMessage = ToolResultForModel.Message(slots.Select(slot => slot.Result!));
         state.BeginRound([]);
         return true;
@@ -340,6 +342,7 @@ public sealed class OrchestrationRunLoop(
             {
                 EarlierCallMayHaveRun = state.HadUnknownOutcome(pending.ConnectionName, pending.ToolName),
                 Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments),
+                Sources = state.Sources(),
             });
             return new RoundSlot(name, pending.Id, null);
         }

@@ -26,7 +26,7 @@ public static class MemoryPassInputBuilder
     public static MemoryPassInput Build(
         IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, IReadOnlyList<MemoryItem> activeItems, IReadOnlyList<MemoryCandidate> rejections)
     {
-        var eligible = activeItems.Where(item => item.Origin != MemoryItemOrigin.PastedByCommand).ToList();
+        var eligible = activeItems.Where(item => !MemoryOrigins.IsPasted(item.Origin)).ToList();
         var listed = eligible.Where(item => !MemoryKinds.IsAnchored(item.Kind))
             .Concat(MemorySelection.Select(eligible, ownerMessages, MemoryLimits.PassMaxSelected).Matches.Select(match => match.Item))
             .ToList();

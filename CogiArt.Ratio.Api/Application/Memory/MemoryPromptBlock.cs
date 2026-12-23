@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Text;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Memory;
 
@@ -15,7 +16,16 @@ public static class MemoryPromptBlock
 {
     private const char LineBreak = '\n';
 
-    /// <param name="texts">The active items' texts, oldest first</param>
+    /// <summary>The line's text of an item: an item of pasted origin says so, as in the selected block.</summary>
+    /// <param name="item">The active item</param>
+    public static string Entry(MemoryItem item) => Entry(item.Text, MemoryOrigins.IsPasted(item.Origin));
+
+    /// <param name="text">The item's text</param>
+    /// <param name="pasted">True for text of pasted origin</param>
+    public static string Entry(string text, bool pasted) =>
+        pasted ? string.Format(CultureInfo.InvariantCulture, MemoryTexts.PromptBlockPastedEntry, text) : text;
+
+    /// <param name="texts">The active items' entries (<see cref="Entry(MemoryItem)"/>), oldest first</param>
     public static string Build(IEnumerable<string> texts)
     {
         var lines = texts.ToList();

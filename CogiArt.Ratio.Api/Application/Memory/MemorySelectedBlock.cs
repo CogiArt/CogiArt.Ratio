@@ -57,7 +57,7 @@ public static class MemorySelectedBlock
             quote = MemoryRunes.Truncate(quote, MemoryLimits.SourceQuoteMaxChars) + MemoryTexts.QuoteEllipsis;
         }
 
-        var format = item.Origin == MemoryItemOrigin.PastedByCommand ? MemoryTexts.SelectedBlockPastedLine : MemoryTexts.SelectedBlockLine;
+        var format = MemoryOrigins.IsPasted(item.Origin) ? MemoryTexts.SelectedBlockPastedLine : MemoryTexts.SelectedBlockLine;
         var date = item.CreatedUtc.ToString(MemoryTexts.SourceDateFormat, CultureInfo.InvariantCulture);
         return string.Format(CultureInfo.InvariantCulture, format, item.Kind, MemoryQuote.Normalize(item.Text), date, quote) + LineBreak;
     }

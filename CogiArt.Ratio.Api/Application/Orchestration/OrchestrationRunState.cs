@@ -39,6 +39,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _dismissed;
     private bool _askedToWrite;
     private bool _foreignContent;
+    private readonly List<ForeignSource> _sources = [];
+    private bool _pastedText;
     private const string OwnerTextSeparator = "\n\n";
     private IReadOnlyList<ActiveItemView>? _activeItems;
     private RunMemoryState _memoryState = RunMemoryState.None;
@@ -71,6 +73,54 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             {
                 _foreignContent |= value;
             }
+        }
+    }
+
+    /// <summary>Takes over what an earlier run of the conversation read and pasted.</summary>
+    /// <param name="previous">The run this one continues</param>
+    internal void CarrySources(OrchestrationRunState previous)
+    {
+        var carried = previous.Sources();
+        lock (_sync)
+        {
+            _pastedText |= carried?.PastedText == true;
+            foreach (var source in carried?.Connections ?? [])
+            {
+                Add(source);
+            }
+        }
+    }
+
+    /// <summary>Records the connections whose text the model is given with these results.</summary>
+    /// <param name="results">The results of one round as the model gets them</param>
+    internal void ReadResults(IEnumerable<JsonObject> results)
+    {
+        var read = results.Select(ForeignSources.Of).OfType<ForeignSource>().ToList();
+        lock (_sync)
+        {
+            read.ForEach(Add);
+        }
+    }
+
+    /// <summary>What a card asked for now would name, or null when nothing was read or pasted.</summary>
+    internal CardSources? Sources()
+    {
+        lock (_sync)
+        {
+            return _sources.Count == 0 && !_pastedText ? null : new CardSources(_sources.ToList(), _pastedText);
+        }
+    }
+
+    private void Add(ForeignSource source)
+    {
+        var index = _sources.FindIndex(known => string.Equals(known.Connection, source.Connection, StringComparison.Ordinal));
+        if (index < 0)
+        {
+            _sources.Add(source);
+        }
+        else if (!string.Equals(_sources[index].Date, source.Date, StringComparison.Ordinal))
+        {
+            _sources[index] = source with { Date = null };
         }
     }
 
@@ -262,7 +312,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             OwnerSegments = segments.ToList();
-            _foreignContent |= OwnerSegments.Any(segment => segment.Kind != MessageSegmentKind.Speech);
+            var pasted = OwnerSegments.Any(segment => segment.Kind != MessageSegmentKind.Speech);
+            _foreignContent |= pasted;
+            _pastedText |= pasted;
             _messages.Add(new RunMessageView(RunMessageRole.Owner, string.Join(OwnerTextSeparator, OwnerSegments.Select(segment => segment.Text)), OwnerSegments));
         }
     }

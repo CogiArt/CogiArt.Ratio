@@ -37,6 +37,8 @@ import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from 
 import { MemoryItem } from '../../../../domain/models/memory/memory-item.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
+import { PASTED, RequestSegmentKind } from '../../../../domain/constants/run.constants';
+import { isTypedEdit, TYPED_EDIT_KIND } from '../../../../domain/helpers/typed-edit.helper';
 import { refuseHeldEnter } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
@@ -63,6 +65,7 @@ export class MemoryItemCardComponent {
   readonly started = output<void>();
   readonly editing = signal(false);
   readonly draft = signal('');
+  private readonly draftKind = signal<RequestSegmentKind>(TYPED_EDIT_KIND);
   readonly kindDraft = signal<MemoryKind>('Preference');
   readonly keywordsDraft = signal('');
   readonly busy = signal(false);
@@ -88,6 +91,7 @@ export class MemoryItemCardComponent {
     this.draft.set(this.item().text);
     this.kindDraft.set(this.item().kind);
     this.keywordsDraft.set(joinKeywords(this.item().keywords));
+    this.draftKind.set(TYPED_EDIT_KIND);
     this.errorKey.set(null);
     this.editing.set(true);
   }
@@ -115,6 +119,9 @@ export class MemoryItemCardComponent {
 
   onDraft(event: Event): void {
     this.draft.set((event.target as HTMLTextAreaElement).value);
+    if (!isTypedEdit(event)) {
+      this.draftKind.set(PASTED);
+    }
   }
 
   onKind(event: Event): void {
@@ -127,7 +134,7 @@ export class MemoryItemCardComponent {
 
   save(): void {
     const keywords = this.anchoredDraft() ? { keywords: splitKeywords(this.keywordsDraft()) } : {};
-    this.send(this.service.changeItem(this.item().id, this.draft(), { kind: this.kindDraft(), ...keywords }));
+    this.send(this.service.changeItem(this.item().id, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords }));
   }
 
   withdraw(): void {

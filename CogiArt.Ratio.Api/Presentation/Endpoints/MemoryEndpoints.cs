@@ -2,6 +2,7 @@
 
 using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using Microsoft.Extensions.Options;
@@ -67,7 +68,9 @@ public static class MemoryEndpoints
                 newKind,
                 changed ? input.Text ?? string.Empty : candidate.ProposedText,
                 candidate.OriginQuote,
-                candidate.Origin == MemoryCandidateOrigin.PastedByCommand ? MemoryItemOrigin.PastedByCommand : MemoryItemOrigin.Proposed,
+                candidate.Origin == MemoryCandidateOrigin.PastedByCommand || changed && PastedChange(input, candidate.ProposedText)
+                    ? MemoryItemOrigin.PastedByCommand
+                    : MemoryItemOrigin.Proposed,
                 candidate.Id,
                 changed ? MemoryCandidateStatus.Changed : MemoryCandidateStatus.Accepted,
                 candidate.ReplacesItemId,
@@ -94,8 +97,14 @@ public static class MemoryEndpoints
         }
 
         var keywords = input.Keywords?.Select(keyword => keyword!).ToList();
-        return await AnswerAsync(await memory.ChangeItemAsync(owner.Value, itemId, input.Text ?? string.Empty, input.Kind, keywords, cancellationToken), memory, owner, cancellationToken);
+        return await AnswerAsync(await memory.ChangeItemAsync(owner.Value, itemId, input.Text ?? string.Empty, KindOf(input.TextKind), input.Kind, keywords, cancellationToken), memory, owner, cancellationToken);
     }
+
+    private static MessageSegmentKind KindOf(string? textKind) =>
+        textKind == nameof(MessageSegmentKind.Speech) ? MessageSegmentKind.Speech : MessageSegmentKind.Pasted;
+
+    private static bool PastedChange(MemoryDecisionInput input, string proposed) =>
+        KindOf(input.TextKind) != MessageSegmentKind.Speech && !string.Equals(input.Text?.Trim(), proposed.Trim(), StringComparison.Ordinal);
 
     private static bool HasNullKeyword(IReadOnlyList<string?>? keywords) => keywords is not null && keywords.Any(keyword => keyword is null);
 

@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { CardSources } from './card-sources.interface';
 import { ConfirmationPlain } from './confirmation-plain.interface';
 
 export interface PendingConfirmation {
@@ -11,4 +12,5 @@ export interface PendingConfirmation {
   expiresUtc: string;
   earlierCallMayHaveRun: boolean;
   plain?: ConfirmationPlain | null;
+  sources?: CardSources | null;
 }
