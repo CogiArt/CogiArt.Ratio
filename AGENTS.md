@@ -350,6 +350,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   that sentence being shown.
   **Consent before cloud audio is decided** (lead, 2026-12-23): it comes with the CogiArt.Common version after R1; Ratio builds
   nothing for it.
+  Decided, **not yet in the code** (of Common): without a stored choice no app takes a cloud speech service by itself; the consent
+  counts per provider together with its host, and a changed host asks for consent again.
   Where the source has them on, a switched-off speech input or AI correction is switched on again (the correction sends the recognised text, not
   the recording, to the model of the task `speech-postprocess`, and only if one is chosen). **Ratio cannot refuse:** there is no
   switch; only disconnecting in Ratio, or removing the tick at the source (it takes effect at the next successful check; while the
