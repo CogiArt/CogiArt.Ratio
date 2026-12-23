@@ -839,23 +839,31 @@ taking or giving text.**
   send handler, `follow(runId)` after acceptance); it reads that run every second while spoken replies are on (so the bar polls
   its own run then). The voice state is asked once the recognition status answered. The panel and the
   hosted main page never speak. A window that starts to speak says so on the channel (event only) and the others stop.
-- **Never into a microphone (rule 6):** Ratio's own send (bar and main page, Enter and button) sends nothing while this window's
-  recording is starting, running or being recognised (`RequestComposerComponent.holdSendForRecording`): a running one is finished, never
-  cancelled, so its words land in the field as dictated; a starting one stays; the field keeps its text, the line
-  `ratio.chat.send-held` asks the owner to send again. An empty field has no send, so the recording just goes on. A send the hosted
-  bar routes to another app leaves the recording alone: the library's hand-over ends it and waits for its text, so the spoken words
-  go along (specs `spoken-answer.pages.spec.ts`, `bar-page.handover.spec.ts`). Nothing is said while this window's recording is not idle, also while its words are still
-  recognised; what would have been said then is dropped. A recording announces start and end on the channel (event and a random recorder id, no content):
-  other windows fall silent at once and say nothing until it ends, at most 35 s after its last announcement
-  (`OtherRecordingsService`).
+- **Never into a microphone (rule 6):** Ratio's send (bar and main page, Enter and button) sends nothing while this window's
+  recording is running or being recognised (`RequestComposerComponent.holdSendForRecording`): a running one is finished, never
+  cancelled, so its words land in the field as dictated; the field keeps its text, the line `ratio.chat.send-held` asks the owner to
+  send again. A recording that is still starting (the permission prompt is unanswered) has no words: it is dropped and the send goes
+  on, so a late permission opens no microphone. An empty field has no send, so the recording just goes on. **A send the hosted bar
+  would route to another app waits the same way** (hold first, then route; this replaces the earlier decision that the spoken words
+  "go along" in one send): Common's `dictationArrived` counts a failed or empty recognition as arrived and would hand over the typed
+  words alone. Temporary; check at the next raise of CogiArt.Common (specs `spoken-answer.pages.spec.ts`,
+  `bar-page.handover.spec.ts`). The microphone is locked while a request is on its way (an accepted one empties the field). Nothing
+  is said while this window's recording is not idle, also while its words are still recognised; what would have been said then is
+  dropped. A recording announces start and end on the channel (event and a random recorder id, no content): other windows fall
+  silent at once and say nothing until it ends, at most 35 s after its last announcement (`OtherRecordingsService`).
+- **The main page while the owner is elsewhere** (another page, or a past conversation) stays mounted: its microphone is locked, so
+  the space bar talks nothing, and a recording ends there (a running one is finished and its words stay in the field, a starting one
+  is dropped; `main-page.recording.spec.ts`).
 - **What is said:** the run's last answer, prefixed by a fixed sentence when `RunView.foreignContent` is set (pasted text or any
   tool call in the conversation, or a remembered item of pasted origin in the prompt, kept by continued runs); or, when cards wait, fixed sentences only (the plain card's `what`/`effect`
-  keys or a generic one, plus the app name). Never the model's words, arguments, title or tool name of a card.
+  keys or a generic one, plus the app name). Never the model's words, arguments, title or tool name of a card. A run view without
+  the flag counts as foreign. A remembered item counts as of pasted origin unless its origin is `Proposed` or `OwnerCommand`.
 - **Voice never decides.** The speech code names no decision (guard `spoken-answer.guard.spec.ts`); dictation only writes into the
   field and the owner sends.
 - **Silenced by:** a new send, a recording (also speech interruption, also in another window), the stop command in the bar, Escape
   (hosted bar: anywhere on the page; main page and browser `/bar`: from inside the bar), fold, hidden answer, a hand-over in either
   direction, the role icon, cancel, New conversation, leaving the main page, sign-out, session end, and inside the shell a hidden window.
+  A card decided in another window stops only its own announcement, never an answer that is being read.
 - **Outbound:** text goes to Ratio's own `api/speech/synthesize`; the server sends it only to `Speech:LocalSttUrl` (Klacks.Stt,
   the same service as recognition) and only with the local engine (a cloud engine answers `NotConfigured`). The library sets no
   host rule on that address. Nothing in the UI assumes browser and server share a machine; the microphone needs a secure context
@@ -869,6 +877,15 @@ taking or giving text.**
   library. When the voice cannot speak (also for a language it lacks, if the service refuses it) the composer shows the library's
   hint and the text stays. The library has no own message "no voice for this language", and what Klacks.Stt does with a language
   it has no voice for is not verified.
+- **Known limits (recorded, not fixed):**
+  - A click on the role icon while a recording runs or is recognised still goes through Common's `dictationArrived`: a failed or
+    empty recognition hands over or switches with the typed words alone (in CogiArt.Common).
+  - Suspected, not proven: Enter pressed exactly between the recognition turning idle and the next render may lose the recognised
+    words.
+  - Foreign text pasted into an entry on the memory page keeps the entry's old origin (`MemoryStore`, the owner's text edit), so it
+    does not mark an answer as foreign. Tool descriptions of connected apps reach the model unmarked and do not set the flag.
+  - A window opened while another window reads a foreign answer aloud, or late into a recording, does not know of the other side
+    and can record that voice as the owner's own dictation.
 - **Open decisions on the mark:** the flag
   stays for the whole conversation. The "others stop" signal is a BroadcastChannel (same browser only); a second device stays
   silent because a window speaks only its own sends.
