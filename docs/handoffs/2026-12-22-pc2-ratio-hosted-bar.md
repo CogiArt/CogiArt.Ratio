@@ -183,5 +183,5 @@ Tests: `dotnet test` 563 passed, 2 skipped; `npm test` 848 in 60 files; lint and
 - Hosted bar: an untouched block takes the field's space (cross button, paste symbol); the field is one line scrolling sideways.
 - Checked: UI tests 859, lint, build; headless Edge with a faked shell and a stubbed API at 780, 640, 420 px, light and dark. No
   .NET or script change, so `dotnet test` was not run. Not seen in Ianus: the switch, the held key, the layout.
-- Open: at 420 px only the first word of a block shows; multi-line text typed with Shift+Enter in the one-line field was not
-  rendered. The library's cross icon is named `close` ("closes the panel"); a remove meaning would be a library wish.
+- Open: at 420 px only the first word of a block shows; after Shift+Enter only the caret's line shows, low in the field. The
+  role-icon target (next in the ring) is still an assumption to confirm. Library wishes: AGENTS.md.

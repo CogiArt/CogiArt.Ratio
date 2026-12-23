@@ -24,7 +24,7 @@
  * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
  *   counts from the whole page, and the status beside the field is one truncated line with its text as title (the shell's window is
  *   one bar high), a closed block takes one row (its text truncated, the whole text as title), the number of the further rows
- *   stands beside the list and the growing field scrolls inside a limited height; false (the main page and the plain browser) shows none of them
+ *   stands beside the list and the field is one line that scrolls sideways with the caret; false (the main page and the plain browser) shows none of them
  * @param conversationShown - Whether the answer is shown, for the conversation toggle
  * @param moveStarted - The primary button went down on the grip
  * @param foldRequested - The fold command was used

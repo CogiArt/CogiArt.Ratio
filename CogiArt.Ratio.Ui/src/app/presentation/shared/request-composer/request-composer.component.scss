@@ -38,10 +38,16 @@
   caret-color: var(--standartTextCaretColor);
 }
 
-.ratio-chat-input.ratio-chat-input-line {
+textarea.form-control.kc-bar-field.ratio-chat-input.ratio-chat-input-line {
   overflow-wrap: normal;
   white-space: pre;
   scrollbar-width: none;
+  line-height: 2.25rem;
+  padding-block: 0;
+  padding-inline-end: 0;
+  border-color: transparent;
+  border-inline-end-width: var(--spaceLg);
+  box-shadow: 0 0 0 var(--borderWidthThin) var(--inputBorderColor);
 }
 
 .ratio-chat-input:focus,

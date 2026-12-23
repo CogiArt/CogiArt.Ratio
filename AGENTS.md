@@ -608,6 +608,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   with the normal `--standartTextBackground`, reduced opacity and a not-allowed cursor; `--standartTextBackgroundReadOnly` is
   `dimgray` in the dark theme and glares); a library rule would make that local rule unnecessary.
 
+- **Held Enter and received text.** Ratio arms the field's wait for the key release with `takeOver([])`, because a received text
+  lands as blocks, not through the field. Wish: a public call for that without text.
+- **A symbol for "remove".** The block's cross uses `COMMAND_ICONS.close`, which the vocabulary defines as "closes the panel".
+  Wish: a remove meaning in the vocabulary.
+
 - **Memory selection core.** `MemoryKeywordMatch`, `MemoryKeywords` and `MemorySelection` (the keyword match, the cleaning and the
   ranking of stage 2) move to the library's selection component with the next Common round. Ratio built them itself on purpose
   (design Night decision 11): this deviates from the stage-1 design (section 2) and from the direction entry, which put the selection
@@ -681,7 +686,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   with accessible text, the text with the whole text as title, a cross icon button to remove it; the main page and a plain browser
   keep the words "Pasted" and "Remove"). While nothing is typed the block takes the field's space (the field stays narrow and
   usable, `ratio-chat-input-narrow`); the first typed or dictated character restores the normal layout. The hosted field is one line
-  that scrolls sideways with the caret (`white-space: pre`, `kcBarMaxRows` 1), so a long request is not cut at the top. With two or
+  that scrolls sideways with the caret (`white-space: pre`, `kcBarMaxRows` 1; its end padding is a transparent border so the caret
+  stays visible, the frame is drawn as a shadow), so a long request is not cut at the top. After Shift+Enter only the caret's line
+  shows, low in the field. With two or
   more blocks one shows at a time: a newly pasted block is scrolled into view, `+N` beside the list counts the further ones
   (accessible label and title; they are sent too, reached by scrolling). Measured in headless Edge with a faked marker at 780, 640
   and 420 px, light and dark: document 72 px, cross inside the bar; the block's text is about 320, 180 and 50 px wide, so at 420 px
@@ -725,7 +732,8 @@ taking or giving text.**
   write, conduct. **With a shell that announces `switchesRole`** the ring is `switchableRoles()` (also apps that take no text): an
   empty field, or a target that takes no text, switches the window there (`/bar/__switch?to=`; nothing moves, the text stays, this
   bar keeps showing Ratio), otherwise the text is moved and the choice stays for this text; a failed switch shows the library's
-  reason. **Without the marker** (as before) the ring is `availableRoles()`: a step on an empty field only chooses, with text it
+  reason. That the ring's next role is the target is an assumption of Ratio (to confirm; the three apps should step alike):
+  with the marker and an empty field a click from Ratio always goes to Auditus. **Without the marker** (as before) the ring is `availableRoles()`: a step on an empty field only chooses, with text it
   moves. A step back to Ratio only chooses. Proven by specs; never seen in Ianus.
 - **Locked (no switching, icon is no button):** a request on its way, a run that works or waits (the bar's accepted request, the
   `run-activity` of panel and main page, a read when the bar is shown again), the "card waits" hint, or a closed block in the
