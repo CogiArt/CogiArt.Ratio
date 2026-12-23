@@ -222,7 +222,7 @@ export class RequestComposerComponent {
 
   /**
    * Ends the listening for a speech interruption; a recording that runs, starts or is recognised stays. Temporary workaround:
-   * CogiArt.Common's bargeIn ignores a locked microphone and is to be fixed after R1; check at the next raise of the library.
+   * CogiArt.Common's bargeIn ignores a locked microphone (still so at 6e76e46); check at the next raise of the library.
    */
   private closeInterruption(): void {
     if (this.speech.phase() === 'idle') this.speech.cancel();

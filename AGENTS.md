@@ -63,7 +63,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | LLM | on | own keys (purpose `CogiArt.Ratio.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass` |
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
-| Speech | on | recognition and voice through Klacks.Stt on this PC by default; a cloud recognition model sends the recordings away (the owner's own choice, or a linked source's settings, see "Recordings and shared speech settings"), so "local only" does not hold for it; `AreaSwitchTests` pins the area, the local client and merged post-processing, not the choice of model (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
+| Speech | on | recognition and voice through Klacks.Stt on this PC by default; a cloud recognition model sends the recordings away (the owner's own choice, or a linked source's settings, each only with the owner's permission for that provider and host, see "Recordings and shared speech settings"), so "local only" does not hold for it; `AreaSwitchTests` pins the area, the local client and merged post-processing, not the choice of model (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
 | AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus; card in the AI settings); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
 | MCP server, Devices, AppLink source, shared sign-in | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
@@ -125,7 +125,7 @@ What an installer must provide (target layout `C:\ProgramData\CogiArtRatio\{data
 | `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\CogiArtRatio\config`, created by the setup (as Auditus' `AuditusInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
 | `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
-| `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered | no local recognition; the microphone says the service is not reachable |
+| `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered and none is taken until the owner chooses one | no local recognition; the microphone says the service is not reachable |
 | `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Ratio); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
 | `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
 
@@ -316,7 +316,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   copies, copies the shared speech settings and names into Ratio's own rows (the profile is skipped, its area is off) and removes the
   link);
   `POST api/app-link/source/default`, the answer to the question about the default model (**no fresh sign-in**, although "adopt"
-  there can move the default from a local to a cloud model); `GET api/app-link/source/picture` (the copy of the source's profile
+  there can move the default from a local to a cloud model; since `6e76e46` the answer also names the provider and its host, `409`
+  when they differ from the offer); `GET api/app-link/source/picture` (the copy of the source's profile
   picture); and `PUT api/speech/voice/spoken-replies` (Ratio's own switch, also while linked). Adding an AI provider and a change
   that sends a new address or key need a fresh sign-in; the dialogs ask inline (`settings-ai-step-up.spec.ts`). The profile area
   stays off (`AreaSwitchTests`).
@@ -335,27 +336,31 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   2. the source offers the speech section and this connection has the right to it: a code made by an R1 source has "Shared
      settings" ticked by default; a connection made before the source ran R1 has the providers only, until the owner ticks it for
      this connection at the source (no new code);
-  3. the shared settings have speech input on and name a cloud recognition model (OpenAI, Mistral or Groq); a source without a
-     local speech service always names one, also if nobody chose it there;
+  3. the shared settings have speech input on and name a cloud recognition model (OpenAI, Mistral or Groq);
   4. Ratio has that provider switched on with a readable key (the copy from the link itself, or one entered here). Without it the
-     recognition fails (`CloudKeyMissing`); it does not fall back to Klacks.Stt.
+     recognition fails (`CloudKeyMissing`); it does not fall back to Klacks.Stt;
+  5. the owner has agreed in Ratio's speech settings to that service at that host (see "Consent for cloud speech").
 
   The recording then goes to the address Ratio holds for that provider (for a copy from the link, the address the source set), not to
-  the source app itself. **No click in Ratio is needed:** an existing link takes the settings
-  at its next check (start, every 5 minutes, refresh) once the tick is set, also when it was already set before Ratio was upgraded.
-  The preview before an apply says so in one sentence (`app-link.source.speech-follows`); an already applied link takes them without
-  that sentence being shown.
-  **Consent before cloud audio is decided** (lead, 2026-12-23): it comes with the CogiArt.Common version after R1; Ratio builds
-  nothing for it.
-  Decided, **not yet in the code** (of Common): without a stored choice no app takes a cloud speech service by itself; the consent
-  counts per provider together with its host, and a changed host asks for consent again.
-  Where the source has them on, a switched-off speech input or AI correction is switched on again (the correction sends the recognised text, not
-  the recording, to the model of the task `speech-postprocess`, and only if one is chosen). **Ratio cannot refuse:** there is no
-  switch; only disconnecting in Ratio, or removing the tick at the source (it takes effect at the next successful check; while the
-  source cannot be reached the held copy stays in force). After a plain disconnect Ratio's own speech settings apply again; after `adopt` the copied values are Ratio's own
-  settings, so a cloud model stays.
-  **Before upgrading a linked PC, check the tick at the source.** On 2026-12-23 the `main` branch of Auditus (`f1def16`) still pins
-  CogiArt.Common `0674c97`, which has no speech section, so it cannot send one; the installed version was not checked.
+  the source app itself. An existing link takes the settings at its next check (start, every 5 minutes, refresh) once the tick is set,
+  but a cloud service in them waits for the owner's agreement; until then Ratio's own choice applies. The preview before an apply says
+  so in one sentence (`app-link.source.speech-follows`).
+  Where the source has them on, a switched-off speech input or AI correction is switched on again (the correction sends the recognised
+  text, not the recording, to the model of the task `speech-postprocess`, and only if one is chosen; a cloud model for it waits for
+  the same kind of agreement). Against the other shared values there is no switch in Ratio; only disconnecting in Ratio, or removing
+  the tick at the source (it takes effect at the next successful check; while the source cannot be reached the held copy stays in
+  force). After a plain disconnect Ratio's own speech settings apply again (kept agreements stay); after `adopt` the copied values are
+  Ratio's own settings, a cloud model only if the owner had agreed to it.
+- **Consent for cloud speech** (CogiArt.Common `6e76e46`, in the code since this pin; read in the library's code and CHANGELOG, the own
+  choice also tested in `SpeechCloudConsentApiTests`): no cloud service is taken by itself. An agreement counts per provider together
+  with the host of its stored address. **An own cloud recognition choice stored before the raise is off until the owner agrees once**,
+  also without any link, and again after the address moves (a background sync can do that); a cloud correction from shared settings
+  waits the same way. Choosing a cloud model in the card is the agreement (`PUT api/speech/settings` then carries `recognitionHost` from
+  `cloudModelHosts`, else `409`; a recovery session gets `403` for a new one). Routes `POST` and `DELETE
+  api/speech/settings/cloud-consent` (policy Write, owner cookie) agree and take back; each agreement is a sign-in log row. Status
+  reports `cloudConsentNeeded`; without a local service `NoLocalService` while nothing is chosen, `NotConfigured` once speech was
+  switched off. The agreements are stored in the existing table `app_link_shared_section` (no migration) and survive a disconnect.
+  **Before upgrading a linked PC, check the tick at the source** (the installed versions of the source apps were not checked).
 - **Database (R1):** migration `CommonR1` only adds the table `app_link_shared_section` and the nullable column
   `speech_setting.speech_pause_ms` (`CommonR1MigrationGuardTests`), so the version before it runs on the migrated database.
 - **Database:** migration `AppLinkLinked` adds `llm_provider_setting.is_shared` and the table `app_link_source`; the provider row
@@ -726,7 +731,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `d15d1c0`)
+## App frame (CogiArt.Common `frame`, submodule pinned `6e76e46`)
 
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
@@ -917,10 +922,11 @@ taking or giving text.**
   on, so a late permission opens no microphone. An empty field has no send, so the recording just goes on. **A send the hosted bar
   would route to another app waits the same way** (hold first, then route). Temporary, until CogiArt.Common treats a cancelled
   recognition as not handed over: its hand-over waits for the words and stops on a failed recording, but a cancel during that wait
-  (Escape, a language change) does not count as lost and it would hand over the typed words alone (specs
-  `spoken-answer.pages.spec.ts`, `bar-page.handover.spec.ts`). Check at the next raise of the library. **A send also ends the
+  (Escape, a language change) did not count as lost and it would have handed over the typed words alone. CogiArt.Common `6e76e46` counts
+  it as lost. The hold is kept all the same: the spec `bar-page.handover.spec.ts` pins the two sends, and without the hold the target
+  app would be chosen from the typed words alone; dropping it is an open decision. **A send also ends the
   listening for a speech interruption at once** (`closeInterruption`, temporary until CogiArt.Common's `bargeIn` respects a locked
-  microphone, to be fixed after R1): the library would keep listening for 500 ms after the voice stopped and could start a
+  microphone; still so at `6e76e46`): the library would keep listening for 500 ms after the voice stopped and could start a
   recording behind the send, past the locked microphone. The microphone is locked while a request is on its way (an accepted one
   empties the field). Nothing
   is said while this window's recording is not idle, also while its words are still recognised; what would have been said then is
@@ -954,9 +960,8 @@ taking or giving text.**
   it has no voice for is not verified.
 - **Known limits (recorded, not fixed):**
   - A click on the role icon while a recording runs or is recognised still takes the library's own wait: it hands over or switches
-    with the typed words alone when the recognition is empty, and also when Escape or a language change cancels it (a failed
-    recording stops it). Read in the library's code; for the cancel case only the send path was run (a spec failed without the hold),
-    never the icon.
+    with the typed words alone when the recognition is empty (a failed recording stops it, and since CogiArt.Common `6e76e46` also a
+    cancel by Escape or a language change). Read in the library's code, never run for the icon.
   - A field that holds only another app's name: Enter or the send button switches the apps inside the library's bar
     (`KcBarComponent.switchByCommand`), before Ratio's recording hold and also while a run works or a card waits. The name is removed, `/bar/__switch` is loaded and a running
     recording is neither ended nor waited for. By reading, its words are not lost: the recording goes on (the hidden window ends and

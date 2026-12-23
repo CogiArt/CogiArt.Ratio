@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Llm.Speech;
 /// Ratio's configuration of the local speech service (section <c>Speech</c>): <c>LocalSttUrl</c> (Klacks.Stt), <c>ApiKey</c> (its
 /// bearer key, never logged), <c>CleanupUrl</c> and <c>CleanupModel</c> (optional local cleanup), bound into the options of
 /// CogiArt.Common. Without an address (key missing or empty) Ratio runs without a local speech service: only the cloud models of the
-/// model setting are offered, the local address is never asked and there is no voice
+/// model setting are offered (none is taken until the owner chooses one), the local address is never asked and there is no voice
 /// (<see cref="KcSpeechOptions.LocalSttAvailable"/> off; the unused address keeps the library default, so the start does not fail on
 /// an empty value). With an address the local service counts as there. No rule about the host here: the library checks the address.
 /// Dictated text is post-processed in one call (<see cref="SpeechPostProcessingMode.Merged"/>, as in Dictor): the model of the task
