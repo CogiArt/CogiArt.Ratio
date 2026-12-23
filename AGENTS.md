@@ -196,9 +196,11 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was hidden or had no
   size, or the window becomes visible again); each of these, a programmatic scroll and a new width or height of the log hold the buttons again. The
   owner's own scroll does not. Memory cards (Keep, Change, Reject) are not held.
-  A repeating (held) Enter or Space never presses Allow or Decline (`refuseHeldKey`): the browser would otherwise click a button that
-  only got the focus while the key was already down. The same holds for the memory cards' Keep,
-  Reject, Withdraw, Save and Delete, and a repeating Enter types nothing into a card's text editor (`refuseHeldEnter`).
+  A held key never presses anything: CogiArt.Common's `kcRefuseHeldKey` stands on the button rows of the confirmation card (Allow,
+  Decline) and of the memory cards (all buttons, Delete included) and on the request composer: a repeating Enter does nothing there, and
+  a Space release presses a button only when that Space went down on it. The directive leaves a textarea its line breaks, so the
+  memory text editors keep Ratio's `refuseHeldEnter`. Proven by specs and once in headless Edge with auto-repeat keys on Allow (no
+  request; a fresh Enter sends one).
   "New conversation" on an empty page first shows the current conversation. The panel does not offer it while a run is being read,
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
@@ -587,7 +589,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - Icon commands: the base look is Common's `standard-icon-command.scss`; `icon-command-global-only.guard.spec.ts` forbids a mixin or
   a second load in Ratio. Symbols with a meaning (circling arrows, magnifying glass, step back, cloud with an arrow down) come only
   from `COMMAND_ICONS` of Common; `command-icons-vocabulary.guard.spec.ts` forbids naming them in Ratio files. Ratio's icon
-  commands are the settings gear and the remove cross of a block in the hosted bar (`COMMAND_ICONS.close`); its other buttons are
+  commands are the settings gear and the remove cross of a block in the hosted bar (`COMMAND_ICONS.remove`); its other buttons are
   text buttons (`btn`).
 - Ratio's own global stylesheet is `src/styles.scss` (listed after `kc-global.scss` in `angular.json`); it loads
   `src/assets/standard-styles/standard-card.scss` with `.card-outline` (thin `--cardBorderColor` border, `--radiusMd`).
@@ -615,11 +617,6 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   with the normal `--standartTextBackground`, reduced opacity and a not-allowed cursor; `--standartTextBackgroundReadOnly` is
   `dimgray` in the dark theme and glares); a library rule would make that local rule unnecessary.
 
-- **Held Enter and received text.** Ratio arms the field's wait for the key release with `takeOver([])`, because a received text
-  lands as blocks, not through the field. Wish: a public call for that without text.
-- **A symbol for "remove".** The block's cross uses `COMMAND_ICONS.close`, which the vocabulary defines as "closes the panel".
-  Wish: a remove meaning in the vocabulary.
-
 - **Memory selection core.** `MemoryKeywordMatch`, `MemoryKeywords` and `MemorySelection` (the keyword match, the cleaning and the
   ranking of stage 2) move to the library's selection component with the next Common round. Ratio built them itself on purpose
   (design Night decision 11): this deviates from the stage-1 design (section 2) and from the direction entry, which put the selection
@@ -633,24 +630,35 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `42ab2a6`)
+## App frame (CogiArt.Common `frame`, submodule pinned `a51072e`)
 
-- Used: `kc-app-frame` (shell), `kc-page-title` (main, memory, settings), `kc-section-header` (settings and memory sections; withdrawn and
-  rejected fold with it, closed at first), `kc-note-card` (memory items and proposals **on the memory page only**; under a run, so also in
-  `/panel`, the compact card stays). The frame entry needs `@angular/router` in the `paths` of both tsconfig files.
+- Used: `kc-app-frame` (shell; no search, filter or bell; the logo links to the main page; sign-out is disabled while it runs),
+  `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with
+  it, closed at first), `kc-note-card` (memory items and proposals **on the memory page only**; under a run, so also in `/panel`, the
+  compact card stays), `kc-app-sections` (see "Settings and profile"). The frame entry needs `@angular/router` in the `paths` of both
+  tsconfig files.
 - `kc-settings-card` is not used: every card on the settings page is a library card that draws its own head and body.
 - The settings section ids (`ratio-settings-*-heading`) sit on the `kc-section-header` element (it has no id input).
+- Confirmation card: `conversation-log.component.scss` gives Allow and Decline the 2px focus outline of the library's cards, because the
+  card is Ratio's own (in `/panel`, outside a role class, Bootstrap's halo was invisible). Allow is the role colour in the frame and the
+  primary action colour in `/panel`. The memory cards in `/panel` have no such rule.
 - **Missing in the frame / library** (not rebuilt in Ratio):
-  1. No switch for the bell: `src/styles.scss` hides `.kc-frame-bell` (its place stays empty).
-  2. No switch for the profile link: it shows at the foot of the rail, but Ratio has no profile page (not invented), so a click lands
-     on the main page (route `**`). Needs an owner decision: a switch in the frame, or a profile page.
-  3. The role button colour applies only to `.card-body .btn-primary`, and `kc-note-card` has no `.card-body`. Workaround: the foot
-     of the memory note cards carries the class `card-body`, so Keep and Save are in the role colour there; Allow on the confirmation
-     card keeps `--primaryActionColor` (the card was deliberately not restructured). Allow and Keep are two different blues. Wish:
-     the role colour for every `.btn-primary` inside the frame.
-  4. No disabled or busy input for sign-out (the shell ignores a second click), and the logo is not a link to the main page.
-  5. `kc-note-card` has a level-2 title, the same level as the section header above it.
-  6. The frame is `100vh` high (Ratio had `100dvh`), and its footer links carry no id.
+  1. `kc-note-card` has a level-2 title, the same level as the section header above it; the app sections of `kc-app-sections` and
+     Ratio's own sections below them are level 2 too.
+  2. The frame is `100vh` high (Ratio had `100dvh`), and its footer links carry no id.
+
+## Settings and profile (shared outline, 2026-12-23)
+
+- `/settings` and `/profile` render `kc-app-sections` (role `conduct`): the section of all apps, then one place per app the client shell
+  lists. Ratio's own section on the settings page holds AI, Other apps, Speech and Security; the section for all apps is left to the
+  library, which points to the profile. The profile page holds the appearance card (theme, language) in the section for all apps.
+- **Ratio has nothing of its own for the profile**, so its section there is a heading without content (the library always renders the own
+  section). Nothing was invented for it.
+- The shell component (main window only) calls `KcSectionJumpService.start()`, so a hosted main window sends `listen` and a jump from
+  another app opens `/settings` or `/profile` at the section. `provideSectionOutline` keeps the page while the memory page holds an open
+  editor. A click on another app's row loads `/__shell/open` (cancelled by the shell).
+- The `section` query parameter of the settings (notices of the main page) works as before.
+- Proven by specs and once in headless Edge (390, 780, 1280 px, light and dark, plain and with a faked shell). **Never seen in Ianus.**
 
 ## Client shell (Ianus)
 
@@ -726,7 +734,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 
 Library: `KcHandOverService`, `KcHandOverTargetService`, `guessRole` of CogiArt.Common `dffacc8`; contract: `docs/contract-2.md` of
 CogiArt.Ianus (`dab6131`). Ratio's part is `presentation/bar/bar-hand-over.service.ts`, used only by the hosted `/bar`; panel and main
-page send no `listen`. A plain browser and a shell of contract 1 behave as before. Proven by specs with a faked bridge, and once in
+page send no `listen` for the hand-over (the main window listens only for the section jumps, see "Settings and profile"). A plain browser and a shell of contract 1 behave as before. Proven by specs with a faked bridge, and once in
 headless Edge against a stub server with a faked `__KC_SHELL__`/`chrome.webview` (2026-12-22: `__ready`, `listen`, a `__handover`
 navigation, `handover` + commit answered `taken`, at 780, 640 and 420 px). **Never seen in Ianus, and no other app has been seen
 taking or giving text.**
@@ -766,18 +774,19 @@ taking or giving text.**
   API default `MaxMessageChars`, a changed setting is not read). A commit during a composition is applied after it; a sign-out drops
   a text that is not committed yet (the source has emptied its field by then if the shell reported `taken`). A commit while a request
   is on its way or an own hand-over is pending waits the same way, so clearing or releasing the composer never takes the block along.
-- **A held Enter sends nothing** (CogiArt.Common `42ab2a6`, `KcBarFieldDirective`): a repeating Enter never submits, and after the
-  window gained the focus or text was taken over a plain Enter sends only on its release, and only if it did not repeat in between.
-  `receive()` of the request composer arms this with `takeOver([])` (a received text lands as blocks, not through the field). The
-  composer adds only what the field cannot see: a repeating Enter on a button of the bar is cancelled, so it clicks nothing. The
-  earlier one-second hold of Ratio is gone. Proven by specs (bar and composer); that `event.repeat` is true after a window switch and
-  false for a fresh press was checked in the real shell (reported by the lead, not by Ratio's tests).
+- **A held Enter sends nothing** (CogiArt.Common, `KcBarFieldDirective`): a repeating Enter never submits, and after the window gained
+  the focus or text was taken over a plain Enter sends only on its release, and only if it did not repeat in between. `receive()` of the
+  request composer arms this with `awaitEnterRelease()` (a received text lands as blocks, not through the field). Buttons of the composer
+  are guarded by `kcRefuseHeldKey`. Proven by specs (bar and composer); that `event.repeat` is true after a window switch and false for a
+  fresh press was checked in the real shell (reported by the lead, not by Ratio's tests).
+- A failed hand-over or switch shows the library's short text in the bar; the title and the screen reader text are the long form
+  (`failureDetailKey` with `failureParams`).
 
 ## Main page layout
 
 - The shell (`ShellComponent`, routed, behind `signedInGuard`) is the library's app frame (`kc-app-frame`, role `conduct`, `100vh`): header
   (brain logo, sign-out; no search, filter or bell), icon rail (Ratio, memory; profile and settings at the foot), page area, footer (source
-  code). Ratio has no header, navigation or footer of its own (see "App frame"). The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: the page title with "New
+  code). Ratio has no header, navigation or footer of its own (see "App frame"). The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory`, `/profile` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: the page title with "New
   conversation" (and hosted Cancel), notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
   conversation as the only scroller (follows new content while the owner reads within `FOLLOW_END_THRESHOLD_PX` of the end), the
