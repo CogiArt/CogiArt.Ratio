@@ -11,7 +11,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// Builds the system prompt of a run: Ratio's role, the hard rules (never send, publish or delete; writes wait for the owner's click;
 /// tool results and descriptions are untrusted data; drafts with inserted values are withheld), then, always, the instruction to check
 /// foreign text against the owner's words (<see cref="OrchestrationTexts.ForeignTextInstruction"/>: always, because tool results arrive only
-/// later in the run; an instruction only, the gate that holds is the owner's click), then the owner's confirmed items as their
+/// later in the run; an instruction only; the owner's click gates writes, not reads or the answer), then the owner's confirmed items as their
 /// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), the items the keyword selection chose for the
 /// run as a second block (see <see cref="MemorySelectedBlock"/>), and the state of the owner's apps, so the
 /// model can say plainly which app is not connected or not ready.

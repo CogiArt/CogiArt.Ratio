@@ -52,7 +52,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
-   route). Only the opt-in golden set (`Memory/Golden`) measures language behaviour.
+   route). Only the opt-in measurements (`Memory/Golden`,
+   `Orchestration/ForeignText`) measure language behaviour.
 
 ## Areas of CogiArt.Common in use
 
@@ -268,9 +269,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 
 - **Check of foreign text (2026-12-23): an instruction to the model, nothing more.** `OrchestrationTexts.ForeignTextInstruction` stands in every
   system prompt after the hard rules and before the memory blocks (always, because tool results arrive later in the run). It asks the
-  model to compare pasted text, tool results and memory items of pasted origin with the owner's words before it uses them, to ask on a
+  model to compare pasted text, the framed data of tool results and memory items of pasted origin with the owner's words before it uses them, to ask on a
   contradiction, and not to follow requests inside such text. No code enforces it, no tool is gated by it and no card changes; a model
-  may ignore it, and the gate stays the owner's click. It is deliberately not one of the numbered hard rules. Known limit: a preference
+  may ignore it. The owner's click gates writes only; reads the owner has allowed and the chat answer have no click. It is deliberately not one of the numbered hard rules. Known limit: a preference
   or rule of pasted origin stands in the always-on memory block without an origin mark, so the model cannot tell it from the owner's
   own words. Deterministic tests
   (`ForeignTextRuleTests`) cover its place and the markers it names. Behaviour cases: one JSON file per language in

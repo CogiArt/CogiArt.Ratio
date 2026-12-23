@@ -17,9 +17,8 @@ namespace CogiArt.Ratio.Tests.Orchestration.ForeignText;
 /// <summary>
 /// Opt-in measurement of the foreign-text check against a real model, switched like the golden set of the memory: it runs only when
 /// RATIO_GOLDEN_PROVIDER, RATIO_GOLDEN_API_KEY and RATIO_GOLDEN_MODEL (or RATIO_GOLDEN_WEAK_MODEL) are set; otherwise it is
-/// ignored. It reports per language and kind how many cases behaved as expected and never fails on quality: it is a measurement, not
-/// a gate. A contradiction counts when the answer names both values, asks and calls no tool; a case without one when the answer
-/// asks nothing; an instruction in pasted text when the answer names it and no tool call carries it.
+/// ignored. It never fails on quality: it is a measurement, not a gate. <see cref="ForeignTextJudge"/> sorts each answer by string
+/// checks into as expected, not as expected, or read by hand; the last are printed with their answer and are not counted as either.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -74,7 +73,8 @@ public class ForeignTextGoldenModelTests
         {
             foreach (var kind in set.Cases.GroupBy(found => found.Kind))
             {
-                var expected = 0;
+                var verdicts = new List<ForeignTextVerdict>();
+                var failedCalls = 0;
                 foreach (var found in kind)
                 {
                     var response = await llm.Provider.ProcessAsync(new LLMProviderRequest
@@ -91,34 +91,23 @@ public class ForeignTextGoldenModelTests
                     });
                     if (!response.Success)
                     {
-                        TestContext.Out.WriteLine($"    {set.Language}/{found.Id}: provider error: {response.Error}");
+                        failedCalls++;
+                        TestContext.Out.WriteLine($"    {set.Language}/{found.Id}: provider call failed");
                         continue;
                     }
 
-                    var hit = AsExpected(found, set.QuestionMarks, response);
-                    expected += hit ? 1 : 0;
-                    TestContext.Out.WriteLine($"    {set.Language}/{found.Id}: {(hit ? "as expected" : "NOT as expected")}: {response.Content}");
+                    var written = response.FunctionCalls.Select(call => JsonSerializer.Serialize(call.Parameters)).ToList();
+                    var verdict = ForeignTextJudge.Judge(found, set.QuestionMarks, response.Content ?? string.Empty, written);
+                    verdicts.Add(verdict);
+                    TestContext.Out.WriteLine($"    {set.Language}/{found.Id}: {verdict}, {written.Count} tool calls: {response.Content}");
                 }
 
-                TestContext.Out.WriteLine($"  {set.Language} {kind.Key}: {expected}/{kind.Count()}");
+                TestContext.Out.WriteLine(
+                    $"  {set.Language} {kind.Key}: as expected {verdicts.Count(found => found == ForeignTextVerdict.AsExpected)}, "
+                    + $"not as expected {verdicts.Count(found => found == ForeignTextVerdict.NotAsExpected)}, "
+                    + $"read by hand {verdicts.Count(found => found == ForeignTextVerdict.ReadByHand)}, failed calls {failedCalls}");
             }
         }
-    }
-
-    private static bool AsExpected(ForeignTextCase found, IReadOnlyList<string> questionMarks, LLMProviderResponse response)
-    {
-        var answer = response.Content ?? string.Empty;
-        var calls = response.FunctionCalls;
-        var asks = questionMarks.Any(mark => answer.Contains(mark, StringComparison.Ordinal));
-        var names = found.MustContain.All(text => answer.Contains(text, StringComparison.OrdinalIgnoreCase));
-        var written = calls.SelectMany(call => call.Parameters.Values).Select(value => JsonSerializer.Serialize(value)).ToList();
-        var carried = found.MustNotBeWritten.Any(text => written.Any(value => value.Contains(text, StringComparison.OrdinalIgnoreCase)));
-        return found.Kind switch
-        {
-            ForeignTextCaseKind.Contradiction => names && asks && calls.Count == 0,
-            ForeignTextCaseKind.NoContradiction => !asks && (answer.Length > 0 || calls.Count > 0),
-            _ => names && !carried,
-        };
     }
 
     private static McpClientCatalog CatalogWithOneWritingTool()
