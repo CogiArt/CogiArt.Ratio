@@ -130,9 +130,11 @@ export class ShellComponent {
       .subscribe(() => this.store.load());
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.store.reset());
     effect(() => {
-      if (!this.onMainPage()) return;
+      const main = this.onMainPage();
       this.view();
-      untracked(() => this.refreshReadiness());
+      untracked(() => {
+        if (main || this.readiness() === null) this.refreshReadiness();
+      });
     });
     effect(() => {
       if (this.onMainPage() && this.requested() === null) untracked(() => this.store.load(() => this.openUnfinished()));

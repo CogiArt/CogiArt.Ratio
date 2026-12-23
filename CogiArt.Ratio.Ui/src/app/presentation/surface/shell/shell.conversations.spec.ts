@@ -128,6 +128,13 @@ describe('ShellComponent, the start page', () => {
     expect(app.router.url).toBe('/ratio?conversation=current');
   });
 
+  it('counts what is missing on the bell also when another page opens first', async () => {
+    const app = await open([], '/settings');
+    for (const request of http().match('/api/readiness')) request.flush({ notices: [{ kind: 'NoModel', app: '' }] });
+    await settle(app);
+    expect(app.element.querySelector('.kc-frame-badge')?.textContent?.trim()).toBe('1');
+  });
+
   it('shows the current conversation when the list cannot be read', async () => {
     const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio');
     for (const request of http().match('/api/conversations')) request.flush('', { status: 500, statusText: 'Error' });

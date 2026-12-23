@@ -647,14 +647,16 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `c37e809`)
+## App frame (CogiArt.Common `frame`, submodule pinned `20f88d3`)
 
-- Used: `kc-app-frame` (shell; no search, filter or bell; the logo links to the main page; sign-out is disabled while it runs),
+- Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
+  `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
   `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with
-  it, closed at first), `kc-note-card` (memory items and proposals **on the memory page only**; under a run, so also in `/panel`, the
-  compact card stays), `kc-app-sections` (see "Settings and profile"). The frame entry needs `@angular/router` in the `paths` of both
+  it, closed at first), `kc-note-card` (conversation cards of the start page; memory items and proposals **on the memory page only**;
+  under a run, so also in `/panel`, the compact card stays), `kc-app-sections` (see "Settings and profile"). The frame entry needs `@angular/router` in the `paths` of both
   tsconfig files.
-- `kc-settings-card` is not used: every card on the settings page is a library card that draws its own head and body.
+- `kc-settings-card` is used once, for "Vorlieben" on the profile; every card on the settings page is a library card that draws its
+  own head and body.
 - Roboto comes from the library (`kc-fonts.scss` in `angular.json` `styles`, weights 400–700); Ratio has no font package of its own.
 - The settings section ids (`ratio-settings-*-heading`) sit on the `kc-section-header` element (it has no id input).
 - Confirmation card: `conversation-log.component.scss` gives Allow and Decline the 2px focus outline of the library's cards, because the
@@ -666,13 +668,17 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   1. `kc-note-card` has a level-2 title, the same level as the section header above it; the app sections of `kc-app-sections` and
      Ratio's own sections below them are level 2 too.
   2. The frame is `100vh` high (Ratio had `100dvh`), and its footer links carry no id.
+  3. `kc-note-card` cannot be a link or button: Ratio opens a conversation by a click on the card host and keeps a button in its
+     foot for the keyboard.
 
 ## Settings and profile (shared outline, 2026-12-23)
 
 - `/settings` and `/profile` render `kc-app-sections` (role `conduct`): the section of all apps, then one place per app the client shell
   lists. Order of the design: the profile holds first theme and language (all apps), then per app the sign-in to that app.
-- **Profile, Ratio's section:** "Security" with the authenticator card (incl. recovery codes) and the sign-in log. **Settings, Ratio's
-  section:** AI, Other apps, Speech; theme/language only as a pointer to the profile.
+- **Profile, Ratio's section:** "Vorlieben" (the active memory items of kind preference, read only, with a link to the memory; a
+  recovery session gets an error line there, the memory routes refuse it), then "Security" with the authenticator card (incl.
+  recovery codes) and the sign-in log. **Settings, Ratio's section:** Connected apps (with the tool permissions) first, then AI,
+  Speech; theme/language only as a pointer to the profile.
 - **No password change and no session list in the UI:** the library has the route `POST api/session/password` but no card
   (wish for CogiArt.Common); sign-out is the frame's header button. A card for either belongs on the profile.
 - A session opened with a recovery code gets the same profile page; the API refuses password and authenticator writes (library rule,
@@ -815,10 +821,29 @@ taking or giving text.**
 - A failed hand-over or switch shows the library's short text in the bar; the title and the screen reader text are the long form
   (`failureDetailKey` with `failureParams`).
 
+## Start page "Conversations" (2026-12-23)
+
+- `/ratio` is the list of conversations (one `kc-note-card` each: title, time, chips, one sentence, "what to do");
+  `/ratio?conversation=current` is the current conversation, `?conversation=<conversationId>` a finished other one (read only, its own
+  `RunConversationService` and log `ratio-past-log`, no composer). The main page stays mounted: the current conversation is only
+  `[hidden]` while the list shows, so runs, cards, traces and the unsent text survive, and showing it holds a waiting card's buttons.
+- `GET api/conversations` (owner cookie, no-store): the runs still in memory and **not closed**, grouped per conversation, at most 50,
+  working or waiting first, plus `keptMinutes` (the library's `RunLifetimeMinutes`). Reading it never counts as activity
+  (`ConversationListApiTests`). A recovery session gets only the current conversation. Nothing new is stored; no model call. A
+  conversation closed by "New conversation" is not listed (owner decision open: history).
+- **Only real states.** Chips: waiting for your yes, working, task (Ratio asked to confirm a write), please check (unknown outcome),
+  not carried out, cancelled, done. There is no "question" chip: nothing classifies a request that way. Filter: all, waiting, tasks,
+  done. Search: the text of all messages of a conversation. **A working or waiting conversation is never filtered or searched away.**
+  A card never allows or declines anything.
+- When the app starts on `/ratio` and the current conversation works or waits, it opens at once. When the list cannot be read, the
+  current conversation shows.
+- Bell (`ratio-attention-panel`): waiting conversations, conversations with an app to check, and the readiness notices. The count
+  stays until the conversation is closed or gone; there is no "read" state.
+
 ## Main page layout
 
 - The shell (`ShellComponent`, routed, behind `signedInGuard`) is the library's app frame (`kc-app-frame`, role `conduct`, `100vh`): header
-  (brain logo, sign-out; no search, filter or bell), icon rail (Ratio, memory; profile and settings at the foot), page area, footer (source
+  (brain logo, search, filter, bell, sign-out), icon rail (conversations, memory; profile and settings at the foot), page area, footer (source
   code). Ratio has no header, navigation or footer of its own (see "App frame"). The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory`, `/profile` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: the page title with "New
   conversation" (and hosted Cancel), notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
