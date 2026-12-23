@@ -657,14 +657,17 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - **Ratio has nothing of its own for the profile**, so its section there is a heading without content (the library always renders the own
   section). Nothing was invented for it.
 - The shell component (main window only) calls `KcSectionJumpService.start()`, so a hosted main window sends `listen` and a jump from
-  another app opens `/settings` or `/profile` at the section. `provideSectionOutline` keeps the page while the memory page holds an open
-  editor. A click on another app's row loads `/__shell/open` (cancelled by the shell).
+  another app opens `/settings` or `/profile` at the section. `provideSectionOutline` keeps the page while it holds input that would be lost
+  (below). A click on another app's row loads `/__shell/open` (cancelled by the shell).
 - The `section` query parameter of the settings (notices of the main page) works as before.
 - Proven by specs and once in headless Edge (390, 780, 1280 px, light and dark, plain and with a faked shell). A jump asking for
   height 120 landed at 120 on the settings; the profile page is too short to scroll, so a jump there cannot reach the asked height
   (686 at 800 px window height). **Never seen in Ianus.**
-- `provideSectionOutline` is Ratio's own answer and covers only the memory page: half-typed input in a settings card is lost when a
-  jump leaves the settings.
+- `provideSectionOutline` is Ratio's own answer: the library's cards expose no "unsaved" state, so it reads the page
+  (`section-outline.constants.ts`) and in doubt stays: memory editor, open dialog, recovery codes, unconfirmed authenticator secret,
+  password form, open connection panel, credentials form or rename field, saveable tool policy, filled field on settings or profile,
+  renew, confirm or connect still on the way. **These are the library's element names and ids**: after a library update run
+  `provide-section-outline.spec.ts`, and give a new card with typed or shown-once content its case there.
 
 ## Client shell (Ianus)
 
