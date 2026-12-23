@@ -5,7 +5,7 @@
  * Ratio's own section, the connected apps and what they may do first: in the section "AI" the library's LLM section (providers, models, model per task with the tasks
  * orchestration and summary, sync log, and the card "Settings from another app", which links the app that keeps the AI
  * providers; while no provider is entered it stands first and is recommended, AiSourceFirstDirective), in the section "Other apps" the connections and audit cards of the McpClient area (the apps on
- * this PC whose tools Ratio may use), and in the section "Speech" the recognition choice and the microphone test of the Speech area (the hint that the speech
+ * this PC whose tools Ratio may use), and in the section "Speech" the recognition choice, the microphone test, the voice (spoken replies on or off, voice, speech interruption) and the name list of the Speech area (the hint that the speech
  * service does not answer opens this section).
  * @param section - The section to bring into view when the page opens (a notice on the main page leads there, by the query parameter section of the route; an unknown name counts as none), or null
  */
@@ -16,7 +16,7 @@ import { KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent 
 import { KcBarRole } from '@cogiart/common/bar';
 import { KcLlmSettingsSectionComponent } from '@cogiart/common/llm';
 import { KcMcpClientAuditCardComponent, KcMcpClientConnectionsCardComponent } from '@cogiart/common/mcp-client';
-import { SpeechMicrophoneTestCardComponent, SpeechSettingsCardComponent } from '@cogiart/common/speech';
+import { SpeechGlossaryCardComponent, SpeechMicrophoneTestCardComponent, SpeechSettingsCardComponent, SpeechVoiceCardComponent } from '@cogiart/common/speech';
 import { SETTINGS_SECTION_HEADING_IDS, SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { toSettingsSection } from '../../../domain/helpers/settings-section.helper';
 import { AiSourceFirstDirective } from './ai-source-first.directive';
@@ -35,6 +35,8 @@ import { AiSourceFirstDirective } from './ai-source-first.directive';
     KcMcpClientAuditCardComponent,
     SpeechSettingsCardComponent,
     SpeechMicrophoneTestCardComponent,
+    SpeechVoiceCardComponent,
+    SpeechGlossaryCardComponent,
   ],
   templateUrl: './settings-page.component.html',
   styleUrl: './settings-page.component.scss',
