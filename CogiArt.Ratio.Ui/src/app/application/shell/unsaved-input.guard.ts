@@ -1,15 +1,17 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The leave question of the pages with input that is saved by a command: the library's kcUnsavedInputGuard while the owner is signed
- * in. Once the session has ended (sign-out, expiry) the page is left without a question: it must not stay on screen with its values.
+ * The leave question of the pages with input that is saved by a command: the library's kcUnsavedInputGuard. Only a session known to
+ * have ended (sign-out, expiry) leaves without a question: the page must not stay on screen with its values. An unknown state asks.
  */
 import { inject } from '@angular/core';
 import { CanDeactivateFn } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { kcUnsavedInputGuard } from '@cogiart/common/frame';
 
-const SIGNED_IN: SessionStateName = 'SignedIn';
+const ENDED: readonly SessionStateName[] = ['SignedOut', 'SetupRequired'];
 
-export const unsavedInputGuard: CanDeactivateFn<unknown> = (component, route, state, next) =>
-  inject(SessionStateService).state()?.state === SIGNED_IN ? kcUnsavedInputGuard(component, route, state, next) : true;
+export const unsavedInputGuard: CanDeactivateFn<unknown> = (component, route, state, next) => {
+  const session = inject(SessionStateService).state()?.state;
+  return session !== undefined && ENDED.includes(session) ? true : kcUnsavedInputGuard(component, route, state, next);
+};

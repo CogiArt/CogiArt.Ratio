@@ -4,8 +4,8 @@ CogiArt Ratio (kurz: die Ratio) ist die Schaltzentrale, die deine CogiArt-Apps a
 Spitex-Gruppe kam, und entwirf eine Antwort“), Ratio liest über Auditus und legt über Dictor einen Entwurf an. Fertig machst du
 die Arbeit immer in der App, der sie gehört: freigeben in Dictor, antworten in Auditus.
 
-**Stand: Ausbaustufe S2b (Orchestrierung im Hintergrund).** Es gibt die Anmeldung, die Einstellungen (Darstellung, Sprachmodell, Verbindungen zu
-anderen Apps, Sicherheit) und auf der Hauptseite das Gespräch mit Ratio: Du schreibst deine Anfrage, Ratio nutzt die Werkzeuge,
+**Stand: Ausbaustufe S2b (Orchestrierung im Hintergrund).** Es gibt die Anmeldung, das Profil (Darstellung und Sprache, Anmeldung bei Ratio), die Einstellungen (Sprachmodell, Verbindungen zu
+anderen Apps, Spracherkennung) und auf der Hauptseite das Gespräch mit Ratio: Du schreibst deine Anfrage, Ratio nutzt die Werkzeuge,
 die du in den verbundenen Apps erlaubt hast, und zeigt für alles, was schreibt, eine Karte mit „Erlauben“ und „Ablehnen“. Fehlt eine
 App oder das Sprachmodell, sagt Ratio das. Eine Anfrage läuft im Hintergrund weiter (bis zu 10 Minuten Arbeitszeit, deine
 Bedenkzeit zählt nicht); die Seite zeigt den Stand laufend, und mit „Abbrechen“ hältst du sie an. Braucht Dictor für einen Entwurf

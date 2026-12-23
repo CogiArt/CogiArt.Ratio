@@ -356,11 +356,22 @@ describe('leaving a page inside the app', { timeout: FULL_PAGE_TIMEOUT_MS }, () 
     expect(dialog()?.textContent).toContain('frame.discard-message');
   });
 
-  it('leaves untouched settings without a question', async () => {
-    const jump = await mounted('/profile', TOTP_ON);
+  it.each(['/settings', '/profile', '/memory'])('leaves the untouched page %s without a question', async (url) => {
+    const jump = await mounted(url, TOTP_ON);
+    if (url === '/memory') await jump.flush('/api/memory', memoryOverview([], [memoryCandidate()]));
 
     expect(await leave(jump)).toBe('/ratio');
     expect(dialog()).toBeNull();
+  });
+
+  it('still asks while the session state is unknown', async () => {
+    const jump = await mounted('/profile');
+    await jump.click('#kc-totp-start');
+    await jump.flush('/api/session/totp/enrolment', ENROLMENT);
+    jump.session.state.set(null);
+
+    expect(await leave(jump)).toBe('/profile');
+    expect(dialog()).not.toBeNull();
   });
 
   it('leaves for the sign-in page without a question when the session ended', async () => {

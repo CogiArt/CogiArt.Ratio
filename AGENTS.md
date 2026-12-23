@@ -680,7 +680,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   way (`section-outline.constants.ts`; **library element names and ids**, so after a library update run `provide-section-outline.spec.ts`).
   An opened but untouched connection panel or credentials form is no longer "unsaved".
 - `/memory`, `/profile` and `/settings` have `canDeactivate: [unsavedInputGuard]`: the library's `kcUnsavedInputGuard` ("Discard
-  changes?") while signed in; once the session ended (sign-out, expiry) the page is left without a question (a sign-out therefore does
+  changes?"); only once the session is known to have ended (sign-out, expiry) the page is left without a question (a sign-out therefore does
   not ask). Closing the window or tab is not covered.
 
 ## Client shell (Ianus)
