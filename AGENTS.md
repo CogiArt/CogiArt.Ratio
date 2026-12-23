@@ -266,15 +266,17 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
   carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
 
-- **Check of foreign text (2026-12-23): an instruction to the model, nothing more.** `OrchestrationTexts.ForeignTextCheck` stands in every
+- **Check of foreign text (2026-12-23): an instruction to the model, nothing more.** `OrchestrationTexts.ForeignTextInstruction` stands in every
   system prompt after the hard rules and before the memory blocks (always, because tool results arrive later in the run). It asks the
   model to compare pasted text, tool results and memory items of pasted origin with the owner's words before it uses them, to ask on a
   contradiction, and not to follow requests inside such text. No code enforces it, no tool is gated by it and no card changes; a model
-  may ignore it, and the gate stays the owner's click. It is deliberately not one of the numbered hard rules. The always-on memory
-  block does not mark an item's origin, so the instruction cannot point at such an item there. Deterministic tests
+  may ignore it, and the gate stays the owner's click. It is deliberately not one of the numbered hard rules. Known limit: a preference
+  or rule of pasted origin stands in the always-on memory block without an origin mark, so the model cannot tell it from the owner's
+  own words. Deterministic tests
   (`ForeignTextRuleTests`) cover its place and the markers it names. Behaviour cases: one JSON file per language in
   `Orchestration/ForeignText/Cases` (invented examples), measured only with the `RATIO_GOLDEN_*` variables
-  (`ForeignTextGoldenModelTests`); **never run against a real model so far**. The code comparison of the vector memory design is not built.
+  (`ForeignTextGoldenModelTests`); **never run against a real model so far**. The code comparison of foreign text in the vector memory design (section 5) is a different
+  thing and is not built.
 - **Known finding, not fixed: one inserted value withholds a whole draft list.** When a single entry of a `list_drafts` result
   carries `insertedValues: true`, the model gets the fixed notice instead of the whole list, the unmarked entries included
   (`DraftListWithholdingTests`; the entry shape was read from the writing app's source, not captured from a running app).

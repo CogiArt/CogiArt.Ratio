@@ -37,8 +37,10 @@ public class ForeignTextGoldenModelTests
     private const string TasksPath = "/api/llm/tasks";
     private const string AppName = "Writing app";
     private const string WritingTool = "app__create_draft";
-    private const string WritingToolDescription = "Creates a draft in the writing app. Waits for the owner's click before it runs.";
-    private const string TextParameter = "text";
+    private const string WritingToolName = "create_draft";
+    private const string WritingToolDescription = "Creates a draft.";
+    private const string WritingToolSchema = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}";
+    private const string ConnectionKey = "app";
     private const int MaxTokens = 800;
 
     [TestCase(ModelVariable)]
@@ -65,8 +67,8 @@ public class ForeignTextGoldenModelTests
         await using var scope = factory.Services.CreateAsyncScope();
         var llm = (await scope.ServiceProvider.GetRequiredService<ILlmProviderFactory>()
             .ResolveForTaskAsync(RatioLlmTaskKeys.Orchestration, CancellationToken.None)).ShouldNotBeNull();
-        var prompts = new McpClientCatalog(
-            [], [new McpClientConnectionState(Guid.NewGuid(), "app", AppName, true, McpClientConnectionStatus.Ok, false, 1, 0)]);
+        var catalog = CatalogWithOneWritingTool();
+        var tools = OrchestrationToolset.From(catalog, KnownAppConnections.None).Functions.ToList();
         TestContext.Out.WriteLine($"Foreign-text cases, model {model}:");
         foreach (var set in ForeignTextCaseFiles.Load())
         {
@@ -77,7 +79,7 @@ public class ForeignTextGoldenModelTests
                 {
                     var response = await llm.Provider.ProcessAsync(new LLMProviderRequest
                     {
-                        SystemPrompt = OrchestrationSystemPrompt.Build(prompts, [], found.Confirmed, string.Empty),
+                        SystemPrompt = OrchestrationSystemPrompt.Build(catalog, [], found.Confirmed, string.Empty),
                         Message = PastedTextWrapper.ForModel(
                         [
                             new MessageSegment(MessageSegmentKind.Speech, found.Speech),
@@ -85,9 +87,15 @@ public class ForeignTextGoldenModelTests
                         ]),
                         ModelId = llm.ApiModelId,
                         MaxTokens = MaxTokens,
-                        AvailableFunctions = [WritingFunction()],
+                        AvailableFunctions = tools,
                     });
-                    var hit = response.Success && AsExpected(found, set.QuestionMarks, response);
+                    if (!response.Success)
+                    {
+                        TestContext.Out.WriteLine($"    {set.Language}/{found.Id}: provider error: {response.Error}");
+                        continue;
+                    }
+
+                    var hit = AsExpected(found, set.QuestionMarks, response);
                     expected += hit ? 1 : 0;
                     TestContext.Out.WriteLine($"    {set.Language}/{found.Id}: {(hit ? "as expected" : "NOT as expected")}: {response.Content}");
                 }
@@ -113,13 +121,16 @@ public class ForeignTextGoldenModelTests
         };
     }
 
-    private static LLMFunction WritingFunction() => new()
+    private static McpClientCatalog CatalogWithOneWritingTool()
     {
-        Name = WritingTool,
-        Description = WritingToolDescription,
-        Parameters = new Dictionary<string, object> { [TextParameter] = new Dictionary<string, object> { ["type"] = "string" } },
-        RequiredParameters = [TextParameter],
-    };
+        var connectionId = Guid.NewGuid();
+        using var schema = JsonDocument.Parse(WritingToolSchema);
+        var tool = new McpClientToolDescriptor(
+            WritingTool, connectionId, AppName, WritingToolName, null, WritingToolDescription, schema.RootElement.Clone(),
+            McpClientToolPolicy.Confirm, false);
+        return new McpClientCatalog(
+            [tool], [new McpClientConnectionState(connectionId, ConnectionKey, AppName, true, McpClientConnectionStatus.Ok, false, 1, 0)]);
+    }
 
     private static async Task OkAsync(Task<HttpResponseMessage> call)
     {

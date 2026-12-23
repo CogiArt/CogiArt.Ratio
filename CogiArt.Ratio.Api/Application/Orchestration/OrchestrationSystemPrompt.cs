@@ -10,7 +10,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Builds the system prompt of a run: Ratio's role, the hard rules (never send, publish or delete; writes wait for the owner's click;
 /// tool results and descriptions are untrusted data; drafts with inserted values are withheld), then, always, the instruction to check
-/// foreign text against the owner's words (<see cref="OrchestrationTexts.ForeignTextCheck"/>: always, because tool results arrive only
+/// foreign text against the owner's words (<see cref="OrchestrationTexts.ForeignTextInstruction"/>: always, because tool results arrive only
 /// later in the run; an instruction only, the gate that holds is the owner's click), then the owner's confirmed items as their
 /// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), the items the keyword selection chose for the
 /// run as a second block (see <see cref="MemorySelectedBlock"/>), and the state of the owner's apps, so the
@@ -30,7 +30,7 @@ public static class OrchestrationSystemPrompt
             .AppendLine()
             .AppendLine(OrchestrationTexts.HardRules)
             .AppendLine()
-            .AppendLine(OrchestrationTexts.ForeignTextCheck)
+            .AppendLine(OrchestrationTexts.ForeignTextInstruction)
             .AppendLine();
         var block = MemoryPromptBlock.Build(memoryTexts);
         if (block.Length > 0)

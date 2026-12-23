@@ -1,7 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Globalization;
-using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Mcp.Tools;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Ratio.Api.Application.Memory;
@@ -14,7 +13,7 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// The instruction to check foreign text stands in every system prompt, once, after the hard rules and before the memory blocks and
+/// The instruction to compare foreign text stands in every system prompt, once, after the hard rules and before the memory blocks and
 /// the connections, and every marker it names really stands in the assembled message, tool result or memory block.
 /// </summary>
 [TestFixture]
@@ -24,25 +23,25 @@ public class ForeignTextRuleTests
     private static readonly McpClientCatalog NoApps = new([], []);
 
     [Test]
-    public void The_check_stands_after_the_hard_rules_and_before_the_memory_blocks()
+    public void The_instruction_stands_after_the_hard_rules_and_before_the_memory_blocks()
     {
         var selected = SelectedPastedBlock();
 
         var prompt = OrchestrationSystemPrompt.Build(NoApps, [], ["Keep answers short."], selected);
 
         var rules = prompt.IndexOf(OrchestrationTexts.HardRules, StringComparison.Ordinal);
-        var check = prompt.IndexOf(OrchestrationTexts.ForeignTextCheck, StringComparison.Ordinal);
+        var check = prompt.IndexOf(OrchestrationTexts.ForeignTextInstruction, StringComparison.Ordinal);
         check.ShouldBeGreaterThan(rules + OrchestrationTexts.HardRules.Length - 1);
-        prompt.LastIndexOf(OrchestrationTexts.ForeignTextCheck, StringComparison.Ordinal).ShouldBe(check);
+        prompt.LastIndexOf(OrchestrationTexts.ForeignTextInstruction, StringComparison.Ordinal).ShouldBe(check);
         prompt.IndexOf(MemoryTexts.PromptBlockHeading, StringComparison.Ordinal).ShouldBeGreaterThan(check);
         prompt.IndexOf(MemoryTexts.SelectedBlockHeading, StringComparison.Ordinal).ShouldBeGreaterThan(check);
         prompt.IndexOf(OrchestrationTexts.ConnectionsHeader, StringComparison.Ordinal).ShouldBeGreaterThan(check);
     }
 
     [Test]
-    public void The_check_is_there_without_memory_and_without_a_connected_app()
+    public void The_instruction_is_there_without_memory_and_without_a_connected_app()
     {
-        OrchestrationSystemPrompt.Build(NoApps, [], [], string.Empty).ShouldContain(OrchestrationTexts.ForeignTextCheck);
+        OrchestrationSystemPrompt.Build(NoApps, [], [], string.Empty).ShouldContain(OrchestrationTexts.ForeignTextInstruction);
     }
 
     [Test]
@@ -54,7 +53,7 @@ public class ForeignTextRuleTests
         {
             var named = string.Format(CultureInfo.InvariantCulture, marker, CodeWord);
             message.ShouldContain(named);
-            OrchestrationTexts.ForeignTextCheck.ShouldContain(named);
+            OrchestrationTexts.ForeignTextInstruction.ShouldContain(named);
         }
     }
 
@@ -68,15 +67,15 @@ public class ForeignTextRuleTests
 
         message.ShouldStartWith(OrchestrationTexts.ToolResultsOpening);
         message.ShouldContain(McpUntrustedFrame.FlagKey);
-        OrchestrationTexts.ForeignTextCheck.ShouldContain(OrchestrationTexts.ToolResultsOpening);
-        OrchestrationTexts.ForeignTextCheck.ShouldContain(McpUntrustedFrame.FlagKey);
+        OrchestrationTexts.ForeignTextInstruction.ShouldContain(OrchestrationTexts.ToolResultsOpening);
+        OrchestrationTexts.ForeignTextInstruction.ShouldContain(McpUntrustedFrame.FlagKey);
     }
 
     [Test]
     public void The_mark_it_names_for_a_pasted_memory_item_is_that_of_the_selected_block()
     {
         SelectedPastedBlock().ShouldContain(MemoryTexts.PastedOriginMark);
-        OrchestrationTexts.ForeignTextCheck.ShouldContain(MemoryTexts.PastedOriginMark);
+        OrchestrationTexts.ForeignTextInstruction.ShouldContain(MemoryTexts.PastedOriginMark);
     }
 
     private static string SelectedPastedBlock() =>
