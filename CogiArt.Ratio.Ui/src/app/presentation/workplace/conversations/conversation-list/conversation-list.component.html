@@ -17,7 +17,7 @@
   } @else if (store.visible().length === 0) {
     <p id="ratio-conversations-none" class="ratio-conversations-status" role="status">{{ 'ratio.conversations.none-found' | translate }}</p>
   } @else {
-    <div class="ratio-conversation-cards">
+    <div class="note-grid ratio-conversation-cards">
       @for (conversation of store.visible(); track conversation.id) {
         <kc-note-card
           class="ratio-conversation-card"
@@ -29,10 +29,10 @@
           <time kcNoteCardMeta [attr.datetime]="conversation.startedUtc">{{ conversation.startedUtc | date: timeFormat }}</time>
           <ng-container ngProjectAs="[kcNoteCardBadges]">
             @for (chip of chipsOf(conversation); track chip.key) {
-              <span class="chip" [class]="'chip ratio-chip-' + chip.tone">{{ chip.key | translate }}</span>
+              <span class="chip" [class]="'chip ratio-chip-' + chip.tone + (chip.tone === 'waiting' || chip.tone === 'check' ? ' chip-attention' : '')">{{ chip.key | translate }}</span>
             }
           </ng-container>
-          <p class="ratio-conversation-sentence">
+          <p class="note-excerpt ratio-conversation-sentence">
             @if (sentenceKey(conversation); as sentence) {
               {{ sentence.key | translate: { app: sentence.app } }}
             } @else {
@@ -40,8 +40,8 @@
             }
           </p>
           @if (todoOf(conversation); as todo) {
-            <p class="ratio-conversation-todo">
-              <span class="ratio-conversation-todo-label">{{ 'ratio.conversations.todo.label' | translate }}</span>
+            <p class="note-todo ratio-conversation-todo">
+              <span class="note-todo-label">{{ 'ratio.conversations.todo.label' | translate }}</span>
               <span>{{ todo.key | translate: { app: todo.app } }}</span>
             </p>
           }

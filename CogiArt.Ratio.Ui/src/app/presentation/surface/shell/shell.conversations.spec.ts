@@ -147,7 +147,7 @@ describe('ShellComponent, the start page', () => {
     await app.go('/settings');
     (app.element.querySelector('.kc-frame-bell') as HTMLButtonElement).click();
     await settle(app);
-    (app.element.querySelector('.ratio-attention-waiting') as HTMLButtonElement).click();
+    (app.element.querySelector('.ratio-attention-waiting') as HTMLAnchorElement).click();
     await settle(app);
     expect(app.router.url).toBe('/ratio?conversation=current');
   });
@@ -167,7 +167,7 @@ describe('ShellComponent, the start page', () => {
       async () => {
         (app.element.querySelector('.kc-frame-bell') as HTMLButtonElement).click();
         await settle(app);
-        (app.element.querySelector('.ratio-attention-waiting') as HTMLButtonElement).click();
+        (app.element.querySelector('.ratio-attention-waiting') as HTMLAnchorElement).click();
       },
     ];
     for (const openIt of openings) {
@@ -207,7 +207,7 @@ describe('ShellComponent, the start page', () => {
     await settle(app);
     (app.element.querySelector('.kc-frame-bell') as HTMLButtonElement).click();
     await settle(app);
-    await leave(() => (app.element.querySelector('.ratio-attention-waiting') as HTMLButtonElement).click());
+    await leave(() => (app.element.querySelector('.ratio-attention-waiting') as HTMLAnchorElement).click());
     TestBed.inject(NgbModal).dismissAll();
   });
 

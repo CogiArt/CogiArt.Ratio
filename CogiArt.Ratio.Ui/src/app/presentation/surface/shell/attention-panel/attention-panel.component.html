@@ -1,16 +1,22 @@
 <div id="ratio-attention" class="ratio-attention">
-  @for (conversation of waiting(); track conversation.id) {
-    <button type="button" class="btn btn-secondary btn-sm ratio-attention-entry ratio-attention-waiting" (click)="opened.emit(conversation)">
-      {{ 'ratio.attention.waiting' | translate: { title: conversation.title || ('ratio.chat.pasted-label' | translate) } }}
-    </button>
-  }
-  @for (conversation of toCheck(); track conversation.id) {
-    <button type="button" class="btn btn-secondary btn-sm ratio-attention-entry ratio-attention-check" (click)="opened.emit(conversation)">
-      {{ 'ratio.attention.check' | translate: { app: conversation.checkApps.join(', ') } }}
-    </button>
-  }
+  <ul class="bell-list">
+    @for (conversation of waiting(); track conversation.id) {
+      <li>
+        <a class="ratio-attention-waiting" [href]="conversationUrl" (click)="open($event, conversation)">
+          {{ 'ratio.attention.waiting' | translate: { title: conversation.title || ('ratio.chat.pasted-label' | translate) } }}
+        </a>
+      </li>
+    }
+    @for (conversation of toCheck(); track conversation.id) {
+      <li>
+        <a class="ratio-attention-check" [href]="conversationUrl" (click)="open($event, conversation)">
+          {{ 'ratio.attention.check' | translate: { app: conversation.checkApps.join(', ') } }}
+        </a>
+      </li>
+    }
+  </ul>
   <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
   @if (waiting().length === 0 && toCheck().length === 0 && notices().length === 0) {
-    <p id="ratio-attention-none" class="ratio-attention-none">{{ 'ratio.attention.none' | translate }}</p>
+    <p id="ratio-attention-none" class="bell-empty">{{ 'ratio.attention.none' | translate }}</p>
   }
 </div>

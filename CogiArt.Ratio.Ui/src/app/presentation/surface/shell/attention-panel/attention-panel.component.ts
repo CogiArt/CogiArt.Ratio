@@ -11,6 +11,7 @@
  */
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { RATIO_URL } from '../../../../domain/constants/app-paths.constants';
 import { SettingsSection } from '../../../../domain/constants/settings-sections.constants';
 import { ConversationOverview } from '../../../../domain/models/conversations/conversation-overview.interface';
 import { ConnectionNotice } from '../../../../domain/models/runs/connection-notice.interface';
@@ -20,7 +21,6 @@ import { ConnectionNoticesComponent } from '../../../shared/connection-notices/c
   selector: 'ratio-attention-panel',
   imports: [TranslateModule, ConnectionNoticesComponent],
   templateUrl: './attention-panel.component.html',
-  styleUrl: './attention-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttentionPanelComponent {
@@ -29,4 +29,11 @@ export class AttentionPanelComponent {
   readonly notices = input.required<readonly ConnectionNotice[]>();
   readonly opened = output<ConversationOverview>();
   readonly openSettings = output<SettingsSection>();
+
+  protected readonly conversationUrl = RATIO_URL;
+
+  protected open(event: Event, conversation: ConversationOverview): void {
+    event.preventDefault();
+    this.opened.emit(conversation);
+  }
 }

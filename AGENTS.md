@@ -647,7 +647,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `20f88d3`)
+## App frame (CogiArt.Common `frame`, submodule pinned `5810b7d`)
 
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),

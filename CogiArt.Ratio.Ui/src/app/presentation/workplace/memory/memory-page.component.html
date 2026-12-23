@@ -43,7 +43,7 @@
     @if (waiting().length > 0) {
       <section id="ratio-memory-waiting">
         <kc-section-header [heading]="'ratio.memory.page.waiting' | translate" />
-        <div class="ratio-memory-cards">
+        <div class="card-grid ratio-memory-cards">
           @for (candidate of waiting(); track candidate.id) {
             <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" />
           }
@@ -54,7 +54,7 @@
     @if (active().length > 0) {
       <section id="ratio-memory-active">
         <kc-section-header [heading]="'ratio.memory.page.active' | translate" />
-        <div class="ratio-memory-cards">
+        <div class="card-grid ratio-memory-cards">
           @for (item of active(); track item.id) {
             <ratio-memory-item-card [item]="item" [onPage]="true" (changed)="take($event)" />
           }
@@ -70,7 +70,7 @@
           controls="ratio-memory-withdrawn-body"
           (toggled)="withdrawnOpen.set(!withdrawnOpen())"
         />
-        <div id="ratio-memory-withdrawn-body" class="ratio-memory-cards" [hidden]="!withdrawnOpen()">
+        <div id="ratio-memory-withdrawn-body" class="card-grid ratio-memory-cards" [hidden]="!withdrawnOpen()">
           @for (item of withdrawn(); track item.id) {
             <ratio-memory-item-card [item]="item" [onPage]="true" (changed)="take($event)" />
           }
@@ -87,7 +87,7 @@
           (toggled)="rejectedOpen.set(!rejectedOpen())"
         />
         <div id="ratio-memory-rejected-body" [hidden]="!rejectedOpen()">
-          <div class="ratio-memory-cards">
+          <div class="card-grid ratio-memory-cards">
             @for (candidate of rejected(); track candidate.id) {
               <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" />
             }
@@ -97,7 +97,7 @@
               @if (rejected().length > 0) {
                 <kc-section-header [heading]="'ratio.memory.page.expired' | translate" />
               }
-              <div class="ratio-memory-cards">
+              <div class="card-grid ratio-memory-cards">
                 @for (candidate of expired(); track candidate.id) {
                   <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" />
                 }
