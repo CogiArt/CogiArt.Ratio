@@ -3,7 +3,9 @@
 /**
  * The hand-over of bar text between the apps (shell contract 2) as the hosted bar page uses it; without a shell of contract 2 it does
  * nothing. While the owner writes it guesses the role the text is meant for and changes only the icon and colour; the window switches
- * only on send (the guessed app) or on a click on the role icon (move to the next app of the ring; that choice stays for this text).
+ * only on send (the guessed app) or on a click on the role icon (the next app of the ring; with a shell that switches roles an empty
+ * field, or an app that takes no text, switches the window there without moving anything, otherwise the text is moved and that choice
+ * stays for this text).
  * It switches nothing while the bar is locked: a request on its way, a run that works or waits for a card (the bar's own accepted
  * request, what panel and main page announce, and a read when the bar is shown) or a closed block in the composer, which is never
  * split from the words around it. A text another app hands over lands as one pasted block, whatever origins it claims and whether or not
@@ -117,12 +119,23 @@ export class BarHandOverService {
     if (context === null || !this.active() || this.locked(context) || this.handOver.pending()) return;
     const composer = context.composer();
     if (composer.composing()) return;
-    const roles = BAR_ROLE_RING.filter((role) => this.handOver.availableRoles().includes(role));
+    const roles = BAR_ROLE_RING.filter((role) => this.ringRoles().includes(role));
     const next = roles[(roles.indexOf(this.shownRole()) + 1) % roles.length];
-    this.manual.set(next);
-    this.shownRole.set(next);
+    const switches = next !== KcBarRole.CONDUCT && this.handOver.switchableRoles().includes(next);
+    const staysHere = switches && (!composer.hasText() || !this.handOver.availableRoles().includes(next));
+    if (!staysHere) {
+      this.manual.set(next);
+      this.shownRole.set(next);
+    }
     this.noticeKey.set(null);
-    if (next !== KcBarRole.CONDUCT && composer.hasText()) void this.handOver.send(composer.handOverSource(), next, KcShellHandOverMode.MOVE);
+    if (next === KcBarRole.CONDUCT || (!switches && !composer.hasText())) return;
+    void this.handOver.pressRole(composer.handOverSource(), next);
+  }
+
+  /** The roles the icon steps through: with a shell that switches roles also those that take no text. */
+  private ringRoles(): readonly KcBarRoleName[] {
+    const switchable = this.handOver.switchableRoles();
+    return switchable.length > 1 ? switchable : this.handOver.availableRoles();
   }
 
   private refresh(context: BarHandOverContext): void {
@@ -137,6 +150,7 @@ export class BarHandOverService {
     const locked = this.locked(context);
     this.manual();
     this.handOver.availableRoles();
+    this.handOver.switchableRoles();
     untracked(() => {
       if (this.hadText && !hasText) {
         this.manual.set(null);
@@ -158,7 +172,7 @@ export class BarHandOverService {
   }
 
   private active(): boolean {
-    return this.bridge.listening() && this.handOver.availableRoles().length > 1;
+    return this.bridge.listening() && this.ringRoles().length > 1;
   }
 
   private locked(context: BarHandOverContext): boolean {

@@ -17,11 +17,14 @@ export function fakeShellBridge() {
   const listening = signal(false);
   const listeners = new Set<(message: KcShellMessage) => void>();
   const navigations: string[] = [];
+  const switches = signal(false);
   return {
     listening,
     self: signal<'conduct' | null>('conduct'),
     roles: signal<readonly KcShellRole[] | null>(SHELL_ROLES),
     start: () => listening.set(true),
+    switches,
+    switchesRole: () => switches(),
     navigate: (path: string) => void navigations.push(path),
     origin: () => 'http://127.0.0.1:5100',
     onMessage: (listener: (message: KcShellMessage) => void) => {
