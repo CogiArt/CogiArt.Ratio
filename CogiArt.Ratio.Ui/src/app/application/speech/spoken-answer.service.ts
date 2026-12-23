@@ -7,8 +7,10 @@
  * fixed announcement is said once per card; when it is answered, the answer is said once. Nothing else is ever spoken: no run that
  * was not sent here, no restored or reloaded run. The first utterance goes through the audio opened by the send; a later one (after a
  * decision made in another window) is read only if the browser allows audio without a click, else it stays text. silence stops the
- * voice and drops the run: a new send, a recording, leaving, sign-out, a new conversation, a closed panel, another window starting to
- * speak and, inside the client shell, a hidden window or a folded bar. This service never decides a confirmation.
+ * voice and drops the run: a new send, a recording (here or in another window), leaving, sign-out, a new conversation, a closed
+ * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
+ * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
+ * said then is dropped. This service never decides a confirmation.
  * @param runId - The id of the run the send of this window started
  */
 import { DOCUMENT } from '@angular/common';
@@ -25,6 +27,7 @@ import { spokenAnswer, spokenCards, Translate } from '../../domain/helpers/spoke
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { RunsService } from '../runs/runs.service';
+import { OtherRecordingsService } from './other-recordings.service';
 
 const VISIBILITY_EVENT = 'visibilitychange';
 const HIDDEN_STATE: DocumentVisibilityState = 'hidden';
@@ -36,6 +39,8 @@ export class SpokenAnswerService {
   private readonly channel = inject(ConversationChannelService);
   private readonly translator = inject(TranslateService);
   private readonly document = inject(DOCUMENT);
+  private readonly otherRecordings = inject(OtherRecordingsService);
+  private recordsHere: () => boolean = () => false;
   private readonly announced = new Set<string>();
   private readonly translate: Translate = (key, params) => this.translator.instant(key, params) as string;
   private following: Subscription | null = null;
@@ -52,7 +57,7 @@ export class SpokenAnswerService {
     const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
       if (message.type === KcShellMessageType.FOLDED) this.silence();
     });
-    merge(this.channel.signedOut, this.channel.cleared, this.channel.closed, this.channel.speaking)
+    merge(this.channel.signedOut, this.channel.cleared, this.channel.closed, this.channel.speaking, this.channel.recordingStarted)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.silence());
     this.channel.cardSettled.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -69,6 +74,11 @@ export class SpokenAnswerService {
       leaveShell();
       this.silence();
     });
+  }
+
+  /** The composer of the page tells how to ask whether its recording is idle. */
+  watchRecording(records: () => boolean): void {
+    this.recordsHere = records;
   }
 
   prepare(): void {
@@ -124,7 +134,7 @@ export class SpokenAnswerService {
   }
 
   private say(words: string): void {
-    if (!this.output.enabled()) return;
+    if (!this.output.enabled() || this.recordsHere() || this.otherRecordings.active()) return;
     if (!this.primed) {
       void this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words);
       return;

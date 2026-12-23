@@ -8,7 +8,8 @@
  * meanwhile), the panel announces a new conversation and that it was closed, and a sign-out is announced so every other window
  * empties itself at once (the event only, no content). A sign-in or setup is announced the same way so the other windows read the
  * session state again, and panel and main page say when a card they showed no longer waits (event only; the bar drops its hint about
- * it), and a window that starts to read aloud says so, so the others stop their voice (the event only). Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
+ * it), and a window that starts to read aloud says so, so the others stop their voice (the event only). A window that records says when the
+ * recording begins and ends (with a random id of its recorder, never content), so no window speaks into that microphone. Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
 import { filter, map, Observable } from 'rxjs';
@@ -17,6 +18,8 @@ import {
   CARD_WAITING_MESSAGE,
   CONVERSATION_CLEARED_MESSAGE,
   PANEL_CLOSED_MESSAGE,
+  RECORDING_ENDED_MESSAGE,
+  RECORDING_STARTED_MESSAGE,
   RUN_ACCEPTED_MESSAGE,
   RUN_ACTIVITY_MESSAGE,
   RUN_ID_PATTERN,
@@ -42,6 +45,11 @@ function runActivity(data: unknown): RunActivity | null {
   return type === RUN_ACTIVITY_MESSAGE && isRunId(runId) && typeof open === 'boolean' ? { runId, open } : null;
 }
 
+function recorderId(type: string, data: unknown): string | null {
+  const fields = fieldsOf(data);
+  return fields['type'] === type && isRunId(fields['recorderId']) ? fields['recorderId'] : null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ConversationChannelService {
   private readonly channel = inject(ConversationBroadcastChannel);
@@ -58,6 +66,9 @@ export class ConversationChannelService {
   readonly cardSettled: Observable<void> = this.event(CARD_SETTLED_MESSAGE);
 
   readonly speaking: Observable<void> = this.event(SPEAKING_MESSAGE);
+
+  readonly recordingStarted: Observable<string> = this.recorders(RECORDING_STARTED_MESSAGE);
+  readonly recordingEnded: Observable<string> = this.recorders(RECORDING_ENDED_MESSAGE);
 
   readonly activity: Observable<RunActivity> = this.channel.messages.pipe(
     map(runActivity),
@@ -96,8 +107,23 @@ export class ConversationChannelService {
     this.channel.post({ type: SPEAKING_MESSAGE });
   }
 
+  announceRecordingStarted(recorderId: string): void {
+    this.channel.post({ type: RECORDING_STARTED_MESSAGE, recorderId });
+  }
+
+  announceRecordingEnded(recorderId: string): void {
+    this.channel.post({ type: RECORDING_ENDED_MESSAGE, recorderId });
+  }
+
   announceCardWaiting(): void {
     this.channel.post({ type: CARD_WAITING_MESSAGE });
+  }
+
+  private recorders(type: string): Observable<string> {
+    return this.channel.messages.pipe(
+      map((data) => recorderId(type, data)),
+      filter((id) => id !== null),
+    );
   }
 
   private event(type: string): Observable<void> {

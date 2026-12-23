@@ -16,6 +16,13 @@ const SPEAKING_FILES: readonly string[] = [
   'src/app/domain/helpers/spoken-words.helper.ts',
   'src/app/domain/constants/voice.constants.ts',
 ];
+const SENDING_FILES: readonly string[] = [
+  'src/app/presentation/shared/request-composer/request-composer.component.ts',
+  'src/app/presentation/shared/request-composer/request-composer.component.html',
+  'src/app/presentation/bar/bar-page.component.ts',
+  'src/app/presentation/bar/bar-page.component.html',
+  'src/app/presentation/workplace/main/main-page.component.ts',
+];
 const PROVIDING_FILES: readonly string[] = [
   'src/app/presentation/bar/bar-page.component.ts',
   'src/app/presentation/workplace/main/main-page.component.ts',
@@ -37,6 +44,12 @@ describe('the voice of Ratio', () => {
 
     expect(speaking).toHaveLength(SPEAKING_FILES.length);
     expect(speaking.filter((file) => DECIDING.test(file.source)).map((file) => file.path)).toEqual([]);
+  });
+
+  it('has no way to decide in the windows that speak', () => {
+    const sources = SENDING_FILES.map((path) => ({ path, source: readFileSync(join(UI_ROOT, path), 'utf8') }));
+
+    expect(sources.filter((file) => DECIDING.test(file.source)).map((file) => file.path)).toEqual([]);
   });
 
   it('is provided only by the windows that send', () => {

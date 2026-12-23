@@ -99,6 +99,76 @@ describe.each([
     expect(output.said()).toEqual([]);
   });
 
+  const type = (text: string): void => {
+    const field = element.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
+    field.dispatchEvent(beforeInput('insertText', text));
+    field.value = text;
+    field.dispatchEvent(inputEvent('insertText', text));
+    refresh();
+  };
+
+  it('ends a running recording on send, keeps the typed words and reads the answer', () => {
+    const speech = composerOf(fixture).speech;
+    type('Hi');
+    void speech.toggle();
+    expect(speech.phase()).not.toBe('idle');
+
+    (element.querySelector('.kc-bar-send') as HTMLButtonElement).click();
+
+    expect(speech.phase()).toBe('idle');
+    const post = http.expectOne((request) => request.method === 'POST' && request.url === '/api/runs');
+    expect(post.request.body.segments).toEqual([{ kind: 'Speech', text: 'Hi' }]);
+    post.flush(workingRun(RUN_A, 1));
+    refresh();
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+    expect(output.said()).toEqual(['Here you go.']);
+  });
+
+  it('tells the other windows that it records and that it stopped', () => {
+    const speech = composerOf(fixture).speech;
+
+    void speech.toggle();
+    refresh();
+    expect(channel.announceRecordingStarted).toHaveBeenCalledTimes(1);
+    expect(channel.announceRecordingEnded).not.toHaveBeenCalled();
+    speech.cancel();
+    refresh();
+
+    expect(channel.announceRecordingEnded).toHaveBeenCalledTimes(1);
+    expect(channel.announceRecordingEnded.mock.calls[0]).toEqual(channel.announceRecordingStarted.mock.calls[0]);
+  });
+
+  it('tells the other windows that it stopped when the page ends while it records', () => {
+    void composerOf(fixture).speech.toggle();
+    refresh();
+
+    fixture.destroy();
+
+    expect(channel.announceRecordingEnded).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls silent on Escape in the field', () => {
+    send();
+    output.stop.mockClear();
+
+    element.querySelector('#ratio-chat-input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+
+    expect(output.stop).toHaveBeenCalled();
+    expect(output.said()).toEqual([]);
+  });
+
+  it('falls silent when another app hands text over', () => {
+    send();
+    output.stop.mockClear();
+
+    composerOf(fixture).receive([{ kind: 'Pasted', text: 'From elsewhere' }]);
+    tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
+
+    expect(output.stop).toHaveBeenCalled();
+    expect(output.said()).toEqual([]);
+  });
+
   it('offers to stop while the voice speaks, and that drops the answer', () => {
     send();
     expect(element.querySelector('#ratio-chat-voice-stop')).toBeNull();

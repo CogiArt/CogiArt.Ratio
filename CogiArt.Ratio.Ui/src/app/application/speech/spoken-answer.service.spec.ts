@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { SpeechInput } from '@cogiart/common/speech';
 import { fakeShellBridge, shellBridgeProvider } from '../../testing/fake-shell-bridge.testing';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { fakeSpeechOutput, speechOutputProvider } from '../../testing/fake-speech-output.testing';
@@ -9,10 +10,13 @@ import { ratioTestProviders } from '../../testing/ratio-test-providers.testing';
 import { answeredRun, CARD_A, CARD_B, RUN_A, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { hostedShellHost } from '../../testing/shell-host.testing';
 import { POLL_INTERVAL_MS } from '../../domain/constants/run.constants';
+import { OTHER_RECORDING_TIMEOUT_MS } from '../../domain/constants/voice.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { SpokenAnswerService } from './spoken-answer.service';
 
 const URL = `/api/runs/${RUN_A}?after=0`;
+const RECORDER_A = '11111111-1111-4111-8111-111111111111';
+const RECORDER_B = '22222222-2222-4222-8222-222222222222';
 
 describe('SpokenAnswerService', () => {
   let output: ReturnType<typeof fakeSpeechOutput>;
@@ -167,6 +171,58 @@ describe('SpokenAnswerService', () => {
     send();
     bridge.post({ type: 'folded' } as never);
     quiet();
+  });
+
+  it('says nothing while the recording of this window is not idle', () => {
+    setup();
+    let recording = true;
+    service.watchRecording(() => recording);
+    send();
+
+    poll(waitingRun(RUN_A, 1, CARD_A));
+    expect(output.said()).toEqual([]);
+    recording = false;
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+
+    expect(output.said()).toEqual(['Done.']);
+  });
+
+  it('falls silent when another window starts to record', () => {
+    setup();
+    send();
+
+    channel.recordingStarted.next(RECORDER_A);
+
+    expect(output.stop).toHaveBeenCalled();
+    quiet();
+  });
+
+  it('does not start to speak while another window records, until every recording there ended', () => {
+    setup();
+    channel.recordingStarted.next(RECORDER_A);
+    channel.recordingStarted.next(RECORDER_B);
+    send();
+    channel.recordingEnded.next(RECORDER_A);
+    poll(waitingRun(RUN_A, 1, CARD_A));
+    expect(output.said()).toEqual([]);
+
+    channel.recordingEnded.next(RECORDER_B);
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+
+    expect(output.said()).toEqual(['Done.']);
+  });
+
+  it('forgets a recording of a window that closed without saying so, after the longest a recording lasts', () => {
+    setup();
+    channel.recordingStarted.next(RECORDER_A);
+    vi.advanceTimersByTime(OTHER_RECORDING_TIMEOUT_MS - POLL_INTERVAL_MS - 1);
+    send();
+    poll(workingRun(RUN_A, 1));
+    expect(OTHER_RECORDING_TIMEOUT_MS).toBeGreaterThan(SpeechInput.RECORDING_SECONDS * 1000);
+    vi.advanceTimersByTime(1);
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+
+    expect(output.said()).toEqual(['Done.']);
   });
 
   it('tells the other windows when this one starts to speak', () => {

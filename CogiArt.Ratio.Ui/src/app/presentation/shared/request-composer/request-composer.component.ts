@@ -12,7 +12,9 @@
  * (receive), sends a plain Enter only on its release. The composer adds what the field cannot see: a repeating Enter on one of the
  * buttons in the bar is cancelled, so it never clicks.
  * A recording or talk that begins silences the voice and drops the spoken answer (SpokenAnswerService of the page); while Ratio reads
- * aloud a command stops it, and a quiet line says why a reply could not be spoken.
+ * aloud a command stops it, and a quiet line says why a reply could not be spoken. Escape and a taken-over text silence it too. A send
+ * ends a recording that starts or runs and drops what it heard (the written words go out), so the spoken answer never reaches an open
+ * microphone. Start and end of a recording are announced to the other windows (ConversationChannelService).
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
  * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
@@ -43,7 +45,7 @@
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
-import { ChangeDetectionStrategy, Component, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   KcBarComponent,
   KcBarDictation,
@@ -76,9 +78,12 @@ import {
 } from '../../../domain/constants/run.constants';
 import { SPOKEN_KEYS } from '../../../domain/constants/voice.constants';
 import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
+import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
 import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-origin.helper';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
+
+const isMicrophoneOpen = (phase: string): boolean => phase === 'starting' || phase === 'recording';
 
 @Component({
   selector: 'ratio-request-composer',
@@ -99,6 +104,9 @@ export class RequestComposerComponent {
   readonly speech = inject(SpeechInputController);
   readonly voice = inject(SpeechOutputController);
   private readonly spokenAnswer = inject(SpokenAnswerService, { optional: true });
+  private readonly channel = inject(ConversationChannelService);
+  private readonly recorderId = crypto.randomUUID();
+  private announcedPhase: string | null = null;
   readonly stopVoiceKey = SPOKEN_KEYS.stop;
   readonly stopVoiceIcon = faVolumeXmark;
   readonly busy = input(false);
@@ -149,14 +157,32 @@ export class RequestComposerComponent {
     effect(() => {
       if (this.speech.status() !== null) untracked(() => this.voice.refresh());
     });
+    this.spokenAnswer?.watchRecording(() => this.speech.phase() !== 'idle');
     effect(() => {
-      if (this.speech.phase() !== 'idle') untracked(() => this.silenceVoice());
+      const phase = this.speech.phase();
+      untracked(() => {
+        if (phase !== 'idle') this.silenceVoice();
+        this.announceRecording(isMicrophoneOpen(phase) ? phase : null);
+      });
     });
+    inject(DestroyRef).onDestroy(() => this.announceRecording(null));
   }
 
   silenceVoice(): void {
     if (this.spokenAnswer) this.spokenAnswer.silence();
     else this.voice.stop();
+  }
+
+  private announceRecording(phase: string | null): void {
+    if (phase === this.announcedPhase) return;
+    this.announcedPhase = phase;
+    if (phase === null) this.channel.announceRecordingEnded(this.recorderId);
+    else this.channel.announceRecordingStarted(this.recorderId);
+  }
+
+  onEscape(): void {
+    this.silenceVoice();
+    this.escaped.emit();
   }
 
   send(submission: KcBarSubmission): void {
@@ -169,6 +195,7 @@ export class RequestComposerComponent {
       return;
     }
 
+    if (isMicrophoneOpen(this.speech.phase())) this.speech.cancel();
     this.submitted.emit(segments);
   }
 
@@ -186,6 +213,7 @@ export class RequestComposerComponent {
 
   /** Puts the closed segments of a text from elsewhere behind the owner's words. */
   receive(received: readonly RequestSegment[]): void {
+    this.silenceVoice();
     this.field().awaitEnterRelease();
     this.segments.update((segments) => [...messageSegments(segments, this.field().takeSubmission()), ...received]);
     this.draft.set('');

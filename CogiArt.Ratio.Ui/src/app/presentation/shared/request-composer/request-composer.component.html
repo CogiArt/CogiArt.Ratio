@@ -13,7 +13,7 @@
   [escapeScope]="escapeScope()"
   (moveStarted)="moveStarted.emit()"
   (foldRequested)="foldRequested.emit()"
-  (escaped)="escaped.emit()"
+  (escaped)="onEscape()"
   (conversationToggled)="conversationToggled.emit()"
   [multiline]="true"
   [canSend]="canSend()"
