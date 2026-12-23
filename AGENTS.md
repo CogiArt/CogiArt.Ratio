@@ -839,13 +839,19 @@ taking or giving text.**
   send handler, `follow(runId)` after acceptance); it reads that run every second while spoken replies are on (so the bar polls
   its own run then). The voice state is asked once the recognition status answered. The panel and the
   hosted main page never speak. A window that starts to speak says so on the channel (event only) and the others stop.
+- **Never into a microphone (rule 6):** a send ends a recording that is starting or running and drops what it heard (the written
+  text goes out). Nothing is said while this window's recording is not idle, also while its words are still recognised; what would
+  have been said then is dropped. A recording announces start and end on the channel (event and a random recorder id, no content):
+  other windows fall silent at once and say nothing until it ends, at most 35 s after its last announcement
+  (`OtherRecordingsService`).
 - **What is said:** the run's last answer, prefixed by a fixed sentence when `RunView.foreignContent` is set (pasted text or any
-  tool call in the conversation, kept by continued runs); or, when cards wait, fixed sentences only (the plain card's `what`/`effect`
+  tool call in the conversation, or a remembered item of pasted origin in the prompt, kept by continued runs); or, when cards wait, fixed sentences only (the plain card's `what`/`effect`
   keys or a generic one, plus the app name). Never the model's words, arguments, title or tool name of a card.
 - **Voice never decides.** The speech code names no decision (guard `spoken-answer.guard.spec.ts`); dictation only writes into the
   field and the owner sends.
-- **Silenced by:** a new send, a recording (also speech interruption), the stop command in the bar, Escape, fold, hidden answer, a
-  hand-over, the role icon, cancel, New conversation, leaving the main page, sign-out, session end, and inside the shell a hidden window.
+- **Silenced by:** a new send, a recording (also speech interruption, also in another window), the stop command in the bar, Escape
+  (hosted bar: anywhere on the page; main page and browser `/bar`: from inside the bar), fold, hidden answer, a hand-over in either
+  direction, the role icon, cancel, New conversation, leaving the main page, sign-out, session end, and inside the shell a hidden window.
 - **Outbound:** text goes to Ratio's own `api/speech/synthesize`; the server sends it only to `Speech:LocalSttUrl` (Klacks.Stt,
   the same service as recognition) and only with the local engine (a cloud engine answers `NotConfigured`). The library sets no
   host rule on that address. Nothing in the UI assumes browser and server share a machine; the microphone needs a secure context
@@ -859,7 +865,7 @@ taking or giving text.**
   library. When the voice cannot speak (also for a language it lacks, if the service refuses it) the composer shows the library's
   hint and the text stays. The library has no own message "no voice for this language", and what Klacks.Stt does with a language
   it has no voice for is not verified.
-- **Open decisions on the mark:** remembered items pasted by command stand in the prompt without setting `foreignContent`; the flag
+- **Open decisions on the mark:** the flag
   stays for the whole conversation. The "others stop" signal is a BroadcastChannel (same browser only); a second device stays
   silent because a window speaks only its own sends.
 
