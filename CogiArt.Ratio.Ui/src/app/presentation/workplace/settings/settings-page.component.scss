@@ -5,6 +5,7 @@ $breakpoint-phone: 480px;
 
 .ratio-settings-row {
   flex-wrap: wrap;
+  padding-top: 0;
   row-gap: var(--space2xl);
 }
 
@@ -35,7 +36,7 @@ $breakpoint-phone: 480px;
 }
 
 .container-profile-small {
-  width: min(400px, 100%);
+  width: min(460px, 100%);
   border-radius: var(--radiusMd);
   background-color: var(--backgroundColorCard);
 }

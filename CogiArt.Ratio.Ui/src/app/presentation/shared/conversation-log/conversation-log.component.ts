@@ -3,7 +3,7 @@
 /**
  * The conversation of the page's RunConversationService: the owner's and Ratio's messages run by run (pasted segments marked), a
  * confirmation card for every waiting call (app, tool, exactly the stored arguments, until when; Allow and Decline, enabled only while
- * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page), the call notices (never with a retry button), why a run stopped and the run's memory part.
+ * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
@@ -15,6 +15,7 @@ import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component,
 import { TranslateModule } from '@ngx-translate/core';
 import {
   APPROVE,
+  BUTTON_ACTIVATION_KEYS,
   CALL_NOTICE_KEYS,
   CHAT_EMPTY_KEY,
   DECISION_TRACE_KEYS,
@@ -113,6 +114,12 @@ export class ConversationLogComponent {
   onLogScroll(): void {
     const log = this.chatLog().nativeElement;
     this.followEnd = log.scrollHeight - log.scrollTop - log.clientHeight <= FOLLOW_END_THRESHOLD_PX;
+  }
+
+  refuseHeldKey(event: KeyboardEvent): void {
+    if (event.repeat && BUTTON_ACTIVATION_KEYS.includes(event.key)) {
+      event.preventDefault();
+    }
   }
 
   callNoticeKey(notice: CallNotice): string {

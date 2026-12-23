@@ -19,6 +19,7 @@ export type ConfirmationDecision = 'Approve' | 'Decline';
 
 export const APPROVE: ConfirmationDecision = 'Approve';
 export const DECLINE: ConfirmationDecision = 'Decline';
+export const BUTTON_ACTIVATION_KEYS: readonly string[] = ['Enter', ' '];
 export const OWNER_ROLE: RunMessageRole = 'Owner';
 export const STOPPED: RunStatus = 'Stopped';
 export const WORKING: RunStatus = 'Working';

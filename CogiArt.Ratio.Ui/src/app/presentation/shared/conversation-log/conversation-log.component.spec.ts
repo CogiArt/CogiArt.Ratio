@@ -77,6 +77,22 @@ describe('the scrolling of the conversation', () => {
     vi.useRealTimers();
   });
 
+  it.each(['Enter', ' '])('takes a repeating %j keydown away from both buttons of a card, a first press stays', (key) => {
+    const { conversation, log, show } = render();
+    conversation.append(waitingRun(RUN_A, 1, CARD_A));
+    show();
+    const press = (selector: string, repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      log.querySelector('#ratio-confirm-' + CARD_A + ' ' + selector)!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    for (const selector of ['.ratio-confirm-approve', '.ratio-confirm-decline']) {
+      expect(press(selector, true)).toBe(true);
+      expect(press(selector, false)).toBe(false);
+    }
+  });
+
   it('follows new content while no card is shown', () => {
     const { conversation, log, show } = render();
 
