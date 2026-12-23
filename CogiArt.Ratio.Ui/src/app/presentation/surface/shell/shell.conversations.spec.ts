@@ -1,8 +1,11 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { HttpTestingController } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { KcShellHostService } from '@cogiart/common/core';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
+import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { conversation } from '../../../testing/conversation-fixtures.testing';
@@ -38,6 +41,23 @@ const answeredRun = (id: string, text: string): RunView => ({
   memory: EMPTY_RUN_MEMORY,
 });
 
+const waitingRun: RunView = {
+  ...answeredRun(WAITING.id, 'Draft it'),
+  status: 'AwaitingConfirmation',
+  pending: [
+    {
+      id: 'eeeeeeee-5555-5555-5555-555555555555',
+      connectionName: 'Dictor',
+      toolName: 'create_draft',
+      title: null,
+      arguments: '{}',
+      expiresUtc: WAITING.decideByUtc!,
+      earlierCallMayHaveRun: false,
+    },
+  ],
+};
+
+const held = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, CARD_HOLD_MS + 50));
 const http = (): HttpTestingController => TestBed.inject(HttpTestingController);
 const settle = async (app: RatioApp): Promise<void> => {
   app.fixture.detectChanges();
@@ -126,6 +146,54 @@ describe('ShellComponent, the start page', () => {
     (app.element.querySelector('.ratio-attention-waiting') as HTMLButtonElement).click();
     await settle(app);
     expect(app.router.url).toBe('/ratio?conversation=current');
+  });
+
+  it('holds the buttons of a waiting card again when it is opened from the list or the bell', async () => {
+    const app = await open([WAITING], '/ratio?conversation=current');
+    const answerRestore = async (): Promise<void> => {
+      for (const request of http().match('/api/runs/current')) request.flush({ runIds: [WAITING.id] });
+      await settle(app);
+      for (const request of http().match((sent) => sent.url === `/api/runs/${WAITING.id}`)) request.flush(waitingRun);
+      await settle(app);
+    };
+    await answerRestore();
+    const approve = () => app.element.querySelector('.ratio-confirm-approve') as HTMLButtonElement;
+    const openings = [
+      async () => (app.element.querySelector('.ratio-conversation-open') as HTMLButtonElement).click(),
+      async () => {
+        (app.element.querySelector('.kc-frame-bell') as HTMLButtonElement).click();
+        await settle(app);
+        (app.element.querySelector('.ratio-attention-waiting') as HTMLButtonElement).click();
+      },
+    ];
+    for (const openIt of openings) {
+      await app.go('/ratio');
+      for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptMinutes: 30 });
+      await held();
+      await settle(app);
+      expect(approve().disabled).toBe(false);
+      await openIt();
+      await settle(app);
+      await answerRestore();
+      expect(approve().disabled).toBe(true);
+      expect(document.activeElement).not.toBe(approve());
+      await held();
+      await settle(app);
+      expect(approve().disabled).toBe(false);
+    }
+  });
+
+  it('shows no request input in the list and in a past conversation inside the client shell', async () => {
+    const hosted = [{ provide: KcShellHostService, useValue: { isHosted: signal(true), contract: signal(1) } }];
+    const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio', hosted);
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [CURRENT, OTHER], keptMinutes: 30 });
+    await settle(app);
+    expect(app.element.querySelector('ratio-conversation-list')).not.toBeNull();
+    expect(app.element.querySelector('ratio-request-composer')).toBeNull();
+    (app.element.querySelectorAll('.ratio-conversation-open')[1] as HTMLButtonElement).click();
+    await settle(app);
+    expect(app.element.querySelector('ratio-past-conversation')).not.toBeNull();
+    expect(app.element.querySelector('ratio-request-composer')).toBeNull();
   });
 
   it('counts what is missing on the bell also when another page opens first', async () => {

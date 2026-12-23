@@ -123,6 +123,22 @@ public class ConversationListApiTests
     }
 
     [Test]
+    public async Task An_unfinished_conversation_is_always_the_current_one()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        var older = await RunAsync(bed, "Older");
+        var (waiting, _) = await WaitingRunAsync(bed);
+
+        var refused = await bed.Client.PostAsJsonAsync("/api/runs", new { message = "Back to it", continueRunId = older });
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var listed = await ConversationsAsync(bed);
+        listed[0].GetProperty("id").GetGuid().ShouldBe(waiting);
+        listed[0].GetProperty("current").GetBoolean().ShouldBeTrue();
+        listed[1].GetProperty("current").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
     public async Task A_closed_conversation_is_not_brought_back()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
