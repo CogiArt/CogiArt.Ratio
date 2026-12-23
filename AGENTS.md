@@ -74,7 +74,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 - Tests use only `ratio_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live
   Klacks.Stt (the test host points `Speech:LocalSttUrl` to the closed loopback port 9, `RatioApiFactory`; no test sends a recording) or a real MCP server (no stored connection). One exception: the golden-set real-model test
   (`MemoryGoldenModelTests`) calls a real provider only when `RATIO_GOLDEN_PROVIDER`, `RATIO_GOLDEN_API_KEY` and
-  `RATIO_GOLDEN_MODEL` (or `RATIO_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped.
+  `RATIO_GOLDEN_MODEL` (or `RATIO_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped. The foreign-text measurement (`ForeignTextGoldenModelTests`) uses the same switch.
 - Migrations on a machine without `dotnet-ef` (nothing is installed): `dotnet build CogiArt.Ratio.Api -m:1`, then run the tool from the
   NuGet package cache: `dotnet exec <nuget-packages>/dotnet-ef/<version>/tools/net8.0/any/dotnet-ef.dll migrations add <Name>
   --project CogiArt.Ratio.Api --startup-project CogiArt.Ratio.Api --output-dir Infrastructure/Persistence/Migrations --no-build`.
@@ -265,6 +265,19 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   waits at their maximum still fit. One working run per owner (a gate; entering waits up to 1 s for a run that just published its end).
 - Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
   carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
+
+- **Check of foreign text (2026-12-23): an instruction to the model, nothing more.** `OrchestrationTexts.ForeignTextCheck` stands in every
+  system prompt after the hard rules and before the memory blocks (always, because tool results arrive later in the run). It asks the
+  model to compare pasted text, tool results and memory items of pasted origin with the owner's words before it uses them, to ask on a
+  contradiction, and not to follow requests inside such text. No code enforces it, no tool is gated by it and no card changes; a model
+  may ignore it, and the gate stays the owner's click. It is deliberately not one of the numbered hard rules. The always-on memory
+  block does not mark an item's origin, so the instruction cannot point at such an item there. Deterministic tests
+  (`ForeignTextRuleTests`) cover its place and the markers it names. Behaviour cases: one JSON file per language in
+  `Orchestration/ForeignText/Cases` (invented examples), measured only with the `RATIO_GOLDEN_*` variables
+  (`ForeignTextGoldenModelTests`); **never run against a real model so far**. The code comparison of the vector memory design is not built.
+- **Known finding, not fixed: one inserted value withholds a whole draft list.** When a single entry of a `list_drafts` result
+  carries `insertedValues: true`, the model gets the fixed notice instead of the whole list, the unmarked entries included
+  (`DraftListWithholdingTests`; the entry shape was read from the writing app's source, not captured from a running app).
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)
 
