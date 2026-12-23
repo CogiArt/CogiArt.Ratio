@@ -3,11 +3,40 @@
 
 @use "assets/standard-styles/standard-card.scss";
 
+// The library's tokens name Roboto; without the files the headings fall back to Arial on a PC that has no Roboto of that weight.
+@import "@fontsource/roboto/300.css";
+@import "@fontsource/roboto/400.css";
+@import "@fontsource/roboto/500.css";
+@import "@fontsource/roboto/600.css";
+@import "@fontsource/roboto/700.css";
+
+// The dark themes of CogiArt.Common set no color-scheme, so the browser draws light scrollbars and controls on them.
+:root[data-theme="dark"],
+:root[data-theme="oled"],
+:root[data-theme="dimmed"] {
+  color-scheme: dark;
+}
+
 html.ratio-bar-page,
 html.ratio-bar-page body,
 html.ratio-panel-page,
 html.ratio-panel-page body {
   background: transparent;
+}
+
+// A dark color-scheme on the root of a transparent window of the client shell would paint its canvas.
+html.ratio-bar-page:root[data-theme],
+html.ratio-panel-page:root[data-theme] {
+  color-scheme: normal;
+}
+
+html.ratio-bar-page:root[data-theme="dark"] body,
+html.ratio-bar-page:root[data-theme="oled"] body,
+html.ratio-bar-page:root[data-theme="dimmed"] body,
+html.ratio-panel-page:root[data-theme="dark"] body,
+html.ratio-panel-page:root[data-theme="oled"] body,
+html.ratio-panel-page:root[data-theme="dimmed"] body {
+  color-scheme: dark;
 }
 
 // The app frame of CogiArt.Common always draws a notification bell; Ratio has no notifications, so the bell is left out and
