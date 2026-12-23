@@ -259,8 +259,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - UI: the card stands inside the AI section of the settings; while no provider is entered (no key, nothing shared, no enabled
   provider without a key) it stands first and is recommended (`AiSourceFirstDirective`, as in Dictor). A refusal for a missing fresh
   sign-in shows the step-up form inside the card; Ratio has no other step-up handling (`settings-app-link.spec.ts`). Run end to
-  end on 2026-12-23 against a test instance of Auditus with fake keys (connect, preview, apply, question, key change, both
-  disconnects, source reset, source down).
+  end on 2026-12-23 against a test instance of Auditus with fake keys (connect by API, preview, apply in the UI, key change, both
+  disconnects, source reset, source down). A question used the inherited key, but only after the test rewrote the copied address in
+  the scratch database to a local stub: a keyed stub on this PC can never arrive as a shared provider.
 - **Disconnect and reset (seen in that run, library behaviour):** disconnecting in Ratio keeps the copied providers and keys as
   Ratio's own and does not tell the source, which keeps listing Ratio as connected until the owner removes it there. Disconnecting
   in the source or resetting the source's owner removes the keys at the next check. **Ratio's own `--reset-owner` keeps the link and
