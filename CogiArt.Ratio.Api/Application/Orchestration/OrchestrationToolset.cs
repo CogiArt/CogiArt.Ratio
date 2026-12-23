@@ -23,19 +23,22 @@ public sealed class OrchestrationToolset
     private const string DescriptionFormat = "[{0}] {1}{2}";
 
     private readonly HashSet<string> _keys;
+    private readonly HashSet<string> _readKeys;
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
 
     private OrchestrationToolset(
-        IReadOnlyList<LLMFunction> functions, Dictionary<string, string> jobWaitKeys, Dictionary<string, (string App, string Tool)> targets)
+        IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, Dictionary<string, string> jobWaitKeys,
+        Dictionary<string, (string App, string Tool)> targets)
     {
+        _readKeys = readKeys;
         Functions = functions;
         _keys = functions.Select(function => function.Name).ToHashSet(StringComparer.Ordinal);
         _jobWaitKeys = jobWaitKeys;
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -63,11 +66,15 @@ public sealed class OrchestrationToolset
             targets[tool.ToolKey] = (tool.ConnectionName, tool.ToolName);
         }
 
-        return new(catalog.Tools.Select(Function).ToList(), waitKeys, targets);
+        var readKeys = catalog.Tools.Where(tool => tool.ReadOnlyHint).Select(tool => tool.ToolKey).ToHashSet(StringComparer.Ordinal);
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, waitKeys, targets);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
     public bool Offers(string functionName) => _keys.Contains(functionName);
+
+    /// <summary>True when the offered tool was accepted as read-only (every other tool counts as writing, as in the library).</summary>
+    public bool Reads(string functionName) => _readKeys.Contains(functionName);
 
     /// <summary>The key of the result tool to wait with after this job tool answered "working", or null.</summary>
     public string? JobWaitKey(string functionName) => _jobWaitKeys.GetValueOrDefault(functionName);

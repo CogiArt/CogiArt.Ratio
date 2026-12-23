@@ -1,0 +1,21 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace CogiArt.Ratio.Api.Application.Orchestration;
+
+/// <summary>
+/// What one line of the conversation says about a call to another app: Ratio looked there; the app did not answer, may not be used,
+/// answered with an error, was not asked, holds an answer Ratio may not read, or is still working; no connected app offers what was
+/// asked for; or a write failed. The UI owns the sentence of each kind.
+/// </summary>
+public enum CallLineKind
+{
+    Looked = 0,
+    NoAnswer = 1,
+    NoAccess = 2,
+    AnswerError = 3,
+    NotAsked = 4,
+    Withheld = 5,
+    StillWorking = 6,
+    NoSuchTool = 7,
+    WriteFailed = 8,
+}

@@ -109,6 +109,10 @@ public sealed class OrchestrationRunLoop(
             if (decision.Approved && run is not null && result is not null && state.FunctionOf(pendingId) is { } functionName)
             {
                 result = await WaitForJobAsync(state, run, functionName, result, token);
+                if (CallNotices.OfDecision(pending, decision) is null)
+                {
+                    AddLine(state, functionName, result.ConnectionName ?? pending.ConnectionName, result);
+                }
             }
 
             state.Resolve(pendingId, DecisionResult(decision with { Result = result }, pending.ConnectionName));
@@ -315,11 +319,13 @@ public sealed class OrchestrationRunLoop(
         var name = call.FunctionName;
         if (!state.Toolset.Offers(name))
         {
+            state.AddCallLine(CallLineKind.NoSuchTool, string.Empty);
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.UnknownFunction));
         }
 
         if (state.ToolCalls >= Settings.MaxToolCallsPerRun)
         {
+            state.AddCallLine(CallLineKind.NotAsked, state.Toolset.TargetOf(name).App);
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.ToolBudgetReached));
         }
 
@@ -341,7 +347,21 @@ public sealed class OrchestrationRunLoop(
             state.AddCallNotice(notice);
         }
 
-        return new RoundSlot(name, null, ToolResultForModel.Of(name, await WaitForJobAsync(state, run, name, result, cancellationToken)));
+        var final = await WaitForJobAsync(state, run, name, result, cancellationToken);
+        if (CallNotices.OfCall(app, tool, result) is null)
+        {
+            AddLine(state, name, final.ConnectionName ?? app, final);
+        }
+
+        return new RoundSlot(name, null, ToolResultForModel.Of(name, final));
+    }
+
+    private static void AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)
+    {
+        var withheld = ToolResultForModel.Of(functionName, result)[ToolResultForModel.OutcomeKey]?.GetValue<string>()
+            == ToolResultForModel.WithheldOutcome;
+        var working = state.Toolset.JobWaitKey(functionName) is not null && DictorJobStatus.WorkingJobId(result) is not null;
+        state.AddCallLine(CallLines.Of(result.Outcome, state.Toolset.Reads(functionName), withheld, working), app);
     }
 
     /// <summary>
@@ -369,6 +389,7 @@ public sealed class OrchestrationRunLoop(
                 var next = await run.CallToolAsync(waitKey, new JsonObject { [DictorJobProtocol.JobIdKey] = jobId.ToString() }, cancellationToken);
                 if (next.Outcome is not (McpClientCallOutcome.Ok or McpClientCallOutcome.ToolError))
                 {
+                    state.AddCallLine(CallLines.Of(next.Outcome, reads: true, withheld: false, working: false), state.Toolset.TargetOf(functionName).App);
                     return result;
                 }
 

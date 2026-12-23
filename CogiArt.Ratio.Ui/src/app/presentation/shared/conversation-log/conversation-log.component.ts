@@ -3,7 +3,7 @@
 /**
  * The conversation of the page's RunConversationService: the owner's and Ratio's messages run by run (pasted segments marked), a
  * confirmation card for every waiting call (app, tool, exactly the stored arguments, until when; Allow and Decline, enabled only while
- * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), the call notices (never with a retry button), why a run stopped and the run's memory part.
+ * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
@@ -16,6 +16,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import {
   APPROVE,
+  CALL_LINE_KEYS,
+  CALL_LOOKED,
   CALL_NOTICE_KEYS,
   CHAT_EMPTY_KEY,
   DECISION_TRACE_KEYS,
@@ -29,6 +31,7 @@ import {
   STOPPED,
 } from '../../../domain/constants/run.constants';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
+import { CallLine } from '../../../domain/models/runs/call-line.interface';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
@@ -63,6 +66,7 @@ export class ConversationLogComponent {
   readonly decline = DECLINE;
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
   readonly outcomeUnknown = OUTCOME_UNKNOWN;
+  readonly looked = CALL_LOOKED;
   private readonly itemCount = computed(() =>
     this.conversation.runs().reduce(
       (count, run) =>
@@ -70,6 +74,7 @@ export class ConversationLogComponent {
         run.messages.length +
         run.pending.length +
         run.callNotices.length +
+        (run.calls?.length ?? 0) +
         (this.conversation.decisions()[run.id]?.length ?? 0) +
         run.memory.offered.length +
         run.memory.stored.length +
@@ -114,6 +119,14 @@ export class ConversationLogComponent {
   onLogScroll(): void {
     const log = this.chatLog().nativeElement;
     this.followEnd = log.scrollHeight - log.scrollTop - log.clientHeight <= FOLLOW_END_THRESHOLD_PX;
+  }
+
+  linesAt(run: RunView, position: number): readonly CallLine[] {
+    return (run.calls ?? []).filter((line) => line.afterMessage === position);
+  }
+
+  callLineKey(line: CallLine): string {
+    return CALL_LINE_KEYS[line.kind];
   }
 
   callNoticeKey(notice: CallNotice): string {

@@ -137,6 +137,17 @@
   color: var(--colorLabel);
 }
 
+.ratio-call-line {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+  overflow-wrap: anywhere;
+}
+
+.ratio-call-line-failed {
+  color: var(--standartTextColor);
+}
+
 .ratio-call-notice {
   margin: 0;
   padding: var(--spaceMd) var(--spaceLg);

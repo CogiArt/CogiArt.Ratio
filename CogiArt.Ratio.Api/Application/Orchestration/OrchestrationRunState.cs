@@ -28,6 +28,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private readonly List<RunMessageView> _messages = [];
     private readonly List<PendingConfirmationView> _pending = [];
     private readonly List<CallNoticeView> _callNotices = [];
+    private readonly List<CallLineView> _calls = [];
     private readonly CancellationTokenSource _cancellation = new();
     private IReadOnlyList<ConnectionNotice> _notices = [];
     private List<RoundSlot> _slots = [];
@@ -248,6 +249,26 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>Records a line about a call below the messages so far; a line that already stands there is not repeated.</summary>
+    /// <param name="kind">What happened, or null for no line</param>
+    /// <param name="app">The connection (app) name, empty when there is none</param>
+    internal void AddCallLine(CallLineKind? kind, string app)
+    {
+        if (kind is not { } known)
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            var line = new CallLineView(known, app, _messages.Count);
+            if (!_calls.Contains(line))
+            {
+                _calls.Add(line);
+            }
+        }
+    }
+
     /// <summary>True when an earlier call of this tool in the run ended with an unknown outcome (it may have run).</summary>
     /// <param name="app">The connection (app) name</param>
     /// <param name="tool">The tool's name in that app</param>
@@ -454,7 +475,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var from = Math.Clamp(after, 0, _messages.Count);
             var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped);
             return new RunView(
-                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence);
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList());
         }
     }
 

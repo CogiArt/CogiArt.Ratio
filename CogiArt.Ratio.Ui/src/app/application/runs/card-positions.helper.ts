@@ -3,7 +3,7 @@
 /**
  * Notices that a confirmation card may have moved under the owner's pointer. cardsMoved is true when cards were shown before and still
  * are, and an earlier card is gone or has something else above it (connection notices, earlier runs with every line of their memory
- * part, earlier cards of its run), or a
+ * part, earlier cards of its run; lines about calls stand above the cards), or a
  * run left the conversation (a log scrolled to its end then moves its content, also for a run below a card). cardsAppeared is true when
  * a card is shown that was not shown before.
  * @param before - The runs as the page showed them, oldest first
@@ -25,14 +25,16 @@ const memoryLinesOf = ({ memory }: RunView): readonly unknown[] => [
   memory.activeItems.length > 0,
 ];
 
+const callsOf = (run: RunView): number => run.calls?.length ?? 0;
+
 const heightOf = (run: RunView): string =>
-  [run.id, run.messages.length, run.callNotices.length, run.status === STOPPED, ...memoryLinesOf(run)].join();
+  [run.id, run.messages.length, callsOf(run), run.callNotices.length, run.status === STOPPED, ...memoryLinesOf(run)].join();
 
 function cardPositions(runs: readonly RunView[]): ReadonlyMap<string, string> {
   const positions = new Map<string, string>();
   let above = (runs.at(-1)?.notices.length ?? 0) + ';';
   for (const run of runs) {
-    let before = above + run.id + ':' + run.messages.length;
+    let before = above + run.id + ':' + run.messages.length + ':' + callsOf(run);
     for (const pending of run.pending) {
       positions.set(pending.id, before);
       before += '|' + pending.id;

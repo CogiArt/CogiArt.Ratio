@@ -27,6 +27,9 @@
       @for (trace of tracesAt(run, $index + 1); track $index) {
         <p class="ratio-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: trace.tool } }}</p>
       }
+      @for (line of linesAt(run, $index + 1); track $index) {
+        <p class="ratio-call-line" [class.ratio-call-line-failed]="line.kind !== looked">{{ callLineKey(line) | translate: { app: line.app } }}</p>
+      }
     }
 
     @for (pending of run.pending; track pending.id) {

@@ -14,6 +14,8 @@ export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopp
 export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled';
 export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel' | 'NotReachable';
 export type CallNoticeKind = 'OutcomeUnknown' | 'NewConfirmationNeeded' | 'Refused' | 'RepeatedWriteRefused';
+export type CallLineKind =
+  'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -88,6 +90,20 @@ export const NOTICE_LINK_KEYS: Readonly<Record<NoticeSection, string>> = {
 export const WORKING_KEY = 'ratio.chat.working';
 export const WORKING_CONFIRMED_KEY = 'ratio.chat.working-confirmed';
 export const FOLLOW_END_THRESHOLD_PX = 48;
+
+export const CALL_LOOKED: CallLineKind = 'Looked';
+
+export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
+  Looked: 'ratio.call-line.looked',
+  NoAnswer: 'ratio.call-line.no-answer',
+  NoAccess: 'ratio.call-line.no-access',
+  AnswerError: 'ratio.call-line.answer-error',
+  NotAsked: 'ratio.call-line.not-asked',
+  Withheld: 'ratio.call-line.withheld',
+  StillWorking: 'ratio.call-line.still-working',
+  NoSuchTool: 'ratio.call-line.no-such-tool',
+  WriteFailed: 'ratio.call-line.write-failed',
+};
 
 export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
   OutcomeUnknown: 'ratio.call.outcome-unknown',

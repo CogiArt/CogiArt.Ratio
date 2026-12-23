@@ -235,6 +235,13 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (a finished write, or one still working at the wait cap, cancelled before the model's next round) leaves no notice. A later card of the same tool in that run carries `earlierCallMayHaveRun` and warns the owner.
   The UI shows the notices as cards without any button: Ratio never offers a retry. Cancel stays usable while a confirmed call runs;
   when a decision request fails, the UI reads the run again.
+- **Lines about calls** (2026-12-23, `RunView.calls`, `CallLines`): every call without a call notice that the owner should know of
+  gets one quiet line in the conversation, below the message it came after: a successful read ("Looked in {app}"; repeated reads of
+  one app at one place are one line), every failed call (no answer, no access, error answer, not asked, withheld, still working, a
+  tool no app offers, a failed write; also a confirmed write that answered with an error), never after a successful write. The line
+  carries the kind, the app name as the owner named it and the position only, never text of the model or of a tool result; the UI
+  owns the sentence (`ratio.call-line.*`). The loop's own job waits get a line only when they fail. Lines stand above a run's cards,
+  so they count in `card-positions.helper` (a new one holds the buttons).
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 
   | Cap | Default | Range | Counts |
