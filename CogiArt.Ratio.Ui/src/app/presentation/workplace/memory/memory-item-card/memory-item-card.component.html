@@ -63,16 +63,16 @@
 </ng-template>
 
 <ng-template #actions>
-  <div class="ratio-memory-actions">
+  <div class="ratio-memory-actions" kcRefuseHeldKey>
     @if (!active()) {
       <span class="ratio-memory-kind">{{ 'ratio.memory.page.withdrawn' | translate }}</span>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-delete" [disabled]="busy()" (click)="remove()" (keydown)="refuseHeldKey($event)"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-delete" [disabled]="busy()" (click)="remove()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.delete' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.delete' | translate }}
       </button>
     } @else if (editing()) {
-      <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()" (keydown)="refuseHeldKey($event)"
+      <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.save' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.save' | translate }}
@@ -88,7 +88,7 @@
       >
         {{ 'ratio.memory.change' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm ratio-memory-withdraw" [disabled]="busy()" (click)="withdraw()" (keydown)="refuseHeldKey($event)"
+      <button type="button" class="btn btn-secondary btn-sm ratio-memory-withdraw" [disabled]="busy()" (click)="withdraw()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ((undo() ? 'ratio.memory.undo' : 'ratio.memory.withdraw') | translate), text: cardLabel() }"
       >
         {{ (undo() ? 'ratio.memory.undo' : 'ratio.memory.withdraw') | translate }}

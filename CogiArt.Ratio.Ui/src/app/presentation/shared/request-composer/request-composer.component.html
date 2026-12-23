@@ -37,7 +37,14 @@
       }
 
       @if (errorKey(); as key) {
-        <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (key | translate: errorParams()) : null">{{ key | translate: errorParams() }}</p>
+        <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (errorDetailKey() ?? key | translate: errorParams()) : null">
+          @if (errorDetailKey(); as detail) {
+            <span aria-hidden="true">{{ key | translate: errorParams() }}</span>
+            <span class="sr-only">{{ detail | translate: errorParams() }}</span>
+          } @else {
+            {{ key | translate: errorParams() }}
+          }
+        </p>
       }
     </div>
   }

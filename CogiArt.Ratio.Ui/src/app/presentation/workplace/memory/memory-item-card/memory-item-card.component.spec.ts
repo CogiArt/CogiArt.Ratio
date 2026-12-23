@@ -420,4 +420,13 @@ describe('MemoryItemCardComponent', () => {
     expect(press(element, '.ratio-memory-delete', key, true)).toBe(true);
     expect(press(element, '.ratio-memory-delete', key, false)).toBe(false);
   });
+
+  it('cancels a Space release on a button that writes whose Space went down elsewhere', () => {
+    const { element } = render();
+    const release = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+
+    element.querySelector('.ratio-memory-withdraw')!.dispatchEvent(release);
+
+    expect(release.defaultPrevented).toBe(true);
+  });
 });

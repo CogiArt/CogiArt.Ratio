@@ -456,6 +456,17 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       expect(press(element.querySelector('button.ratio-chat-segment-remove')!, { repeat: true }).defaultPrevented).toBe(true);
     });
 
+    it('cancels a Space release on the remove button of a received text whose Space went down elsewhere', () => {
+      mount();
+      receive('received');
+      const release = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+
+      element.querySelector('button.ratio-chat-segment-remove')!.dispatchEvent(release);
+
+      expect(release.defaultPrevented).toBe(true);
+      expect(element.querySelector('button.ratio-chat-segment-remove fa-icon svg')?.getAttribute('data-icon')).toBe('circle-xmark');
+    });
+
     it('never sends a received text from a repeating key, with or without the window focus', () => {
       mount();
       receive('received');
@@ -623,7 +634,11 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       bridge.post({ type: 'switch-result', to: 'listen', status: 'failed', reason: 'busy' });
       settle();
 
-      expect(element.querySelector('#ratio-chat-error')?.textContent).toContain('bar.switch-busy');
+      const alert = element.querySelector('#ratio-chat-error')!;
+      expect(alert.textContent).toContain('bar.switch-busy');
+      expect(alert.getAttribute('title')).toBe('bar.switch-busy-detail');
+      expect(alert.querySelector('.sr-only')?.textContent?.trim()).toBe('bar.switch-busy-detail');
+      expect(alert.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('bar.switch-busy');
     });
   });
 

@@ -28,6 +28,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
+import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../../../../domain/constants/memory.constants';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
@@ -35,12 +36,12 @@ import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from 
 import { MemoryItem } from '../../../../domain/models/memory/memory-item.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
-import { refuseHeldEnter, refuseHeldKey } from '../../../shared/held-key.helper';
+import { refuseHeldEnter } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
 @Component({
   selector: 'ratio-memory-item-card',
-  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule, DatePipe],
+  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule, DatePipe, KcRefuseHeldKeyDirective],
   templateUrl: './memory-item-card.component.html',
   styleUrl: './memory-item-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,7 +66,6 @@ export class MemoryItemCardComponent {
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly maxChars = MEMORY_ITEM_MAX_CHARS;
-  readonly refuseHeldKey = refuseHeldKey;
   readonly refuseHeldEnter = refuseHeldEnter;
   readonly kinds = MEMORY_KINDS;
   readonly kindKeys = MEMORY_KIND_KEYS;

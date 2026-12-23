@@ -93,6 +93,23 @@ describe('the scrolling of the conversation', () => {
     }
   });
 
+  it('cancels a Space release on a button of a card whose Space went down elsewhere', () => {
+    const { conversation, log, show } = render();
+    conversation.append(waitingRun(RUN_A, 1, CARD_A));
+    show();
+    const fire = (selector: string, type: string): boolean => {
+      const event = new KeyboardEvent(type, { key: ' ', bubbles: true, cancelable: true });
+      log.querySelector('#ratio-confirm-' + CARD_A + ' ' + selector)!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    for (const selector of ['.ratio-confirm-approve', '.ratio-confirm-decline']) {
+      expect(fire(selector, 'keyup')).toBe(true);
+      fire(selector, 'keydown');
+      expect(fire(selector, 'keyup')).toBe(false);
+    }
+  });
+
   it('follows new content while no card is shown', () => {
     const { conversation, log, show } = render();
 

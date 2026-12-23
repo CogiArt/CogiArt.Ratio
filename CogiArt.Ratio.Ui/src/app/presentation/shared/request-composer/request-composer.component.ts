@@ -18,6 +18,7 @@
  * @param waiting - True while a confirmation card waits (locks the field and the send button, shows the hint to decide first)
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param errorKey - The i18n key of the last failure, or null
+ * @param errorDetailKey - The i18n key of its long form, for the title and for screen readers, or null
  * @param locked - True while the composer is hidden behind another frame: the frame's microphone is locked, so the space bar talks nothing
  * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
  * @param stopRequested - Emits when the owner presses the stop button of the frame
@@ -56,14 +57,13 @@ import {
   KcBarSubmission,
   KcBarTrailingDirective,
 } from '@cogiart/common/bar';
-import { COMMAND_ICONS, KcIconCommandDirective } from '@cogiart/common/core';
+import { COMMAND_ICONS, KcIconCommandDirective, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { SpeechInputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faGear, faPaste } from '@fortawesome/free-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
-  ENTER_KEY,
   HOSTED_FIELD_ROWS,
   PAGE_FIELD_ROWS,
   PASTED,
@@ -83,7 +83,7 @@ import { RequestSegment } from '../../../domain/models/runs/request-segment.inte
   templateUrl: './request-composer.component.html',
   styleUrl: './request-composer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(keydown)': 'blockRepeatingButtonPress($event)' },
+  hostDirectives: [KcRefuseHeldKeyDirective],
 })
 export class RequestComposerComponent {
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
@@ -98,6 +98,7 @@ export class RequestComposerComponent {
   readonly waiting = input(false);
   readonly activityKey = input<string | null>(null);
   readonly errorKey = input<string | null>(null);
+  readonly errorDetailKey = input<string | null>(null);
   readonly submitted = output<RequestSegment[]>();
   readonly stopRequested = output<void>();
   readonly shellControls = input(false);
@@ -121,7 +122,7 @@ export class RequestComposerComponent {
   readonly pastedIcon = faPaste;
   readonly lineRows = HOSTED_FIELD_ROWS;
   readonly growRows = PAGE_FIELD_ROWS;
-  readonly removeIcon = COMMAND_ICONS.close;
+  readonly removeIcon = COMMAND_ICONS.remove;
 
   readonly draft = signal('');
   readonly segments = signal<RequestSegment[]>([]);
@@ -166,16 +167,10 @@ export class RequestComposerComponent {
 
   /** Puts the closed segments of a text from elsewhere behind the owner's words. */
   receive(received: readonly RequestSegment[]): void {
-    this.field().takeOver([]);
+    this.field().awaitEnterRelease();
     this.segments.update((segments) => [...messageSegments(segments, this.field().takeSubmission()), ...received]);
     this.draft.set('');
     this.showNewestBlock();
-  }
-
-  blockRepeatingButtonPress(event: KeyboardEvent): void {
-    if (event.key === ENTER_KEY && event.repeat && event.target instanceof HTMLButtonElement) {
-      event.preventDefault();
-    }
   }
 
   focus(): void {

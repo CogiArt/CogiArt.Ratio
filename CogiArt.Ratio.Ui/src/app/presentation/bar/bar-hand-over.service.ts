@@ -54,6 +54,7 @@ export class BarHandOverService {
   readonly pending = this.handOver.pending;
   readonly failureKey = this.handOver.failureKey;
   readonly failureParams = this.handOver.failureParams;
+  readonly failureDetailKey = this.handOver.failureDetailKey;
   readonly shownRoleName = computed(() => {
     const role = this.shownRole();
     return role === KcBarRole.CONDUCT ? null : (this.bridge.roles()?.find((entry) => entry.role === role)?.name ?? null);

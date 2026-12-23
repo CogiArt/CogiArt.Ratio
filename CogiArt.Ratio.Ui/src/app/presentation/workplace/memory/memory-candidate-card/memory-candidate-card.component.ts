@@ -30,6 +30,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
+import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
 import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../../../../domain/constants/memory.constants';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
@@ -37,12 +38,12 @@ import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/me
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../../application/memory/memory.service';
-import { refuseHeldEnter, refuseHeldKey } from '../../../shared/held-key.helper';
+import { refuseHeldEnter } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
 @Component({
   selector: 'ratio-memory-candidate-card',
-  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule],
+  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule, KcRefuseHeldKeyDirective],
   templateUrl: './memory-candidate-card.component.html',
   styleUrl: './memory-candidate-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,7 +69,6 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
   readonly maxChars = MEMORY_ITEM_MAX_CHARS;
-  readonly refuseHeldKey = refuseHeldKey;
   readonly refuseHeldEnter = refuseHeldEnter;
   readonly kinds = MEMORY_KINDS;
   readonly kindKeys = MEMORY_KIND_KEYS;

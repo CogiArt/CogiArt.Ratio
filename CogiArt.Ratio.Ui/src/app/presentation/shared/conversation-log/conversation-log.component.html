@@ -56,8 +56,8 @@
         <p class="ratio-confirm-expires">
           {{ 'ratio.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
         </p>
-        <div class="ratio-confirm-actions">
-          <button type="button" class="btn btn-primary ratio-confirm-approve" [disabled]="!conversation.canDecide(run)" (click)="conversation.decide(run, pending, approve)" (keydown)="refuseHeldKey($event)">
+        <div class="ratio-confirm-actions" kcRefuseHeldKey>
+          <button type="button" class="btn btn-primary ratio-confirm-approve" [disabled]="!conversation.canDecide(run)" (click)="conversation.decide(run, pending, approve)">
             {{ 'ratio.confirm.approve' | translate }}
           </button>
           <button
@@ -65,7 +65,6 @@
             class="btn btn-secondary ratio-confirm-decline"
             [disabled]="!conversation.canDecide(run)"
             (click)="conversation.decide(run, pending, decline)"
-            (keydown)="refuseHeldKey($event)"
           >
             {{ 'ratio.confirm.decline' | translate }}
           </button>

@@ -13,6 +13,7 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import {
   APPROVE,
   CALL_NOTICE_KEYS,
@@ -34,12 +35,11 @@ import { PendingConfirmation } from '../../../domain/models/runs/pending-confirm
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
-import { refuseHeldKey } from '../held-key.helper';
 import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.component';
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, RunMemoryComponent],
+  imports: [TranslateModule, DatePipe, RunMemoryComponent, KcRefuseHeldKeyDirective],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,7 +62,6 @@ export class ConversationLogComponent {
   readonly approve = APPROVE;
   readonly decline = DECLINE;
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
-  readonly refuseHeldKey = refuseHeldKey;
   readonly outcomeUnknown = OUTCOME_UNKNOWN;
   private readonly itemCount = computed(() =>
     this.conversation.runs().reduce(
