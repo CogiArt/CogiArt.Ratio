@@ -49,6 +49,9 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
+   **The memory editors are a second place that decides `Speech`** (2026-12-23): for the `textKind` of an edit no bar gives an
+   origin, so `isTypedEdit` reads the input event itself and `TYPED_EDIT_KIND` takes the value of the origin `Typed` from the
+   mapping table. `rule6-speech-origin.guard.spec.ts` does not see this; `typed-edit.helper.spec.ts` pins the rule.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory

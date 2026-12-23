@@ -104,6 +104,6 @@
   </dd>
   <dt class="ratio-confirm-arguments-label">{{ 'ratio.confirm.arguments' | translate }}</dt>
   <dd class="ratio-confirm-arguments-value">
-    <ratio-confirm-arguments [text]="pending.arguments" (resized)="conversation.holdCards()" />
+    <ratio-confirm-arguments [text]="pending.arguments" [availableWidth]="logWidth()" (resized)="conversation.holdCards()" />
   </dd>
 </ng-template>

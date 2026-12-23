@@ -13,7 +13,7 @@
  * @param logId - Id of the log element; a second log on the same page gets its own
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, viewChild } from '@angular/core';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import {
@@ -59,6 +59,7 @@ export class ConversationLogComponent {
   private shownItems = 0;
   private shownCards: readonly string[] = [];
   private shownRuns: readonly RunView[] = [];
+  readonly logWidth = signal(0);
   private width = 0;
   private height = 0;
   private readonly document = inject(DOCUMENT);
@@ -170,6 +171,7 @@ export class ConversationLogComponent {
     const wasHidden = this.width === 0 || this.height === 0;
     const resizedBox = width !== this.width || height !== this.height;
     this.width = width;
+    this.logWidth.set(width);
     this.height = height;
     if (width === 0 || height === 0) {
       return;

@@ -2,9 +2,10 @@
 
 /**
  * The exact stored arguments of a waiting call, never parsed or cut in the page: a box of limited height. While the box hides a part,
- * it says so and offers to show all; the measure is taken from the rendered box, again when its text changes, when the window is
- * resized and when the Details around it are opened. No size observer of its own: the log keeps the only one.
+ * it says so and offers to show all; the measure is taken from the rendered box, again when its text or the width of the log changes and
+ * when the Details around it are opened. No size observer of its own: the log keeps the only one.
  * @param text - The stored argument string
+ * @param availableWidth - The width the log's own size observer measured; a change means the text wraps anew
  * @param resized - Emits when the card gets taller or shorter, so the log holds its buttons
  * @param cut - True while the box hides a part, or would without "show all"
  * @param expanded - True after the owner asked for all of it
@@ -30,12 +31,12 @@ import { TranslateModule } from '@ngx-translate/core';
   templateUrl: './confirm-arguments.component.html',
   styleUrl: './confirm-arguments.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:resize)': 'measure()' },
 })
 export class ConfirmArgumentsComponent {
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
 
   readonly text = input.required<string>();
+  readonly availableWidth = input(0);
   readonly resized = output<void>();
   readonly cut = signal(false);
   readonly expanded = signal(false);
@@ -43,6 +44,7 @@ export class ConfirmArgumentsComponent {
   constructor() {
     afterRenderEffect(() => {
       this.text();
+      this.availableWidth();
       this.measure();
     });
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
