@@ -135,7 +135,7 @@
   "ratio.notice.no-model": "No language model is ready. Set one up under Settings, AI.",
   "ratio.notice.no-usable-tools": "You have not allowed any tool of {{app}} yet.",
   "ratio.notice.not-connected": "{{app}} is not connected. Connect it under Settings, Other apps.",
-  "ratio.notice.not-reachable": "{{app}} could not be reached the last time. Start {{app}} and try again.",
+  "ratio.notice.not-reachable": "{{app}} did not answer the last time. If {{app}} is not running, start it. Ratio checks it again with your next request.",
   "ratio.notice.open-ai": "Open the AI settings",
   "ratio.notice.open-mcp-client": "Open Other apps",
   "ratio.notice.tools-await-review": "New or changed tools of {{app}} wait for your review under Settings, Other apps.",

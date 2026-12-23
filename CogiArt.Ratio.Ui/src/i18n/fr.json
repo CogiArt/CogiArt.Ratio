@@ -135,7 +135,7 @@
   "ratio.notice.no-model": "Aucun modèle de langage n’est prêt. Configure-en un sous Paramètres, IA.",
   "ratio.notice.no-usable-tools": "Tu n’as encore autorisé aucun outil de {{app}}.",
   "ratio.notice.not-connected": "{{app}} n’est pas connecté. Connecte-le sous Paramètres, Autres apps.",
-  "ratio.notice.not-reachable": "{{app}} n’a pas pu être joint la dernière fois. Démarre {{app}} puis réessaie.",
+  "ratio.notice.not-reachable": "{{app}} n’a pas répondu la dernière fois. Si {{app}} n’est pas lancé, démarre-le. Ratio le vérifie à nouveau à ta prochaine demande.",
   "ratio.notice.open-ai": "Ouvrir les réglages IA",
   "ratio.notice.open-mcp-client": "Ouvrir Autres applications",
   "ratio.notice.tools-await-review": "Des outils nouveaux ou modifiés de {{app}} attendent ta vérification sous Paramètres, Autres apps.",

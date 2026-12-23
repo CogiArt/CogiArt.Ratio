@@ -135,7 +135,7 @@
   "ratio.notice.no-model": "Kein Sprachmodell ist bereit. Richte eines unter Einstellungen, KI ein.",
   "ratio.notice.no-usable-tools": "Du hast noch kein Werkzeug von {{app}} erlaubt.",
   "ratio.notice.not-connected": "{{app}} ist nicht verbunden. Verbinde es unter Einstellungen, Andere Apps.",
-  "ratio.notice.not-reachable": "{{app}} war beim letzten Versuch nicht erreichbar. Starte {{app}} und versuch es noch einmal.",
+  "ratio.notice.not-reachable": "{{app}} hat beim letzten Mal nicht geantwortet. Falls {{app}} nicht läuft, starte es. Beim nächsten Auftrag prüft Ratio es erneut.",
   "ratio.notice.open-ai": "KI-Einstellungen öffnen",
   "ratio.notice.open-mcp-client": "Andere Apps öffnen",
   "ratio.notice.tools-await-review": "Neue oder geänderte Werkzeuge von {{app}} warten unter Einstellungen, Andere Apps auf deine Prüfung.",

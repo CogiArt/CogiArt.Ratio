@@ -135,7 +135,7 @@
   "ratio.notice.no-model": "Nessun modello linguistico è pronto. Configurane uno in Impostazioni, IA.",
   "ratio.notice.no-usable-tools": "Non hai ancora consentito nessuno strumento di {{app}}.",
   "ratio.notice.not-connected": "{{app}} non è collegato. Collegalo in Impostazioni, Altre app.",
-  "ratio.notice.not-reachable": "{{app}} non era raggiungibile l'ultima volta. Avvia {{app}} e riprova.",
+  "ratio.notice.not-reachable": "{{app}} non ha risposto l’ultima volta. Se {{app}} non è in esecuzione, avvialo. Ratio lo ricontrolla alla tua prossima richiesta.",
   "ratio.notice.open-ai": "Apri le impostazioni IA",
   "ratio.notice.open-mcp-client": "Apri Altre app",
   "ratio.notice.tools-await-review": "Strumenti nuovi o modificati di {{app}} attendono la tua verifica in Impostazioni, Altre app.",
