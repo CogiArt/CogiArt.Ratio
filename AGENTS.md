@@ -203,6 +203,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
   `ContinueDecision`, which continues the run in the background and answers at once.
+- **Readiness (2026-12-23):** `GET api/readiness` answers the same notices as a run (`ConnectionNotices`, plus `NoModel`) from the
+  stored connection state, without calling another app or a model. The shell reads it when the main page shows, becomes visible or a
+  run ends, so a new owner sees what is missing before the first request; while a run works or waits the run's own notices show.
+  An app that did not answer the last check is `NotReachable` (not `NeedsAttention`).
 - Dictor and Auditus count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
   before the first acceptance the name seen): `cogiart-dictor` and `cogiart-auditus` (`RatioKnownApps`, read from the apps'
   `McpDefaults.ServerName`). Key and display name never count.

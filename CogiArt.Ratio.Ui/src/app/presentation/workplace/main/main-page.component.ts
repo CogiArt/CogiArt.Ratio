@@ -41,9 +41,11 @@
  * @param restores - True where the page takes over the current conversation of the server at start and whenever the window becomes
  * visible again (set by the shell); the unsent text of the composer is not touched
  * @param openSettings - Emits the settings section a notice's button opens
+ * @param readiness - What is missing before the next request; shown instead of the newest run's notices while no run works or waits
+ * @param settled - Emits when a run no longer works or waits, so the readiness is read again
  */
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
@@ -54,12 +56,13 @@ import { ConversationChannelService } from '../../../application/panel/conversat
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { PANEL_EMPTY_KEY } from '../../../domain/constants/panel.constants';
-import { CHAT_EMPTY_KEY } from '../../../domain/constants/run.constants';
+import { CHAT_EMPTY_KEY, CHAT_TITLE_KEY } from '../../../domain/constants/run.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
 import { ConnectionNoticesComponent } from '../../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../../shared/conversation-log/conversation-log.component';
 import { RequestComposerComponent } from '../../shared/request-composer/request-composer.component';
+import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 
 @Component({
   selector: 'ratio-main-page',
@@ -81,6 +84,8 @@ export class MainPageComponent {
 
   readonly visible = input(true);
   readonly restores = input(false);
+  readonly readiness = input<readonly ConnectionNotice[] | null>(null);
+  readonly settled = output<void>();
   readonly openSettings = output<SettingsSection>();
 
   readonly hosted = inject(KcShellHostService).isHosted;
@@ -91,10 +96,14 @@ export class MainPageComponent {
   readonly busy = this.conversation.busy;
   readonly decisions = this.conversation.decisions;
   readonly errorKey = this.conversation.errorKey;
-  readonly notices = this.conversation.notices;
+  readonly titleKey = CHAT_TITLE_KEY;
   readonly waiting = this.conversation.waiting;
   readonly working = this.conversation.working;
   readonly activityKey = this.conversation.activityKey;
+  readonly notices = computed<readonly ConnectionNotice[]>(() =>
+    this.working() || this.waiting() ? this.conversation.notices() : (this.readiness() ?? this.conversation.notices()),
+  );
+  private wasBusy = false;
 
   constructor() {
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.conversation.forgetClosed());
@@ -117,6 +126,12 @@ export class MainPageComponent {
       if (returned) {
         untracked(() => this.conversation.reloadShownMemory());
       }
+    });
+    effect(() => {
+      const busy = this.working() || this.waiting();
+      const ended = this.wasBusy && !busy;
+      this.wasBusy = busy;
+      if (ended) untracked(() => this.settled.emit());
     });
   }
 

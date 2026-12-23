@@ -9,8 +9,10 @@
  * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page. The frame
  * is the same inside the client shell; only the main page then leaves out its request input.
  * @param onMainPage - True while the router shows the main page
+ * @param readiness - What is missing before the next request, read when the main page shows, becomes visible or a run ends
  * @param signingOut - True while the sign-out is on its way; a second click does nothing
  */
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -19,10 +21,13 @@ import { KcBarRole } from '@cogiart/common/bar';
 import { KcAppFrameComponent, KcFrameLink, KcFramePage } from '@cogiart/common/frame';
 import { TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map } from 'rxjs';
+import { ReadinessService } from '../../../application/runs/readiness.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { SettingsRequestService } from '../../../application/speech/settings-request.service';
 import { LOGIN_URL, RATIO_URL, SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../../domain/constants/app-paths.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
+import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
+import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 import { SOURCE_CODE_URL } from '../../../domain/constants/source-code.constants';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 import { SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
@@ -36,9 +41,11 @@ const SIGNED_IN: SessionStateName = 'SignedIn';
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:visibilitychange)': 'onVisibilityChange()' },
 })
 export class ShellComponent {
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   private readonly settingsRequests = inject(SettingsRequestService);
 
   private readonly session = inject(SessionStateService);
@@ -56,6 +63,8 @@ export class ShellComponent {
   ]);
   protected readonly role = KcBarRole.CONDUCT;
   readonly signingOut = signal(false);
+  private readonly readinessService = inject(ReadinessService);
+  protected readonly readiness = signal<readonly ConnectionNotice[] | null>(null);
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
@@ -67,6 +76,9 @@ export class ShellComponent {
 
   constructor() {
     effect(() => {
+      if (this.onMainPage()) untracked(() => this.refreshReadiness());
+    });
+    effect(() => {
       const section = this.settingsRequests.requested();
       if (section !== null) {
         untracked(() => {
@@ -75,6 +87,14 @@ export class ShellComponent {
         });
       }
     });
+  }
+
+  protected refreshReadiness(): void {
+    this.readinessService.read().subscribe((notices) => this.readiness.set(notices));
+  }
+
+  protected onVisibilityChange(): void {
+    if (this.onMainPage() && this.document.visibilityState === PAGE_VISIBLE) this.refreshReadiness();
   }
 
   protected signOut(): void {

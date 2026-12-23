@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// Works out from the catalogue what the owner is missing: every known app (<see cref="RatioKnownApps"/>) without a connection whose MCP
-/// server name is the app's (<see cref="KnownAppConnections"/>), and for every stored connection whether it is off, needs attention (last
+/// server name is the app's (<see cref="KnownAppConnections"/>), and for every stored connection whether it is off, did not answer, needs attention (last
 /// check not Ok or server changed), has tools waiting for review, or has no usable tool.
 /// </summary>
 public static class ConnectionNotices
@@ -37,6 +37,11 @@ public static class ConnectionNotices
         if (!connection.Enabled)
         {
             return ConnectionNoticeKind.Disabled;
+        }
+
+        if (!connection.ServerChanged && connection.Status is McpClientConnectionStatus.Unreachable or McpClientConnectionStatus.Timeout)
+        {
+            return ConnectionNoticeKind.NotReachable;
         }
 
         if (connection.ServerChanged || connection.Status != McpClientConnectionStatus.Ok)

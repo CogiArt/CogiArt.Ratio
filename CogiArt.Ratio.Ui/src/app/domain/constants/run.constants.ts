@@ -12,7 +12,7 @@ import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } fro
 
 export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
 export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled';
-export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel';
+export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel' | 'NotReachable';
 export type CallNoticeKind = 'OutcomeUnknown' | 'NewConfirmationNeeded' | 'Refused' | 'RepeatedWriteRefused';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
@@ -35,6 +35,7 @@ export const SEGMENT_MORE_ROWS_KEY = 'ratio.chat.more-rows';
 export const DICTATION_SEPARATOR = ' ';
 export const TRAILING_WHITESPACE = /\s$/;
 export const RUNS_PATH = '/api/runs';
+export const READINESS_PATH = '/api/readiness';
 export const CONFIRMATIONS_SEGMENT = 'confirmations';
 export const CANCEL_SEGMENT = 'cancel';
 export const AFTER_PARAM = 'after';
@@ -65,6 +66,7 @@ export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
   ToolsAwaitReview: 'ratio.notice.tools-await-review',
   NoUsableTools: 'ratio.notice.no-usable-tools',
   NoModel: 'ratio.notice.no-model',
+  NotReachable: 'ratio.notice.not-reachable',
 };
 
 export type NoticeSection = Exclude<SettingsSection, 'speech'>;
@@ -76,6 +78,7 @@ export const NOTICE_SECTIONS: Readonly<Record<ConnectionNoticeKind, NoticeSectio
   ToolsAwaitReview: SETTINGS_SECTION_MCP_CLIENT,
   NoUsableTools: SETTINGS_SECTION_MCP_CLIENT,
   NoModel: SETTINGS_SECTION_AI,
+  NotReachable: SETTINGS_SECTION_MCP_CLIENT,
 };
 
 export const NOTICE_LINK_KEYS: Readonly<Record<NoticeSection, string>> = {
@@ -112,3 +115,4 @@ export const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
 export const HTTP_SERVER_ERROR = 500;
 export const CHAT_EMPTY_KEY = 'ratio.chat.empty';
+export const CHAT_TITLE_KEY = 'ratio.chat.title';

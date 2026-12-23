@@ -12,7 +12,7 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 /// <summary>
 /// What Ratio tells the owner and the model about the apps: a known app counts as connected only when a connection's MCP server name
 /// (accepted, or before the first acceptance the one seen) is the app's, never by key or display name; a stored connection is reported
-/// when it is off, needs attention, has tools waiting for review or none allowed.
+/// when it is off, not reachable at the last check, needs attention, has tools waiting for review or none allowed.
 /// </summary>
 [TestFixture]
 public class ConnectionNoticesTests
@@ -72,7 +72,7 @@ public class ConnectionNoticesTests
         ConnectionNotices.Of(Catalog(connections), apps).ShouldBe(
         [
             new ConnectionNotice(ConnectionNoticeKind.Disabled, "Dictor"),
-            new ConnectionNotice(ConnectionNoticeKind.NeedsAttention, "Auditus"),
+            new ConnectionNotice(ConnectionNoticeKind.NotReachable, "Auditus"),
             new ConnectionNotice(ConnectionNoticeKind.ToolsAwaitReview, "Other"),
             new ConnectionNotice(ConnectionNoticeKind.NoUsableTools, "Empty"),
         ]);

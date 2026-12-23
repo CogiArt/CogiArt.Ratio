@@ -3,8 +3,8 @@
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// What is missing for the owner's apps: a known app without a connection, a connection switched off, one whose last check failed or
-/// whose server changed, one whose tools wait for the owner's review, one without any usable tool, or no usable language model.
+/// What is missing for the owner's apps: a known app without a connection, a connection switched off, one that did not answer the last
+/// check, one whose last check failed otherwise or whose server changed, one whose tools wait for the owner's review, one without any usable tool, or no usable language model.
 /// </summary>
 public enum ConnectionNoticeKind
 {
@@ -14,4 +14,5 @@ public enum ConnectionNoticeKind
     ToolsAwaitReview = 3,
     NoUsableTools = 4,
     NoModel = 5,
+    NotReachable = 6,
 }

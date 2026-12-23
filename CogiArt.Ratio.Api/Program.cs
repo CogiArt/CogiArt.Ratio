@@ -58,6 +58,7 @@ app.UseAuthorization();
 app.MapRatioHealth();
 app.MapRatioCommon();
 app.MapRatioRuns();
+app.MapRatioReadiness();
 app.MapRatioOwnerConfirmation();
 app.MapRatioMemory();
 app.MapRatioFallbacks(uiFiles);

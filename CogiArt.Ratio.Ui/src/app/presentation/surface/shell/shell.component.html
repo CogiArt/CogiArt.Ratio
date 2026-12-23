@@ -9,7 +9,7 @@
   (signOutSelected)="signOut()"
 >
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">
-    <ratio-main-page [hidden]="!onMainPage()" [visible]="onMainPage()" [restores]="true" (openSettings)="openSettings($event)" />
+    <ratio-main-page [hidden]="!onMainPage()" [visible]="onMainPage()" [restores]="true" [readiness]="readiness()" (settled)="refreshReadiness()" (openSettings)="openSettings($event)" />
     <router-outlet />
   </div>
 </kc-app-frame>

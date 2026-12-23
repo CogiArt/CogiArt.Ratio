@@ -22,6 +22,7 @@ public static class OrchestrationServiceCollectionExtensions
         services.AddHostedService(provider => provider.GetRequiredService<OrchestrationRunner>());
         services.AddScoped<OrchestrationService>();
         services.AddScoped<OrchestrationRunLoop>();
+        services.AddScoped<ReadinessReader>();
         return services;
     }
 }

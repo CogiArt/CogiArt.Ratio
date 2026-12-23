@@ -272,4 +272,22 @@ describe('ShellComponent', () => {
       }
     });
   });
+
+  describe('what is missing', () => {
+    it('reads it when the main page shows and again after a visit to the settings', async () => {
+      const app = await signedIn();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne('/api/readiness').flush({ notices: [{ kind: 'NotConnected', app: 'Dictor' }] });
+      app.fixture.detectChanges();
+      expect(app.element.querySelector('.ratio-notice-text')?.textContent).toContain('ratio.notice.not-connected');
+
+      await app.go('/settings');
+      expect(http.match('/api/readiness')).toHaveLength(0);
+      await app.go('/ratio');
+
+      http.expectOne('/api/readiness').flush({ notices: [] });
+      app.fixture.detectChanges();
+      expect(app.element.querySelector('.ratio-notice-text')).toBeNull();
+    });
+  });
 });
