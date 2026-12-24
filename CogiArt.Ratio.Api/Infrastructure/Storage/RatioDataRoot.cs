@@ -5,8 +5,9 @@ namespace CogiArt.Ratio.Api.Infrastructure.Storage;
 /// <summary>
 /// The one folder below which Ratio keeps its local data: <see cref="Key"/> (an installation sets an absolute folder such as
 /// <c>C:\ProgramData\CogiArtRatio\data</c>) or, when it is not set, <c>%LOCALAPPDATA%\CogiArt.Ratio</c> of the running account (the
-/// development default). Today one place lives below it under a fixed name: the Data Protection key ring (<see cref="KeyRingFolder"/>);
-/// Ratio writes no other file (no file log, no uploads; the setup code file of the library is off in the local mode). The specific
+/// development default). Below it live the Data Protection key ring (<see cref="KeyRingFolder"/>) and the library's file
+/// <c>instance-secret</c> of the desktop shell's identity ping; Ratio writes nothing else there (no file log, no uploads; the setup
+/// code file of the library is off in the local mode). The specific
 /// setting of a place still wins over the data root. Taken from Dictor's <c>DictorDataRoot</c>.
 /// </summary>
 public static class RatioDataRoot

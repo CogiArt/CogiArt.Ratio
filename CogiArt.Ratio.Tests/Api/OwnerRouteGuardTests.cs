@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.Auth;
+using CogiArt.Common.Api.Hosting;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.AspNetCore.Authorization;
@@ -12,7 +13,8 @@ namespace CogiArt.Ratio.Tests.Api;
 
 /// <summary>
 /// Every route below <c>/api</c> needs the owner's session, except the anonymous session routes of the Auth area (state, setup, sign-in,
-/// sign-out) and the 404 fallback of unknown API paths, and every route that needs the session also carries the recovery gate (a session opened with a recovery code may only read).
+/// sign-out), the identity ping of the desktop shell (this
+/// computer only, checked by the library) and the 404 fallback of unknown API paths, and every route that needs the session also carries the recovery gate (a session opened with a recovery code may only read).
 /// A new route without either fails here.
 /// </summary>
 [TestFixture]
@@ -30,6 +32,8 @@ public class OwnerRouteGuardTests
         "api/session/logout",
         "api/session/setup/authenticator",
     ];
+
+    private static readonly string[] AnonymousShellRoutes = [KcInstanceProofEndpoints.PingRoute];
 
     private RatioApiFactory? _factory;
 
@@ -50,7 +54,7 @@ public class OwnerRouteGuardTests
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAuthorizeData>() is null
                 || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
             .Select(endpoint => endpoint.RoutePattern.RawText!.TrimStart('/'))
-            .Where(route => !AnonymousSessionRoutes.Contains(route) && route != ApiPaths.FallbackPattern)
+            .Where(route => !AnonymousSessionRoutes.Contains(route) && !AnonymousShellRoutes.Contains(route) && route != ApiPaths.FallbackPattern)
             .ToList();
 
         unprotected.ShouldBeEmpty();
@@ -60,6 +64,12 @@ public class OwnerRouteGuardTests
     public void The_anonymous_routes_are_only_session_routes()
     {
         AnonymousSessionRoutes.ShouldAllBe(route => route.StartsWith(SessionPrefix, StringComparison.Ordinal));
+    }
+
+    [Test]
+    public void The_identity_ping_of_the_shell_is_mapped()
+    {
+        ApiEndpoints().Select(endpoint => endpoint.RoutePattern.RawText!.TrimStart('/')).ShouldContain(KcInstanceProofEndpoints.PingRoute);
     }
 
     [Test]

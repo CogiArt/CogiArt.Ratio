@@ -74,7 +74,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
   `WindowsServiceStartCheckTests`, which need Windows paths), and in `CogiArt.Ratio.Ui` the tests, the lint and the build.
 - API on `http://127.0.0.1:5100`, database `ratio` on `localhost:5434` (`RatioDatabaseName` refuses a name not starting with `ratio`). Health
   route: `GET`/`HEAD /health` (anonymous, `Healthy`/`Unhealthy`); `GET /api/session` (anonymous) is the session state of the Auth area.
-- Tests use only `ratio_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live
+- Tests use only `ratio_test` (`TestDatabaseGuard`), a temporary data root with the key ring below it (the test host must never
+  write its instance secret into the owner's data folder) and a dynamic loopback port; they never reach the live
   Klacks.Stt (the test host points `Speech:LocalSttUrl` to the closed loopback port 9, `RatioApiFactory`; no test sends a recording) or a real MCP server (no stored connection). One exception: the golden-set real-model test
   (`MemoryGoldenModelTests`) calls a real provider only when `RATIO_GOLDEN_PROVIDER`, `RATIO_GOLDEN_API_KEY` and
   `RATIO_GOLDEN_MODEL` (or `RATIO_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped. The foreign-text measurement (`ForeignTextGoldenModelTests`) uses the same switch.
@@ -103,8 +104,13 @@ Unset, every setting below keeps the development behaviour. Taken from Dictor (`
   `/api` apart from the UI fallback (`HealthEndpointTests`). A write to it is not mapped. `appsettings.json` sets
   `Microsoft.EntityFrameworkCore` to Warning (no SQL line per probe) and `Microsoft.Extensions.Diagnostics.HealthChecks` to None (an
   unreachable database would otherwise write an error per call into the event log; the check itself swallows every failure).
-- **`Ratio:DataRoot`:** folder below which Ratio keeps its local data; today only the key ring (`keyring`). Default
-  `%LOCALAPPDATA%\CogiArt.Ratio`. `Security:KeyRingPath` still wins. Ratio writes no other file: no file log (the service logs to the
+- **Instance proof of the desktop shell** (library, since `e34bc44`): anonymous `GET api/instance/ping?nonce=<64 hex>` answers an
+  HMAC under a secret that is new at every start and lies in `<data root>/instance-secret` (current user only), written once the app
+  listens; 404 from another computer, through a proxy and in the server mode. `Security:KeyRingPath` does not move it. A data folder
+  that cannot be written fails the start. As the Windows service the file belongs to the virtual account: whether a shell of the signed-in
+  user can read it is not checked.
+- **`Ratio:DataRoot`:** folder below which Ratio keeps its local data; the key ring (`keyring`) and the file `instance-secret` (see above). Default
+  `%LOCALAPPDATA%\CogiArt.Ratio`. `Security:KeyRingPath` still wins. Ratio writes nothing else there: no file log (the service logs to the
   Windows event log through `AddWindowsService`; `ratio-api.log` is only the start script's redirect), no uploads, and the library's
   setup code file is off in the local mode.
 - **Key ring certificate:** `Security:KeyRingCertificatePath` (PKCS#12 with an RSA private key) and
@@ -306,8 +312,17 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - Once a link is applied (state `Active`), the library refuses (`409` `llmManagedElsewhere`) a new provider that needs a key and any
   change to a provider taken over from the source. **Not refused** (library behaviour, read in code): changing an own provider that
   was not taken over, including entering a key on a seeded preset, and adding a provider without a key.
-- A provider whose address only means something on the source's machine or network (loopback, private address, `.local` ...) is never
-  taken over, also on the same PC: **local models must still be entered in Ratio**.
+- A provider whose address only means something on the source's machine or network (private address, `.local` ...) is never taken
+  over. A **loopback** model service of the source is taken over since `e34bc44` when both apps have that version, the link was made
+  over a loopback source address, neither runs in the server mode and both run in **the same user profile** (Ratio writes a short-lived
+  file into `CogiArt/same-machine` below the local application data folder, the source answers with an HMAC of it). It is added at the
+  next check without a question and can become the default model. Between Windows services of different accounts it is never shared, so
+  there **local models must still be entered in Ratio** (library CHANGELOG and code; not run here).
+- **A provider rests after its address moved** (since `e34bc44`): a check that runs by itself and moves a shared provider's scheme, host
+  or port off this computer, or adds such a provider, builds no client for it (chat, post-processing, cloud speech, model list) and no
+  other model stands in, until the owner confirms on the source card (`POST api/app-link/source/confirm-host`, fresh sign-in as for
+  apply; speech status `ProviderResting`). Cloud speech then asks for its own agreement as well: two confirmations are intended.
+  Connecting and applying rest nothing.
 - Outbound: `AppLinkSourceClient` calls the address inside the pasted link code (https to any host, or http to this computer), at
   connect, preview, apply, refresh, and while a link is stored at every start and every 5 minutes. The link code may name an https
   host on another machine and Ratio has no switch to forbid it; how this fits hard rule 5 ("Only apps on this PC") is an open owner
@@ -354,7 +369,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   the tick at the source (it takes effect at the next successful check; while the source cannot be reached the held copy stays in
   force). After a plain disconnect Ratio's own speech settings apply again (kept agreements stay); after `adopt` the copied values are
   Ratio's own settings, a cloud model only if the owner had agreed to it.
-- **Consent for cloud speech** (CogiArt.Common `6e76e46`, in the code since this pin; read in the library's code and CHANGELOG, the own
+- **Consent for cloud speech** (CogiArt.Common `6e76e46`; stored agreements keep their format at `e34bc44`, an agreement now records
+  exactly the host that was shown; read in the library's code and CHANGELOG, the own
   choice also tested in `SpeechCloudConsentApiTests`): no cloud service is taken by itself. An agreement counts per provider together
   with the host of its stored address. **An own cloud recognition choice stored before the raise is off until the owner agrees once**,
   also without any link, and again after the address moves (a background sync can do that); a cloud correction from shared settings
@@ -731,11 +747,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - **Linked providers (needs seen on 2026-12-22, checked again at `1a79f77`).** (1) The source card draws its own frame, so an app
   that puts it in a tile of the AI section has to remove one (`styles.scss`; Dictor does the same); a tile look from the library
   would replace both overrides. (2) While linked, a key can still be entered on an own or preset provider; if "never enter providers here" must be enforced, the library has to refuse it.
-  (3) Local providers of the source on the same PC are not taken over. (4) The library README has no AppLink section and its outbound
+  (3) Local providers of the source on the same PC are taken over only within one user profile (see "AI providers from Auditus"). (4) The library README has no AppLink section and its outbound
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `6e76e46`)
+## App frame (CogiArt.Common `frame`, submodule pinned `e34bc44`)
 
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
@@ -770,7 +786,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 - **No password change and no session list in the UI:** the library has the route `POST api/session/password` but no card
   (wish for CogiArt.Common); sign-out is the frame's header button. A card for either belongs on the profile.
 - A session opened with a recovery code gets the same profile page; the API refuses password and authenticator writes (library rule,
-  403 `X-Kc-Restricted`, no sign-out). Restoring access then needs the owner reset (`--reset-owner`).
+  403 `X-Kc-Restricted`, no sign-out); since `e34bc44` the frame says above every page that the session is restricted. Restoring access then needs the owner reset (`--reset-owner`).
 - No link, notice or section parameter ever pointed at the moved cards (the `section` values are `ai`, `mcp-client`, `speech`), so
   there is no redirect.
 - The shell component (main window only) calls `KcSectionJumpService.start()`, so a hosted main window sends `listen` and a jump from
@@ -929,8 +945,8 @@ taking or giving text.**
   (Escape, a language change) did not count as lost and it would have handed over the typed words alone. CogiArt.Common `6e76e46` counts
   it as lost, but not an empty recognition: then the typed words alone would still go. The hold is kept: the spec `bar-page.handover.spec.ts` pins the two sends, and without the hold the target
   app would be chosen from the typed words alone; dropping it is an open decision. **A send also ends the
-  listening for a speech interruption at once** (`closeInterruption`, temporary until CogiArt.Common's `bargeIn` respects a locked
-  microphone; still so at `6e76e46`): the library would keep listening for 500 ms after the voice stopped and could start a
+  listening for a speech interruption at once** (`closeInterruption`, added for a library that did not respect a locked
+  microphone; since `e34bc44` it does, one effect later; dropping Ratio's call is open): the library would keep listening for 500 ms after the voice stopped and could start a
   recording behind the send, past the locked microphone. The microphone is locked while a request is on its way (an accepted one
   empties the field). Nothing
   is said while this window's recording is not idle, also while its words are still recognised; what would have been said then is
