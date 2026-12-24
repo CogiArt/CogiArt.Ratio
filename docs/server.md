@@ -31,18 +31,54 @@ The house (`HOUSE_APP` in `deploy/app.conf`) says who signs in to Ratio; Ratio n
 the house first, start both once. The setting `Auth__SignInAtHouse` in
 `/etc/ratio/ratio.env` (default off) decides whether the pairing hands the sign-in over; with it on Ratio takes no password of its own and
 stays closed until it is paired.
-As root:
+As root, once both have a release (after an upgrade from a release without the house, run setup again first: it installs the command):
 
 ```
-set -o pipefail
-cogiart_home-owner --pair-offer Ratio --return-origin https://<host of Ratio> | ratio-owner --link-to-house
+ratio-join-house
 ```
 
-`ratio-way-back` takes the sign-in back, also when the house is gone: it turns the setting off, and a new password is chosen through the
-setup link.
+It turns the setting on, restarts Ratio and pairs the two; it prints no code, and running it again goes on where it stopped. An
+installation whose owner has a password of their own is refused and nothing changes. A house without an owner is joined all the
+same; run the command once more after the house got its owner. From then on the house also keeps the AI providers: Ratio refuses
+to add or change them.
 
-A restore of Ratio or of the house ends the pairing; pair again. An upgrade alone changes nothing: an install with a password of its
-own keeps it until root pairs it.
+`ratio-way-back` takes the sign-in back, also when the house is gone: it turns the setting off, and a new password is chosen through
+the setup link.
+
+A restore of Ratio or of the house ends the pairing; run `ratio-join-house` again. An upgrade alone changes nothing: an install with a
+password of its own keeps it.
+
+### Taking an upgrade back after joining
+
+`ratio-install-release --rollback` to a release from before the house is refused. It switches the program and leaves the database,
+and the older release does not start with an owner that has no authenticator of its own ("The server mode needs an authenticator for
+the existing owner"). The newer release keeps running, and nobody gets in without the house.
+
+To go back anyway, the database of before the upgrade has to come back with the program. The server scripts have no command for
+this; by hand, as root:
+
+```sh
+ls -l /var/backups/kc/ratio/ratio-pre-deploy-*.dump.age   # take the one written by the upgrade that is undone
+dump=/var/backups/kc/ratio/<that file>
+key=<the private backup key, brought back from where you keep it>
+umask 077
+age --decrypt --identity "$key" --output /root/before.dump "$dump"
+systemctl stop ratio
+cd /
+runuser -u postgres -- createdb -O ratio -T template0 -E UTF8 ratio_recover
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "REVOKE CONNECT ON DATABASE ratio_recover FROM PUBLIC"
+runuser -u ratio -- pg_restore -h /var/run/postgresql --no-owner --no-privileges --exit-on-error --dbname=ratio_recover < /root/before.dump
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "BEGIN; ALTER DATABASE ratio RENAME TO ratio_newer; ALTER DATABASE ratio_recover RENAME TO ratio; COMMIT;"
+shred -u /root/before.dump
+ratio-install-release --rollback
+```
+
+Delete the key file again. The database that was in use stays as `ratio_newer`; drop it when it is no longer needed, and before the
+next time, because the name has to be free. Files in the data folder are not taken back. What happened since the upgrade is gone,
+the link to the house included: Ratio is then as before the upgrade and opens its setup only with the link root shows. An app with a
+database extension needs the extra steps of the server scripts' README ("Going back").
+
+Forward again: `ratio-install-release --rollback` once more, then `ratio-join-house`.
 
 ## Calling Dictor on the same server
 
@@ -87,7 +123,7 @@ the archive's SHA-256.
 5. Check `/etc/ratio/ratio.env`. Keep a copy of `/etc/ratio/keyring-certificate.pfx`, its password and the backup key
    `/root/ratio-backup-identity.txt` outside the server, then remove the key from the server.
 6. `ratio-install-release <archive> <sha256>`, then put your address into `/etc/caddy/ratio-allowlist.caddy` and reload Caddy.
-7. Pair Ratio with the house (above). Only an install without a house has a setup of its own: `ratio-owner --setup-link` shows its link.
+7. `ratio-join-house` (above). Only an install without a house has a setup of its own: `ratio-owner --setup-link` shows its link.
 
 Upgrade: `ratio-install-release` with the next archive and the sum of its build run. It installs the app only. Back:
 `ratio-install-release --rollback`. Backup and restore: `ratio-backup`, `ratio-restore <dump> --identity <key> [--files]`.
