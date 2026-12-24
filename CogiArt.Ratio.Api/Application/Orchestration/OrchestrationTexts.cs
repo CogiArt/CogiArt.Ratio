@@ -69,6 +69,10 @@ public static class OrchestrationTexts
 
     public const string InsertedValuesWithheld = "draft contains owner-inserted real values; not shown to the model";
     public const string DraftUncheckableWithheld = "draft was cut before its insertedValues mark could be checked; not shown to the model";
+    public const string ListEntryWithheld = "withheld by Ratio: holds, or may hold, real values the owner typed in; not shown to the model";
+    public const string ListEntriesWithheld =
+        "This list is incomplete. Entries withheld by Ratio because they hold, or may hold, real values the owner typed in: {0}. Each stands " +
+        "in the list without its title and text. Tell the owner that the list is incomplete and do not try to read these entries another way.";
     public const string DoneTooLong = "The job is done. Its text is too long to show you: the owner reads it in the app.";
     public const string DeclinedByOwner = "The owner declined this call; it did not run.";
     public const string UnknownFunction = "There is no such tool.";

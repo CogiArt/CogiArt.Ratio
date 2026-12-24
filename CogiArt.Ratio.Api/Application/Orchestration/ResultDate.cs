@@ -108,7 +108,9 @@ public static class ResultDate
         }
     }
 
-    private static string? Normalise(JsonNode? node)
+    /// <summary>The day or instant a value holds, written anew by Ratio, or null when it is neither.</summary>
+    /// <param name="node">A value of a result</param>
+    internal static string? Normalise(JsonNode? node)
     {
         if (node is not JsonValue value || !value.TryGetValue<string>(out var text))
         {

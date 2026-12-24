@@ -17,8 +17,6 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// </summary>
 public static class DictorDraftAnswer
 {
-    private const string GuidFormat = "D";
-
     /// <param name="result">The library's final result of the call</param>
     public static DictorDraftResult? Read(McpClientCallResult result)
     {
@@ -51,8 +49,8 @@ public static class DictorDraftAnswer
     private static DictorDraftResult? Of(JsonObject turn)
     {
         if (Text(turn[DictorJobProtocol.OrderIdKey]) is not { } orderId
-            || !Guid.TryParseExact(orderId, GuidFormat, out var parsed)
-            || !string.Equals(parsed.ToString(GuidFormat), orderId, StringComparison.Ordinal))
+            || !Guid.TryParseExact(orderId, DictorJobProtocol.OrderIdFormat, out var parsed)
+            || !string.Equals(parsed.ToString(DictorJobProtocol.OrderIdFormat), orderId, StringComparison.Ordinal))
         {
             return null;
         }

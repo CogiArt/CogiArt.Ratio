@@ -106,7 +106,7 @@ Ende-zu-Ende-Test gegen ein echtes Dictor (Wegwerf-Instanz, nie dein laufendes D
 Das Skript startet ein Dictor auf Port 5193 (Datenbank `dictor_e2e_ratio`), ein Ratio auf 5194 (Datenbank `ratio_e2e`) und ein
 gespieltes Sprachmodell (`scripts/e2e/fake-llm-server.mjs`, ohne echten Anbieter und ohne Schlüssel). Geprüft werden: Lesen
 (`list_drafts`), Schreiben mit Karte, Erlauben und Warten auf den Dictor-Auftrag, „Namen zuletzt“ (ein Entwurf mit eingesetzten echten
-Namen erreicht das Modell nur als fester Hinweis), Abbrechen (Karte offen, Schreiben unterwegs, Warten auf den Auftrag) und ein falscher
+Namen erreicht das Modell nur als fester Hinweis, in der Liste fehlt nur dieser Eintrag), Abbrechen (Karte offen, Schreiben unterwegs, Warten auf den Auftrag) und ein falscher
 bzw. widerrufener Zugriffstoken. Voraussetzungen wie oben, dazu Node.js und eine ausgecheckte CogiArt.Dictor-Arbeitskopie neben Ratio.
 
 Konventionen für Code und Agenten: `AGENTS.md`. Lizenz: AGPL-3.0-only (`LICENSE`).

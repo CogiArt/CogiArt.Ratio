@@ -41,6 +41,7 @@ public static class DictorJobProtocol
     public const string DoneDataStart = "{\"status\":\"done\"";
     public const string TurnKey = "turn";
     public const string OrderIdKey = "orderId";
+    public const string OrderIdFormat = "D";
     public const string DraftKey = "draft";
     public const string QuestionKey = "question";
 

@@ -131,7 +131,7 @@ public sealed class OrchestrationRunLoop(
                 ? ToolResultForModel.DoneTooLong
                 : DecisionResult(
                     decision with { Result = result, Interruption = unknown ? ConfirmationInterruption.MayHaveRun : decision.Interruption },
-                    pending.ConnectionName);
+                    pending.ConnectionName, state.Toolset);
             state.Resolve(pendingId, forModel);
             if (run is null)
             {
@@ -165,12 +165,12 @@ public sealed class OrchestrationRunLoop(
     /// (the library's fixed notice only), approved with the library's result (filtered like every result), or no result (the library's
     /// run expired, or the owner cancelled before the call left Ratio, which stops the run anyway).
     /// </summary>
-    private static Func<string, JsonObject> DecisionResult(OwnerDecisionOutcome decision, string app) =>
+    private static Func<string, JsonObject> DecisionResult(OwnerDecisionOutcome decision, string app, OrchestrationToolset toolset) =>
         name => decision switch
         {
             { Approved: false } => ToolResultForModel.Plain(name, ToolResultForModel.DeclinedOutcome, OrchestrationTexts.DeclinedByOwner),
             { Interruption: ConfirmationInterruption.MayHaveRun } => ToolResultForModel.OutcomeUnknown(name, app),
-            { Result: { } result } => ToolResultForModel.Of(name, result),
+            { Result: { } result } => ToolResultForModel.Of(name, result, toolset.OfDictor(name)),
             _ => ToolResultForModel.Plain(name, McpClientCallOutcome.PendingNotFound.ToString(), McpClientCallTexts.PendingNotFound),
         };
 
@@ -385,7 +385,7 @@ public sealed class OrchestrationRunLoop(
 
         var forModel = job.Notice == CallNoticeKind.DoneReadInApp
             ? ToolResultForModel.DoneTooLong(name)
-            : ToolResultForModel.Of(name, job.Result);
+            : ToolResultForModel.Of(name, job.Result, state.Toolset.OfDictor(name));
         return new RoundSlot(name, null, forModel);
     }
 
@@ -431,7 +431,7 @@ public sealed class OrchestrationRunLoop(
 
     private static void AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)
     {
-        var withheld = ToolResultForModel.Of(functionName, result)[ToolResultForModel.OutcomeKey]?.GetValue<string>()
+        var withheld = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName))[ToolResultForModel.OutcomeKey]?.GetValue<string>()
             == ToolResultForModel.WithheldOutcome;
         var working = state.Toolset.JobWaitKey(functionName) is not null && DictorJobStatus.WorkingJobId(result) is not null;
         state.AddCallLine(CallLines.Of(result.Outcome, state.Toolset.Reads(functionName), withheld, working), app);
