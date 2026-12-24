@@ -39,9 +39,7 @@ internal static class MeaningMeasure
         int questions = 0, found = 0, foreign = 0, falseHits = 0;
         foreach (var score in scores)
         {
-            var chosen = score.Items.Where(item => item.Similarity >= threshold)
-                .OrderByDescending(item => item.Similarity).ThenBy(item => item.ItemId, StringComparer.Ordinal)
-                .Take(MemoryMeaningLimits.MaxItems)
+            var chosen = Closest(score, MemoryMeaningLimits.MaxItems).Where(item => item.Similarity >= threshold)
                 .Select(item => item.ItemId)
                 .ToList();
             if (score.Question.Expected.Count == 0)
@@ -60,11 +58,31 @@ internal static class MeaningMeasure
 
     /// <returns>The best row, or null when no threshold that occurs keeps the foreign questions within the limit</returns>
     internal static MeasureRow? Best(string language, IReadOnlyList<MeasureScore> scores) =>
-        scores.SelectMany(score => score.Items.Select(item => item.Similarity)).Distinct()
+        scores.Select(Turn).Where(value => value is not null).Select(value => value!.Value).Distinct()
             .Select(threshold => At(language, scores, threshold))
             .Where(row => row.FalseHits <= row.Foreign * FalseShareLimit)
             .OrderByDescending(row => row.Found).ThenByDescending(row => row.Threshold)
             .FirstOrDefault();
+
+    /// <summary>How many questions have an expected entry among the <paramref name="places"/> closest ones, without any cut-off.</summary>
+    internal static int InFirst(IReadOnlyList<MeasureScore> scores, int places) =>
+        scores.Count(score => Closest(score, places).Any(item => score.Question.Expected.Contains(item.ItemId)));
+
+    /// <summary>The only similarity of a question at which its outcome changes: of the expected entry, or of the closest for a foreign one.</summary>
+    private static double? Turn(MeasureScore score)
+    {
+        var closest = Closest(score, MemoryMeaningLimits.MaxItems);
+        if (score.Question.Expected.Count == 0)
+        {
+            return closest.Count > 0 ? closest[0].Similarity : null;
+        }
+
+        var expected = closest.Where(item => score.Question.Expected.Contains(item.ItemId)).ToList();
+        return expected.Count > 0 ? expected[0].Similarity : null;
+    }
+
+    private static List<(string ItemId, double Similarity)> Closest(MeasureScore score, int places) =>
+        score.Items.OrderByDescending(item => item.Similarity).ThenBy(item => item.ItemId, StringComparer.Ordinal).Take(places).ToList();
 
     private static double Cosine(float[] first, float[] second)
     {

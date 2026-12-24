@@ -3,6 +3,7 @@
 namespace CogiArt.Ratio.Tests.Memory.Measure;
 
 /// <summary>
-/// One memory of the measured collection: <paramref name="Text"/> and <paramref name="Quote"/> are embedded as in the product.
+/// One entry of the measured collection: <paramref name="Text"/> and <paramref name="Quote"/> are embedded as in the product;
+/// <paramref name="Kind"/> is the memory kind, <paramref name="Pair"/> names near-duplicates.
 /// </summary>
-internal sealed record MeasureItem(string Id, string Text, string Quote);
+internal sealed record MeasureItem(string Id, string Text, string Quote, string Kind = "Project", string? Pair = null);

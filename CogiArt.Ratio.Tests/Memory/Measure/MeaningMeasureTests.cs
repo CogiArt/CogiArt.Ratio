@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using System.Text.Json;
 using CogiArt.Ratio.Api.Domain.Constants;
 using Shouldly;
 
@@ -8,7 +7,7 @@ namespace CogiArt.Ratio.Tests.Memory.Measure;
 
 /// <summary>
 /// The measurement itself, tried with invented data and the deterministic stand-in model; and the opt-in run over a collection:
-/// set RATIO_MEASURE_SET to its file. The collection is never part of the repository.
+/// set RATIO_MEASURE_SET to its golden-set folder. The collection is never part of the repository.
 /// </summary>
 [TestFixture]
 public class MeaningMeasureTests
@@ -60,27 +59,50 @@ public class MeaningMeasureTests
     }
 
     [Test]
-    public async Task Measures_a_collection_from_a_file()
+    public void A_golden_set_folder_is_read_with_its_foreign_questions()
     {
-        var path = Environment.GetEnvironmentVariable(SetVariable);
-        if (string.IsNullOrWhiteSpace(path))
+        var folder = Directory.CreateTempSubdirectory("measure-").FullName;
+        try
         {
-            Assert.Ignore($"Set {SetVariable} to the file of a collection to measure the meaning search.");
+            File.WriteAllText(Path.Combine(folder, "memories.json"),
+                """{"memories":[{"id":"m1","lang":"en","kind":"Rule","pair":"P1","text":"T","quote":"Q"}]}""");
+            File.WriteAllText(Path.Combine(folder, "filler.json"),
+                """{"filler":[{"id":"f1","lang":"en","kind":"Project","text":"F","quote":"G"}]}""");
+            File.WriteAllText(Path.Combine(folder, "questions.json"),
+                """{"questions":[{"id":"q1","lang":"en","expected":["m1"],"tags":["short"],"query":"A?"}]}""");
+            File.WriteAllText(Path.Combine(folder, "unrelated.json"),
+                """{"requests":[{"id":"u1","lang":"en","homonym":true,"query":"B?"}]}""");
+
+            var set = MeasureSetFolder.Read(folder);
+
+            set.Items.Select(item => (item.Id, item.Kind, item.Pair)).ShouldBe([("m1", "Rule", "P1"), ("f1", "Project", null)]);
+            set.Questions.Select(question => (question.Text, question.Expected.Count, question.Homonym))
+                .ShouldBe([("A?", 1, false), ("B?", 0, true)]);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Measures_a_golden_set_folder()
+    {
+        var folder = Environment.GetEnvironmentVariable(SetVariable);
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            Assert.Ignore($"Set {SetVariable} to a golden-set folder to measure the meaning search.");
         }
 
-        var set = JsonSerializer.Deserialize<MeasureSet>(
-            await File.ReadAllTextAsync(path), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var set = MeasureSetFolder.Read(folder);
         var scores = await MeaningMeasure.ScoreAsync(set, new FakeEmbeddingModel(), CancellationToken.None);
 
         TestContext.Out.WriteLine("Stand-in model: the numbers say nothing about a real one.");
-        foreach (var language in scores.GroupBy(score => score.Question.Language).Select(group => (group.Key, Scores: group.ToList())))
+        TestContext.Out.WriteLine($"{set.Items.Count} entries, {set.Questions.Count} questions, today's threshold {MemoryMeaningLimits.MinSimilarity}.");
+        foreach (var line in MeasureReport.Lines(set, scores))
         {
-            var current = MeaningMeasure.At(language.Key, language.Scores, MemoryMeaningLimits.MinSimilarity);
-            TestContext.Out.WriteLine($"{language.Key} at today's threshold: {current}");
-            TestContext.Out.WriteLine($"{language.Key} best: {MeaningMeasure.Best(language.Key, language.Scores)?.ToString() ?? "none"}");
+            TestContext.Out.WriteLine(line);
         }
-
-        TestContext.Out.WriteLine($"all best: {MeaningMeasure.Best("all", scores)?.ToString() ?? "none"}");
     }
 
     private static MeasureScore Score(IReadOnlyList<string> expected, params (string, double)[] items) =>
