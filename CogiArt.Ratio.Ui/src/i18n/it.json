@@ -242,7 +242,7 @@
   "ratio.stop.round-limit": "Ratio si è fermato: la richiesta richiedeva troppi passi. Controlla prima che cosa è già stato fatto, poi chiedi il resto in parti più piccole.",
   "ratio.stop.run-expired": "Ratio si è fermato: la richiesta è scaduta.",
   "ratio.stop.time-budget": "Ratio si è fermato: la richiesta ha richiesto troppo tempo.",
-  "ratio.stop.token-budget": "Ratio si è fermato: la richiesta era troppo grande. Controlla prima che cosa è già stato fatto, poi chiedi il resto in parti più piccole.",
+  "ratio.stop.token-budget": "Ratio si è fermato: la richiesta era troppo grande. Controlla prima che cosa è già stato fatto, poi chiedi il resto in parti più piccole o inizia una nuova conversazione.",
   "ratio.task.memory-pass": "Memoria (proposte da ricordare)",
   "ratio.task.orchestration": "Pianificazione ed esecuzione delle richieste",
   "ratio.task.summary": "Riassunto",

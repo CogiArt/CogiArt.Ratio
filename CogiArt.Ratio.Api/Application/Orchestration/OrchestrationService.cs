@@ -28,6 +28,8 @@ public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
     IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
 {
+    private const int HistoryBudgetShare = 3;
+
     private RatioOrchestrationOptions Settings => options.Value;
 
     /// <summary>
@@ -72,7 +74,9 @@ public sealed class OrchestrationService(
                     return new OrchestrationStart(null, OrchestrationRefusal.NotFound);
                 }
 
-                history = previous.HistorySnapshot(Settings.MaxHistoryMessages);
+                // A third of the run's budget at most, so a long conversation can still be answered.
+                history = HistoryTrim.Within(
+                    previous.HistorySnapshot(Settings.MaxHistoryMessages), Settings.MaxRunTokens / HistoryBudgetShare);
             }
 
             // Foreign at the start: a continued conversation that was marked, or anything the owner did not type or speak.

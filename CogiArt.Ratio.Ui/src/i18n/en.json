@@ -242,7 +242,7 @@
   "ratio.stop.round-limit": "Ratio stopped: the request needed too many steps. Check what has already been done first, then ask for the rest in smaller parts.",
   "ratio.stop.run-expired": "Ratio stopped: the request has expired.",
   "ratio.stop.time-budget": "Ratio stopped: the request took too long.",
-  "ratio.stop.token-budget": "Ratio stopped: the request was too large. Check what has already been done first, then ask for the rest in smaller parts.",
+  "ratio.stop.token-budget": "Ratio stopped: the request was too large. Check what has already been done first, then ask for the rest in smaller parts or start a new conversation.",
   "ratio.task.memory-pass": "Memory (proposals to remember)",
   "ratio.task.orchestration": "Planning and carrying out requests",
   "ratio.task.summary": "Summary",

@@ -242,7 +242,7 @@
   "ratio.stop.round-limit": "Ratio hat abgebrochen: Die Anfrage brauchte zu viele Schritte. Prüfe zuerst, was schon erledigt wurde, und verlange den Rest dann in kleineren Teilen.",
   "ratio.stop.run-expired": "Ratio hat abgebrochen: Die Anfrage ist abgelaufen.",
   "ratio.stop.time-budget": "Ratio hat abgebrochen: Die Anfrage dauerte zu lange.",
-  "ratio.stop.token-budget": "Ratio hat abgebrochen: Die Anfrage war zu umfangreich. Prüfe zuerst, was schon erledigt wurde, und verlange den Rest dann in kleineren Teilen.",
+  "ratio.stop.token-budget": "Ratio hat abgebrochen: Die Anfrage war zu umfangreich. Prüfe zuerst, was schon erledigt wurde, und verlange den Rest dann in kleineren Teilen oder beginne ein neues Gespräch.",
   "ratio.task.memory-pass": "Gedächtnis (Vorschläge zum Merken)",
   "ratio.task.orchestration": "Anfragen planen und ausführen",
   "ratio.task.summary": "Zusammenfassung",

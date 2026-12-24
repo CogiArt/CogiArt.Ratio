@@ -227,6 +227,25 @@ public class OrchestrationApiTests
     }
 
     [Test]
+    public async Task A_long_conversation_is_cut_from_the_front_and_still_answered()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxRunTokens"] = "9000", ["Orchestration:MaxMessageChars"] = "8000" });
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("one"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("two"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("three"));
+        var first = await bed.RunSegmentsAsync([OrchestrationTestBed.Pasted("FIRST-4711 " + new string('a', 7_000))]);
+        var second = await bed.RunAsync("SECOND-4712 " + new string('b', 7_000), first.GetProperty("id").GetGuid());
+
+        var third = await bed.RunAsync("And now?", second.GetProperty("id").GetGuid());
+
+        third.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
+        var history = string.Concat(bed.Llm.Requests[2].ConversationHistory.Select(message => message.Content));
+        history.ShouldContain("SECOND-4712");
+        history.ShouldNotContain("FIRST-4711");
+        third.GetProperty("foreignContent").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
     public async Task The_time_budget_stops_the_run()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxRunSeconds"] = "1" });

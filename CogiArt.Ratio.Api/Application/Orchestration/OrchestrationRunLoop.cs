@@ -43,7 +43,6 @@ public sealed class OrchestrationRunLoop(
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
-    private const int CharsPerToken = 4;
     private const string CallSeparator = "; ";
 
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -516,7 +515,7 @@ public sealed class OrchestrationRunLoop(
         var chars = request.SystemPrompt.Length + request.Message.Length + request.ConversationHistory.Sum(message => message.Content.Length)
             + (answer?.Length ?? 0)
             + JsonSerializer.Serialize(request.AvailableFunctions, Compact).Length;
-        return chars / CharsPerToken;
+        return chars / HistoryTrim.CharsPerToken;
     }
 
 
