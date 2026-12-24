@@ -103,7 +103,7 @@ jobs:
         run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh
       - name: Release archive
         run: bash deploy/build-release.sh "$RUNNER_TEMP/release"
-      - name: Install, first setup, preview, upgrade, backup, restore and rollback
+      - name: Install, first setup, upgrade, backup, restore and rollback
         run: |
           [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
           sudo CI=true bash deploy/test/rehearsal.sh "$RUNNER_TEMP/release"
