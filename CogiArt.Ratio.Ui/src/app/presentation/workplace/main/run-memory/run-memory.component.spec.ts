@@ -21,6 +21,7 @@ describe('RunMemoryComponent', () => {
       ],
     });
 
+    fixture.detectChanges();
     await fixture.whenStable();
 
     const lines = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')].map((line) => line.textContent ?? '');
