@@ -37,9 +37,12 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    (`DraftListSplit`):** the marked entries alone are withheld. Such an entry is built anew from a positive list (the order id if it is
    a canonical GUID, the order's `createdUtc` if it parses, written anew by Ratio, a fixed mark and notice) and nothing else of the
    source, no title, text, state, round or draft time. Ratio's fixed text before the frame says how many entries are withheld and that
-   the list is incomplete. An entry counts as marked when the guard says anything but clear about it or a flag is not plainly false. Any
-   other shape than exactly the expected one (cut, error, doubled key, unknown key or mark outside the entries, an entry without a
-   canonical id or a boolean mark) withholds the whole list, and the reason is not logged. `get_draft` and every other result are
+   the list is incomplete. An entry counts as marked when the guard says anything but clear about it or one of its two flags is true. Any
+   other shape than exactly the expected one withholds the whole list, and the reason is not logged: cut, error, doubled key, unknown
+   or missing key (also inside an entry or its `latestDraft`, see `DictorListProtocol`), a nested value, a mark outside the entries, an
+   entry without a canonical id or a boolean mark, an order id that occurs twice. **These strict rules apply only once
+   `InsertedValuesGuard` finds something in the result:** a list it calls clear passes unchanged and its shape is not checked, so a
+   flag the guard does not read as true (`"insertedValues": "yes"`) alone withholds nothing. `get_draft` and every other result are
    withheld as a whole. Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`, `DraftListWithholdingTests`,
    `DraftListWithholdingApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.

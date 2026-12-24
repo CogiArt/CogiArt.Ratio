@@ -112,21 +112,90 @@ public class DraftListWithholdingTests
         ShouldHoldNothingMarked(forModel);
     }
 
-    [TestCase("""{"insertedValues":true}""")]
-    [TestCase("""{"insertedValues":"yes"}""")]
-    [TestCase("""{"round":1}""")]
-    [TestCase("\"text\"")]
-    public void An_entry_whose_latest_draft_is_not_plainly_unmarked_is_withheld(string latestDraft)
+    [Test]
+    public void An_entry_whose_latest_draft_alone_is_marked_is_withheld()
     {
-        var doubtful = DraftListSample.Plain(DraftListSample.MarkedOrder);
-        doubtful["subject"] = DraftListSample.Secret;
-        doubtful["latestDraft"] = JsonNode.Parse(latestDraft);
+        var marked = DraftListSample.Plain(DraftListSample.MarkedOrder);
+        marked["subject"] = DraftListSample.Secret;
+        marked["latestDraft"]!["insertedValues"] = true;
 
-        var forModel = ForModel(Frame(DraftListSample.Answer(
-            doubtful, DraftListSample.Marked(DraftListSample.FirstOrder), DraftListSample.Plain(DraftListSample.LastOrder))));
+        var forModel = ForModel(Frame(DraftListSample.Answer(marked, DraftListSample.Plain(DraftListSample.LastOrder))));
 
-        forModel[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(Notice(2));
+        forModel[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(Notice(1));
         ShouldHoldNothingMarked(forModel);
+    }
+
+    [Test]
+    public void An_order_without_a_draft_stays_beside_a_withheld_one()
+    {
+        var empty = DraftListSample.Plain(DraftListSample.LastOrder);
+        empty["latestDraft"] = null;
+
+        var forModel = ForModel(Frame(DraftListSample.Answer(DraftListSample.Marked(DraftListSample.MarkedOrder), empty)));
+
+        forModel[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(Notice(1));
+        Entries(forModel)[1].ToJsonString().ShouldBe(empty.ToJsonString());
+    }
+
+    [Test]
+    public void An_order_that_occurs_twice_withholds_everything()
+    {
+        ShouldWithholdEverything(ForModel(Frame(DraftListSample.Answer(
+            DraftListSample.Plain(DraftListSample.MarkedOrder), DraftListSample.Marked(DraftListSample.MarkedOrder)))));
+    }
+
+    [TestCase("LatestDraft", """{"insertedValues":"yes"}""")]
+    [TestCase("drafts", """[{"insertedValues":1}]""")]
+    [TestCase("InsertedValues", "false")]
+    [TestCase("note", "\"text\"")]
+    [TestCase("state", """{"insertedValues":1}""")]
+    [TestCase("subject", """["text"]""")]
+    [TestCase("latestDraft", """{"insertedValues":false}""")]
+    [TestCase("latestDraft", "\"text\"")]
+    public void An_unknown_key_or_a_nested_value_in_an_entry_withholds_everything(string key, string value)
+    {
+        foreach (var inMarked in new[] { false, true })
+        {
+            var plain = DraftListSample.Plain(DraftListSample.FirstOrder);
+            var marked = DraftListSample.Marked(DraftListSample.MarkedOrder);
+            (inMarked ? marked : plain)[key] = JsonNode.Parse(value);
+
+            ShouldWithholdEverything(ForModel(Frame(DraftListSample.Answer(plain, marked))));
+        }
+    }
+
+    [TestCase("InsertedValues", "false")]
+    [TestCase("note", "\"text\"")]
+    [TestCase("state", """{"insertedValues":1}""")]
+    [TestCase("insertedValues", "\"yes\"")]
+    [TestCase("insertedValues", "null")]
+    public void An_unknown_key_or_an_odd_value_in_a_latest_draft_withholds_everything(string key, string value)
+    {
+        var odd = DraftListSample.Plain(DraftListSample.FirstOrder);
+        odd["latestDraft"]![key] = JsonNode.Parse(value);
+
+        ShouldWithholdEverything(ForModel(Frame(DraftListSample.Answer(odd, DraftListSample.Marked(DraftListSample.MarkedOrder)))));
+    }
+
+    [TestCase("subject")]
+    [TestCase("viaTool")]
+    [TestCase("latestDraft")]
+    public void A_missing_key_in_an_entry_withholds_everything(string key)
+    {
+        var odd = DraftListSample.Plain(DraftListSample.FirstOrder);
+        odd.Remove(key).ShouldBeTrue();
+
+        ShouldWithholdEverything(ForModel(Frame(DraftListSample.Answer(odd, DraftListSample.Marked(DraftListSample.MarkedOrder)))));
+    }
+
+    [Test]
+    public void A_doubled_key_only_in_the_latest_draft_of_an_unmarked_entry_withholds_everything()
+    {
+        const string Once = "\"draftId\":\"draft-of-" + DraftListSample.FirstOrder + "\"";
+        var text = DraftListSample.OneMarkedBetweenTwo();
+        text.Split(Once).Length.ShouldBe(2);
+
+        ShouldWithholdEverything(ForModel(Frame(text.Replace(Once, Once + "," + Once, StringComparison.Ordinal))));
     }
 
     [Test]
@@ -204,7 +273,11 @@ public class DraftListWithholdingTests
         var answer = JsonNode.Parse(DraftListSample.OneMarkedBetweenTwo())!.AsObject();
         answer[McpUntrustedFrame.NoticeKey] = DraftListSample.Secret;
 
-        ShouldHoldNothingMarked(ForModel(Frame(answer.ToJsonString())));
+        var forModel = ForModel(Frame(answer.ToJsonString()));
+
+        forModel[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(Notice(1));
+        Entries(forModel).Count.ShouldBe(3);
+        ShouldHoldNothingMarked(forModel);
     }
 
     [TestCase("\"insertedValues\":true", "\"insertedValues\":true,\"insertedValues\":false")]

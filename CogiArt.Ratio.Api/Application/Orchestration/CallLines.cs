@@ -7,8 +7,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Decides the line a call without a call notice (<see cref="CallNotices"/>) gets in the conversation, from its metadata only: a
 /// successful read says where Ratio looked (and whether entries of the list are missing), every failed call says so (a write with one
-/// kind, a read by what went wrong; an outcome
-/// this version does not know counts as not asked), a successful write and a waiting or declined call get none.
+/// kind, a read by what went wrong; an outcome this version does not know counts as not asked), a successful write and a waiting or
+/// declined call get none.
 /// </summary>
 public static class CallLines
 {

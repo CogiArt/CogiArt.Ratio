@@ -6,9 +6,9 @@ using CogiArt.Common.Api.Mcp.Tools;
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// Dictor's order list as its source writes it (<c>McpViews.Summary</c>), for the tests of withheld entries. A marked entry gets more
-/// than Dictor would send: a subject, a question and an unknown field that hold <see cref="Secret"/>, a state, a round and a draft time
-/// of their own, so a test sees whatever is let through.
+/// Dictor's order list as its source writes it (<c>McpViews.Summary</c>), for the tests of withheld entries. A marked entry has Dictor's
+/// keys but more in them than Dictor would send: subject, question and origin hold <see cref="Secret"/>, and state, round and draft time
+/// are its own, so a test sees whatever is let through.
 /// </summary>
 internal static class DraftListSample
 {
@@ -57,12 +57,13 @@ internal static class DraftListSample
         ["viaTool"] = Secret,
         ["pendingQuestion"] = "Is " + Secret + " right?",
         ["insertedValues"] = true,
-        ["unknownField"] = new JsonObject { ["inner"] = Secret },
         ["latestDraft"] = new JsonObject
         {
             ["draftId"] = MarkedDraft,
             ["round"] = MarkedRound,
             ["state"] = MarkedState,
+            ["templateKey"] = "letter",
+            ["format"] = "Docx",
             ["createdUtc"] = MarkedDraftTime,
             ["insertedValues"] = true,
         },

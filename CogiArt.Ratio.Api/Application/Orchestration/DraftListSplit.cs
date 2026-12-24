@@ -13,9 +13,10 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// owner-inserted values are withheld. A withheld entry is built anew from a positive list: the order id (a canonical lower-case GUID),
 /// the order's creation time as parsed and written anew by Ratio, and Ratio's fixed mark and notice; nothing else of the source.
 /// Fail closed: the split happens only when the library's frame and Dictor's frame inside it have exactly the expected keys, the result
-/// is neither cut nor an error, no key is doubled, every entry has its id and an explicit boolean mark, nothing outside the entries is
-/// suspicious to <see cref="InsertedValuesGuard"/>, and the rebuilt frame passes that guard. Otherwise there is no split and the caller
-/// withholds everything. The reason is neither returned nor logged, so no part of an answer can leave through a message.
+/// is neither cut nor an error, no key is doubled, every entry and its latest draft have exactly the keys Dictor writes with plain values
+/// and explicit boolean marks, no order id occurs twice, nothing outside the entries is suspicious to
+/// <see cref="InsertedValuesGuard"/>, and the rebuilt frame passes that guard. Otherwise there is no split and the caller withholds
+/// everything. The reason is neither returned nor logged, so no part of an answer can leave through a message.
 /// </summary>
 public static class DraftListSplit
 {
@@ -64,6 +65,7 @@ public static class DraftListSplit
             || Text(answer[McpUntrustedFrame.NoticeKey]) is not { } notice
             || answer[McpUntrustedFrame.DataKey] is not JsonArray entries
             || !entries.All(IsExpected)
+            || !AreDistinct(entries)
             || !IsClear(With(frame, notice)))
         {
             return null;
@@ -106,23 +108,31 @@ public static class DraftListSplit
 
     private static bool IsExpected(JsonNode? node) =>
         node is JsonObject entry
+        && HasExactly(entry, DictorListProtocol.EntryKeys)
         && OrderId(entry) is not null
-        && (Is(entry[InsertedValuesGuard.InsertedValuesKey], JsonValueKind.True) || Is(entry[InsertedValuesGuard.InsertedValuesKey], JsonValueKind.False));
+        && IsFlat(entry, DictorListProtocol.LatestDraftKey)
+        && IsBoolean(entry[DictorListProtocol.InsertedValuesKey])
+        && entry[DictorListProtocol.LatestDraftKey] switch
+        {
+            null => true,
+            JsonObject draft => HasExactly(draft, DictorListProtocol.LatestDraftKeys)
+                && IsFlat(draft)
+                && IsBoolean(draft[DictorListProtocol.InsertedValuesKey]),
+            _ => false,
+        };
 
     private static bool IsMarked(JsonObject entry) =>
         !IsClear(entry)
-        || !SaysNotInserted(entry)
-        || entry[DictorListProtocol.LatestDraftKey] switch
-        {
-            null => false,
-            JsonObject draft => !SaysNotInserted(draft),
-            _ => true,
-        };
+        || !Is(entry[DictorListProtocol.InsertedValuesKey], JsonValueKind.False)
+        || entry[DictorListProtocol.LatestDraftKey] is JsonObject draft && !Is(draft[DictorListProtocol.InsertedValuesKey], JsonValueKind.False);
 
-    private static bool SaysNotInserted(JsonObject value) =>
-        value.ContainsKey(InsertedValuesGuard.InsertedValuesKey)
-        && value.Where(pair => string.Equals(pair.Key, InsertedValuesGuard.InsertedValuesKey, StringComparison.OrdinalIgnoreCase))
-            .All(pair => Is(pair.Value, JsonValueKind.False));
+    private static bool AreDistinct(JsonArray entries) =>
+        entries.Select(entry => OrderId((JsonObject)entry!)).Distinct(StringComparer.Ordinal).Count() == entries.Count;
+
+    private static bool IsFlat(JsonObject value, string? except = null) =>
+        value.All(pair => pair.Key == except || pair.Value is null or JsonValue);
+
+    private static bool IsBoolean(JsonNode? node) => Is(node, JsonValueKind.True) || Is(node, JsonValueKind.False);
 
     private static string? OrderId(JsonObject entry) =>
         Text(entry[DictorJobProtocol.OrderIdKey]) is { } text
