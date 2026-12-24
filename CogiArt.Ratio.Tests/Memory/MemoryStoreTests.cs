@@ -134,6 +134,51 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task A_withdrawn_text_is_not_proposed_again()
+    {
+        var item = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
+        (await Store().WithdrawItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+
+        (await AddCandidateAsync("keep  answers short.")).ShouldBeNull();
+        (await Store().WaitingCandidatesAsync(Owner, CancellationToken.None)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task The_proposed_text_of_an_item_the_owner_changed_and_withdrew_is_not_proposed_again()
+    {
+        var candidate = await AddCandidateAsync("Use metric units.");
+        var item = (await Store().ActivateItemAsync(FromCandidate(candidate, "Use metres.", MemoryCandidateStatus.Changed), CancellationToken.None)).Item!;
+        (await Store().WithdrawItemAsync(Owner, item.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+
+        (await AddCandidateAsync("Use metric units.")).ShouldBeNull();
+        (await AddCandidateAsync("Use metres.")).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task The_owner_can_still_ask_for_a_withdrawn_text()
+    {
+        var item = (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Item!;
+        await Store().WithdrawItemAsync(Owner, item.Id, CancellationToken.None);
+
+        (await Store().ActivateItemAsync(Command("Keep answers short."), CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Done);
+    }
+
+    [Test]
+    public async Task A_text_rejected_long_ago_is_not_proposed_again()
+    {
+        var first = await AddCandidateAsync("Always sign with full name.");
+        await Store().RejectCandidateAsync(Owner, first.Id, CancellationToken.None);
+        for (var number = 0; number < MemoryLimits.PassMaxRejections; number++)
+        {
+            _clock.Now = _clock.Now.AddMinutes(1);
+            var later = await AddCandidateAsync($"Rejected text {number}.");
+            await Store().RejectCandidateAsync(Owner, later.Id, CancellationToken.None);
+        }
+
+        (await AddCandidateAsync("Always sign with full name.")).ShouldBeNull();
+    }
+
+    [Test]
     public async Task The_current_read_leaves_an_overdue_card_out_without_writing_and_the_overview_still_expires_it()
     {
         var candidate = await AddCandidateAsync("Prefer bullet points.");
