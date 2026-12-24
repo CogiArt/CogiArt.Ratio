@@ -43,6 +43,10 @@ whether the token is due and renews it. A no is kept, and so is a connection the
 a new yes, connects after that. After `ratio-restore` or `dictor-restore` the connection has ended and has to be made anew the same way.
 Details: "Connections between apps" in the README of the scripts. A connection the owner made by hand in the settings is left alone.
 
+The program also knows Auditus as an app a setup may connect: its eleven reading tools go to "ask", and the connection counts as
+passing nothing on. `deploy/app.conf` does not name Auditus, so there is no `ratio-connect auditus` yet; it follows once Auditus is
+installed with the scripts of CogiArt.Common. Until then the owner connects Auditus in the settings.
+
 ## What Ratio brings
 
 `deploy/app.conf` (name, program, limits) and `deploy/ratio.env.example` (the settings). `deploy/build-release.sh <out>` builds

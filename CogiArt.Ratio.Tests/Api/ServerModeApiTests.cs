@@ -126,19 +126,27 @@ public class ServerModeApiTests
     }
 
     [Test]
-    public async Task Dictor_is_the_only_app_the_setup_knows_with_a_fixed_list_of_tools()
+    public async Task The_setup_knows_two_apps_each_with_a_fixed_list_of_tools()
     {
         using var client = StartServer();
         await client.GetAsync(SessionPath);
 
-        var partner = _factory!.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value.McpClient.AppPartners.ShouldHaveSingleItem();
+        var partners = _factory!.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value.McpClient.AppPartners;
 
-        partner.App.ShouldBe("dictor");
-        partner.ServerName.ShouldBe("cogiart-dictor");
-        partner.Tools.ShouldBe(["create_draft", "revise_draft", "get_writing_result", "list_drafts", "get_draft"]);
-        partner.StaysInside.ShouldBeFalse();
+        partners.Select(partner => partner.App).ShouldBe(["dictor", "auditus"]);
+        partners[0].ServerName.ShouldBe("cogiart-dictor");
+        partners[0].Tools.ShouldBe(["create_draft", "revise_draft", "get_writing_result", "list_drafts", "get_draft"]);
+        partners[0].StaysInside.ShouldBeFalse();
+        partners[1].ServerName.ShouldBe("cogiart-auditus");
+        partners[1].Tools.ShouldBe(
+        [
+            "list_notes", "count_notes", "get_note", "list_failed_messages", "list_bulk_messages", "search_notes", "list_accounts",
+            "get_pipeline_status", "get_token_budget", "get_assistant_state", "explain_auditus",
+        ]);
+        partners[1].StaysInside.ShouldBeTrue();
         (await RunAppConnectionCommandAsync("status", "dictor")).ShouldBe((KcAppConnectionCommandLine.SucceededExitCode, "state=none"));
-        (await RunAppConnectionCommandAsync("status", "auditus")).ExitCode.ShouldBe(KcAppConnectionCommandLine.UsageExitCode);
+        (await RunAppConnectionCommandAsync("status", "auditus")).ShouldBe((KcAppConnectionCommandLine.SucceededExitCode, "state=none"));
+        (await RunAppConnectionCommandAsync("status", "stranger")).ExitCode.ShouldBe(KcAppConnectionCommandLine.UsageExitCode);
     }
 
     [TestCase("https://dictor.example.org")]

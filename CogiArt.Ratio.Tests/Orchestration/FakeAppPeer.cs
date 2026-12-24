@@ -81,7 +81,8 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     internal int CallsOf(string tool) => CalledTools.Count(name => name == tool);
 
     /// <param name="serverName">The server name the peer reports at initialize</param>
-    internal static async Task<FakeAppPeer> StartAsync(string serverName = ServerName)
+    /// <param name="readTools">The names of the reading tools it offers in place of the tools of Dictor</param>
+    internal static async Task<FakeAppPeer> StartAsync(string serverName = ServerName, IReadOnlyList<string>? readTools = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Configuration.Sources.Clear();
@@ -91,7 +92,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         FakeAppPeer? self = null;
         builder.Services.AddMcpServer(options => options.ServerInfo = new Implementation { Name = serverName, Version = ServerVersion })
             .WithHttpTransport(transport => transport.Stateless = true)
-            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = Tools() }))
+            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = readTools is null ? Tools() : ReadTools(readTools) }))
             .WithCallToolHandler((request, _) =>
             {
                 self!.CalledTools.Enqueue(request.Params!.Name);
@@ -199,6 +200,9 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         await UntilAbortedAsync(context);
         return true;
     }
+
+    private static List<Tool> ReadTools(IReadOnlyList<string> names) =>
+        [.. names.Select(name => Tool(name, "Reads.", ObjectSchema, readOnly: true))];
 
     private static List<Tool> Tools() =>
     [
