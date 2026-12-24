@@ -77,7 +77,7 @@ public sealed class OrchestrationToolset
             .ToHashSet(StringComparer.Ordinal);
         var draftTargets = catalog.Tools
             .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
-                && string.Equals(tool.ToolName, DictorJobProtocol.CreateDraft, StringComparison.Ordinal))
+                && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal))
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
         return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, waitKeys, targets, draftTargets);
     }
@@ -92,9 +92,13 @@ public sealed class OrchestrationToolset
     public bool OfDictor(string functionName) => _dictorKeys.Contains(functionName);
 
     /// <summary>True when the offered tool is <c>create_draft</c> of a Dictor connection.</summary>
-    public bool CreatesDictorDraft(string functionName) => _draftTargets.ContainsKey(functionName);
+    public bool CreatesDictorDraft(string functionName) =>
+        AnswersDictorJob(functionName) && string.Equals(TargetOf(functionName).Tool, DictorJobProtocol.CreateDraft, StringComparison.Ordinal);
 
-    /// <summary>The Dictor behind this <c>create_draft</c> tool with its web address, or null.</summary>
+    /// <summary>True when the offered tool is a job tool (<see cref="DictorJobProtocol.JobTools"/>) of a Dictor connection.</summary>
+    public bool AnswersDictorJob(string functionName) => _draftTargets.ContainsKey(functionName);
+
+    /// <summary>The Dictor behind this job tool with its web address, or null.</summary>
     public DictorTarget? DraftTargetOf(string functionName) => _draftTargets.GetValueOrDefault(functionName);
 
     /// <summary>The key of the result tool to wait with after this job tool answered "working", or null.</summary>

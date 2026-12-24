@@ -13,8 +13,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// and only after <see cref="InsertedValuesGuard"/>: a draft with owner-inserted values (or one too cut to check) is replaced by a fixed
 /// notice; a result the guard cannot walk is withheld too (fail closed). Only in Dictor's order list the marked entries alone are
 /// withheld (<see cref="DraftListSplit"/>); Ratio's text before the frame then says how many, and that the list is incomplete.
-/// Dictor's two reading tools must also say that there are no such values: without a boolean mark the result is withheld
-/// (<see cref="RequiredInsertedMark"/>).
+/// Dictor must also say that there are no such values: without a boolean mark a result of its reading tools and a finished draft of its
+/// job tools are withheld (<see cref="RequiredInsertedMark"/>); of the draft the model learns that it is written.
 /// A call whose outcome is unknown is told only by the library's fixed notice (<see cref="McpClientOutcomeUnknownTexts"/>: it may have
 /// run, do not retry, the owner checks in the app). Every other end of a call is told by its outcome and the library's fixed text.
 /// </summary>
@@ -64,7 +64,9 @@ public static class ToolResultForModel
             {
                 DraftValueCheck.InsertedValues => Plain(functionName, WithheldOutcome, OrchestrationTexts.InsertedValuesWithheld),
                 DraftValueCheck.Uncheckable => Plain(functionName, WithheldOutcome, OrchestrationTexts.DraftUncheckableWithheld),
-                DraftValueCheck.MarkMissing => Plain(functionName, WithheldOutcome, OrchestrationTexts.InsertedMarkMissingWithheld),
+                DraftValueCheck.MarkMissing => Plain(functionName, WithheldOutcome, DictorJobStatus.Read(result) == DictorJobAnswer.Done
+                    ? OrchestrationTexts.FinishedDraftWithheld
+                    : OrchestrationTexts.InsertedMarkMissingWithheld),
                 _ => new JsonObject
                 {
                     [ToolKey] = functionName,

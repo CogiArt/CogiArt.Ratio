@@ -266,6 +266,6 @@ public class DraftNoteApiTests
     {
         untrustedExternalContent = true,
         notice = "data",
-        data = new { status = "done", turn = new { orderId, state = "Open", round = 1, question, draft = draft ? new { body } : null } },
+        data = new { status = "done", turn = new { orderId, state = "Open", round = 1, question, draft = draft ? new { body, insertedValues = false } : null } },
     });
 }

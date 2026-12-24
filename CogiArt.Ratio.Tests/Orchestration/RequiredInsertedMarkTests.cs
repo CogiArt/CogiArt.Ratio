@@ -11,7 +11,7 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// Hard rule 3 for Dictor's two reading tools: a missing or non-boolean mark withholds the result, and every answer Dictor really gives
+/// Hard rule 3 for Dictor's reading and job tools: a missing or non-boolean mark withholds the result, and every answer Dictor really gives
 /// without inserted values still passes. The shapes are read from the writing app's source, not captured from a running app.
 /// </summary>
 [TestFixture]
@@ -50,10 +50,7 @@ public class RequiredInsertedMarkTests
     [TestCase("""{"code":"notFound"}""")]
     [TestCase("""{"code":"invalidInput"}""")]
     [TestCase("""{"code":"scope_not_allowed"}""")]
-    [TestCase("""{"code":"busy","reason":"r","jobId":"0b9a8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d"}""")]
-    [TestCase("The tool call failed.")]
-    [TestCase("")]
-    public void An_error_answer_passes(string text)
+    public void A_refusal_of_a_reading_tool_passes(string text)
     {
         foreach (var tool in DictorListProtocol.ReadTools)
         {
@@ -66,10 +63,65 @@ public class RequiredInsertedMarkTests
 
     [TestCase("""{"code":"x","insertedValues":"yes"}""")]
     [TestCase("""{"code":"x","draft":{"body":"text"}}""")]
+    [TestCase("""{"code":"x","body":"Dear Hans"}""")]
+    [TestCase("""{"code":"Dear Hans"}""")]
+    [TestCase("""{"code":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""")]
+    [TestCase("""{"code":{"a":"b"}}""")]
+    [TestCase("""{"code":""}""")]
+    [TestCase("""{"code":"x","code":"y"}""")]
+    [TestCase("""{"reason":"x"}""")]
+    [TestCase("""["notFound"]""")]
+    [TestCase("""{"code":"notFound"} [result truncated]""")]
+    [TestCase("""{"subject":"Dear Hans","body":"cut he""")]
     [TestCase("broken {\"insertedValues\":\"yes\"")]
-    public void An_error_answer_with_a_draft_or_an_odd_mark_is_withheld(string text)
+    [TestCase("Dear Hans")]
+    [TestCase("")]
+    public void Any_other_error_answer_of_a_reading_tool_is_withheld(string text)
     {
-        ShouldBeWithheld(Frame(DictorListProtocol.GetDraft, text, isError: true), McpClientCallOutcome.ToolError);
+        foreach (var tool in DictorListProtocol.ReadTools)
+        {
+            ShouldBeWithheld(Frame(tool, text, isError: true), McpClientCallOutcome.ToolError);
+        }
+    }
+
+    [Test]
+    public void A_refusal_in_a_frame_flagged_as_cut_is_withheld()
+    {
+        var frame = Frame(DictorListProtocol.GetDraft, """{"code":"notFound"}""", isError: true);
+        frame[McpClientResultFrame.TruncatedKey] = true;
+
+        ShouldBeWithheld(frame, McpClientCallOutcome.ToolError);
+    }
+
+    [TestCase(null)]
+    [TestCase("null")]
+    [TestCase("\"yes\"")]
+    [TestCase("1")]
+    public void A_finished_draft_of_a_job_tool_without_a_boolean_mark_is_withheld_as_done(string? mark)
+    {
+        foreach (var tool in DictorJobProtocol.JobTools)
+        {
+            var result = ForModel(Frame(tool, Finished(WithMark(Order()["draft"]!.DeepClone().AsObject(), mark))), McpClientCallOutcome.Ok);
+
+            result[ToolResultForModel.OutcomeKey]!.GetValue<string>().ShouldBe(ToolResultForModel.WithheldOutcome);
+            result[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(OrchestrationTexts.FinishedDraftWithheld);
+            result.ContainsKey(ToolResultForModel.ResultKey).ShouldBeFalse();
+        }
+    }
+
+    [Test]
+    public void The_other_answers_of_a_job_tool_pass()
+    {
+        foreach (var tool in DictorJobProtocol.JobTools)
+        {
+            ShouldPass(Frame(tool, Finished(Order()["draft"]!.DeepClone())));
+            ShouldPass(Frame(tool, Finished(null, "To whom?")));
+            ShouldPass(Frame(tool, DictorJobStatusTests.WorkingText("0b9a8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d")));
+            ShouldPass(Frame(tool, "plain text"));
+
+            var refused = Frame(tool, """{"code":"foreignOrder","reason":"only orders this token created"}""", isError: true);
+            ForModel(refused, McpClientCallOutcome.ToolError).ContainsKey(ToolResultForModel.ResultKey).ShouldBeTrue();
+        }
     }
 
     [TestCase(null)]
@@ -194,6 +246,15 @@ public class RequiredInsertedMarkTests
         result[ToolResultForModel.OutcomeKey]!.GetValue<string>().ShouldBe(ToolResultForModel.WithheldOutcome);
         result[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(OrchestrationTexts.InsertedValuesWithheld);
     }
+
+    private static string Finished(JsonNode? draft, string? question = null) => McpUntrustedFrame.Wrap(new JsonObject
+    {
+        ["status"] = "done",
+        ["turn"] = new JsonObject
+        {
+            ["orderId"] = DraftListSample.FirstOrder, ["state"] = "AwaitingRelease", ["round"] = 1, ["question"] = question, ["draft"] = draft,
+        },
+    }).ToJsonString();
 
     private static JsonObject WithMark(JsonObject value, string? mark)
     {
