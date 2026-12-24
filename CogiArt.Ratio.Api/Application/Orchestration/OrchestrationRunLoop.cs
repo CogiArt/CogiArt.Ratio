@@ -113,23 +113,26 @@ public sealed class OrchestrationRunLoop(
             var pendingId = pending.Id;
             var run = mcp.FindRun(state.Id);
             var result = decision.Result;
-            var jobUnknown = false;
-            if (decision.Approved && run is not null && result is not null && state.FunctionOf(pendingId) is { } functionName)
+            JobWaitResult? job = null;
+            string? functionName = null;
+            if (decision.Approved && run is not null && result is not null && (functionName = state.FunctionOf(pendingId)) is not null)
             {
-                (result, jobUnknown) = await WaitForJobAsync(state, run, functionName, result, token);
-                if (jobUnknown)
-                {
-                    NoteUnknownJob(state, functionName, pending.ConnectionName);
-                }
-                else if (CallNotices.OfDecision(pending, decision) is null)
+                job = await WaitForJobAsync(state, run, functionName, result, token);
+                result = job.Result;
+                NoteJob(state, functionName, pending.ConnectionName, job);
+                if (job.Notice is null && CallNotices.OfDecision(pending, decision) is null)
                 {
                     AddLine(state, functionName, result.ConnectionName ?? pending.ConnectionName, result);
                 }
             }
 
-            state.Resolve(pendingId, DecisionResult(
-                decision with { Result = result, Interruption = jobUnknown ? ConfirmationInterruption.MayHaveRun : decision.Interruption },
-                pending.ConnectionName));
+            var unknown = job?.Notice == CallNoticeKind.OutcomeUnknown;
+            Func<string, JsonObject> forModel = job?.Notice == CallNoticeKind.DoneReadInApp
+                ? ToolResultForModel.DoneTooLong
+                : DecisionResult(
+                    decision with { Result = result, Interruption = unknown ? ConfirmationInterruption.MayHaveRun : decision.Interruption },
+                    pending.ConnectionName);
+            state.Resolve(pendingId, forModel);
             if (run is null)
             {
                 state.Stop(OrchestrationStopReason.RunExpired);
@@ -356,6 +359,7 @@ public sealed class OrchestrationRunLoop(
                 EarlierCallMayHaveRun = state.HadUnknownOutcome(pending.ConnectionName, pending.ToolName),
                 Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments),
                 Sources = state.Sources(),
+                Reads = state.Toolset.Reads(name),
             });
             return new RoundSlot(name, pending.Id, null);
         }
@@ -366,19 +370,22 @@ public sealed class OrchestrationRunLoop(
             state.AddCallNotice(notice);
         }
 
-        var (final, unknown) = await WaitForJobAsync(state, run, name, result, cancellationToken);
-        if (unknown)
+        var job = await WaitForJobAsync(state, run, name, result, cancellationToken);
+        NoteJob(state, name, app, job);
+        if (job.Notice == CallNoticeKind.OutcomeUnknown)
         {
-            NoteUnknownJob(state, name, app);
             return new RoundSlot(name, null, ToolResultForModel.OutcomeUnknown(name, app));
         }
 
-        if (CallNotices.OfCall(app, tool, result) is null)
+        if (job.Notice is null && CallNotices.OfCall(app, tool, result) is null)
         {
-            AddLine(state, name, final.ConnectionName ?? app, final);
+            AddLine(state, name, job.Result.ConnectionName ?? app, job.Result);
         }
 
-        return new RoundSlot(name, null, ToolResultForModel.Of(name, final));
+        var forModel = job.Notice == CallNoticeKind.DoneReadInApp
+            ? ToolResultForModel.DoneTooLong(name)
+            : ToolResultForModel.Of(name, job.Result);
+        return new RoundSlot(name, null, forModel);
     }
 
     private static void AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)
@@ -389,52 +396,81 @@ public sealed class OrchestrationRunLoop(
         state.AddCallLine(CallLines.Of(result.Outcome, state.Toolset.Reads(functionName), withheld, working), app);
     }
 
-    /// <summary>The owner's notice that how a job ended is not known: it has to be looked up in the app.</summary>
-    private static void NoteUnknownJob(OrchestrationRunState state, string functionName, string app) =>
-        state.AddCallNotice(new CallNoticeView(CallNoticeKind.OutcomeUnknown, app, state.Toolset.TargetOf(functionName).Tool));
+    /// <summary>What the owner is told about how a job ended; for an unknown end with the job's number.</summary>
+    private static void NoteJob(OrchestrationRunState state, string functionName, string app, JobWaitResult job)
+    {
+        if (job.Notice is { } kind)
+        {
+            state.AddCallNotice(new CallNoticeView(kind, app, state.Toolset.TargetOf(functionName).Tool, job.JobId));
+        }
+    }
 
     /// <summary>
     /// While the result of a Dictor job tool says its job still runs, asks that connection's result tool about it
     /// (<see cref="McpClientRun.PollJobAsync"/>: the library takes the job id from the last result, the question needs no click), after a
-    /// short pause, until the job ended or the wait cap is used (then the model gets the last "working" result with its job id). A job
-    /// ends with success only when the answer says "done"; any other end (an error answer, an answer that says nothing, no answer, no job
-    /// to ask about) is unknown and never shown as finished. Waits count against
-    /// <see cref="RatioOrchestrationOptions.MaxJobWaitCalls"/> only, never against the tool calls or rounds. When the run is cancelled or
-    /// its working time ends while the job of a write still runs, the owner gets the notice that it may have run (see
+    /// short pause, until the job ended or the wait cap is used. A question that times out, finds the app busy or unreachable does not
+    /// end the waiting. Done, failed with nothing stored (Dictor's codes) and done-but-cut are told apart; every other end (another error
+    /// answer, an answer that says nothing, no answer at the cap, no job to ask about) is unknown and never shown as finished. Waits
+    /// count against <see cref="RatioOrchestrationOptions.MaxJobWaitCalls"/> only, never against the tool calls or rounds. When the run
+    /// is cancelled or its working time ends while the job of a write still runs, the owner gets the notice that it may have run (see
     /// <see cref="NoteInterruptedWriteJob"/>).
     /// </summary>
-    private async Task<(McpClientCallResult Result, bool Unknown)> WaitForJobAsync(
+    private async Task<JobWaitResult> WaitForJobAsync(
         OrchestrationRunState state, McpClientRun run, string functionName, McpClientCallResult result, CancellationToken cancellationToken)
     {
         if (state.Toolset.JobWaitKey(functionName) is not { } waitKey)
         {
-            return (result, false);
+            return new JobWaitResult(result, null);
         }
 
+        if (DictorJobStatus.WorkingJobId(result) is not { } jobId)
+        {
+            return Ended(state, functionName, result);
+        }
+
+        var unanswered = false;
         try
         {
-            while (DictorJobStatus.WorkingJobId(result) is not null && state.JobWaits < Settings.MaxJobWaitCalls)
+            while (state.JobWaits < Settings.MaxJobWaitCalls)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(Settings.JobWaitPauseMilliseconds), clock, cancellationToken);
                 state.JobWaits++;
                 var next = await run.PollJobAsync(waitKey, cancellationToken);
-                if (next.Outcome == McpClientCallOutcome.Ok
-                    && (DictorJobStatus.WorkingJobId(next) is not null || DictorJobStatus.IsDone(next)))
+                unanswered = next.Outcome is McpClientCallOutcome.Timeout or McpClientCallOutcome.Busy
+                    or McpClientCallOutcome.Unreachable or McpClientCallOutcome.ServerError;
+                if (unanswered)
+                {
+                    continue;
+                }
+
+                var answer = DictorJobStatus.Read(next);
+                if (answer == DictorJobAnswer.Working && DictorJobStatus.WorkingJobId(next) is not null)
                 {
                     result = next;
                     continue;
                 }
 
-                if (next.Outcome != McpClientCallOutcome.Ok)
+                if (next.Outcome is not (McpClientCallOutcome.Ok or McpClientCallOutcome.ToolError))
                 {
                     state.AddCallLine(CallLines.Of(next.Outcome, reads: true, withheld: false, working: false), state.Toolset.TargetOf(functionName).App);
                 }
 
                 // Not allowed to ask: the job is still the running one it was.
-                return (result, next.Outcome != McpClientCallOutcome.PollNotAllowed);
+                if (next.Outcome == McpClientCallOutcome.PollNotAllowed)
+                {
+                    return new JobWaitResult(result, null);
+                }
+
+                if (answer == DictorJobAnswer.Done)
+                {
+                    return new JobWaitResult(next, null);
+                }
+
+                var notice = DictorJobStatus.NoticeOf(answer) ?? CallNoticeKind.OutcomeUnknown;
+                return notice == CallNoticeKind.OutcomeUnknown ? new JobWaitResult(result, notice, jobId) : new JobWaitResult(next, notice);
             }
 
-            return (result, false);
+            return unanswered ? new JobWaitResult(result, CallNoticeKind.OutcomeUnknown, jobId) : new JobWaitResult(result, null);
         }
         finally
         {
@@ -443,6 +479,14 @@ public sealed class OrchestrationRunLoop(
                 NoteInterruptedWriteJob(state, functionName, result);
             }
         }
+    }
+
+    /// <summary>A job tool's own answer that already ends its job; Dictor's general failure counts as unknown only for a write.</summary>
+    private static JobWaitResult Ended(OrchestrationRunState state, string functionName, McpClientCallResult result)
+    {
+        var notice = DictorJobStatus.NoticeOf(DictorJobStatus.Read(result));
+        var writes = DictorJobProtocol.WriteTools.Contains(state.Toolset.TargetOf(functionName).Tool, StringComparer.Ordinal);
+        return new JobWaitResult(result, notice == CallNoticeKind.OutcomeUnknown && !writes ? null : notice);
     }
 
     /// <summary>

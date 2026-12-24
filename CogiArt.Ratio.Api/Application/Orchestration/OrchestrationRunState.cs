@@ -344,7 +344,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         lock (_sync)
         {
-            _askedToWrite = true;
+            _askedToWrite |= !pending.Reads;
             if (_pending.All(waiting => waiting.Id != pending.Id))
             {
                 _pending.Add(pending);

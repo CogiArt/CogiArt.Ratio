@@ -12,6 +12,7 @@ export interface PendingConfirmation {
   expiresUtc: string;
   earlierCallMayHaveRun: boolean;
   reason?: string;
+  reads?: boolean;
   plain?: ConfirmationPlain | null;
   sources?: CardSources | null;
 }

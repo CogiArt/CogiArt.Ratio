@@ -25,26 +25,109 @@ public static class DictorJobStatus
 
         foreach (var item in items)
         {
-            if (Working(Parse(item)) is { } jobId)
+            try
             {
-                return jobId;
+                if (Working(Parse(item)) is { } jobId)
+                {
+                    return jobId;
+                }
+            }
+            catch (ArgumentException)
+            {
+                return null;
             }
         }
 
         return null;
     }
 
-    /// <summary>True only when an Ok result says in so many words that the job is done.</summary>
-    /// <param name="result">The result of a question about a job</param>
-    public static bool IsDone(McpClientCallResult result) =>
-        result.Outcome == McpClientCallOutcome.Ok && result.Content?[McpUntrustedFrame.DataKey] is JsonArray items
-        && items.Any(item => StatusOf(Parse(item)) == DictorJobProtocol.StatusDone);
+    /// <summary>
+    /// What a result of a job tool says, in Dictor's forms: an Ok answer with a <c>status</c>, or an error answer
+    /// <c>{"code": ...}</c>. An answer Dictor's server or the library cut is done when it still begins with that status.
+    /// </summary>
+    /// <param name="result">The library's result of a job tool call or of a question about a job</param>
+    public static DictorJobAnswer Read(McpClientCallResult result)
+    {
+        if (result.Outcome is not (McpClientCallOutcome.Ok or McpClientCallOutcome.ToolError)
+            || result.Content?[McpUntrustedFrame.DataKey] is not JsonArray items)
+        {
+            return DictorJobAnswer.Unreadable;
+        }
 
-    private static string? StatusOf(JsonObject? frame) =>
-        (frame?[McpUntrustedFrame.DataKey] as JsonObject ?? frame)?[DictorJobProtocol.StatusKey] is JsonValue state
-        && state.GetValueKind() == JsonValueKind.String
-            ? state.GetValue<string>()
-            : null;
+        var failed = result.Outcome == McpClientCallOutcome.ToolError;
+        foreach (var item in items)
+        {
+            var answer = failed ? FailureOf(Text(item, DictorJobProtocol.CodeKey)) : StatusOf(item);
+            if (answer != DictorJobAnswer.Unreadable)
+            {
+                return answer;
+            }
+        }
+
+        return DictorJobAnswer.Unreadable;
+    }
+
+    /// <summary>What the owner is told for an ended job: the one place that maps Dictor's answers to notices.</summary>
+    /// <param name="answer">What the job's answer says</param>
+    /// <returns>Null when there is nothing to tell: done, working or nothing readable</returns>
+    public static CallNoticeKind? NoticeOf(DictorJobAnswer answer) => answer switch
+    {
+        DictorJobAnswer.DoneCut => CallNoticeKind.DoneReadInApp,
+        DictorJobAnswer.NoModel => CallNoticeKind.JobNoModel,
+        DictorJobAnswer.ModelFailed => CallNoticeKind.JobModelFailed,
+        DictorJobAnswer.RoundConflict => CallNoticeKind.JobRoundConflict,
+        DictorJobAnswer.NotFound => CallNoticeKind.JobNotFound,
+        DictorJobAnswer.OrderReleased => CallNoticeKind.JobOrderReleased,
+        DictorJobAnswer.ForeignOrder => CallNoticeKind.JobForeignOrder,
+        DictorJobAnswer.InsertedValues => CallNoticeKind.JobInsertedValues,
+        DictorJobAnswer.EmptyText => CallNoticeKind.JobEmptyText,
+        DictorJobAnswer.Failed => CallNoticeKind.OutcomeUnknown,
+        _ => null,
+    };
+
+    private static DictorJobAnswer StatusOf(JsonNode? item) => Text(item, DictorJobProtocol.StatusKey) switch
+    {
+        DictorJobProtocol.StatusDone => DictorJobAnswer.Done,
+        DictorJobProtocol.StatusWorking => DictorJobAnswer.Working,
+        null when IsCutDone(item) => DictorJobAnswer.DoneCut,
+        _ => DictorJobAnswer.Unreadable,
+    };
+
+    private static DictorJobAnswer FailureOf(string? code) => code switch
+    {
+        DictorJobProtocol.CodeNoModel => DictorJobAnswer.NoModel,
+        DictorJobProtocol.CodeModelFailed => DictorJobAnswer.ModelFailed,
+        DictorJobProtocol.CodeRoundConflict => DictorJobAnswer.RoundConflict,
+        DictorJobProtocol.CodeFailed => DictorJobAnswer.Failed,
+        DictorJobProtocol.CodeNotFound => DictorJobAnswer.NotFound,
+        DictorJobProtocol.CodeOrderReleased => DictorJobAnswer.OrderReleased,
+        DictorJobProtocol.CodeForeignOrder => DictorJobAnswer.ForeignOrder,
+        DictorJobProtocol.CodeInsertedValues => DictorJobAnswer.InsertedValues,
+        DictorJobProtocol.CodeEmptyText => DictorJobAnswer.EmptyText,
+        _ => DictorJobAnswer.Unreadable,
+    };
+
+    private static bool IsCutDone(JsonNode? item) =>
+        item is JsonValue text && text.GetValueKind() == JsonValueKind.String
+        && text.GetValue<string>().StartsWith(DictorJobProtocol.DoneAnswerStart, StringComparison.Ordinal)
+        && Parse(item) is null;
+
+    private static string? Text(JsonNode? item, string key)
+    {
+        try
+        {
+            var frame = Parse(item);
+            return (frame?[McpUntrustedFrame.DataKey] as JsonObject ?? frame)?[key] is JsonValue value
+                && value.GetValueKind() == JsonValueKind.String
+                    ? value.GetValue<string>()
+                    : null;
+        }
+        catch (ArgumentException)
+        {
+            // A doubled key shows only when the object is read.
+            return null;
+        }
+    }
 
     private static JsonObject? Parse(JsonNode? item)
     {
@@ -62,7 +145,7 @@ public static class DictorJobStatus
         {
             return JsonNode.Parse(text.GetValue<string>()) as JsonObject;
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException)
         {
             return null;
         }

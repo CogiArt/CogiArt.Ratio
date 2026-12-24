@@ -22,11 +22,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="EarlierCallMayHaveRun">True when an earlier call of the same tool in this run ended with an unknown outcome, so the card
 /// warns the owner to check in the app before allowing another</param>
 /// <param name="Sources">What had been read or pasted in the conversation when the call was asked for, or null</param>
+/// <param name="Reads">True for a tool that only reads</param>
 /// <param name="Reason">Why the library asks: the tool's policy, or foreign content in a run whose connection can pass things on</param>
 public sealed record PendingConfirmationView(
     Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc, bool EarlierCallMayHaveRun = false, ConfirmationPlain? Plain = null,
     CardSources? Sources = null,
-    [property: JsonConverter(typeof(JsonStringEnumConverter<McpClientConfirmReason>))] McpClientConfirmReason Reason = McpClientConfirmReason.ToolPolicy)
+    [property: JsonConverter(typeof(JsonStringEnumConverter<McpClientConfirmReason>))] McpClientConfirmReason Reason = McpClientConfirmReason.ToolPolicy,
+    bool Reads = false)
 {
     private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true };
 

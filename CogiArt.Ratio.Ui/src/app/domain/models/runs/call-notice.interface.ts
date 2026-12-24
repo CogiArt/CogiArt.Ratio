@@ -6,4 +6,5 @@ export interface CallNotice {
   kind: CallNoticeKind;
   app: string;
   tool: string;
+  jobId?: string | null;
 }

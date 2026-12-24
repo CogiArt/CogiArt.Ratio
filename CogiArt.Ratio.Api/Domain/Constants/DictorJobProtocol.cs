@@ -18,6 +18,19 @@ public static class DictorJobProtocol
     public const string StatusKey = "status";
     public const string StatusWorking = "working";
     public const string StatusDone = "done";
+    public const string CodeKey = "code";
+    public const string CodeNoModel = "noModel";
+    public const string CodeModelFailed = "modelFailed";
+    public const string CodeRoundConflict = "roundConflict";
+    public const string CodeFailed = "failed";
+    public const string CodeNotFound = "notFound";
+    public const string CodeOrderReleased = "orderReleased";
+    public const string CodeForeignOrder = "foreignOrder";
+    public const string CodeInsertedValues = "insertedValues";
+    public const string CodeEmptyText = "emptyText";
+
+    /// <summary>How the text of a finished job's answer begins; a cut answer no longer parses.</summary>
+    public const string DoneAnswerStart = "{\"status\":\"done\"";
 
     public static readonly string[] WriteTools = [CreateDraft, ReviseDraft];
 

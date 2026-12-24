@@ -53,7 +53,7 @@ public static class ConversationOverviews
             waiting?.ExpiresUtc,
             views.SelectMany(view => view.CallNotices).Where(notice => notice.Kind == CallNoticeKind.OutcomeUnknown)
                 .Select(notice => notice.App).Distinct(StringComparer.Ordinal).ToList(),
-            latest.CallNotices.Any(notice => notice.Kind != CallNoticeKind.OutcomeUnknown)
+            latest.CallNotices.Any(notice => notice.Kind is not (CallNoticeKind.OutcomeUnknown or CallNoticeKind.DoneReadInApp))
                 || latest.Calls.Any(line => line.Kind == CallLineKind.WriteFailed),
             FirstLine(own?.Text),
             FirstLine(answer?.Text),

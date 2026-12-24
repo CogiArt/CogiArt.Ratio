@@ -13,7 +13,20 @@ import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } fro
 export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
 export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled';
 export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel' | 'NotReachable';
-export type CallNoticeKind = 'OutcomeUnknown' | 'NewConfirmationNeeded' | 'Refused' | 'RepeatedWriteRefused';
+export type CallNoticeKind =
+  | 'OutcomeUnknown'
+  | 'NewConfirmationNeeded'
+  | 'Refused'
+  | 'RepeatedWriteRefused'
+  | 'JobNoModel'
+  | 'JobModelFailed'
+  | 'JobRoundConflict'
+  | 'DoneReadInApp'
+  | 'JobNotFound'
+  | 'JobOrderReleased'
+  | 'JobForeignOrder'
+  | 'JobInsertedValues'
+  | 'JobEmptyText';
 export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed';
 export type RunMessageRole = 'Owner' | 'Assistant';
@@ -113,7 +126,18 @@ export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
   NewConfirmationNeeded: 'ratio.call.new-confirmation-needed',
   Refused: 'ratio.call.refused',
   RepeatedWriteRefused: 'ratio.call.repeated-write-refused',
+  JobNoModel: 'ratio.call.job-no-model',
+  JobModelFailed: 'ratio.call.job-model-failed',
+  JobRoundConflict: 'ratio.call.job-round-conflict',
+  DoneReadInApp: 'ratio.call.done-read-in-app',
+  JobNotFound: 'ratio.call.job-not-found',
+  JobOrderReleased: 'ratio.call.job-order-released',
+  JobForeignOrder: 'ratio.call.job-foreign-order',
+  JobInsertedValues: 'ratio.call.job-inserted-values',
+  JobEmptyText: 'ratio.call.job-empty-text',
 };
+
+export const UNKNOWN_JOB_KEY = 'ratio.call.outcome-unknown-job';
 
 export const DECISION_TRACE_KEYS: Readonly<Record<ConfirmationDecision, string>> = {
   Approve: 'ratio.decided.approved',

@@ -15,7 +15,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Common;
 /// the LLM area on with its own keys and the tasks of <see cref="RatioLlmTasks"/>; the owner sign-in of the Auth area on (the McpClient
 /// area requires it); the McpClient area on with its own token purpose, no https host allowed (only http to loopback, so only apps
 /// on this PC) and a call budget per run that holds Ratio's tool calls and its job waits together
-/// (<see cref="RatioOrchestrationOptions.LibraryCallsPerRun"/>); the Speech area on for the microphone of the shared bar (its address and
+/// (<see cref="RatioOrchestrationOptions.LibraryCallsPerRun"/>), framed results up to <see cref="MaxToolResultChars"/>; the Speech area on for the microphone of the shared bar (its address and
 /// key come from <see cref="RatioSpeechSettings"/>); the linked side of AppLink on (Ratio pulls its AI providers from the app the owner
 /// connects it to, Auditus), with its own secret purpose. The MCP server, Devices and the AppLink source stay off.
 /// </summary>
@@ -23,6 +23,9 @@ public static class RatioCommonSettings
 {
     public const string AppName = "CogiArt Ratio";
     public const string TotpIssuer = AppName;
+
+    /// <summary>Above the 60000 characters an app's MCP server sends at most, so a finished long letter is not cut a second time.</summary>
+    public const int MaxToolResultChars = 64_000;
 
     /// <param name="options">The options of CogiArt.Common</param>
     /// <param name="configuration">The app configuration (section <c>Speech</c>)</param>
@@ -45,6 +48,7 @@ public static class RatioCommonSettings
         options.McpClient.SecretPurpose = DataProtectionSetup.McpClientSecretPurpose;
         options.McpClient.AllowedHttpsHosts = [];
         options.McpClient.MaxToolCallsPerRun = RatioOrchestrationOptions.LibraryCallsPerRun;
+        options.McpClient.MaxResultChars = MaxToolResultChars;
 
         options.AppLink.LinkedEnabled = true;
         options.AppLink.SecretPurpose = DataProtectionSetup.AppLinkSecretPurpose;

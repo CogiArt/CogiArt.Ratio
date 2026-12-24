@@ -541,6 +541,15 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.ratio-confirm-warning')?.textContent).toContain('ratio.confirm.earlier-may-have-run');
   });
 
+  it('heads the card of a reading tool as looking something up', () => {
+    const { fixture, element } = render();
+    const run = waitingRun();
+    fixture.componentInstance.runs.set([{ ...run, pending: [{ ...run.pending[0], reads: true }] }]);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.ratio-confirm-title')?.textContent).toContain('ratio.confirm.title-read');
+  });
+
   it('says on a card why it asks', () => {
     const { fixture, element } = render();
     const run = waitingRun();

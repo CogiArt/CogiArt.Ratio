@@ -266,7 +266,12 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   value to `BeginRun` (marked conversation, or a segment that is not the owner's speech); the loop calls `MarkForeignContent` for a
   remembered item of pasted origin. No call passes a fixed false (`ForeignContentOutwardApiTests`). The card names the reason
   (`PendingConfirmationView.Reason`). The loop's job questions go through `PollJobAsync` (no click); a job is finished only when the
-  answer says "done", every other end is `OutcomeUnknown`: the owner looks it up in Dictor.
+  answer says so. Job ends (`DictorJobStatus.Read`): done; done but cut (Dictor's server cuts at 60 000, Ratio takes up to
+  64 000): read it in Dictor, nothing of it reaches the model; `noModel`, `modelFailed`, `roundConflict`, `notFound`, `orderReleased`, `foreignOrder`, `insertedValues`, `emptyText`:
+  not done, nothing stored (Dictor `docs/api.md` promises it);
+  everything else (`failed`, `unknownJob`, `tokenRevoked`, unreadable): unknown, look it up in Dictor. A question that times out,
+  is busy or does not reach Dictor is asked again up to the wait cap. A card of a reading tool says so and does not count as
+  "asked to write". **Residual risk:** tool descriptions of connected apps reach the model unmarked and do not set the flag.
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 
   | Cap | Default | Range | Counts |

@@ -34,7 +34,7 @@
 
     @for (pending of run.pending; track pending.id) {
       <article class="ratio-confirm-card card-outline" [attr.id]="'ratio-confirm-' + pending.id">
-        <h2 class="ratio-confirm-title">{{ (pending.plain ? 'ratio.confirm.title-plain' : 'ratio.confirm.title') | translate }}</h2>
+        <h2 class="ratio-confirm-title">{{ confirmTitleKey(pending) | translate: { app: pending.connectionName } }}</h2>
         @if (pending.reason) {
           <p class="ratio-confirm-reason">{{ confirmReasonKeys[pending.reason] | translate }}</p>
         }
@@ -93,7 +93,7 @@
 
     @for (notice of run.callNotices; track $index) {
       <p class="ratio-call-notice card-outline" [class.ratio-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
-        {{ callNoticeKey(notice) | translate: { app: notice.app, tool: notice.tool } }}
+        {{ callNoticeKey(notice) | translate: { app: notice.app, tool: notice.tool, job: notice.jobId } }}
       </p>
     }
 

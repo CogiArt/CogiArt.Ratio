@@ -8,4 +8,5 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="Kind">What happened to the call</param>
 /// <param name="App">The connection (app) the call went to, as the owner named it</param>
 /// <param name="Tool">The tool's name in that app</param>
-public sealed record CallNoticeView(CallNoticeKind Kind, string App, string Tool);
+/// <param name="JobId">The app's job number, when the job's end is unknown</param>
+public sealed record CallNoticeView(CallNoticeKind Kind, string App, string Tool, Guid? JobId = null);

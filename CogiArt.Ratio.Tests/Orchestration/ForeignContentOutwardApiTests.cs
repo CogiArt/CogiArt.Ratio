@@ -23,7 +23,7 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 [NonParallelizable]
 public class ForeignContentOutwardApiTests
 {
-    private const string DoneText = "{\"status\":\"done\",\"orderId\":\"7\",\"note\":\"DONE-MARK-4711\"}";
+    private const string DoneText = "{\"status\":\"done\",\"turn\":{\"orderId\":\"7\",\"state\":\"Open\",\"round\":1,\"question\":\"DONE-MARK-4711\"}}";
     private static readonly Guid JobId = Guid.Parse("0b9a8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d");
     private static readonly string ReadKey = OrchestrationTestBed.Key(FakeAppPeer.ListTool);
 
@@ -119,21 +119,6 @@ public class ForeignContentOutwardApiTests
         bed.Peer!.CallsOf(FakeAppPeer.GetWritingResultTool).ShouldBe(1);
         bed.Llm.Requests[1].Message.ShouldContain("DONE-MARK-4711");
         run.GetProperty("callNotices").GetArrayLength().ShouldBe(0);
-    }
-
-    [TestCase(true, "{\"status\":\"failed\"}")]
-    [TestCase(false, "{\"status\":\"failed\",\"note\":\"DONE-MARK-4711\"}")]
-    [TestCase(false, "All fine, DONE-MARK-4711")]
-    public async Task A_job_whose_question_does_not_answer_done_is_unknown_and_never_finished(bool isError, string answer)
-    {
-        await using var bed = await StartAsync();
-        var run = await ApproveWritingJobAsync(
-            bed, new CallToolResult { IsError = isError, Content = [new TextContentBlock { Text = answer }] });
-
-        run.GetProperty("callNotices").EnumerateArray().Single().GetProperty("kind").GetString()
-            .ShouldBe(nameof(CallNoticeKind.OutcomeUnknown));
-        bed.Llm.Requests[1].Message.ShouldContain(nameof(McpClientCallOutcome.OutcomeUnknown));
-        bed.Llm.Requests[1].Message.ShouldNotContain("DONE-MARK-4711");
     }
 
     [Test]

@@ -13,4 +13,13 @@ public enum CallNoticeKind
     NewConfirmationNeeded = 1,
     Refused = 2,
     RepeatedWriteRefused = 3,
+    JobNoModel = 4,
+    JobModelFailed = 5,
+    JobRoundConflict = 6,
+    DoneReadInApp = 7,
+    JobNotFound = 8,
+    JobOrderReleased = 9,
+    JobForeignOrder = 10,
+    JobInsertedValues = 11,
+    JobEmptyText = 12,
 }

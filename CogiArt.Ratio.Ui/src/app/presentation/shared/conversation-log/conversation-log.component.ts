@@ -24,6 +24,7 @@ import {
   CALL_LINE_KEYS,
   CALL_LOOKED,
   CALL_NOTICE_KEYS,
+  UNKNOWN_JOB_KEY,
   CHAT_EMPTY_KEY,
   DECISION_TRACE_KEYS,
   DECLINE,
@@ -163,8 +164,16 @@ export class ConversationLogComponent {
     return CALL_LINE_KEYS[line.kind];
   }
 
+  confirmTitleKey(pending: PendingConfirmation): string {
+    if (pending.reads) {
+      return 'ratio.confirm.title-read';
+    }
+
+    return pending.plain ? 'ratio.confirm.title-plain' : 'ratio.confirm.title';
+  }
+
   callNoticeKey(notice: CallNotice): string {
-    return CALL_NOTICE_KEYS[notice.kind];
+    return notice.jobId ? UNKNOWN_JOB_KEY : CALL_NOTICE_KEYS[notice.kind];
   }
 
   tracesAt(run: RunView, position: number): readonly DecisionTrace[] {
