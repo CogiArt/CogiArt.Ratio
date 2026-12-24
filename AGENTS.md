@@ -40,11 +40,15 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    the list is incomplete. An entry counts as marked when the guard says anything but clear about it or one of its two flags is true. Any
    other shape than exactly the expected one withholds the whole list, and the reason is not logged: cut, error, doubled key, unknown
    or missing key (also inside an entry or its `latestDraft`, see `DictorListProtocol`), a nested value, a mark outside the entries, an
-   entry without a canonical id or a boolean mark, an order id that occurs twice. **These strict rules apply only once
-   `InsertedValuesGuard` finds something in the result:** a list it calls clear passes unchanged and its shape is not checked, so a
-   flag the guard does not read as true (`"insertedValues": "yes"`) alone withholds nothing. `get_draft` and every other result are
+   entry without a canonical id or a boolean mark, an order id that occurs twice. **These strict rules of the
+   split apply only once `InsertedValuesGuard` finds something in the result.** For a list it calls clear only the marks are checked:
+   **results of `list_drafts` and `get_draft` of a Dictor connection must carry the mark as a boolean** (`RequiredInsertedMark`), on
+   every order, every draft and every other object with an order or draft id. A missing mark or one of another kind
+   (`"insertedValues": "yes"`), or an answer that is not Dictor's frame, withholds the whole result with a notice of its own. An order
+   without a draft, an empty list and an error answer pass; unknown keys in a clear list pass too. Text that happens to be JSON (a
+   subject, a body) is not checked for a missing mark, only for the mark true. `get_draft` and every other result are
    withheld as a whole. Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`, `DraftListWithholdingTests`,
-   `DraftListWithholdingApiTests`.
+   `DraftListWithholdingApiTests`, `RequiredInsertedMarkTests`, `RequiredInsertedMarkApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
 5. Only apps on this computer. On the PC McpClient `AllowedHttpsHosts` stays empty (http to loopback only). On a server (owner
    decision 2026-12-24) its administrator may name apps of the same server in `Ratio:Hosting:SameMachineHosts`: https to those names

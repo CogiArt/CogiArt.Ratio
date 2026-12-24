@@ -13,6 +13,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// and only after <see cref="InsertedValuesGuard"/>: a draft with owner-inserted values (or one too cut to check) is replaced by a fixed
 /// notice; a result the guard cannot walk is withheld too (fail closed). Only in Dictor's order list the marked entries alone are
 /// withheld (<see cref="DraftListSplit"/>); Ratio's text before the frame then says how many, and that the list is incomplete.
+/// Dictor's two reading tools must also say that there are no such values: without a boolean mark the result is withheld
+/// (<see cref="RequiredInsertedMark"/>).
 /// A call whose outcome is unknown is told only by the library's fixed notice (<see cref="McpClientOutcomeUnknownTexts"/>: it may have
 /// run, do not retry, the owner checks in the app). Every other end of a call is told by its outcome and the library's fixed text.
 /// </summary>
@@ -31,7 +33,7 @@ public static class ToolResultForModel
 
     /// <param name="functionName">The name the model called</param>
     /// <param name="result">The library's result of the call</param>
-    /// <param name="ofDictor">True when the call went to a Dictor connection; without it a list is never split</param>
+    /// <param name="ofDictor">True when the call went to a Dictor connection; without it a list is never split and no mark is required</param>
     public static JsonObject Of(string functionName, McpClientCallResult result, bool ofDictor = false)
     {
         if (result.Outcome == McpClientCallOutcome.OutcomeUnknown)
@@ -53,10 +55,16 @@ public static class ToolResultForModel
                 };
             }
 
+            if (check == DraftValueCheck.Clear && ofDictor && RequiredInsertedMark.IsMissing(frame))
+            {
+                check = DraftValueCheck.MarkMissing;
+            }
+
             return check switch
             {
                 DraftValueCheck.InsertedValues => Plain(functionName, WithheldOutcome, OrchestrationTexts.InsertedValuesWithheld),
                 DraftValueCheck.Uncheckable => Plain(functionName, WithheldOutcome, OrchestrationTexts.DraftUncheckableWithheld),
+                DraftValueCheck.MarkMissing => Plain(functionName, WithheldOutcome, OrchestrationTexts.InsertedMarkMissingWithheld),
                 _ => new JsonObject
                 {
                     [ToolKey] = functionName,

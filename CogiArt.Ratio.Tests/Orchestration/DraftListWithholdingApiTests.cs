@@ -20,7 +20,7 @@ public class DraftListWithholdingApiTests
 {
     private const string ConversationsPath = "/api/conversations";
     private const string RunLogStart = "Orchestration run ";
-    private static readonly string ReadKey = OrchestrationTestBed.Key(FakeAppPeer.ListTool);
+    private static readonly string ReadKey = OrchestrationTestBed.Key(FakeAppPeer.ListDraftsTool);
     private static readonly Dictionary<string, string?> LogEverything = new() { ["Logging:LogLevel:Default"] = nameof(LogLevel.Trace) };
 
     [Test]
@@ -82,11 +82,11 @@ public class DraftListWithholdingApiTests
         Script(bed, DraftListSample.OneMarkedBetweenTwo());
         var waiting = await bed.RunSegmentsAsync([OrchestrationTestBed.Speech("Which drafts are there?"), OrchestrationTestBed.Pasted("A mail")]);
         var pendingId = waiting.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
-        bed.Peer!.CallsOf(FakeAppPeer.ListTool).ShouldBe(0);
+        bed.Peer!.CallsOf(FakeAppPeer.ListDraftsTool).ShouldBe(0);
 
         var run = await bed.DecideAndSettleAsync(waiting.GetProperty("id").GetGuid(), pendingId, "Approve");
 
-        bed.Peer.CallsOf(FakeAppPeer.ListTool).ShouldBe(1);
+        bed.Peer.CallsOf(FakeAppPeer.ListDraftsTool).ShouldBe(1);
         var message = bed.Llm.Requests[1].Message;
         message.Contains(DraftListSample.Subject(DraftListSample.FirstOrder), StringComparison.Ordinal).ShouldBe(split);
         message.Contains(OrchestrationTexts.ListEntryWithheld, StringComparison.Ordinal).ShouldBe(split);

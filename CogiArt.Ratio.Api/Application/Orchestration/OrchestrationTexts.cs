@@ -69,6 +69,8 @@ public static class OrchestrationTexts
 
     public const string InsertedValuesWithheld = "draft contains owner-inserted real values; not shown to the model";
     public const string DraftUncheckableWithheld = "draft was cut before its insertedValues mark could be checked; not shown to the model";
+    public const string InsertedMarkMissingWithheld =
+        "the answer does not say whether a draft holds owner-inserted real values (insertedValues is missing or unreadable); not shown to the model";
     public const string ListEntryWithheld = "withheld by Ratio: holds, or may hold, real values the owner typed in; not shown to the model";
     public const string ListEntriesWithheld =
         "This list is incomplete. Entries withheld by Ratio because they hold, or may hold, real values the owner typed in: {0}. Each stands " +
