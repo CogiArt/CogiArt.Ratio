@@ -8,4 +8,5 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// </summary>
 /// <param name="Connections">The connections whose text the model was given, in the order first read</param>
 /// <param name="PastedText">True when the owner pasted text in this conversation</param>
-public sealed record CardSources(IReadOnlyList<ForeignSource> Connections, bool PastedText);
+/// <param name="RememberedPastedText">True when an item remembered from pasted text was in the prompt of this conversation</param>
+public sealed record CardSources(IReadOnlyList<ForeignSource> Connections, bool PastedText, bool RememberedPastedText);

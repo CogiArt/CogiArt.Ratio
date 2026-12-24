@@ -1,6 +1,11 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Text.Json;
+using CogiArt.Common.Api.Core;
+using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Tests.Integration;
+using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Protocol;
 using Shouldly;
 
@@ -134,6 +139,49 @@ public class ForeignSourceCardApiTests
             .ShouldBe(OrchestrationTestBed.ConnectionName);
     }
 
+    [Test]
+    public async Task Remembered_pasted_text_is_named_on_its_own()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        await RememberAsync(MemoryItemOrigin.PastedByCommand);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "Hello" }));
+
+        var sources = Sources(await bed.RunAsync("Write a note."));
+
+        sources.GetProperty("rememberedPastedText").GetBoolean().ShouldBeTrue();
+        sources.GetProperty("pastedText").GetBoolean().ShouldBeFalse();
+        sources.GetProperty("connections").EnumerateArray().ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_continued_run_still_names_remembered_pasted_text_after_the_item_is_gone()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        await RememberAsync(MemoryItemOrigin.PastedByCommand);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Noted."));
+        var first = await bed.RunAsync("What do you know?");
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Set<MemoryItem>().ExecuteDeleteAsync();
+        }
+
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "Hello" }));
+
+        var next = await bed.RunAsync("Write a note.", first.GetProperty("id").GetGuid());
+
+        Sources(next).GetProperty("rememberedPastedText").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task A_remembered_item_of_the_owners_own_words_shows_no_line()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        await RememberAsync(MemoryItemOrigin.OwnerCommand);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "Hello" }));
+
+        Sources(await bed.RunAsync("Write a note.")).ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
     [TestCase("""{"date":"2026-12-23","subject":"x"}""", "2026-12-23")]
     [TestCase("""{"items":[{"date":"2026-12-23T23:30:00+01:00"}]}""", "2026-12-23T22:30:00Z")]
     [TestCase("""{"items":[{"date":"2026-12-22"},{"date":"2026-12-23"}]}""", null)]
@@ -161,6 +209,19 @@ public class ForeignSourceCardApiTests
         line.ShouldNotContain("pay now");
         line.ShouldNotContain("evil@example.org");
         sources.GetProperty("connections").EnumerateArray().Single().GetProperty("date").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    private static async Task RememberAsync(MemoryItemOrigin origin)
+    {
+        var now = DateTime.UtcNow;
+        await using var context = TestDatabase.CreateContext();
+        context.Add(new MemoryItem
+        {
+            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Rule, Text = "Atlas is for the Spitex.",
+            OriginQuote = "Original", Keywords = [], Origin = origin, Status = MemoryItemStatus.Active, CreatedUtc = now, ChangedUtc = now,
+            ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
+        });
+        await context.SaveChangesAsync();
     }
 
     private static Task<JsonElement> ReadThenWriteAsync(OrchestrationTestBed bed, string result) =>

@@ -72,7 +72,7 @@ public sealed class OrchestrationRunLoop(
                 OrchestrationToolset.From(catalog, apps),
                 OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped);
-            state.ForeignContent = selected.IncludesPastedItem;
+            state.ReadRemembered(selected.IncludesPastedItem);
             if (llm is null)
             {
                 state.Stop(OrchestrationStopReason.NoModel);

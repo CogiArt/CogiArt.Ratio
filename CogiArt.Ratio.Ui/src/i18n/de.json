@@ -98,6 +98,7 @@
   "ratio.confirm.source-dated": "{{app}}, vom {{date}}",
   "ratio.confirm.source-pasted": "eingefügtem Text",
   "ratio.confirm.sources": "Kann Text enthalten aus:",
+  "ratio.confirm.source-remembered-pasted": "gemerktem eingefügtem Text",
   "ratio.confirm.title": "Ratio möchte ein Werkzeug nutzen, das schreibt",
   "ratio.confirm.title-plain": "Ratio bittet um deine Erlaubnis",
   "ratio.confirm.tool": "Werkzeug",

@@ -98,6 +98,7 @@
   "ratio.confirm.source-dated": "{{app}}, du {{date}}",
   "ratio.confirm.source-pasted": "texte collé",
   "ratio.confirm.sources": "Peut contenir du texte de :",
+  "ratio.confirm.source-remembered-pasted": "texte collé mémorisé",
   "ratio.confirm.title": "Ratio veut utiliser un outil qui écrit",
   "ratio.confirm.title-plain": "Ratio te demande ton accord",
   "ratio.confirm.tool": "Outil",

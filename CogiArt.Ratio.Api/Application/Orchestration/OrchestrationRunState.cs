@@ -41,6 +41,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _foreignContent;
     private readonly List<ForeignSource> _sources = [];
     private bool _pastedText;
+    private bool _rememberedPastedText;
     private const string OwnerTextSeparator = "\n\n";
     private IReadOnlyList<ActiveItemView>? _activeItems;
     private RunMemoryState _memoryState = RunMemoryState.None;
@@ -84,10 +85,22 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             _pastedText |= carried?.PastedText == true;
+            _rememberedPastedText |= carried?.RememberedPastedText == true;
             foreach (var source in carried?.Connections ?? [])
             {
                 Add(source);
             }
+        }
+    }
+
+    /// <summary>Records that an item remembered from pasted text is in the prompt, which also makes the content foreign.</summary>
+    /// <param name="included">True when the prompt holds such an item</param>
+    internal void ReadRemembered(bool included)
+    {
+        lock (_sync)
+        {
+            _rememberedPastedText |= included;
+            _foreignContent |= included;
         }
     }
 
@@ -107,7 +120,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         lock (_sync)
         {
-            return _sources.Count == 0 && !_pastedText ? null : new CardSources(_sources.ToList(), _pastedText);
+            return _sources.Count == 0 && !_pastedText && !_rememberedPastedText
+                ? null
+                : new CardSources(_sources.ToList(), _pastedText, _rememberedPastedText);
         }
     }
 

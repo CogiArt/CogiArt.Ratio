@@ -123,6 +123,19 @@ describe('the plain confirmation card', () => {
     content.mockRestore();
   });
 
+  it('names remembered pasted text as a source of its own', () => {
+    const { find } = render({ sources: { connections: [], pastedText: true, rememberedPastedText: true } });
+    expect(find('.ratio-confirm-sources')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'ratio.confirm.sources ratio.confirm.source-pasted; ratio.confirm.source-remembered-pasted',
+    );
+
+    TestBed.resetTestingModule();
+    const only = render({ sources: { connections: [{ connection: 'Notes', date: null }], pastedText: false, rememberedPastedText: true } });
+    expect(only.find('.ratio-confirm-sources')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'ratio.confirm.sources Notes; ratio.confirm.source-remembered-pasted',
+    );
+  });
+
   it('names in one line what the arguments may contain text from, and nothing without a source', () => {
     const sources = { connections: [{ connection: 'Notes', date: null }, { connection: 'Mail <b>', date: '2026-12-23' }], pastedText: true };
     const { find, element } = render({ sources });
