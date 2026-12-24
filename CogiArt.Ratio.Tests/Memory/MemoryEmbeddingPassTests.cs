@@ -24,6 +24,7 @@ public class MemoryEmbeddingPassTests
     {
         _store.Sources.Clear();
         _model.FailuresLeft = 0;
+        _model.AlwaysFailsOn = null;
         _model.ModelId = "fake-a";
         _model.Embedded.Clear();
     }
@@ -79,6 +80,23 @@ public class MemoryEmbeddingPassTests
         var result = await Pass().RunAsync(CancellationToken.None);
 
         result.ShouldBe(new MemoryEmbeddingPassResult(MemoryEmbeddingLimits.BatchSize, 0, More: true));
+    }
+
+    [Test]
+    public async Task Items_that_always_fail_never_keep_the_others_from_their_turn()
+    {
+        for (var index = 0; index < MemoryEmbeddingLimits.BatchSize; index++)
+        {
+            _store.Sources.Add(Source($"BROKEN {index}.", "Quote."));
+        }
+
+        _store.Sources.Add(Source("Sound.", "Quote."));
+        _model.AlwaysFailsOn = "BROKEN";
+
+        await Pass().RunAsync(CancellationToken.None);
+        await Pass().RunAsync(CancellationToken.None);
+
+        _store.Sources[^1].StoredModelId.ShouldBe("fake-a");
     }
 
     [Test]

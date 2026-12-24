@@ -60,6 +60,28 @@ public class MemoryVectorStartApiTests
         (await TableExistsAsync()).ShouldBeTrue();
     }
 
+    [TestCase("DROP TABLE memory_embeddings")]
+    [TestCase("ALTER TABLE memory_embeddings DROP COLUMN embedding")]
+    public async Task A_recorded_migration_whose_table_is_gone_is_not_ready(string damage)
+    {
+        await VectorTestDatabase.RequireAsync();
+        await VectorTestDatabase.RemoveAsync();
+        await VectorTestDatabase.EnableAsync();
+        using (var first = new RatioApiFactory())
+        {
+            first.Services.GetRequiredService<MemoryVectorStatus>().State.ShouldBe(MemoryVectorState.Ready);
+        }
+
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Database.ExecuteSqlRawAsync(damage);
+        }
+
+        using var second = new RatioApiFactory();
+
+        second.Services.GetRequiredService<MemoryVectorStatus>().State.ShouldNotBe(MemoryVectorState.Ready);
+    }
+
     [Test]
     public async Task A_failing_vector_migration_is_reported_and_ratio_still_starts()
     {

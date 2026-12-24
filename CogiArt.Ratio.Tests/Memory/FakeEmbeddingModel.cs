@@ -20,6 +20,8 @@ internal sealed class FakeEmbeddingModel(string modelId = "fake-a") : IEmbedding
 
     public int FailuresLeft { get; set; }
 
+    public string? AlwaysFailsOn { get; set; }
+
     public List<string> Embedded { get; } = [];
 
     public Task<float[]> EmbedAsync(string text, CancellationToken cancellationToken)
@@ -28,6 +30,11 @@ internal sealed class FakeEmbeddingModel(string modelId = "fake-a") : IEmbedding
         {
             FailuresLeft--;
             throw new InvalidOperationException("The fake model fails.");
+        }
+
+        if (AlwaysFailsOn is { } marker && text.Contains(marker, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("The fake model can never embed this text.");
         }
 
         Embedded.Add(text);
