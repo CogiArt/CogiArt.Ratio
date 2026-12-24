@@ -3,6 +3,7 @@
 using System.Text.Json.Serialization;
 using CogiArt.Common.Api.Auth.Maintenance;
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.Llm.Settings;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Infrastructure.Common;
@@ -28,9 +29,14 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddRatioDatabase(builder.Configuration);
 builder.Services.AddRatioDatabaseHealth();
+builder.Services.AddRatioProxyHealth(RatioHostingMode.Read(builder.Configuration) == KcHostingMode.Server);
 builder.Services.AddRatioDataProtection(builder.Configuration);
 builder.Services.AddAuthorization();
-builder.Services.AddCogiArtCommon<RatioDbContext>(options => RatioCommonSettings.Apply(options, builder.Configuration));
+builder.Services.AddCogiArtCommon<RatioDbContext>(options =>
+{
+    RatioCommonSettings.Apply(options, builder.Configuration);
+    RatioHostingSettings.Apply(options, builder.Configuration);
+});
 builder.Services.AddRatioOrchestration(builder.Configuration);
 builder.Services.AddRatioMemory();
 

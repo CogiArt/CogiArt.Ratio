@@ -2,6 +2,8 @@
 
 using CogiArt.Ratio.Api.Presentation.Constants;
 
+using CogiArt.Common.Api.Hosting;
+
 namespace CogiArt.Ratio.Api.Presentation.Hosting;
 
 /// <summary>
@@ -14,6 +16,19 @@ namespace CogiArt.Ratio.Api.Presentation.Hosting;
 public static class HealthEndpointSetup
 {
     private static readonly string[] Methods = [HttpMethods.Get, HttpMethods.Head];
+
+    /// <summary>On a server the health route also says whether the proxy's forwarded headers are taken.</summary>
+    /// <param name="services">The service collection that receives the health check</param>
+    /// <param name="isServer">True in the server mode</param>
+    public static IServiceCollection AddRatioProxyHealth(this IServiceCollection services, bool isServer)
+    {
+        if (isServer)
+        {
+            services.AddHealthChecks().AddCheck<KcForwardedHeadersHealthCheck>(HealthEndpoint.ProxyCheckName);
+        }
+
+        return services;
+    }
 
     /// <param name="endpoints">The route builder that receives the health route</param>
     public static IEndpointConventionBuilder MapRatioHealth(this IEndpointRouteBuilder endpoints) =>

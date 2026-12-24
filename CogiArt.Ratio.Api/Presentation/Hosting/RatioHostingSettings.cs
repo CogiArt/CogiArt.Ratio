@@ -1,0 +1,40 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Hosting;
+using CogiArt.Ratio.Api.Infrastructure.Security;
+using CogiArt.Ratio.Api.Infrastructure.Storage;
+
+namespace CogiArt.Ratio.Api.Presentation.Hosting;
+
+/// <summary>
+/// Ratio's settings of the hosting area of CogiArt.Common, and what follows from the mode in the Auth area and the outbound guard. The session cookie is the only cookie the Origin rule counts as a sign-in.
+/// The local mode (default) serves this computer only. The server mode (<c>Ratio:Hosting:Mode=Server</c>) names the public https origin,
+/// the key ring folder and the data folder, which the library checks before the start; it refuses every unsafe combination. There the
+/// first setup asks for a one-time code out of a file, the library demands the authenticator app, and outgoing model addresses into the
+/// server's own network are refused.
+/// </summary>
+public static class RatioHostingSettings
+{
+    public const string DataRootPathName = "data";
+    private const string SetupCodeFileName = "setup-code";
+
+    /// <param name="options">The options of CogiArt.Common, inside the AddCogiArtCommon callback</param>
+    /// <param name="configuration">The application configuration</param>
+    public static void Apply(CogiArtCommonOptions options, IConfiguration configuration)
+    {
+        var hosting = options.Hosting;
+        hosting.Mode = RatioHostingMode.Read(configuration);
+        hosting.OriginRuleCookieNames = [options.Auth.CookieName];
+        if (!hosting.IsServer)
+        {
+            return;
+        }
+
+        hosting.PublicOrigin = configuration[RatioHostingMode.PublicOriginKey];
+        hosting.KeyRingPath = DataProtectionSetup.ResolveKeyRingPath(configuration);
+        hosting.DataPaths[DataRootPathName] = RatioDataRoot.Resolve(configuration[RatioDataRoot.Key]);
+        options.Auth.SetupCodeFile = RatioDataRoot.PathOf(configuration, RatioHostingMode.SetupCodeFileKey, SetupCodeFileName);
+        RatioOutboundGuard.Apply(options.OutboundAddressGuard, configuration);
+    }
+}

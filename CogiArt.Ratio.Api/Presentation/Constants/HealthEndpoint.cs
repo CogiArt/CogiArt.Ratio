@@ -8,4 +8,5 @@ namespace CogiArt.Ratio.Api.Presentation.Constants;
 public static class HealthEndpoint
 {
     public const string Path = "/health";
+    public const string ProxyCheckName = "proxy";
 }
