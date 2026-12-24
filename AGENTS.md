@@ -109,7 +109,7 @@ Unset, every setting below keeps the development behaviour. Taken from Dictor (`
   listens; 404 from another computer, through a proxy and in the server mode. `Security:KeyRingPath` does not move it. A data folder
   that cannot be written fails the start. As the Windows service the file belongs to the virtual account: whether a shell of the signed-in
   user can read it is not checked.
-- **`Ratio:DataRoot`:** folder below which Ratio keeps its local data; the key ring (`keyring`) and the file `instance-secret` (see below). Default
+- **`Ratio:DataRoot`:** folder below which Ratio keeps its local data; the key ring (`keyring`) and the file `instance-secret` (see above). Default
   `%LOCALAPPDATA%\CogiArt.Ratio`. `Security:KeyRingPath` still wins. Ratio writes nothing else there: no file log (the service logs to the
   Windows event log through `AddWindowsService`; `ratio-api.log` is only the start script's redirect), no uploads, and the library's
   setup code file is off in the local mode.
