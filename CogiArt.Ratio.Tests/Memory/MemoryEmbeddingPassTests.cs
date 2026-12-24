@@ -158,7 +158,7 @@ public class MemoryEmbeddingPassTests
 
     private MemoryEmbeddingPass Pass() => new(_store, _model, _failures, NullLogger<MemoryEmbeddingPass>.Instance);
 
-    private MemoryVectorSearch Search(MemoryVectorState state, IEmbeddingModel model) => new(_store, model, Status(state));
+    private MemoryVectorSearch Search(MemoryVectorState state, IEmbeddingModel model) => new(_store, model, Status(state), new MemoryQueryGate());
 
     private MemoryEmbeddingWorker Worker(MemoryVectorState state, IEmbeddingModel model, TimeProvider clock)
     {

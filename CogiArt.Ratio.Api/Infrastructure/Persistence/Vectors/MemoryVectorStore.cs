@@ -10,7 +10,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Vectors;
 /// <summary>
 /// The vector table <c>memory_embeddings</c> in SQL (scoped, the connection of the vector context). A vector travels as text and is
 /// cast in the statement. Search and save join <c>memory_items</c>, so only an active item of the asked owner is ever found, only
-/// vectors of one model are compared, and a vector computed for an old text is not stored.
+/// vectors of one model are compared, and a vector computed for an old text is not stored. The connection is opened for one statement and closed after it, so a long run holds none.
 /// </summary>
 /// <param name="db">The vector context</param>
 /// <param name="clock">The time source</param>
@@ -44,10 +44,17 @@ public sealed class MemoryVectorStore(VectorDbContext db, TimeProvider clock) : 
         MemoryEmbeddingSource computed, string modelId, string textHash, float[] embedding, CancellationToken cancellationToken)
     {
         await db.Database.OpenConnectionAsync(cancellationToken);
-        await using var command = Command(
-            SaveSql, ("item", computed.ItemId), ("model", modelId), ("hash", textHash), ("embedding", Literal(embedding)),
-            ("created", clock.GetUtcNow().UtcDateTime), ("text", computed.Text), ("quote", computed.OriginQuote));
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        try
+        {
+            await using var command = Command(
+                SaveSql, ("item", computed.ItemId), ("model", modelId), ("hash", textHash), ("embedding", Literal(embedding)),
+                ("created", clock.GetUtcNow().UtcDateTime), ("text", computed.Text), ("quote", computed.OriginQuote));
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 
     public Task<IReadOnlyList<MemoryVectorHit>> SearchAsync(
@@ -80,14 +87,21 @@ public sealed class MemoryVectorStore(VectorDbContext db, TimeProvider clock) : 
         string sql, Func<DbDataReader, T> row, CancellationToken cancellationToken, params (string Name, object Value)[] parameters)
     {
         await db.Database.OpenConnectionAsync(cancellationToken);
-        await using var command = Command(sql, parameters);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        var rows = new List<T>();
-        while (await reader.ReadAsync(cancellationToken))
+        try
         {
-            rows.Add(row(reader));
-        }
+            await using var command = Command(sql, parameters);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var rows = new List<T>();
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                rows.Add(row(reader));
+            }
 
-        return rows;
+            return rows;
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
     }
 }

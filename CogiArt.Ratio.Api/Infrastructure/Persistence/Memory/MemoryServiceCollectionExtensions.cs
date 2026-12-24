@@ -35,6 +35,7 @@ public static class MemoryServiceCollectionExtensions
         services.AddScoped<MemoryMeaningRecall>();
         services.AddScoped<IMemoryUse, MemoryUse>();
         services.AddSingleton<MemoryEmbeddingFailures>();
+        services.AddSingleton<MemoryQueryGate>();
         services.AddHostedService<MemoryEmbeddingWorker>();
         return services;
     }

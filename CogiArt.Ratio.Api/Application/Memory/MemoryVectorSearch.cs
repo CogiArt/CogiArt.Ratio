@@ -6,12 +6,13 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// The meaning search over the owner's memory. Without the vector tables or without a model it answers no hit, and the caller goes
-/// on with keywords. Cut-off and caps belong to the selection (<see cref="MemorySelectionMerge"/>).
+/// on with keywords. Cut-off and caps belong to the selection (<see cref="MemorySelectionMerge"/>). While an earlier question is still being embedded it answers no hit at once.
 /// </summary>
 /// <param name="store">The stored vectors</param>
 /// <param name="model">The embedding model</param>
 /// <param name="status">Whether the vector tables can be used</param>
-public sealed class MemoryVectorSearch(IMemoryVectorStore store, IEmbeddingModel model, MemoryVectorStatus status)
+/// <param name="gate">Lets one question at a time be embedded</param>
+public sealed class MemoryVectorSearch(IMemoryVectorStore store, IEmbeddingModel model, MemoryVectorStatus status, MemoryQueryGate gate)
 {
     /// <param name="ownerId">Whose items are searched</param>
     /// <param name="query">The owner's words</param>
@@ -23,7 +24,21 @@ public sealed class MemoryVectorSearch(IMemoryVectorStore store, IEmbeddingModel
             return [];
         }
 
-        var embedding = await model.EmbedQueryAsync(query, cancellationToken);
+        if (!gate.TryEnter())
+        {
+            return [];
+        }
+
+        float[] embedding;
+        try
+        {
+            embedding = await model.EmbedQueryAsync(query, cancellationToken);
+        }
+        finally
+        {
+            gate.Leave();
+        }
+
         return await store.SearchAsync(ownerId, model.ModelId, embedding, MemoryEmbeddingLimits.SearchLimit, cancellationToken);
     }
 }

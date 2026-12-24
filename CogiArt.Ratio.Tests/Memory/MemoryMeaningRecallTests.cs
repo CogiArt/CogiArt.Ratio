@@ -43,6 +43,19 @@ public class MemoryMeaningRecallTests
     }
 
     [Test]
+    public async Task While_a_given_up_computation_still_runs_no_second_one_is_started()
+    {
+        var model = new FixedVectorModel { Hangs = true };
+        var recall = Recall(new FakeMemoryVectorStore(), model, new ImmediateTimeProvider());
+
+        await recall.FindAsync(1, Messages, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        var second = await recall.FindAsync(1, Messages, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
+        second.ShouldBeEmpty();
+        model.Queries.Count.ShouldBe(1);
+    }
+
+    [Test]
     public async Task The_cancelled_run_is_not_turned_into_no_hit()
     {
         using var cancelled = new CancellationTokenSource();
@@ -56,6 +69,6 @@ public class MemoryMeaningRecallTests
     {
         var status = new MemoryVectorStatus();
         status.Set(MemoryVectorState.Ready, null);
-        return new MemoryMeaningRecall(new MemoryVectorSearch(store, model, status), clock, NullLogger<MemoryMeaningRecall>.Instance);
+        return new MemoryMeaningRecall(new MemoryVectorSearch(store, model, status, new MemoryQueryGate()), clock, NullLogger<MemoryMeaningRecall>.Instance);
     }
 }

@@ -214,7 +214,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   out, at most 3 by meaning alone, 6 items and 3,600 characters in all, from similarity 0.805 up (`MemoryMeaningLimits`; a start
   value, not measured with a real model). Preferences and rules stay always on. The question (`MemoryMeaningQuery`) holds only the
   owner's speech of the newest message, plus the one before when it has fewer than 40 characters, at most 2,000 characters. A
-  search that fails or takes over 2 s is given up; without a model or table the selection is exactly the keyword one. The view says
+  search that fails or takes over 2 s is given up (at most one question is embedded at a time; while one still runs, keywords
+  only, `MemoryQueryGate`); without a model or table the selection is exactly the keyword one. The view says
   `byMeaning` per item ("found by meaning"). The memory pass keeps the keyword selection only. Guards: `MemorySelectionGuardTests`.
 - **Last use:** every item that goes into a run's prompt gets `last_used_utc` and `use_count` (`IMemoryUse`), without changing
   `changed_utc`; nothing reads them yet (design 9c, package 4d).
