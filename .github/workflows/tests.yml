@@ -100,13 +100,45 @@ jobs:
         with:
           node-version: ^24.15.0
       - name: Check the shell scripts
-        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh
+        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh deploy/test/together.sh
       - name: Release archive
         run: bash deploy/build-release.sh "$RUNNER_TEMP/release"
       - name: Install, first setup, upgrade, backup, restore and rollback
         run: |
           [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
           sudo CI=true bash deploy/test/rehearsal.sh "$RUNNER_TEMP/release"
+
+  two-apps-rehearsal:
+    name: Dictor and Ratio on one server (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CogiArt/CogiArt.Dictor
+          ref: main
+          path: dictor-checkout
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ^24.15.0
+      - name: Release archives of both apps
+        run: |
+          mv dictor-checkout "$RUNNER_TEMP/dictor"
+          bash deploy/build-release.sh "$RUNNER_TEMP/release"
+          bash "$RUNNER_TEMP/dictor/deploy/build-release.sh" "$RUNNER_TEMP/dictor-release"
+      - name: Ratio calls Dictor over https
+        run: |
+          [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
+          sudo CI=true bash deploy/test/together.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/dictor-release" "$RUNNER_TEMP/dictor"
 
   ui:
     name: ui (ubuntu-latest)
