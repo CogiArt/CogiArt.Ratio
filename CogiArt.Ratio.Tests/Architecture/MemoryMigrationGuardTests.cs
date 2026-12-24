@@ -15,6 +15,7 @@ public class MemoryMigrationGuardTests
     private const string MigrationsFolder = "Infrastructure/Persistence/Migrations";
     private const string MigrationPattern = "*_MemoryStage1.cs";
     private const string Stage2Pattern = "*_MemoryStage2.cs";
+    private const string SuccessorPattern = "*_MemorySuccessor.cs";
     private const string SnapshotFile = "RatioDbContextModelSnapshot.cs";
     private static readonly string[] ForbiddenTokens = ["vector", "CREATE EXTENSION", "PostgresExtension"];
 
@@ -34,6 +35,15 @@ public class MemoryMigrationGuardTests
         var source = File.ReadAllText(MigrationFile(Stage2Pattern));
 
         source.ShouldContain("\"keywords\"");
+        ForbiddenTokens.Where(token => source.Contains(token, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void The_successor_migration_adds_one_column_without_vector_or_extension()
+    {
+        var source = File.ReadAllText(MigrationFile(SuccessorPattern));
+
+        source.ShouldContain("\"superseded_by_id\"");
         ForbiddenTokens.Where(token => source.Contains(token, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty();
     }
 

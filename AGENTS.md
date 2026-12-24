@@ -507,8 +507,12 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   in the pass input. `PassMaxInputChars` (12,000) only drops EARLIER messages of the conversation; the newest message (at most
   4,000 characters), the active items block (at most 6,000) and up to 20 recent rejections can still exceed it, so the input is
   bounded by those other caps. Duplicates are compared with `MemoryQuote.DuplicateKey` in the store and in the pass.
-  `AddCandidateAsync` runs inside the owner lock and repeats the duplicate check (active items, waiting candidates, the 20 most recent
-  rejected ones) on fresh reads; a known proposal is not stored. A card made from pasted text never carries a `replacesItemId`.
+- **What the owner decided is not proposed again:** the store drops a proposal whose text equals an active or withdrawn item or a waiting,
+  kept, changed or rejected card, however old (the pass input still shows the model only the newest 20 rejections). Two texts may come
+  back: one that was replaced (`MemoryItem.SupersededById`, migration `MemorySuccessor`; the owner may go back to it) and a lapsed card.
+  An explicit command is never held up by this. Deleting for good also removes the block. An item replaced before that migration has no
+  successor on record and counts as withdrawn. The memory page shows "Replaced by" with the text of the successor while it is stored.
+  `AddCandidateAsync` runs inside the owner lock and repeats that check on fresh reads; a known proposal is not stored. A card made from pasted text never carries a `replacesItemId`.
 - **Direct command:** a command never withdraws an item: a `replacesItemId` on a command is not executed, the old item stays active
   and the run view lists it under `mayContradict` with a pointer to the memory page. A command that repeats a waiting PROPOSED
   candidate accepts it; a waiting pasted card stays untouched and a rejected card keeps its rejection. If the repeated card is gone,

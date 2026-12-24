@@ -45,6 +45,8 @@ export function memoryItem(changes: Partial<MemoryItem> = {}): MemoryItem {
     createdUtc: '2026-12-19T10:00:00Z',
     changedUtc: '2026-12-19T10:00:00Z',
     reviewUtc: '2027-06-17T10:00:00Z',
+    supersededById: null,
+    supersededByText: null,
     ...changes,
   };
 }

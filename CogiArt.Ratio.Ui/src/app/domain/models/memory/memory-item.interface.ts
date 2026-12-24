@@ -13,4 +13,6 @@ export interface MemoryItem {
   createdUtc: string;
   changedUtc: string;
   reviewUtc: string;
+  supersededById: string | null;
+  supersededByText: string | null;
 }

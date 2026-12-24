@@ -210,6 +210,7 @@
   "ratio.memory.save": "Speichern",
   "ratio.memory.selection-capped": "Mehr Projekte und Entscheide passten, als Platz hatten. Frag genauer, wenn etwas fehlt.",
   "ratio.memory.stored.title": "Gemerkt, wie du es verlangt hast",
+  "ratio.memory.superseded-by": "Ersetzt durch: {{text}}",
   "ratio.memory.text-hint": "Ratio speichert Vorschläge auf Englisch; was du selbst schreibst, bleibt, wie du es schreibst. Dein Originalsatz steht daneben.",
   "ratio.memory.unavailable": "Das Gedächtnis war nicht erreichbar; diese Antwort kannte deine Vorgaben nicht.",
   "ratio.memory.undo": "Rückgängig",

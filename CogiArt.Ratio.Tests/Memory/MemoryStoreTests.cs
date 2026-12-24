@@ -122,6 +122,45 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task A_replaced_item_names_its_successor_and_a_withdrawn_one_names_none()
+    {
+        var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
+        var next = (await Store().ActivateItemAsync(Command("Answer in two sentences.") with { ReplacesItemId = old.Id }, CancellationToken.None)).Item!;
+        await Store().WithdrawItemAsync(Owner, next.Id, CancellationToken.None);
+
+        var items = (await Store().OverviewAsync(Owner, CancellationToken.None)).Items;
+
+        var replaced = items.Single(item => item.Id == old.Id);
+        replaced.Status.ShouldBe(MemoryItemStatus.Withdrawn);
+        replaced.SupersededById.ShouldBe(next.Id);
+        replaced.SupersededByText.ShouldBe("Answer in two sentences.");
+        var withdrawn = items.Single(item => item.Id == next.Id);
+        withdrawn.SupersededById.ShouldBeNull();
+        withdrawn.SupersededByText.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task A_replaced_text_can_be_proposed_again_because_the_owner_may_go_back_to_it()
+    {
+        var first = await AddCandidateAsync("The office is in Bern.");
+        var old = (await Store().ActivateItemAsync(FromCandidate(first, first.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None)).Item!;
+        await Store().ActivateItemAsync(Command("The office is in Basel.") with { ReplacesItemId = old.Id }, CancellationToken.None);
+
+        (await AddCandidateAsync("The office is in Bern.")).ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task A_successor_deleted_for_good_leaves_the_replaced_item_without_a_text_to_show()
+    {
+        var old = (await Store().ActivateItemAsync(Command("Answer in three sentences."), CancellationToken.None)).Item!;
+        var next = (await Store().ActivateItemAsync(Command("Answer in two sentences.") with { ReplacesItemId = old.Id }, CancellationToken.None)).Item!;
+        await Store().WithdrawItemAsync(Owner, next.Id, CancellationToken.None);
+        (await Store().DeleteItemAsync(Owner, next.Id, CancellationToken.None)).ShouldBe(MemoryOutcome.Done);
+
+        (await Store().OverviewAsync(Owner, CancellationToken.None)).Items.Single().SupersededByText.ShouldBeNull();
+    }
+
+    [Test]
     public async Task A_rejected_candidate_stays_as_rejected_and_shows_in_the_recent_rejections()
     {
         var candidate = await AddCandidateAsync("Always sign with full name.");

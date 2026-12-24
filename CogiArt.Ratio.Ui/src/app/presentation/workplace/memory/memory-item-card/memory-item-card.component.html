@@ -54,6 +54,9 @@
     <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
     {{ item().originQuote }}
   </p>
+  @if (item().supersededByText; as successor) {
+    <p class="ratio-memory-hint ratio-memory-successor">{{ 'ratio.memory.superseded-by' | translate: { text: successor } }}</p>
+  }
   @if (!onPage()) {
     <p class="ratio-memory-dates">
       {{ 'ratio.memory.created' | translate: { date: (item().createdUtc | date: dateFormat) } }} ·

@@ -188,6 +188,16 @@ describe('MemoryItemCardComponent', () => {
     expect(counter.hasAttribute('aria-live')).toBe(false);
   });
 
+  it('names the text that took the place of a replaced item, and nothing for a withdrawn one', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'ratio.memory.superseded-by': 'Replaced by: {{text}}' });
+    await firstValueFrom(translate.use('en'));
+    const replaced = render(memoryItem({ status: 'Withdrawn', supersededById: 'b', supersededByText: 'Address customers by first name.' }));
+
+    expect(replaced.element.querySelector('.ratio-memory-successor')?.textContent).toBe('Replaced by: Address customers by first name.');
+    expect(render(memoryItem({ status: 'Withdrawn' })).element.querySelector('.ratio-memory-successor')).toBeNull();
+  });
+
   it('offers only Delete for a withdrawn item', () => {
     const { element } = render(memoryItem({ status: 'Withdrawn' }));
 

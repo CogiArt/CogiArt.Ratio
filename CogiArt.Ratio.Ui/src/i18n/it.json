@@ -210,6 +210,7 @@
   "ratio.memory.save": "Salva",
   "ratio.memory.selection-capped": "Più progetti e decisioni corrispondevano di quanti ce ne stessero. Chiedi in modo più preciso se manca qualcosa.",
   "ratio.memory.stored.title": "Memorizzato come hai chiesto",
+  "ratio.memory.superseded-by": "Sostituita da: {{text}}",
   "ratio.memory.text-hint": "Ratio salva le proposte in inglese; ciò che scrivi tu resta come lo scrivi. La tua frase originale sta accanto.",
   "ratio.memory.unavailable": "La memoria non era raggiungibile; questa risposta non conosceva le tue indicazioni.",
   "ratio.memory.undo": "Annulla",

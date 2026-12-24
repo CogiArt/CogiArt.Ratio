@@ -210,6 +210,7 @@
   "ratio.memory.save": "Enregistrer",
   "ratio.memory.selection-capped": "Plus de projets et de décisions correspondaient qu’il n’y avait de place. Précise ta demande s’il manque quelque chose.",
   "ratio.memory.stored.title": "Retenu comme tu l’as demandé",
+  "ratio.memory.superseded-by": "Remplacée par : {{text}}",
   "ratio.memory.text-hint": "Ratio enregistre les propositions en anglais ; ce que tu écris toi-même reste tel quel. Ta phrase d’origine figure à côté.",
   "ratio.memory.unavailable": "La mémoire était injoignable ; cette réponse ne connaissait pas tes consignes.",
   "ratio.memory.undo": "Défaire",

@@ -11,7 +11,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 /// <summary>
 /// The memory tables of Ratio's database (scoped, one database context) and the only code that sets an item active: text 1-300
 /// characters, no duplicate of an active text (over every kind), the always-on items (preference, rule) within the items block cap and the anchored items (project, decision) within their own count cap, keywords that fit the kind, a changed text that was not typed or dictated making the item's origin pasted (never back), a waiting candidate marked Accepted or Changed, a
-/// replaced item withdrawn, all in one save. A change proposal whose replaced item was edited or withdrawn after the card was made is
+/// replaced item withdrawn with the id of its successor, all in one save. A proposal is dropped when the owner has decided on its text before, whenever that was: an active or withdrawn item, a waiting, kept, changed or rejected card. Only a replaced item (and its card) and a lapsed card do not count, because the owner may go back to them. A change proposal whose replaced item was edited or withdrawn after the card was made is
 /// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired (under the owner lock) whenever candidates are listed, found, offered or the overview is read;
 /// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
 /// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
@@ -70,18 +70,15 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
     {
         await ExpireAsync(ownerId, cancellationToken);
         var key = MemoryQuote.DuplicateKey(text);
-        var candidates = db.Set<MemoryCandidate>().AsNoTracking().Where(candidate => candidate.OwnerId == ownerId);
-        var texts = await db.Set<MemoryItem>().AsNoTracking()
-            .Where(item => item.OwnerId == ownerId && item.Status == MemoryItemStatus.Active)
+        var items = db.Set<MemoryItem>().AsNoTracking().Where(item => item.OwnerId == ownerId);
+        var texts = await items.Where(item => item.SupersededById == null)
             .Select(item => item.Text)
-            .Concat(candidates.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting).Select(candidate => candidate.ProposedText))
+            .Concat(db.Set<MemoryCandidate>().AsNoTracking()
+                .Where(candidate => candidate.OwnerId == ownerId && candidate.Status != MemoryCandidateStatus.Expired
+                    && !items.Any(item => item.CandidateId == candidate.Id && item.SupersededById != null))
+                .Select(candidate => candidate.ProposedText))
             .ToListAsync(cancellationToken);
-        var rejected = await candidates.Where(candidate => candidate.Status == MemoryCandidateStatus.Rejected)
-            .OrderByDescending(candidate => candidate.DecidedUtc).ThenBy(candidate => candidate.Id)
-            .Take(MemoryLimits.PassMaxRejections)
-            .Select(candidate => candidate.ProposedText)
-            .ToListAsync(cancellationToken);
-        return texts.Concat(rejected).Any(known => string.Equals(MemoryQuote.DuplicateKey(known), key, StringComparison.Ordinal));
+        return texts.Any(known => string.Equals(MemoryQuote.DuplicateKey(known), key, StringComparison.Ordinal));
     }
 
     public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
@@ -197,6 +194,7 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         {
             replaced.Status = MemoryItemStatus.Withdrawn;
             replaced.ChangedUtc = now;
+            replaced.SupersededById = stored.Id;
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -372,7 +370,9 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         var byKind = Enum.GetValues<MemoryKind>().Select(kind => KindCounts(kind, grouped[kind].ToDictionary(row => row.Status, row => row.Count))).ToList();
         var counts = new MemoryCounts(byKind.Sum(row => row.Proposed), byKind.Sum(row => row.Kept), byKind.Sum(row => row.Rejected), byKind.Sum(row => row.Expired));
         var activeTexts = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.Text);
-        return new MemoryOverview(items.Select(MemoryItemView.Of).ToList(), candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts,
+        var texts = items.ToDictionary(item => item.Id, item => item.Text);
+        var itemViews = items.Select(item => MemoryItemView.Of(item, item.SupersededById is { } successor ? texts.GetValueOrDefault(successor) : null)).ToList();
+        return new MemoryOverview(itemViews, candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts,
             expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), byKind);
     }
 

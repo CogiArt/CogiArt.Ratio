@@ -210,6 +210,7 @@
   "ratio.memory.save": "Save",
   "ratio.memory.selection-capped": "More projects and decisions matched than fit. Ask more precisely if something is missing.",
   "ratio.memory.stored.title": "Remembered as you asked",
+  "ratio.memory.superseded-by": "Replaced by: {{text}}",
   "ratio.memory.text-hint": "Ratio stores proposals in English; what you write yourself stays as you write it. Your original sentence stands beside it.",
   "ratio.memory.unavailable": "The memory could not be reached; this answer did not know your items.",
   "ratio.memory.undo": "Undo",
