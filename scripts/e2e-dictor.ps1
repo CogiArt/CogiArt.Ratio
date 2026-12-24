@@ -6,7 +6,8 @@
 End-to-end test of Ratio against a real, throwaway Dictor. Builds Dictor (from -DictorRepo) and Ratio (this repository) into
 -WorkRoot, starts a scripted fake model server (scripts/e2e/fake-llm-server.mjs, no real provider, no key), a Dictor and a Ratio on
 their own loopback ports with their own databases (dictor_e2e_ratio, ratio_e2e) and data folders, connects them and runs five
-scenarios: read, write with confirmation and job wait, names-last, cancel, wrong token. At the end it stops only the processes it
+scenarios: read, write with confirmation and job wait, names-last, cancel, wrong token. Once a run carries foreign text, a call
+to Dictor waits for a reading card too: the script confirms exactly those it expects and checks their number. At the end it stops only the processes it
 started, drops both databases and deletes -WorkRoot (unless -Keep). Never touches the owner's Dictor (5090, database dictor),
 Klacks.Stt (5095) or Ratio (5100, database ratio).
 .PARAMETER DictorRepo
@@ -280,6 +281,20 @@ function Wait-Run($ratio, [string]$runId, [string[]]$until = @('Answered', 'Stop
     throw "Run $runId did not reach $($until -join '/') within $timeoutSeconds s"
 }
 
+$script:ReadCards = 0
+
+# Confirms only the reading card that the rule "foreign content and a connection that can pass things on" asks for.
+function Approve-Reading($ratio, $view, [string]$tool) {
+    Assert-That ($view.status -eq 'AwaitingConfirmation') "a reading card for $tool is shown (status $($view.status))"
+    Assert-That (@($view.pending).Count -eq 1) "exactly one card waits ($(@($view.pending).Count))"
+    $card = @($view.pending)[0]
+    Assert-That ($card.toolName -eq $tool -and $card.connectionName -eq 'Dictor') "the card is for $tool of Dictor ($($card.toolName), $($card.connectionName))"
+    Assert-That ($card.reason -eq 'ForeignContentOutward' -and $card.reads -eq $true) "the card says why ($($card.reason), reads=$($card.reads))"
+    Invoke-AppOk $ratio POST "/api/runs/$($view.id)/confirmations/$($card.id)" @{ decision = 'Approve' } | Out-Null
+    $script:ReadCards++
+    return (Wait-Run $ratio $view.id)
+}
+
 function Start-Run($ratio, [string]$message) {
     return (Invoke-AppOk $ratio POST '/api/runs' @{ message = $message }).Json
 }
@@ -479,14 +494,15 @@ try {
         $mark = Get-FakeRecorded
         $run = Start-Run $ratioClient 'E2E read: list my drafts'
         $view = Wait-Run $ratioClient $run.id @('Answered', 'Stopped', 'AwaitingConfirmation')
-        Assert-That ($view.status -eq 'Answered') "run answered without a card (status $($view.status), stop $($view.stopReason))"
+        $view = Approve-Reading $ratioClient $view 'list_drafts'
+        Assert-That ($view.status -eq 'Answered') "run answered after the reading card (status $($view.status), stop $($view.stopReason))"
         $orchestration = Get-FakeRequests 'orchestration' $mark
         Assert-That ($orchestration.Count -eq 2) "two model rounds ($($orchestration.Count))"
         $seen = Get-LastUserText $orchestration[1]
         Assert-That ($seen -match 'list_drafts') 'the second round carries the list_drafts result'
         if ($script:WriteOrderId) { Assert-That ($seen -match [regex]::Escape($script:WriteOrderId)) 'the result names the order from scenario 2' }
         Assert-That ($seen -match 'untrusted') 'the result is framed as untrusted'
-        Add-Result '1 read' $true 'list_drafts ran without a card, its framed result (with the order) reached the model, run answered'
+        Add-Result '1 read' $true 'list_drafts ran after its reading card, its framed result (with the order) reached the model, run answered'
     } catch { Add-Result '1 read' $false "$_" }
 
     Write-Step 'Scenario 3: names last (insertedValues)'
@@ -505,6 +521,8 @@ try {
         $mark = Get-FakeRecorded
         $run = Start-Run $ratioClient 'E2E names: read the draft'
         $view = Wait-Run $ratioClient $run.id @('Answered', 'Stopped', 'AwaitingConfirmation')
+        $view = Approve-Reading $ratioClient $view 'get_draft'
+        $view = Approve-Reading $ratioClient $view 'list_drafts'
         Assert-That ($view.status -eq 'Answered') "run answered (status $($view.status), stop $($view.stopReason))"
         $orchestration = Get-FakeRequests 'orchestration' $mark
         Assert-That ($orchestration.Count -eq 3) "three model rounds ($($orchestration.Count))"
@@ -518,6 +536,38 @@ try {
         Assert-That (($view | ConvertTo-Json -Depth 20 -Compress) -notmatch 'Einsetzwert') 'the run view does not show the value either'
         Add-Result '3 names last' $true 'after the fill get_draft reached the model only as the fixed notice and list_drafts with that order withheld; the value is in no model request'
     } catch { Add-Result '3 names last' $false "$_" }
+
+    Write-Step 'Scenario 3b: mixed list (one marked, one unmarked) and its call line'
+    try {
+        $before = (Get-DictorOrders $dictorClient).Count
+        Set-Script @(@{ tool = 'create_draft'; arguments = @{ instruction = $Instruction } }, @{ text = 'E2E-SECOND-DONE' })
+        $run = Start-Run $ratioClient 'E2E second: create another draft'
+        $view = Wait-Run $ratioClient $run.id
+        $card = @($view.pending)[0]
+        $confirm = Start-Confirm $ratioClient $view.id $card.id
+        $null = $confirm | Wait-Job -Timeout 120 | Receive-Job
+        Remove-Job $confirm -Force
+        $null = Wait-Run $ratioClient $run.id @('Answered', 'Stopped')
+        $orders = Wait-DictorOrderCount $dictorClient ($before + 1)
+        $unmarked = @($orders | Where-Object { $_.id -ne $script:WriteOrderId })[0]
+        Assert-That ([bool]$unmarked) 'there is a second, unmarked order'
+        Set-Script @(@{ tool = 'list_drafts'; arguments = @{ state = 'all' } }, @{ text = 'E2E-MIXED-DONE' })
+        $mark = Get-FakeRecorded
+        $run = Start-Run $ratioClient 'E2E mixed: list my drafts'
+        $view = Wait-Run $ratioClient $run.id @('Answered', 'Stopped', 'AwaitingConfirmation')
+        $view = Approve-Reading $ratioClient $view 'list_drafts'
+        Assert-That ($view.status -eq 'Answered') "run answered (status $($view.status))"
+        $orchestration = Get-FakeRequests 'orchestration' $mark
+        $seen = Get-LastUserText $orchestration[1]
+        Assert-That ($seen -match 'This list is incomplete\. Entries withheld by Ratio because [^{}]*?typed in: 1\.') 'exactly one entry is reported as withheld'
+        Assert-That ($seen -match [regex]::Escape($unmarked.id)) 'the unmarked order reached the model'
+        Assert-That ($seen -match 'currentRound') 'the unmarked entry is whole'
+        Assert-That (($orchestration | ConvertTo-Json -Depth 50 -Compress) -notmatch 'Einsetzwert') 'the real value reached no model request'
+        $notices = ConvertTo-Json -InputObject @($view.calls) -Depth 10 -Compress
+        Assert-That ($notices -match 'PartlyWithheld') "the run view carries the PartlyWithheld call line ($notices)"
+        Assert-That (($view | ConvertTo-Json -Depth 20 -Compress) -notmatch 'Einsetzwert') 'the run view does not show the value'
+        Add-Result '3b mixed list' $true "one entry withheld, the other whole; call line $notices"
+    } catch { Add-Result '3b mixed list' $false "$_" }
 
     Write-Step 'Scenario 4a: cancel while the card waits'
     try {
@@ -623,6 +673,7 @@ try {
         $started = Get-Date
         $run = Start-Run $ratioClient 'E2E revoked: list my drafts'
         $view = Wait-Run $ratioClient $run.id @('Answered', 'Stopped', 'AwaitingConfirmation') 90
+        $view = Approve-Reading $ratioClient $view 'list_drafts'
         $seconds = ((Get-Date) - $started).TotalSeconds
         $orchestration = Get-FakeRequests 'orchestration' $mark
         $seen = if ($orchestration.Count -ge 2) { Get-LastUserText $orchestration[1] } else { '' }
@@ -635,6 +686,7 @@ try {
         $excerpt = if ($seen.Length -gt 400) { $seen.Substring(0, 400) } else { $seen }
         Add-Result '5b token revoked' $true ("run $($view.status)/$($view.stopReason) after $([int]$seconds) s, $($orchestration.Count) model rounds, notices [$notices]; model saw: $excerpt")
     } catch { Add-Result '5b token revoked' $false "$_" }
+    Add-Result '6 reading cards' ($script:ReadCards -eq 5) "reading cards confirmed: $script:ReadCards, expected 5 (read 1, names last 2, mixed list 1, token revoked 1)"
 } catch {
     Add-Result 'setup' $false "$_"
 } finally {

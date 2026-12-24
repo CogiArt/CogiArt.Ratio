@@ -121,8 +121,8 @@ public sealed class OrchestrationRunLoop(
                 NoteJob(state, functionName, pending.ConnectionName, job);
                 if (job.Notice is null && CallNotices.OfDecision(pending, decision) is null)
                 {
-                    AddLine(state, functionName, result.ConnectionName ?? pending.ConnectionName, result);
-                    AddDraftNote(state, functionName, result);
+                    var withheld = AddLine(state, functionName, result.ConnectionName ?? pending.ConnectionName, result);
+                    AddDraftNote(state, functionName, result, withheld);
                 }
             }
 
@@ -380,7 +380,8 @@ public sealed class OrchestrationRunLoop(
 
         if (job.Notice is null && CallNotices.OfCall(app, tool, result) is null)
         {
-            AddLine(state, name, job.Result.ConnectionName ?? app, job.Result);
+            var withheld = AddLine(state, name, job.Result.ConnectionName ?? app, job.Result);
+            AddDraftNote(state, name, job.Result, withheld);
         }
 
         var forModel = job.Notice == CallNoticeKind.DoneReadInApp
@@ -392,12 +393,13 @@ public sealed class OrchestrationRunLoop(
     /// <summary>
     /// After a confirmed <c>create_draft</c> of Dictor: notes the draft with the address of its order, or that Dictor asked back
     /// (<see cref="DictorDraftAnswer"/>). An Ok answer that still says "working", or a cut "done" one, only says where to look: the
-    /// caller comes here only when no job notice is given. Only a confirmed call gets here: the library never allows a writing tool
-    /// without a click.
+    /// caller comes here only when no job notice is given. The library never allows <c>create_draft</c> without a click. The other job
+    /// tools get the note only when their answer was withheld: the owner then still learns where the finished draft is, or, when the
+    /// answer names no order Ratio can read, to look in Dictor.
     /// </summary>
-    private static void AddDraftNote(OrchestrationRunState state, string functionName, McpClientCallResult result)
+    private static void AddDraftNote(OrchestrationRunState state, string functionName, McpClientCallResult result, bool withheld)
     {
-        if (!state.Toolset.CreatesDictorDraft(functionName))
+        if (!state.Toolset.CreatesDictorDraft(functionName) && !(withheld && state.Toolset.AnswersDictorJob(functionName)))
         {
             return;
         }
@@ -411,6 +413,11 @@ public sealed class OrchestrationRunLoop(
 
         if (DictorDraftAnswer.Read(result) is not { } draft)
         {
+            if (withheld)
+            {
+                state.AddDraftNote(new DraftNoteView(DraftNoteKind.LookInDictor, null));
+            }
+
             return;
         }
 
@@ -429,7 +436,8 @@ public sealed class OrchestrationRunLoop(
         }
     }
 
-    private static void AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)
+    /// <summary>Adds the call's line and says whether the answer was withheld from the model.</summary>
+    private static bool AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)
     {
         var forModel = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName));
         var withheld = forModel[ToolResultForModel.OutcomeKey]?.GetValue<string>() == ToolResultForModel.WithheldOutcome;
@@ -437,6 +445,7 @@ public sealed class OrchestrationRunLoop(
         var line = CallLines.Of(
             result.Outcome, state.Toolset.Reads(functionName), withheld, working, ToolResultForModel.IsPartlyWithheld(forModel));
         state.AddCallLine(line, app);
+        return withheld;
     }
 
     /// <summary>What the owner is told about how a job ended; for an unknown end with the job's number.</summary>

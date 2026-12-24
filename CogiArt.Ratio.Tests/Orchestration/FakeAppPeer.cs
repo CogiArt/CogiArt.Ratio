@@ -20,7 +20,8 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 /// <summary>
 /// An in-process MCP server that plays another app (built from the MCP SDK alone, as the library's test peer): Kestrel on a free
 /// loopback port, stateless Streamable HTTP, a bearer token it expects (else 401), Dictor's server name (so Ratio counts it as
-/// Dictor), the tools <see cref="ListTool"/>, <see cref="GetDraftTool"/> and <see cref="GetWritingResultTool"/> (read-only) and
+/// Dictor), the tools <see cref="ListTool"/> (no tool of Dictor, for any text), <see cref="ListDraftsTool"/>,
+/// <see cref="GetDraftTool"/> and <see cref="GetWritingResultTool"/> (read-only) and
 /// <see cref="CreateDraftTool"/> and
 /// <see cref="ReviseDraftTool"/> (write), a call handler the test can change, and the names of the tools that were called. Like the
 /// library's test peer it can misbehave on the wire: answer tools/call with a status of its own (the tool does not run), stall a
@@ -30,8 +31,9 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 internal sealed class FakeAppPeer : IAsyncDisposable
 {
     internal const string Route = "/mcp";
-    internal const string ListTool = DictorListProtocol.ListDrafts;
-    internal const string GetDraftTool = "get_draft";
+    internal const string ListTool = "list_items";
+    internal const string ListDraftsTool = DictorListProtocol.ListDrafts;
+    internal const string GetDraftTool = DictorListProtocol.GetDraft;
     internal const string CreateDraftTool = DictorJobProtocol.CreateDraft;
     internal const string GetWritingResultTool = DictorJobProtocol.GetWritingResult;
     internal const string ReviseDraftTool = DictorJobProtocol.ReviseDraft;
@@ -207,6 +209,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     private static List<Tool> Tools() =>
     [
         Tool(ListTool, "Lists the items.", ObjectSchema, readOnly: true),
+        Tool(ListDraftsTool, "Lists the drafts.", ObjectSchema, readOnly: true),
         Tool(GetDraftTool, "Reads one draft.", ObjectSchema, readOnly: true),
         Tool(GetWritingResultTool, "Waits for a writing job.", JobSchema, readOnly: true),
         Tool(CreateDraftTool, "Creates a draft.", DraftSchema, readOnly: false),

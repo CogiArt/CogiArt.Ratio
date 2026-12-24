@@ -208,17 +208,24 @@ public class DraftNoteApiTests
         ShouldOnlySayWhereToLook(await bed.ReadAsync(run.GetProperty("id").GetGuid()));
     }
 
-    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"done","status":"done"}}""")]
-    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"done"},"data":{"status":"done"}}""")]
-    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"\ud800"}}""")]
-    public async Task An_unreadable_answer_leaves_the_run_answered_without_a_note(string answer)
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"done","status":"done"}}""", true)]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"done"},"data":{"status":"done"}}""", true)]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"\ud800"}}""", false)]
+    public async Task An_unreadable_answer_leaves_the_run_answered_and_says_where_to_look_when_it_is_withheld(string answer, bool withheld)
     {
         await using var bed = await StartAsync(answer);
 
         var run = await ConfirmAsync(bed);
 
         run.GetProperty("status").GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
-        run.GetProperty("drafts").GetArrayLength().ShouldBe(0);
+        if (withheld)
+        {
+            ShouldOnlySayWhereToLook(run);
+        }
+        else
+        {
+            run.GetProperty("drafts").GetArrayLength().ShouldBe(0);
+        }
     }
 
     private static async Task<OrchestrationTestBed> StartAsync(string answer, string? afterJob = null, string serverName = FakeAppPeer.ServerName)
@@ -266,6 +273,6 @@ public class DraftNoteApiTests
     {
         untrustedExternalContent = true,
         notice = "data",
-        data = new { status = "done", turn = new { orderId, state = "Open", round = 1, question, draft = draft ? new { body } : null } },
+        data = new { status = "done", turn = new { orderId, state = "Open", round = 1, question, draft = draft ? new { body, insertedValues = false } : null } },
     });
 }

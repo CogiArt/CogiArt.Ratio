@@ -39,7 +39,8 @@ public class OrchestrationApiTests
         bed.Peer.CallsOf(FakeAppPeer.ListTool).ShouldBe(1);
         bed.Llm.Requests[0].AvailableFunctions.Select(function => function.Name).ShouldBe(
             [
-                OrchestrationTestBed.Key(FakeAppPeer.ListTool), OrchestrationTestBed.Key(FakeAppPeer.GetDraftTool),
+                OrchestrationTestBed.Key(FakeAppPeer.ListTool), OrchestrationTestBed.Key(FakeAppPeer.ListDraftsTool),
+                OrchestrationTestBed.Key(FakeAppPeer.GetDraftTool),
                 OrchestrationTestBed.Key(FakeAppPeer.GetWritingResultTool), OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool),
                 OrchestrationTestBed.Key(FakeAppPeer.ReviseDraftTool),
             ],
@@ -177,7 +178,7 @@ public class OrchestrationApiTests
         await bed.DecideAndSettleAsync(run.GetProperty("id").GetGuid(), pendingId, "Approve");
 
         bed.Peer.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(1);
-        bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.InsertedValuesWithheld);
+        bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.JobAnswerWithheld);
         bed.Llm.AllText.ShouldNotContain(SecretName);
     }
 
@@ -419,7 +420,8 @@ public class OrchestrationApiTests
             .ToList();
 
     private static string DraftJson(bool inserted) =>
-        "{\"orderId\":\"7\",\"draft\":{\"draftId\":\"d1\",\"body\":\"Dear " + (inserted ? SecretName : "NAME-0001")
+        "{\"orderId\":\"7\",\"insertedValues\":" + (inserted ? "true" : "false")
+        + ",\"draft\":{\"draftId\":\"d1\",\"body\":\"Dear " + (inserted ? SecretName : "NAME-0001")
         + "\",\"truncated\":false,\"openPlaceholders\":" + (inserted ? "0" : "1") + ",\"insertedValues\":" + (inserted ? "true" : "false") + "}}";
 
     private static CallToolResult DictorFramedDraft(bool inserted)

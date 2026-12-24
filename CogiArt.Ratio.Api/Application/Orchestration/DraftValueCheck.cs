@@ -3,12 +3,14 @@
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// The verdict of <see cref="InsertedValuesGuard"/> on one tool result: clear, a draft with owner-inserted real values, or a draft that
-/// was cut before its mark could be read (treated like inserted values: fail closed).
+/// The verdict on one tool result: clear, a draft with owner-inserted real values, a draft that was cut before its mark could be read
+/// (both from <see cref="InsertedValuesGuard"/>), or a result of a Dictor tool without its boolean mark
+/// (<see cref="RequiredInsertedMark"/>). Everything but clear is withheld: fail closed.
 /// </summary>
 public enum DraftValueCheck
 {
     Clear = 0,
     InsertedValues = 1,
     Uncheckable = 2,
+    MarkMissing = 3,
 }
