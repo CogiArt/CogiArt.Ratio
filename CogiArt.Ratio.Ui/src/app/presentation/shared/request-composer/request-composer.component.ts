@@ -20,6 +20,8 @@
  * stopped, long enough to start a recording behind the send). So nothing said is lost and the spoken answer never reaches an open microphone. The microphone is locked while a request
  * is on its way, because its accepted answer empties the field. Start and end of a recording are announced to the other
  * windows (ConversationChannelService).
+ * The draft, the blocks, a request on its way or in work and a running recording are reported as lost by a reload (reportLostByReload),
+ * so the reload after an update asks first.
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
  * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
@@ -84,6 +86,7 @@ import {
   TRAILING_WHITESPACE,
 } from '../../../domain/constants/run.constants';
 import { SPOKEN_KEYS } from '../../../domain/constants/voice.constants';
+import { reportLostByReload } from '../../../application/shell/reload-on-chunk-error.helper';
 import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
@@ -159,6 +162,7 @@ export class RequestComposerComponent {
 
   constructor() {
     const speechSettings = inject(SpeechSettingsRevisionService);
+    reportLostByReload(() => this.hasText() || this.busy() || this.working() || this.speech.phase() !== 'idle');
     effect(() => {
       speechSettings.revision();
       untracked(() => this.speech.refresh());
