@@ -135,7 +135,7 @@ jobs:
           mv dictor-checkout "$RUNNER_TEMP/dictor"
           bash deploy/build-release.sh "$RUNNER_TEMP/release"
           bash "$RUNNER_TEMP/dictor/deploy/build-release.sh" "$RUNNER_TEMP/dictor-release"
-      - name: Ratio calls Dictor over https
+      - name: Ratio calls Dictor over https and has it write
         run: |
           [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
           sudo CI=true bash deploy/test/together.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/dictor-release" "$RUNNER_TEMP/dictor"
