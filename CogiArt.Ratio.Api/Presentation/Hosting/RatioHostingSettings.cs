@@ -13,10 +13,14 @@ namespace CogiArt.Ratio.Api.Presentation.Hosting;
 /// the key ring folder and the data folder, which the library checks before the start; it refuses every unsafe combination. There the
 /// first setup asks for a one-time code out of a file, the library demands the authenticator app, and outgoing model addresses into the
 /// server's own network are refused.
+/// There alone the administrator may name apps of the same server (<see cref="SameMachineHostsKey"/>): the McpClient area then calls
+/// them over https, and every connect demands that the name resolves to loopback. Without an entry, and always in the local mode, Ratio
+/// calls no https host.
 /// </summary>
 public static class RatioHostingSettings
 {
     public const string DataRootPathName = "data";
+    public const string SameMachineHostsKey = "Ratio:Hosting:SameMachineHosts";
     private const string SetupCodeFileName = "setup-code";
 
     /// <param name="options">The options of CogiArt.Common, inside the AddCogiArtCommon callback</param>
@@ -36,5 +40,11 @@ public static class RatioHostingSettings
         hosting.DataPaths[DataRootPathName] = RatioDataRoot.Resolve(configuration[RatioDataRoot.Key]);
         options.Auth.SetupCodeFile = RatioDataRoot.PathOf(configuration, RatioHostingMode.SetupCodeFileKey, SetupCodeFileName);
         RatioOutboundGuard.Apply(options.OutboundAddressGuard, configuration);
+        options.McpClient.AllowedHttpsHosts = configuration.GetSection(SameMachineHostsKey).GetChildren()
+            .Select(child => child.Value?.Trim())
+            .Where(value => !string.IsNullOrEmpty(value))
+            .Select(value => value!)
+            .ToList();
+        options.McpClient.HttpsHostsOnThisMachine = true;
     }
 }

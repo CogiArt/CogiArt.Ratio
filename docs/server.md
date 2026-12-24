@@ -4,8 +4,7 @@ State: Ratio is installed with the server scripts of CogiArt.Common (`common/Cog
 bring the unit, the Caddy site, the release switch with rollback, the nightly backup and the restore. CI rehearses this on a
 throwaway Ubuntu machine with the real Ratio (`deploy/test/rehearsal.sh`). Nothing has been installed on a real server.
 
-**A Ratio on a server does not reach the other apps yet.** It talks only to apps on this computer, over plain http on loopback, and
-the installed apps listen on unix sockets and keep `/mcp` closed. The rehearsal checks that a memory entry comes through upgrade,
+**Ratio calls only apps on this computer.** On a server it reaches none until its administrator names them (below). The rehearsal checks that a memory entry comes through upgrade,
 backup, restore and rollback.
 
 ## Server mode
@@ -19,11 +18,21 @@ unknown value stops the start.
 | `Ratio:DataRoot` | data folder (key ring, setup code) |
 | `Ratio:Hosting:SetupCodeFile` | file of the one-time setup code; default `<DataRoot>/setup-code` |
 | `Ratio:Hosting:AllowedPrivateEndpoints` (list) | a local AI inside the network, each as host or address **with port** |
+| `Ratio:Hosting:SameMachineHosts` (list) | public host names of apps on this server that Ratio may call; default none |
 | `Security:KeyRingCertificatePath`, `...Password` | required on Linux; setup creates both |
 
 The library refuses every unsafe combination before the start. The first setup asks for the setup code and forces an authenticator
 app. A server refuses outgoing model and speech addresses that lead into its own network, except the listed entries. `/health` says
 `Degraded` while requests arrive with forwarded headers the proxy setting did not take.
+
+## Calling Dictor or Auditus on the same server
+
+1. In the called app, open `/mcp` for programs of this server (Dictor: `Dictor__Mcp__AllowFromSameMachine=true`, restart) and create
+   a token there.
+2. On the server, write its public host name into `/etc/ratio/same-server-names`, one per line.
+3. In `/etc/ratio/ratio.env` set `Ratio__Hosting__SameMachineHosts__0=<that name>`.
+4. Run setup again (it writes `/etc/ratio/hosts`) and `systemctl restart ratio`.
+5. In Ratio connect to `https://<that name>/mcp` with the token.
 
 ## What Ratio brings
 

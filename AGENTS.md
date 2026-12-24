@@ -35,7 +35,10 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    the model only through `Application/Orchestration/ToolResultForModel.cs`, whose `InsertedValuesGuard` replaces such a result by a
    fixed notice (also a draft cut before its mark: fail closed). Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
-5. Only apps on this PC: McpClient `AllowedHttpsHosts` stays empty (http to loopback only). Pinned by `AreaSwitchTests`.
+5. Only apps on this computer. On the PC McpClient `AllowedHttpsHosts` stays empty (http to loopback only). On a server (owner
+   decision 2026-12-24) its administrator may name apps of the same server in `Ratio:Hosting:SameMachineHosts`: https to those names
+   only, and every connect demands that the name resolves to loopback (`HttpsHostsOnThisMachine`). The list ships empty. Pinned by
+   `AreaSwitchTests` and `ServerModeApiTests`.
 6. **Only the owner's speech becomes memory, and only the owner's act makes it active.** A message is a list of segments; the UI sets
    the kind by the input event, never by the content (the UI knows three origins: typed and dictated text counts as the owner's speech
    (`Speech`; dictation also when the AI smoothed it, because the owner sees and corrects the text before sending), pasted text, dropped

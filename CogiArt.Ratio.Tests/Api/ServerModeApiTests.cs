@@ -31,6 +31,7 @@ public class ServerModeApiTests
     private const string SessionPath = "/api/session";
     private const int RsaKeyBits = 2048;
     private const string HealthPath = "/health";
+    private const string SameMachineHostKey = RatioHostingSettings.SameMachineHostsKey + ":0";
     private const string AllowedEndpointKey = "Ratio:Hosting:AllowedPrivateEndpoints:0";
 
     // The test server has no socket, so the start check needs a proxy network next to the factory's TCP binding.
@@ -100,6 +101,43 @@ public class ServerModeApiTests
     public void An_unsafe_entry_of_the_allow_list_stops_the_start(string entry) =>
         Should.Throw<Exception>(() => StartServer(new Dictionary<string, string?> { [AllowedEndpointKey] = entry }))
             .ToString().ShouldContain(RatioOutboundGuard.EntryProblem);
+
+    [Test]
+    public void A_server_calls_no_https_host_until_the_administrator_names_one_of_this_machine()
+    {
+        using var client = StartServer();
+
+        var mcpClient = _factory!.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value.McpClient;
+
+        mcpClient.AllowedHttpsHosts.ShouldBeEmpty();
+        mcpClient.HttpsHostsOnThisMachine.ShouldBeTrue();
+    }
+
+    [Test]
+    public void A_server_takes_the_named_hosts_and_holds_them_to_this_machine()
+    {
+        using var client = StartServer(new Dictionary<string, string?> { [SameMachineHostKey] = " dictor.example.org " });
+
+        var mcpClient = _factory!.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value.McpClient;
+
+        mcpClient.AllowedHttpsHosts.ShouldHaveSingleItem().ShouldBe("dictor.example.org");
+        mcpClient.HttpsHostsOnThisMachine.ShouldBeTrue();
+    }
+
+    [TestCase("https://dictor.example.org")]
+    [TestCase("*.example.org")]
+    [TestCase("dictor.example.org:443")]
+    public void An_entry_that_is_no_host_name_stops_the_start(string entry) =>
+        Should.Throw<Exception>(() => StartServer(new Dictionary<string, string?> { [SameMachineHostKey] = entry }))
+            .ToString().ShouldContain("AllowedHttpsHosts");
+
+    [Test]
+    public void A_local_install_ignores_named_hosts()
+    {
+        _factory = new RatioApiFactory(settings: new Dictionary<string, string?> { [SameMachineHostKey] = "dictor.example.org" });
+
+        _factory.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value.McpClient.AllowedHttpsHosts.ShouldBeEmpty();
+    }
 
     [Test]
     public void A_local_install_keeps_the_guard_off()

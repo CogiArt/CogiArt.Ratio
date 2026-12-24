@@ -85,6 +85,16 @@ owner remembered "$memory"
 expect "$(web /health)" 200 "health after requests through the proxy"
 expect "$(cat "$work/body")" Healthy "the proxy's forwarded headers are taken"
 
+step "an app of this server, named by the administrator, resolves to loopback for Ratio alone"
+printf 'dictor.example.org\n' >> /etc/ratio/same-server-names
+printf '\nRatio__Hosting__SameMachineHosts__0=dictor.example.org\n' >> /etc/ratio/ratio.env
+bash "$deploy/server/setup.sh" "$deploy/app.conf" "$host" > "$work/names.log" 2>&1 || fail "setup with a name"
+systemctl restart ratio
+for _ in $(seq 60); do [[ "$(web /health)" == 200 ]] && break; sleep 1; done
+expect "$(web /health)" 200 "Ratio with a named app"
+expect "$(nsenter -t "$(systemctl show -p MainPID --value ratio)" -m -- getent ahostsv4 dictor.example.org | awk 'NR==1 { print $1 }')" 127.0.0.1 "the name inside Ratio's unit"
+! grep -q 'dictor.example.org' /etc/hosts || fail "the name reached the server's hosts file"
+
 step "upgrade to the second release"
 ratio-install-release "$work/$second.tar.gz" "$(sum "$second")" || fail "upgrade"
 expect "$(current)" "$second" "current release"
