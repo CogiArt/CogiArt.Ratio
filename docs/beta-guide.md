@@ -17,7 +17,7 @@ Du findest ihn unter **Einstellungen**, **Verbundene Apps**. Bei jeder neuen Ver
 
 ## Was sind «deine eigenen Werte»?
 
-Das ist, was du selbst in Dictor in die Platzhalter eines Entwurfs tippst, zum Beispiel Namen oder Beträge. Solche Entwürfe liest Ratio nicht. Sagt Dictor nicht, ob ein Entwurf solche Werte enthält, behandelt Ratio ihn genauso. Darum heisst es in den Meldungen **«stehen oder stehen können»**.
+Das ist, was du selbst in Dictor in die Platzhalter eines Entwurfs tippst, zum Beispiel Namen, Mailadressen oder Telefonnummern. Solche Entwürfe liest Ratio nicht. Sagt Dictor nicht, ob ein Entwurf solche Werte enthält, behandelt Ratio ihn genauso. Darum heisst es in den Meldungen **«stehen oder stehen können»**.
 
 ## Ein Eintrag fehlt in der Liste
 
@@ -35,4 +35,4 @@ Hat Dictor einen Entwurf geschrieben, in dem deine eigenen Werte stehen oder ste
 
 Stattdessen zeigt dir Ratio den Weg nach Dictor: **«Entwurf in Dictor öffnen»** oder den Satz «Sieh in Dictor nach dem Entwurf.»
 
-**Das ist kein Fehler.** Der Entwurf ist geschrieben. Bestelle ihn nicht noch einmal, sondern öffne ihn in Dictor.
+**Das ist kein Fehler.** Steht dort «Entwurf in Dictor öffnen», ist der Entwurf geschrieben. Steht dort «Sieh in Dictor nach dem Entwurf.», ist er vermutlich geschrieben: Schau zuerst in Dictor nach, bevor du ihn noch einmal bestellst.
