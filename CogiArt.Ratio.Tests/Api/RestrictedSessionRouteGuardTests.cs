@@ -11,8 +11,8 @@ namespace CogiArt.Ratio.Tests.Api;
 
 /// <summary>
 /// The routes a restricted session (recovery code or emergency link) is let through, the app's and the library's, as one list, so
-/// none is added unnoticed; a change of CogiArt.Common shows here too. Nothing that creates or changes an access or a key belongs on
-/// it. Inside the confirmation route such a session may only decline (<c>RestrictedSessionDecisionApiTests</c>).
+/// none is added unnoticed; a change of CogiArt.Common shows here too. Closed to such a session is whatever creates or changes an
+/// access or a key, or sends one to a freely chosen address. Inside the confirmation route such a session may only decline (<c>RestrictedSessionDecisionApiTests</c>).
 /// </summary>
 [TestFixture]
 public class RestrictedSessionRouteGuardTests
