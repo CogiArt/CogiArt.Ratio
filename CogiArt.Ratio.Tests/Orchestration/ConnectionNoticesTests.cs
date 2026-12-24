@@ -99,5 +99,5 @@ public class ConnectionNoticesTests
     internal static McpClientConnectionSummary Summary(McpClientConnectionState connection, string? accepted, string? seen = null) =>
         new(
             connection.ConnectionId, connection.Key, connection.Name, "http://127.0.0.1:1/mcp", "abcd", DateTime.UtcNow, connection.Enabled,
-            seen ?? accepted, null, accepted, null, false, null, null, null, connection.Status, new McpClientToolCounts(1, 0, 0, 0, 0), true);
+            seen ?? accepted, null, accepted, null, false, null, null, null, connection.Status, new McpClientToolCounts(1, 0, 0, 0, 0), true, null);
 }

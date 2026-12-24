@@ -25,6 +25,8 @@ namespace CogiArt.Ratio.Tests.Architecture;
 /// Since the submodule pin 0674c97 <c>AppLink/SignIn/Linked/SignInSourceClient.cs</c> (the linked side of the library's shared sign-in)
 /// is compiled in and listed. It is not live: Ratio does not register the sign-in (<c>AreaSwitchTests</c> pins that the client is not
 /// in the services). Registering it is an owner decision.
+/// Since the submodule pin a104c33 the sign-in's registration <c>AppLink/SignIn/Linked/SignInLinkedServiceCollectionExtensions.cs</c>
+/// names the AppLink client registration (the sign-in-only side). Ratio does not call it.
 /// </summary>
 [TestFixture]
 public class OutboundHttpGuardTests
@@ -69,6 +71,7 @@ public class OutboundHttpGuardTests
         CommonApi + "AppLink/Linked/AppLinkHttpClientNames.cs",
         CommonApi + "AppLink/Linked/AppLinkHttpClientSetup.cs",
         CommonApi + "AppLink/Linked/AppLinkLinkedServiceCollectionExtensions.cs",
+        CommonApi + "AppLink/SignIn/Linked/SignInLinkedServiceCollectionExtensions.cs",
         CommonApi + "Auth/Throttle/AuthThrottleCounters.cs",
         CommonApi + "Core/Http/CappedContentReader.cs",
         CommonApi + "Core/Outbound/KcAddressRanges.cs",
