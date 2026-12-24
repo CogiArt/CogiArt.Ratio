@@ -9,9 +9,11 @@ namespace CogiArt.Ratio.Api.Domain.Constants;
 public static class DictorConnection
 {
     public const string App = "dictor";
-    public const string ListDrafts = "list_drafts";
     public const string GetDraft = "get_draft";
 
     public static readonly string[] Tools =
-        [DictorJobProtocol.CreateDraft, DictorJobProtocol.ReviseDraft, DictorJobProtocol.GetWritingResult, ListDrafts, GetDraft];
+    [
+        DictorJobProtocol.CreateDraft, DictorJobProtocol.ReviseDraft, DictorJobProtocol.GetWritingResult, DictorListProtocol.ListDrafts,
+        GetDraft,
+    ];
 }
