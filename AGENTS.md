@@ -70,6 +70,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 
 ## Running and testing
 
+- CI (`.github/workflows/tests.yml`, push to `main` and pull requests): the .NET tests on Windows and on Linux (without
+  `WindowsServiceStartCheckTests`, which need Windows paths), and in `CogiArt.Ratio.Ui` the tests, the lint and the build.
 - API on `http://127.0.0.1:5100`, database `ratio` on `localhost:5434` (`RatioDatabaseName` refuses a name not starting with `ratio`). Health
   route: `GET`/`HEAD /health` (anonymous, `Healthy`/`Unhealthy`); `GET /api/session` (anonymous) is the session state of the Auth area.
 - Tests use only `ratio_test` (`TestDatabaseGuard`), a temporary key ring and a dynamic loopback port; they never reach the live

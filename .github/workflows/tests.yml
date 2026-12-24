@@ -1,0 +1,111 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  NG_CLI_ANALYTICS: "false"
+
+jobs:
+  dotnet-linux:
+    name: dotnet (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: admin
+        # 5434 is the port of the test fixture's default connection string
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build CogiArt.Ratio.slnx --configuration Release
+      # These tests use Windows paths as absolute paths; they run in the Windows job
+      - name: Test
+        run: >-
+          dotnet test CogiArt.Ratio.slnx --no-build --configuration Release
+          --filter "FullyQualifiedName!~WindowsServiceStartCheckTests"
+          --blame-hang-timeout 5m --blame-hang-dump-type none
+
+  dotnet-windows:
+    name: dotnet (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # Throwaway account of the PostgreSQL that is preinstalled on the runner image, not a secret
+      RATIO_TEST_DB: Host=localhost;Port=5432;Database=ratio_test;Username=postgres;Password=root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      # Service containers do not run on Windows runners; the image ships a stopped, disabled PostgreSQL service instead
+      - name: Start PostgreSQL
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $service = Get-Service -Name 'postgresql*'
+          Set-Service -Name $service.Name -StartupType Manual
+          Start-Service -Name $service.Name
+          & (Join-Path $env:PGBIN 'pg_isready.exe') --host=localhost --port=5432 --timeout=60
+      - name: Build
+        run: dotnet build CogiArt.Ratio.slnx --configuration Release
+      - name: Test
+        run: dotnet test CogiArt.Ratio.slnx --no-build --configuration Release --blame-hang-timeout 5m --blame-hang-dump-type none
+
+  ui:
+    name: ui (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ^24.15.0
+      - name: Install
+        working-directory: CogiArt.Ratio.Ui
+        run: npm ci --no-audit --no-fund
+      - name: Tests
+        working-directory: CogiArt.Ratio.Ui
+        run: npm test
+      - name: Lint
+        if: ${{ !cancelled() }}
+        working-directory: CogiArt.Ratio.Ui
+        run: npm run lint
+      - name: Build
+        if: ${{ !cancelled() }}
+        working-directory: CogiArt.Ratio.Ui
+        run: npm run build
