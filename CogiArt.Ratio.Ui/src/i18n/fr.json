@@ -175,6 +175,7 @@
   "ratio.memory.error.not-found": "Cette entrée n’existe plus.",
   "ratio.memory.error.replaced-changed": "Cette proposition n’est plus valable, car la consigne a changé entre-temps.",
   "ratio.memory.error.text-invalid": "Le texte doit compter de 1 à 300 caractères.",
+  "ratio.memory.found-by-meaning": "trouvé par le sens",
   "ratio.memory.incomplete": "Le reste de cette conversation n’a pas pu être vérifié.",
   "ratio.memory.keywords.bad-keyword": "Chaque mot-clé doit compter de 2 à 40 caractères et au moins une lettre ou un chiffre.",
   "ratio.memory.keywords.hint": "1 à 8, chacun de 2 à 40 caractères, séparés par des virgules",

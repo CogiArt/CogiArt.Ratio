@@ -4,7 +4,7 @@ namespace CogiArt.Ratio.Api.Domain.Memory;
 
 /// <summary>
 /// One confirmed preference, rule, project or decision of an owner (table <c>memory_items</c>): the English sentence that enters the system prompt, the
-/// owner's original sentence it rests on, where it came from, whether it applies, the item that took its place, its keywords, and its dates.
+/// owner's original sentence it rests on, where it came from, whether it applies, the item that took its place, its keywords, its dates and its use in prompts.
 /// </summary>
 public sealed class MemoryItem
 {
@@ -27,6 +27,10 @@ public sealed class MemoryItem
     public DateTime ChangedUtc { get; set; }
 
     public DateTime ReviewUtc { get; set; }
+
+    public DateTime? LastUsedUtc { get; set; }
+
+    public int UseCount { get; set; }
 
     public Guid? CandidateId { get; set; }
 

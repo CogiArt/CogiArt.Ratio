@@ -25,6 +25,7 @@ internal static class MemoryModelConfiguration
             entity.Property(item => item.Text).HasMaxLength(MemoryLimits.ItemMaxChars);
             entity.Property(item => item.OriginQuote).HasMaxLength(MemoryLimits.QuoteMaxChars);
             entity.Property(item => item.Keywords).HasColumnType(MemoryTables.KeywordsColumnType).IsRequired().HasDefaultValueSql(MemoryTables.KeywordsDefaultSql);
+            entity.Property(item => item.UseCount).HasDefaultValue(0);
             entity.HasIndex(item => new { item.OwnerId, item.Status }).HasDatabaseName(MemoryTables.ItemsOwnerStatusIndex);
         });
 

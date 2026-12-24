@@ -19,6 +19,9 @@ public sealed class VectorDatabaseStart(VectorDbContext db, MemoryVectorStatus s
     private const string EnabledVersionQuery = "SELECT extversion AS \"Value\" FROM pg_extension WHERE extname = {0}";
     private const string AvailableQuery = "SELECT name AS \"Value\" FROM pg_available_extensions WHERE name = {0}";
 
+    private const string TableQuery =
+        "SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass({0}) AND attname = 'embedding' AND NOT attisdropped) AS \"Value\"";
+
     public async Task RunAsync()
     {
         string? version = null;
@@ -34,6 +37,14 @@ public sealed class VectorDatabaseStart(VectorDbContext db, MemoryVectorStatus s
             }
 
             await db.Database.MigrateAsync();
+            if (!await db.Database.SqlQueryRaw<bool>(TableQuery, MemoryVectorTables.Embeddings).SingleAsync())
+            {
+                status.Set(MemoryVectorState.TableMissing, version);
+                logger.LogWarning(
+                    "The vector migration is recorded but the table or its vector column is gone; memories are found by keywords only. Drop what is left of memory_embeddings and the table __ef_vector_migrations_history, then restart Ratio.");
+                return;
+            }
+
             status.Set(MemoryVectorState.Ready, version);
         }
         catch (Exception exception) when (exception is DbException or InvalidOperationException)

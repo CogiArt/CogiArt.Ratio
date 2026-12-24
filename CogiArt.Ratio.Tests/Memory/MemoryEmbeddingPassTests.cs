@@ -18,10 +18,12 @@ public class MemoryEmbeddingPassTests
 {
     private readonly FakeMemoryVectorStore _store = new();
     private readonly FakeEmbeddingModel _model = new();
+    private MemoryEmbeddingFailures _failures = null!;
 
     [SetUp]
     public void SetUp()
     {
+        _failures = new MemoryEmbeddingFailures();
         _store.Sources.Clear();
         _model.FailuresLeft = 0;
         _model.AlwaysFailsOn = null;
@@ -154,14 +156,14 @@ public class MemoryEmbeddingPassTests
 
     private static MemoryEmbeddingSource Source(string text, string quote) => new(Guid.NewGuid(), text, quote, null, null);
 
-    private MemoryEmbeddingPass Pass() => new(_store, _model, NullLogger<MemoryEmbeddingPass>.Instance);
+    private MemoryEmbeddingPass Pass() => new(_store, _model, _failures, NullLogger<MemoryEmbeddingPass>.Instance);
 
     private MemoryVectorSearch Search(MemoryVectorState state, IEmbeddingModel model) => new(_store, model, Status(state));
 
     private MemoryEmbeddingWorker Worker(MemoryVectorState state, IEmbeddingModel model, TimeProvider clock)
     {
         var services = new ServiceCollection()
-            .AddScoped(_ => new MemoryEmbeddingPass(_store, model, NullLogger<MemoryEmbeddingPass>.Instance))
+            .AddScoped(_ => new MemoryEmbeddingPass(_store, model, _failures, NullLogger<MemoryEmbeddingPass>.Instance))
             .BuildServiceProvider();
         return new MemoryEmbeddingWorker(
             services.GetRequiredService<IServiceScopeFactory>(), Status(state), model, clock, NullLogger<MemoryEmbeddingWorker>.Instance);

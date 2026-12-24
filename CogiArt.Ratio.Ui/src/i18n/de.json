@@ -175,6 +175,7 @@
   "ratio.memory.error.not-found": "Diesen Eintrag gibt es nicht mehr.",
   "ratio.memory.error.replaced-changed": "Der Vorschlag entfällt, weil sich die Vorgabe inzwischen geändert hat.",
   "ratio.memory.error.text-invalid": "Der Text muss 1 bis 300 Zeichen lang sein.",
+  "ratio.memory.found-by-meaning": "gefunden über die Bedeutung",
   "ratio.memory.incomplete": "Der Rest dieses Gesprächs konnte nicht geprüft werden.",
   "ratio.memory.keywords.bad-keyword": "Jedes Stichwort braucht 2 bis 40 Zeichen und mindestens einen Buchstaben oder eine Ziffer.",
   "ratio.memory.keywords.hint": "1 bis 8, je 2 bis 40 Zeichen, durch Komma getrennt",

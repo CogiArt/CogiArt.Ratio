@@ -25,8 +25,9 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// have their own cap. Caps: rounds (no tools on the last one), tool calls, job waits, working time and tokens
 /// (<see cref="RatioOrchestrationOptions"/>). A failure of the model or of a call stops the run (never left working). Logs only run
 /// ids, counts, outcomes and exception types, never a message or tool content. At run start the owner's active items are read: the
-/// always-on ones (preference, rule) go into the system prompt, the project and decision items only when the keyword selection chose them
-/// from the owner's speech of the conversation (<see cref="MemorySelection"/>, second block); when the memory cannot be read or the
+/// always-on ones (preference, rule) go into the system prompt, the project and decision items only when the selection chose them
+/// from the owner's speech of the conversation: by keyword (<see cref="MemorySelection"/>), then by meaning in the places left
+/// (<see cref="MemoryMeaningRecall"/>, <see cref="MemorySelectionMerge"/>; second block). The use of every item in the prompt is noted; when the memory cannot be read or the
 /// selection fails, the run works without both blocks.
 /// </summary>
 /// <param name="mcp">The library's McpClient area of the current owner</param>
@@ -34,12 +35,15 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="llms">The library's model resolution</param>
 /// <param name="memory">The owner's memory (its active items at run start)</param>
 /// <param name="runs">The runs in memory (the owner's earlier messages of the conversation, for the keyword selection)</param>
+/// <param name="recall">The meaning search before the run</param>
+/// <param name="use">Notes the use of the items in the prompt</param>
 /// <param name="options">The caps</param>
 /// <param name="clock">The time source</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
-    IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationRunLoop> logger)
+    MemoryMeaningRecall recall, IMemoryUse use, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
+    ILogger<OrchestrationRunLoop> logger)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -66,7 +70,7 @@ public sealed class OrchestrationRunLoop(
                 notices.Add(new ConnectionNotice(ConnectionNoticeKind.NoModel, string.Empty));
             }
 
-            var selected = SelectMemory(state, memoryItems);
+            var selected = await SelectMemoryAsync(state, memoryItems, token);
             state.Prepare(
                 OrchestrationToolset.From(catalog, apps),
                 OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut), notices, selected.ActiveItems,
@@ -89,6 +93,8 @@ public sealed class OrchestrationRunLoop(
             {
                 run.MarkForeignContent();
             }
+
+            await NoteUseAsync(state, selected, token);
 
             while (await RoundAsync(state, run, llm, token))
             {
@@ -189,10 +195,11 @@ public sealed class OrchestrationRunLoop(
     }
 
     /// <summary>
-    /// Splits the owner's active items into the always-on texts and the keyword selection of the conversation's speech. When the memory
+    /// Splits the owner's active items into the always-on texts and the selection of the conversation's speech. When the memory
     /// could not be read or the selection throws, both blocks are left out and the run view says the memory was not available.
     /// </summary>
-    private SelectedMemory SelectMemory(OrchestrationRunState state, IReadOnlyList<MemoryItem>? items)
+    private async Task<SelectedMemory> SelectMemoryAsync(
+        OrchestrationRunState state, IReadOnlyList<MemoryItem>? items, CancellationToken cancellationToken)
     {
         if (items is null)
         {
@@ -202,10 +209,14 @@ public sealed class OrchestrationRunLoop(
         try
         {
             var always = items.Where(item => !MemoryKinds.IsAnchored(item.Kind)).ToList();
-            var selection = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SelectedMaxItems);
+            var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SelectedMaxItems);
+            IReadOnlyList<MemoryVectorHit> hits = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
+                ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), cancellationToken)
+                : [];
+            var selection = MemorySelectionMerge.WithMeaning(byKeyword, hits, items, MemoryLimits.SelectedMaxItems);
             var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.SelectedBlockMaxChars);
             var views = always.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote, item.Kind, []))
-                .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords)))
+                .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords, match.ByMeaning)))
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
             var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => MemoryOrigins.IsPasted(item.Origin));
@@ -215,6 +226,19 @@ public sealed class OrchestrationRunLoop(
         {
             logger.LogWarning("Orchestration run {RunId}: memory selection failed ({ExceptionType})", state.Id, exception.GetType().Name);
             return SelectedMemory.Unavailable;
+        }
+    }
+
+    /// <summary>Notes which items went into the prompt; a failure is only logged.</summary>
+    private async Task NoteUseAsync(OrchestrationRunState state, SelectedMemory selected, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await use.NoteAsync(state.OwnerId, selected.ActiveItems?.Select(item => item.Id).ToList() ?? [], cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning("Orchestration run {RunId}: memory use not noted ({ExceptionType})", state.Id, exception.GetType().Name);
         }
     }
 

@@ -76,7 +76,7 @@ export function anchoredItem(changes: Partial<MemoryItem> = {}): MemoryItem {
 }
 
 export function activeItem(changes: Partial<ActiveItem> = {}): ActiveItem {
-  return { id: 'a', text: 'Keep answers short.', originQuote: 'Antworte immer kurz.', kind: 'Preference', matchedKeywords: [], ...changes };
+  return { id: 'a', text: 'Keep answers short.', originQuote: 'Antworte immer kurz.', kind: 'Preference', matchedKeywords: [], byMeaning: false, ...changes };
 }
 
 export function kindCounts(changes: Partial<Record<MemoryKind, Partial<MemoryKindCounts>>> = {}): MemoryKindCounts[] {

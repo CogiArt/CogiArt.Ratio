@@ -24,6 +24,11 @@ public class MemorySelectionGuardTests
     private const string OwnerMessagesPattern = @"^(?:\w+\.)*ConversationOwnerMessages\(state\)$";
     private const string PassRequestCall = "new MemoryPassRequest(";
     private const int SelectArgumentIndex = 1;
+    private const string QueryFile = "Application/Memory/MemoryMeaningQuery.cs";
+    private const string RecallFile = "Application/Memory/MemoryMeaningRecall.cs";
+    private const string SearchCall = "search.FindAsync(";
+    private const string RecallCall = "recall.FindAsync(";
+    private const int RecallArgumentIndex = 1;
     private const int PassRequestArgumentIndex = 2;
     private const string IndirectWritePatternFormat = @"\b{0}\s*\?\?=|\b(?:out|ref)\s+(?:var\s+)?{0}\b|\((?:[^()]*,\s*)?{0}(?:\s*,[^()]*)?\)\s*=(?!=)";
     private const string IdentifierPattern = @"^\w+$";
@@ -195,6 +200,29 @@ public class MemorySelectionGuardTests
         }
 
         return found;
+    }
+
+    [Test]
+    public void The_meaning_question_reads_speech_and_never_foreign_text()
+    {
+        var source = Source(QueryFile);
+
+        source.ShouldContain("MessageSegmentKind.Speech");
+        SourceTokenScan.Find(source, QueryFile, ForbiddenTokens, []).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Only_the_recall_searches_by_meaning_and_only_with_that_question()
+    {
+        SourceTokenScan.ScanApi([SearchCall], [RecallFile]).ShouldBeEmpty();
+        Source(RecallFile).ShouldContain("MemoryMeaningQuery.Of(ownerMessages)");
+    }
+
+    [Test]
+    public void The_run_loop_hands_the_recall_the_conversations_owner_messages()
+    {
+        ArgumentIsOwnerMessages(Source(RunLoopFile), RecallCall, RecallArgumentIndex).ShouldBeTrue();
+        SourceTokenScan.ScanApi([RecallCall], [RunLoopFile]).ShouldBeEmpty();
     }
 
     [Test]

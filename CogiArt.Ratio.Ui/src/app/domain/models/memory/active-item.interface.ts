@@ -8,4 +8,5 @@ export interface ActiveItem {
   originQuote: string;
   kind: MemoryKind;
   matchedKeywords: string[];
+  byMeaning: boolean;
 }

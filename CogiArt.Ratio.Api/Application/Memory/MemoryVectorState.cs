@@ -4,7 +4,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// Whether the vector tables can be used, as found at start: the extension is not on the PostgreSQL server, it is there but not
-/// enabled for Ratio's database, or the vector migration failed. Everything but <see cref="Ready"/> means keywords only.
+/// enabled for Ratio's database, the vector migration failed, or it is recorded as applied but the table is gone. Everything but <see cref="Ready"/> means keywords only.
 /// </summary>
 public enum MemoryVectorState
 {
@@ -13,4 +13,5 @@ public enum MemoryVectorState
     ExtensionNotInstalled,
     ExtensionNotEnabled,
     MigrationFailed,
+    TableMissing,
 }

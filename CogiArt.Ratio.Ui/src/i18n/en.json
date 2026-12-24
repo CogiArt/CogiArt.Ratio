@@ -175,6 +175,7 @@
   "ratio.memory.error.not-found": "This entry no longer exists.",
   "ratio.memory.error.replaced-changed": "This proposal no longer applies because the item has changed in the meantime.",
   "ratio.memory.error.text-invalid": "The text must be 1 to 300 characters long.",
+  "ratio.memory.found-by-meaning": "found by meaning",
   "ratio.memory.incomplete": "The rest of this conversation could not be checked.",
   "ratio.memory.keywords.bad-keyword": "Each keyword needs 2 to 40 characters and at least one letter or digit.",
   "ratio.memory.keywords.hint": "1 to 8, each 2 to 40 characters, separated by commas",

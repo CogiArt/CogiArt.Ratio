@@ -12,6 +12,8 @@ internal sealed class FakeMemoryVectorStore : IMemoryVectorStore
 {
     public List<MemoryEmbeddingSource> Sources { get; } = [];
 
+    public List<MemoryVectorHit> Hits { get; } = [];
+
     public int Searches { get; private set; }
 
     public Task<IReadOnlyList<MemoryEmbeddingSource>> SourcesAsync(CancellationToken cancellationToken) =>
@@ -29,6 +31,6 @@ internal sealed class FakeMemoryVectorStore : IMemoryVectorStore
         int ownerId, string modelId, float[] query, int limit, CancellationToken cancellationToken)
     {
         Searches++;
-        return Task.FromResult<IReadOnlyList<MemoryVectorHit>>([]);
+        return Task.FromResult<IReadOnlyList<MemoryVectorHit>>(Hits.ToList());
     }
 }

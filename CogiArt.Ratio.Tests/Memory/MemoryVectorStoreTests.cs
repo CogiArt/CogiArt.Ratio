@@ -173,7 +173,7 @@ public class MemoryVectorStoreTests
     private async Task FillAsync()
     {
         await using var vectors = Vectors();
-        await new MemoryEmbeddingPass(new MemoryVectorStore(vectors, TimeProvider.System), _model, NullLogger<MemoryEmbeddingPass>.Instance)
+        await new MemoryEmbeddingPass(new MemoryVectorStore(vectors, TimeProvider.System), _model, new MemoryEmbeddingFailures(), NullLogger<MemoryEmbeddingPass>.Instance)
             .RunAsync(CancellationToken.None);
     }
 

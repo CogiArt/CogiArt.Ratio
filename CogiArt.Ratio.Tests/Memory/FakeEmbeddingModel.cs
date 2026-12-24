@@ -24,7 +24,9 @@ internal sealed class FakeEmbeddingModel(string modelId = "fake-a") : IEmbedding
 
     public List<string> Embedded { get; } = [];
 
-    public Task<float[]> EmbedAsync(string text, CancellationToken cancellationToken)
+    public Task<float[]> EmbedQueryAsync(string text, CancellationToken cancellationToken) => Task.FromResult(Vector(text));
+
+    public Task<float[]> EmbedItemAsync(string text, CancellationToken cancellationToken)
     {
         if (FailuresLeft > 0)
         {

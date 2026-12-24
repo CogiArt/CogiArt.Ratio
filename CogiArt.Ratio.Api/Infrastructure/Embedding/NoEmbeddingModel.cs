@@ -13,6 +13,9 @@ public sealed class NoEmbeddingModel : IEmbeddingModel
 
     public string ModelId => string.Empty;
 
-    public Task<float[]> EmbedAsync(string text, CancellationToken cancellationToken) =>
-        throw new InvalidOperationException("No embedding model is installed.");
+    public Task<float[]> EmbedQueryAsync(string text, CancellationToken cancellationToken) => throw Missing();
+
+    public Task<float[]> EmbedItemAsync(string text, CancellationToken cancellationToken) => throw Missing();
+
+    private static InvalidOperationException Missing() => new("No embedding model is installed.");
 }

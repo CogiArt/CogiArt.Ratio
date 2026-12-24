@@ -32,6 +32,9 @@ public static class MemoryServiceCollectionExtensions
         services.AddScoped<IMemoryVectorStore, MemoryVectorStore>();
         services.AddScoped<MemoryEmbeddingPass>();
         services.AddScoped<MemoryVectorSearch>();
+        services.AddScoped<MemoryMeaningRecall>();
+        services.AddScoped<IMemoryUse, MemoryUse>();
+        services.AddSingleton<MemoryEmbeddingFailures>();
         services.AddHostedService<MemoryEmbeddingWorker>();
         return services;
     }

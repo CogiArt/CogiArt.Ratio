@@ -175,6 +175,7 @@
   "ratio.memory.error.not-found": "Questa voce non esiste più.",
   "ratio.memory.error.replaced-changed": "Questa proposta decade perché l’indicazione è cambiata nel frattempo.",
   "ratio.memory.error.text-invalid": "Il testo deve avere da 1 a 300 caratteri.",
+  "ratio.memory.found-by-meaning": "trovato tramite il significato",
   "ratio.memory.incomplete": "Il resto di questa conversazione non ha potuto essere controllato.",
   "ratio.memory.keywords.bad-keyword": "Ogni parola chiave richiede da 2 a 40 caratteri e almeno una lettera o una cifra.",
   "ratio.memory.keywords.hint": "da 1 a 8, ciascuna di 2–40 caratteri, separate da virgole",

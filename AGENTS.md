@@ -200,12 +200,24 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`VectorDatabaseStart`): enabled → vector migration; else Ratio starts as before, logs which cause applies (not on the server, or not
   enabled for Ratio's database) with the setup step, and `GET api/memory/vectors` (owner route) answers the state. A failed vector
   migration never stops the start. After the setup Ratio is restarted once.
-- No embedding model is shipped yet (`NoEmbeddingModel`): nothing is computed and the meaning search answers no hit. The deterministic
-  stand-in is in the tests only. The selection of memories does not use the search yet (package 4).
+- No embedding model is shipped yet (`NoEmbeddingModel`): nothing is computed and the meaning search answers no hit. The stand-ins
+  are in the tests only. `IEmbeddingModel` asks for a question and for a stored entry separately (some models need two prefixes).
 - The background job (`MemoryEmbeddingWorker`) fills missing vectors of active items and repeats after a failure. A vector of another
-  model or another text counts as missing; only vectors of the present model are compared. A trigger on `memory_items` takes the
+  model or another text counts as missing; only vectors of the present model are compared. Items that failed in this process wait
+  behind all others (`MemoryEmbeddingFailures`), so they never block the rest. A trigger on `memory_items` takes the
   vector away when an item stops being active or its text changes; it does nothing when the vector table is missing, so writing a
   memory never fails for that.
+- A recorded vector migration whose table or vector column is gone gives the state `TableMissing`, not `Ready`; the log names the
+  repair (drop what is left and the vector history table, restart).
+- **Selection from keywords and meaning (package 4):** after the keyword selection (`MemorySelection`, unchanged) the run asks the
+  meaning search (`MemoryMeaningRecall`) and `MemorySelectionMerge` fills only the places left: keyword hits first and never pushed
+  out, at most 3 by meaning alone, 6 items and 3,600 characters in all, from similarity 0.805 up (`MemoryMeaningLimits`; a start
+  value, not measured with a real model). Preferences and rules stay always on. The question (`MemoryMeaningQuery`) holds only the
+  owner's speech of the newest message, plus the one before when it has fewer than 40 characters, at most 2,000 characters. A
+  search that fails or takes over 2 s is given up; without a model or table the selection is exactly the keyword one. The view says
+  `byMeaning` per item ("found by meaning"). The memory pass keeps the keyword selection only. Guards: `MemorySelectionGuardTests`.
+- **Last use:** every item that goes into a run's prompt gets `last_used_utc` and `use_count` (`IMemoryUse`), without changing
+  `changed_utc`; nothing reads them yet (design 9c, package 4d).
 - Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 19 image).
 - Before pgvector is enabled on a Windows PC, its restore must handle the extension (design 8.3, not done).
 

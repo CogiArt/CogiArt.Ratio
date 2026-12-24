@@ -6,7 +6,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// The meaning search over the owner's memory. Without the vector tables or without a model it answers no hit, and the caller goes
-/// on with keywords. Cut-off and caps belong to the selection, which does not use this search yet.
+/// on with keywords. Cut-off and caps belong to the selection (<see cref="MemorySelectionMerge"/>).
 /// </summary>
 /// <param name="store">The stored vectors</param>
 /// <param name="model">The embedding model</param>
@@ -23,7 +23,7 @@ public sealed class MemoryVectorSearch(IMemoryVectorStore store, IEmbeddingModel
             return [];
         }
 
-        var embedding = await model.EmbedAsync(query, cancellationToken);
+        var embedding = await model.EmbedQueryAsync(query, cancellationToken);
         return await store.SearchAsync(ownerId, model.ModelId, embedding, MemoryEmbeddingLimits.SearchLimit, cancellationToken);
     }
 }
