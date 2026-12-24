@@ -46,11 +46,14 @@ rm -f "$stage/api/appsettings.Development.json"
 [[ -s "$stage/api/wwwroot/index.html" ]] || { echo "The API publish carries no web UI." >&2; exit 1; }
 
 # Out of the commits, never out of the folders: an ignored file of the build machine must not end up in a release.
-git -C "$src" archive "$commit" deploy | tar -x -C "$stage"
+# With the line ends of the commits: a build machine that writes CRLF would ship scripts Linux cannot run.
+lf_git=(git -c core.autocrlf=false -c core.eol=lf)
+"${lf_git[@]}" -C "$src" archive "$commit" deploy | tar -x -C "$stage"
 rm -rf "$stage/deploy/build-release.sh" "$stage/deploy/test"
 mkdir "$stage/deploy/server"
-git -C "$src/$common_path" archive "$common_commit:deploy/server" | tar -x -C "$stage/deploy/server"
+"${lf_git[@]}" -C "$src/$common_path" archive "$common_commit:deploy/server" | tar -x -C "$stage/deploy/server"
 rm -rf "$stage/deploy/server/test"
+if grep -rIlU $'\r' "$stage/deploy" >&2; then echo "These files of deploy/ have CRLF line ends." >&2; exit 1; fi
 printf 'version %s\ncommit %s\ncommon %s\n' "$version" "$commit" "$common_commit" > "$stage/RELEASE"
 
 tar -C "$out" -czf "$out/ratio-$version.tar.gz" "ratio-$version"
