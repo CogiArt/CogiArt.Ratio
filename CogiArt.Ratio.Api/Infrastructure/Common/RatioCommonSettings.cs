@@ -25,14 +25,17 @@ namespace CogiArt.Ratio.Api.Infrastructure.Common;
 /// </summary>
 public static class RatioCommonSettings
 {
-    public const string AppName = "CogiArt Ratio";
+    public const string AppName = "Ratio";
     public const string TotpIssuer = AppName;
+
+    /// <summary>On: only the house signs the owner in. Off by default; the server scripts set it when they join Ratio to the house.</summary>
+    public const string SignInAtHouseKey = "Auth:SignInAtHouse";
 
     /// <summary>Above the 60000 characters an app's MCP server sends at most, so a finished long letter is not cut a second time.</summary>
     public const int MaxToolResultChars = 64_000;
 
     /// <param name="options">The options of CogiArt.Common</param>
-    /// <param name="configuration">The app configuration (section <c>Speech</c>)</param>
+    /// <param name="configuration">The app configuration (section <c>Speech</c> and <see cref="SignInAtHouseKey"/>)</param>
     public static void Apply(CogiArtCommonOptions options, IConfiguration configuration)
     {
         options.SupportedUiLanguages = RatioUiLanguages.All;
@@ -47,6 +50,7 @@ public static class RatioCommonSettings
         options.Auth.Enabled = true;
         options.Auth.SecretPurpose = DataProtectionSetup.AuthSecretPurpose;
         options.Auth.TotpIssuer = TotpIssuer;
+        options.Auth.SignInAtHouse = configuration.GetValue(SignInAtHouseKey, false);
 
         options.McpClient.Enabled = true;
         options.McpClient.SecretPurpose = DataProtectionSetup.McpClientSecretPurpose;

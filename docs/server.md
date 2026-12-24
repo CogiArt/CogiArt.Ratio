@@ -28,12 +28,18 @@ app. A server refuses outgoing model and speech addresses that lead into its own
 ## The house on the same server
 
 The house (`HOUSE_APP` in `deploy/app.conf`) says who signs in to Ratio; Ratio needs no setup and no password of its own then. Set up
-the house first, start both once, then as root in one line:
+the house first, start both once. The setting `Auth__SignInAtHouse` in
+`/etc/ratio/ratio.env` (default off) decides whether the pairing hands the sign-in over; with it on Ratio takes no password of its own and
+stays closed until it is paired.
+As root:
 
 ```
 set -o pipefail
 cogiart_home-owner --pair-offer Ratio --return-origin https://<host of Ratio> | ratio-owner --link-to-house
 ```
+
+`ratio-way-back` takes the sign-in back, also when the house is gone: it turns the setting off, and a new password is chosen through the
+setup link.
 
 A restore of Ratio or of the house ends the pairing; pair again. An upgrade alone changes nothing: an install with a password of its
 own keeps it until root pairs it.

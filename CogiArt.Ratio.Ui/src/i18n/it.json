@@ -17,7 +17,7 @@
   "mcp-client.app.data-flow": "Ciò che uno strumento di un’altra app restituisce (ad esempio messaggi da Auditus), Ratio lo passa al modello linguistico che hai configurato per Ratio. Una bozza che Ratio crea in Dictor va lì al modello linguistico di Dictor. Con modelli locali tutto resta su questo computer. Ratio non invia, non pubblica e non cancella mai nulla a tuo nome.",
   "mcp-client.app.intro": "Qui colleghi Ratio alle tue altre app su questo computer (Dictor, Auditus). Ratio può allora usare gli strumenti che consenti; tutto ciò che scrive attende il tuo clic.",
   "profile.settings.language-hint": "La lingua vale per tutti i testi di Ratio.",
-  "ratio.app.name": "CogiArt Ratio",
+  "ratio.app.name": "Ratio",
   "ratio.attention.check": "Controlla in {{app}}",
   "ratio.attention.none": "Niente ti aspetta.",
   "ratio.attention.waiting": "Aspetta il tuo sì: {{title}}",

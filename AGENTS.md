@@ -88,8 +88,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
 | Speech | on | recognition and voice through Klacks.Stt on this PC by default; a cloud recognition model sends the recordings away (the owner's own choice, or a linked source's settings, each only with the owner's permission for that provider and host, see "Recordings and shared speech settings"), so "local only" does not hold for it; `AreaSwitchTests` pins the area, the local client and merged post-processing, not the choice of model (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
-| AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus; card in the AI settings); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
-| Shared sign-in, linked side | on, unused until paired | root pairs Ratio with the house (`--link-to-house`); see "Sign-in at the house" |
+| AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus; card in the AI settings); purpose `CogiArt.Ratio.AppLink.v1`, name `Ratio`; see "AI providers from Auditus" |
+| Shared sign-in, linked side | on, unused until joined | `Auth:SignInAtHouse` (default off) and the pairing by root; see "Sign-in at the house" |
 | MCP server, Devices, AppLink source | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
 
@@ -370,10 +370,12 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 
 ## Sign-in at the house (AppLink, linked side; 2026-12-24)
 
-- Owner direction: one setup and one password for all apps. Off until root pairs Ratio with the house (`--link-to-house`, in one line
-  with the house's `--pair-offer`), which marks the owner row (`owner_account.sign_in_at_house`). There is no setting for it, and an
-  update changes nothing by itself. From then on `GET api/session` says `signInAtHouse: true`: no password, no setup.
-- Routes (anonymous, the request guard covers the writes): `api/app-link/sign-in/start`, `/finish`, `/source`, `/once`. The library's
+- Owner direction: one setup and one password for all apps. Two things together hand the sign-in to the house: the setting
+  `Auth:SignInAtHouse` (default off, because Ratio also runs alone; `Auth__SignInAtHouse` in the env file, `HOUSE_SIGN_IN_SETTING` in
+  `deploy/app.conf`) and the pairing by root (`--link-to-house`, in one line with the house's `--pair-offer`). With the setting on the
+  pairing marks the owner row (`owner_account.sign_in_at_house`); without it the pairing connects only, and Ratio keeps its own password.
+  The setting alone closes Ratio until it is paired. `ratio-way-back` leads out again. An update changes nothing by itself. From then on `GET api/session` says `signInAtHouse: true`: no password, no setup.
+- Routes (anonymous, the request guard covers the writes): `api/app-link/sign-in/start`, `/finish`, `/source`, `/once`, and `/fresh/start`, which asks for the session itself and answers 401 without one. The library's
   emergency link (`/once`) has no page here yet.
 - **Return address** (`RatioReturnOrigin`): on this computer the bound loopback address (`http://127.0.0.1:5100` as shipped), because the
   session cookie belongs to one host name; the button leads a browser on `localhost` there first. On a server the public origin.
@@ -384,7 +386,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`api/app-link/sign-in/fresh/start` and `/finish`, the library's). Before each such step Ratio asks the house about the session: without a
   proof 403 with `X-Kc-Fresh-Sign-In: required`, without an answer of the house `house-unreachable`. Password, authenticator and recovery
   codes belong to the house and stay `not-from-here`. An own sensitive route takes the library's `ProvenAtHouse()`; there is none yet.
-- Tests: `SignInLinkedApiTests`, `RatioReturnOriginTests`, `ReleaseCommandsGuardTests`, `app.routes.spec.ts`, `login-page.component.spec.ts`.
+- Tests: `SignInLinkedApiTests`, `SignInAtHouseSettingTests`, `RatioReturnOriginTests`, `ReleaseCommandsGuardTests`, `app.routes.spec.ts`, `login-page.component.spec.ts`.
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)
 
