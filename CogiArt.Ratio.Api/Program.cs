@@ -12,6 +12,7 @@ using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Infrastructure.Common;
 using CogiArt.Ratio.Api.Infrastructure.Persistence;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Vectors;
 using CogiArt.Ratio.Api.Infrastructure.Security;
 using CogiArt.Ratio.Api.Presentation.Endpoints;
 using CogiArt.Ratio.Api.Presentation.Hosting;
@@ -64,6 +65,7 @@ if (!EF.IsDesignTime)
 {
     await using var startupScope = app.Services.CreateAsyncScope();
     await startupScope.ServiceProvider.GetRequiredService<RatioDbContext>().Database.MigrateAsync();
+    await startupScope.ServiceProvider.GetRequiredService<VectorDatabaseStart>().RunAsync();
     await startupScope.ServiceProvider.GetRequiredService<LlmProviderPresetSeeder>().SeedAsync(CancellationToken.None);
 }
 

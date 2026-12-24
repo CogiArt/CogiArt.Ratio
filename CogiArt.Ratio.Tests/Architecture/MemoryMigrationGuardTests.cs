@@ -8,6 +8,7 @@ namespace CogiArt.Ratio.Tests.Architecture;
 /// Stage 1 of the memory has no vector search: its migration creates the two memory tables and neither a <c>vector</c> column nor a
 /// database extension, and the model snapshot names no vector type or extension either. The source scans of the other guards skip
 /// the <c>Migrations</c> folder, so this guard reads the files itself.
+/// The main context has no vector; the vector context has its own guard (<c>VectorMigrationGuardTests</c>).
 /// </summary>
 [TestFixture]
 public class MemoryMigrationGuardTests

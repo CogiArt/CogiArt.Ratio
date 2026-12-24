@@ -8,6 +8,7 @@ namespace CogiArt.Ratio.Api.Presentation.Constants;
 public static class MemoryRoutes
 {
     public const string Overview = "api/memory";
+    public const string Vectors = "api/memory/vectors";
     public const string CandidateDecision = "api/memory/candidates/{candidateId:guid}/decision";
     public const string Candidate = "api/memory/candidates/{candidateId:guid}";
     public const string Item = "api/memory/items/{itemId:guid}";

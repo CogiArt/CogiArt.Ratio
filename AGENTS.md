@@ -69,7 +69,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    conversation (pasted text as `[pasted text N]`), the active items and recent rejections, never the model history or tool results.
    An item becomes active in exactly two places: the owner's memory route and the pass for an explicit command in the owner's own
    speech. Remembered items stand in the system prompt after the hard rules and never lift one. Guards: `MemoryPassInputGuardTests`,
-   `MemoryActivationGuardTests`, `SystemPromptMemoryBlockTests`, `MemoryMigrationGuardTests` (no `vector`, no `CREATE EXTENSION`).
+   `MemoryActivationGuardTests`, `SystemPromptMemoryBlockTests`, `MemoryMigrationGuardTests` (no `vector` in the main context),
+   `VectorMigrationGuardTests` (no extension created by Ratio anywhere; see "Memory, meaning search").
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
@@ -106,7 +107,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
   `RATIO_GOLDEN_MODEL` (or `RATIO_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped. The foreign-text measurement (`ForeignTextGoldenModelTests`) uses the same switch.
 - Migrations on a machine without `dotnet-ef` (nothing is installed): `dotnet build CogiArt.Ratio.Api -m:1`, then run the tool from the
   NuGet package cache: `dotnet exec <nuget-packages>/dotnet-ef/<version>/tools/net8.0/any/dotnet-ef.dll migrations add <Name>
-  --project CogiArt.Ratio.Api --startup-project CogiArt.Ratio.Api --output-dir Infrastructure/Persistence/Migrations --no-build`.
+  --project CogiArt.Ratio.Api --startup-project CogiArt.Ratio.Api --context RatioDbContext --output-dir Infrastructure/Persistence/Migrations --no-build`
+  (two contexts: always name one; the vector migrations are written by hand as SQL).
   Keep the `ProductVersion` in the model snapshot unchanged.
 - `scripts/start-ratio.ps1` / `stop-ratio.ps1` manage only Ratio's own process (pid file with identity check); never stop
   Dictor (5090), Klacks.Stt (5095) or Auditus.
@@ -189,6 +191,23 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   CogiArt.Ratio.Api`; `AddWindowsService` uses the application name as the source): the virtual account cannot create it itself, so
   the service's warnings and errors may otherwise not reach the event log (not verified on a real service yet).
 - Not handled by the API: UNC paths count as absolute.
+
+## Memory, meaning search (vector memory design, package 3)
+
+- Vectors live in `memory_embeddings` (`vector(384)`), in a second context (`VectorDbContext`, `Infrastructure/Persistence/Migrations/Vectors`,
+  history `__ef_vector_migrations_history`). The main context never needs pgvector.
+- **Only the installation enables the extension `vector`, as database administrator.** At start, after the main migration
+  (`VectorDatabaseStart`): enabled → vector migration; else Ratio starts as before, logs which cause applies (not on the server, or not
+  enabled for Ratio's database) with the setup step, and `GET api/memory/vectors` (owner route) answers the state. A failed vector
+  migration never stops the start. After the setup Ratio is restarted once.
+- No embedding model is shipped yet (`NoEmbeddingModel`): nothing is computed and the meaning search answers no hit. The deterministic
+  stand-in is in the tests only. The selection of memories does not use the search yet (package 4).
+- The background job (`MemoryEmbeddingWorker`) fills missing vectors of active items and repeats after a failure. A vector of another
+  model or another text counts as missing; only vectors of the present model are compared. A trigger on `memory_items` takes the
+  vector away when an item stops being active or its text changes; it does nothing when the vector table is missing, so writing a
+  memory never fails for that.
+- Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 18 image).
+- Before pgvector is enabled on a Windows PC, its restore must handle the extension (design 8.3, not done).
 
 ## Orchestration (S2, S2b)
 

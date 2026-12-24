@@ -14,6 +14,7 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// The owner's memory routes, all with the owner conventions of the runs (cookie scheme, recovery gate, no-store; writes also need the
 /// guard header): <c>GET api/memory</c> the overview with counts; <c>POST .../candidates/{id}/decision</c> accept (the candidate's
 /// text), change (the owner's text as written) or reject; <c>DELETE .../candidates/{id}</c> a rejected or expired candidate;
+/// <c>GET .../vectors</c> the state of the meaning search;
 /// <c>PUT .../items/{id}</c> change an active item's text; <c>POST .../items/{id}/withdraw</c> withdraw (also the undo of a direct
 /// command); <c>DELETE .../items/{id}</c> a withdrawn item. Every change answers with the new overview. No route calls a model and no
 /// route translates. This route is one of the two places that activate an item (<c>MemoryActivationGuardTests</c>).
@@ -24,6 +25,7 @@ public static class MemoryEndpoints
     public static IEndpointRouteBuilder MapRatioMemory(this IEndpointRouteBuilder app)
     {
         RunEndpointConventions.Owner(app.MapGet(MemoryRoutes.Overview, OverviewAsync));
+        RunEndpointConventions.Owner(app.MapGet(MemoryRoutes.Vectors, VectorStatus));
         RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.CandidateDecision, DecideAsync));
         RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Candidate, DeleteCandidateAsync));
         RunEndpointConventions.Owner(app.MapPut(MemoryRoutes.Item, ChangeItemAsync));
@@ -34,6 +36,9 @@ public static class MemoryEndpoints
 
     private static async Task<IResult> OverviewAsync(IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
         Results.Ok(await memory.OverviewAsync(owner.Value, cancellationToken));
+
+    private static IResult VectorStatus(MemoryVectorStatus status, IEmbeddingModel model) =>
+        Results.Ok(new MemoryVectorStatusView(status.State, model.IsAvailable, status.ExtensionVersion));
 
     private static async Task<IResult> DecideAsync(
         Guid candidateId, HttpContext http, IMemoryStore memory, ICurrentOwnerId owner, IOptions<JsonOptions> json, CancellationToken cancellationToken)
