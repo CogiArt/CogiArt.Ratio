@@ -18,6 +18,7 @@ import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
+import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
   APPROVE,
   CALL_LINE_KEYS,
@@ -71,6 +72,7 @@ export class ConversationLogComponent {
   readonly emptyKey = input(CHAT_EMPTY_KEY);
   readonly logId = input('ratio-chat-log');
   readonly pasted = PASTED;
+  readonly confirmReasonKeys = MCP_CLIENT_CONFIRM_REASON_KEYS;
   readonly ownerRole = OWNER_ROLE;
   readonly decline = DECLINE;
   readonly expiryFormat = EXPIRY_TIME_FORMAT;

@@ -541,6 +541,15 @@ describe('MainPageComponent', () => {
     expect(element.querySelector('.ratio-confirm-warning')?.textContent).toContain('ratio.confirm.earlier-may-have-run');
   });
 
+  it('says on a card why it asks', () => {
+    const { fixture, element } = render();
+    const run = waitingRun();
+    fixture.componentInstance.runs.set([{ ...run, pending: [{ ...run.pending[0], reason: 'ForeignContentOutward' }] }]);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.ratio-confirm-reason')?.textContent).toContain('mcp-client.');
+  });
+
   it('shows the notices as hints whose button opens the settings section that fixes them', () => {
     const { fixture, element } = render();
     const opened: string[] = [];

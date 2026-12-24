@@ -34,6 +34,18 @@ public static class DictorJobStatus
         return null;
     }
 
+    /// <summary>True only when an Ok result says in so many words that the job is done.</summary>
+    /// <param name="result">The result of a question about a job</param>
+    public static bool IsDone(McpClientCallResult result) =>
+        result.Outcome == McpClientCallOutcome.Ok && result.Content?[McpUntrustedFrame.DataKey] is JsonArray items
+        && items.Any(item => StatusOf(Parse(item)) == DictorJobProtocol.StatusDone);
+
+    private static string? StatusOf(JsonObject? frame) =>
+        (frame?[McpUntrustedFrame.DataKey] as JsonObject ?? frame)?[DictorJobProtocol.StatusKey] is JsonValue state
+        && state.GetValueKind() == JsonValueKind.String
+            ? state.GetValue<string>()
+            : null;
+
     private static JsonObject? Parse(JsonNode? item)
     {
         if (item is JsonObject value)

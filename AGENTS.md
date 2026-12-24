@@ -262,6 +262,11 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   carries the kind, the app name as the owner named it and the position only, never text of the model or of a tool result; the UI
   owns the sentence (`ratio.call-line.*`). The loop's own job waits get a line only when they fail. Lines stand above a run's cards,
   so they count in `card-positions.helper` (a new one holds the buttons).
+- **Foreign content and connections that can pass things on** (CogiArt.Common 57077e4, 2026-12-24): `StartAsync` passes the real
+  value to `BeginRun` (marked conversation, or a segment that is not the owner's speech); the loop calls `MarkForeignContent` for a
+  remembered item of pasted origin. No call passes a fixed false (`ForeignContentOutwardApiTests`). The card names the reason
+  (`PendingConfirmationView.Reason`). The loop's job questions go through `PollJobAsync` (no click); a job is finished only when the
+  answer says "done", every other end is `OutcomeUnknown`: the owner looks it up in Dictor.
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 
   | Cap | Default | Range | Counts |

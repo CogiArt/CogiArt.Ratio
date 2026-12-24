@@ -2,6 +2,7 @@
 
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CogiArt.Common.Api.McpClient.Run;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -21,14 +22,16 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="EarlierCallMayHaveRun">True when an earlier call of the same tool in this run ended with an unknown outcome, so the card
 /// warns the owner to check in the app before allowing another</param>
 /// <param name="Sources">What had been read or pasted in the conversation when the call was asked for, or null</param>
+/// <param name="Reason">Why the library asks: the tool's policy, or foreign content in a run whose connection can pass things on</param>
 public sealed record PendingConfirmationView(
     Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc, bool EarlierCallMayHaveRun = false, ConfirmationPlain? Plain = null,
-    CardSources? Sources = null)
+    CardSources? Sources = null,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<McpClientConfirmReason>))] McpClientConfirmReason Reason = McpClientConfirmReason.ToolPolicy)
 {
     private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true };
 
     /// <summary>The card of the library's waiting call: its stored arguments, indented, with invisible format characters escaped.</summary>
     /// <param name="pending">The library's waiting call</param>
     public static PendingConfirmationView Of(McpClientPendingCall pending) =>
-        new(pending.Id, pending.ConnectionName, pending.ToolName, pending.Title, InvisibleText.Reveal(pending.Arguments.ToJsonString(Readable)), pending.ExpiresUtc);
+        new(pending.Id, pending.ConnectionName, pending.ToolName, pending.Title, InvisibleText.Reveal(pending.Arguments.ToJsonString(Readable)), pending.ExpiresUtc, Reason: pending.Reason);
 }

@@ -760,6 +760,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("protocol_version");
 
+                    b.Property<bool?>("ReachesOutside")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reaches_outside");
+
                     b.Property<string>("ScopesSeen")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")

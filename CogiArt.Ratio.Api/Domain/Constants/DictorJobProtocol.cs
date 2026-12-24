@@ -17,6 +17,7 @@ public static class DictorJobProtocol
     public const string JobIdKey = "jobId";
     public const string StatusKey = "status";
     public const string StatusWorking = "working";
+    public const string StatusDone = "done";
 
     public static readonly string[] WriteTools = [CreateDraft, ReviseDraft];
 

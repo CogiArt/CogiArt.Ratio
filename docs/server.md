@@ -57,9 +57,14 @@ the archive's SHA-256.
 6. `ratio-install-release <archive> <sha256>`, then put your address into `/etc/caddy/ratio-allowlist.caddy` and reload Caddy.
 7. `ratio-owner --setup-link` shows the link of the first setup.
 
-Upgrade: `ratio-install-release` with the next archive and the sum of its build run. When the release brings changed server scripts,
-`app.conf` or unit settings (`deploy/`), check the sum by hand as in step 2, unpack `deploy/` and run `setup.sh` again first. Back:
+Upgrade: `ratio-install-release` with the next archive and the sum of its build run. It installs the app only. Back:
 `ratio-install-release --rollback`. Backup and restore: `ratio-backup`, `ratio-restore <dump> --identity <key> [--files]`.
+
+**After an upgrade run setup once more** when `deploy/app.conf` or `deploy/server` changed (a new release says so at the end of its
+installation, once the installed script is new enough; on a server set up before that, run it anyway):
+`bash /opt/ratio/current/deploy/server/setup.sh /opt/ratio/current/deploy/app.conf <public-host>`. The proxy site, the unit and the
+role's connection limit come from there. An existing `ratio.env` is never rewritten: add `Maximum Pool Size=30` to its connection
+string by hand.
 
 ## Owner commands
 

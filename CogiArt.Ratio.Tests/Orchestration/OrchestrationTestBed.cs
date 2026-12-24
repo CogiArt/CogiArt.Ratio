@@ -64,7 +64,7 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     /// <param name="services">Further test services, registered after the bed's own (for example a failing memory store)</param>
     internal static async Task<OrchestrationTestBed> StartAsync(
         IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true, string peerServerName = FakeAppPeer.ServerName,
-        int? callDeadlineSeconds = null, Action<IServiceCollection>? services = null)
+        int? callDeadlineSeconds = null, Action<IServiceCollection>? services = null, bool reachesOutside = false)
     {
         await TestDatabase.ResetAsync();
         var llm = new ScriptedLlm { PassModel = new ScriptedLlm { DefaultText = ScriptedLlm.EmptyPassAnswer } };
@@ -84,7 +84,7 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         var bed = new OrchestrationTestBed(factory, client, llm);
         if (connectPeer)
         {
-            await bed.ConnectPeerAsync(peerServerName);
+            await bed.ConnectPeerAsync(peerServerName, reachesOutside);
         }
 
         return bed;
@@ -193,11 +193,11 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         }
     }
 
-    private async Task ConnectPeerAsync(string serverName)
+    private async Task ConnectPeerAsync(string serverName, bool reachesOutside)
     {
         Peer = await FakeAppPeer.StartAsync(serverName);
         var added = await Client.PostAsJsonAsync(
-            ConnectionsPath, new { key = ConnectionKey, name = ConnectionName, baseUrl = Peer.BaseUrl, token = FakeAppPeer.Token });
+            ConnectionsPath, new { key = ConnectionKey, name = ConnectionName, baseUrl = Peer.BaseUrl, token = FakeAppPeer.Token, reachesOutside });
         added.StatusCode.ShouldBe(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
         var connectionId = JsonDocument.Parse(await added.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
         var tools = JsonDocument.Parse(await Client.GetStringAsync($"{ConnectionsPath}/{connectionId}/tools")).RootElement;

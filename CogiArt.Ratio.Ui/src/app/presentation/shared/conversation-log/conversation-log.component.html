@@ -35,6 +35,9 @@
     @for (pending of run.pending; track pending.id) {
       <article class="ratio-confirm-card card-outline" [attr.id]="'ratio-confirm-' + pending.id">
         <h2 class="ratio-confirm-title">{{ (pending.plain ? 'ratio.confirm.title-plain' : 'ratio.confirm.title') | translate }}</h2>
+        @if (pending.reason) {
+          <p class="ratio-confirm-reason">{{ confirmReasonKeys[pending.reason] | translate }}</p>
+        }
         @if (pending.earlierCallMayHaveRun) {
           <p class="ratio-confirm-warning" role="alert">
             {{ (pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run') | translate: { app: pending.connectionName, tool: pending.toolName } }}

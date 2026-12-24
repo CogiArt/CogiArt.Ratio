@@ -75,9 +75,11 @@ public sealed class OrchestrationService(
                 history = previous.HistorySnapshot(Settings.MaxHistoryMessages);
             }
 
-            var runId = mcp.BeginRun().Id;
+            // Foreign at the start: a continued conversation that was marked, or anything the owner did not type or speak.
+            var foreign = previous?.ForeignContent == true || kept.Any(segment => segment.Kind != MessageSegmentKind.Speech);
+            var runId = mcp.BeginRun(foreign).Id;
             var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, history, Now());
-            state.ForeignContent = previous?.ForeignContent == true;
+            state.ForeignContent = foreign;
             if (previous is not null)
             {
                 state.CarrySources(previous);

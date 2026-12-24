@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// The caps of one owner request (configuration section <see cref="SectionName"/>). A run works in the background and stops when it
 /// has used its rounds, its working time (the owner's time to decide on a waiting call does not count, waiting for a Dictor job does)
 /// or its token budget; tool calls past the budget are refused and the model is told so. Waiting for a running Dictor job is done by
-/// the loop itself with the result tool, without asking the model: such a wait counts against <see cref="MaxJobWaitCalls"/>, not
+/// the loop itself with the result tool, without asking the model: such a question counts against <see cref="MaxJobWaitCalls"/>, not
 /// against <see cref="MaxToolCallsPerRun"/> or the rounds, with a pause of <see cref="JobWaitPauseMilliseconds"/> before each. Every
 /// call still uses the library's own call budget of the run, <see cref="LibraryCallsPerRun"/>, which the two caps together never pass.
 /// </summary>
