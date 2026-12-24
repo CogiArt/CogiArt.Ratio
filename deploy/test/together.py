@@ -52,7 +52,7 @@ def use_stand_in(client, app, task):
     """Enters the stand-in as the app's provider and model and chooses it for the task."""
     send(client, app, "POST", "/api/llm/providers", {
         "providerId": "rehearsal", "providerName": "Rehearsal", "requiresApiKey": False, "baseUrl": LLM_ADDRESS,
-        "isEnabled": True, "priority": 0})
+        "isEnabled": True, "priority": 1})
     send(client, app, "POST", "/api/llm/models",
          {"modelId": MODEL, "modelName": "Rehearsal", "apiModelId": MODEL, "providerId": "rehearsal"})
     send(client, app, "PUT", f"/api/llm/tasks/{task}", {"modelId": MODEL})
