@@ -5,6 +5,7 @@ import { CARD_HOLD_MS } from '../../domain/constants/run.constants';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
+import { fakeArgumentsLayout } from '../../testing/arguments-layout.testing';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../testing/ratio-app.testing';
@@ -38,13 +39,17 @@ describe('the chat panel', () => {
   let app: RatioApp;
   let session: FakeSessionState;
 
+  let restoreLayout: () => void;
+
   beforeEach(() => {
+    restoreLayout = fakeArgumentsLayout();
     signals = fakeShellSignals();
     channel = fakeConversationChannel();
     session = new FakeSessionState('SignedIn');
   });
 
   afterEach(() => {
+    restoreLayout();
     TestBed.inject(HttpTestingController).match('/api/runs/current');
     TestBed.inject(HttpTestingController).verify();
     vi.useRealTimers();

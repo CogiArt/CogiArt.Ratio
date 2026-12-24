@@ -7,14 +7,19 @@
  * @param text - The stored argument string
  * @param availableWidth - The width the log's own size observer measured; a change means the text wraps anew
  * @param resized - Emits when the card gets taller or shorter, so the log holds its buttons
+ * @param pendingId - The waiting call the arguments belong to, by which the log finds the box of a card
  * @param cut - True while the box hides a part, or would without "show all"
  * @param expanded - True after the owner asked for all of it
+ * @param measured - True once the box was laid out and measured
+ * @param shownAll - True once the owner asked for all of it, also after collapsing it again
+ * @param readable - True when all of it is or was in sight: measured and nothing hidden, or shown in full once
  */
 import {
   afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -37,9 +42,13 @@ export class ConfirmArgumentsComponent {
 
   readonly text = input.required<string>();
   readonly availableWidth = input(0);
+  readonly pendingId = input('');
   readonly resized = output<void>();
   readonly cut = signal(false);
   readonly expanded = signal(false);
+  readonly measured = signal(false);
+  readonly shownAll = signal(false);
+  readonly readable = computed(() => this.measured() && (!this.cut() || this.shownAll()));
 
   constructor() {
     afterRenderEffect(() => {
@@ -59,19 +68,25 @@ export class ConfirmArgumentsComponent {
 
   toggle(): void {
     this.expanded.update((expanded) => !expanded);
+    if (this.expanded()) {
+      this.shownAll.set(true);
+    }
+
     this.resized.emit();
   }
 
-  protected measure(): void {
+  measure(): void {
     const { scrollHeight, clientHeight } = this.box().nativeElement;
-    if (this.expanded() || clientHeight === 0) {
+    if (clientHeight === 0) {
       return;
     }
 
     const cut = scrollHeight > clientHeight;
-    if (cut !== this.cut()) {
+    if (!this.expanded() && cut !== this.cut()) {
       this.cut.set(cut);
       this.resized.emit();
     }
+
+    this.measured.set(true);
   }
 }

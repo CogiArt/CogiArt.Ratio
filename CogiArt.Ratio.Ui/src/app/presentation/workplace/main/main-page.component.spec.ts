@@ -12,6 +12,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../../../domain/constants/memory.constants';
+import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { activeItem, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
@@ -59,11 +60,15 @@ function waitingRun(): RunView {
 }
 
 describe('MainPageComponent', () => {
+  let restoreLayout: () => void;
+
   beforeEach(() => {
+    restoreLayout = fakeArgumentsLayout();
     TestBed.configureTestingModule({ imports: [MainPageComponent], providers: ratioTestProviders() });
   });
 
   afterEach(() => {
+    restoreLayout();
     const http = TestBed.inject(HttpTestingController);
     http.match(SPEECH_STATUS_URL);
     http.match(SPEECH_VOICE_URL);
@@ -193,6 +198,7 @@ describe('MainPageComponent', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([waitingRun()]);
     fixture.detectChanges();
+    TestBed.tick();
     (element.querySelector('.ratio-confirm-approve') as HTMLButtonElement).click();
     const controller = TestBed.inject(HttpTestingController);
     const request = controller.expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`);
@@ -208,6 +214,7 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.runs.set([waitingRun()]);
     fixture.detectChanges();
 
+    TestBed.tick();
     (element.querySelector('.ratio-confirm-approve') as HTMLButtonElement).click();
 
     const request = TestBed.inject(HttpTestingController).expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`);
@@ -264,6 +271,7 @@ describe('MainPageComponent', () => {
       fixture.componentInstance.runs.set([waitingRun()]);
       fixture.detectChanges();
 
+      TestBed.tick();
       (element.querySelector('.ratio-confirm-approve') as HTMLButtonElement).click();
       const controller = TestBed.inject(HttpTestingController);
       controller.expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`).flush({ ...waitingRun(), status: 'Working', pending: [] });
@@ -336,6 +344,7 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.runs.set([waitingRun()]);
     fixture.detectChanges();
 
+    TestBed.tick();
     (element.querySelector('.ratio-confirm-approve') as HTMLButtonElement).click();
     TestBed.inject(HttpTestingController)
       .expectOne(`/api/runs/${RUN_ID}/confirmations/${PENDING_ID}`)
@@ -497,6 +506,7 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.runs.set([waitingRun()]);
     fixture.detectChanges();
 
+    TestBed.tick();
     (element.querySelector('.ratio-confirm-approve') as HTMLButtonElement).click();
     fixture.detectChanges();
     const controller = TestBed.inject(HttpTestingController);
@@ -558,6 +568,7 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.runs.set([waitingRun()]);
     fixture.detectChanges();
     expect(element.querySelector('#ratio-chat-working')).toBeNull();
+    TestBed.tick();
     (element.querySelector('.ratio-confirm-approve') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(element.querySelector('#ratio-chat-working')?.textContent).toContain('ratio.chat.working-confirmed');
@@ -621,6 +632,7 @@ describe('MainPageComponent', () => {
     fixture.componentInstance.runs.set([waitingRun()]);
     fixture.detectChanges();
 
+    TestBed.tick();
     (element.querySelector('.ratio-confirm-approve') as HTMLButtonElement).click();
     const controller = TestBed.inject(HttpTestingController);
     controller

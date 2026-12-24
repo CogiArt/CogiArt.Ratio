@@ -1,0 +1,183 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
+import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { APPROVE, CARD_HOLD_MS, DECLINE } from '../../../domain/constants/run.constants';
+import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
+import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
+import { CARD_A, CARD_B, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
+import { ConversationLogComponent } from './conversation-log.component';
+
+const HEIGHT = 100;
+const CUT = 400;
+
+describe('Allow rests while the arguments of a generic card are not all shown', () => {
+  let layout: { height: number; content: number };
+  let restore: () => void;
+  let resized: (width: number, height: number) => void;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    layout = { height: HEIGHT, content: CUT };
+    restore = fakeArgumentsLayout(() => layout);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resized = (width, height) => callback([{ contentRect: { width, height } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+  });
+
+  afterEach(() => {
+    restore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function render(cards: Partial<PendingConfirmation>[] = [{}]) {
+    TestBed.configureTestingModule({
+      imports: [ConversationLogComponent, TranslateModule.forRoot()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+    });
+    const fixture = TestBed.createComponent(ConversationLogComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    const conversation = TestBed.inject(RunConversationService);
+    const decide = vi.spyOn(conversation, 'decide').mockImplementation(() => undefined);
+    const run = waitingRun(RUN_A, 1, CARD_A);
+    const ids = [CARD_A, CARD_B];
+    conversation.append({ ...run, pending: cards.map((card, index) => ({ ...run.pending[0], id: ids[index], ...card })) });
+    const show = () => {
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    const settle = () => {
+      show();
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+      show();
+    };
+    settle();
+    const find = <T extends HTMLElement = HTMLElement>(selector: string, card = CARD_A) =>
+      element.querySelector<T>(`#ratio-confirm-${card} ${selector}`);
+    const approve = (card = CARD_A) => find<HTMLButtonElement>('.ratio-confirm-approve', card)!;
+    const click = (selector: string, card = CARD_A) => {
+      find<HTMLButtonElement>(selector, card)!.click();
+      settle();
+    };
+    const resting = (card = CARD_A) => approve(card).getAttribute('aria-disabled') === 'true';
+    const narrow = (width: number) => {
+      resized(width, 600);
+      settle();
+    };
+    return { element, find, approve, click, resting, decide, narrow, settle };
+  }
+
+  it('says why, keeps the button focusable and passes nothing on by click, Enter or Space', () => {
+    const { find, approve, resting, decide } = render();
+
+    expect(resting()).toBe(true);
+    expect(approve().disabled).toBe(false);
+    const reason = find('.ratio-confirm-resting')!;
+    expect(reason.textContent?.trim()).toBe('ratio.confirm.allow-resting');
+    expect(approve().getAttribute('aria-describedby')).toBe(reason.id);
+    approve().focus();
+    expect(document.activeElement).toBe(approve());
+
+    approve().click();
+
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('always lets the owner decline', () => {
+    const { find, click, decide } = render();
+
+    expect(find<HTMLButtonElement>('.ratio-confirm-decline')!.getAttribute('aria-disabled')).toBeNull();
+    click('.ratio-confirm-decline');
+
+    expect(decide).toHaveBeenCalledWith(expect.anything(), expect.anything(), DECLINE);
+  });
+
+  it('lets Allow work after one "Show all", also when collapsed again', () => {
+    const { find, click, resting, decide } = render();
+
+    click('.ratio-confirm-arguments-more');
+    expect(resting()).toBe(false);
+    expect(find('.ratio-confirm-resting')).toBeNull();
+    click('.ratio-confirm-arguments-more');
+    expect(resting()).toBe(false);
+    click('.ratio-confirm-approve');
+
+    expect(decide).toHaveBeenCalledWith(expect.anything(), expect.anything(), APPROVE);
+  });
+
+  it('counts "Show all" for its own card only', () => {
+    const { click, resting } = render([{}, {}]);
+
+    click('.ratio-confirm-arguments-more', CARD_A);
+
+    expect(resting(CARD_A)).toBe(false);
+    expect(resting(CARD_B)).toBe(true);
+  });
+
+  it('rests while the box was not measured yet', () => {
+    layout = { height: 0, content: 0 };
+    const { approve, resting, decide } = render();
+
+    expect(resting()).toBe(true);
+    approve().click();
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('does not rest when everything fits, and rests once a narrower window cuts', () => {
+    layout = { height: HEIGHT, content: HEIGHT };
+    const { resting, find, narrow } = render();
+    narrow(800);
+    expect(resting()).toBe(false);
+    expect(find('.ratio-confirm-resting')).toBeNull();
+
+    layout = { height: HEIGHT, content: CUT };
+    narrow(300);
+
+    expect(resting()).toBe(true);
+  });
+
+  it('measures again at the click, so a cut that no observer reported yet still rests', () => {
+    layout = { height: HEIGHT, content: HEIGHT };
+    const { approve, resting, decide } = render();
+    expect(resting()).toBe(false);
+
+    layout = { height: HEIGHT, content: CUT };
+    approve().click();
+
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('stays active after "Show all" when a narrower window cuts again', () => {
+    const { click, resting, narrow } = render();
+    click('.ratio-confirm-arguments-more');
+    click('.ratio-confirm-arguments-more');
+
+    narrow(300);
+
+    expect(resting()).toBe(false);
+  });
+
+  it('leaves a plain card as it was, also with cut arguments under Details', () => {
+    const plain = { template: 'DictorDraft' as const, text: 'Dear team', form: 'letter', orderId: null };
+    const { resting, find, click, decide } = render([{ plain }]);
+
+    expect(resting()).toBe(false);
+    expect(find('.ratio-confirm-resting')).toBeNull();
+    click('.ratio-confirm-approve');
+
+    expect(decide).toHaveBeenCalledWith(expect.anything(), expect.anything(), APPROVE);
+  });
+});

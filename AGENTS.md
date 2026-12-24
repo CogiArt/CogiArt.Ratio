@@ -1032,8 +1032,15 @@ taking or giving text.**
     word-for-word draft, a change request, or the answer to Dictor's question (maybe with no draft yet).
   - **The arguments box** (`ratio-confirm-arguments`, both card kinds; arguments can be up to 64 KiB) is at most 24rem high. The
     whole stored string is in the page; while the box hides a part the card says so and offers "Show all" (measured from the rendered
-    box, again when closed Details open). Allow stays enabled and there is no hold for unread content (decided 2026-12-23); showing
-    all or the appearing button holds the buttons like every card move.
+    box, again when closed Details open). Showing all or the appearing button holds the buttons like every card move.
+  - **Allow rests on a card without plain words while arguments are unseen** (2026-12-24, decided by the lead, to be presented to the
+    owner; replaces "Allow stays enabled, no hold for unread content" of 2026-12-23): Allow does nothing while the box is not yet
+    measured or hides a part that was never shown. One "Show all" frees it for that card, also when collapsed again; a window that only
+    now cuts makes it rest again if all was never shown. No scroll requirement and no counter. The button stays focusable
+    (`aria-disabled`, not `disabled`), a visible sentence says why (`aria-describedby`), and `ConversationLogComponent.allow` refuses
+    click, Enter and Space itself. Decline is never affected. **Plain cards keep the earlier behaviour**, also when the arguments under
+    Details are cut (their plain words cover all arguments). Specs: `conversation-log.allow-resting.spec.ts`; jsdom lays nothing out,
+    so a spec that allows a full card calls `fakeArgumentsLayout()`. The server is unchanged: this is a rule of the page.
   - **A plain card covers all arguments** (checked 2026-12-23): an unknown, missing or differently typed argument, or an `orderId`
     that is not exactly the 36 characters of a GUID, gets the full card.
   - **Sources line** (`RunView.pending[].sources`, 2026-12-23): "May contain text from: <connection>, dated <date>; pasted text; remembered pasted text".

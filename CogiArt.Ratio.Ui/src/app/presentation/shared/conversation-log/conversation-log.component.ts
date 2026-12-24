@@ -5,6 +5,8 @@
  * confirmation card for every waiting call (app; in plain words what a known writing call does and passes on, with tool and exact
  * arguments under Details, else tool and exactly the stored arguments; a line naming the sources whose text it may contain; until when; Allow and Decline, enabled only while
  * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
+ * On a card without plain words Allow rests, focusable and saying why, until its arguments are measured and nothing of them is hidden
+ * or all was shown once; a click on a resting Allow does nothing. Decline never rests.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
@@ -13,7 +15,7 @@
  * @param logId - Id of the log element; a second log on the same page gets its own
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import {
@@ -55,6 +57,7 @@ import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.c
 })
 export class ConversationLogComponent {
   private readonly chatLog = viewChild.required<ElementRef<HTMLElement>>('chatLog');
+  private readonly argumentBoxes = viewChildren(ConfirmArgumentsComponent);
   private followEnd = true;
   private shownItems = 0;
   private shownCards: readonly string[] = [];
@@ -69,7 +72,6 @@ export class ConversationLogComponent {
   readonly logId = input('ratio-chat-log');
   readonly pasted = PASTED;
   readonly ownerRole = OWNER_ROLE;
-  readonly approve = APPROVE;
   readonly decline = DECLINE;
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
   readonly outcomeUnknown = OUTCOME_UNKNOWN;
@@ -126,6 +128,30 @@ export class ConversationLogComponent {
   onLogScroll(): void {
     const log = this.chatLog().nativeElement;
     this.followEnd = log.scrollHeight - log.scrollTop - log.clientHeight <= FOLLOW_END_THRESHOLD_PX;
+  }
+
+  allow(run: RunView, pending: PendingConfirmation): void {
+    const box = this.argumentBox(pending);
+    if (box?.measured()) {
+      box.measure();
+    }
+
+    if (!this.resting(pending)) {
+      this.conversation.decide(run, pending, APPROVE);
+    }
+  }
+
+  resting(pending: PendingConfirmation): boolean {
+    return !pending.plain && this.argumentBox(pending)?.readable() !== true;
+  }
+
+  saysWhyResting(pending: PendingConfirmation): boolean {
+    const box = this.argumentBox(pending);
+    return !pending.plain && box !== undefined && box.cut() && !box.shownAll();
+  }
+
+  private argumentBox(pending: PendingConfirmation): ConfirmArgumentsComponent | undefined {
+    return this.argumentBoxes().find((box) => box.pendingId() === pending.id);
   }
 
   linesAt(run: RunView, position: number): readonly CallLine[] {

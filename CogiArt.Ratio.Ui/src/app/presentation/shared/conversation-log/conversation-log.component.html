@@ -62,8 +62,19 @@
         <p class="ratio-confirm-expires">
           {{ 'ratio.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
         </p>
+        @if (saysWhyResting(pending)) {
+          <p class="ratio-confirm-resting" [attr.id]="'ratio-confirm-resting-' + pending.id">{{ 'ratio.confirm.allow-resting' | translate }}</p>
+        }
         <div class="ratio-confirm-actions" kcRefuseHeldKey>
-          <button type="button" class="btn btn-primary ratio-confirm-approve" [disabled]="!conversation.canDecide(run)" (click)="conversation.decide(run, pending, approve)">
+          <button
+            type="button"
+            class="btn btn-primary ratio-confirm-approve"
+            [class.disabled]="resting(pending)"
+            [disabled]="!conversation.canDecide(run)"
+            [attr.aria-disabled]="resting(pending) ? 'true' : null"
+            [attr.aria-describedby]="saysWhyResting(pending) ? 'ratio-confirm-resting-' + pending.id : null"
+            (click)="allow(run, pending)"
+          >
             {{ 'ratio.confirm.approve' | translate }}
           </button>
           <button
@@ -104,6 +115,6 @@
   </dd>
   <dt class="ratio-confirm-arguments-label">{{ 'ratio.confirm.arguments' | translate }}</dt>
   <dd class="ratio-confirm-arguments-value">
-    <ratio-confirm-arguments [text]="pending.arguments" [availableWidth]="logWidth()" (resized)="conversation.holdCards()" />
+    <ratio-confirm-arguments [text]="pending.arguments" [availableWidth]="logWidth()" [pendingId]="pending.id" (resized)="conversation.holdCards()" />
   </dd>
 </ng-template>
