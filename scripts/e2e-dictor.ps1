@@ -361,8 +361,9 @@ if ($SkipBuild -and -not ((Test-Path (Join-Path $dictorBin 'CogiArt.Dictor.Api.e
 }
 $logs = Join-Path $WorkRoot 'logs'
 $dictorData = Join-Path $WorkRoot 'dictor-data'
+$ratioData = Join-Path $WorkRoot 'ratio-data'
 $ratioKeyRing = Join-Path $WorkRoot 'ratio-keyring'
-New-Item -ItemType Directory -Force $logs, $dictorData, $ratioKeyRing | Out-Null
+New-Item -ItemType Directory -Force $logs, $dictorData, $ratioData, $ratioKeyRing | Out-Null
 Set-Content (Join-Path $WorkRoot $WorkRootMarker) 'Work root of scripts/e2e-dictor.ps1 (CogiArt.Ratio); deleted at the end of a run.'
 Get-ChildItem $logs -File | Remove-Item -Force
 $ownersSecret = Join-Path $env:LOCALAPPDATA 'CogiArt.Dictor\instance-secret'
@@ -408,7 +409,7 @@ try {
 
     $ratioConnection = "Host=$DatabaseHost;Port=$DatabasePort;Database=$RatioDatabase;Username=$DatabaseUser;Password=$DatabasePassword"
     $ratio = Start-Owned (Join-Path $ratioBin 'CogiArt.Ratio.Api.exe') @(
-        "--urls=$RatioBase", "--ConnectionStrings:Default=$ratioConnection", "--Security:KeyRingPath=$ratioKeyRing",
+        "--urls=$RatioBase", "--ConnectionStrings:Default=$ratioConnection", "--Ratio:DataRoot=$ratioData", "--Security:KeyRingPath=$ratioKeyRing",
         "--Speech:LocalSttUrl=http://127.0.0.1:$UnusedSpeechPort/", $quietDatabaseLog
     ) $ratioBin (Join-Path $logs 'ratio.log') $environment
     Wait-Http "$RatioBase/api/session" $ratio
