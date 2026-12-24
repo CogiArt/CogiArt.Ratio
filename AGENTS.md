@@ -358,7 +358,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   also without any link, and again after the address moves (a background sync can do that); a cloud correction from shared settings
   waits the same way. Choosing a cloud model in the card is the agreement (`PUT api/speech/settings` then carries `recognitionHost` from
   `cloudModelHosts`, else `409`; a recovery session gets `403` for a new one). Routes `POST` and `DELETE
-  api/speech/settings/cloud-consent` (policy Write, owner cookie) agree and take back; each agreement is a sign-in log row. Status
+  api/speech/settings/cloud-consent` (owner cookie and request guard header, as `RequireOwner` ignores the library's endpoint kind;
+  **agreeing needs no fresh sign-in**) agree and take back; each agreement is a sign-in log row. Status
   reports `cloudConsentNeeded`; without a local service `NoLocalService` while nothing is chosen, `NotConfigured` once speech was
   switched off. The agreements are stored in the existing table `app_link_shared_section` (no migration) and survive a disconnect.
   **Before upgrading a linked PC, check the tick at the source** (the installed versions of the source apps were not checked).
@@ -1033,14 +1034,19 @@ taking or giving text.**
   - **The arguments box** (`ratio-confirm-arguments`, both card kinds; arguments can be up to 64 KiB) is at most 24rem high. The
     whole stored string is in the page; while the box hides a part the card says so and offers "Show all" (measured from the rendered
     box, again when closed Details open). Showing all or the appearing button holds the buttons like every card move.
-  - **Allow rests on a card without plain words while arguments are unseen** (2026-12-24, decided by the lead, to be presented to the
-    owner; replaces "Allow stays enabled, no hold for unread content" of 2026-12-23): Allow does nothing while the box is not yet
-    measured or hides a part that was never shown. One "Show all" frees it for that card, also when collapsed again; a window that only
-    now cuts makes it rest again if all was never shown. No scroll requirement and no counter. The button stays focusable
-    (`aria-disabled`, not `disabled`), a visible sentence says why (`aria-describedby`), and `ConversationLogComponent.allow` refuses
-    click, Enter and Space itself. Decline is never affected. **Plain cards keep the earlier behaviour**, also when the arguments under
-    Details are cut (their plain words cover all arguments). Specs: `conversation-log.allow-resting.spec.ts`; jsdom lays nothing out,
-    so a spec that allows a full card calls `fakeArgumentsLayout()`. The server is unchanged: this is a rule of the page.
+  - **Allow rests on a card without plain words until its argument box stopped cutting** (2026-12-24, decided by the lead, to be
+    presented to the owner; replaces "Allow stays enabled, no hold for unread content" of 2026-12-23): Allow does nothing while the
+    box is not yet measured, or hides a part and "Show all" was never open. **This is about the box only, not that everything was on
+    screen**: the surrounding log scrolls and there is no scroll requirement and no counter. "Show all" counts once the opened box was
+    rendered and stood for `CARD_HOLD_MS`; shutting it earlier leaves Allow resting, and a held key does nothing on that button. It
+    then counts for that card, also when collapsed again; a window that only now cuts makes it rest again if it never counted; a new
+    argument text starts over. The box is measured after rendering, when the log width changes, when its Details open, when the page
+    becomes visible and at a click on Allow, which passes on only if it was already readable before that measurement. The button stays
+    focusable (`aria-disabled`, not `disabled`), a visible sentence says why whenever it rests (`aria-describedby`), and
+    `ConversationLogComponent.allow` refuses click, Enter and Space itself. Decline is never affected. **Plain cards keep the earlier
+    behaviour**, also when the arguments under Details are cut (their plain words cover all arguments). Specs:
+    `conversation-log.allow-resting.spec.ts`; jsdom lays nothing out, so a spec that allows a full card calls `fakeArgumentsLayout()`.
+    The server is unchanged: this is a rule of the page.
   - **A plain card covers all arguments** (checked 2026-12-23): an unknown, missing or differently typed argument, or an `orderId`
     that is not exactly the 36 characters of a GUID, gets the full card.
   - **Sources line** (`RunView.pending[].sources`, 2026-12-23): "May contain text from: <connection>, dated <date>; pasted text; remembered pasted text".
