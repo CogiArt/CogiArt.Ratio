@@ -25,7 +25,10 @@ The library refuses every unsafe combination before the start. The first setup a
 app. A server refuses outgoing model and speech addresses that lead into its own network, except the listed entries. `/health` says
 `Degraded` while requests arrive with forwarded headers the proxy setting did not take.
 
-## Calling Dictor or Auditus on the same server
+## Calling Dictor on the same server
+
+Not tried as a whole: the rehearsal shows that the name resolves to this server inside Ratio's unit, Dictor's rehearsal that its
+`/mcp` answers this server, but no run has had Ratio connect to another app.
 
 1. In the called app, open `/mcp` for programs of this server (Dictor: `Dictor__Mcp__AllowFromSameMachine=true`, restart) and create
    a token there.
@@ -68,4 +71,4 @@ service before, start it afterwards).
 
 - A security review of the server mode, the unit and the proxy.
 - Not verified: a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
-  up), upgrade and rollback with a new database migration, real memory use.
+  up), upgrade and rollback with a new database migration, real memory use, a connection from Ratio to another app on the server.

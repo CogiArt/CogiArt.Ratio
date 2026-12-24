@@ -72,7 +72,8 @@ expect "$(web /health)" 200 "allowed address"
 
 step "first setup of the owner"
 answer="$(ratio-owner --setup-link 2>&1)" || fail "the owner command ($?): $answer"
-# The command logs its start before the link.
+# The owner command shows its answer, not the app's log.
+! grep -qE '^(trce|dbug|info):' <<< "$answer" || fail "log lines in the owner command: $(grep -cE '^(trce|dbug|info):' <<< "$answer")"
 link="$(sed -n "s|\r\$||; \|^https://$host/.*#code=|p" <<< "$answer" | head -1)"
 [[ -n "$link" ]] || fail "no setup link in: ${answer//code=*/code=...}"
 owner setup "$link"
