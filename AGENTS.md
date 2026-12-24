@@ -206,7 +206,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   model or another text counts as missing; only vectors of the present model are compared. A trigger on `memory_items` takes the
   vector away when an item stops being active or its text changes; it does nothing when the vector table is missing, so writing a
   memory never fails for that.
-- Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 18 image).
+- Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 19 image).
 - Before pgvector is enabled on a Windows PC, its restore must handle the extension (design 8.3, not done).
 
 ## Orchestration (S2, S2b)
