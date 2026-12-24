@@ -3,8 +3,9 @@
 namespace CogiArt.Ratio.Api.Domain.Constants;
 
 /// <summary>
-/// What a setup may connect Ratio to: Dictor, under the key it has on a server (its <c>APP</c>), and the tools the setup sets to "ask"
-/// (read from <c>CogiArt.Dictor.Api/Application/Mcp/McpToolCatalog</c>). Any other tool of Dictor stays off until the owner accepts it.
+/// What a setup may connect Ratio to: Dictor, under the key it has on a server (its <c>APP</c>), and the tools the setup accepts
+/// (read from <c>CogiArt.Dictor.Api/Application/Mcp/McpToolCatalog</c>). The reading ones run without asking after the yes, which the question
+/// in <c>deploy/app.conf</c> says; the writing ones ask every time. Any other tool of Dictor stays off until the owner accepts it.
 /// </summary>
 public static class DictorConnection
 {
@@ -16,4 +17,6 @@ public static class DictorConnection
         DictorJobProtocol.CreateDraft, DictorJobProtocol.ReviseDraft, DictorJobProtocol.GetWritingResult, DictorListProtocol.ListDrafts,
         GetDraft,
     ];
+
+    public static readonly string[] ReadingTools = [DictorJobProtocol.GetWritingResult, DictorListProtocol.ListDrafts, GetDraft];
 }

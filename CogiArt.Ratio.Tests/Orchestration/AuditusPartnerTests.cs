@@ -12,7 +12,7 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// A setup that connects Ratio to Auditus: exactly the tools of the fixed list go to "ask", a further one Auditus offers stays off, and as
+/// A setup that connects Ratio to Auditus: exactly the tools of the fixed list run without asking, a further one Auditus offers stays off, and as
 /// long as nothing is connected the declared partner leaves no trace.
 /// </summary>
 [TestFixture]
@@ -23,7 +23,7 @@ public sealed class AuditusPartnerTests
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromDays(90);
 
     [Test]
-    public async Task The_setup_sets_the_eleven_tools_to_ask_and_leaves_a_twelfth_off()
+    public async Task The_setup_allows_the_eleven_reading_tools_and_leaves_a_twelfth_off()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         await using var peer = await FakeAppPeer.StartAsync(RatioKnownApps.AuditusServerName, [.. AuditusConnection.Tools, TwelfthTool]);
@@ -40,7 +40,7 @@ public sealed class AuditusPartnerTests
         connection.Key.ShouldBe(AuditusConnection.App);
         connection.ReachesOutside.ShouldBe(false);
         var tools = await context.Set<McpClientTool>().AsNoTracking().ToListAsync();
-        tools.Where(tool => tool.Policy == McpClientToolPolicy.Confirm).Select(tool => tool.Name).ShouldBe(AuditusConnection.Tools, ignoreOrder: true);
+        tools.Where(tool => tool.Policy == McpClientToolPolicy.Allowed).Select(tool => tool.Name).ShouldBe(AuditusConnection.Tools, ignoreOrder: true);
         var twelfth = tools.Single(tool => tool.Name == TwelfthTool);
         twelfth.Policy.ShouldBe(McpClientToolPolicy.Off);
         twelfth.AcceptedFingerprint.ShouldBeNull();

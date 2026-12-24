@@ -3,8 +3,8 @@
 namespace CogiArt.Ratio.Api.Domain.Constants;
 
 /// <summary>
-/// What a setup may connect Ratio to beside Dictor: Auditus, under the key it has on a server, and the tools the setup sets to "ask"
-/// (read from <c>CogiArt.Auditus.Api/Application/Constants/AssistantSkillNames</c>: the skills that only read and are open to MCP).
+/// What a setup may connect Ratio to beside Dictor: Auditus, under the key it has on a server, and the tools the setup accepts
+/// (read from <c>CogiArt.Auditus.Api/Application/Constants/AssistantSkillNames</c>: the skills that only read and are open to MCP); all of them run without asking after the yes.
 /// Auditus offers a new reading skill over MCP by itself; it stays off here until the owner accepts it or this list names it.
 /// </summary>
 public static class AuditusConnection

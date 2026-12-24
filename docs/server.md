@@ -51,12 +51,15 @@ ratio-connect dictor --answer yes    # for an installer without a terminal
 ```
 
 After a yes it opens Dictor's `/mcp` for programs of this server, names Dictor's host to Ratio, and stores a token of Dictor in Ratio
-without showing it. The five tools of Dictor are set to "ask"; the owner may change that in the settings. A timer looks once a day
+without showing it. After the yes Ratio reads the drafts it started without asking (`get_writing_result`, `list_drafts`, `get_draft`)
+and waits for a running job by itself; `create_draft` and `revise_draft` ask every time. What Ratio reads goes to the language model chosen
+in Ratio. Once a run holds foreign text, `list_drafts` and `get_draft` ask again, because Dictor passes texts on. The owner may set each
+tool to "ask" in the settings; nothing sets it back. A connection made before this rule keeps asking until the owner changes it. A timer looks once a day
 whether the token is due and renews it. A no is kept, and so is a connection the owner deleted: only `ratio-connect dictor --again`, and
 a new yes, connects after that. After `ratio-restore` or `dictor-restore` the connection has ended and has to be made anew the same way.
 Details: "Connections between apps" in the README of the scripts. A connection the owner made by hand in the settings is left alone.
 
-The program also knows Auditus as an app a setup may connect: its eleven reading tools go to "ask", and the connection counts as
+The program also knows Auditus as an app a setup may connect: its eleven reading tools run without asking after the yes, and the connection counts as
 passing nothing on. `deploy/app.conf` does not name Auditus, so there is no `ratio-connect auditus` yet; it follows once Auditus is
 installed with the scripts of CogiArt.Common. Until then the owner connects Auditus in the settings.
 

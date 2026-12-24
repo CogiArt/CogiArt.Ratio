@@ -55,9 +55,12 @@ public static class RatioCommonSettings
         options.McpClient.MaxResultChars = MaxToolResultChars;
         options.McpClient.AppPartners =
         [
-            new KcMcpClientAppPartner(DictorConnection.App, RatioKnownApps.Dictor, RatioKnownApps.DictorServerName, DictorConnection.Tools),
             new KcMcpClientAppPartner(
-                AuditusConnection.App, RatioKnownApps.Auditus, RatioKnownApps.AuditusServerName, AuditusConnection.Tools, StaysInside: true),
+                DictorConnection.App, RatioKnownApps.Dictor, RatioKnownApps.DictorServerName, DictorConnection.Tools,
+                AllowedTools: DictorConnection.ReadingTools),
+            new KcMcpClientAppPartner(
+                AuditusConnection.App, RatioKnownApps.Auditus, RatioKnownApps.AuditusServerName, AuditusConnection.Tools, StaysInside: true,
+                AllowedTools: AuditusConnection.Tools),
         ];
 
         options.AppLink.LinkedEnabled = true;

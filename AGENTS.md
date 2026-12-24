@@ -265,7 +265,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - Dictor jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Dictor connection answers `{"status": "working",
   "jobId": ...}`, the loop itself calls that connection's `get_writing_result` with `{jobId}` (built by Ratio; only a GUID is taken from
   the result) until the job ended, without asking the model; only the final result goes through `ToolResultForModel` to the model. Only
-  when `get_writing_result` is offered as Allowed and read-only.
+  when `get_writing_result` is offered as Allowed and read-only: the setup (`ratio-connect`) sets it so after the owner's yes
+  (`DictorConnection.ReadingTools`; the question in `deploy/app.conf` belongs to that list, guard `ConnectQuestionTests`).
 - The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Ratio's system prompt (role, hard
   rules, untrusted data, state of the connections) and the tool results as the next user message (the library's provider clients have
   no tool role).
