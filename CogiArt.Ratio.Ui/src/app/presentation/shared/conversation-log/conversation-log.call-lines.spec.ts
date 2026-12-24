@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
+import { CallLineKind } from '../../../domain/constants/run.constants';
 import { answeredRun, CARD_A, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
@@ -43,6 +44,24 @@ describe('the lines about calls in the conversation', () => {
 
     const shown = Array.from(element.querySelectorAll('.ratio-message-text, .ratio-call-line')).map((node) => node.textContent?.trim());
     expect(shown).toEqual(['question', 'ratio.call-line.looked', 'ratio.call-line.no-answer', 'answer']);
+    expect(element.querySelectorAll('.ratio-call-line-failed').length).toBe(1);
+  });
+
+  it('says when entries of a list are missing and leaves out a kind it does not know', () => {
+    const { conversation, element, show } = render();
+    conversation.append({
+      ...answeredRun(RUN_A, 1),
+      messages: [{ role: 'Owner', text: 'question', segments: [] }],
+      messageCount: 1,
+      calls: [
+        { kind: 'PartlyWithheld', app: 'Dictor', afterMessage: 1 },
+        { kind: 'KindOfALaterVersion' as CallLineKind, app: 'Dictor', afterMessage: 1 },
+      ],
+    });
+    show();
+
+    const lines = Array.from(element.querySelectorAll('.ratio-call-line')).map((node) => node.textContent?.trim());
+    expect(lines).toEqual(['ratio.call-line.partly-withheld']);
     expect(element.querySelectorAll('.ratio-call-line-failed').length).toBe(1);
   });
 

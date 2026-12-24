@@ -513,9 +513,10 @@ try {
         $afterGet = Get-LastUserText $orchestration[1]
         $afterList = Get-LastUserText $orchestration[2]
         Assert-That ($afterGet -match [regex]::Escape('draft contains owner-inserted real values; not shown to the model')) 'get_draft reached the model only as the fixed notice'
-        Assert-That ($afterList -match [regex]::Escape('draft contains owner-inserted real values; not shown to the model')) 'list_drafts reached the model only as the fixed notice'
+        Assert-That ($afterList -match [regex]::Escape('This list is incomplete. Entries withheld by Ratio')) 'the list_drafts result says that it is incomplete'
+        Assert-That ($afterList -match [regex]::Escape('withheld by Ratio: holds, or may hold, real values the owner typed in; not shown to the model')) 'the marked order is withheld inside the list'
         Assert-That (($view | ConvertTo-Json -Depth 20 -Compress) -notmatch 'Einsetzwert') 'the run view does not show the value either'
-        Add-Result '3 names last' $true 'after the fill get_draft and list_drafts reached the model only as the fixed notice; the value is in no model request'
+        Add-Result '3 names last' $true 'after the fill get_draft reached the model only as the fixed notice and list_drafts with that order withheld; the value is in no model request'
     } catch { Add-Result '3 names last' $false "$_" }
 
     Write-Step 'Scenario 4a: cancel while the card waits'

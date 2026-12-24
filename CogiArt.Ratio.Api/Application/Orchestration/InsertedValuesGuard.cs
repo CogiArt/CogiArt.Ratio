@@ -43,6 +43,20 @@ public static partial class InsertedValuesGuard
         return walk.DraftSeen && (cut || walk.DraftTextUnparsed) ? DraftValueCheck.Uncheckable : DraftValueCheck.Clear;
     }
 
+    /// <summary>As <see cref="Check"/>, but content that cannot be walked is <see cref="DraftValueCheck.Uncheckable"/> (fail closed).</summary>
+    /// <param name="value">The frame of a result, or one entry of a list in it</param>
+    public static DraftValueCheck SafeCheck(JsonObject value)
+    {
+        try
+        {
+            return Check(value);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or JsonException)
+        {
+            return DraftValueCheck.Uncheckable;
+        }
+    }
+
     private static void Visit(JsonNode? node, Walk walk, int depth)
     {
         switch (node)

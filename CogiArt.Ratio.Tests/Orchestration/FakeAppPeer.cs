@@ -30,7 +30,7 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 internal sealed class FakeAppPeer : IAsyncDisposable
 {
     internal const string Route = "/mcp";
-    internal const string ListTool = "list_items";
+    internal const string ListTool = DictorListProtocol.ListDrafts;
     internal const string GetDraftTool = "get_draft";
     internal const string CreateDraftTool = DictorJobProtocol.CreateDraft;
     internal const string GetWritingResultTool = DictorJobProtocol.GetWritingResult;

@@ -33,7 +33,18 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 3. **Drafts with `insertedValues = true` are never passed to an LLM.** Dictor marks a draft whose placeholders the owner filled with
    real values; such a draft (and its text) must not enter any prompt, tool argument or summary of Ratio. Every tool result reaches
    the model only through `Application/Orchestration/ToolResultForModel.cs`, whose `InsertedValuesGuard` replaces such a result by a
-   fixed notice (also a draft cut before its mark: fail closed). Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`.
+   fixed notice (also a draft cut before its mark: fail closed). **One exception, `list_drafts` of a Dictor connection only
+   (`DraftListSplit`):** the marked entries alone are withheld. Such an entry is built anew from a positive list (the order id if it is
+   a canonical GUID, the order's `createdUtc` if it parses, written anew by Ratio, a fixed mark and notice) and nothing else of the
+   source, no title, text, state, round or draft time. Ratio's fixed text before the frame says how many entries are withheld and that
+   the list is incomplete. An entry counts as marked when the guard says anything but clear about it or one of its two flags is true. Any
+   other shape than exactly the expected one withholds the whole list, and the reason is not logged: cut, error, doubled key, unknown
+   or missing key (also inside an entry or its `latestDraft`, see `DictorListProtocol`), a nested value, a mark outside the entries, an
+   entry without a canonical id or a boolean mark, an order id that occurs twice. **These strict rules apply only once
+   `InsertedValuesGuard` finds something in the result:** a list it calls clear passes unchanged and its shape is not checked, so a
+   flag the guard does not read as true (`"insertedValues": "yes"`) alone withholds nothing. `get_draft` and every other result are
+   withheld as a whole. Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`, `DraftListWithholdingTests`,
+   `DraftListWithholdingApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
 5. Only apps on this computer. On the PC McpClient `AllowedHttpsHosts` stays empty (http to loopback only). On a server (owner
    decision 2026-12-24) its administrator may name apps of the same server in `Ratio:Hosting:SameMachineHosts`: https to those names
@@ -258,9 +269,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Lines about calls** (2026-12-23, `RunView.calls`, `CallLines`): every call without a call notice that the owner should know of
   gets one quiet line in the conversation, below the message it came after: a successful read ("Looked in {app}"; repeated reads of
   one app at one place are one line), every failed call (no answer, no access, error answer, not asked, withheld, still working, a
-  tool no app offers, a failed write; also a confirmed write that answered with an error), never after a successful write. The line
+  tool no app offers, a failed write; also a confirmed write that answered with an error), a list some entries of which are
+  withheld (`PartlyWithheld`), never after a successful write. The line
   carries the kind, the app name as the owner named it and the position only, never text of the model or of a tool result; the UI
-  owns the sentence (`ratio.call-line.*`). The loop's own job waits get a line only when they fail. Lines stand above a run's cards,
+  owns the sentence (`ratio.call-line.*`) and leaves out a kind it does not know. The loop's own job waits get a line only when they fail. Lines stand above a run's cards,
   so they count in `card-positions.helper` (a new one holds the buttons).
 - **Foreign content and connections that can pass things on** (CogiArt.Common 57077e4, 2026-12-24): `StartAsync` passes the real
   value to `BeginRun` (marked conversation, or a segment that is not the owner's speech); the loop calls `MarkForeignContent` for a
@@ -331,9 +343,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `Orchestration/ForeignText/Cases` (invented examples), measured only with the `RATIO_GOLDEN_*` variables
   (`ForeignTextGoldenModelTests`); **never run against a real model so far**. The code comparison of foreign text in the vector memory design (section 5) is a different
   thing and is not built.
-- **Known finding, not fixed: one inserted value withholds a whole draft list.** When a single entry of a `list_drafts` result
-  carries `insertedValues: true`, the model gets the fixed notice instead of the whole list, the unmarked entries included
-  (`DraftListWithholdingTests`; the entry shape was read from the writing app's source, not captured from a running app).
+- **A marked entry of a draft list is withheld alone** (hard rule 3, `DraftListSplit`). The outcome stays `Ok`, so the list counts as
+  foreign text (`ForeignSources`), and the owner gets the line `PartlyWithheld` (entries are missing; no number, no order id). A
+  wholly withheld list keeps the line `Withheld`.
+  The entry shape was read from the writing app's source, not captured from a running app.
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)
 
