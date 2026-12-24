@@ -6,6 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using CogiArt.Common.Api.Auth.Maintenance;
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.McpClient;
 using CogiArt.Ratio.Api.Infrastructure.Storage;
 using CogiArt.Ratio.Api.Infrastructure.Security;
 using CogiArt.Ratio.Api.Presentation.Hosting;
@@ -124,6 +125,22 @@ public class ServerModeApiTests
         mcpClient.HttpsHostsOnThisMachine.ShouldBeTrue();
     }
 
+    [Test]
+    public async Task Dictor_is_the_only_app_the_setup_knows_with_a_fixed_list_of_tools()
+    {
+        using var client = StartServer();
+        await client.GetAsync(SessionPath);
+
+        var partner = _factory!.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value.McpClient.AppPartners.ShouldHaveSingleItem();
+
+        partner.App.ShouldBe("dictor");
+        partner.ServerName.ShouldBe("cogiart-dictor");
+        partner.Tools.ShouldBe(["create_draft", "revise_draft", "get_writing_result", "list_drafts", "get_draft"]);
+        partner.StaysInside.ShouldBeFalse();
+        (await RunAppConnectionCommandAsync("status", "dictor")).ShouldBe((KcAppConnectionCommandLine.SucceededExitCode, "state=none"));
+        (await RunAppConnectionCommandAsync("status", "auditus")).ExitCode.ShouldBe(KcAppConnectionCommandLine.UsageExitCode);
+    }
+
     [TestCase("https://dictor.example.org")]
     [TestCase("*.example.org")]
     [TestCase("dictor.example.org:443")]
@@ -192,6 +209,14 @@ public class ServerModeApiTests
         using var error = new StringWriter();
         var exitCode = await KcOwnerCommandLine.RunAsync(_factory!.Services, args, output, error);
         return (exitCode, output.ToString() + error);
+    }
+
+    private async Task<(int ExitCode, string Output)> RunAppConnectionCommandAsync(params string[] args)
+    {
+        using var output = new StringWriter();
+        var exitCode = await KcAppConnectionCommandLine.RunAsync(
+            _factory!.Services, [KcAppConnectionCommandLine.Switch, .. args], TextReader.Null, output, TextWriter.Null);
+        return (exitCode, output.ToString().Trim());
     }
 
     private HttpClient StartServer(IReadOnlyDictionary<string, string?>? extra = null)

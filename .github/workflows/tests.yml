@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      dictor_ref:
+        description: Branch of CogiArt.Dictor for the rehearsal of both apps
+        default: main
 
 permissions:
   contents: read
@@ -120,7 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: CogiArt/CogiArt.Dictor
-          ref: main
+          ref: ${{ inputs.dictor_ref || 'main' }}
           path: dictor-checkout
           submodules: recursive
           persist-credentials: false

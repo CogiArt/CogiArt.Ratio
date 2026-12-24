@@ -30,12 +30,18 @@ app. A server refuses outgoing model and speech addresses that lead into its own
 CI installs both on one machine (`deploy/test/together.sh`): Ratio reaches Dictor over https, lists its tools and has it write a
 draft, with a stand-in of fixed answers in place of a model. No real model is part of it.
 
-1. In the called app, open `/mcp` for programs of this server (Dictor: `Dictor__Mcp__AllowFromSameMachine=true`, restart) and create
-   a token there.
-2. On the server, write its public host name into `/etc/ratio/same-server-names`, one per line.
-3. In `/etc/ratio/ratio.env` set `Ratio__Hosting__SameMachineHosts__0=<that name>`.
-4. Run setup again (it writes `/etc/ratio/hosts`) and `systemctl restart ratio`.
-5. In Ratio connect to `https://<that name>/mcp` with the token.
+Both apps are installed and have started once. Then, as root:
+
+```
+ratio-connect dictor                 # asks once, yes or no
+ratio-connect dictor --answer yes    # for an installer without a terminal
+```
+
+After a yes it opens Dictor's `/mcp` for programs of this server, names Dictor's host to Ratio, and stores a token of Dictor in Ratio
+without showing it. The five tools of Dictor are set to "ask"; the owner may change that in the settings. A timer looks once a day
+whether the token is due and renews it. A no is kept, and so is a connection the owner deleted: only `ratio-connect dictor --again`, and
+a new yes, connects after that. After `ratio-restore` or `dictor-restore` the connection has ended and has to be made anew the same way.
+Details: "Connections between apps" in the README of the scripts. A connection the owner made by hand in the settings is left alone.
 
 ## What Ratio brings
 

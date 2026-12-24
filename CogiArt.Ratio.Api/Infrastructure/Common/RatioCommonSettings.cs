@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.McpClient;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Infrastructure.Llm;
@@ -16,7 +17,8 @@ namespace CogiArt.Ratio.Api.Infrastructure.Common;
 /// area requires it); the McpClient area on with its own token purpose, no https host allowed here (on a PC
 /// plain http to loopback reaches the apps of this PC; on a server <c>RatioHostingSettings</c> allows https to the hosts the
 /// administrator named, and the library refuses plain http there) and a call budget per run that holds Ratio's tool calls and its job waits together
-/// (<see cref="RatioOrchestrationOptions.LibraryCallsPerRun"/>), framed results up to <see cref="MaxToolResultChars"/>; the Speech area on for the microphone of the shared bar (its address and
+/// (<see cref="RatioOrchestrationOptions.LibraryCallsPerRun"/>), framed results up to <see cref="MaxToolResultChars"/>, and Dictor as the only app a setup may connect
+/// (<see cref="DictorConnection"/>; it counts as passing things on, because Dictor sends texts to its language model); the Speech area on for the microphone of the shared bar (its address and
 /// key come from <see cref="RatioSpeechSettings"/>); the linked side of AppLink on (Ratio pulls its AI providers from the app the owner
 /// connects it to, Auditus), with its own secret purpose. The MCP server, Devices and the AppLink source stay off.
 /// </summary>
@@ -50,6 +52,8 @@ public static class RatioCommonSettings
         options.McpClient.AllowedHttpsHosts = [];
         options.McpClient.MaxToolCallsPerRun = RatioOrchestrationOptions.LibraryCallsPerRun;
         options.McpClient.MaxResultChars = MaxToolResultChars;
+        options.McpClient.AppPartners =
+            [new KcMcpClientAppPartner(DictorConnection.App, RatioKnownApps.Dictor, RatioKnownApps.DictorServerName, DictorConnection.Tools)];
 
         options.AppLink.LinkedEnabled = true;
         options.AppLink.SecretPurpose = DataProtectionSetup.AppLinkSecretPurpose;

@@ -5,6 +5,7 @@ using CogiArt.Common.Api.Auth.Maintenance;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.Llm.Settings;
+using CogiArt.Common.Api.McpClient;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Infrastructure.Common;
 using CogiArt.Ratio.Api.Infrastructure.Persistence;
@@ -44,6 +45,11 @@ var app = builder.Build();
 if (KcOwnerCommandLine.IsRequested(args))
 {
     return await KcOwnerCommandLine.RunAsync(app.Services, args, Console.Out, Console.Error);
+}
+
+if (KcAppConnectionCommandLine.IsRequested(args))
+{
+    return await KcAppConnectionCommandLine.RunAsync(app.Services, args, Console.In, Console.Out, Console.Error);
 }
 
 if (!EF.IsDesignTime)

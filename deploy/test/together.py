@@ -1,9 +1,9 @@
 # Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
-"""The owner connects the installed Ratio to the installed Dictor of the same server and has a draft written (together.sh).
+"""The owner finds the installed Ratio connected to the installed Dictor of the same server and has a draft written (together.sh).
 
 Usage: together.py <ratio-client.py> <ratio-url> <ratio-state> <dictor-client.py> <dictor-url> <dictor-state>
-Both owners are already set up by their own rehearsal clients, whose saved sessions are used. The token of the connection passes from
-one app to the other inside this process only and is never printed. The model of both apps is the stand-in of together_llm.py.
+Both owners are already set up by their own rehearsal clients, whose saved sessions are used. ratio-connect made the connection and its
+token; the owner sees both in the lists. The model of both apps is the stand-in of together_llm.py.
 Three orders: Dictor without a model (not done, nothing stored), with one (one draft, nothing released), and with Ratio's token
 revoked after the card appeared (refused, nothing stored).
 """
@@ -20,6 +20,7 @@ MODEL = "rehearsal-model"
 # The marker by which the stand-in knows the owner's order.
 QUESTION = "REHEARSAL-ORDER: please write a short note."
 RUN_SECONDS = 120
+DICTOR_TOOLS = ("create_draft", "revise_draft", "get_writing_result", "list_drafts", "get_draft")
 
 
 def owner(source, name, base, state_file):
@@ -58,13 +59,15 @@ def use_stand_in(client, app, task):
     send(client, app, "PUT", f"/api/llm/tasks/{task}", {"modelId": MODEL})
 
 
-def accept_tools(ratio, connection_id):
-    """The writing tool asks on every call, the job's result is read without a card."""
+def allow_results(ratio, connection_id):
+    """Every tool asks as the setup left it; the owner then lets the job's result be read without a card."""
     tools = ratio.json(f"/api/mcp-client/connections/{connection_id}/tools")
-    for name, policy in (("create_draft", "Confirm"), ("get_writing_result", "Allowed")):
-        tool = next(item for item in tools if item["name"] == name)
-        send(ratio, "Ratio", "PUT", f"/api/mcp-client/tools/{tool['id']}/policy",
-             {"policy": policy, "fingerprint": tool["seenFingerprint"]})
+    policies = {item["name"]: item["policy"] for item in tools}
+    if policies != dict.fromkeys(DICTOR_TOOLS, "Confirm"):
+        sys.exit(f"The setup did not set exactly the known tools to ask: {policies}")
+    tool = next(item for item in tools if item["name"] == "get_writing_result")
+    send(ratio, "Ratio", "PUT", f"/api/mcp-client/tools/{tool['id']}/policy",
+         {"policy": "Allowed", "fingerprint": tool["seenFingerprint"]})
 
 
 def settled(ratio, run):
@@ -104,26 +107,32 @@ def expect_not_done(ratio, dictor, kind, before_click=None):
 def main():
     ratio = owner(sys.argv[1], "ratio_client", sys.argv[2], sys.argv[3])
     dictor = owner(sys.argv[4], "dictor_client", sys.argv[5], sys.argv[6])
-    created = dictor.json("/api/mcp/tokens", {"label": "Ratio", "scope": "own-orders"}, expect=(201,))
-    token = created["token"]
-
-    def connection(key, address):
-        return {"key": key, "name": "Dictor", "baseUrl": address, "token": token, "reachesOutside": False}
+    tokens = dictor.json("/api/mcp/tokens")
+    if [(token["issuedFor"], token["scope"], token["state"]) for token in tokens] != [("ratio", "own-orders", "Active")]:
+        sys.exit(f"Dictor does not show exactly the one token issued for Ratio: {tokens}")
 
     # On a server a plain http address is refused, also one of this machine.
-    refused = ratio.call("/api/mcp-client/connections", connection("plain", "http://127.0.0.1:1/mcp"), expect=(400,))
+    refused = ratio.call("/api/mcp-client/connections", {
+        "key": "plain", "name": "Plain", "baseUrl": "http://127.0.0.1:1/mcp", "token": "rehearsal-value-of-no-app",
+        "reachesOutside": False}, expect=(400,))
     if b"must start with https" not in refused:
         sys.exit(f"The plain address was refused for another reason: {refused[:400]!r}")
-    ratio.call("/api/mcp-client/connections", connection("dictor", sys.argv[5] + "/mcp"), expect=(200, 201))
-    added = ratio.json("/api/mcp-client/connections")
-    ratio.call(f"/api/mcp-client/connections/{added[0]['id']}/test", {}, expect=(200,))
+    connections = ratio.json("/api/mcp-client/connections")
+    if len(connections) != 1:
+        sys.exit(f"Expected the one connection of the setup: {connections}")
+    connection = f"/api/mcp-client/connections/{connections[0]['id']}"
+    ratio.call(f"{connection}/test", {}, expect=(200,))
     seen = ratio.json("/api/mcp-client/connections")[0]
-    if seen["lastStatus"] != "Ok" or seen["serverName"] != "cogiart-dictor" or seen["toolCounts"]["new"] != 5:
-        sys.exit(f"Ratio did not reach Dictor: {seen['lastStatus']}, server {seen['serverName']}")
-    print(f"connected: {seen['serverName']} {seen['serverVersion']}, {seen['toolCounts']['new']} new tools")
+    if (seen["key"], seen["baseUrl"], seen["madeBySetup"], seen["reachesOutside"]) != ("dictor", sys.argv[5] + "/mcp", True, True):
+        sys.exit(f"The setup stored another connection: {seen}")
+    if seen["lastStatus"] != "Ok" or seen["serverName"] != "cogiart-dictor" or seen["toolCounts"]["accepted"] != len(DICTOR_TOOLS):
+        sys.exit(f"Ratio did not reach Dictor: {seen['lastStatus']}, server {seen['serverName']}, tools {seen['toolCounts']}")
+    print(f"connected: {seen['serverName']} {seen['serverVersion']}, {seen['toolCounts']['accepted']} tools on ask")
+    # The owner's own decision: with it a result is read without another card after Dictor's first answer.
+    send(ratio, "Ratio", "PUT", connection, {"name": seen["name"], "enabled": True, "reachesOutside": False})
 
     use_stand_in(ratio, "Ratio", "orchestration")
-    accept_tools(ratio, added[0]["id"])
+    allow_results(ratio, seen["id"])
     expect_not_done(ratio, dictor, "JobNoModel")
 
     use_stand_in(dictor, "Dictor", "writing")
@@ -142,7 +151,7 @@ def main():
     print("done: one draft in Dictor, nothing released, Ratio named the order")
 
     expect_not_done(ratio, dictor, "Refused",
-                    before_click=lambda: send(dictor, "Dictor", "DELETE", f"/api/mcp/tokens/{created['id']}"))
+                    before_click=lambda: send(dictor, "Dictor", "DELETE", f"/api/mcp/tokens/{tokens[0]['id']}"))
 
 
 if __name__ == "__main__":
