@@ -36,7 +36,9 @@ public class DraftListWithholdingApiTests
         message.ShouldContain(DraftListSample.Subject(DraftListSample.FirstOrder));
         message.ShouldContain(DraftListSample.MarkedOrder);
         message.ShouldContain(DraftListSample.Subject(DraftListSample.LastOrder));
-        run.GetProperty("calls").EnumerateArray().Single().GetProperty("kind").GetString().ShouldBe(nameof(CallLineKind.Looked));
+        var line = run.GetProperty("calls").EnumerateArray().Single();
+        line.GetProperty("kind").GetString().ShouldBe(nameof(CallLineKind.PartlyWithheld));
+        line.GetRawText().ShouldNotContain(DraftListSample.MarkedOrder);
         await ShouldBeNowhereAsync(bed, run, logs);
     }
 

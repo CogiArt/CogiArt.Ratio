@@ -69,6 +69,10 @@ public static class ToolResultForModel
         return Plain(functionName, result.Outcome.ToString(), result.Text);
     }
 
+    /// <summary>True when the model got the answer without some of its entries: only then Ratio's text stands beside a frame.</summary>
+    /// <param name="modelResult">A result as built by <see cref="Of"/></param>
+    public static bool IsPartlyWithheld(JsonObject modelResult) => modelResult.ContainsKey(TextKey) && modelResult.ContainsKey(ResultKey);
+
     /// <summary>A finished job whose answer is cut: nothing of it is shown.</summary>
     /// <param name="functionName">The name the model called</param>
     public static JsonObject DoneTooLong(string functionName) => Plain(functionName, DoneOutcome, OrchestrationTexts.DoneTooLong);

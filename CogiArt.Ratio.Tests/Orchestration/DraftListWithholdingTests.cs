@@ -76,6 +76,20 @@ public class DraftListWithholdingTests
     }
 
     [Test]
+    public void A_list_without_its_marked_entries_still_counts_as_foreign_text()
+    {
+        var split = ForModel(Frame(DraftListSample.OneMarkedBetweenTwo()));
+        var whole = ForModel(Frame(DraftListSample.OneMarkedBetweenTwo()[..^2]));
+        var clear = ForModel(Frame(DraftListSample.Answer(DraftListSample.Plain(DraftListSample.FirstOrder))));
+
+        ForeignSources.Of(split).ShouldNotBeNull().Connection.ShouldBe(OrchestrationTestBed.ConnectionName);
+        ForeignSources.Of(whole).ShouldBeNull();
+        ToolResultForModel.IsPartlyWithheld(split).ShouldBeTrue();
+        ToolResultForModel.IsPartlyWithheld(whole).ShouldBeFalse();
+        ToolResultForModel.IsPartlyWithheld(clear).ShouldBeFalse();
+    }
+
+    [Test]
     public void The_source_frame_is_not_changed()
     {
         var frame = Frame(DraftListSample.OneMarkedBetweenTwo());

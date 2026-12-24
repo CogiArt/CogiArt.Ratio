@@ -6,7 +6,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// Decides the line a call without a call notice (<see cref="CallNotices"/>) gets in the conversation, from its metadata only: a
-/// successful read says where Ratio looked, every failed call says so (a write with one kind, a read by what went wrong; an outcome
+/// successful read says where Ratio looked (and whether entries of the list are missing), every failed call says so (a write with one
+/// kind, a read by what went wrong; an outcome
 /// this version does not know counts as not asked), a successful write and a waiting or declined call get none.
 /// </summary>
 public static class CallLines
@@ -15,10 +16,12 @@ public static class CallLines
     /// <param name="reads">True for a tool accepted as read-only</param>
     /// <param name="withheld">True when the answer was not given to the model (owner-inserted values)</param>
     /// <param name="working">True when the app still works on the answer</param>
-    public static CallLineKind? Of(McpClientCallOutcome outcome, bool reads, bool withheld, bool working) => outcome switch
+    /// <param name="partlyWithheld">True when only some entries of the answer were not given to the model</param>
+    public static CallLineKind? Of(McpClientCallOutcome outcome, bool reads, bool withheld, bool working, bool partlyWithheld = false) => outcome switch
     {
         McpClientCallOutcome.RequiresConfirmation or McpClientCallOutcome.Declined => null,
         McpClientCallOutcome.Ok when withheld => CallLineKind.Withheld,
+        McpClientCallOutcome.Ok when partlyWithheld => CallLineKind.PartlyWithheld,
         McpClientCallOutcome.Ok when working => CallLineKind.StillWorking,
         McpClientCallOutcome.Ok => reads ? CallLineKind.Looked : null,
         _ when !reads => CallLineKind.WriteFailed,

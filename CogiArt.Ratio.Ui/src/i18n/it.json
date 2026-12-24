@@ -38,6 +38,7 @@
   "ratio.call-line.no-answer": "{{app}} non ha risposto, quindi mancano le informazioni da lì.",
   "ratio.call-line.no-such-tool": "Ratio ha cercato qualcosa che nessuna app collegata offre.",
   "ratio.call-line.not-asked": "Ratio non ha potuto interrogare {{app}}, quindi mancano le informazioni da lì.",
+  "ratio.call-line.partly-withheld": "Controllato in {{app}}. Ratio non legge le voci che contengono i tuoi valori; mancano nella risposta.",
   "ratio.call-line.still-working": "{{app}} sta ancora lavorando, quindi la risposta non c’è ancora.",
   "ratio.call-line.withheld": "{{app}} ha una risposta che contiene i tuoi valori. Ratio non la legge, quindi manca.",
   "ratio.call-line.write-failed": "{{app}} non ha fatto ciò che Ratio ha chiesto, oppure ha risposto con un errore. Controlla in {{app}}.",

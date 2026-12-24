@@ -56,4 +56,12 @@ public class CallLinesTests
         CallLines.Of(McpClientCallOutcome.Ok, reads: true, withheld: true, working: false).ShouldBe(CallLineKind.Withheld);
         CallLines.Of(McpClientCallOutcome.Ok, reads: false, withheld: false, working: true).ShouldBe(CallLineKind.StillWorking);
     }
+
+    [Test]
+    public void An_answer_without_some_of_its_entries_has_a_line_of_its_own_and_a_wholly_withheld_one_keeps_its_line()
+    {
+        CallLines.Of(McpClientCallOutcome.Ok, reads: true, withheld: false, working: false, partlyWithheld: true).ShouldBe(CallLineKind.PartlyWithheld);
+        CallLines.Of(McpClientCallOutcome.Ok, reads: true, withheld: true, working: false, partlyWithheld: true).ShouldBe(CallLineKind.Withheld);
+        ((int)CallLineKind.PartlyWithheld).ShouldBe(9);
+    }
 }

@@ -224,8 +224,9 @@ export class ConversationLogComponent {
     return this.draftUrl(note) === null ? DRAFT_AS_SENTENCE : DRAFT_AS_LINK;
   }
 
+  /** The lines after a message; a kind this version of the page does not know has no sentence and is left out. */
   linesAt(run: RunView, position: number): readonly CallLine[] {
-    return (run.calls ?? []).filter((line) => line.afterMessage === position);
+    return (run.calls ?? []).filter((line) => line.afterMessage === position && Object.hasOwn(CALL_LINE_KEYS, line.kind));
   }
 
   callLineKey(line: CallLine): string {

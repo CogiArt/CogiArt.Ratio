@@ -266,9 +266,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Lines about calls** (2026-12-23, `RunView.calls`, `CallLines`): every call without a call notice that the owner should know of
   gets one quiet line in the conversation, below the message it came after: a successful read ("Looked in {app}"; repeated reads of
   one app at one place are one line), every failed call (no answer, no access, error answer, not asked, withheld, still working, a
-  tool no app offers, a failed write; also a confirmed write that answered with an error), never after a successful write. The line
+  tool no app offers, a failed write; also a confirmed write that answered with an error), a list some entries of which are
+  withheld (`PartlyWithheld`), never after a successful write. The line
   carries the kind, the app name as the owner named it and the position only, never text of the model or of a tool result; the UI
-  owns the sentence (`ratio.call-line.*`). The loop's own job waits get a line only when they fail. Lines stand above a run's cards,
+  owns the sentence (`ratio.call-line.*`) and leaves out a kind it does not know. The loop's own job waits get a line only when they fail. Lines stand above a run's cards,
   so they count in `card-positions.helper` (a new one holds the buttons).
 - **Foreign content and connections that can pass things on** (CogiArt.Common 57077e4, 2026-12-24): `StartAsync` passes the real
   value to `BeginRun` (marked conversation, or a segment that is not the owner's speech); the loop calls `MarkForeignContent` for a
@@ -340,7 +341,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`ForeignTextGoldenModelTests`); **never run against a real model so far**. The code comparison of foreign text in the vector memory design (section 5) is a different
   thing and is not built.
 - **A marked entry of a draft list is withheld alone** (hard rule 3, `DraftListSplit`). The outcome stays `Ok`, so the list counts as
-  foreign text and the owner's line says "Looked in {app}"; the line does not tell that an entry is missing, the model is asked to.
+  foreign text (`ForeignSources`), and the owner gets the line `PartlyWithheld` (entries are missing; no number, no order id). A
+  wholly withheld list keeps the line `Withheld`.
   The entry shape was read from the writing app's source, not captured from a running app.
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)

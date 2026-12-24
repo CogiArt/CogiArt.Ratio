@@ -28,7 +28,8 @@ export type CallNoticeKind =
   | 'JobInsertedValues'
   | 'JobEmptyText';
 export type CallLineKind =
-  'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed';
+  'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
+  | 'PartlyWithheld';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -137,6 +138,7 @@ export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   StillWorking: 'ratio.call-line.still-working',
   NoSuchTool: 'ratio.call-line.no-such-tool',
   WriteFailed: 'ratio.call-line.write-failed',
+  PartlyWithheld: 'ratio.call-line.partly-withheld',
 };
 
 export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {

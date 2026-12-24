@@ -431,10 +431,12 @@ public sealed class OrchestrationRunLoop(
 
     private static void AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)
     {
-        var withheld = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName))[ToolResultForModel.OutcomeKey]?.GetValue<string>()
-            == ToolResultForModel.WithheldOutcome;
+        var forModel = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName));
+        var withheld = forModel[ToolResultForModel.OutcomeKey]?.GetValue<string>() == ToolResultForModel.WithheldOutcome;
         var working = state.Toolset.JobWaitKey(functionName) is not null && DictorJobStatus.WorkingJobId(result) is not null;
-        state.AddCallLine(CallLines.Of(result.Outcome, state.Toolset.Reads(functionName), withheld, working), app);
+        var line = CallLines.Of(
+            result.Outcome, state.Toolset.Reads(functionName), withheld, working, ToolResultForModel.IsPartlyWithheld(forModel));
+        state.AddCallLine(line, app);
     }
 
     /// <summary>What the owner is told about how a job ended; for an unknown end with the job's number.</summary>
