@@ -108,6 +108,7 @@
   "ratio.confirm.plain.dictor-save-draft.content": "Der Text des Entwurfs",
   "ratio.confirm.plain.dictor-save-draft.effect": "Der Entwurf geht an niemanden. Kein KI-Modell ändert den Text.",
   "ratio.confirm.plain.dictor-save-draft.what": "{{app}} speichert den Text unten Wort für Wort als neuen Entwurf.",
+  "ratio.confirm.restricted": "Diese Sitzung ist eingeschränkt: Du kannst hier nur ablehnen, nicht erlauben. Mit dem Ablehnen endet die Anfrage.",
   "ratio.confirm.source-dated": "{{app}}, vom {{date}}",
   "ratio.confirm.source-pasted": "eingefügtem Text",
   "ratio.confirm.source-remembered-pasted": "gemerktem eingefügtem Text",

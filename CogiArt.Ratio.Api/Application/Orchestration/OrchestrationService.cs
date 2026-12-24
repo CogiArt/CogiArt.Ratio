@@ -191,7 +191,8 @@ public sealed class OrchestrationService(
     /// <summary>
     /// Starts the owner's decision on a waiting call of a run: refused when the run or the call is unknown to this owner or already being
     /// decided, or while another run of the owner works. The caller (the owner's confirmation route only) confirms or declines on
-    /// <see cref="OrchestrationDecisionLease.Run"/> and then hands the outcome to <see cref="ContinueDecisionAsync"/>.
+    /// <see cref="OrchestrationDecisionLease.Run"/> and then hands the outcome to <see cref="ContinueDecisionAsync"/> or ends the run
+    /// (<see cref="EndDecisionAsync"/>).
     /// </summary>
     /// <param name="runId">The run</param>
     /// <param name="pendingId">The waiting call</param>
@@ -241,6 +242,20 @@ public sealed class OrchestrationService(
 
         runner.Launch(state, lease.HandOver(), (loop, cancellation) => loop.DecidedAsync(state, pending, decision, cancellation));
         return await ViewAsync(state.View(), true, cancellationToken);
+    }
+
+    /// <summary>
+    /// Ends the run after a decline in a session opened with a recovery code: it stops at once with every card it still had, nothing
+    /// goes to the background, so neither the model nor a tool is called again. Answers with the run's view without the memory part,
+    /// which such a session must not see.
+    /// </summary>
+    /// <param name="lease">The decision started by <see cref="BeginDecisionAsync"/>; the caller disposes it, which frees the gate</param>
+    /// <param name="cancellationToken">Cancels the read of the connections for the view (the run has ended already)</param>
+    public async Task<RunView> EndDecisionAsync(OrchestrationDecisionLease lease, CancellationToken cancellationToken)
+    {
+        lease.State.Stop(OrchestrationStopReason.Cancelled);
+        logger.LogInformation("Orchestration run {RunId}: ended by a decline in a restricted session", lease.State.Id);
+        return await ViewAsync(lease.State.View(), false, cancellationToken);
     }
 
     private async Task<RunView> ViewAsync(RunView view, bool withMemory, CancellationToken cancellationToken)

@@ -108,6 +108,7 @@
   "ratio.confirm.plain.dictor-save-draft.content": "Le texte du brouillon",
   "ratio.confirm.plain.dictor-save-draft.effect": "Le brouillon n’est envoyé à personne. Aucun modèle d’IA ne modifie le texte.",
   "ratio.confirm.plain.dictor-save-draft.what": "{{app}} enregistre le texte ci-dessous mot pour mot comme nouveau brouillon.",
+  "ratio.confirm.restricted": "Cette session est restreinte : tu peux seulement refuser ici, pas autoriser. Le refus met fin à la demande.",
   "ratio.confirm.source-dated": "{{app}}, du {{date}}",
   "ratio.confirm.source-pasted": "texte collé",
   "ratio.confirm.source-remembered-pasted": "texte collé mémorisé",
