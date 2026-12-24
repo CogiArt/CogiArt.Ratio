@@ -11,6 +11,8 @@
  * Also that Dictor asked back, the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * On a card without plain words Allow rests, focusable and saying why, until its arguments are measured and nothing of them is hidden
  * or all was shown once; a click on a resting Allow does nothing. Decline never rests.
+ * In a restricted session (opened with a recovery code) a card has no Allow, only Decline, and says so; a change of the restriction
+ * holds the card buttons.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
@@ -22,7 +24,7 @@ import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
-import { KcRefuseHeldKeyDirective, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
+import { KcRefuseHeldKeyDirective, KcSessionRestrictionService, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
 import { KcItemJumpService } from '@cogiart/common/frame';
 import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
@@ -98,6 +100,8 @@ export class ConversationLogComponent {
   private readonly jumps = this.hosted() ? inject(KcItemJumpService) : null;
   private readonly shellJumps = this.jumps?.offered() === true;
   private readonly session = inject(SessionStateService);
+  readonly restricted = inject(KcSessionRestrictionService).restricted;
+  private shownRestricted = this.restricted();
   private readonly refusedJumps = signal<ReadonlySet<string>>(new Set());
   private shownDrafts: ReadonlyMap<string, string> = new Map();
   private readonly draftForms = computed(
@@ -136,7 +140,9 @@ export class ConversationLogComponent {
       const forms = this.draftForms();
       const swapped = [...forms].some(([note, form]) => this.shownDrafts.has(note) && this.shownDrafts.get(note) !== form);
       this.shownDrafts = forms;
-      if (swapped && this.conversation.waiting()) {
+      const restrictionChanged = this.restricted() !== this.shownRestricted;
+      this.shownRestricted = this.restricted();
+      if ((swapped || restrictionChanged) && this.conversation.waiting()) {
         this.conversation.holdCards();
       }
       if ((appeared && !aimed) || (pushed && this.followEnd)) {
@@ -167,6 +173,10 @@ export class ConversationLogComponent {
   }
 
   allow(run: RunView, pending: PendingConfirmation): void {
+    if (this.restricted()) {
+      return;
+    }
+
     const box = this.argumentBox(pending);
     const wasResting = this.resting(pending);
     box?.measure();

@@ -65,20 +65,24 @@
         <p class="ratio-confirm-expires">
           {{ 'ratio.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
         </p>
-        @if (resting(pending)) {
+        @if (restricted()) {
+          <p class="ratio-confirm-restricted">{{ 'ratio.confirm.restricted' | translate }}</p>
+        } @else if (resting(pending)) {
           <p class="ratio-confirm-resting" [attr.id]="'ratio-confirm-resting-' + pending.id">{{ restingReason(pending) | translate }}</p>
         }
         <div class="ratio-confirm-actions" kcRefuseHeldKey>
-          <button
-            type="button"
-            class="btn btn-primary ratio-confirm-approve"
-            [disabled]="!conversation.canDecide(run)"
-            [attr.aria-disabled]="resting(pending) ? 'true' : null"
-            [attr.aria-describedby]="resting(pending) ? 'ratio-confirm-resting-' + pending.id : null"
-            (click)="allow(run, pending)"
-          >
-            {{ 'ratio.confirm.approve' | translate }}
-          </button>
+          @if (!restricted()) {
+            <button
+              type="button"
+              class="btn btn-primary ratio-confirm-approve"
+              [disabled]="!conversation.canDecide(run)"
+              [attr.aria-disabled]="resting(pending) ? 'true' : null"
+              [attr.aria-describedby]="resting(pending) ? 'ratio-confirm-resting-' + pending.id : null"
+              (click)="allow(run, pending)"
+            >
+              {{ 'ratio.confirm.approve' | translate }}
+            </button>
+          }
           <button
             type="button"
             class="btn btn-secondary ratio-confirm-decline"

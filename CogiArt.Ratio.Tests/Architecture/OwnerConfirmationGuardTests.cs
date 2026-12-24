@@ -18,7 +18,7 @@ public class OwnerConfirmationGuardTests
 {
     private static readonly string[] ConfirmTokens = ["ConfirmAsync", "DeclineAsync"];
 
-    private static readonly string[] DecisionTokens = ["BeginDecisionAsync", "ContinueDecision"];
+    private static readonly string[] DecisionTokens = ["BeginDecisionAsync", "ContinueDecision", "EndDecision"];
 
     private static readonly string[] DecisionFiles =
         ["Presentation/Endpoints/OwnerConfirmationEndpoint.cs", "Application/Orchestration/OrchestrationService.cs"];

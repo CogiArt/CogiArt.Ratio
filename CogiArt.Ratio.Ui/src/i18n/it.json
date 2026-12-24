@@ -108,6 +108,7 @@
   "ratio.confirm.plain.dictor-save-draft.content": "Il testo della bozza",
   "ratio.confirm.plain.dictor-save-draft.effect": "La bozza non viene inviata a nessuno. Nessun modello di IA modifica il testo.",
   "ratio.confirm.plain.dictor-save-draft.what": "{{app}} salva il testo qui sotto parola per parola come nuova bozza.",
+  "ratio.confirm.restricted": "Questa sessione è limitata: qui puoi solo rifiutare, non consentire. Con il rifiuto la richiesta termina.",
   "ratio.confirm.source-dated": "{{app}}, in data {{date}}",
   "ratio.confirm.source-pasted": "testo incollato",
   "ratio.confirm.source-remembered-pasted": "testo incollato memorizzato",

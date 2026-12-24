@@ -14,7 +14,7 @@ namespace CogiArt.Ratio.Tests.Api;
 /// <summary>
 /// Every route below <c>/api</c> needs the owner's session, except the anonymous session routes of the Auth area (state, setup, sign-in,
 /// sign-out), the identity ping of the desktop shell (this
-/// computer only, checked by the library) and the 404 fallback of unknown API paths, and every route that needs the session also carries the recovery gate (a session opened with a recovery code may only read).
+/// computer only, checked by the library) and the 404 fallback of unknown API paths, and every route that needs the session also carries the recovery gate (a session opened with a recovery code may only read, and decline a waiting confirmation).
 /// A new route without either fails here.
 /// </summary>
 [TestFixture]

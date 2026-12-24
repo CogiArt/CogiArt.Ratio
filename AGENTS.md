@@ -243,6 +243,14 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   never names a run whose read failed, and takes the current conversation when the run of the address is gone.
 - The confirmation route confirms inside its request (hard rule 2, the guard pins that file), then hands the library's result to
   `ContinueDecision`, which continues the run in the background and answers at once.
+- **Restricted session (opened with a recovery code) at a card (2026-12-24): it may decline, never allow.** The confirmation route lets it
+  in; anything but exactly `Decline` is refused before the decision begins (`403` with the library's `X-Kc-Restricted`, no body), so the
+  card keeps waiting for a normal session. Its decline **ends the run at once** (`EndDecisionAsync`: `Stopped`, `Cancelled`, further
+  cards of the run dropped): no background work, no model or tool call, no memory part in the answer. In a normal session a decline still
+  goes back to the model. Start, cancel, "New conversation" and the memory stay closed to a restricted session. The card
+  (`ratio-conversation-log`, the only one: main page, past conversation and `/panel`) then has no Allow and says so
+  (`ratio.confirm.restricted`), read from the library's `KcSessionRestrictionService`; a change of the restriction holds the buttons.
+  Tests: `RestrictedSessionDecisionApiTests`, `conversation-log.restricted-session.spec.ts`.
 - **Readiness (2026-12-23):** `GET api/readiness` answers the same notices as a run (`ConnectionNotices`, plus `NoModel`) from the
   stored connection state, without calling another app or a model. The shell reads it when the main page shows, becomes visible or a
   run ends, so a new owner sees what is missing before the first request; while a run works or waits the run's own notices show.
@@ -522,8 +530,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   `Pending` the store is not read at all (known limit): a run that waits for a confirmation or is still working returns the snapshot
   as is, so a withdrawn item stays listed there until the pass has finished. A failing read makes the part `Unavailable`: it keeps the
   cap, incomplete and command-discarded flags, drops cards, items, `activeItems` and contradiction hints, and a warning is logged. A
-  recovery-restricted session gets no memory part and no store read and never reaches cancel or decision. Guards: `MemoryRunViewCurrentTests`, UI
-  contract spec `main-page.memory-contract.spec.ts`. Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
+  recovery-restricted session gets no memory part and no store read, also in the answer to its decline, and never reaches cancel.
+  Guards: `MemoryRunViewCurrentTests`, `RestrictedSessionDecisionApiTests`, UI contract spec `main-page.memory-contract.spec.ts`. Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
   item it would replace). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it sets the UI-only state `Late`.
   **Under a run the owner sees memory lines only when there is something to tell** (2026-12-23): no line while the pass runs, for
   `None`, `NotNoted` (also after a cancel or failure) or `Late`; cards, stored items, the full-memory, discarded-command,
