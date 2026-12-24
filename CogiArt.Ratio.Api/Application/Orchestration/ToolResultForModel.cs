@@ -14,7 +14,9 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// notice; a result the guard cannot walk is withheld too (fail closed). Only in Dictor's order list the marked entries alone are
 /// withheld (<see cref="DraftListSplit"/>); Ratio's text before the frame then says how many, and that the list is incomplete.
 /// Dictor must also say that there are no such values: without a boolean mark a result of its reading tools and a finished draft of its
-/// job tools are withheld (<see cref="RequiredInsertedMark"/>); of the draft the model learns that it is written.
+/// job tools are withheld (<see cref="RequiredInsertedMark"/>). Of a job answer that could not be checked the
+/// model learns that the draft is written when the answer readably says done, else that it may be, and in both cases not to send the
+/// order again.
 /// A call whose outcome is unknown is told only by the library's fixed notice (<see cref="McpClientOutcomeUnknownTexts"/>: it may have
 /// run, do not retry, the owner checks in the app). Every other end of a call is told by its outcome and the library's fixed text.
 /// </summary>
@@ -60,13 +62,13 @@ public static class ToolResultForModel
                 check = DraftValueCheck.MarkMissing;
             }
 
+            var ofJob = ofDictor && RequiredInsertedMark.IsJobAnswer(frame);
             return check switch
             {
                 DraftValueCheck.InsertedValues => Plain(functionName, WithheldOutcome, OrchestrationTexts.InsertedValuesWithheld),
+                DraftValueCheck.Uncheckable or DraftValueCheck.MarkMissing when ofJob => Plain(functionName, WithheldOutcome, JobText(result)),
                 DraftValueCheck.Uncheckable => Plain(functionName, WithheldOutcome, OrchestrationTexts.DraftUncheckableWithheld),
-                DraftValueCheck.MarkMissing => Plain(functionName, WithheldOutcome, DictorJobStatus.Read(result) == DictorJobAnswer.Done
-                    ? OrchestrationTexts.FinishedDraftWithheld
-                    : OrchestrationTexts.InsertedMarkMissingWithheld),
+                DraftValueCheck.MarkMissing => Plain(functionName, WithheldOutcome, OrchestrationTexts.InsertedMarkMissingWithheld),
                 _ => new JsonObject
                 {
                     [ToolKey] = functionName,
@@ -92,6 +94,10 @@ public static class ToolResultForModel
     /// <param name="app">The connection (app) the call went to</param>
     public static JsonObject OutcomeUnknown(string functionName, string app) =>
         Plain(functionName, nameof(McpClientCallOutcome.OutcomeUnknown), McpClientOutcomeUnknownTexts.For(app));
+
+    private static string JobText(McpClientCallResult result) => DictorJobStatus.Read(result) == DictorJobAnswer.Done
+        ? OrchestrationTexts.FinishedDraftWithheld
+        : OrchestrationTexts.JobAnswerWithheld;
 
     /// <param name="functionName">The name the model called</param>
     /// <param name="outcome">The outcome name</param>

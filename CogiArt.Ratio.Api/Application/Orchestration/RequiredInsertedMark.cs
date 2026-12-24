@@ -14,9 +14,10 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// object with an order or draft id needs its own mark, and no key of that name, in any letter case, may hold anything but a boolean. An
 /// order without a draft and an empty list need none beyond that. Anything that cannot be read as Dictor's whole frame is withheld, and
 /// an error answer passes only as Dictor's refusal: one object with nothing but a short code. In an answer of the job tools
-/// (<see cref="DictorJobProtocol.JobTools"/>) only a draft object in a turn needs the mark; a running job, a question back and a refusal
-/// have none. Text inside an answer that happens to be JSON is not read here; the mark "true" in it is found by
-/// <see cref="InsertedValuesGuard"/>, which runs before.
+/// (<see cref="DictorJobProtocol.JobTools"/>) only a draft needs the mark, wherever in the answer it stands, and one that is no object
+/// has none; a running job, a question back (draft null), a refusal and a text that is no JSON pass.
+/// Text inside an answer that happens to be JSON is not read here; the mark "true" in it is found by <see cref="InsertedValuesGuard"/>,
+/// which runs before.
 /// </summary>
 public static class RequiredInsertedMark
 {
@@ -25,7 +26,6 @@ public static class RequiredInsertedMark
 
     private static readonly string[] IdKeys = [DictorJobProtocol.OrderIdKey, InsertedValuesGuard.DraftMarkerKey];
     private static readonly string[] DraftKeys = [DictorJobProtocol.DraftKey, DictorListProtocol.LatestDraftKey];
-    private static readonly string[] TurnKeys = [DictorJobProtocol.TurnKey];
     private static readonly string[] MarkKeys = [DictorListProtocol.InsertedValuesKey];
     private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
 
@@ -35,14 +35,13 @@ public static class RequiredInsertedMark
     {
         try
         {
-            var tool = ToolOf(frame);
-            if (IsOneOf(tool, DictorJobProtocol.JobTools))
+            if (IsJobAnswer(frame))
             {
                 return frame[McpUntrustedFrame.DataKey] is JsonArray blocks
                     && blocks.Any(block => HasUnmarkedDraft(Text(block) is { } text ? Parsed(text) : block));
             }
 
-            return IsOneOf(tool, DictorListProtocol.ReadTools)
+            return IsOneOf(ToolOf(frame), DictorListProtocol.ReadTools)
                 && !(Is(frame[McpClientResultFrame.TruncatedKey], JsonValueKind.False)
                     && (Is(frame[McpClientResultFrame.IsErrorKey], JsonValueKind.True) ? IsRefusal(frame) : AnswerHolds(frame)));
         }
@@ -51,6 +50,10 @@ public static class RequiredInsertedMark
             return true;
         }
     }
+
+    /// <summary>True when the result is an answer of one of Dictor's job tools.</summary>
+    /// <param name="frame">The library's untrusted frame of one result of a Dictor connection</param>
+    public static bool IsJobAnswer(JsonObject frame) => IsOneOf(ToolOf(frame), DictorJobProtocol.JobTools);
 
     private static bool AnswerHolds(JsonObject frame) =>
         frame[McpUntrustedFrame.DataKey] is JsonArray { Count: 1 } blocks
@@ -73,13 +76,12 @@ public static class RequiredInsertedMark
 
     private static bool HasUnmarkedDraft(JsonNode? node) => node switch
     {
-        JsonObject value => value.Any(pair => (IsOneOf(pair.Key, TurnKeys) && TurnHasUnmarkedDraft(pair.Value)) || HasUnmarkedDraft(pair.Value)),
+        JsonObject value => value.Any(pair => IsUnmarkedDraft(pair.Key, pair.Value) || HasUnmarkedDraft(pair.Value)),
         JsonArray items => items.Any(HasUnmarkedDraft),
         _ => false,
     };
 
-    private static bool TurnHasUnmarkedDraft(JsonNode? node) =>
-        node is JsonObject turn && turn.Any(pair => IsOneOf(pair.Key, DraftKeys) && pair.Value is JsonObject && !HasMark(pair.Value));
+    private static bool IsUnmarkedDraft(string key, JsonNode? value) => IsOneOf(key, DraftKeys) && value is not null && !HasMark(value);
 
     /// <summary>The JSON of a block, or null for a text that is none (it then holds no draft object).</summary>
     private static JsonNode? Parsed(string text)
@@ -98,7 +100,7 @@ public static class RequiredInsertedMark
     {
         JsonObject value => (HasMark(value) || !value.Any(pair => IsOneOf(pair.Key, IdKeys)))
             && value.All(pair => (!IsOneOf(pair.Key, MarkKeys) || IsBoolean(pair.Value))
-                && (!IsOneOf(pair.Key, DraftKeys) || pair.Value is null || HasMark(pair.Value))
+                && !IsUnmarkedDraft(pair.Key, pair.Value)
                 && MarksHold(pair.Value)),
         JsonArray items => items.All(MarksHold),
         _ => true,

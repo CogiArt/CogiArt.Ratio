@@ -109,6 +109,26 @@ public class RequiredInsertedMarkTests
         }
     }
 
+    [TestCase("""{"status":"done","turn":{"draft":"Dear Hans"}}""")]
+    [TestCase("""{"status":"done","turn":{"draft":["Dear Hans"]}}""")]
+    [TestCase("""{"status":"done","turn":{"draft":null,"latestDraft":{"body":"Dear Hans"}}}""")]
+    [TestCase("""{"status":"done","turn":{"draft":null},"draft":{"body":"Dear Hans"}}""")]
+    [TestCase("""{"status":"done","turn":null,"others":[{"Draft":{"body":"Dear Hans","insertedValues":"no"}}]}""")]
+    [TestCase("""{"status":"done","turn":{"orderId":"o","draft":{"draftId":"d","insertedValues":"yes","insertedValues":false}}}""")]
+    public void A_draft_anywhere_in_a_done_job_answer_without_a_boolean_mark_is_withheld_as_done(string data)
+    {
+        ShouldWithholdJob(data, OrchestrationTexts.FinishedDraftWithheld);
+    }
+
+    [TestCase("""{"status":"done","status":"done","turn":{"draft":{"body":"Dear Hans"}}}""")]
+    [TestCase("""{"turn":{"draft":{"body":"Dear Hans"}}}""")]
+    [TestCase("""{"status":1,"turn":{"draft":{"body":"Dear Hans"}}}""")]
+    [TestCase("""{"status":"finished","turn":{"orderId":"o","draft":{"draftId":"d","body":"cut he""")]
+    public void A_withheld_job_answer_without_a_readable_done_is_not_told_as_done(string data)
+    {
+        ShouldWithholdJob(data, OrchestrationTexts.JobAnswerWithheld);
+    }
+
     [Test]
     public void The_other_answers_of_a_job_tool_pass()
     {
@@ -116,6 +136,7 @@ public class RequiredInsertedMarkTests
         {
             ShouldPass(Frame(tool, Finished(Order()["draft"]!.DeepClone())));
             ShouldPass(Frame(tool, Finished(null, "To whom?")));
+            ShouldPass(Frame(tool, Finished(null, """{"draft":{"body":"text"}}""")));
             ShouldPass(Frame(tool, DictorJobStatusTests.WorkingText("0b9a8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d")));
             ShouldPass(Frame(tool, "plain text"));
 
@@ -245,6 +266,19 @@ public class RequiredInsertedMarkTests
 
         result[ToolResultForModel.OutcomeKey]!.GetValue<string>().ShouldBe(ToolResultForModel.WithheldOutcome);
         result[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(OrchestrationTexts.InsertedValuesWithheld);
+    }
+
+    private static void ShouldWithholdJob(string data, string text)
+    {
+        foreach (var tool in DictorJobProtocol.JobTools)
+        {
+            var result = ForModel(
+                Frame(tool, "{\"untrustedExternalContent\":true,\"notice\":\"data\",\"data\":" + data + "}"), McpClientCallOutcome.Ok);
+
+            result[ToolResultForModel.OutcomeKey]!.GetValue<string>().ShouldBe(ToolResultForModel.WithheldOutcome);
+            result[ToolResultForModel.TextKey]!.GetValue<string>().ShouldBe(text);
+            result.ContainsKey(ToolResultForModel.ResultKey).ShouldBeFalse();
+        }
     }
 
     private static string Finished(JsonNode? draft, string? question = null) => McpUntrustedFrame.Wrap(new JsonObject

@@ -47,11 +47,13 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    an answer that is not Dictor's frame, withholds the whole result with a notice of its own. An order without a draft and an empty list
    pass; unknown keys in a clear list pass too. An error answer of these two passes only as Dictor's refusal: uncut, one object with
    nothing but a short `code` (letters and `_`); any other error text is withheld. **For the job tools (`create_draft`, `revise_draft`,
-   `get_writing_result`) only a draft object in a `turn` needs the boolean mark:** a running job, a question back, a refusal and a text
-   that is no JSON pass as before. When such a finished draft is withheld, the job counts as done: the model is told that it is written
-   and not to send it again, the owner gets the call line and the note with the order's address. Text that happens to be JSON (a
-   subject, a body) is not checked for a missing mark, only for the mark true. `get_draft` and every other result are withheld as a
-   whole. Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`, `DraftListWithholdingTests`, `DraftListWithholdingApiTests`,
+   `get_writing_result`) only a draft needs the boolean mark:** every `draft` or `latestDraft` that is not null, in the `turn` or beside
+   it, and one that is no object is withheld; a running job, a question back (draft null), a refusal and a text that is no JSON pass as
+   before. A job answer that could not be checked (mark missing, doubled key, cut) is told as done only when its status `done` is
+   readable: the draft is written; else that it may be written. Both texts say not to send the order again. The owner gets the call line
+   and the note with the order's address, or `LookInDictor` when no order can be read. Text that happens to be JSON (a subject, a body)
+   is not checked for a missing mark, only for the mark true. `get_draft` and every other result are withheld as a whole. Tests:
+   `InsertedValuesGuardTests`, `OrchestrationApiTests`, `DraftListWithholdingTests`, `DraftListWithholdingApiTests`,
    `RequiredInsertedMarkTests`, `RequiredInsertedMarkApiTests`, `WithheldDraftNoteApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
 5. Only apps on this computer. On the PC McpClient `AllowedHttpsHosts` stays empty (http to loopback only). On a server (owner
@@ -323,7 +325,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   tried in Ianus.
   Limits: a cut done answer is told by the job notice `DoneReadInApp` where the loop may ask Dictor's result tool, else by
   `LookInDictor`; a question back inside a cut answer cannot be told apart and gets the same; a job the model asks about itself later
-  adds no note and `revise_draft` gets none, unless the finished draft was withheld from the model (hard rule 3): then all three job tools give it; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
+  adds no note and `revise_draft` gets none, unless the answer was withheld from the model (hard rule 3): then all three job tools give it, without a readable order as `LookInDictor`; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
   (not a development server on another port). Never tried against a real Dictor or in a real browser.
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 

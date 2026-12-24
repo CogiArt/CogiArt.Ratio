@@ -394,7 +394,8 @@ public sealed class OrchestrationRunLoop(
     /// After a confirmed <c>create_draft</c> of Dictor: notes the draft with the address of its order, or that Dictor asked back
     /// (<see cref="DictorDraftAnswer"/>). An Ok answer that still says "working", or a cut "done" one, only says where to look: the
     /// caller comes here only when no job notice is given. The library never allows <c>create_draft</c> without a click. The other job
-    /// tools get the note only when their answer was withheld: the owner then still learns where the finished draft is.
+    /// tools get the note only when their answer was withheld: the owner then still learns where the finished draft is, or, when the
+    /// answer names no order Ratio can read, to look in Dictor.
     /// </summary>
     private static void AddDraftNote(OrchestrationRunState state, string functionName, McpClientCallResult result, bool withheld)
     {
@@ -412,6 +413,11 @@ public sealed class OrchestrationRunLoop(
 
         if (DictorDraftAnswer.Read(result) is not { } draft)
         {
+            if (withheld)
+            {
+                state.AddDraftNote(new DraftNoteView(DraftNoteKind.LookInDictor, null));
+            }
+
             return;
         }
 
