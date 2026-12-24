@@ -88,6 +88,29 @@ describe('AppComponent routing and session', () => {
     expect(router.url).toBe('/login');
   });
 
+  describe('on the page the house comes back to', () => {
+    it.each(['SignedOut', 'SetupRequired', 'SignedIn'] as const)('stays while the session is %s', async (state) => {
+      const { element, router } = await mountRatioApp(new FakeSessionState(state), '/from-house');
+      expect(router.url).toBe('/from-house');
+      expect(element.querySelector('kc-house-return')).not.toBeNull();
+    });
+
+    it('leaves the way on to that page after a sign-in and tells the other windows once', async () => {
+      const channel = fakeConversationChannel();
+      const session = new FakeSessionState('SignedOut');
+      const { fixture, router } = await mountRatioApp(session, '/from-house', [conversationChannelProvider(channel)]);
+
+      session.set('SignedIn');
+      TestBed.tick();
+      session.set('SignedIn');
+      TestBed.tick();
+      await fixture.whenStable();
+
+      expect(router.url).toBe('/from-house');
+      expect(channel.announceSignedIn).toHaveBeenCalledExactlyOnceWith();
+    });
+  });
+
   it('loads the server preferences once the owner is signed in', async () => {
     const session = new FakeSessionState('SignedOut');
     const { loadPreferences, fixture } = await mountRatioApp(session, '/ratio');

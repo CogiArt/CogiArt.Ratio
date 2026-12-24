@@ -3,7 +3,8 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { FakeSessionState } from '../../../testing/fake-session-state.testing';
+import { SessionStateService } from '@cogiart/common/auth';
+import { FakeSessionState, sessionState } from '../../../testing/fake-session-state.testing';
 import { mountRatioApp } from '../../../testing/ratio-app.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { ProfilePageComponent } from './profile-page.component';
@@ -27,6 +28,22 @@ describe('ProfilePageComponent', () => {
 
     expect(element.querySelector('#kc-section-conduct kc-totp-card')).not.toBeNull();
     expect(element.querySelector('#kc-section-conduct kc-sign-in-log-card')).not.toBeNull();
+  });
+
+  it('keeps only the log and says why where the owner signs in with the shared sign-in', () => {
+    const session = new FakeSessionState('SignedIn');
+    session.state.set({ ...sessionState('SignedIn'), signInAtHouse: true });
+    TestBed.configureTestingModule({
+      imports: [ProfilePageComponent],
+      providers: [...ratioTestProviders(), provideRouter([]), { provide: SessionStateService, useValue: session }],
+    });
+    const fixture = TestBed.createComponent(ProfilePageComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('#ratio-profile-security-house')).not.toBeNull();
+    expect(element.querySelector('kc-totp-card')).toBeNull();
+    expect(element.querySelector('kc-sign-in-log-card')).not.toBeNull();
   });
 
   it('stays on the page when the API refuses a change to a session opened with a recovery code', async () => {

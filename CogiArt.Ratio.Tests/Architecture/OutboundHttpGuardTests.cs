@@ -23,10 +23,13 @@ namespace CogiArt.Ratio.Tests.Architecture;
 /// the address inside the link code the owner pasted (https, or http to this computer; no redirects, no proxy, no cookies), and after that only
 /// while a link is stored. The README section 7 list of the library does not name the AppLink files (checked at 6e22efe).
 /// Since the submodule pin 0674c97 <c>AppLink/SignIn/Linked/SignInSourceClient.cs</c> (the linked side of the library's shared sign-in)
-/// is compiled in and listed. It is not live: Ratio does not register the sign-in (<c>AreaSwitchTests</c> pins that the client is not
-/// in the services). Registering it is an owner decision.
+/// is listed; since 5c2e30f it is live, because the owner signs in to all apps with one password: it asks the paired source about
+/// the sessions opened through it, and nothing while no link with that right is stored.
 /// Since the submodule pin a104c33 the sign-in's registration <c>AppLink/SignIn/Linked/SignInLinkedServiceCollectionExtensions.cs</c>
-/// names the AppLink client registration (the sign-in-only side). Ratio does not call it.
+/// names the AppLink client registration (the sign-in-only side, which is off in Ratio).
+/// Since the submodule pin 5c2e30f <c>AppLink/Linked/AppLinkServerHttpsHandler.cs</c> stands in front of every call to that same source:
+/// https only on a server, and a call to a source of this server goes on through a client that dials loopback addresses alone
+/// (<c>AppLink/Linked/AppLinkThisMachineDialer.cs</c>, which names sockets for that).
 /// </summary>
 [TestFixture]
 public class OutboundHttpGuardTests
@@ -40,6 +43,7 @@ public class OutboundHttpGuardTests
 
     private static readonly string[] LibraryCallers =
     [
+        CommonApi + "AppLink/Linked/AppLinkServerHttpsHandler.cs",
         CommonApi + "AppLink/Linked/AppLinkSourceClient.cs",
         CommonApi + "AppLink/SignIn/Linked/SignInSourceClient.cs",
         CommonApi + "Llm/Clients/Anthropic/AnthropicLlmProviderClient.cs",
@@ -71,6 +75,7 @@ public class OutboundHttpGuardTests
         CommonApi + "AppLink/Linked/AppLinkHttpClientNames.cs",
         CommonApi + "AppLink/Linked/AppLinkHttpClientSetup.cs",
         CommonApi + "AppLink/Linked/AppLinkLinkedServiceCollectionExtensions.cs",
+        CommonApi + "AppLink/Linked/AppLinkThisMachineDialer.cs",
         CommonApi + "AppLink/SignIn/Linked/SignInLinkedServiceCollectionExtensions.cs",
         CommonApi + "Auth/Throttle/AuthThrottleCounters.cs",
         CommonApi + "Core/Http/CappedContentReader.cs",

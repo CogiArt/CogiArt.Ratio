@@ -236,6 +236,7 @@
   "ratio.profile.preferences-change": "Modifier dans la mémoire",
   "ratio.profile.preferences-empty": "Aucune préférence retenue pour l’instant.",
   "ratio.profile.section.security": "Sécurité",
+  "ratio.profile.security.at-house": "Vous utilisez la connexion commune ; modifiez-y le mot de passe et l’application d’authentification. Vous voyez ici vos connexions.",
   "ratio.role": "Ratio",
   "ratio.session.retry": "Réessayer",
   "ratio.settings.app-link-recommended": "Recommandé : reprends les fournisseurs d’IA d’une autre application. Tu n’as alors jamais à saisir de clé dans Ratio.",

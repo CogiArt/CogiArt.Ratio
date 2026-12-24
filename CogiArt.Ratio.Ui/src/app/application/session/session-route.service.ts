@@ -6,6 +6,7 @@
  * page with the page the owner was on (several calls that fail together navigate once, because the auth pages never navigate away
  * from themselves); a sign-in or setup that succeeded leads from the auth page to the page the owner wanted. Created once by the root
  * component. Inside the client shell the bar page and the chat panel are left where they are: they show the session state themselves.
+ * The page a browser comes back to from the house is never left from here: it goes on by itself after it finished the sign-in.
  * A sign-in or setup done on an auth page is announced to the other windows, and every window reads the session state again when
  * another one announces it. When the session ends it also empties the list of conversations.
  */
@@ -17,7 +18,7 @@ import { KcShellHostService } from '@cogiart/common/core';
 import { ConversationsStore } from '../conversations/conversations.store';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { BAR_URL, LOGIN_URL, PANEL_URL, RETURN_URL_PARAMETER, SETUP_URL } from '../../domain/constants/app-paths.constants';
-import { isAuthPageUrl, isSetupPageUrl, isUrlOfPage, safeReturnUrl } from '../../domain/helpers/return-url.helper';
+import { isAuthPageUrl, isReturnPageUrl, isSetupPageUrl, isUrlOfPage, safeReturnUrl } from '../../domain/helpers/return-url.helper';
 
 const SIGNED_IN: SessionStateName = 'SignedIn';
 const SETUP_REQUIRED: SessionStateName = 'SetupRequired';
@@ -31,6 +32,8 @@ export class SessionRouteService {
   private readonly channel = inject(ConversationChannelService);
   private readonly conversations = inject(ConversationsStore);
 
+  private last: SessionStateName | null = null;
+
   constructor() {
     this.channel.signedIn.pipe(takeUntilDestroyed()).subscribe(() => this.session.load().subscribe());
     effect(() => {
@@ -42,8 +45,14 @@ export class SessionRouteService {
   }
 
   private follow(name: SessionStateName): void {
+    const signedInNow = name === SIGNED_IN && this.last !== SIGNED_IN;
+    this.last = name;
     if (name !== SIGNED_IN) this.conversations.reset();
     const url = this.pageUrl();
+    if (isReturnPageUrl(url)) {
+      if (signedInNow) this.channel.announceSignedIn();
+      return;
+    }
     if (this.host.isHosted() && SHELL_PAGE_URLS.some((page) => isUrlOfPage(url, page))) return;
     const onAuthPage = isAuthPageUrl(url);
     const onSetupPage = isSetupPageUrl(url);

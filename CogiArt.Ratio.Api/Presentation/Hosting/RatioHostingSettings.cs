@@ -15,7 +15,7 @@ namespace CogiArt.Ratio.Api.Presentation.Hosting;
 /// server's own network are refused.
 /// There alone the administrator may name apps of the same server (<see cref="SameMachineHostsKey"/>): the McpClient area then calls
 /// them over https, and every connect demands that the name resolves to loopback. Without an entry, and always in the local mode, Ratio
-/// calls no https host.
+/// calls no https host. The address a browser comes back to from the house follows from the mode too (<see cref="RatioReturnOrigin"/>).
 /// </summary>
 public static class RatioHostingSettings
 {
@@ -30,6 +30,7 @@ public static class RatioHostingSettings
         var hosting = options.Hosting;
         hosting.Mode = RatioHostingMode.Read(configuration);
         hosting.OriginRuleCookieNames = [options.Auth.CookieName];
+        options.AppLink.ReturnOrigin = RatioReturnOrigin.Of(configuration);
         if (!hosting.IsServer)
         {
             return;

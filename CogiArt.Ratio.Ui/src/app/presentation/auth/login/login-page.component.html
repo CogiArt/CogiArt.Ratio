@@ -1,7 +1,13 @@
 <main class="ratio-auth-page" id="ratio-sign-in-page">
   <h1 class="ratio-auth-title">{{ 'ratio.app.name' | translate }}</h1>
   @if (session.state()?.state === 'SignedOut') {
-    <kc-sign-in-card id="ratio-sign-in-card" class="ratio-auth-card" />
+    @if (sharedSignIn()) {
+      <kc-linked-sign-in id="ratio-linked-sign-in" class="ratio-auth-card" (signedIn)="reload()">
+        <ng-template><kc-sign-in-card id="ratio-sign-in-card" /></ng-template>
+      </kc-linked-sign-in>
+    } @else {
+      <kc-sign-in-card id="ratio-sign-in-card" class="ratio-auth-card" />
+    }
   } @else {
     <div id="ratio-session-loading" role="status">
       @if (session.errorKey(); as key) {

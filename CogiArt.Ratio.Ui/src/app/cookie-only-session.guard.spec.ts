@@ -7,9 +7,9 @@
  * Ratio's prefix: the theme, the language and the speech input preferences of this device (microphone id and name, speech pause, talk
  * mode, the speech interruption switch) and which explanations are open. None of them is a secret or a session. The one file that
  * names the bearer header is the connection example of the MCP token card of CogiArt.Common: it builds the text the owner copies into
- * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. The one file that touches sessionStorage is the
- * reload after an update of CogiArt.Common: it remembers which address was loaded again and when, so that it never loops; no secret
- * and no session stands there.
+ * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. Two files of CogiArt.Common touch sessionStorage, for
+ * this window and without a secret or a session: the reload after an update remembers which address was loaded again and when, so that it
+ * never loops, and the sign-in at the house keeps the path of the page the owner wanted until the way back, and nothing of the answer.
  */
 import { readFileSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
@@ -26,6 +26,8 @@ const STORAGE_KEY_TYPE = `${COMMON_UI_SOURCES}/core/kc-storage-key.type.ts`;
 const MCP_SNIPPET_HELPER = `${COMMON_UI_SOURCES}/mcp/shared/mcp-connection-snippets.helper.ts`;
 const RELOAD_MARKS = `${COMMON_UI_SOURCES}/reload/kc-reload-after-update.service.ts`;
 const RELOAD_CONSTANTS = `${COMMON_UI_SOURCES}/reload/kc-reload.constants.ts`;
+const HOUSE_WANTED_PAGE = `${COMMON_UI_SOURCES}/house-return/kc-house-wanted-page.helper.ts`;
+const SESSION_STORAGE_FILES: readonly string[] = [RELOAD_MARKS, HOUSE_WANTED_PAGE];
 const RELOAD_MARKS_DECLARATION = "export const KC_RELOAD_MARKS_KEY = 'kc.reload-after-update';";
 const STORAGE_KEY_UNION = /=\s*([^;]+);/;
 const ALLOWED_STORAGE_KEYS: readonly string[] = [
@@ -94,7 +96,7 @@ describe('cookie-only session', () => {
     const offenders = files
       .map((file) => ({ path: file.path, found: findForbidden(file.source) }))
       .filter((file) => file.found.length > 0 && file.path !== MCP_SNIPPET_HELPER)
-      .filter((file) => !(file.path === RELOAD_MARKS && file.found.join() === 'sessionStorage'))
+      .filter((file) => !(SESSION_STORAGE_FILES.includes(file.path) && file.found.join() === 'sessionStorage'))
       .map((file) => `${file.path}: ${file.found.join(', ')}`);
     expect(offenders).toEqual([]);
   });
@@ -112,6 +114,15 @@ describe('cookie-only session', () => {
     expect(calls.every((call) => call.endsWith('(KC_RELOAD_MARKS_KEY'))).toBe(true);
     expect(service.match(/sessionStorage/g)?.length).toBe(calls.length);
     expect(files.find((file) => file.path === RELOAD_CONSTANTS)?.source).toContain(RELOAD_MARKS_DECLARATION);
+  });
+
+  it('lets the sign-in at the house keep the wanted page alone in sessionStorage', () => {
+    const source = files.find((file) => file.path === HOUSE_WANTED_PAGE)?.source ?? '';
+    const calls = [...source.matchAll(/sessionStorage\.(\w+)\(([^)]+)\)/g)].map((match) => `${match[1]} ${match[2]}`);
+
+    expect(source.match(/\bsessionStorage\b/g)).toHaveLength(calls.length);
+    expect(calls.sort()).toEqual(['getItem WANTED_KEY', 'removeItem WANTED_KEY', 'setItem WANTED_KEY, path']);
+    expect(source).toContain('path.startsWith(KC_HOUSE_RETURN_PATH)');
   });
 
   it('uses localStorage only in the preference store of CogiArt.Common', () => {

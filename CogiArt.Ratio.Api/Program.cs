@@ -1,6 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Text.Json.Serialization;
+using CogiArt.Common.Api.AppLink;
+using CogiArt.Common.Api.AppLink.SignIn.Linked;
 using CogiArt.Common.Api.Auth.Maintenance;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
@@ -38,6 +40,7 @@ builder.Services.AddCogiArtCommon<RatioDbContext>(options =>
     RatioCommonSettings.Apply(options, builder.Configuration);
     RatioHostingSettings.Apply(options, builder.Configuration);
 });
+builder.Services.AddCogiArtCommonSignInLinked<RatioDbContext>();
 builder.Services.AddRatioOrchestration(builder.Configuration);
 builder.Services.AddRatioMemory();
 
@@ -50,6 +53,11 @@ if (KcOwnerCommandLine.IsRequested(args))
 if (KcAppConnectionCommandLine.IsRequested(args))
 {
     return await KcAppConnectionCommandLine.RunAsync(app.Services, args, Console.In, Console.Out, Console.Error);
+}
+
+if (KcPairingCommandLine.IsRequested(args))
+{
+    return await KcPairingCommandLine.RunAsync(app.Services, args, Console.In, Console.Out, Console.Error);
 }
 
 if (!EF.IsDesignTime)

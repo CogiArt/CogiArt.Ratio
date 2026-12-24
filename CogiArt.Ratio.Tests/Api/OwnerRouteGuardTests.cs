@@ -14,7 +14,7 @@ namespace CogiArt.Ratio.Tests.Api;
 /// <summary>
 /// Every route below <c>/api</c> needs the owner's session, except the anonymous session routes of the Auth area (state, setup, sign-in,
 /// sign-out), the identity ping of the desktop shell (this
-/// computer only, checked by the library) and the 404 fallback of unknown API paths, and every route that needs the session also carries the recovery gate (a session opened with a recovery code may only read, and decline a waiting confirmation).
+/// computer only, checked by the library), the routes of the shared sign-in at the house, which open the session, and the 404 fallback of unknown API paths, and every route that needs the session also carries the recovery gate (a session opened with a recovery code may only read, and decline a waiting confirmation).
 /// A new route without either fails here.
 /// </summary>
 [TestFixture]
@@ -35,6 +35,14 @@ public class OwnerRouteGuardTests
 
     private static readonly string[] AnonymousShellRoutes = [KcInstanceProofEndpoints.PingRoute];
 
+    private static readonly string[] AnonymousHouseRoutes =
+    [
+        "api/app-link/sign-in/start",
+        "api/app-link/sign-in/finish",
+        "api/app-link/sign-in/source",
+        "api/app-link/sign-in/once",
+    ];
+
     private RatioApiFactory? _factory;
 
     [SetUp]
@@ -54,7 +62,8 @@ public class OwnerRouteGuardTests
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAuthorizeData>() is null
                 || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
             .Select(endpoint => endpoint.RoutePattern.RawText!.TrimStart('/'))
-            .Where(route => !AnonymousSessionRoutes.Contains(route) && !AnonymousShellRoutes.Contains(route) && route != ApiPaths.FallbackPattern)
+            .Where(route => !AnonymousSessionRoutes.Contains(route) && !AnonymousShellRoutes.Contains(route)
+                && !AnonymousHouseRoutes.Contains(route) && route != ApiPaths.FallbackPattern)
             .ToList();
 
         unprotected.ShouldBeEmpty();

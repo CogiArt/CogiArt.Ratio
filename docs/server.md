@@ -25,6 +25,19 @@ The library refuses every unsafe combination before the start. The first setup a
 app. A server refuses outgoing model and speech addresses that lead into its own network, except the listed entries. `/health` says
 `Degraded` while requests arrive with forwarded headers the proxy setting did not take.
 
+## The house on the same server
+
+The house (`HOUSE_APP` in `deploy/app.conf`) says who signs in to Ratio; Ratio needs no setup and no password of its own then. Set up
+the house first, start both once, then as root in one line:
+
+```
+set -o pipefail
+cogiart_home-owner --pair-offer Ratio --return-origin https://<host of Ratio> | ratio-owner --link-to-house
+```
+
+A restore of Ratio or of the house ends the pairing; pair again. An upgrade alone changes nothing: an install with a password of its
+own keeps it until root pairs it.
+
 ## Calling Dictor on the same server
 
 CI installs both on one machine (`deploy/test/together.sh`): Ratio reaches Dictor over https, lists its tools and has it write a
@@ -65,7 +78,7 @@ the archive's SHA-256.
 5. Check `/etc/ratio/ratio.env`. Keep a copy of `/etc/ratio/keyring-certificate.pfx`, its password and the backup key
    `/root/ratio-backup-identity.txt` outside the server, then remove the key from the server.
 6. `ratio-install-release <archive> <sha256>`, then put your address into `/etc/caddy/ratio-allowlist.caddy` and reload Caddy.
-7. `ratio-owner --setup-link` shows the link of the first setup.
+7. Pair Ratio with the house (above). Only an install without a house has a setup of its own: `ratio-owner --setup-link` shows its link.
 
 Upgrade: `ratio-install-release` with the next archive and the sum of its build run. It installs the app only. Back:
 `ratio-install-release --rollback`. Backup and restore: `ratio-backup`, `ratio-restore <dump> --identity <key> [--files]`.

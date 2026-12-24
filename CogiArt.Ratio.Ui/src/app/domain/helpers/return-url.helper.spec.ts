@@ -14,6 +14,14 @@ describe('return URL', () => {
     },
   );
 
+  it.each(['/from-house', '/from-house/', '/FROM-HOUSE?x=1', '/from%2Dhouse', '/from-house#kc1=value'])('never leads to the return page %s', (url) => {
+    expect(safeReturnUrl(url)).toBe('/ratio');
+  });
+
+  it('counts the page the house comes back to as an auth page', () => {
+    expect(isAuthPageUrl('/from-house#kc1=value')).toBe(true);
+  });
+
   it('knows the two auth pages with a query or a trailing slash', () => {
     expect(isAuthPageUrl('/login?returnUrl=%2Fmemory')).toBe(true);
     expect(isAuthPageUrl('/SETUP/')).toBe(true);

@@ -20,11 +20,16 @@
       <section aria-labelledby="ratio-profile-security-heading">
         <kc-section-header id="ratio-profile-security-heading" [heading]="'ratio.profile.section.security' | translate" />
 
+        @if (atHouse()) {
+          <p id="ratio-profile-security-house">{{ 'ratio.profile.security.at-house' | translate }}</p>
+        }
         <div id="ratio-profile-security-row" class="container-profilline ratio-settings-row">
-          <kc-totp-card
-            id="ratio-totp-card"
-            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-          />
+          @if (!atHouse()) {
+            <kc-totp-card
+              id="ratio-totp-card"
+              class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+            />
+          }
           <kc-sign-in-log-card id="ratio-sign-in-log-card" class="container-profile-small border-right-card border-bottom-card" />
         </div>
       </section>

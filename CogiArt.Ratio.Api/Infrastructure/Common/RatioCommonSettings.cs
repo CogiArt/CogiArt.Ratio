@@ -21,7 +21,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Common;
 /// Dictor (<see cref="DictorConnection"/>; it counts as passing things on, because Dictor sends texts to its language model) and Auditus
 /// (<see cref="AuditusConnection"/>; its tools only read, so it counts as passing nothing on); the Speech area on for the microphone of the shared bar (its address and
 /// key come from <see cref="RatioSpeechSettings"/>); the linked side of AppLink on (Ratio pulls its AI providers from the app the owner
-/// connects it to, Auditus), with its own secret purpose. The MCP server, Devices and the AppLink source stay off.
+/// connects it to, Auditus; the owner's sign-in comes from the house once root paired it), with its own secret purpose. The MCP server, Devices and the AppLink source stay off.
 /// </summary>
 public static class RatioCommonSettings
 {

@@ -236,6 +236,7 @@
   "ratio.profile.preferences-change": "Change in the memory",
   "ratio.profile.preferences-empty": "No preferences remembered yet.",
   "ratio.profile.section.security": "Security",
+  "ratio.profile.security.at-house": "You sign in with the shared sign-in; change the password and the authenticator app there. Here you see your sign-ins.",
   "ratio.role": "Ratio",
   "ratio.session.retry": "Try again",
   "ratio.settings.app-link-recommended": "Recommended: take the AI providers from another app. Then you never have to enter a key in Ratio.",

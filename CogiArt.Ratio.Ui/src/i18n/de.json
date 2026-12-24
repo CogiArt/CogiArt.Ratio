@@ -236,6 +236,7 @@
   "ratio.profile.preferences-change": "Im Gedächtnis ändern",
   "ratio.profile.preferences-empty": "Noch keine Vorlieben gemerkt.",
   "ratio.profile.section.security": "Sicherheit",
+  "ratio.profile.security.at-house": "Du meldest dich mit der gemeinsamen Anmeldung an; Passwort und Authenticator-App änderst du dort. Hier siehst du deine Anmeldungen.",
   "ratio.role": "Ratio",
   "ratio.session.retry": "Nochmals versuchen",
   "ratio.settings.app-link-recommended": "Empfohlen: Übernimm die KI-Anbieter aus einer anderen App. Dann musst du in Ratio nie einen Schlüssel eintragen.",

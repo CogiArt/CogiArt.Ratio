@@ -27,6 +27,7 @@ export function fakeShellBridge() {
     switchesRole: () => switches(),
     opensItems: () => false,
     hasHouse: () => false,
+    passesSignIn: () => false,
     nav: signal(null),
     navigate: (path: string) => void navigations.push(path),
     origin: () => 'http://127.0.0.1:5100',

@@ -89,7 +89,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
 | Speech | on | recognition and voice through Klacks.Stt on this PC by default; a cloud recognition model sends the recordings away (the owner's own choice, or a linked source's settings, each only with the owner's permission for that provider and host, see "Recordings and shared speech settings"), so "local only" does not hold for it; `AreaSwitchTests` pins the area, the local client and merged post-processing, not the choice of model (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
 | AppLink, linked side | on | Ratio pulls its AI providers from the app the owner connects (Auditus; card in the AI settings); purpose `CogiArt.Ratio.AppLink.v1`, name `CogiArt Ratio`; see "AI providers from Auditus" |
-| MCP server, Devices, AppLink source, shared sign-in | off | pinned by `AreaSwitchTests` |
+| Shared sign-in, linked side | on, unused until paired | root pairs Ratio with the house (`--link-to-house`); see "Sign-in at the house" |
+| MCP server, Devices, AppLink source | off | pinned by `AreaSwitchTests` |
 | Hosting | local mode | 127.0.0.1:5100 only, library host filter and Origin rule, plus Ratio's request guard header `X-Ratio-Request`; runs as the Windows service `CogiArtRatio` (see "Hosting and installation settings") |
 
 ## Running and testing
@@ -365,6 +366,22 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   foreign text (`ForeignSources`), and the owner gets the line `PartlyWithheld` (entries are missing; no number, no order id). A
   wholly withheld list keeps the line `Withheld`.
   The entry shape was read from the writing app's source, not captured from a running app.
+
+## Sign-in at the house (AppLink, linked side; 2026-12-24)
+
+- Owner direction: one setup and one password for all apps. Off until root pairs Ratio with the house (`--link-to-house`, in one line
+  with the house's `--pair-offer`), which marks the owner row (`owner_account.sign_in_at_house`). There is no setting for it, and an
+  update changes nothing by itself. From then on `GET api/session` says `signInAtHouse: true`: no password, no setup.
+- Routes (anonymous, the request guard covers the writes): `api/app-link/sign-in/start`, `/finish`, `/source`, `/once`. The library's
+  emergency link (`/once`) has no page here yet.
+- **Return address** (`RatioReturnOrigin`): on this computer the bound loopback address (`http://127.0.0.1:5100` as shipped), because the
+  session cookie belongs to one host name; the button leads a browser on `localhost` there first. On a server the public origin.
+- UI: `/from-house` is the first route, without a guard and not lazy, because the answer stands in its fragment. `SessionRouteService`
+  never leaves it, `safeReturnUrl` never leads to it. The sign-in page shows the library's card with the button; inside a client shell
+  that passes the sign-in on, `kc-linked-sign-in` asks first, only at the house. The profile keeps only the sign-in log.
+- Whatever needs a fresh sign-in (AI providers, access tokens, connected apps) answers 403 with `X-Kc-Fresh-Sign-In: not-from-here` in
+  such a session. The library will solve that; build no way around it here.
+- Tests: `SignInLinkedApiTests`, `RatioReturnOriginTests`, `ReleaseCommandsGuardTests`, `app.routes.spec.ts`, `login-page.component.spec.ts`.
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)
 
