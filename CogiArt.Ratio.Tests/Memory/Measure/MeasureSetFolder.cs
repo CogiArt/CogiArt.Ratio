@@ -15,7 +15,7 @@ internal static class MeasureSetFolder
         var items = Entries(folder, "memories.json", "memories").Concat(Entries(folder, "filler.json", "filler"))
             .Select(entry => new MeasureItem(
                 Text(entry, "id"), Text(entry, "text"), Text(entry, "quote"), Text(entry, "kind"),
-                entry.TryGetProperty("pair", out var pair) ? pair.GetString() : null))
+                Optional(entry, "pair"), Optional(entry, "pair_type")))
             .ToList();
         var questions = Entries(folder, "questions.json", "questions")
             .Select(entry => new MeasureQuestion(Text(entry, "lang"), Text(entry, "query"), Strings(entry, "expected"), Strings(entry, "tags")))
@@ -32,6 +32,9 @@ internal static class MeasureSetFolder
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, file)));
         return document.RootElement.GetProperty(property).EnumerateArray().Select(entry => entry.Clone()).ToList();
     }
+
+    private static string? Optional(JsonElement entry, string property) =>
+        entry.TryGetProperty(property, out var value) ? value.GetString() : null;
 
     private static string Text(JsonElement entry, string property) => entry.GetProperty(property).GetString()!;
 

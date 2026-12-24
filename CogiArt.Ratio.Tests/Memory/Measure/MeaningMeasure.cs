@@ -12,7 +12,7 @@ namespace CogiArt.Ratio.Tests.Memory.Measure;
 /// </summary>
 internal static class MeaningMeasure
 {
-    internal const double FalseShareLimit = 0.07;
+    internal const double FalseShareLimit = 0.05;
 
     internal static async Task<IReadOnlyList<MeasureScore>> ScoreAsync(
         MeasureSet set, IEmbeddingModel model, CancellationToken cancellationToken)

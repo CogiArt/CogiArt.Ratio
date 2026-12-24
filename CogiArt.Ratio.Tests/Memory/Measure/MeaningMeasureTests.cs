@@ -65,7 +65,7 @@ public class MeaningMeasureTests
         try
         {
             File.WriteAllText(Path.Combine(folder, "memories.json"),
-                """{"memories":[{"id":"m1","lang":"en","kind":"Rule","pair":"P1","text":"T","quote":"Q"}]}""");
+                """{"memories":[{"id":"m1","lang":"en","kind":"Rule","pair":"P1","pair_type":"amount","text":"T","quote":"Q"}]}""");
             File.WriteAllText(Path.Combine(folder, "filler.json"),
                 """{"filler":[{"id":"f1","lang":"en","kind":"Project","text":"F","quote":"G"}]}""");
             File.WriteAllText(Path.Combine(folder, "questions.json"),
@@ -75,7 +75,8 @@ public class MeaningMeasureTests
 
             var set = MeasureSetFolder.Read(folder);
 
-            set.Items.Select(item => (item.Id, item.Kind, item.Pair)).ShouldBe([("m1", "Rule", "P1"), ("f1", "Project", null)]);
+            set.Items.Select(item => (item.Id, item.Kind, item.Pair, item.PairType))
+                .ShouldBe([("m1", "Rule", "P1", "amount"), ("f1", "Project", null, null)]);
             set.Questions.Select(question => (question.Text, question.Expected.Count, question.Homonym))
                 .ShouldBe([("A?", 1, false), ("B?", 0, true)]);
         }
