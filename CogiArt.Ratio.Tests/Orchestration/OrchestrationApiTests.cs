@@ -242,7 +242,24 @@ public class OrchestrationApiTests
         var history = string.Concat(bed.Llm.Requests[2].ConversationHistory.Select(message => message.Content));
         history.ShouldContain("SECOND-4712");
         history.ShouldNotContain("FIRST-4711");
+        bed.Llm.Requests[1].SystemPrompt.ShouldNotContain(OrchestrationTexts.HistoryCutNote);
+        bed.Llm.Requests[2].SystemPrompt.ShouldContain(OrchestrationTexts.HistoryCutNote);
         third.GetProperty("foreignContent").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task A_run_is_told_that_earlier_messages_are_missing_also_in_the_runs_after_it()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxHistoryMessages"] = "2" });
+        Guid? previous = null;
+        for (var run = 0; run < 4; run++)
+        {
+            bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("ok"));
+            previous = (await bed.RunAsync("Question " + run, previous)).GetProperty("id").GetGuid();
+        }
+
+        bed.Llm.Requests.Select(request => request.SystemPrompt.Contains(OrchestrationTexts.HistoryCutNote, StringComparison.Ordinal))
+            .ShouldBe([false, false, true, true]);
     }
 
     [Test]

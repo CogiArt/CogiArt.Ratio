@@ -82,7 +82,10 @@ public sealed class OrchestrationService(
             // Foreign at the start: a continued conversation that was marked, or anything the owner did not type or speak.
             var foreign = previous?.ForeignContent == true || kept.Any(segment => segment.Kind != MessageSegmentKind.Speech);
             var runId = mcp.BeginRun(foreign).Id;
-            var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, history, Now());
+            var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, history, Now())
+            {
+                HistoryCut = previous is not null && (previous.HistoryCut || history.Count < previous.HistoryForRequest().Count),
+            };
             state.ForeignContent = foreign;
             if (previous is not null)
             {

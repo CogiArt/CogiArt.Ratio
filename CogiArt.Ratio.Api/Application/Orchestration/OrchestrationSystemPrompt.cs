@@ -22,8 +22,10 @@ public static class OrchestrationSystemPrompt
     /// <param name="notices">The notices of <see cref="ConnectionNotices.Of"/> for that catalogue</param>
     /// <param name="memoryTexts">The texts of the owner's active items, oldest first (empty: no block)</param>
     /// <param name="selectedBlock">The ready selected block of <see cref="MemorySelectedBlock"/> (empty: no second block)</param>
+    /// <param name="historyCut">True when earlier messages of the conversation are not carried into this run</param>
     public static string Build(
-        McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock)
+        McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock,
+        bool historyCut = false)
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -32,6 +34,11 @@ public static class OrchestrationSystemPrompt
             .AppendLine()
             .AppendLine(OrchestrationTexts.ForeignTextInstruction)
             .AppendLine();
+        if (historyCut)
+        {
+            text.AppendLine(OrchestrationTexts.HistoryCutNote).AppendLine();
+        }
+
         var block = MemoryPromptBlock.Build(memoryTexts);
         if (block.Length > 0)
         {

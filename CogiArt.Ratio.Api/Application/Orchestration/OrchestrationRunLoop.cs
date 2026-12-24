@@ -69,7 +69,7 @@ public sealed class OrchestrationRunLoop(
             var selected = SelectMemory(state, memoryItems);
             state.Prepare(
                 OrchestrationToolset.From(catalog, apps),
-                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock), notices, selected.ActiveItems,
+                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped);
             state.ReadRemembered(selected.IncludesPastedItem);
             if (llm is null)

@@ -54,6 +54,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _selectionCapped;
     private bool _pastedKeywordsSkipped;
 
+    /// <summary>True when earlier messages of the conversation are missing in this run or in one it continues.</summary>
+    public bool HistoryCut { get; init; }
+
     /// <summary>
     /// True once content that is not the owner's own words entered the conversation (pasted text, a tool call, a remembered item of
     /// pasted origin in the prompt); a continued run keeps it.
