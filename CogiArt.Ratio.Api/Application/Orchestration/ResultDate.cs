@@ -10,9 +10,10 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// The date a tool result carries, if it carries exactly one: properties named <see cref="DateKey"/> or <see cref="ReceivedKey"/>
-/// (any letter case) in the frame's data, also in a text block that is JSON (never in a string inside it, which a sender may have
-/// written), holding a day (<c>yyyy-MM-dd</c>) or an ISO instant with a zone. The value is parsed and
-/// written anew by Ratio, so no other text of a result can leave through it. No date when there is none, when two differ or when the
+/// (any letter case) in the frame's data, also in a text block that is JSON, holding a day (<c>yyyy-MM-dd</c>) or an ISO instant with a
+/// zone. A string inside such JSON is not parsed again. That does not make the date the server's own: a server can pass text of a
+/// sender, such as a mail body, through as a whole text block, and if that text is JSON the date is the sender's. The value is parsed
+/// and written anew by Ratio, so no other text of a result can leave through it. No date when there is none, when two differ or when the
 /// result was cut.
 /// </summary>
 public static class ResultDate
