@@ -99,6 +99,7 @@ grep -qx 'Dictor__Hosting__Mode=Server' /etc/dictor/dictor.env || fail "Dictor i
 
 step "ratio-connect without an answer changes nothing, with a yes it connects both apps"
 settings() { { cat /etc/ratio/ratio.env /etc/dictor/dictor.env /etc/ratio/hosts /etc/ratio/same-server-names 2>/dev/null || true; } | sha256sum; }
+tools() { python3 -I "$here/together.py" tools "$here/rehearsal_client.py" "https://$ratio_host" "$work/ratio.json" "$@"; }
 from_here() { curl -s --max-time 10 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "https://$dictor_host/mcp"; }
 before="$(settings)"
 ratio-connect dictor < /dev/null || fail "ratio-connect without a terminal"
@@ -113,8 +114,10 @@ grep -qx "Ratio__Hosting__SameMachineHosts__0=$dictor_host" /etc/ratio/ratio.env
 journalctl --boot --no-pager -o cat > "$work/journal"
 ! grep -q 'dictor_mcp_[A-Za-z0-9]' "$work/journal" || fail "a token is in the journal"
 connected="$(settings)"
+tools || fail "the tools after the yes"
 ratio-connect dictor --answer yes || fail "ratio-connect once more"
 expect "$(settings)" "$connected" "the settings after connecting once more"
+tools || fail "the tools after connecting once more"
 systemctl start ratio-connections || fail "the daily look"
 expect "$(nsenter -t "$(systemctl show -p MainPID --value ratio)" -m -- getent ahosts "$dictor_host" | awk '{ print $1 }' | sort -u)" 127.0.0.1 "Dictor's name inside Ratio's unit"
 
@@ -128,6 +131,7 @@ ratio-connect dictor --answer yes || status=$?
 expect "$status" 3 "connecting after the owner revoked the access"
 ratio-connect dictor --answer yes --again || fail "connecting again after a new yes"
 ratio-owner --app-connection status dictor 2>/dev/null | grep '^state=paired' >/dev/null || fail "the connection after the new yes"
+tools list_drafts || fail "the owner's choice of the tools after the new yes"
 
 step "a no ends the access on both sides"
 ratio-connect dictor --answer no || fail "the no"

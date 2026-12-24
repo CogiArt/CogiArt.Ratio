@@ -2,6 +2,8 @@
 """The owner finds the installed Ratio connected to the installed Dictor of the same server and has a draft written (together.sh).
 
 Usage: together.py <ratio-client.py> <ratio-url> <ratio-state> <dictor-client.py> <dictor-url> <dictor-state>
+       together.py tools <ratio-client.py> <ratio-url> <ratio-state> [<tool the owner set to ask>]
+The second form only checks which tools run without asking and which ask, in the one connection of the setup.
 Both owners are already set up by their own rehearsal clients, whose saved sessions are used. ratio-connect made the connection and its
 token; the owner sees both in the lists. The model of both apps is the stand-in of together_llm.py.
 Three orders: Dictor without a model (not done, nothing stored), with one (one draft, nothing released), and with Ratio's token
@@ -20,7 +22,11 @@ MODEL = "rehearsal-model"
 # The marker by which the stand-in knows the owner's order.
 QUESTION = "REHEARSAL-ORDER: please write a short note."
 RUN_SECONDS = 120
-DICTOR_TOOLS = ("create_draft", "revise_draft", "get_writing_result", "list_drafts", "get_draft")
+READING_TOOLS = ("get_writing_result", "list_drafts", "get_draft")
+WRITING_TOOLS = ("create_draft", "revise_draft")
+SETUP_POLICIES = {**dict.fromkeys(READING_TOOLS, "Allowed"), **dict.fromkeys(WRITING_TOOLS, "Confirm")}
+# What the owner sets to "ask" at the end; connecting again must not set it back.
+OWNERS_CHOICE = "list_drafts"
 
 
 def owner(source, name, base, state_file):
@@ -59,15 +65,30 @@ def use_stand_in(client, app, task):
     send(client, app, "PUT", f"/api/llm/tasks/{task}", {"modelId": MODEL})
 
 
-def allow_results(ratio, connection_id):
-    """Every tool asks as the setup left it; the owner then lets the job's result be read without a card."""
+def expect_tools(ratio, connection_id, owners_choice=None):
+    """Exactly the known tools: the reading ones run without asking, the writing ones and the owner's choice ask."""
     tools = ratio.json(f"/api/mcp-client/connections/{connection_id}/tools")
     policies = {item["name"]: item["policy"] for item in tools}
-    if policies != dict.fromkeys(DICTOR_TOOLS, "Confirm"):
-        sys.exit(f"The setup did not set exactly the known tools to ask: {policies}")
-    tool = next(item for item in tools if item["name"] == "get_writing_result")
+    expected = {**SETUP_POLICIES, **({owners_choice: "Confirm"} if owners_choice else {})}
+    if policies != expected:
+        sys.exit(f"The tools are not as expected: {policies}, expected {expected}")
+    asking = sorted(name for name, policy in policies.items() if policy == "Confirm")
+    print(f"tools: {len(policies) - len(asking)} without asking, {len(asking)} on ask ({', '.join(asking)})")
+    return tools
+
+
+def set_to_ask(ratio, tools, name):
+    """The owner's own decision for one tool."""
+    tool = next(item for item in tools if item["name"] == name)
     send(ratio, "Ratio", "PUT", f"/api/mcp-client/tools/{tool['id']}/policy",
-         {"policy": "Allowed", "fingerprint": tool["seenFingerprint"]})
+         {"policy": "Confirm", "fingerprint": tool["seenFingerprint"]})
+
+
+def only_connection(ratio):
+    connections = ratio.json("/api/mcp-client/connections")
+    if len(connections) != 1:
+        sys.exit(f"Expected the one connection of the setup: {connections}")
+    return connections[0]
 
 
 def settled(ratio, run):
@@ -105,6 +126,11 @@ def expect_not_done(ratio, dictor, kind, before_click=None):
 
 
 def main():
+    if sys.argv[1] == "tools":
+        ratio = owner(sys.argv[2], "ratio_client", sys.argv[3], sys.argv[4])
+        expect_tools(ratio, only_connection(ratio)["id"], sys.argv[5] if len(sys.argv) > 5 else None)
+        return
+
     ratio = owner(sys.argv[1], "ratio_client", sys.argv[2], sys.argv[3])
     dictor = owner(sys.argv[4], "dictor_client", sys.argv[5], sys.argv[6])
     tokens = dictor.json("/api/mcp/tokens")
@@ -117,22 +143,17 @@ def main():
         "reachesOutside": False}, expect=(400,))
     if b"must start with https" not in refused:
         sys.exit(f"The plain address was refused for another reason: {refused[:400]!r}")
-    connections = ratio.json("/api/mcp-client/connections")
-    if len(connections) != 1:
-        sys.exit(f"Expected the one connection of the setup: {connections}")
-    connection = f"/api/mcp-client/connections/{connections[0]['id']}"
+    connection = f"/api/mcp-client/connections/{only_connection(ratio)['id']}"
     ratio.call(f"{connection}/test", {}, expect=(200,))
     seen = ratio.json("/api/mcp-client/connections")[0]
     if (seen["key"], seen["baseUrl"], seen["madeBySetup"], seen["reachesOutside"]) != ("dictor", sys.argv[5] + "/mcp", True, True):
         sys.exit(f"The setup stored another connection: {seen}")
-    if seen["lastStatus"] != "Ok" or seen["serverName"] != "cogiart-dictor" or seen["toolCounts"]["accepted"] != len(DICTOR_TOOLS):
+    if seen["lastStatus"] != "Ok" or seen["serverName"] != "cogiart-dictor" or seen["toolCounts"]["accepted"] != len(SETUP_POLICIES):
         sys.exit(f"Ratio did not reach Dictor: {seen['lastStatus']}, server {seen['serverName']}, tools {seen['toolCounts']}")
-    print(f"connected: {seen['serverName']} {seen['serverVersion']}, {seen['toolCounts']['accepted']} tools on ask")
-    # The owner's own decision: with it a result is read without another card after Dictor's first answer.
-    send(ratio, "Ratio", "PUT", connection, {"name": seen["name"], "enabled": True, "reachesOutside": False})
+    print(f"connected: {seen['serverName']} {seen['serverVersion']}, {seen['toolCounts']['accepted']} tools accepted")
+    tools = expect_tools(ratio, seen["id"])
 
     use_stand_in(ratio, "Ratio", "orchestration")
-    allow_results(ratio, seen["id"])
     expect_not_done(ratio, dictor, "JobNoModel")
 
     use_stand_in(dictor, "Dictor", "writing")
@@ -152,6 +173,8 @@ def main():
 
     expect_not_done(ratio, dictor, "Refused",
                     before_click=lambda: send(dictor, "Dictor", "DELETE", f"/api/mcp/tokens/{tokens[0]['id']}"))
+    set_to_ask(ratio, tools, OWNERS_CHOICE)
+    expect_tools(ratio, seen["id"], OWNERS_CHOICE)
 
 
 if __name__ == "__main__":
