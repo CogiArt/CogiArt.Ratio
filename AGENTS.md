@@ -380,8 +380,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - UI: `/from-house` is the first route, without a guard and not lazy, because the answer stands in its fragment. `SessionRouteService`
   never leaves it, `safeReturnUrl` never leads to it. The sign-in page shows the library's card with the button; inside a client shell
   that passes the sign-in on, `kc-linked-sign-in` asks first, only at the house. The profile keeps only the sign-in log.
-- Whatever needs a fresh sign-in (AI providers, access tokens, connected apps) answers 403 with `X-Kc-Fresh-Sign-In: not-from-here` in
-  such a session. The library will solve that; build no way around it here.
+- Whatever needs a fresh sign-in (AI providers, the link to the source, connected apps) opens for 15 minutes with a proof at the house
+  (`api/app-link/sign-in/fresh/start` and `/finish`, the library's). Before each such step Ratio asks the house about the session: without a
+  proof 403 with `X-Kc-Fresh-Sign-In: required`, without an answer of the house `house-unreachable`. Password, authenticator and recovery
+  codes belong to the house and stay `not-from-here`. An own sensitive route takes the library's `ProvenAtHouse()`; there is none yet.
 - Tests: `SignInLinkedApiTests`, `RatioReturnOriginTests`, `ReleaseCommandsGuardTests`, `app.routes.spec.ts`, `login-page.component.spec.ts`.
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)
