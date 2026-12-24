@@ -779,6 +779,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("server_version");
 
+                    b.Property<DateTime?>("TokenExpiresUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("token_expires_utc");
+
                     b.Property<string>("TokenProtected")
                         .IsRequired()
                         .HasColumnType("text")
