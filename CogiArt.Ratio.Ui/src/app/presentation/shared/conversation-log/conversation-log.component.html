@@ -62,8 +62,8 @@
         <p class="ratio-confirm-expires">
           {{ 'ratio.confirm.expires' | translate: { time: (pending.expiresUtc | date: expiryFormat) } }}
         </p>
-        @if (saysWhyResting(pending)) {
-          <p class="ratio-confirm-resting" [attr.id]="'ratio-confirm-resting-' + pending.id">{{ 'ratio.confirm.allow-resting' | translate }}</p>
+        @if (resting(pending)) {
+          <p class="ratio-confirm-resting" [attr.id]="'ratio-confirm-resting-' + pending.id">{{ restingReason(pending) | translate }}</p>
         }
         <div class="ratio-confirm-actions" kcRefuseHeldKey>
           <button
@@ -72,7 +72,7 @@
             [class.disabled]="resting(pending)"
             [disabled]="!conversation.canDecide(run)"
             [attr.aria-disabled]="resting(pending) ? 'true' : null"
-            [attr.aria-describedby]="saysWhyResting(pending) ? 'ratio-confirm-resting-' + pending.id : null"
+            [attr.aria-describedby]="resting(pending) ? 'ratio-confirm-resting-' + pending.id : null"
             (click)="allow(run, pending)"
           >
             {{ 'ratio.confirm.approve' | translate }}

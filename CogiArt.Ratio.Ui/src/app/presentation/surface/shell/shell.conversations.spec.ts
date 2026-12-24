@@ -11,6 +11,7 @@ import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
+import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { conversation } from '../../../testing/conversation-fixtures.testing';
 import { FakeSessionState } from '../../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
@@ -83,6 +84,14 @@ const cards = (app: RatioApp): string[] =>
 const conversationShown = (app: RatioApp): boolean => !(app.element.querySelector('#ratio-conversation') as HTMLElement).hidden;
 
 describe('ShellComponent, the start page', () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = fakeArgumentsLayout();
+  });
+
+  afterEach(() => restoreLayout());
+
   it('shows one card per conversation with its chips and no way to decide on the card', async () => {
     const app = await open([CURRENT, OTHER]);
     expect(cards(app)).toEqual(['What came in today?', 'An older subject']);
@@ -178,6 +187,7 @@ describe('ShellComponent, the start page', () => {
       await held();
       await settle(app);
       expect(approve().disabled).toBe(false);
+      expect(approve().getAttribute('aria-disabled')).toBeNull();
       await openIt();
       await settle(app);
       await answerRestore();
@@ -186,6 +196,7 @@ describe('ShellComponent, the start page', () => {
       await held();
       await settle(app);
       expect(approve().disabled).toBe(false);
+      expect(approve().getAttribute('aria-disabled')).toBeNull();
     }
   }, HOLD_SPEC_TIMEOUT_MS);
 
@@ -307,12 +318,14 @@ describe('ShellComponent, the start page', () => {
     await held();
     await settle(app);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
+    expect(app.element.querySelector('.ratio-confirm-approve')!.getAttribute('aria-disabled')).toBeNull();
 
     await openFromBell(app);
     expect(buttons().map((button) => button.disabled)).toEqual([true, true, true]);
     await held();
     await settle(app);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
+    expect(app.element.querySelector('.ratio-confirm-approve')!.getAttribute('aria-disabled')).toBeNull();
   }, HOLD_SPEC_TIMEOUT_MS);
 
   it('holds again when the opening waited for the leave question', async () => {

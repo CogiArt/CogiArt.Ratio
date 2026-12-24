@@ -110,6 +110,7 @@ describe('the plain confirmation card', () => {
       show();
       expect(find('.ratio-confirm-arguments-cut')?.textContent).toBe('ratio.confirm.arguments-cut');
       expect(approve().disabled).toBe(false);
+      expect(approve().getAttribute('aria-disabled')).toBe(plainView === null ? 'true' : null);
 
       find<HTMLButtonElement>('.ratio-confirm-arguments-more')!.click();
       show();
@@ -137,7 +138,7 @@ describe('the plain confirmation card', () => {
   });
 
   it('names in one line what the arguments may contain text from, and nothing without a source', () => {
-    const sources = { connections: [{ connection: 'Notes', date: null }, { connection: 'Mail <b>', date: '2026-12-23' }], pastedText: true };
+    const sources = { connections: [{ connection: 'Notes', date: null }, { connection: 'Mail <b>', date: '2026-12-23' }], pastedText: true, rememberedPastedText: false };
     const { find, element } = render({ sources });
 
     const line = find('.ratio-confirm-sources')!;

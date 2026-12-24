@@ -6,12 +6,21 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
+import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { answeredRun, CARD_A, CARD_B, CURRENT_URL, RUN_A, RUN_B, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
 const HEIGHT = 500;
 
 describe('the scrolling of the conversation', () => {
+  let restoreLayout: () => void;
+
+  beforeEach(() => {
+    restoreLayout = fakeArgumentsLayout();
+  });
+
+  afterEach(() => restoreLayout());
+
   function render() {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
@@ -38,6 +47,7 @@ describe('the scrolling of the conversation', () => {
     vi.advanceTimersByTime(CARD_HOLD_MS);
     show();
     expect(approve(CARD_B).disabled).toBe(false);
+    expect(approve(CARD_B).getAttribute('aria-disabled')).toBeNull();
 
     conversation.restore();
     show();
@@ -53,6 +63,7 @@ describe('the scrolling of the conversation', () => {
     show();
 
     expect(approve(CARD_B).disabled).toBe(false);
+    expect(approve(CARD_B).getAttribute('aria-disabled')).toBeNull();
     expect(document.activeElement).not.toBe(approve(CARD_B));
     http.verify();
     vi.useRealTimers();
@@ -74,6 +85,7 @@ describe('the scrolling of the conversation', () => {
     http.expectOne((request) => request.url === '/api/runs/' + RUN_A).flush({ ...waitingRun(RUN_A, 1, CARD_A), messages: [] });
     show();
     expect(approve(CARD_A).disabled).toBe(false);
+    expect(approve(CARD_A).getAttribute('aria-disabled')).toBeNull();
     vi.useRealTimers();
   });
 
@@ -218,6 +230,7 @@ describe('the scrolling of the conversation', () => {
       resized(400, 420);
       show();
       expect(approve(CARD_A).disabled).toBe(false);
+      expect(approve(CARD_A).getAttribute('aria-disabled')).toBeNull();
     });
 
     it('is held when a new width moves the text', () => {

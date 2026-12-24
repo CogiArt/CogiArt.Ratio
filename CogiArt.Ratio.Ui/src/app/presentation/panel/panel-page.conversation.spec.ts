@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { fakeArgumentsLayout } from '../../testing/arguments-layout.testing';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../testing/ratio-app.testing';
@@ -14,11 +15,15 @@ describe('the conversation of the chat panel across reload and close', () => {
   let channel: ReturnType<typeof fakeConversationChannel>;
   let app: RatioApp;
 
+  let restoreLayout: () => void;
+
   beforeEach(() => {
+    restoreLayout = fakeArgumentsLayout();
     channel = fakeConversationChannel();
   });
 
   afterEach(() => {
+    restoreLayout();
     TestBed.inject(HttpTestingController).verify();
     vi.useRealTimers();
   });
@@ -97,6 +102,7 @@ describe('the conversation of the chat panel across reload and close', () => {
     vi.advanceTimersByTime(CARD_HOLD_MS);
     refresh();
     expect(find<HTMLButtonElement>('.ratio-confirm-approve')!.disabled).toBe(false);
+    expect(find('.ratio-confirm-approve')!.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('shows the waiting run although the run of the address was not answered for yet', async () => {

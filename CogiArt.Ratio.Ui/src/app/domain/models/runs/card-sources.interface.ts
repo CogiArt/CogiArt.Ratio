@@ -5,5 +5,5 @@ import { ForeignSource } from './foreign-source.interface';
 export interface CardSources {
   connections: ForeignSource[];
   pastedText: boolean;
-  rememberedPastedText?: boolean;
+  rememberedPastedText: boolean;
 }

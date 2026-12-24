@@ -9,6 +9,7 @@ import { APPROVE, CARD_HOLD_MS, DECLINE } from '../../../domain/constants/run.co
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
 import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { CARD_A, CARD_B, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
+import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-arguments.component';
 import { ConversationLogComponent } from './conversation-log.component';
 
 const HEIGHT = 100;
@@ -73,21 +74,21 @@ describe('Allow rests while the arguments of a generic card are not all shown', 
       settle();
     };
     const resting = (card = CARD_A) => approve(card).getAttribute('aria-disabled') === 'true';
+    const reason = (card = CARD_A) => find('.ratio-confirm-resting', card);
     const narrow = (width: number) => {
       resized(width, 600);
       settle();
     };
-    return { element, find, approve, click, resting, decide, narrow, settle };
+    return { element, find, approve, click, resting, reason, decide, narrow, settle, show };
   }
 
-  it('says why, keeps the button focusable and passes nothing on by click, Enter or Space', () => {
-    const { find, approve, resting, decide } = render();
+  it('says why, keeps the button focusable and passes nothing on by a click', () => {
+    const { approve, resting, reason, decide } = render();
 
     expect(resting()).toBe(true);
     expect(approve().disabled).toBe(false);
-    const reason = find('.ratio-confirm-resting')!;
-    expect(reason.textContent?.trim()).toBe('ratio.confirm.allow-resting');
-    expect(approve().getAttribute('aria-describedby')).toBe(reason.id);
+    expect(reason()!.textContent?.trim()).toBe('ratio.confirm.allow-resting');
+    expect(approve().getAttribute('aria-describedby')).toBe(reason()!.id);
     approve().focus();
     expect(document.activeElement).toBe(approve());
 
@@ -106,11 +107,12 @@ describe('Allow rests while the arguments of a generic card are not all shown', 
   });
 
   it('lets Allow work after one "Show all", also when collapsed again', () => {
-    const { find, click, resting, decide } = render();
+    const { approve, click, resting, reason, decide } = render();
 
     click('.ratio-confirm-arguments-more');
     expect(resting()).toBe(false);
-    expect(find('.ratio-confirm-resting')).toBeNull();
+    expect(reason()).toBeNull();
+    expect(approve().getAttribute('aria-describedby')).toBeNull();
     click('.ratio-confirm-arguments-more');
     expect(resting()).toBe(false);
     click('.ratio-confirm-approve');
@@ -127,13 +129,91 @@ describe('Allow rests while the arguments of a generic card are not all shown', 
     expect(resting(CARD_B)).toBe(true);
   });
 
-  it('rests while the box was not measured yet', () => {
+  it('rests and says so while the box was not measured yet', () => {
     layout = { height: 0, content: 0 };
-    const { approve, resting, decide } = render();
+    const { approve, resting, reason, decide } = render();
 
     expect(resting()).toBe(true);
+    expect(reason()!.textContent?.trim()).toBe('ratio.confirm.allow-measuring');
+    expect(approve().getAttribute('aria-describedby')).toBe(reason()!.id);
     approve().click();
     expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('measures at a click on a card that no observer measured, and lets the next click through', () => {
+    layout = { height: 0, content: 0 };
+    const { click, resting, decide } = render();
+    layout = { height: HEIGHT, content: HEIGHT };
+
+    click('.ratio-confirm-approve');
+    expect(decide).not.toHaveBeenCalled();
+    expect(resting()).toBe(false);
+    click('.ratio-confirm-approve');
+
+    expect(decide).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures when the window becomes visible again', () => {
+    layout = { height: 0, content: 0 };
+    const { resting, settle } = render();
+    layout = { height: HEIGHT, content: HEIGHT };
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    settle();
+
+    expect(resting()).toBe(false);
+  });
+
+  it('keeps resting when "Show all" is collapsed before it stood for the hold time', () => {
+    const { find, click, resting, show, settle } = render();
+    const more = () => find<HTMLButtonElement>('.ratio-confirm-arguments-more')!;
+
+    more().click();
+    show();
+    vi.advanceTimersByTime(CARD_HOLD_MS - 1);
+    expect(resting()).toBe(true);
+    click('.ratio-confirm-arguments-more');
+    settle();
+
+    expect(resting()).toBe(true);
+  });
+
+  it('takes a held key away from "Show all", so it cannot flap open and shut', () => {
+    const { find } = render();
+    const press = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+      find('.ratio-confirm-arguments-more')!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(press(false)).toBe(false);
+    expect(press(true)).toBe(true);
+  });
+
+  it('starts over when the arguments of a box change', () => {
+    const fixture = TestBed.configureTestingModule({ imports: [ConfirmArgumentsComponent, TranslateModule.forRoot()] }).createComponent(
+      ConfirmArgumentsComponent,
+    );
+    const box = fixture.componentInstance;
+    const show = () => {
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    fixture.componentRef.setInput('text', '{"first": true}');
+    show();
+    box.toggle();
+    show();
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+    expect(box.readable()).toBe(true);
+
+    fixture.componentRef.setInput('text', '{"second": true}');
+    show();
+
+    expect(box.shownAll()).toBe(false);
+    expect(box.expanded()).toBe(false);
+    expect(box.readable()).toBe(false);
   });
 
   it('does not rest when everything fits, and rests once a narrower window cuts', () => {

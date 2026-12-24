@@ -65,6 +65,7 @@
   "ratio.chat.title": "Conversazione",
   "ratio.chat.working": "Ratio sta lavorando …",
   "ratio.chat.working-confirmed": "La chiamata confermata è in corso …",
+  "ratio.confirm.allow-measuring": "I dettagli non sono ancora verificati. Premi di nuovo Consenti tra un momento. Puoi rifiutare in qualsiasi momento.",
   "ratio.confirm.allow-resting": "Mostra prima tutto, poi potrai consentire. Puoi rifiutare in qualsiasi momento.",
   "ratio.confirm.app": "App",
   "ratio.confirm.approve": "Consenti",

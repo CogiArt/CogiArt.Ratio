@@ -116,6 +116,7 @@ export class ConversationLogComponent {
 
   onVisibilityChange(): void {
     if (this.document.visibilityState === PAGE_VISIBLE) {
+      this.argumentBoxes().forEach((box) => box.measure());
       this.cameIntoSight();
     }
   }
@@ -132,11 +133,10 @@ export class ConversationLogComponent {
 
   allow(run: RunView, pending: PendingConfirmation): void {
     const box = this.argumentBox(pending);
-    if (box?.measured()) {
-      box.measure();
-    }
+    const wasResting = this.resting(pending);
+    box?.measure();
 
-    if (!this.resting(pending)) {
+    if (!wasResting && !this.resting(pending)) {
       this.conversation.decide(run, pending, APPROVE);
     }
   }
@@ -145,9 +145,8 @@ export class ConversationLogComponent {
     return !pending.plain && this.argumentBox(pending)?.readable() !== true;
   }
 
-  saysWhyResting(pending: PendingConfirmation): boolean {
-    const box = this.argumentBox(pending);
-    return !pending.plain && box !== undefined && box.cut() && !box.shownAll();
+  restingReason(pending: PendingConfirmation): string {
+    return this.argumentBox(pending)?.cut() === true ? 'ratio.confirm.allow-resting' : 'ratio.confirm.allow-measuring';
   }
 
   private argumentBox(pending: PendingConfirmation): ConfirmArgumentsComponent | undefined {

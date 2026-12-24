@@ -65,6 +65,7 @@
   "ratio.chat.title": "Conversation",
   "ratio.chat.working": "Ratio is working …",
   "ratio.chat.working-confirmed": "The confirmed call is running …",
+  "ratio.confirm.allow-measuring": "The details are not checked yet. Press Allow again in a moment. You can decline at any time.",
   "ratio.confirm.allow-resting": "Show all of it first, then you can allow this. You can decline at any time.",
   "ratio.confirm.app": "App",
   "ratio.confirm.approve": "Allow",

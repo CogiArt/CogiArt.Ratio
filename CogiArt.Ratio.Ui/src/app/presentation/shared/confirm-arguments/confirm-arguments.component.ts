@@ -3,7 +3,9 @@
 /**
  * The exact stored arguments of a waiting call, never parsed or cut in the page: a box of limited height. While the box hides a part,
  * it says so and offers to show all; the measure is taken from the rendered box, again when its text or the width of the log changes and
- * when the Details around it are opened. No size observer of its own: the log keeps the only one.
+ * when the Details around it are opened. No size observer of its own: the log keeps the only one. Showing all counts only once the
+ * opened box was rendered and stood for the hold time of a card, so a double or held press that shuts it again counts for nothing; a
+ * held key does nothing on the button. A new text starts over.
  * @param text - The stored argument string
  * @param availableWidth - The width the log's own size observer measured; a change means the text wraps anew
  * @param resized - Emits when the card gets taller or shorter, so the log holds its buttons
@@ -11,8 +13,9 @@
  * @param cut - True while the box hides a part, or would without "show all"
  * @param expanded - True after the owner asked for all of it
  * @param measured - True once the box was laid out and measured
- * @param shownAll - True once the owner asked for all of it, also after collapsing it again
- * @param readable - True when all of it is or was in sight: measured and nothing hidden, or shown in full once
+ * @param shownAll - True once "show all" stood open for the hold time, also after collapsing it again
+ * @param readable - True when the box does not hide anything or "show all" stood open: it is about the box only, the log around it
+ *   scrolls, so it does not say that everything was on screen
  */
 import {
   afterNextRender,
@@ -23,31 +26,36 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   input,
+  linkedSignal,
   output,
-  signal,
   viewChild,
 } from '@angular/core';
+import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
 
 @Component({
   selector: 'ratio-confirm-arguments',
-  imports: [TranslateModule],
+  imports: [TranslateModule, KcRefuseHeldKeyDirective],
   templateUrl: './confirm-arguments.component.html',
   styleUrl: './confirm-arguments.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmArgumentsComponent {
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  private readonly injector = inject(Injector);
+  private standing: ReturnType<typeof setTimeout> | undefined;
 
   readonly text = input.required<string>();
   readonly availableWidth = input(0);
   readonly pendingId = input('');
   readonly resized = output<void>();
-  readonly cut = signal(false);
-  readonly expanded = signal(false);
-  readonly measured = signal(false);
-  readonly shownAll = signal(false);
+  readonly cut = linkedSignal({ source: this.text, computation: () => false });
+  readonly expanded = linkedSignal({ source: this.text, computation: () => false });
+  readonly measured = linkedSignal({ source: this.text, computation: () => false });
+  readonly shownAll = linkedSignal({ source: this.text, computation: () => false });
   readonly readable = computed(() => this.measured() && (!this.cut() || this.shownAll()));
 
   constructor() {
@@ -58,6 +66,7 @@ export class ConfirmArgumentsComponent {
     });
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => clearTimeout(this.standing));
     afterNextRender(() => {
       const details = host.closest('details');
       const measure = () => this.measure();
@@ -68,8 +77,9 @@ export class ConfirmArgumentsComponent {
 
   toggle(): void {
     this.expanded.update((expanded) => !expanded);
+    clearTimeout(this.standing);
     if (this.expanded()) {
-      this.shownAll.set(true);
+      this.countOnceStanding();
     }
 
     this.resized.emit();
@@ -88,5 +98,25 @@ export class ConfirmArgumentsComponent {
     }
 
     this.measured.set(true);
+  }
+
+  private countOnceStanding(): void {
+    const text = this.text();
+    const stillOpen = () => this.text() === text && this.expanded();
+    afterNextRender(
+      () => {
+        if (!stillOpen()) {
+          return;
+        }
+
+        clearTimeout(this.standing);
+        this.standing = setTimeout(() => {
+          if (stillOpen()) {
+            this.shownAll.set(true);
+          }
+        }, CARD_HOLD_MS);
+      },
+      { injector: this.injector },
+    );
   }
 }
