@@ -78,7 +78,7 @@ public class SpeechCloudConsentApiTests
     {
         await using var bed = await StartAsync();
         using var stranger = bed.Factory.CreateGuardedClient();
-        var question = new { kind = "recognition", service = Cloud.ProviderName, host = UncalledCloudSpeechProviders.Host };
+        var question = new { kind = "recognition", service = Cloud.ServiceName, host = UncalledCloudSpeechProviders.Host };
         using var withdraw = new HttpRequestMessage(HttpMethod.Delete, ConsentPath) { Content = JsonContent.Create(question) };
 
         (await stranger.PostAsJsonAsync(ConsentPath, question)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);

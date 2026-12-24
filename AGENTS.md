@@ -310,7 +310,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   connect, preview, apply, refresh, and while a link is stored at every start and every 5 minutes. The link code may name an https
   host on another machine and Ratio has no switch to forbid it; how this fits hard rule 5 ("Only apps on this PC") is an open owner
   decision. **The same open decision covers R1:** a linked source can change which default model gets the prompts and where
-  recordings go (see "Recordings and shared speech settings"), and Ratio has no switch against either beyond disconnecting.
+  recordings go (see "Recordings and shared speech settings"). Against the default model Ratio has no switch beyond disconnecting; a
+  cloud speech service waits for the owner's agreement (see "Consent for cloud speech").
 - **R1 of CogiArt.Common, new routes of a linked Ratio** (all pinned to the owner cookie): `POST api/app-link/source/adopt` (fresh
   sign-in; refused while Ratio has a usable provider of its own; keeps the chosen copied providers as Ratio's own, deletes the other
   copies, copies the shared speech settings and names into Ratio's own rows (the profile is skipped, its area is off) and removes the
