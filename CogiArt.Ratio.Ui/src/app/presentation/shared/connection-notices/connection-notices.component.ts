@@ -25,6 +25,12 @@ export class ConnectionNoticesComponent {
   readonly linkable = input(true);
   readonly openSettings = output<SettingsSection>();
 
+  /** Two notices that lead to the same place share one way there. */
+  lastOfSection(index: number): boolean {
+    const section = this.noticeSection(this.notices()[index]);
+    return !this.notices().slice(index + 1).some((later) => this.noticeSection(later) === section);
+  }
+
   noticeSection(notice: ConnectionNotice): NoticeSection {
     return NOTICE_SECTIONS[notice.kind];
   }

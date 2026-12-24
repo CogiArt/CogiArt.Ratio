@@ -1,0 +1,24 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { TestBed } from '@angular/core/testing';
+import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
+import { ConnectionNoticesComponent } from './connection-notices.component';
+
+describe('ConnectionNoticesComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: ratioTestProviders() });
+  });
+
+  it('offers the way to one place in the settings once, under the last notice it fixes', () => {
+    const fixture = TestBed.createComponent(ConnectionNoticesComponent);
+    fixture.componentRef.setInput('notices', [
+      { kind: 'NotConnected', app: 'Dictor' },
+      { kind: 'NotConnected', app: 'Auditus' },
+      { kind: 'NoModel', app: '' },
+    ]);
+    fixture.detectChanges();
+
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')];
+    expect(rows.map((row) => row.querySelector('button') !== null)).toEqual([false, true, true]);
+  });
+});
