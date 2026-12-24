@@ -34,6 +34,42 @@ public class DictorJobStatusTests
         DictorJobStatus.WorkingJobId(Result(text)).ShouldBeNull();
     }
 
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"working","status":"working"}}""")]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"working"},"data":{"status":"working"}}""")]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"\ud800","jobId":"6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b"}}""")]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"working","jobId":"\ud800"}}""")]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"working",""")]
+    public void An_unreadable_answer_is_not_working_and_does_not_throw(string text)
+    {
+        DictorJobStatus.WorkingJobId(Result(text)).ShouldBeNull();
+    }
+
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"done",""")]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"done","status":"done"}}""")]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"done"},"data":{"status":"done"}}""")]
+    [TestCase("""{"untrustedExternalContent":true,"data":{"status":"\ud800"}}""")]
+    public void An_unreadable_answer_is_not_done_and_does_not_throw(string text)
+    {
+        DictorJobStatus.Read(Result(text)).ShouldBe(DictorJobAnswer.Unreadable);
+    }
+
+    [TestCase("""{"code":"noModel",""")]
+    [TestCase("""{"code":"noModel","code":"noModel"}""")]
+    [TestCase("""{"code":"\ud800"}""")]
+    public void An_unreadable_refusal_does_not_throw(string text)
+    {
+        DictorJobStatus.Read(Result(text, McpClientCallOutcome.ToolError)).ShouldBe(DictorJobAnswer.Unreadable);
+    }
+
+    [Test]
+    public void A_cut_answer_is_done_only_when_its_data_begins_with_that_status()
+    {
+        var frame = DictorJobProtocol.FrameStart + "data\"" + DictorJobProtocol.FrameDataStart;
+
+        DictorJobStatus.Read(Result(frame + DictorJobProtocol.DoneDataStart + ",\"turn\":{")).ShouldBe(DictorJobAnswer.DoneCut);
+        DictorJobStatus.Read(Result(frame + "{\"status\":\"working\",")).ShouldBe(DictorJobAnswer.Unreadable);
+    }
+
     [Test]
     public void A_refused_or_failed_call_is_not_working()
     {

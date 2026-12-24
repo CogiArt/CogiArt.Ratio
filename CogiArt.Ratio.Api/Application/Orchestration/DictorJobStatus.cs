@@ -11,7 +11,9 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Reads from the library's result of a Dictor job tool whether the job still runs: an Ok result whose frame data holds Dictor's own
 /// frame as JSON text (or the object itself) with <c>status: "working"</c> and a <c>jobId</c> that parses as a GUID. Only the GUID is
-/// taken from the untrusted result; Ratio builds the result tool's arguments itself. Anything else is not working.
+/// taken from the untrusted result; Ratio builds the result tool's arguments itself. Anything else, an unreadable answer included, is not working.
+/// Every parse and read of an answer goes through <see cref="Safely{T}"/>: a parse succeeds on a doubled key or a lone surrogate, and
+/// the exception only comes at the read.
 /// </summary>
 public static class DictorJobStatus
 {
@@ -23,22 +25,7 @@ public static class DictorJobStatus
             return null;
         }
 
-        foreach (var item in items)
-        {
-            try
-            {
-                if (Working(Parse(item)) is { } jobId)
-                {
-                    return jobId;
-                }
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-        }
-
-        return null;
+        return items.Select(item => Safely<Guid?>(() => Working(Parse(item)))).FirstOrDefault(jobId => jobId is not null);
     }
 
     /// <summary>
@@ -110,7 +97,7 @@ public static class DictorJobStatus
 
     private static bool IsCutDone(JsonNode? item)
     {
-        if (item is not JsonValue value || value.GetValueKind() != JsonValueKind.String || Parse(item) is not null)
+        if (item is not JsonValue value || value.GetValueKind() != JsonValueKind.String || Safely(() => Parse(item)) is not null)
         {
             return false;
         }
@@ -126,20 +113,26 @@ public static class DictorJobStatus
             && text.AsSpan(data + DictorJobProtocol.FrameDataStart.Length).StartsWith(DictorJobProtocol.DoneDataStart, StringComparison.Ordinal);
     }
 
-    private static string? Text(JsonNode? item, string key)
+    private static string? Text(JsonNode? item, string key) => Safely(() =>
+    {
+        var frame = Parse(item);
+        return (frame?[McpUntrustedFrame.DataKey] as JsonObject ?? frame)?[key] is JsonValue value
+            && value.GetValueKind() == JsonValueKind.String
+                ? value.GetValue<string>()
+                : null;
+    });
+
+    /// <summary>The result of a parse and read, or default when the answer cannot be read.</summary>
+    /// <param name="read">Parses and reads in one step</param>
+    internal static T? Safely<T>(Func<T?> read)
     {
         try
         {
-            var frame = Parse(item);
-            return (frame?[McpUntrustedFrame.DataKey] as JsonObject ?? frame)?[key] is JsonValue value
-                && value.GetValueKind() == JsonValueKind.String
-                    ? value.GetValue<string>()
-                    : null;
+            return read();
         }
-        catch (ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or JsonException)
         {
-            // A doubled key shows only when the object is read.
-            return null;
+            return default;
         }
     }
 
@@ -150,19 +143,9 @@ public static class DictorJobStatus
             return value;
         }
 
-        if (item is not JsonValue text || text.GetValueKind() != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(text.GetValue<string>()) as JsonObject;
-        }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
-        {
-            return null;
-        }
+        return item is JsonValue text && text.GetValueKind() == JsonValueKind.String
+            ? JsonNode.Parse(text.GetValue<string>()) as JsonObject
+            : null;
     }
 
     private static Guid? Working(JsonObject? frame)
