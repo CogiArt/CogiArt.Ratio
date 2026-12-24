@@ -125,7 +125,7 @@ What an installer must provide (target layout `C:\ProgramData\CogiArtRatio\{data
 | `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\CogiArtRatio\config`, created by the setup (as Auditus' `AuditusInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
 | `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
-| `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered and none is taken until the owner chooses one | no local recognition; the microphone says the service is not reachable |
+| `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered and none is taken until the owner chooses one | no local recognition; the microphone says there is no local service and leads to the settings |
 | `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Ratio); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
 | `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
 
@@ -924,7 +924,7 @@ taking or giving text.**
   would route to another app waits the same way** (hold first, then route). Temporary, until CogiArt.Common treats a cancelled
   recognition as not handed over: its hand-over waits for the words and stops on a failed recording, but a cancel during that wait
   (Escape, a language change) did not count as lost and it would have handed over the typed words alone. CogiArt.Common `6e76e46` counts
-  it as lost. The hold is kept all the same: the spec `bar-page.handover.spec.ts` pins the two sends, and without the hold the target
+  it as lost, but not an empty recognition: then the typed words alone would still go. The hold is kept: the spec `bar-page.handover.spec.ts` pins the two sends, and without the hold the target
   app would be chosen from the typed words alone; dropping it is an open decision. **A send also ends the
   listening for a speech interruption at once** (`closeInterruption`, temporary until CogiArt.Common's `bargeIn` respects a locked
   microphone; still so at `6e76e46`): the library would keep listening for 500 ms after the voice stopped and could start a
