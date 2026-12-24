@@ -91,6 +91,20 @@
       </article>
     }
 
+    @for (note of run.drafts ?? []; track $index) {
+      @if (draftNoteKey(note); as key) {
+        <p class="ratio-draft-note">{{ key | translate }}</p>
+      } @else if (draftOrder(note); as order) {
+        <p>
+          <button type="button" class="btn btn-secondary ratio-draft-jump" (click)="openInDictor(order)">{{ 'ratio.draft.switch' | translate }}</button>
+        </p>
+      } @else if (draftUrl(note); as url) {
+        <p>
+          <a class="btn btn-secondary ratio-draft-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ 'ratio.draft.open' | translate: { address: linkAddress(url) } }}</a>
+        </p>
+      }
+    }
+
     @for (notice of run.callNotices; track $index) {
       <p class="ratio-call-notice card-outline" [class.ratio-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
         {{ callNoticeKey(notice) | translate: { app: notice.app, tool: notice.tool, job: notice.jobId } }}

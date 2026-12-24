@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.McpClient;
+using CogiArt.Common.Api.McpClient.Service;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -232,6 +233,7 @@ public class MemoryRunViewCurrentTests
         var service = new OrchestrationService(
             services.GetRequiredService<IKcMcpClientService>(), services.GetRequiredService<ICurrentOwnerId>(),
             services.GetRequiredService<OrchestrationRunStore>(), services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
+            services.GetRequiredService<McpClientConnectionService>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
 
         var view = await service.FindAsync(run, 0, true, CancellationToken.None);
@@ -263,6 +265,7 @@ public class MemoryRunViewCurrentTests
         var service = new OrchestrationService(
             services.GetRequiredService<IKcMcpClientService>(), owner, services.GetRequiredService<OrchestrationRunStore>(),
             services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
+            services.GetRequiredService<McpClientConnectionService>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
 
         var view = await service.FindAsync(runId, 0, true, CancellationToken.None);

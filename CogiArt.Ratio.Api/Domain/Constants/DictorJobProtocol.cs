@@ -39,6 +39,10 @@ public static class DictorJobProtocol
 
     public const string FrameDataStart = ",\"data\":";
     public const string DoneDataStart = "{\"status\":\"done\"";
+    public const string TurnKey = "turn";
+    public const string OrderIdKey = "orderId";
+    public const string DraftKey = "draft";
+    public const string QuestionKey = "question";
 
     public static readonly string[] WriteTools = [CreateDraft, ReviseDraft];
 

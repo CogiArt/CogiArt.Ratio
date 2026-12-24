@@ -3,8 +3,9 @@
 /**
  * Notices that a confirmation card may have moved under the owner's pointer. cardsMoved is true when cards were shown before and still
  * are, and an earlier card is gone or has something else above it (connection notices, earlier runs with every line of their memory
- * part, earlier cards of its run; lines about calls stand above the cards), or a
- * run left the conversation (a log scrolled to its end then moves its content, also for a run below a card). cardsAppeared is true when
+ * part and every note about a draft, earlier cards of its run; lines about calls stand above the cards, draft notes below them), or a
+ * run left the conversation or a run lost a note about a draft (a log scrolled to its end then moves its content, also for what
+ * stands below a card). cardsAppeared is true when
  * a card is shown that was not shown before.
  * @param before - The runs as the page showed them, oldest first
  * @param after - The runs as the page shows them now
@@ -27,8 +28,10 @@ const memoryLinesOf = ({ memory }: RunView): readonly unknown[] => [
 
 const callsOf = (run: RunView): number => run.calls?.length ?? 0;
 
+const draftsOf = (run: RunView): number => run.drafts?.length ?? 0;
+
 const heightOf = (run: RunView): string =>
-  [run.id, run.messages.length, callsOf(run), run.callNotices.length, run.status === STOPPED, ...memoryLinesOf(run)].join();
+  [run.id, run.messages.length, callsOf(run), run.callNotices.length, draftsOf(run), run.status === STOPPED, ...memoryLinesOf(run)].join();
 
 function cardPositions(runs: readonly RunView[]): ReadonlyMap<string, string> {
   const positions = new Map<string, string>();
@@ -52,7 +55,8 @@ export function cardsMoved(before: readonly RunView[], after: readonly RunView[]
   }
 
   const runGone = before.some((run) => !after.some((existing) => existing.id === run.id));
-  return runGone || [...earlier].some(([id, above]) => now.get(id) !== above);
+  const noteGone = before.some((run) => after.some((existing) => existing.id === run.id && draftsOf(existing) < draftsOf(run)));
+  return runGone || noteGone || [...earlier].some(([id, above]) => now.get(id) !== above);
 }
 
 export function cardsAppeared(before: readonly RunView[], after: readonly RunView[]): boolean {

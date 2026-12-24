@@ -35,6 +35,14 @@
   }
 
   <div id="ratio-panel-conversation" class="ratio-panel-conversation" [hidden]="blockedTextKey() !== null">
+    @if (shellNotice(); as key) {
+      <p id="ratio-panel-shell-notice" class="ratio-panel-shell-notice ratio-panel-error" role="alert">
+        <span>{{ key | translate }}</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="ratio-panel-shell-notice-dismiss" [attr.aria-label]="'ratio.panel.notice-dismiss' | translate" (click)="dismissShellNotice()">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </p>
+    }
     <ratio-connection-notices [notices]="conversation.notices()" [linkable]="!hosted()" (openSettings)="openSettings($event)" />
     <ratio-conversation-log [emptyKey]="emptyKey()" />
     @if (conversation.activityKey(); as key) {

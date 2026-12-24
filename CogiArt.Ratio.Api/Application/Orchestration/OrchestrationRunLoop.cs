@@ -122,6 +122,7 @@ public sealed class OrchestrationRunLoop(
                 if (job.Notice is null && CallNotices.OfDecision(pending, decision) is null)
                 {
                     AddLine(state, functionName, result.ConnectionName ?? pending.ConnectionName, result);
+                    AddDraftNote(state, functionName, result);
                 }
             }
 
@@ -386,6 +387,46 @@ public sealed class OrchestrationRunLoop(
             ? ToolResultForModel.DoneTooLong(name)
             : ToolResultForModel.Of(name, job.Result);
         return new RoundSlot(name, null, forModel);
+    }
+
+    /// <summary>
+    /// After a confirmed <c>create_draft</c> of Dictor: notes the draft with the address of its order, or that Dictor asked back
+    /// (<see cref="DictorDraftAnswer"/>). An Ok answer that still says "working", or a cut "done" one, only says where to look: the
+    /// caller comes here only when no job notice is given. Only a confirmed call gets here: the library never allows a writing tool
+    /// without a click.
+    /// </summary>
+    private static void AddDraftNote(OrchestrationRunState state, string functionName, McpClientCallResult result)
+    {
+        if (!state.Toolset.CreatesDictorDraft(functionName))
+        {
+            return;
+        }
+
+        if (result.Outcome == McpClientCallOutcome.Ok
+            && DictorJobStatus.Read(result) is DictorJobAnswer.Working or DictorJobAnswer.DoneCut)
+        {
+            state.AddDraftNote(new DraftNoteView(DraftNoteKind.LookInDictor, null));
+            return;
+        }
+
+        if (DictorDraftAnswer.Read(result) is not { } draft)
+        {
+            return;
+        }
+
+        if (draft.Kind != DraftNoteKind.Ready)
+        {
+            state.AddDraftNote(new DraftNoteView(draft.Kind, null));
+        }
+        else if (state.Toolset.DraftTargetOf(functionName) is { } target)
+        {
+            state.AddDraftNote(new DraftNoteView(DraftNoteKind.Ready, target.WebBase + DictorWeb.OrderPath + draft.OrderId, target));
+        }
+        else
+        {
+            // The stored address gives no web address: still say where the draft is.
+            state.AddDraftNote(new DraftNoteView(DraftNoteKind.LookInDictor, null));
+        }
     }
 
     private static void AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)

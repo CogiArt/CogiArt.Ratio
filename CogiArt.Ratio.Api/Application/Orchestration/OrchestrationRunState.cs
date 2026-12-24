@@ -29,6 +29,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private readonly List<PendingConfirmationView> _pending = [];
     private readonly List<CallNoticeView> _callNotices = [];
     private readonly List<CallLineView> _calls = [];
+    private readonly List<DraftNoteView> _drafts = [];
     private readonly CancellationTokenSource _cancellation = new();
     private IReadOnlyList<ConnectionNotice> _notices = [];
     private List<RoundSlot> _slots = [];
@@ -384,6 +385,18 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>Records a note about a draft in Dictor; the same note is not repeated.</summary>
+    internal void AddDraftNote(DraftNoteView note)
+    {
+        lock (_sync)
+        {
+            if (!_drafts.Contains(note))
+            {
+                _drafts.Add(note);
+            }
+        }
+    }
+
     /// <summary>True when an earlier call of this tool in the run ended with an unknown outcome (it may have run).</summary>
     /// <param name="app">The connection (app) name</param>
     /// <param name="tool">The tool's name in that app</param>
@@ -590,7 +603,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var from = Math.Clamp(after, 0, _messages.Count);
             var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped);
             return new RunView(
-                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent);
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList());
         }
     }
 

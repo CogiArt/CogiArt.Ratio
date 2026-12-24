@@ -14,7 +14,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// the parameters are the accepted input schema's <c>properties</c> and <c>required</c> (the library's provider clients build the
 /// object schema around them). For a job tool of a Dictor connection (<see cref="DictorJobProtocol.JobTools"/>) it also knows the key of
 /// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself;
-/// and the app and tool behind every key, for the owner's notices about a call.
+/// the app and tool behind every key, for the owner's notices about a call,
+/// and Dictor's web address behind a <c>create_draft</c> tool, for the owner's note about the draft.
 /// </summary>
 public sealed class OrchestrationToolset
 {
@@ -27,11 +28,13 @@ public sealed class OrchestrationToolset
     private readonly HashSet<string> _dictorKeys;
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
+    private readonly Dictionary<string, DictorTarget?> _draftTargets;
 
     private OrchestrationToolset(
         IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, HashSet<string> dictorKeys, Dictionary<string, string> jobWaitKeys,
-        Dictionary<string, (string App, string Tool)> targets)
+        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets)
     {
+        _draftTargets = draftTargets;
         _readKeys = readKeys;
         _dictorKeys = dictorKeys;
         Functions = functions;
@@ -40,7 +43,7 @@ public sealed class OrchestrationToolset
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], [], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -72,7 +75,11 @@ public sealed class OrchestrationToolset
         var dictorKeys = catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor)
             .Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
-        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, waitKeys, targets);
+        var draftTargets = catalog.Tools
+            .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
+                && string.Equals(tool.ToolName, DictorJobProtocol.CreateDraft, StringComparison.Ordinal))
+            .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, waitKeys, targets, draftTargets);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -83,6 +90,12 @@ public sealed class OrchestrationToolset
 
     /// <summary>True when the offered tool belongs to a Dictor connection (by the server name, never the owner's label).</summary>
     public bool OfDictor(string functionName) => _dictorKeys.Contains(functionName);
+
+    /// <summary>True when the offered tool is <c>create_draft</c> of a Dictor connection.</summary>
+    public bool CreatesDictorDraft(string functionName) => _draftTargets.ContainsKey(functionName);
+
+    /// <summary>The Dictor behind this <c>create_draft</c> tool with its web address, or null.</summary>
+    public DictorTarget? DraftTargetOf(string functionName) => _draftTargets.GetValueOrDefault(functionName);
 
     /// <summary>The key of the result tool to wait with after this job tool answered "working", or null.</summary>
     public string? JobWaitKey(string functionName) => _jobWaitKeys.GetValueOrDefault(functionName);

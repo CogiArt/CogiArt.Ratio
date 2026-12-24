@@ -4,7 +4,11 @@
  * The conversation of the page's RunConversationService: the owner's and Ratio's messages run by run (pasted segments marked), a
  * confirmation card for every waiting call (app; in plain words what a known writing call does and passes on, with tool and exact
  * arguments under Details, else tool and exactly the stored arguments; a line naming the sources whose text it may contain; until when; Allow and Decline, enabled only while
- * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
+ * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), below a run's cards, for a draft Dictor wrote, exactly one of: inside the
+ * client shell a button that switches to Dictor and shows the order (where the shell can, in the chat panel by its own marker), in a browser in the local mode a link to a
+ * loopback Dictor, else the sentence to look in Dictor (also while the mode is unknown, after a refused jump and without an address);
+ * a change of which one is shown holds the card buttons.
+ * Also that Dictor asked back, the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * On a card without plain words Allow rests, focusable and saying why, until its arguments are measured and nothing of them is hidden
  * or all was shown once; a click on a resting Allow does nothing. Decline never rests.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
@@ -17,7 +21,9 @@
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
+import { SessionStateService } from '@cogiart/common/auth';
+import { KcRefuseHeldKeyDirective, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
+import { KcItemJumpService } from '@cogiart/common/frame';
 import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
   APPROVE,
@@ -28,6 +34,12 @@ import {
   CHAT_EMPTY_KEY,
   DECISION_TRACE_KEYS,
   DECLINE,
+  DRAFT_AS_LINK,
+  DRAFT_AS_SENTENCE,
+  DRAFT_AS_SWITCH,
+  DRAFT_LOOK_IN_DICTOR_KEY,
+  DRAFT_NOTE_KEYS,
+  DRAFT_READY,
   EXPIRY_TIME_FORMAT,
   FOLLOW_END_THRESHOLD_PX,
   OUTCOME_UNKNOWN,
@@ -40,8 +52,10 @@ import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { CallLine } from '../../../domain/models/runs/call-line.interface';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
+import { DraftNote } from '../../../domain/models/runs/draft-note.interface';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { dictorOrderId, dictorOrderUrl, isLoopbackAddress, linkAddress } from '../../../domain/helpers/dictor-order-url.helper';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { CardSourcesComponent } from '../card-sources/card-sources.component';
@@ -79,6 +93,17 @@ export class ConversationLogComponent {
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
   readonly outcomeUnknown = OUTCOME_UNKNOWN;
   readonly looked = CALL_LOOKED;
+  readonly linkAddress = linkAddress;
+  private readonly hosted = inject(KcShellHostService).isHosted;
+  private readonly jumps = this.hosted() ? inject(KcItemJumpService) : null;
+  private readonly shellJumps = this.jumps?.offered() === true;
+  private readonly session = inject(SessionStateService);
+  private readonly refusedJumps = signal<ReadonlySet<string>>(new Set());
+  private shownDrafts: ReadonlyMap<string, string> = new Map();
+  private readonly draftForms = computed(
+    (): ReadonlyMap<string, string> =>
+      new Map(this.conversation.runs().flatMap((run) => (run.drafts ?? []).map((note, index) => [`${run.id}:${index}`, this.draftForm(note)] as const))),
+  );
   private readonly itemCount = computed(() =>
     this.conversation.runs().reduce(
       (count, run) =>
@@ -87,6 +112,7 @@ export class ConversationLogComponent {
         run.pending.length +
         run.callNotices.length +
         (run.calls?.length ?? 0) +
+        (run.drafts?.length ?? 0) +
         (this.conversation.decisions()[run.id]?.length ?? 0) +
         run.memory.offered.length +
         run.memory.stored.length +
@@ -107,6 +133,12 @@ export class ConversationLogComponent {
       const pushed = cards.length > 0 && cardsMoved(this.shownRuns, runs);
       this.shownCards = cards;
       this.shownRuns = runs;
+      const forms = this.draftForms();
+      const swapped = [...forms].some(([note, form]) => this.shownDrafts.has(note) && this.shownDrafts.get(note) !== form);
+      this.shownDrafts = forms;
+      if (swapped && this.conversation.waiting()) {
+        this.conversation.holdCards();
+      }
       if ((appeared && !aimed) || (pushed && this.followEnd)) {
         this.revealCard();
       } else if (grew && this.followEnd && !aimed) {
@@ -154,6 +186,42 @@ export class ConversationLogComponent {
 
   private argumentBox(pending: PendingConfirmation): ConfirmArgumentsComponent | undefined {
     return this.argumentBoxes().find((box) => box.pendingId() === pending.id);
+  }
+
+  draftNoteKey(note: DraftNote): string | null {
+    if (note.kind !== DRAFT_READY) {
+      return DRAFT_NOTE_KEYS[note.kind];
+    }
+
+    return this.draftOrder(note) === null && this.draftUrl(note) === null ? DRAFT_LOOK_IN_DICTOR_KEY : null;
+  }
+
+  draftOrder(note: DraftNote): string | null {
+    const order = note.kind === DRAFT_READY && this.shellJumps ? dictorOrderId(note.url) : null;
+    return order === null || this.refusedJumps().has(order) ? null : order;
+  }
+
+  draftUrl(note: DraftNote): string | null {
+    if (note.kind !== DRAFT_READY || this.hosted() || this.session.state()?.serverMode !== false) {
+      return null;
+    }
+
+    const url = dictorOrderUrl(note.url);
+    return url !== null && isLoopbackAddress(url) ? url : null;
+  }
+
+  openInDictor(order: string): void {
+    if (!this.jumps?.jump(KcShellRoleNames.WRITE, order)) {
+      this.refusedJumps.update((refused) => new Set(refused).add(order));
+    }
+  }
+
+  private draftForm(note: DraftNote): string {
+    if (this.draftOrder(note) !== null) {
+      return DRAFT_AS_SWITCH;
+    }
+
+    return this.draftUrl(note) === null ? DRAFT_AS_SENTENCE : DRAFT_AS_LINK;
   }
 
   linesAt(run: RunView, position: number): readonly CallLine[] {

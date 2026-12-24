@@ -13,15 +13,21 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 public sealed class KnownAppConnections
 {
     private readonly Dictionary<Guid, string> _apps;
+    private readonly Dictionary<Guid, DictorTarget> _dictorTargets;
 
-    private KnownAppConnections(Dictionary<Guid, string> apps) => _apps = apps;
+    private KnownAppConnections(Dictionary<Guid, string> apps, Dictionary<Guid, DictorTarget> dictorTargets)
+    {
+        _apps = apps;
+        _dictorTargets = dictorTargets;
+    }
 
-    public static KnownAppConnections None { get; } = new([]);
+    public static KnownAppConnections None { get; } = new([], []);
 
     /// <param name="connections">The library's connection list of this owner</param>
     public static KnownAppConnections From(IEnumerable<McpClientConnectionSummary> connections)
     {
         var apps = new Dictionary<Guid, string>();
+        var dictorTargets = new Dictionary<Guid, DictorTarget>();
         foreach (var connection in connections)
         {
             var serverName = connection.AcceptedServerName ?? connection.ServerName;
@@ -30,13 +36,21 @@ public sealed class KnownAppConnections
             {
                 apps[connection.Id] = app.Name;
             }
+
+            if (app.Name == RatioKnownApps.Dictor && DictorWebBase.Of(connection.BaseUrl) is { } webBase)
+            {
+                dictorTargets[connection.Id] = new DictorTarget(connection.Id, connection.BaseUrl, webBase);
+            }
         }
 
-        return new KnownAppConnections(apps);
+        return new KnownAppConnections(apps, dictorTargets);
     }
 
     /// <summary>The known app of the connection, or null.</summary>
     public string? AppOf(Guid connectionId) => _apps.GetValueOrDefault(connectionId);
+
+    /// <summary>A Dictor connection with a web address (<see cref="DictorWebBase"/>), or null.</summary>
+    public DictorTarget? DictorTargetOf(Guid connectionId) => _dictorTargets.GetValueOrDefault(connectionId);
 
     /// <summary>True when any connection is the app.</summary>
     public bool Has(string app) => _apps.ContainsValue(app);

@@ -107,6 +107,24 @@ export const WORKING_KEY = 'ratio.chat.working';
 export const WORKING_CONFIRMED_KEY = 'ratio.chat.working-confirmed';
 export const FOLLOW_END_THRESHOLD_PX = 48;
 
+export type DraftNoteKind = 'Ready' | 'AskedBack' | 'LookInDictor';
+
+export const DRAFT_READY = 'Ready' satisfies DraftNoteKind;
+export const DRAFT_LOOK_IN_DICTOR_KEY = 'ratio.draft.look-in-dictor';
+export const DRAFT_AS_SWITCH = 'switch';
+export const DRAFT_AS_LINK = 'link';
+export const DRAFT_AS_SENTENCE = 'sentence';
+export const DICTOR_LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]'];
+
+export const DRAFT_NOTE_KEYS: Readonly<Record<Exclude<DraftNoteKind, typeof DRAFT_READY>, string>> = {
+  AskedBack: 'ratio.draft.asked-back',
+  LookInDictor: DRAFT_LOOK_IN_DICTOR_KEY,
+};
+
+export const LINK_DEFAULT_PORTS: Readonly<Record<string, string>> = { 'http:': '80', 'https:': '443' };
+
+export const DICTOR_ORDER_PATH_PATTERN = /^\/orders\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export const CALL_LOOKED: CallLineKind = 'Looked';
 
 export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {

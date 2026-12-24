@@ -3,11 +3,13 @@
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { CARD_HOLD_MS } from '../../domain/constants/run.constants';
 import { TestBed } from '@angular/core/testing';
+import { KcShellBridgeService, KcShellMessage } from '@cogiart/common/core';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { fakeArgumentsLayout } from '../../testing/arguments-layout.testing';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
+import { fakeShellBridge } from '../../testing/fake-shell-bridge.testing';
 import { mountRatioApp, RatioApp } from '../../testing/ratio-app.testing';
 import { fakeShellSignals, hostedShellHost, shellSignalsProvider } from '../../testing/shell-host.testing';
 
@@ -278,6 +280,91 @@ describe('the chat panel', () => {
     read(answered(FIRST, 'x'));
 
     expect(session.loads).toBe(3);
+  });
+
+  describe('a finished draft inside the client shell', () => {
+    const ORDER = '6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b';
+    const OPEN_PATH = `/__shell/open?role=write&page=item&item=${ORDER}`;
+    const noted = (view: RunView): RunView => ({ ...view, drafts: [{ kind: 'Ready', url: `http://127.0.0.1:5090/orders/${ORDER}` }] });
+
+    let signalled: string[];
+    let bridge: ReturnType<typeof fakeShellBridge>;
+
+    beforeEach(() => window.history.replaceState({}, '', '/panel'));
+    afterEach(() => window.history.replaceState({}, '', '/'));
+
+    const mountWith = async (fromPanel: boolean): Promise<void> => {
+      signalled = [];
+      bridge = fakeShellBridge();
+      const shellBridge = {
+        ...bridge,
+        opensItems: () => !fromPanel,
+        opensItemsFromPanel: () => fromPanel,
+        sharesAppearance: () => true,
+        signal: (path: string) => void signalled.push(path),
+        afterListen: (run: () => void) => run(),
+        lastOpenPath: () => signalled.at(-1) ?? null,
+      };
+      app = await mountRatioApp(session, '/panel', [
+        hostedShellHost(),
+        shellSignalsProvider(signals),
+        conversationChannelProvider(channel),
+        { provide: KcShellBridgeService, useValue: shellBridge },
+      ]);
+      for (const request of http().match('/api/runs/current')) request.flush(null, { status: 204, statusText: 'No Content' });
+      accept(FIRST);
+    };
+    const fail = (): void => {
+      bridge.post({ type: 'open-result', role: 'write', status: 'failed', reason: 'unavailable' } as KcShellMessage);
+      refresh();
+    };
+
+    it('offers the button where the shell can show entries from the panel and asks for the order, without an appearance', async () => {
+      await mountWith(true);
+      read(noted(answered(FIRST, 'written')));
+
+      expect(find('.ratio-draft-note')).toBeNull();
+      click('.ratio-draft-jump');
+
+      expect(signalled).toEqual([OPEN_PATH]);
+      expect(find('#ratio-panel-shell-notice')).toBeNull();
+    });
+
+    it('says only where to look when the shell shows entries only from the main window', async () => {
+      await mountWith(false);
+      read(noted(answered(FIRST, 'written')));
+
+      expect(find('.ratio-draft-jump')).toBeNull();
+      expect(find('.ratio-draft-note')?.textContent).toContain('ratio.draft.look-in-dictor');
+      expect(signalled).toEqual([]);
+    });
+
+    it('shows that the jump failed, lets it be dismissed and holds a waiting card both times', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await mountWith(true);
+      const card = waiting(FIRST);
+      const expiresUtc = new Date(Date.now() + 600_000).toISOString();
+      read(noted({ ...card, pending: [{ ...card.pending[0], expiresUtc }] }));
+      const approve = (): HTMLButtonElement => find<HTMLButtonElement>('.ratio-confirm-approve')!;
+      const release = async (): Promise<void> => {
+        await vi.advanceTimersByTimeAsync(CARD_HOLD_MS);
+        refresh();
+      };
+      await release();
+      click('.ratio-draft-jump');
+      await release();
+      expect(approve().disabled).toBe(false);
+
+      fail();
+      expect(find('#ratio-panel-shell-notice')?.textContent).toContain('frame.item-jump-failed');
+      expect(find('#ratio-panel-shell-notice')?.getAttribute('role')).toBe('alert');
+      expect(approve().disabled).toBe(true);
+
+      await release();
+      click('#ratio-panel-shell-notice-dismiss');
+      expect(find('#ratio-panel-shell-notice')).toBeNull();
+      expect(approve().disabled).toBe(true);
+    });
   });
 
   describe('in a plain browser', () => {

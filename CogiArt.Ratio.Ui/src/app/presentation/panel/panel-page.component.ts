@@ -11,6 +11,9 @@
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
  * (notices have no settings button) and closes by the × control or Escape (not while a dialog is open) through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
+ *
+ * What the client shell could not do (a jump to a draft that failed; the panel has no toast) stands as an alert above the conversation
+ * until the owner dismisses it, closes the panel or starts a new conversation; its appearing and going hold a waiting card's buttons.
  * @param order - The id of a run to show at start; anything that is no id is ignored
  */
 import { DOCUMENT } from '@angular/common';
@@ -18,7 +21,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
-import { KcShellHostService } from '@cogiart/common/core';
+import { KcShellHostService, KcShellNoticeService } from '@cogiart/common/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
@@ -58,6 +61,8 @@ export class PanelPageComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly modals = inject(NgbModal);
   readonly conversation = inject(RunConversationService);
+  private readonly notices = inject(KcShellNoticeService);
+  readonly shellNotice = this.notices.text.asReadonly();
   readonly hosted = inject(KcShellHostService).isHosted;
 
   readonly order = input<string>();
@@ -84,6 +89,12 @@ export class PanelPageComponent implements OnInit {
     this.channel.cardWaiting.pipe(takeUntilDestroyed()).subscribe(() => this.showWaitingRun());
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
     this.intake.missing.pipe(takeUntilDestroyed()).subscribe((runId) => this.dropAddressedRun(runId));
+    effect(() => {
+      this.shellNotice();
+      untracked(() => {
+        if (this.conversation.waiting()) this.conversation.holdCards();
+      });
+    });
     effect(() => {
       if (this.access() !== BarAccessState.READY) return;
       untracked(() => {
@@ -125,7 +136,12 @@ export class PanelPageComponent implements OnInit {
     this.close();
   }
 
+  dismissShellNotice(): void {
+    this.notices.text.set(null);
+  }
+
   close(): void {
+    this.dismissShellNotice();
     (this.document.activeElement as HTMLElement | null)?.blur();
     this.channel.announceClosed();
     this.shell.closePanel();
@@ -143,6 +159,7 @@ export class PanelPageComponent implements OnInit {
   }
 
   private closeConversation(): void {
+    this.dismissShellNotice();
     this.conversation.close(this.intake.pendingIds(), (closed) => {
       this.intake.forget(closed);
       this.channel.announceCleared();

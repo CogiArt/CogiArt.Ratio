@@ -32,6 +32,13 @@
   display: none;
 }
 
+.ratio-panel-shell-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spaceSm);
+}
+
 .ratio-panel-status {
   margin: 0;
   font-size: var(--fontSizeSmall);

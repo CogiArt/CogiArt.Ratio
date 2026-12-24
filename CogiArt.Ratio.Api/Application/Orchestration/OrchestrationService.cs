@@ -4,6 +4,7 @@ using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
+using CogiArt.Common.Api.McpClient.Service;
 using CogiArt.Ratio.Api.Application.Memory;
 using Microsoft.Extensions.Options;
 
@@ -21,12 +22,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="store">The runs in memory</param>
 /// <param name="runner">Works runs in the background</param>
 /// <param name="memory">The memory store: a read of a run brings its memory part up to date</param>
+/// <param name="connections">The library's connection list: a link to a draft is checked against it at every view</param>
 /// <param name="options">The caps</param>
 /// <param name="clock">The time source</param>
 /// <param name="logger">Ids only</param>
 public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
-    IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
+    McpClientConnectionService connections, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
 {
     private const int HistoryBudgetShare = 3;
 
@@ -241,8 +243,29 @@ public sealed class OrchestrationService(
         return await ViewAsync(state.View(), true, cancellationToken);
     }
 
-    private async Task<RunView> ViewAsync(RunView view, bool withMemory, CancellationToken cancellationToken) =>
-        withMemory ? await CurrentAsync(view, cancellationToken) : view.WithoutMemory();
+    private async Task<RunView> ViewAsync(RunView view, bool withMemory, CancellationToken cancellationToken)
+    {
+        var linked = await WithCurrentDraftsAsync(view, cancellationToken);
+        return withMemory ? await CurrentAsync(linked, cancellationToken) : linked.WithoutMemory();
+    }
+
+    private async Task<RunView> WithCurrentDraftsAsync(RunView view, CancellationToken cancellationToken)
+    {
+        if (view.Drafts.All(note => note.Target is null))
+        {
+            return view;
+        }
+
+        try
+        {
+            return view with { Drafts = DraftNotes.Current(view.Drafts, await connections.ListAsync(cancellationToken)) };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning("Orchestration run {RunId}: the connections could not be read ({ExceptionType})", view.Id, exception.GetType().Name);
+            return view with { Drafts = DraftNotes.Current(view.Drafts, []) };
+        }
+    }
 
     private async Task<RunView> CurrentAsync(RunView view, CancellationToken cancellationToken)
     {

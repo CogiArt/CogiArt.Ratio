@@ -272,6 +272,39 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   everything else (`failed`, `unknownJob`, `tokenRevoked`, unreadable): unknown, look it up in Dictor. A question that times out,
   is busy or does not reach Dictor is asked again up to the wait cap. A card of a reading tool says so and does not count as
   "asked to write". **Residual risk:** tool descriptions of connected apps reach the model unmarked and do not set the flag.
+- **Note about a draft in Dictor** (2026-12-24, `RunView.drafts`): after a confirmed `create_draft` of a Dictor connection (the
+  library never allows a writing tool without a click) the run's final result, also the one of the loop's job wait, is read by
+  `DictorDraftAnswer`: only `data.turn.orderId` of an Ok, uncut answer with `status: "done"`, a canonical lower-case GUID, with a
+  draft and no question (`Ready`) or a question and no draft (`AskedBack`: a text about that call, no link). Whether the job is done is
+  read by `DictorJobStatus.Read`, the one reading of Dictor's answers (every parse and read of an answer goes through
+  `DictorJobStatus.Safely`); a job with an unknown end gets none. When the Ok result of the confirmed call still says "working" (result
+  tool not available, `PollNotAllowed`, wait cap) or is a cut "done" one, and no job notice is given, the note is `LookInDictor`
+  (only the sentence `ratio.draft.look-in-dictor`, no address; it claims nothing about whether a draft exists yet). Recognition is the one above: the MCP
+  server name the server reports and the owner accepted, nothing stronger. The address is the origin of the owner's stored
+  connection (so the owner sees where the link leads, host and port stand on it), taken only when that is an http(s) URL with exactly `/mcp` (else the note is `LookInDictor`; `DictorWebBase`, new with this feature; Dictor serves web
+  app and MCP from one origin, order page `/orders/{id}`, read in `CogiArt.Dictor` `d28a0a3`), never from the result. Every view gives the link only while that connection is
+  still stored, accepted and at the same address, else the note becomes `LookInDictor` (`DraftNotes`; an open window keeps what it
+  last read). UI: for a finished draft (`Ready`) exactly one display below the run's cards (counted by
+  `card-positions.helper` for later runs' cards), never nothing:
+  inside the client shell, in the main window (current and earlier conversations) and in `/panel`, in the local and the server mode, the button "Entwurf in Dictor öffnen", which switches to Dictor and
+  shows the order (`KcItemJumpService.jump` with the role `write` and only the order id taken from the checked address; no
+  `window.open`, no link) when the shell offers that (`offered()`); else, and after a jump that answered false, the sentence
+  `ratio.draft.look-in-dictor`. In a browser the link (new tab, `noopener noreferrer`, address checked again) only when the session
+  state positively says local mode (`serverMode === false`) **and** the host of the address is exactly `127.0.0.1`, `localhost` or
+  `[::1]` (not for the jump); else the sentence, also while the mode is unknown. **If a link ever returns in the server mode
+  browser, it needs the check again: https and a host in `McpClient.AllowedHttpsHosts`** (a loopback address would there be the
+  owner's own PC). A change of the display (session state arriving, refused jump) holds the card buttons. `AskedBack`
+  keeps its sentence. `offered()` is a plain read of the shell's marker, not a signal, so it is read once when the log is created. A refusal the shell reports later
+  is said by CogiArt.Common as the toast `frame.item-jump-failed` (Ratio's `RatioNotifier`); the button stays. **In `/panel`** the
+  library's `offered()` asks for the marker property `openItemFromPanel` (`openItem` alone gives the sentence there, so an older shell
+  stays with it). The panel has no toast and no `kc-panel-frame`: it shows `KcShellNoticeService.text` itself as an alert with a
+  dismiss button (closing the panel and "New conversation" drop it too), and the alert's appearing and going hold the card buttons.
+  The library sends `listen` from the panel at a jump and never an appearance. Ratio does not use `/panel/__open`. The jump was not
+  tried in Ianus.
+  Limits: a cut done answer is told by the job notice `DoneReadInApp` where the loop may ask Dictor's result tool, else by
+  `LookInDictor`; a question back inside a cut answer cannot be told apart and gets the same; a job the model asks about itself later
+  adds no note; `revise_draft` gets none; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
+  (not a development server on another port). Never tried against a real Dictor or in a real browser.
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 
   | Cap | Default | Range | Counts |
@@ -827,7 +860,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   conversation toggle, settings, sign-in and an accepted run (`__sent?orderId=`) are signalled. Not hosted, both pages need a
   signed-in owner, and `/bar` continues no conversation and posts nothing.
 - `/panel` (`PanelPageComponent`, no composer): conversation, cards, call notices, memory, cancel, new conversation, and hosted a ×
-  control and Escape (`__close`, the only signal it sends). Hosted it has no settings button on notices and no link. It reads
+  control and Escape (`__close`; besides it only the jump to a finished draft signals: `listen` and the open request, see "Note about a
+  draft in Dictor"). Hosted it has no settings button on notices and no link. It reads
   `?order=<runId>` at start. A card runs only by the owner's click; nothing there is focused by code. The conversation is shared with
   the main page: `RunConversationService` (provided per page) and `<ratio-conversation-log>` (scrolling and holds: see "One open run
   per owner" above).
