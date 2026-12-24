@@ -178,7 +178,7 @@ public class OrchestrationApiTests
         await bed.DecideAndSettleAsync(run.GetProperty("id").GetGuid(), pendingId, "Approve");
 
         bed.Peer.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(1);
-        bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.InsertedValuesWithheld);
+        bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.JobAnswerWithheld);
         bed.Llm.AllText.ShouldNotContain(SecretName);
     }
 

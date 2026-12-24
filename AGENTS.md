@@ -49,12 +49,12 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    nothing but a short `code` (letters and `_`); any other error text is withheld. **For the job tools (`create_draft`, `revise_draft`,
    `get_writing_result`) only a draft needs the boolean mark:** every `draft` or `latestDraft` that is not null, in the `turn` or beside
    it, and one that is no object is withheld; a running job, a question back (draft null), a refusal and a text that is no JSON pass as
-   before. A job answer that could not be checked (mark missing, doubled key, cut) is told as done only when its status `done` is
-   readable: the draft is written; else that it may be written. Both texts say not to send the order again. The owner gets the call line
-   and the note with the order's address, or `LookInDictor` when no order can be read. Text that happens to be JSON (a subject, a body)
-   is not checked for a missing mark, only for the mark true. `get_draft` and every other result are withheld as a whole. Tests:
-   `InsertedValuesGuardTests`, `OrchestrationApiTests`, `DraftListWithholdingTests`, `DraftListWithholdingApiTests`,
-   `RequiredInsertedMarkTests`, `RequiredInsertedMarkApiTests`, `WithheldDraftNoteApiTests`.
+   before. A withheld job answer (mark true, mark missing, doubled key, cut) is told as done only when its status `done` is readable:
+   the draft is written (with the mark true also that it holds the owner's values); else that it may be written. Every text says not to
+   send the order again. The owner gets the call line and the note with the order's address, or `LookInDictor` when no order can be
+   read. Text that happens to be JSON (a subject, a body) is not checked for a missing mark, only for the mark true. `get_draft` and
+   every other result are withheld as a whole. Tests: `InsertedValuesGuardTests`, `OrchestrationApiTests`, `DraftListWithholdingTests`,
+   `DraftListWithholdingApiTests`, `RequiredInsertedMarkTests`, `RequiredInsertedMarkApiTests`, `WithheldDraftNoteApiTests`.
 4. Tool results are untrusted content: they enter the model only inside the library's untrusted frame, and the system prompt says so.
 5. Only apps on this computer. On the PC McpClient `AllowedHttpsHosts` stays empty (http to loopback only). On a server (owner
    decision 2026-12-24) its administrator may name apps of the same server in `Ratio:Hosting:SameMachineHosts`: https to those names

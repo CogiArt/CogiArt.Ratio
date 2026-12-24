@@ -9,7 +9,7 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// A finished draft of Dictor without a boolean mark is withheld from the model, but the job counts as done: the owner gets the note with
+/// A finished draft of Dictor without a boolean mark, or with the mark true, is withheld from the model, but the job counts as done: the owner gets the note with
 /// the address of the order and no text of the draft, no notice of a failure, and the order is not sent again. It holds for the direct
 /// answer, for the answer Ratio waited for, and for a job the model asked about itself. An answer that is not readably done sends the
 /// owner to Dictor. The withheld text is in no log, not in the history of the conversation and not in what the memory pass receives.
@@ -25,44 +25,55 @@ public class WithheldDraftNoteApiTests
     private const string RunLogStart = "Orchestration run ";
     private static readonly Dictionary<string, string?> LogEverything = new() { ["Logging:LogLevel:Default"] = nameof(LogLevel.Trace) };
 
+    private const string BodyEnd = Body + "\"";
+    private const string MarkedEnd = BodyEnd + ",\"insertedValues\":true";
+    private static readonly string FinishedWithValues = Finished.Replace(BodyEnd, MarkedEnd, StringComparison.Ordinal);
+
     private const string NotReadablyDone =
         """{"untrustedExternalContent":true,"notice":"data","data":{"status":"done","status":"done","turn":{"orderId":"6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b","draft":{"draftId":"d","body":"BODY-WITHOUT-MARK-9c41"}}}}""";
 
     private const string Finished =
         """{"untrustedExternalContent":true,"notice":"data","data":{"status":"done","turn":{"orderId":"6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b","state":"AwaitingRelease","round":1,"question":null,"draft":{"draftId":"d","body":"BODY-WITHOUT-MARK-9c41"}}}}""";
 
-    [TestCase(FakeAppPeer.CreateDraftTool, false)]
-    [TestCase(FakeAppPeer.CreateDraftTool, true)]
-    [TestCase(FakeAppPeer.ReviseDraftTool, false)]
-    [TestCase(FakeAppPeer.ReviseDraftTool, true)]
-    public async Task A_withheld_draft_of_a_confirmed_write_is_named_with_its_address(string tool, bool afterAJob)
+    [TestCase(FakeAppPeer.CreateDraftTool, true, true)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, true, true)]
+    [TestCase(FakeAppPeer.CreateDraftTool, true, false)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, true, false)]
+    [TestCase(FakeAppPeer.CreateDraftTool, false, true)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, false, true)]
+    [TestCase(FakeAppPeer.CreateDraftTool, false, false)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, false, false)]
+    public async Task A_withheld_draft_of_a_confirmed_write_is_named_with_its_address(string tool, bool marked, bool afterAJob)
     {
-        await using var bed = await StartAsync(afterAJob ? tool : null);
+        await using var bed = await StartAsync(afterAJob ? tool : null, marked ? FinishedWithValues : Finished);
         Script(bed, tool, new { text = "x" });
 
         var run = await ApproveAsync(bed);
 
-        ShouldBeDoneAndNamed(bed, run);
+        ShouldBeDoneAndNamed(bed, run, marked);
         bed.Peer!.CallsOf(tool).ShouldBe(1);
         bed.Peer.CallsOf(FakeAppPeer.GetWritingResultTool).ShouldBe(afterAJob ? 1 : 0);
     }
 
-    [Test]
-    public async Task A_withheld_draft_of_a_job_the_model_asks_about_is_named_with_its_address()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_withheld_draft_of_a_job_the_model_asks_about_is_named_with_its_address(bool marked)
     {
-        await using var bed = await StartAsync(null);
+        await using var bed = await StartAsync(null, marked ? FinishedWithValues : Finished);
         Script(bed, FakeAppPeer.GetWritingResultTool, new { jobId = JobId });
 
-        ShouldBeDoneAndNamed(bed, await bed.RunAsync("Is it ready?"));
+        ShouldBeDoneAndNamed(bed, await bed.RunAsync("Is it ready?"), marked);
         bed.Peer!.CallsOf(FakeAppPeer.GetWritingResultTool).ShouldBe(1);
     }
 
-    [TestCase(FakeAppPeer.CreateDraftTool)]
-    [TestCase(FakeAppPeer.ReviseDraftTool)]
-    public async Task A_withheld_answer_that_is_not_readably_done_says_where_to_look(string tool)
+    [TestCase(FakeAppPeer.CreateDraftTool, false)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, false)]
+    [TestCase(FakeAppPeer.CreateDraftTool, true)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, true)]
+    public async Task A_withheld_answer_that_is_not_readably_done_says_where_to_look(string tool, bool marked)
     {
         await using var bed = await StartAsync(null);
-        bed.Peer!.OnCall = _ => FakeAppPeer.Text(NotReadablyDone);
+        bed.Peer!.OnCall = _ => FakeAppPeer.Text(marked ? NotReadablyDone.Replace(BodyEnd, MarkedEnd, StringComparison.Ordinal) : NotReadablyDone);
         Script(bed, tool, new { text = "x" });
 
         var run = await ApproveAsync(bed);
@@ -134,10 +145,10 @@ public class WithheldDraftNoteApiTests
             waiting.GetProperty("id").GetGuid(), waiting.GetProperty("pending")[0].GetProperty("id").GetGuid(), "Approve");
     }
 
-    private static async Task<OrchestrationTestBed> StartAsync(string? workingTool)
+    private static async Task<OrchestrationTestBed> StartAsync(string? workingTool, string finished = Finished)
     {
         var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:JobWaitPauseMilliseconds"] = "0" });
-        bed.Peer!.OnCall = request => FakeAppPeer.Text(request.Name == workingTool ? DictorJobStatusTests.WorkingText(JobId) : Finished);
+        bed.Peer!.OnCall = request => FakeAppPeer.Text(request.Name == workingTool ? DictorJobStatusTests.WorkingText(JobId) : finished);
         return bed;
     }
 
@@ -147,7 +158,7 @@ public class WithheldDraftNoteApiTests
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("See Dictor."));
     }
 
-    private static void ShouldBeDoneAndNamed(OrchestrationTestBed bed, JsonElement run)
+    private static void ShouldBeDoneAndNamed(OrchestrationTestBed bed, JsonElement run, bool marked)
     {
         run.GetProperty("status").GetString().ShouldBe(nameof(OrchestrationRunStatus.Answered));
         var note = run.GetProperty("drafts").EnumerateArray().Single();
@@ -156,7 +167,8 @@ public class WithheldDraftNoteApiTests
         run.GetProperty("callNotices").GetArrayLength().ShouldBe(0);
         run.GetProperty("calls").EnumerateArray().Single().GetProperty("kind").GetString().ShouldBe(nameof(CallLineKind.Withheld));
         run.GetRawText().ShouldNotContain(Body);
-        bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.FinishedDraftWithheld);
+        bed.Llm.Requests[1].Message.ShouldContain(
+            marked ? OrchestrationTexts.FinishedDraftWithValuesWithheld : OrchestrationTexts.FinishedDraftWithheld);
         bed.Llm.AllText.ShouldNotContain(Body);
     }
 }

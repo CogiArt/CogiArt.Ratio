@@ -74,6 +74,9 @@ public static class OrchestrationTexts
     public const string FinishedDraftWithheld =
         "The job is done: the draft is written and stored in the app. Whether it holds owner-inserted real values could not be checked, " +
         "so it is not shown to you. The owner reads it in the app. Do not send this order again.";
+    public const string FinishedDraftWithValuesWithheld =
+        "The job is done: the draft is written and stored in the app. It holds real values the owner typed in, so it is not shown to you. " +
+        "The owner reads it in the app. Do not send this order again.";
     public const string JobAnswerWithheld =
         "The answer could not be checked for owner-inserted real values, so it is not shown to you. The order may already be written: do " +
         "not send it again. The owner looks it up in Dictor.";

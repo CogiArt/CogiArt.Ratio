@@ -129,6 +129,14 @@ public class RequiredInsertedMarkTests
         ShouldWithholdJob(data, OrchestrationTexts.JobAnswerWithheld);
     }
 
+    [TestCase("""{"status":"done","turn":{"orderId":"o","draft":{"draftId":"d","insertedValues":true}}}""", OrchestrationTexts.FinishedDraftWithValuesWithheld)]
+    [TestCase("""{"turn":{"orderId":"o","draft":{"draftId":"d","insertedValues":true}}}""", OrchestrationTexts.JobAnswerWithheld)]
+    [TestCase("""{"status":"done","status":"done","turn":{"draft":{"insertedValues":true}}}""", OrchestrationTexts.JobAnswerWithheld)]
+    public void A_job_answer_with_inserted_values_is_told_as_done_only_when_that_is_readable(string data, string text)
+    {
+        ShouldWithholdJob(data, text);
+    }
+
     [Test]
     public void The_other_answers_of_a_job_tool_pass()
     {
