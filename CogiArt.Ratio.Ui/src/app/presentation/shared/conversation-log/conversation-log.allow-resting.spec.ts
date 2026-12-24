@@ -97,6 +97,44 @@ describe('Allow rests while the arguments of a generic card are not all shown', 
     expect(decide).not.toHaveBeenCalled();
   });
 
+  it('keeps a resting Allow reachable by the pointer: marked by aria-disabled, without the class that swallows clicks', () => {
+    const { approve } = render();
+
+    expect(approve().getAttribute('aria-disabled')).toBe('true');
+    expect(approve().classList.contains('disabled')).toBe(false);
+  });
+
+  it('holds Allow when the sentence disappears after "Show all" stood open, the first hold being over', () => {
+    const { approve, find, reason, show } = render();
+
+    find<HTMLButtonElement>('.ratio-confirm-arguments-more')!.click();
+    show();
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+    show();
+
+    expect(reason()).toBeNull();
+    expect(approve().disabled).toBe(true);
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+    show();
+    expect(approve().disabled).toBe(false);
+  });
+
+  it('holds Allow when the sentence disappears by the first measurement, taken at a click', () => {
+    layout = { height: 0, content: 0 };
+    const { approve, reason, show, decide } = render();
+    layout = { height: HEIGHT, content: HEIGHT };
+
+    approve().click();
+    show();
+
+    expect(decide).not.toHaveBeenCalled();
+    expect(reason()).toBeNull();
+    expect(approve().disabled).toBe(true);
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+    show();
+    expect(approve().disabled).toBe(false);
+  });
+
   it('always lets the owner decline', () => {
     const { find, click, decide } = render();
 

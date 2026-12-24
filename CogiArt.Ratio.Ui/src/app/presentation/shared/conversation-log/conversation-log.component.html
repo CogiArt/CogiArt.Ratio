@@ -69,7 +69,6 @@
           <button
             type="button"
             class="btn btn-primary ratio-confirm-approve"
-            [class.disabled]="resting(pending)"
             [disabled]="!conversation.canDecide(run)"
             [attr.aria-disabled]="resting(pending) ? 'true' : null"
             [attr.aria-describedby]="resting(pending) ? 'ratio-confirm-resting-' + pending.id : null"

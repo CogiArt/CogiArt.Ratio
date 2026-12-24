@@ -116,6 +116,15 @@
   display: flex;
   gap: var(--spaceSm);
 
+  .btn[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.6;
+
+    &:hover {
+      filter: none;
+    }
+  }
+
   .btn:focus-visible {
     outline: var(--focusRingWidth) solid var(--colorFocus);
     outline-offset: var(--focusRingOffset);
