@@ -5,10 +5,12 @@ using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Auth;
 using CogiArt.Common.Api.Auth.Endpoints;
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.Llm;
 using CogiArt.Common.Api.McpClient.Endpoints;
 using CogiArt.Common.Api.Preferences;
 using CogiArt.Common.Api.Speech;
+using CogiArt.Ratio.Api.Infrastructure.Storage;
 
 namespace CogiArt.Ratio.Api.Presentation.Security;
 
@@ -19,13 +21,17 @@ namespace CogiArt.Ratio.Api.Presentation.Security;
 /// AppLink route, reads included, is pinned to the owner's cookie scheme of the Auth area; the Auth and McpClient routes pin themselves.
 /// Connecting, applying and adopting a link, and adding an AI provider or sending a new address or key, need a fresh sign-in (<see cref="KcAppLinkFreshSignIn.LibraryAuth"/>): the library adds that demand
 /// after <c>RequireOwner</c>, which ignores the endpoint kind. Writes are in addition covered by the request guard header
-/// (<c>RequestGuardMiddleware</c>) and the library's Origin rule.
+/// (<c>RequestGuardMiddleware</c>) and the library's Origin rule. The one route mapped here without a session is the library's
+/// identity ping of the desktop shell (<c>GET api/instance/ping</c>, this computer only, never in the server mode); its secret is the
+/// file <c>instance-secret</c> below the data root (<see cref="RatioDataRoot"/>), new at every start.
 /// </summary>
 public static class CommonEndpointSetup
 {
     /// <param name="app">The application whose routes receive the endpoints</param>
     public static IEndpointRouteBuilder MapRatioCommon(this IEndpointRouteBuilder app)
     {
+        var configuration = app.ServiceProvider.GetRequiredService<IConfiguration>();
+        app.MapCogiArtCommonInstanceProof(RatioDataRoot.Resolve(configuration[RatioDataRoot.Key]));
         app.MapCogiArtCommonAuth();
         app.MapCogiArtCommonPreferences(RequireOwner);
         app.MapCogiArtCommonSpeech(RequireOwner);
