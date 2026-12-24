@@ -72,6 +72,14 @@ def check_signed_in(client):
     client.call("/api/mcp-client/connections")
 
 
+def check_memory(client, state):
+    """What Ratio remembered is still there, word for word."""
+    if "memory" in state:
+        texts = [item["text"] for item in client.json("/api/memory")["items"]]
+        if texts != [state["memory"]]:
+            sys.exit(f"The memory changed: {texts}")
+
+
 def setup(client, state, link):
     setup_code = link.strip().split("#code=", 1)[1]
     enrolment = client.json("/api/session/setup/authenticator", {"setupCode": setup_code})
@@ -98,10 +106,16 @@ def main():
         # The sign-in from before the step still holds: the session and the key ring are the same.
         client.jar.load(state_file + ".cookies", ignore_discard=True)
         check_signed_in(client)
+        check_memory(client, state)
+    elif step == "remembered":
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        state["memory"] = sys.argv[4]
+        check_memory(client, state)
     elif step == "login":
         client.call("/api/session/login",
                     {"password": state["password"], "code": code(state["secret"], state)}, expect=(204,))
         check_signed_in(client)
+        check_memory(client, state)
     elif step == "no-owner":
         answer = client.json("/api/session")
         if answer["state"] != "SetupRequired":

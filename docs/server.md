@@ -4,8 +4,9 @@ State: Ratio is installed with the server scripts of CogiArt.Common (`common/Cog
 bring the unit, the Caddy site, the release switch with rollback, the nightly backup and the restore. CI rehearses this on a
 throwaway Ubuntu machine with the real Ratio (`deploy/test/rehearsal.sh`). Nothing has been installed on a real server.
 
-**A Ratio on a server does not reach the other apps yet.** It talks to them over plain http on loopback only, and the installed
-apps listen on unix sockets and keep `/mcp` closed. Conversation, memory and the language model work; Dictor and Auditus do not.
+**A Ratio on a server does not reach the other apps yet.** It talks only to apps on this computer, over plain http on loopback, and
+the installed apps listen on unix sockets and keep `/mcp` closed. The rehearsal checks that a memory entry comes through upgrade,
+backup, restore and rollback.
 
 ## Server mode
 
@@ -57,4 +58,5 @@ service before, start it afterwards).
 ## Before the server is reachable
 
 - A security review of the server mode, the unit and the proxy.
-- Not verified: a real server, a real certificate, speech (no local speech service is set up), real memory use.
+- Not verified: a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
+  up), upgrade and rollback with a new database migration, real memory use.

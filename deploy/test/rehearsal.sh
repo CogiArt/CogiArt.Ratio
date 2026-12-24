@@ -76,6 +76,12 @@ answer="$(ratio-owner --setup-link 2>&1)" || fail "the owner command ($?): $answ
 link="$(sed -n "s|\r\$||; \|^https://$host/.*#code=|p" <<< "$answer" | head -1)"
 [[ -n "$link" ]] || fail "no setup link in: ${answer//code=*/code=...}"
 owner setup "$link"
+# An entry of the memory, stored as the memory pass would store it (that pass needs a language model): it has to come through all below.
+readonly memory="The rehearsal remembers this sentence."
+sql "INSERT INTO memory_items (id, owner_id, kind, text, origin_quote, origin, status, created_utc, changed_utc, review_utc)
+  SELECT gen_random_uuid(), id, 'Rule', '$memory', '$memory', 'OwnerCommand', 'Active', now(), now(), now() + interval '1 year'
+  FROM owner_account" >/dev/null || fail "the memory entry"
+owner remembered "$memory"
 expect "$(web /health)" 200 "health after requests through the proxy"
 expect "$(cat "$work/body")" Healthy "the proxy's forwarded headers are taken"
 
@@ -92,6 +98,7 @@ ratio-backup nightly || fail "backup"
 dump="$(ls -1 /var/backups/kc/ratio/ratio-nightly-*.dump.age | tail -1)"
 # The reset runs while the service does not.
 systemctl stop ratio
+sql "DELETE FROM memory_items" >/dev/null || fail "removing the memory entry"
 ratio-owner --reset-owner --confirm >/dev/null || fail "reset of the owner"
 systemctl start ratio
 rm /var/lib/ratio/rehearsal-marker
