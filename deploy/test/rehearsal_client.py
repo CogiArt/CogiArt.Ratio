@@ -1,0 +1,117 @@
+# Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+"""The owner of the rehearsal (rehearsal.sh): talks to the installed Ratio through the proxy, as a browser would.
+
+Usage: rehearsal_client.py <step> <base-url> <state-file> [setup-link]
+Throwaway CI machine only: the state file keeps the password and the authenticator secret of an owner that exists nowhere else.
+"""
+
+import base64
+import hashlib
+import hmac
+import http.cookiejar
+import json
+import secrets
+import ssl
+import struct
+import sys
+import time
+import urllib.error
+import urllib.request
+
+STEP_SECONDS = 30
+DIGITS = 6
+TIMEOUT_SECONDS = 60
+
+
+class Client:
+    def __init__(self, base):
+        self.base = base
+        context = ssl.create_default_context()
+        # The proxy of the rehearsal signs the certificate of the test name itself.
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        self.jar = http.cookiejar.LWPCookieJar()
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=context), urllib.request.HTTPCookieProcessor(self.jar))
+
+    def call(self, path, body=None, expect=(200,)):
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Accept": "application/json"}
+        if data is not None:
+            headers.update({"Content-Type": "application/json", "X-Ratio-Request": "1", "Origin": self.base})
+        request = urllib.request.Request(self.base + path, data=data, headers=headers)
+        try:
+            with self.opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+                status, content = response.status, response.read()
+        except urllib.error.HTTPError as error:
+            status, content = error.code, error.read()
+        if status not in expect:
+            sys.exit(f"{path}: status {status}, expected {expect}: {content[:400]!r}")
+        return content
+
+    def json(self, path, body=None, expect=(200,)):
+        return json.loads(self.call(path, body, expect))
+
+
+def code(secret, state):
+    """The next authenticator code that was not used yet: Ratio takes every time step only once."""
+    while int(time.time()) // STEP_SECONDS <= state.get("step", 0):
+        time.sleep(1)
+    step = int(time.time()) // STEP_SECONDS
+    state["step"] = step
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    digest = hmac.new(key, struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return str(value % 10 ** DIGITS).zfill(DIGITS)
+
+
+def check_signed_in(client):
+    """The owner's session opens the areas behind the sign-in: the model providers and the connections to other apps."""
+    client.call("/api/llm/providers")
+    client.call("/api/mcp-client/connections")
+
+
+def setup(client, state, link):
+    setup_code = link.strip().split("#code=", 1)[1]
+    enrolment = client.json("/api/session/setup/authenticator", {"setupCode": setup_code})
+    state["password"] = secrets.token_urlsafe(24)
+    state["secret"] = enrolment["secret"].replace(" ", "")
+    client.call("/api/session/setup", {
+        "password": state["password"], "setupCode": setup_code,
+        "enrolmentId": enrolment["enrolmentId"], "code": code(state["secret"], state)})
+    check_signed_in(client)
+
+
+def main():
+    step, base, state_file = sys.argv[1:4]
+    client = Client(base)
+    try:
+        with open(state_file, encoding="utf-8") as source:
+            state = json.load(source)
+    except FileNotFoundError:
+        state = {}
+    if step == "setup":
+        setup(client, state, sys.argv[4])
+        client.jar.save(state_file + ".cookies", ignore_discard=True)
+    elif step == "session":
+        # The sign-in from before the step still holds: the session and the key ring are the same.
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        check_signed_in(client)
+    elif step == "login":
+        client.call("/api/session/login",
+                    {"password": state["password"], "code": code(state["secret"], state)}, expect=(204,))
+        check_signed_in(client)
+    elif step == "no-owner":
+        answer = client.json("/api/session")
+        if answer["state"] != "SetupRequired":
+            sys.exit(f"An owner is still there: {answer['state']}")
+    else:
+        sys.exit(f"Unknown step {step}.")
+    with open(state_file, "w", encoding="utf-8") as target:
+        json.dump(state, target)
+    print(f"{step}: ok")
+
+
+if __name__ == "__main__":
+    main()

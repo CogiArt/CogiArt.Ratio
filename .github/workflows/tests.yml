@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -82,6 +83,30 @@ jobs:
         run: dotnet build CogiArt.Ratio.slnx --configuration Release
       - name: Test
         run: dotnet test CogiArt.Ratio.slnx --no-build --configuration Release --blame-hang-timeout 5m --blame-hang-dump-type none
+
+  server-rehearsal:
+    name: server rehearsal (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ^24.15.0
+      - name: Check the shell scripts
+        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh
+      - name: Release archive
+        run: bash deploy/build-release.sh "$RUNNER_TEMP/release"
+      - name: Install, first setup, preview, upgrade, backup, restore and rollback
+        run: |
+          [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
+          sudo CI=true bash deploy/test/rehearsal.sh "$RUNNER_TEMP/release"
 
   ui:
     name: ui (ubuntu-latest)

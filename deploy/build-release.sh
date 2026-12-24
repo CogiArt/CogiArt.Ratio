@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+#
+# Builds one Ratio release for linux-x64 from this checkout, on a build machine (never on the server): the UI (production build into
+# the API's wwwroot) and the API (dotnet publish, framework-dependent: the server's aspnetcore-runtime-10.0 runs it). The result is
+# <out>/ratio-<version>.tar.gz with the folders api/ and deploy/ (app.conf, the settings example and in deploy/server the server
+# scripts of the pinned CogiArt.Common commit) and the file RELEASE, which names the commit and the commit of that submodule. The
+# SHA-256 of the archive is printed (RELEASE_SHA256=) and written beside it: ratio-install-release takes it as an argument. A checkout with uncommitted changes or another submodule commit than the pinned one is
+# refused, so that RELEASE says what is inside. The UI packages install with --ignore-scripts (no install script of a dependency runs).
+#
+# Usage: deploy/build-release.sh <out-folder>
+
+set -euo pipefail
+umask 022
+
+mkdir -p "${1:?output folder}"
+out="$(cd "$1" && pwd)"
+readonly out
+src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly src
+readonly common_path="common/CogiArt.Common"
+
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NG_CLI_ANALYTICS=false
+
+[[ -z "$(git -C "$src" status --porcelain)" ]] || { echo "The checkout has uncommitted changes." >&2; exit 1; }
+commit="$(git -C "$src" rev-parse HEAD)"
+read -r _ _ common_commit _ <<< "$(git -C "$src" ls-tree "$commit" "$common_path")"
+[[ "$(git -C "$src/$common_path" rev-parse HEAD)" == "$common_commit" ]] \
+  || { echo "$common_path is not at the pinned commit; run: git submodule update --init --recursive" >&2; exit 1; }
+
+version="$(git -C "$src" show -s --format=%cd --date=format-local:%Y%m%d-%H%M%S "$commit")-$(git -C "$src" rev-parse --short=10 "$commit")"
+stage="$out/ratio-$version"
+rm -rf "$stage"
+mkdir -p "$stage/api"
+
+echo "== UI"
+rm -rf "$src/CogiArt.Ratio.Api/wwwroot"
+( cd "$src/CogiArt.Ratio.Ui" && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build --silent )
+[[ -s "$src/CogiArt.Ratio.Api/wwwroot/index.html" ]] || { echo "The UI build left no index.html." >&2; exit 1; }
+
+echo "== API"
+dotnet publish "$src/CogiArt.Ratio.Api/CogiArt.Ratio.Api.csproj" -c Release -r linux-x64 --self-contained false \
+  -p:UseAppHost=false -o "$stage/api" -v quiet -nologo
+rm -f "$stage/api/appsettings.Development.json"
+[[ -s "$stage/api/CogiArt.Common.Api.dll" ]] || { echo "The API publish carries no CogiArt.Common.Api.dll." >&2; exit 1; }
+[[ -s "$stage/api/wwwroot/index.html" ]] || { echo "The API publish carries no web UI." >&2; exit 1; }
+
+# Out of the commits, never out of the folders: an ignored file of the build machine must not end up in a release.
+git -C "$src" archive "$commit" deploy | tar -x -C "$stage"
+rm -rf "$stage/deploy/build-release.sh" "$stage/deploy/test"
+mkdir "$stage/deploy/server"
+git -C "$src/$common_path" archive "$common_commit:deploy/server" | tar -x -C "$stage/deploy/server"
+rm -rf "$stage/deploy/server/test"
+printf 'version %s\ncommit %s\ncommon %s\n' "$version" "$commit" "$common_commit" > "$stage/RELEASE"
+
+tar -C "$out" -czf "$out/ratio-$version.tar.gz" "ratio-$version"
+( cd "$out" && sha256sum "ratio-$version.tar.gz" > "ratio-$version.tar.gz.sha256" )
+rm -rf "$stage"
+echo "RELEASE_FILE=$out/ratio-$version.tar.gz"
+echo "RELEASE_SHA256=$(cut -d' ' -f1 "$out/ratio-$version.tar.gz.sha256")"

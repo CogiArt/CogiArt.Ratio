@@ -1,0 +1,60 @@
+# Ratio on a Linux server
+
+State: Ratio is installed with the server scripts of CogiArt.Common (`common/CogiArt.Common/deploy/server`, README there), which
+bring the unit, the Caddy site, the release switch with rollback, the nightly backup and the restore. CI rehearses this on a
+throwaway Ubuntu machine with the real Ratio (`deploy/test/rehearsal.sh`). Nothing has been installed on a real server.
+
+**A Ratio on a server does not reach the other apps yet.** It talks to them over plain http on loopback only, and the installed
+apps listen on unix sockets and keep `/mcp` closed. Conversation, memory and the language model work; Dictor and Auditus do not.
+
+## Server mode
+
+The default is the local mode (this computer only). `Ratio:Hosting:Mode=Server` switches to the server mode of CogiArt.Common; an
+unknown value stops the start.
+
+| Setting | Meaning |
+|---|---|
+| `Ratio:Hosting:PublicOrigin` | the public https address, required |
+| `Ratio:DataRoot` | data folder (key ring, setup code) |
+| `Ratio:Hosting:SetupCodeFile` | file of the one-time setup code; default `<DataRoot>/setup-code` |
+| `Ratio:Hosting:AllowedPrivateEndpoints` (list) | a local AI inside the network, each as host or address **with port** |
+| `Security:KeyRingCertificatePath`, `...Password` | required on Linux; setup creates both |
+
+The library refuses every unsafe combination before the start. The first setup asks for the setup code and forces an authenticator
+app. A server refuses outgoing model and speech addresses that lead into its own network, except the listed entries. `/health` says
+`Degraded` while requests arrive with forwarded headers the proxy setting did not take.
+
+## What Ratio brings
+
+`deploy/app.conf` (name, program, limits) and `deploy/ratio.env.example` (the settings). `deploy/build-release.sh <out>` builds
+`ratio-<version>.tar.gz` with `api/`, `deploy/` and in `deploy/server` the scripts of the pinned CogiArt.Common commit, and prints
+the archive's SHA-256.
+
+## Install
+
+1. Build on a build machine: `deploy/build-release.sh <out>`; note the SHA-256 it prints (`RELEASE_SHA256=`).
+2. Copy the archive into a folder only root can write to and check it **before** anything is unpacked, because `setup.sh` runs as
+   root out of the archive: `echo "<sha256>  <archive>" | sha256sum --check`, with the sum of the build run, not the one out of the
+   `.sha256` file beside the archive. Only then unpack its `deploy/` folder to a folder under `/root`.
+3. The server needs `aspnetcore-runtime-10.0` and a current Caddy; setup installs what is missing from the configured package
+   sources, so add the Microsoft or Caddy source first where the distribution lacks them. Start PostgreSQL if it is installed.
+4. As root: `deploy/server/setup.sh deploy/app.conf <public-host> --check`, then without `--check`.
+5. Check `/etc/ratio/ratio.env`. Keep a copy of `/etc/ratio/keyring-certificate.pfx`, its password and the backup key
+   `/root/ratio-backup-identity.txt` outside the server, then remove the key from the server.
+6. `ratio-install-release <archive> <sha256>`, then put your address into `/etc/caddy/ratio-allowlist.caddy` and reload Caddy.
+7. `ratio-owner --setup-link` shows the link of the first setup.
+
+Upgrade: `ratio-install-release` with the next archive and the sum of its build run. When the release brings changed server scripts,
+`app.conf` or unit settings (`deploy/`), check the sum by hand as in step 2, unpack `deploy/` and run `setup.sh` again first. Back:
+`ratio-install-release --rollback`. Backup and restore: `ratio-backup`, `ratio-restore <dump> --identity <key> [--files]`.
+
+## Owner commands
+
+`ratio-owner <arguments>` runs Ratio's own command line with the settings and the user of the service. `--setup-link` shows the link
+of the first setup; `--reset-owner` tells whether an owner exists, `--reset-owner --confirm` removes the owner's sign-in (stop the
+service before, start it afterwards).
+
+## Before the server is reachable
+
+- A security review of the server mode, the unit and the proxy.
+- Not verified: a real server, a real certificate, speech (no local speech service is set up), real memory use.
