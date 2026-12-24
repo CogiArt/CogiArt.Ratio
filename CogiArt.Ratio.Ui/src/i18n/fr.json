@@ -45,7 +45,7 @@
   "ratio.call.job-empty-text": "{{app}} : « {{tool}} » n’a pas été fait, rien n’a été enregistré. Le texte était vide.",
   "ratio.call.job-foreign-order": "{{app}} : « {{tool}} » n’a pas été fait, rien n’a été enregistré. Cette commande n’a pas été créée par Ratio – modifie-la dans {{app}}.",
   "ratio.call.job-inserted-values": "{{app}} : « {{tool}} » n’a pas été fait, rien n’a été enregistré. Le brouillon contient des valeurs que tu as saisies – modifie-le dans {{app}}.",
-  "ratio.call.job-model-failed": "{{app}} : « {{tool}} » a échoué, rien n’a été enregistré. Le modèle d’IA de {{app}} n’a pas répondu.",
+  "ratio.call.job-model-failed": "{{app}} : « {{tool}} » a échoué, rien n’a été enregistré. Le modèle d’IA de {{app}} n’a pas donné de réponse utilisable.",
   "ratio.call.job-no-model": "{{app}} : « {{tool}} » a échoué, rien n’a été enregistré. Aucun modèle d’IA utilisable pour rédiger dans {{app}}.",
   "ratio.call.job-not-found": "{{app}} : « {{tool}} » n’a pas été fait, rien n’a été enregistré. La commande ou le brouillon n’existe pas.",
   "ratio.call.job-order-released": "{{app}} : « {{tool}} » n’a pas été fait, rien n’a été enregistré. La lettre est déjà validée.",

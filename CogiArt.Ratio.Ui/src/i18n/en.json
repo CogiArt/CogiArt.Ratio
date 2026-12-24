@@ -45,7 +45,7 @@
   "ratio.call.job-empty-text": "{{app}}: “{{tool}}” was not done, nothing was saved. The text was empty.",
   "ratio.call.job-foreign-order": "{{app}}: “{{tool}}” was not done, nothing was saved. This order was not created through Ratio – revise it in {{app}}.",
   "ratio.call.job-inserted-values": "{{app}}: “{{tool}}” was not done, nothing was saved. The draft holds values you typed in – revise it in {{app}}.",
-  "ratio.call.job-model-failed": "{{app}}: “{{tool}}” failed, nothing was saved. The AI model of {{app}} did not answer.",
+  "ratio.call.job-model-failed": "{{app}}: “{{tool}}” failed, nothing was saved. The AI model of {{app}} gave no usable answer.",
   "ratio.call.job-no-model": "{{app}}: “{{tool}}” failed, nothing was saved. {{app}} has no usable AI model for writing.",
   "ratio.call.job-not-found": "{{app}}: “{{tool}}” was not done, nothing was saved. The order or draft does not exist.",
   "ratio.call.job-order-released": "{{app}}: “{{tool}}” was not done, nothing was saved. The letter is already released.",

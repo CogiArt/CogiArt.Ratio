@@ -23,14 +23,22 @@ public static class DictorJobProtocol
     public const string CodeModelFailed = "modelFailed";
     public const string CodeRoundConflict = "roundConflict";
     public const string CodeFailed = "failed";
+    public const string CodeTokenRevoked = "tokenRevoked";
     public const string CodeNotFound = "notFound";
     public const string CodeOrderReleased = "orderReleased";
     public const string CodeForeignOrder = "foreignOrder";
     public const string CodeInsertedValues = "insertedValues";
     public const string CodeEmptyText = "emptyText";
 
-    /// <summary>How the text of a finished job's answer begins; a cut answer no longer parses.</summary>
-    public const string DoneAnswerStart = "{\"status\":\"done\"";
+    /// <summary>
+    /// The text of an answer as Dictor sends it: its untrusted frame first, then the cut at the length limit. So a cut answer still
+    /// begins with <see cref="FrameStart"/>, and the first <see cref="FrameDataStart"/> is the frame's own data (inside the notice every
+    /// quote is escaped); a finished job's data begins with <see cref="DoneDataStart"/>.
+    /// </summary>
+    public const string FrameStart = "{\"untrustedExternalContent\":true,\"notice\":\"";
+
+    public const string FrameDataStart = ",\"data\":";
+    public const string DoneDataStart = "{\"status\":\"done\"";
 
     public static readonly string[] WriteTools = [CreateDraft, ReviseDraft];
 

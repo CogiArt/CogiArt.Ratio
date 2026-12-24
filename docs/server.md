@@ -27,8 +27,8 @@ app. A server refuses outgoing model and speech addresses that lead into its own
 
 ## Calling Dictor on the same server
 
-Not tried as a whole: the rehearsal shows that the name resolves to this server inside Ratio's unit, Dictor's rehearsal that its
-`/mcp` answers this server, but no run has had Ratio connect to another app.
+CI installs both on one machine (`deploy/test/together.sh`): Ratio reaches Dictor over https and lists its tools. No tool call
+and no model run is part of it.
 
 1. In the called app, open `/mcp` for programs of this server (Dictor: `Dictor__Mcp__AllowFromSameMachine=true`, restart) and create
    a token there.

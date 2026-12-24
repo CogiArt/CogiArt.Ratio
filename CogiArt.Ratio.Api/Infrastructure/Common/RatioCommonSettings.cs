@@ -13,8 +13,9 @@ namespace CogiArt.Ratio.Api.Infrastructure.Common;
 /// Ratio's choices for CogiArt.Common, applied inside the <c>AddCogiArtCommon</c> callback: the UI languages de/en/fr/it; how the app
 /// is reached is set beside this by <c>RatioHostingSettings</c>;
 /// the LLM area on with its own keys and the tasks of <see cref="RatioLlmTasks"/>; the owner sign-in of the Auth area on (the McpClient
-/// area requires it); the McpClient area on with its own token purpose, no https host allowed (only http to loopback, so only apps
-/// on this PC) and a call budget per run that holds Ratio's tool calls and its job waits together
+/// area requires it); the McpClient area on with its own token purpose, no https host allowed here (on a PC
+/// plain http to loopback reaches the apps of this PC; on a server <c>RatioHostingSettings</c> allows https to the hosts the
+/// administrator named, and the library refuses plain http there) and a call budget per run that holds Ratio's tool calls and its job waits together
 /// (<see cref="RatioOrchestrationOptions.LibraryCallsPerRun"/>), framed results up to <see cref="MaxToolResultChars"/>; the Speech area on for the microphone of the shared bar (its address and
 /// key come from <see cref="RatioSpeechSettings"/>); the linked side of AppLink on (Ratio pulls its AI providers from the app the owner
 /// connects it to, Auditus), with its own secret purpose. The MCP server, Devices and the AppLink source stay off.

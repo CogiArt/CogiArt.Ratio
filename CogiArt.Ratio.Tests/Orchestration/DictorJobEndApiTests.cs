@@ -1,13 +1,17 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Mcp.Tools;
+using CogiArt.Common.Api.McpClient.Remote;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Store;
 using CogiArt.Common.Api.McpClient.Tools;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using Shouldly;
 
@@ -73,8 +77,7 @@ public class DictorJobEndApiTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
 
-        var run = await RunJobAsync(bed, FakeAppPeer.Text(
-            "{\"status\":\"done\",\"turn\":{\"orderId\":\"7\",\"state\":\"AwaitingAnswer\",\"round\":1,\"question\":\"" + Mark + "\"}}"));
+        var run = await RunJobAsync(bed, Framed("done", "AwaitingAnswer", Mark));
 
         Notices(run).ShouldBeEmpty();
         bed.Llm.Requests[1].Message.ShouldContain(Mark);
@@ -86,15 +89,12 @@ public class DictorJobEndApiTests
     public async Task A_done_answer_is_taken_whole_up_to_the_limit_and_beyond_it_is_read_in_Dictor(int length, bool cut)
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
-        var body = new string('a', length) + Mark;
 
-        var run = await RunJobAsync(bed, FakeAppPeer.Text("{\"status\":\"done\",\"turn\":{\"state\":\"Open\",\"question\":\"" + body + "\"}}"));
+        var run = await RunJobAsync(bed, Framed("done", "Open", new string('a', length) + Mark));
 
         if (cut)
         {
-            Notices(run).ShouldHaveSingleItem().GetProperty("kind").GetString().ShouldBe(nameof(CallNoticeKind.DoneReadInApp));
-            bed.Llm.Requests[1].Message.ShouldNotContain("aaaaaaaaaa");
-            bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.DoneTooLong);
+            ShouldBeReadInDictor(bed, run);
         }
         else
         {
@@ -104,14 +104,151 @@ public class DictorJobEndApiTests
     }
 
     [Test]
-    public async Task An_answer_Dictors_server_cut_is_done_too()
+    public async Task A_cut_answer_that_is_not_done_is_unknown()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
 
-        var run = await RunJobAsync(bed, FakeAppPeer.Text("{\"status\":\"done\",\"turn\":{\"question\":\"" + Mark + "\n[truncated]"));
+        ShouldBeUnknown(bed, await RunJobAsync(bed, Framed("other", "Open", "{\"status\":\"done\"" + new string('a', 70_000))));
+    }
 
-        Notices(run).ShouldHaveSingleItem().GetProperty("kind").GetString().ShouldBe(nameof(CallNoticeKind.DoneReadInApp));
-        bed.Llm.Requests[1].Message.ShouldNotContain(Mark);
+    [Test]
+    public async Task A_cut_answer_that_comes_at_once_is_read_in_Dictor()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        bed.Peer!.OnCall = _ => Framed("done", "Open", new string('a', 70_000));
+        AskOnceThenAnswer(bed);
+
+        ShouldBeReadInDictor(bed, await bed.RunAsync("Is it ready?"));
+    }
+
+    [TestCase(FakeAppPeer.CreateDraftTool)]
+    [TestCase(FakeAppPeer.ReviseDraftTool)]
+    public async Task A_cut_answer_of_a_confirmed_write_is_read_in_Dictor(string tool)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        bed.Peer!.OnCall = _ => Framed("done", "Open", new string('a', 70_000));
+
+        ShouldBeReadInDictor(bed, await ConfirmAsync(bed, tool));
+    }
+
+    [TestCase(FakeAppPeer.CreateDraftTool, "noModel", CallNoticeKind.JobNoModel)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, "orderReleased", CallNoticeKind.JobOrderReleased)]
+    public async Task A_refused_write_is_named_after_the_click(string tool, string code, CallNoticeKind expected)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        bed.Peer!.OnCall = _ => Refusal(code);
+
+        var run = await ConfirmAsync(bed, tool);
+
+        Notices(run).ShouldHaveSingleItem().GetProperty("kind").GetString().ShouldBe(expected.ToString());
+    }
+
+    [TestCase("noModel", CallNoticeKind.JobNoModel)]
+    [TestCase("orderReleased", CallNoticeKind.JobOrderReleased)]
+    public async Task A_refusal_that_comes_at_once_is_named(string code, CallNoticeKind expected)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        bed.Peer!.OnCall = _ => Refusal(code);
+        AskOnceThenAnswer(bed);
+
+        var run = await bed.RunAsync("Is it ready?");
+
+        Notices(run).ShouldHaveSingleItem().GetProperty("kind").GetString().ShouldBe(expected.ToString());
+        bed.Peer.CallsOf(FakeAppPeer.GetWritingResultTool).ShouldBe(1);
+    }
+
+    [TestCase(FakeAppPeer.CreateDraftTool, "failed", false)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, "failed", true)]
+    [TestCase(FakeAppPeer.CreateDraftTool, "tokenRevoked", false)]
+    [TestCase(FakeAppPeer.ReviseDraftTool, "tokenRevoked", false)]
+    public async Task A_confirmed_write_that_ends_unknown_is_never_finished(string tool, string code, bool afterAJob)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        var calls = 0;
+        bed.Peer!.OnCall = _ => afterAJob && Interlocked.Increment(ref calls) == 1 ? Working() : Refusal(code);
+
+        var run = await ConfirmAsync(bed, tool);
+
+        var notice = Notices(run).ShouldHaveSingleItem();
+        notice.GetProperty("kind").GetString().ShouldBe(nameof(CallNoticeKind.OutcomeUnknown));
+        if (afterAJob)
+        {
+            notice.GetProperty("jobId").GetGuid().ShouldBe(JobId);
+        }
+
+        bed.Llm.Requests[1].Message.ShouldContain(nameof(McpClientCallOutcome.OutcomeUnknown));
+    }
+
+    [Test]
+    public async Task A_write_job_that_outlasts_the_runs_time_is_unknown_with_its_number()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxRunSeconds"] = "3" });
+        bed.Peer!.OnCall = _ => Working();
+
+        var run = await ConfirmAsync(bed, FakeAppPeer.CreateDraftTool);
+
+        run.GetProperty("stopReason").GetString().ShouldBe(nameof(OrchestrationStopReason.TimeBudget));
+        var notice = Notices(run).ShouldHaveSingleItem();
+        notice.GetProperty("kind").GetString().ShouldBe(nameof(CallNoticeKind.OutcomeUnknown));
+        notice.GetProperty("jobId").GetGuid().ShouldBe(JobId);
+    }
+
+    [TestCase("serverError")]
+    [TestCase("unreachable")]
+    [TestCase("busy")]
+    public async Task A_question_that_gets_no_answer_is_asked_again(string failure)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(callDeadlineSeconds: 1);
+        var gate = bed.Factory.Services.GetRequiredService<McpClientConcurrencyGate>();
+        Task? held = null;
+        var calls = 0;
+        bed.Peer!.OnCall = _ =>
+        {
+            if (Interlocked.Increment(ref calls) > 1)
+            {
+                return Framed("done", "Open", Mark);
+            }
+
+            if (failure == "serverError")
+            {
+                bed.Peer.NextCallStatus = 500;
+            }
+            else if (failure == "unreachable")
+            {
+                bed.Peer.AbortNextCall = true;
+            }
+            else
+            {
+                // Takes the connection's slot as soon as this call gives it back, for longer than one call deadline.
+                held = HoldAsync(gate, bed.Peer.BaseUrl);
+            }
+
+            return Working();
+        };
+        AskOnceThenAnswer(bed);
+
+        var run = await bed.RunAsync("Is it ready?");
+
+        Notices(run).ShouldBeEmpty();
+        bed.Llm.Requests[1].Message.ShouldContain(Mark);
+        if (held is not null)
+        {
+            await held;
+        }
+    }
+
+    [Test]
+    public async Task A_last_question_without_an_answer_is_unknown_with_the_jobs_number()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxJobWaitCalls"] = "1" });
+        bed.Peer!.OnCall = _ =>
+        {
+            bed.Peer.NextCallStatus = 500;
+            return Working();
+        };
+        AskOnceThenAnswer(bed);
+
+        ShouldBeUnknown(bed, await bed.RunAsync("Is it ready?"));
     }
 
     [Test]
@@ -127,7 +264,7 @@ public class DictorJobEndApiTests
                 Thread.Sleep(TimeSpan.FromSeconds(3));
             }
 
-            return FakeAppPeer.Text("{\"status\":\"done\",\"turn\":{\"question\":\"" + Mark + "\"}}");
+            return Framed("done", "Open", Mark);
         });
 
         Notices(run).ShouldBeEmpty();
@@ -179,6 +316,40 @@ public class DictorJobEndApiTests
         run.GetProperty("pending").EnumerateArray().ShouldHaveSingleItem().GetProperty("reads").GetBoolean().ShouldBeTrue();
     }
 
+    private static CallToolResult Working() => FakeAppPeer.Text(DictorJobStatusTests.WorkingText(JobId.ToString()));
+
+    /// <summary>An answer as Dictor's server builds it: its frame first, then its cut.</summary>
+    private static CallToolResult Framed(string status, string state, string question) => FakeAppPeer.Text(McpResultCap.Cut(
+        McpUntrustedFrame.Wrap(new JsonObject
+        {
+            ["status"] = status,
+            ["turn"] = new JsonObject { ["orderId"] = "7", ["state"] = state, ["round"] = 1, ["question"] = question },
+        }).ToJsonString()));
+
+    private static async Task HoldAsync(McpClientConcurrencyGate gate, string address)
+    {
+        (await gate.EnterAsync(address, CancellationToken.None)).ShouldBeTrue();
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        gate.Release(address);
+    }
+
+    private static async Task<JsonElement> ConfirmAsync(OrchestrationTestBed bed, string tool)
+    {
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(tool), new { text = "x" }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("See Dictor."));
+        var waiting = await bed.RunAsync("Write it.");
+        var pending = waiting.GetProperty("pending").EnumerateArray().ShouldHaveSingleItem().GetProperty("id").GetGuid();
+
+        return await bed.DecideAndSettleAsync(waiting.GetProperty("id").GetGuid(), pending, "Approve");
+    }
+
+    private static void ShouldBeReadInDictor(OrchestrationTestBed bed, JsonElement run)
+    {
+        Notices(run).ShouldHaveSingleItem().GetProperty("kind").GetString().ShouldBe(nameof(CallNoticeKind.DoneReadInApp));
+        bed.Llm.Requests[1].Message.ShouldNotContain("aaaaaaaaaa");
+        bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.DoneTooLong);
+    }
+
     private static CallToolResult Refusal(string code) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = "{\"code\":\"" + code + "\"}" }] };
 
@@ -208,6 +379,7 @@ public class DictorJobEndApiTests
     {
         var notice = Notices(run).ShouldHaveSingleItem();
         notice.GetProperty("kind").GetString().ShouldBe(nameof(CallNoticeKind.OutcomeUnknown));
+        notice.GetProperty("jobId").GetGuid().ShouldBe(JobId);
         bed.Llm.Requests[1].Message.ShouldContain(nameof(McpClientCallOutcome.OutcomeUnknown));
     }
 }

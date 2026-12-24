@@ -45,7 +45,7 @@
   "ratio.call.job-empty-text": "{{app}}: „{{tool}}“ wurde nicht gemacht, nichts wurde gespeichert. Der Text war leer.",
   "ratio.call.job-foreign-order": "{{app}}: „{{tool}}“ wurde nicht gemacht, nichts wurde gespeichert. Dieser Auftrag wurde nicht über Ratio angelegt – überarbeite ihn in {{app}}.",
   "ratio.call.job-inserted-values": "{{app}}: „{{tool}}“ wurde nicht gemacht, nichts wurde gespeichert. Der Entwurf enthält von dir eingetragene Werte – überarbeite ihn in {{app}}.",
-  "ratio.call.job-model-failed": "{{app}}: „{{tool}}“ ist fehlgeschlagen, nichts wurde gespeichert. Das KI-Modell von {{app}} hat nicht geantwortet.",
+  "ratio.call.job-model-failed": "{{app}}: „{{tool}}“ ist fehlgeschlagen, nichts wurde gespeichert. Das KI-Modell von {{app}} hat keine brauchbare Antwort gegeben.",
   "ratio.call.job-no-model": "{{app}}: „{{tool}}“ ist fehlgeschlagen, nichts wurde gespeichert. In {{app}} ist kein KI-Modell zum Schreiben nutzbar.",
   "ratio.call.job-not-found": "{{app}}: „{{tool}}“ wurde nicht gemacht, nichts wurde gespeichert. Den Auftrag oder Entwurf gibt es nicht.",
   "ratio.call.job-order-released": "{{app}}: „{{tool}}“ wurde nicht gemacht, nichts wurde gespeichert. Der Brief ist schon freigegeben.",

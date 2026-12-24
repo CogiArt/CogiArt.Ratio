@@ -261,12 +261,6 @@ public sealed class OrchestrationRunLoop(
 
     private async Task<bool> RoundAsync(OrchestrationRunState state, McpClientRun run, ConfiguredLlm llm, CancellationToken cancellationToken)
     {
-        if (state.Tokens >= Settings.MaxRunTokens)
-        {
-            state.Stop(OrchestrationStopReason.TokenBudget);
-            return false;
-        }
-
         var lastRound = state.Rounds + 1 >= Settings.MaxRounds;
         var offerTools = !lastRound && state.ToolCalls < Settings.MaxToolCallsPerRun;
         var request = new LLMProviderRequest
@@ -278,9 +272,16 @@ public sealed class OrchestrationRunLoop(
             MaxTokens = Settings.MaxOutputTokens,
             AvailableFunctions = offerTools ? state.Toolset.Functions.ToList() : [],
         };
+        // Before sending: what was used plus a rough size of this request.
+        if (state.Tokens + Estimate(request, null) > Settings.MaxRunTokens)
+        {
+            state.Stop(OrchestrationStopReason.TokenBudget);
+            return false;
+        }
+
         var response = await llm.Provider.ProcessAsync(request, cancellationToken);
         state.Rounds++;
-        state.Tokens += Math.Max(response.Usage.TotalTokens, Estimate(request, response));
+        state.Tokens += Math.Max(response.Usage.TotalTokens, Estimate(request, response.Content));
         cancellationToken.ThrowIfCancellationRequested();
         if (!response.Success)
         {
@@ -481,7 +482,7 @@ public sealed class OrchestrationRunLoop(
         }
     }
 
-    /// <summary>A job tool's own answer that already ends its job; Dictor's general failure counts as unknown only for a write.</summary>
+    /// <summary>A job tool's own answer that already ends its job; a failure that may have stored (Dictor's general one, a revoked token) counts as unknown only for a write.</summary>
     private static JobWaitResult Ended(OrchestrationRunState state, string functionName, McpClientCallResult result)
     {
         var notice = DictorJobStatus.NoticeOf(DictorJobStatus.Read(result));
@@ -497,9 +498,9 @@ public sealed class OrchestrationRunLoop(
     private static void NoteInterruptedWriteJob(OrchestrationRunState state, string functionName, McpClientCallResult lastResult)
     {
         var (app, tool) = state.Toolset.TargetOf(functionName);
-        if (DictorJobProtocol.WriteTools.Contains(tool, StringComparer.Ordinal) && DictorJobStatus.WorkingJobId(lastResult) is not null)
+        if (DictorJobProtocol.WriteTools.Contains(tool, StringComparer.Ordinal) && DictorJobStatus.WorkingJobId(lastResult) is { } jobId)
         {
-            state.AddCallNotice(new CallNoticeView(CallNoticeKind.OutcomeUnknown, lastResult.ConnectionName ?? app, tool));
+            state.AddCallNotice(new CallNoticeView(CallNoticeKind.OutcomeUnknown, lastResult.ConnectionName ?? app, tool, jobId));
         }
     }
 
@@ -510,10 +511,10 @@ public sealed class OrchestrationRunLoop(
         return content.Length == 0 ? line : content + Environment.NewLine + line;
     }
 
-    private static int Estimate(LLMProviderRequest request, LLMProviderResponse response)
+    private static int Estimate(LLMProviderRequest request, string? answer)
     {
         var chars = request.SystemPrompt.Length + request.Message.Length + request.ConversationHistory.Sum(message => message.Content.Length)
-            + (response.Content?.Length ?? 0)
+            + (answer?.Length ?? 0)
             + JsonSerializer.Serialize(request.AvailableFunctions, Compact).Length;
         return chars / CharsPerToken;
     }

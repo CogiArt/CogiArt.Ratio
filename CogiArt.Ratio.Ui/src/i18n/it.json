@@ -45,7 +45,7 @@
   "ratio.call.job-empty-text": "{{app}}: «{{tool}}» non è stato eseguito, non è stato salvato nulla. Il testo era vuoto.",
   "ratio.call.job-foreign-order": "{{app}}: «{{tool}}» non è stato eseguito, non è stato salvato nulla. Questo incarico non è stato creato tramite Ratio – modificalo in {{app}}.",
   "ratio.call.job-inserted-values": "{{app}}: «{{tool}}» non è stato eseguito, non è stato salvato nulla. La bozza contiene valori che hai inserito tu – modificala in {{app}}.",
-  "ratio.call.job-model-failed": "{{app}}: «{{tool}}» non è riuscito, non è stato salvato nulla. Il modello di IA di {{app}} non ha risposto.",
+  "ratio.call.job-model-failed": "{{app}}: «{{tool}}» non è riuscito, non è stato salvato nulla. Il modello di IA di {{app}} non ha dato una risposta utilizzabile.",
   "ratio.call.job-no-model": "{{app}}: «{{tool}}» non è riuscito, non è stato salvato nulla. In {{app}} non c’è un modello di IA utilizzabile per scrivere.",
   "ratio.call.job-not-found": "{{app}}: «{{tool}}» non è stato eseguito, non è stato salvato nulla. L’incarico o la bozza non esiste.",
   "ratio.call.job-order-released": "{{app}}: «{{tool}}» non è stato eseguito, non è stato salvato nulla. La lettera è già stata approvata.",

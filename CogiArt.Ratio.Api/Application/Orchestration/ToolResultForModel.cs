@@ -54,12 +54,13 @@ public static class ToolResultForModel
         return Plain(functionName, result.Outcome.ToString(), result.Text);
     }
 
+    /// <summary>A finished job whose answer is cut: nothing of it is shown.</summary>
+    /// <param name="functionName">The name the model called</param>
+    public static JsonObject DoneTooLong(string functionName) => Plain(functionName, DoneOutcome, OrchestrationTexts.DoneTooLong);
+
     /// <summary>The model's only result of a call that may have run: the library's fixed notice naming the app, nothing else.</summary>
     /// <param name="functionName">The name the model called</param>
     /// <param name="app">The connection (app) the call went to</param>
-    /// <summary>A finished job whose answer is cut: nothing of it is shown.</summary>
-    public static JsonObject DoneTooLong(string functionName) => Plain(functionName, DoneOutcome, OrchestrationTexts.DoneTooLong);
-
     public static JsonObject OutcomeUnknown(string functionName, string app) =>
         Plain(functionName, nameof(McpClientCallOutcome.OutcomeUnknown), McpClientOutcomeUnknownTexts.For(app));
 

@@ -21,7 +21,8 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 /// An in-process MCP server that plays another app (built from the MCP SDK alone, as the library's test peer): Kestrel on a free
 /// loopback port, stateless Streamable HTTP, a bearer token it expects (else 401), Dictor's server name (so Ratio counts it as
 /// Dictor), the tools <see cref="ListTool"/>, <see cref="GetDraftTool"/> and <see cref="GetWritingResultTool"/> (read-only) and
-/// <see cref="CreateDraftTool"/> (writes), a call handler the test can change, and the names of the tools that were called. Like the
+/// <see cref="CreateDraftTool"/> and
+/// <see cref="ReviseDraftTool"/> (write), a call handler the test can change, and the names of the tools that were called. Like the
 /// library's test peer it can misbehave on the wire: answer tools/call with a status of its own (the tool does not run), stall a
 /// tools/call after its request arrived (200 with an event-stream header, then nothing), or hold every request before tools/call (so a
 /// cancel lands before the call left the client). It never is the live Dictor (5090) or Klacks.Stt (5095).
@@ -33,6 +34,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     internal const string GetDraftTool = "get_draft";
     internal const string CreateDraftTool = DictorJobProtocol.CreateDraft;
     internal const string GetWritingResultTool = DictorJobProtocol.GetWritingResult;
+    internal const string ReviseDraftTool = DictorJobProtocol.ReviseDraft;
     internal const string ServerName = RatioKnownApps.DictorServerName;
     internal const string ServerVersion = "1.0.0";
     internal const string Token = "fake-peer-token-0123456789abcdef";
@@ -64,6 +66,12 @@ internal sealed class FakeAppPeer : IAsyncDisposable
 
     /// <summary>When set, a tools/call request gets 200 with an event-stream header, then nothing more until the client gives up.</summary>
     internal bool StallCalls { get; set; }
+
+    /// <summary>When set, the next tools/call request alone is answered with this status; the tool does not run.</summary>
+    internal int? NextCallStatus { get; set; }
+
+    /// <summary>When set, the connection of the next tools/call request alone is dropped.</summary>
+    internal bool AbortNextCall { get; set; }
 
     /// <summary>When set, every request other than tools/call is held until the client gives up; <see cref="Held"/> completes at the first.</summary>
     internal bool HoldBeforeCall { get; set; }
@@ -159,6 +167,20 @@ internal sealed class FakeAppPeer : IAsyncDisposable
             return true;
         }
 
+        if (AbortNextCall)
+        {
+            AbortNextCall = false;
+            context.Abort();
+            return true;
+        }
+
+        if (NextCallStatus is { } once)
+        {
+            NextCallStatus = null;
+            context.Response.StatusCode = once;
+            return true;
+        }
+
         if (CallStatus is { } status)
         {
             context.Response.StatusCode = status;
@@ -184,6 +206,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         Tool(GetDraftTool, "Reads one draft.", ObjectSchema, readOnly: true),
         Tool(GetWritingResultTool, "Waits for a writing job.", JobSchema, readOnly: true),
         Tool(CreateDraftTool, "Creates a draft.", DraftSchema, readOnly: false),
+        Tool(ReviseDraftTool, "Revises a draft.", DraftSchema, readOnly: false),
     ];
 
     private static Tool Tool(string name, string description, string schema, bool readOnly) => new()

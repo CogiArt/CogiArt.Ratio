@@ -43,7 +43,7 @@ public static class DictorJobStatus
 
     /// <summary>
     /// What a result of a job tool says, in Dictor's forms: an Ok answer with a <c>status</c>, or an error answer
-    /// <c>{"code": ...}</c>. An answer Dictor's server or the library cut is done when it still begins with that status.
+    /// <c>{"code": ...}</c>. A framed answer Dictor's server cut is done when its data still begins with that status.
     /// </summary>
     /// <param name="result">The library's result of a job tool call or of a question about a job</param>
     public static DictorJobAnswer Read(McpClientCallResult result)
@@ -98,7 +98,8 @@ public static class DictorJobStatus
         DictorJobProtocol.CodeNoModel => DictorJobAnswer.NoModel,
         DictorJobProtocol.CodeModelFailed => DictorJobAnswer.ModelFailed,
         DictorJobProtocol.CodeRoundConflict => DictorJobAnswer.RoundConflict,
-        DictorJobProtocol.CodeFailed => DictorJobAnswer.Failed,
+        // Revoked while the job ran: the round may be stored.
+        DictorJobProtocol.CodeFailed or DictorJobProtocol.CodeTokenRevoked => DictorJobAnswer.Failed,
         DictorJobProtocol.CodeNotFound => DictorJobAnswer.NotFound,
         DictorJobProtocol.CodeOrderReleased => DictorJobAnswer.OrderReleased,
         DictorJobProtocol.CodeForeignOrder => DictorJobAnswer.ForeignOrder,
@@ -107,10 +108,23 @@ public static class DictorJobStatus
         _ => DictorJobAnswer.Unreadable,
     };
 
-    private static bool IsCutDone(JsonNode? item) =>
-        item is JsonValue text && text.GetValueKind() == JsonValueKind.String
-        && text.GetValue<string>().StartsWith(DictorJobProtocol.DoneAnswerStart, StringComparison.Ordinal)
-        && Parse(item) is null;
+    private static bool IsCutDone(JsonNode? item)
+    {
+        if (item is not JsonValue value || value.GetValueKind() != JsonValueKind.String || Parse(item) is not null)
+        {
+            return false;
+        }
+
+        var text = value.GetValue<string>();
+        if (!text.StartsWith(DictorJobProtocol.FrameStart, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var data = text.IndexOf(DictorJobProtocol.FrameDataStart, StringComparison.Ordinal);
+        return data >= 0
+            && text.AsSpan(data + DictorJobProtocol.FrameDataStart.Length).StartsWith(DictorJobProtocol.DoneDataStart, StringComparison.Ordinal);
+    }
 
     private static string? Text(JsonNode? item, string key)
     {

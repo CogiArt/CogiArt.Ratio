@@ -41,6 +41,7 @@ public class OrchestrationApiTests
             [
                 OrchestrationTestBed.Key(FakeAppPeer.ListTool), OrchestrationTestBed.Key(FakeAppPeer.GetDraftTool),
                 OrchestrationTestBed.Key(FakeAppPeer.GetWritingResultTool), OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool),
+                OrchestrationTestBed.Key(FakeAppPeer.ReviseDraftTool),
             ],
             ignoreOrder: true);
         bed.Llm.Requests[1].Message.ShouldContain("untrustedExternalContent");
@@ -210,17 +211,19 @@ public class OrchestrationApiTests
         run.GetProperty("stopReason").GetString().ShouldBe(nameof(OrchestrationStopReason.RoundLimit));
     }
 
-    [Test]
-    public async Task The_token_budget_stops_the_run()
+    [TestCase("1", 0)]
+    [TestCase("8000", 1)]
+    public async Task The_token_budget_stops_the_run_before_the_request_that_would_pass_it(string budget, int requests)
     {
-        await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxRunTokens"] = "1" });
+        await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxRunTokens"] = budget });
+        bed.Peer!.OnCall = _ => FakeAppPeer.Text(new string('a', 30_000));
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.ListTool)));
 
         var run = await bed.RunAsync("List");
 
         run.GetProperty(StatusProperty).GetString().ShouldBe(nameof(OrchestrationRunStatus.Stopped));
         run.GetProperty("stopReason").GetString().ShouldBe(nameof(OrchestrationStopReason.TokenBudget));
-        bed.Llm.Requests.Count.ShouldBe(1);
+        bed.Llm.Requests.Count.ShouldBe(requests);
     }
 
     [Test]
