@@ -25,6 +25,7 @@ export function fakeShellBridge() {
     start: () => listening.set(true),
     switches,
     switchesRole: () => switches(),
+    opensItems: () => false,
     hasHouse: () => false,
     nav: signal(null),
     navigate: (path: string) => void navigations.push(path),
