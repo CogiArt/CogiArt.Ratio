@@ -21,7 +21,8 @@
  * is on its way, because its accepted answer empties the field. Start and end of a recording are announced to the other
  * windows (ConversationChannelService).
  * The draft, the blocks, a request on its way or in work and a running recording are reported as lost by a reload (reportLostByReload),
- * so the reload after an update asks first.
+ * so the reload after an update asks first. The page that loads a new version by itself waits for the request and the recording
+ * (KcPageHoldService); it sees the text and the blocks on its own.
  * The hints (working, decide first, send held, voice and failure) stand below the field, so a narrow screen keeps the field wide; with
  * shellControls, whose window is one bar high, they stay one truncated line beside it.
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
@@ -73,7 +74,7 @@ import {
   KcBarSubmission,
   KcBarTrailingDirective,
 } from '@cogiart/common/bar';
-import { COMMAND_ICONS, KcIconCommandDirective, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
+import { COMMAND_ICONS, KcIconCommandDirective, KcPageHoldService, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { SpeechInputController, SpeechOutputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faGear, faPaste, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
@@ -168,6 +169,7 @@ export class RequestComposerComponent {
   constructor() {
     const speechSettings = inject(SpeechSettingsRevisionService);
     reportLostByReload(() => this.hasText() || this.busy() || this.working() || this.speech.phase() !== 'idle');
+    inject(DestroyRef).onDestroy(inject(KcPageHoldService).hold(() => this.busy() || this.working() || this.speech.phase() !== 'idle'));
     effect(() => {
       speechSettings.revision();
       untracked(() => this.speech.refresh());

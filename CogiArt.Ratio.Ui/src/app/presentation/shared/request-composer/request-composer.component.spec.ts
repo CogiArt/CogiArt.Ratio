@@ -2,7 +2,8 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SpeechCorrectionOutcome } from '@cogiart/common/speech';
+import { KcPageHoldService } from '@cogiart/common/core';
+import { SpeechCorrectionOutcome, SpeechInputController } from '@cogiart/common/speech';
 import { beforeInput, inputEvent, pasteEvent } from '../../../testing/input-events.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
@@ -50,6 +51,26 @@ describe('RequestComposerComponent on its own: segments out, draft kept, locks i
     field.dispatchEvent(pasteEvent(text));
     fixture.detectChanges();
   }
+
+  it.each(['busy', 'working'])('keeps the page from loading a new version by itself while it is %s', (state) => {
+    const holds = TestBed.inject(KcPageHoldService);
+    TestBed.inject(HttpTestingController).match('/api/speech/status').forEach((request) => request.flush(null, { status: 503, statusText: 'off' }));
+    expect(holds.held()).toBe(false);
+
+    fixture.componentRef.setInput(state, true);
+    expect(holds.held()).toBe(true);
+
+    fixture.destroy();
+    expect(holds.held()).toBe(false);
+  });
+
+  it.each(['starting', 'recording', 'sending'])('keeps the page from loading a new version by itself while the microphone is %s', (phase) => {
+    TestBed.inject(HttpTestingController).match('/api/speech/status').forEach((request) => request.flush(null, { status: 503, statusText: 'off' }));
+    const speech = fixture.debugElement.injector.get(SpeechInputController);
+    Object.defineProperty(speech, 'phase', { value: () => phase });
+
+    expect(TestBed.inject(KcPageHoldService).held()).toBe(true);
+  });
 
   it('keeps the hints out of the row of the field: below it in a browser, in the row of a hosted bar', () => {
     const hint = () => element.querySelector('#ratio-chat-decide-first');
