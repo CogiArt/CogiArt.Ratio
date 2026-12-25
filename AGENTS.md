@@ -517,6 +517,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   reports `cloudConsentNeeded`; without a local service `NoLocalService` while nothing is chosen, `NotConfigured` once speech was
   switched off. The agreements are stored in the existing table `app_link_shared_section` (no migration) and survive a disconnect.
   **Before upgrading a linked PC, check the tick at the source** (the installed versions of the source apps were not checked).
+- **Speech models:** Ratio installs none by itself (`Speech:AutoInstallModels` is off) and its start script downloads nothing.
+  `GET api/speech/status` names the missing ones (`missingModels`) and the speech settings card loads them after the owner's yes
+  (`POST api/speech/models/install`, closed to a restricted session).
 - **Database (R1):** migration `CommonR1` only adds the table `app_link_shared_section` and the nullable column
   `speech_setting.speech_pause_ms` (`CommonR1MigrationGuardTests`), so the version before it runs on the migrated database.
 - **Database:** migration `AppLinkLinked` adds `llm_provider_setting.is_shared` and the table `app_link_source`; the provider row
