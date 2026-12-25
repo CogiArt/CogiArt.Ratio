@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.Hosting;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
@@ -57,7 +58,7 @@ public static class UiHostingSetup
 
     public static void MapRatioFallbacks(this WebApplication app, PhysicalFileProvider? uiFiles)
     {
-        app.MapFallback(ApiPaths.FallbackPattern, () => Results.NotFound());
+        app.MapFallback(ApiPaths.FallbackPattern, () => Results.NotFound()).WithWriteKind(KcWriteKind.Ordinary);
         if (uiFiles is not null)
         {
             app.MapFallbackToFile(UiHosting.IndexFile, CreateOptions(uiFiles)).AllowAnonymous();

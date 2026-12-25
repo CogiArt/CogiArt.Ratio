@@ -19,6 +19,7 @@ unknown value stops the start.
 | `Ratio:Hosting:SetupCodeFile` | file of the one-time setup code; default `<DataRoot>/setup-code` |
 | `Ratio:Hosting:AllowedPrivateEndpoints` (list) | a local AI inside the network, each as host or address **with port** |
 | `Ratio:Hosting:SameMachineHosts` (list) | public host names of apps on this server that Ratio may call; default none |
+| `Ratio:Hosting:FrameOrigins` (list) | exact origins of a page that shows Ratio together with other apps; default none. Works in both modes |
 | `Security:KeyRingCertificatePath`, `...Password` | required on Linux; setup creates both |
 
 The library refuses every unsafe combination before the start. The first setup asks for the setup code and forces an authenticator
