@@ -16,30 +16,80 @@ Namen, den du ihr gibst. Gegen ein echtes Dictor geprüft (Ende-zu-Ende-Test, si
 
 ## Starten
 
-Voraussetzungen: .NET 10, Node.js 24 und die lokale PostgreSQL-Datenbank auf Port 5434 (Benutzer `postgres`). Die Datenbank `ratio`
-legt Ratio beim ersten Start selbst an.
+Alle Befehle laufen in **PowerShell 7** (`pwsh`), nicht in der in Windows eingebauten „Windows PowerShell“ 5.1.
+
+### 1. Voraussetzungen
+
+- **Windows** mit **PowerShell 7** (`winget install Microsoft.PowerShell`) und [Git](https://git-scm.com/download/win).
+- [**.NET 10 SDK**](https://dotnet.microsoft.com/download/dotnet/10.0).
+- [**Node.js 24**](https://nodejs.org) (ab 24.15.0; 22 geht ab 22.22.3). `node --version` zeigt, welches zuerst im Suchpfad liegt;
+  ein anderes lehnt das Startskript ab, bevor es etwas installiert.
+- [**PostgreSQL**](https://www.postgresql.org/download/windows/) auf diesem PC (geprüft mit 19), siehe den nächsten Punkt.
+
+### 2. PostgreSQL einrichten
+
+Ratio erwartet die Datenbank auf `localhost`, **Port 5434**, Benutzer `postgres`, Passwort `admin`
+(`CogiArt.Ratio.Api/appsettings.Development.json`). Im Installationsprogramm also als Port 5434 statt des vorgeschlagenen 5432 und
+als Passwort `admin` eingeben. Diese Zugangsdaten gelten nur für die Entwicklung auf dem eigenen Rechner. Die Datenbank `ratio` legt
+Ratio beim ersten Start selbst an; dabei steht im Protokoll einmal eine Zeile `fail: … database 'ratio'`, das ist normal.
+**pgvector** ist freiwillig: ohne die Erweiterung findet das Gedächtnis Einträge nur über Stichwörter.
+
+Läuft dein PostgreSQL mit anderem Port oder Passwort, oder soll die Datenbank anders heissen, gib das vor dem Start im selben
+Fenster an:
 
 ```powershell
-cd C:\SourceCode\CogiArt.Ratio
-.\scripts\start-ratio.ps1          # baut beim ersten Mal die Oberfläche, startet Ratio im Hintergrund
+$env:ConnectionStrings__Default = 'Host=localhost;Port=5432;Database=ratio;Username=postgres;Password=DEIN-PASSWORT'
 ```
+
+Nicht als dauerhafte Windows-Umgebungsvariable setzen: andere CogiArt-Apps lesen denselben Namen und bekämen die falsche
+Datenbank.
+
+### 3. Holen und starten
+
+```powershell
+git clone --recurse-submodules https://github.com/CogiArt/CogiArt.Ratio.git
+cd CogiArt.Ratio
+pwsh -File scripts\start-ratio.ps1    # baut beim ersten Mal die Oberfläche, startet Ratio im Hintergrund
+```
+
+Bei einem Klon ohne Submodul (Ordner `common/CogiArt.Common` leer): `git submodule update --init --recursive`. Beim ersten Bauen
+erscheinen viele Warnungen; entscheidend ist die letzte Zeile (`Ratio runs on …` oder ein Satz, was fehlt). Scheitert der Start an
+der Datenbank, sagt das Skript, woran (nicht erreichbar, Anmeldung abgewiesen, falscher Port) und wo das Protokoll liegt.
 
 Dann im Browser `http://127.0.0.1:5100` öffnen. Beim ersten Mal legst du dein Passwort fest (mindestens 12 Zeichen); danach meldest du
 dich damit an. Unter **Einstellungen** richtest du das Sprachmodell ein (auch ein lokales Modell geht) und verbindest Dictor und
-Auditus mit einem Zugriffstoken, den du in der jeweiligen App anlegst.
+Auditus.
+
+### 4. Dictor und Auditus verbinden
+
+Die andere App muss laufen. In Ratio unter **Einstellungen** › **Verbundene Apps** › „Verbindung hinzufügen“ brauchst du die
+**Adresse des Werkzeug-Servers** und einen Zugriffstoken, den du in der anderen App anlegst:
+
+| App | Adresse des Werkzeug-Servers | Wo der Token entsteht |
+| --- | --- | --- |
+| Dictor | `http://127.0.0.1:5090/mcp` | Einstellungen › „Externe KI-Werkzeuge (MCP)“, dort die Zeile „Für Fachleute: andere KI-Werkzeuge verbinden“ aufklappen |
+| Auditus | `http://127.0.0.1:5080/mcp` | Seite „Einstellungen“: externe KI-Werkzeuge zuerst einschalten, dann einen Token anlegen |
+
+### Beenden, neu bauen, neue Node.js-Version
 
 ```powershell
-.\scripts\stop-ratio.ps1           # beendet nur das Ratio, das das Startskript gestartet hat
-.\scripts\start-ratio.ps1 -RebuildUi   # Oberfläche neu bauen, z. B. nach einem Update
+pwsh -File scripts\stop-ratio.ps1                 # beendet nur das Ratio, das das Startskript gestartet hat
+pwsh -File scripts\start-ratio.ps1 -RebuildUi     # Oberfläche neu bauen, z. B. nach einem Update
 ```
 
-Das Mikrofon der Eingabeleiste braucht die lokale Spracherkennung Klacks.Stt auf diesem PC (Adresse `Speech:LocalSttUrl`, Standard
-`http://127.0.0.1:5095/`; ein Schlüssel kommt als `Speech__ApiKey`, nie in `appsettings.json`). Ratio startet sie nicht; das Startskript
-warnt nur, wenn nichts antwortet.
+Nach einem Wechsel der Node.js-Version installiert das Startskript beim nächsten Bauen die Pakete neu, wenn es sie selbst
+installiert hat. Einen Ordner `CogiArt.Ratio.Ui\node_modules`, den du selbst (oder ein älteres Startskript) angelegt hast, rührt es
+nicht an: dann von Hand löschen. Dasselbe gilt, wenn ein Update neue Pakete mitbringt.
 
-Das Protokoll steht in `ratio-api.log`. Ratio läuft nur auf diesem PC (127.0.0.1) und ist aus dem Netz nicht erreichbar.
+Das Mikrofon der Eingabeleiste ist freiwillig. Es braucht die lokale Spracherkennung
+[Klacks.Stt](https://github.com/HeribertG/Klacks.Stt) auf diesem PC (Adresse `Speech:LocalSttUrl`, Standard
+`http://127.0.0.1:5095/`; ein Schlüssel kommt als `Speech__ApiKey`, nie in `appsettings.json`). Ratio startet sie nicht, das
+Startskript warnt nur, wenn nichts antwortet; Dictors Startskript kann sie bauen und starten (siehe dessen README).
 
-Passwort vergessen: Ratio beenden, dann
+Das Protokoll steht in `ratio-api.log`, Fehlermeldungen des Starts in `ratio-api.log.err`. Ratio läuft nur auf diesem PC
+(127.0.0.1) und ist aus dem Netz nicht erreichbar.
+
+Passwort vergessen: Ratio beenden, dann im Ordner `CogiArt.Ratio`
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
