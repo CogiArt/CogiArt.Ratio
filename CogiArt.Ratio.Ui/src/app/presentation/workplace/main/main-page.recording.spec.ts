@@ -1,13 +1,12 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The main page's microphone while the owner is elsewhere: it stays mounted on other pages and behind a past conversation, so a
- * recording ends there (its words stay in the field) and the space bar opens no microphone.
+ * The main page's microphone while the owner is elsewhere: the bar stays in front of the owner on other pages and behind a past
+ * conversation, so a recording goes on there and the space bar still talks.
  */
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { SpeechCorrectionOutcome } from '@cogiart/common/speech';
 import { AudioCaptureService } from '@cogiart/common/speech/media/audio-capture.service';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { fakeAudioCapture } from '../../../testing/fake-audio-capture.testing';
@@ -75,16 +74,17 @@ describe('the microphone of the main page while the owner is elsewhere', () => {
     composerOf(fixture).speech.cancel();
   });
 
-  describe.each(WAYS_AWAY)('after going to %s', (_name, input, value) => {
-    it('opens no microphone with Space', () => {
+  describe.each(WAYS_AWAY)('after going to %s, where the bar stays', (_name, input, value) => {
+    it('still talks with Space', () => {
       leave(input, value);
 
       pressSpace();
 
-      expect(capture.start).not.toHaveBeenCalled();
+      expect(capture.start).toHaveBeenCalled();
+      composerOf(fixture).speech.cancel();
     });
 
-    it('ends a running recording and keeps its words in the field', async () => {
+    it('lets a running recording go on', async () => {
       const speech = composerOf(fixture).speech;
       speech.toggle();
       await vi.advanceTimersByTimeAsync(0);
@@ -93,27 +93,9 @@ describe('the microphone of the main page while the owner is elsewhere', () => {
 
       leave(input, value);
 
-      expect(speech.phase()).toBe('sending');
-      expect(capture.stop).toHaveBeenCalledTimes(1);
-      expect(capture.release).not.toHaveBeenCalled();
-      http
-        .expectOne((request) => request.url.endsWith('/speech/transcribe'))
-        .flush({ text: 'and remind me', beforeCleanup: null, correction: SpeechCorrectionOutcome.SKIPPED });
-      refresh();
-      expect(composerOf(fixture).draft()).toBe('and remind me');
-    });
-
-    it('drops a recording that is still starting', () => {
-      capture.start.mockImplementation(() => new Promise<string>(() => undefined));
-      const speech = composerOf(fixture).speech;
-      speech.toggle();
-      refresh();
-      expect(speech.phase()).toBe('starting');
-
-      leave(input, value);
-
-      expect(speech.phase()).toBe('idle');
-      expect(capture.release).toHaveBeenCalled();
+      expect(speech.phase()).toBe('recording');
+      expect(capture.stop).not.toHaveBeenCalled();
+      speech.cancel();
     });
   });
 });

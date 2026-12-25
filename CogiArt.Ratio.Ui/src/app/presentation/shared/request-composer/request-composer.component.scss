@@ -13,6 +13,17 @@
   padding: var(--spaceXs) var(--spaceLg) 0;
 }
 
+:host(.ratio-composer-docked) .ratio-chat-status-below {
+  width: fit-content;
+  max-width: 100%;
+  margin-block-start: var(--spaceXs);
+  padding: var(--spaceSm) var(--spaceLg);
+  border: var(--borderWidthThin) solid var(--cardBorderColor);
+  border-radius: var(--radiusLg);
+  background-color: var(--backgroundColorCard);
+  box-shadow: var(--shadowRaised);
+}
+
 .ratio-chat-status-line {
   max-width: 40%;
   min-width: 0;

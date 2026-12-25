@@ -24,11 +24,11 @@
   [settingsSections]="settingsSections()"
   [signOutBusy]="signingOut()"
   (signOutSelected)="signOut()"
+  [barSpace]="!hosted()"
 >
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">
     <kc-owner-notices />
     <ratio-main-page
-      [hidden]="!onMainPage()"
       [visible]="onMainPage()"
       [restores]="true"
       [readiness]="readiness()"

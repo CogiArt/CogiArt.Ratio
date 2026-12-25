@@ -1096,9 +1096,14 @@ taking or giving text.**
   is said while this window's recording is not idle, also while its words are still recognised; what would have been said then is
   dropped. A recording announces start and end on the channel (event and a random recorder id, no content): other windows fall
   silent at once and say nothing until it ends, at most 35 s after its last announcement (`OtherRecordingsService`).
-- **The main page while the owner is elsewhere** (another page, or a past conversation) stays mounted: its microphone is locked, so
-  the space bar talks nothing, and a recording ends there (a running one is finished and its words stay in the field, a starting one
-  is dropped; `main-page.recording.spec.ts`).
+- **The browser's one input is the composer in the library's `kc-bar-dock`** (rendered by the main page, `docked`): it floats over
+  every page of the shell, past conversations included, always sends into the current conversation and then shows it, and has grip
+  and fold but no conversation toggle and no settings button. A recording goes on and the space bar talks while the owner is on
+  another page. Folded to the round button its microphone is locked; it cannot be folded while a request or a run is at work, a
+  recording runs or Ratio reads aloud, and a run that works or a failure unfolds it. The shell sets `barSpace`, so the page ends
+  above the bar. Place and folded state are kept in `localStorage` (`ratio.assistant-bar-offset`, `ratio.assistant-bar-collapsed`).
+  None of this exists in the client shell. Specs: `main-page.dock.spec.ts`, `main-page.recording.spec.ts`,
+  `shell.component.spec.ts`.
 - **What is said:** the run's last answer, prefixed by a fixed sentence when `RunView.foreignContent` is set (pasted text or any
   tool call in the conversation, or a remembered item of pasted origin in the prompt, kept by continued runs); or, when cards wait, fixed sentences only (the plain card's `what`/`effect`
   keys or a generic one, plus the app name). Never the model's words, arguments, title or tool name of a card. A run view without
@@ -1147,7 +1152,7 @@ taking or giving text.**
 
 - `/ratio` is the list of conversations (one `kc-note-card` each: title, time, chips, one sentence, "what to do");
   `/ratio?conversation=current` is the current conversation, `?conversation=<conversationId>` a finished other one (read only, its own
-  `RunConversationService` and log `ratio-past-log`, no composer). The main page stays mounted: the current conversation is only
+  `RunConversationService` and log `ratio-past-log`; the input bar stays). The main page stays mounted: the current conversation is only
   `[hidden]` while the list shows, so runs, cards, traces and the unsent text survive, and showing it holds a waiting card's buttons.
 - `GET api/conversations` (owner cookie, no-store): the runs still in memory and **not closed**, grouped per conversation, at most 50,
   working or waiting first, plus `keptMinutes` (the library's `RunLifetimeMinutes`). Reading it never counts as activity
@@ -1170,11 +1175,11 @@ taking or giving text.**
 
 - The shell (`ShellComponent`, routed, behind `signedInGuard`) is the library's app frame (`kc-app-frame`, role `conduct`, `100vh`): header
   (brain logo, search, filter, bell, sign-out), icon rail (conversations, memory; profile and settings at the foot), page area, footer (source
-  code). Ratio has no header, navigation or footer of its own (see "App frame"). The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides it on `/memory`, `/profile` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: the page title with "New
+  code). Ratio has no header, navigation or footer of its own (see "App frame"). The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides its content on `/memory`, `/profile` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: the page title with "New
   conversation" (and hosted Cancel), notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the
   conversation as the only scroller (follows new content while the owner reads within `FOLLOW_END_THRESHOLD_PX` of the end), the
-  composer pinned below it with the working indicator, kept off the window's bottom edge (`--space3xl`); inside the client shell there is
+  composer in the bar dock at the bottom of the page area (see "Voice: reading answers aloud"); inside the client shell there is
   no composer (see "Client shell").
 - A decided card leaves a one-line trace ("Erlaubt/Abgelehnt: app · tool") at the point of the conversation where it was decided.
   The run API returns only waiting cards, so the page keeps these traces itself (`decisions`, per run id, recorded only when the

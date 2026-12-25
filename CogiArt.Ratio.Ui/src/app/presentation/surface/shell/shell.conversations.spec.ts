@@ -112,16 +112,24 @@ describe('ShellComponent, the start page', () => {
     expect(document.activeElement?.tagName).not.toBe('BUTTON');
   });
 
-  it('shows a finished other conversation to read, without a request input', async () => {
+  it('shows a finished other conversation to read and keeps the input, which sends into the current one', async () => {
     const app = await open([CURRENT, OTHER]);
     (app.element.querySelectorAll('.ratio-conversation-open')[1] as HTMLButtonElement).click();
     await settle(app);
     http().expectOne((request) => request.url === `/api/runs/${OTHER.id}`).flush(answeredRun(OTHER.id, 'An older subject'));
     await settle(app);
     expect(app.element.querySelector('ratio-past-conversation #ratio-past-log')?.textContent).toContain('An older subject');
-    expect((app.element.querySelector('ratio-request-composer') as HTMLElement).hidden).toBe(true);
+    expect((app.element.querySelector('ratio-request-composer') as HTMLElement).closest('[hidden]')).toBeNull();
     expect(conversationShown(app)).toBe(false);
-  });
+
+    composerOf(app.fixture).draft.set('A new question');
+    app.fixture.detectChanges();
+    (app.element.querySelector('.kc-bar-send') as HTMLButtonElement).click();
+    http().expectOne('/api/runs').flush(answeredRun('ffffffff-6666-6666-6666-666666666666', 'A new question'));
+    await settle(app);
+
+    expect(app.router.url).toBe('/ratio?conversation=current');
+    expect(conversationShown(app)).toBe(true);  });
 
   it('says so when a conversation of the address is gone', async () => {
     const app = await open([CURRENT], '/ratio?conversation=dddddddd-4444-4444-4444-444444444444');

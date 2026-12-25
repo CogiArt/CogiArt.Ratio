@@ -31,18 +31,14 @@
   min-height: 0;
 }
 
-.ratio-conversation[hidden],
-.ratio-composer[hidden] {
+.ratio-main[hidden],
+.ratio-conversation[hidden] {
   display: none;
 }
 
 .ratio-main-title {
   flex: 0 0 auto;
   margin-bottom: 0;
-}
-
-.ratio-composer {
-  flex: 0 0 auto;
 }
 
 .ratio-main-status {

@@ -40,6 +40,7 @@ const signedIn = (url = '/ratio'): Promise<RatioApp> => mountRatioApp(new FakeSe
 const mainPage = (app: RatioApp) => app.fixture.debugElement.query((node) => node.name === 'ratio-main-page');
 const hostedProviders = [{ provide: KcShellHostService, useValue: { isHosted: signal(true), contract: signal(1) } }];
 const hostedApp = (url = '/ratio'): Promise<RatioApp> => mountRatioApp(new FakeSessionState('SignedIn'), url, hostedProviders);
+const contentHidden = (app: RatioApp): boolean => (mainPage(app).nativeElement.querySelector('.ratio-main') as HTMLElement).hasAttribute('hidden');
 const flushMemory = (): void => TestBed.inject(HttpTestingController).expectOne('/api/memory').flush(EMPTY_OVERVIEW);
 
 describe('ShellComponent', () => {
@@ -192,11 +193,11 @@ describe('ShellComponent', () => {
       expect(app.element.querySelector('.kc-frame-nav')).not.toBeNull();
       expect(app.element.querySelector('.kc-frame-footer')).not.toBeNull();
       expect(app.element.querySelector('.shell')?.classList.contains('shell-hosted')).toBe(false);
-      expect(mainPage(app).nativeElement.hidden).toBe(false);
+      expect(contentHidden(app)).toBe(false);
       expect(app.element.querySelector('ratio-request-composer')).toBeNull();
       await app.go('/settings');
       expect(app.element.querySelector('ratio-settings-page')).not.toBeNull();
-      expect(mainPage(app).nativeElement.hidden).toBe(true);
+      expect(contentHidden(app)).toBe(true);
     });
 
     it('keeps the run of the kept-alive main page over a visit to another page when hosted', async () => {
@@ -207,6 +208,45 @@ describe('ShellComponent', () => {
       await app.go('/ratio');
       expect(mainPage(app).componentInstance).toBe(before);
       expect(before.runs()[0].id).toBe(RUN_ID);
+    });
+  });
+
+  describe('the input bar', () => {
+    const bar = (app: RatioApp) => app.element.querySelectorAll('ratio-request-composer');
+    const room = (app: RatioApp) => app.element.querySelector('main')!.classList.contains('kc-frame-main-bar-space');
+
+    it('stays on every page of the browser, one only, with room below the content', async () => {
+      const app = await signedIn();
+      for (const url of ['/ratio', '/overview', '/settings', '/profile']) {
+        await app.go(url);
+        expect(bar(app).length, url).toBe(1);
+        expect(bar(app)[0].closest('[hidden]'), url).toBeNull();
+        expect(room(app), url).toBe(true);
+      }
+    });
+
+    it('takes no room and draws no dock inside the client shell', async () => {
+      const app = await hostedApp();
+      expect(app.element.querySelector('kc-bar-dock')).toBeNull();
+      expect(room(app)).toBe(false);
+    });
+
+    it('sends from another page into the current conversation and shows it', async () => {
+      const app = await signedIn();
+      await app.go('/memory');
+      flushMemory();
+      const field = app.element.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
+      field.dispatchEvent(beforeInput('insertText', 'Hello'));
+      field.value = 'Hello';
+      field.dispatchEvent(inputEvent('insertText', 'Hello'));
+      app.fixture.detectChanges();
+      (app.element.querySelector('.kc-bar-send') as HTMLButtonElement).click();
+
+      TestBed.inject(HttpTestingController).expectOne('/api/runs').flush(run('Answered', [], 1));
+      await app.fixture.whenStable();
+      app.fixture.detectChanges();
+
+      expect(app.router.url).toBe('/ratio?conversation=current');
     });
   });
 
@@ -256,12 +296,12 @@ describe('ShellComponent', () => {
       await app.go('/memory');
       flushMemory();
       expect(app.element.querySelector('ratio-memory-page')).not.toBeNull();
-      expect(mainPage(app).nativeElement.hidden).toBe(true);
+      expect(contentHidden(app)).toBe(true);
 
       await app.go('/ratio');
       const after = mainPage(app).componentInstance as MainPageComponent;
       expect(after).toBe(before);
-      expect(mainPage(app).nativeElement.hidden).toBe(false);
+      expect(contentHidden(app)).toBe(false);
       expect(app.element.querySelector('ratio-memory-page')).toBeNull();
       expect(composerOf(app.fixture).draft()).toBe('unsent words');
       expect(after.runs()[0].id).toBe(RUN_ID);
@@ -272,7 +312,7 @@ describe('ShellComponent', () => {
       const app = await signedIn();
       composerOf(app.fixture).draft.set('still here');
       await app.go('/settings');
-      expect(mainPage(app).nativeElement.hidden).toBe(true);
+      expect(contentHidden(app)).toBe(true);
       await app.go('/ratio');
       expect(composerOf(app.fixture).draft()).toBe('still here');
     });

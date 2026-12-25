@@ -1,4 +1,4 @@
-<div id="ratio-main-page" class="ratio-main">
+<div id="ratio-main-page" class="ratio-main" [hidden]="!visible()">
 
   <section id="ratio-chat" class="ratio-chat" [attr.aria-label]="'ratio.chat.label' | translate">
     @if (view() === 'list') {
@@ -43,19 +43,23 @@
       @if (errorKey(); as key) {
         <p id="ratio-chat-error" class="ratio-main-error" role="alert">{{ key | translate }}</p>
       }
-    } @else {
-      <ratio-request-composer
-        class="ratio-composer"
-        [hidden]="view() === 'past'"
-        [locked]="away()"
-        [busy]="busy()"
-        [working]="working()"
-        [waiting]="waiting()"
-        [activityKey]="activityKey()"
-        [errorKey]="errorKey()"
-        (submitted)="send($event)"
-        (stopRequested)="cancel()"
-      />
     }
   </section>
 </div>
+
+@if (!hosted()) {
+  <kc-bar-dock #dock role="conduct" [roleName]="'ratio.role' | translate">
+    <ratio-request-composer
+      *kcBarDockContent
+      [docked]="true"
+      [locked]="dock.collapsed()"
+      [busy]="busy()"
+      [working]="working()"
+      [waiting]="waiting()"
+      [activityKey]="activityKey()"
+      [errorKey]="errorKey()"
+      (submitted)="send($event)"
+      (stopRequested)="cancel()"
+    />
+  </kc-bar-dock>
+}

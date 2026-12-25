@@ -33,14 +33,17 @@
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param errorKey - The i18n key of the last failure, or null
  * @param errorDetailKey - The i18n key of its long form, for the title and for screen readers, or null
- * @param locked - True while the composer is not in front of the owner (behind another frame, on another page, behind a past
- *   conversation): the frame's microphone is locked, so the space bar talks nothing
+ * @param locked - True while the composer is not in front of the owner (behind another frame, folded to the round button of the
+ *   dock): the frame's microphone is locked, so the space bar talks nothing
  * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
  * @param stopRequested - Emits when the owner presses the stop button of the frame
  * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
  *   counts from the whole page, and the status beside the field is one truncated line with its text as title (the shell's window is
  *   one bar high), a closed block takes one row (its text truncated, the whole text as title), the number of the further rows
  *   stands beside the list and the field is one line that scrolls sideways with the caret; false (the main page and the plain browser) shows none of them
+* @param docked - The composer is the content of the browser's bar dock: it shows grip and fold, but none of the other controls of the
+ * client window. It cannot be folded while a request or a run is at work, a recording runs or Ratio reads aloud, so nothing runs
+ * behind the round button
  * @param conversationShown - Whether the answer is shown, for the conversation toggle
  * @param moveStarted - The primary button went down on the grip
  * @param foldRequested - The fold command was used
@@ -108,6 +111,7 @@ const isMicrophoneOpen = (phase: string): boolean => phase === 'starting' || pha
   styleUrl: './request-composer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   hostDirectives: [KcRefuseHeldKeyDirective],
+  host: { '[class.ratio-composer-docked]': 'docked()' },
 })
 export class RequestComposerComponent {
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
@@ -133,6 +137,7 @@ export class RequestComposerComponent {
   readonly submitted = output<RequestSegment[]>();
   readonly stopRequested = output<void>();
   readonly shellControls = input(false);
+  readonly docked = input(false);
   readonly locked = input(false);
   readonly conversationShown = input(false);
   readonly moveStarted = output<void>();
@@ -149,6 +154,8 @@ export class RequestComposerComponent {
   readonly composing = signal(false);
   private readonly sendHeld = signal(false);
 
+  readonly movable = computed(() => this.shellControls() || this.docked());
+  readonly canFold = computed(() => this.shellControls() || (!this.busy() && !this.working() && this.speech.phase() === 'idle' && !this.voice.speaking()));
   readonly escapeScope = computed(() => (this.shellControls() ? KcBarEscapeScope.DOCUMENT : KcBarEscapeScope.BAR));
   readonly settingsIcon = faGear;
   readonly pastedIcon = faPaste;

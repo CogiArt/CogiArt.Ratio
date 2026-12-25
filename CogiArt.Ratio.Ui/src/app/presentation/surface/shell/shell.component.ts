@@ -9,8 +9,9 @@
  * first read opens the current conversation and stays there), and the bell counts only real states
  * (waiting cards, apps to check, what is missing before the next request).
  * As the main window it listens to the client shell, so that a jump from another app's settings or profile reaches Ratio's page. The main page "Ratio" is part of the frame, not a routed page: it stays
- * mounted and is only hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a running run
- * survive a visit to another page. A request from outside the shell to open the settings at a section (the speech hint of the library's
+ * mounted and only its content is hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a
+ * running run survive a visit to another page. Its input bar stays on every page, with room below the content (barSpace), not in the
+ * client shell. A request from outside the shell to open the settings at a section (the speech hint of the library's
  * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page. The frame
  * shows the open security notices above every page and is the same inside the client shell; only the main page then leaves out its request input.
  * Where the owner signs in at the house, profile and settings in the rail lead to its shared pages, the frame names Ratio's own sections to
@@ -26,7 +27,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { KcLinkedPictureService } from '@cogiart/common/app-link';
 import { KcOwnerNoticesComponent, SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
-import { KcLinkedRefreshService } from '@cogiart/common/core';
+import { KcLinkedRefreshService, KcShellHostService } from '@cogiart/common/core';
 import { KcAppFrameComponent, KcFrameFilterOption, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map, merge } from 'rxjs';
@@ -95,6 +96,7 @@ export class ShellComponent {
     FRAME_SETTINGS_SECTIONS.map(({ id, labelKey, path, fragment }) => ({ id, path, fragment, label: this.text(labelKey) })),
   );
   private readonly linkedPicture = inject(KcLinkedPictureService);
+  protected readonly hosted = inject(KcShellHostService).isHosted;
   protected readonly profilePicture = this.linkedPicture.url;
   protected readonly role = KcBarRole.CONDUCT;
   protected readonly currentConversation = CURRENT_CONVERSATION;

@@ -394,13 +394,13 @@ describe('MainPageComponent', () => {
     }
   });
 
-  it('shows no grip, fold or conversation control and no second cancel button, only the frame stop while a run works', () => {
+  it('shows grip and fold but no conversation control and no second cancel button, only the frame stop while a run works', () => {
     const { fixture, element } = render();
     fixture.componentInstance.runs.set([{ ...waitingRun(), status: 'Working', pending: [] }]);
     fixture.detectChanges();
 
-    expect(element.querySelector('.kc-bar-grip')).toBeNull();
-    expect(element.querySelector('.kc-bar-fold')).toBeNull();
+    expect(element.querySelector('.kc-bar-grip')).not.toBeNull();
+    expect(element.querySelector<HTMLButtonElement>('.kc-bar-fold')?.disabled).toBe(true);
     expect(element.querySelector('.kc-bar-conversation')).toBeNull();
     expect(element.querySelectorAll('.kc-bar-stop').length).toBe(1);
     expect(element.querySelector('#ratio-chat-new')).not.toBeNull();

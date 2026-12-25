@@ -43,6 +43,8 @@ const ALLOWED_STORAGE_KEYS: readonly string[] = [
   'ratio.talk-mode',
   'ratio.barge-in',
   'ratio.expandedExplanations',
+  'ratio.assistant-bar-offset',
+  'ratio.assistant-bar-collapsed',
 ];
 const COMMON_FOLDERS_SKIPPED: readonly string[] = [...BUILD_OUTPUT_FOLDERS, 'test-host', 'testing', 'guards'];
 
@@ -150,7 +152,7 @@ describe('cookie-only session', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('stores only the language, the theme and the speech input preferences, under the ratio. prefix', () => {
+  it('stores only the language, the theme, the speech input preferences and the place of the input bar, under the ratio. prefix', () => {
     const union = readFileSync(join(UI_ROOT, STORAGE_KEY_TYPE), 'utf8').match(STORAGE_KEY_UNION)?.[1] ?? '';
     const keys = union
       .split('|')
