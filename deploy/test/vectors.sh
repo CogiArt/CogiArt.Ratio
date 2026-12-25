@@ -24,6 +24,21 @@ readonly work
 step() { echo; echo "######## $*"; }
 fail() { echo "FAILED: $*" >&2; journalctl -u ratio -u caddy --no-pager -o cat | grep -vE '^[[:space:]]' | tail -60 >&2; exit 1; }
 expect() { [[ "$1" == "$2" ]] || fail "$3: expected '$2', got '$1'"; }
+# The dump a backup names in its output. Never "the newest one there": another backup may lie beside it.
+written() { sed -n 's/^Backup written: \(.*\.dump\.age\) and .*/\1/p' "$1" | grep . || fail "no backup is named in $1"; }
+# The timers of an app stay on, as setup starts a stopped one again, but do not come due during this run: a backup of theirs holds the
+# lock of the app, and an install or a restore beside it is refused.
+timers_rest() { # <app>
+  local timer
+  for timer in "$1-backup.timer" "$1-connections.timer"; do
+    [[ -e "/etc/systemd/system/$timer" ]] || continue
+    mkdir -p "/etc/systemd/system/$timer.d"
+    printf '[Timer]\nOnCalendar=\nOnCalendar=2099-01-01\n' > "/etc/systemd/system/$timer.d/rest.conf"
+    systemctl daemon-reload
+    systemctl restart "$timer"
+    [[ "$(systemctl show -p NextElapseUSecRealtime --value "$timer")" == *2099-01-01* ]] || fail "$timer comes due during this run"
+  done
+}
 owner() { python3 -I "$here/rehearsal_client.py" "$1" "https://$host" "$work/state.json" "${@:2}" || fail "the owner's step '$*'"; }
 web() { curl -sk --max-time 10 -o "$work/body" -w '%{http_code}' "https://$host$1"; }
 answers() { for _ in $(seq 60); do [[ "$(web /health)" == 200 ]] && return; sleep 2; done; fail "Ratio does not answer"; }
@@ -56,6 +71,7 @@ unpack() {
 setup() { # <before|new>
   bash "$work/$1/deploy/server/setup.sh" "$work/$1/deploy/app.conf" "$host" > "$work/setup-$1.log" 2>&1 \
     || { cat "$work/setup-$1.log" >&2; fail "setup of the $1 release"; }
+  timers_rest ratio
   grep -E '^(note|change): ' "$work/setup-$1.log" || true
 }
 release() { # <before|new>
@@ -171,8 +187,8 @@ sql "INSERT INTO memory_embeddings (item_id, model_id, text_hash, embedding, cre
 of_backup="$(vectors)"
 readonly of_backup
 expect "${of_backup%% *}" 1 "the made-up vector"
-ratio-backup nightly || fail "backup"
-dump="$(ls -1 /var/backups/kc/ratio/ratio-nightly-*.dump.age | tail -1)"
+ratio-backup nightly 2>&1 | tee "$work/backup.log" || fail "backup"
+dump="$(written "$work/backup.log")"
 sql "DELETE FROM memory_embeddings" > /dev/null
 ratio-restore "$dump" --identity /root/ratio-backup-identity.txt --files || fail "restore"
 answers
@@ -197,10 +213,11 @@ echo "RESULT: the release before runs with the extension, backups go on, forward
 
 step "c) a new server: everything of Ratio and the package are gone"
 mkdir -m 0700 "$work/kept"
-ratio-backup nightly || fail "backup"
+ratio-backup nightly 2>&1 | tee "$work/last-backup.log" || fail "backup"
 # Every file of the backups keeps its name: a restore finds what belongs to a dump by it.
 cp /var/backups/kc/ratio/ratio-nightly-* "$work/kept/"
-kept_dump="$(ls -1t "$work/kept"/ratio-nightly-*.dump.age | head -1)"
+kept_dump="$(written "$work/last-backup.log")"
+kept_dump="$work/kept/${kept_dump##*/}"
 cp /root/ratio-backup-identity.txt /etc/ratio/ratio.env /etc/ratio/keyring-certificate.pfx "$work/kept/"
 systemctl disable --now ratio ratio-backup.timer ratio-connections.timer > /dev/null 2>&1 || true
 rm -rf /etc/systemd/system/ratio.service /etc/systemd/system/ratio-* /etc/systemd/system/ratio.service.d

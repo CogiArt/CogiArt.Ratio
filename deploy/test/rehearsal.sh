@@ -22,6 +22,21 @@ step() { echo; echo "######## $*"; }
 fail() { echo "FAILED: $*" >&2; ss -ltnp >&2; journalctl -u ratio -u caddy --no-pager | grep -vE '^[[:space:]]|Stack trace|systemd-coredump' | tail -60 >&2
   journalctl -u ratio --no-pager -o cat | grep -vE '^[[:space:]]+(#[0-9]|Module |ELF )' | head -60 >&2; exit 1; }
 expect() { [[ "$1" == "$2" ]] || fail "$3: expected '$2', got '$1'"; }
+# The dump a backup names in its output. Never "the newest one there": another backup may lie beside it.
+written() { sed -n 's/^Backup written: \(.*\.dump\.age\) and .*/\1/p' "$1" | grep . || fail "no backup is named in $1"; }
+# The timers of an app stay on, as setup starts a stopped one again, but do not come due during this run: a backup of theirs holds the
+# lock of the app, and an install or a restore beside it is refused.
+timers_rest() { # <app>
+  local timer
+  for timer in "$1-backup.timer" "$1-connections.timer"; do
+    [[ -e "/etc/systemd/system/$timer" ]] || continue
+    mkdir -p "/etc/systemd/system/$timer.d"
+    printf '[Timer]\nOnCalendar=\nOnCalendar=2099-01-01\n' > "/etc/systemd/system/$timer.d/rest.conf"
+    systemctl daemon-reload
+    systemctl restart "$timer"
+    [[ "$(systemctl show -p NextElapseUSecRealtime --value "$timer")" == *2099-01-01* ]] || fail "$timer comes due during this run"
+  done
+}
 owner() { python3 -I "$here/rehearsal_client.py" "$1" "https://$host" "$work/state.json" "${@:2}" || fail "the owner's step '$1'"; }
 web() { curl -sk --max-time 10 -o "$work/body" -w '%{http_code}' "https://$host$1"; }
 current() { basename "$(readlink -f /opt/ratio/current)"; }
@@ -52,6 +67,7 @@ step "setup from app.conf"
 bash "$deploy/server/setup.sh" "$deploy/app.conf" "$host" --check | tee "$work/check.log"
 ! grep -q '^change: ' "$work/check.log" || fail "check mode changed something"
 bash "$deploy/server/setup.sh" "$deploy/app.conf" "$host" 2>&1 | tee "$work/setup.log" || fail "setup"
+timers_rest ratio
 bash "$deploy/server/setup.sh" "$deploy/app.conf" "$host" 2>&1 | tee "$work/again.log"
 ! grep -q '^change: ' "$work/again.log" || fail "the second setup changed something"
 grep -qx "Ratio__Hosting__PublicOrigin=https://$host" /etc/ratio/ratio.env || fail "the public address in the settings"
@@ -105,8 +121,8 @@ owner session
 step "backup, the owner is removed, restore with the data folder"
 echo "of the backup" > /var/lib/ratio/rehearsal-marker
 chown ratio:ratio /var/lib/ratio/rehearsal-marker
-ratio-backup nightly || fail "backup"
-dump="$(ls -1 /var/backups/kc/ratio/ratio-nightly-*.dump.age | tail -1)"
+ratio-backup nightly 2>&1 | tee "$work/backup.log" || fail "backup"
+dump="$(written "$work/backup.log")"
 # The reset runs while the service does not.
 systemctl stop ratio
 sql "DELETE FROM memory_items" >/dev/null || fail "removing the memory entry"

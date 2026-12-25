@@ -23,6 +23,19 @@ readonly work
 step() { echo; echo "######## $*"; }
 fail() { echo "FAILED: $*" >&2; journalctl -u ratio -u dictor -u caddy --no-pager -o cat | grep -vE '^[[:space:]]' | tail -80 >&2; exit 1; }
 expect() { [[ "$1" == "$2" ]] || fail "$3: expected '$2', got '$1'"; }
+# The timers of an app stay on, as setup starts a stopped one again, but do not come due during this run: a backup of theirs holds the
+# lock of the app, and an install or a restore beside it is refused.
+timers_rest() { # <app>
+  local timer
+  for timer in "$1-backup.timer" "$1-connections.timer"; do
+    [[ -e "/etc/systemd/system/$timer" ]] || continue
+    mkdir -p "/etc/systemd/system/$timer.d"
+    printf '[Timer]\nOnCalendar=\nOnCalendar=2099-01-01\n' > "/etc/systemd/system/$timer.d/rest.conf"
+    systemctl daemon-reload
+    systemctl restart "$timer"
+    [[ "$(systemctl show -p NextElapseUSecRealtime --value "$timer")" == *2099-01-01* ]] || fail "$timer comes due during this run"
+  done
+}
 web() { curl -sk --max-time 10 -o "$work/body" -w '%{http_code}' "https://$1$2"; }
 answers() { for _ in $(seq 60); do [[ "$(web "$1" /health)" == 200 ]] && return; sleep 1; done; fail "$1 does not answer"; }
 
@@ -52,6 +65,7 @@ systemctl start postgresql
 install_app() {
   local deploy="$work/$1/deploy"
   bash "$deploy/server/setup.sh" "$deploy/app.conf" "$2" > "$work/$1-setup.log" 2>&1 || { cat "$work/$1-setup.log" >&2; fail "setup of $1"; }
+  timers_rest "$1"
   "$1-install-release" "$3" "$(sha256sum "$3" | cut -d' ' -f1)" || fail "install of $1"
   printf '@%s_owner remote_ip 127.0.0.1/32 ::1/128\nhandle @%s_owner {\n\timport %s_upstream\n}\n' "$1" "$1" "$1" > "/etc/caddy/$1-allowlist.caddy"
   caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null && systemctl reload caddy
