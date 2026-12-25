@@ -44,6 +44,10 @@ export const STOPPED: RunStatus = 'Stopped';
 export const WORKING: RunStatus = 'Working';
 export const AWAITING_CONFIRMATION: RunStatus = 'AwaitingConfirmation';
 export const OUTCOME_UNKNOWN: CallNoticeKind = 'OutcomeUnknown';
+export const CALL_NOT_REACHED = 'NotReached' as const;
+export const CALL_NO_ANSWER = 'NoAnswer' as const;
+export const NOTICE_NOT_REACHABLE = 'NotReachable' as const;
+export const NOT_RUN_NOTICES: ReadonlySet<CallNoticeKind> = new Set<CallNoticeKind>(['NotReached', 'NotSent']);
 export type RequestSegmentKind = 'Speech' | 'Pasted';
 export type MessageSegmentKind = RequestSegmentKind | 'Unclassified';
 export const SPEECH: RequestSegmentKind = 'Speech';
@@ -89,7 +93,7 @@ export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
   NotReachable: 'ratio.notice.not-reachable',
 };
 
-export type NoticeSection = Exclude<SettingsSection, 'speech'>;
+export type NoticeSection = Exclude<SettingsSection, 'app-link' | 'speech'>;
 
 export const NOTICE_SECTIONS: Readonly<Record<ConnectionNoticeKind, NoticeSection>> = {
   NotConnected: SETTINGS_SECTION_MCP_CLIENT,

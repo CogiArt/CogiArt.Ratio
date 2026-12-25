@@ -7,7 +7,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { SOURCE_SEPARATOR } from '../../../domain/constants/confirm.constants';
+import { SOURCE_DATED_KEY, SOURCE_PASTED_KEY, SOURCE_REMEMBERED_PASTED_KEY } from '../../../domain/constants/confirm.constants';
 import { formatSourceDate } from '../../../domain/helpers/source-date.helper';
 import { CardSources } from '../../../domain/models/runs/card-sources.interface';
 import { uiLanguage } from '../ui-language.helper';
@@ -23,12 +23,18 @@ export class CardSourcesComponent {
   private readonly language = uiLanguage();
 
   readonly sources = input.required<CardSources>();
-  readonly separator = SOURCE_SEPARATOR;
-  readonly entries = computed(() => {
+  /** The places as one enumeration of the language ("A, B and C"), each place its own marked part. */
+  readonly parts = computed(() => {
     const language = this.language();
-    return this.sources().connections.map(({ connection, date }) => ({
-      connection,
-      date: date === null ? null : formatSourceDate(date, language),
+    const { connections, pastedText, rememberedPastedText } = this.sources();
+    const entries: { key: string | null; params: { app?: string; date?: string } }[] = connections.map(({ connection, date }) => ({
+      key: date === null ? null : SOURCE_DATED_KEY,
+      params: date === null ? { app: connection } : { app: connection, date: formatSourceDate(date, language) },
     }));
+    if (pastedText) entries.push({ key: SOURCE_PASTED_KEY, params: {} });
+    if (rememberedPastedText) entries.push({ key: SOURCE_REMEMBERED_PASTED_KEY, params: {} });
+    return new Intl.ListFormat(language, { type: 'conjunction' })
+      .formatToParts(entries.map((_, index) => String(index)))
+      .map((part) => ({ entry: part.type === 'element' ? entries[Number(part.value)] : null, literal: part.value }));
   });
 }

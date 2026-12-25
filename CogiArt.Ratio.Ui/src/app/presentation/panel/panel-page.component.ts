@@ -31,6 +31,7 @@ import { ReadinessService } from '../../application/runs/readiness.service';
 import { RunConversationService } from '../../application/runs/run-conversation.service';
 import { pageAccess } from '../../application/session/page-access.helper';
 import { ShellSignalService } from '../../application/shell/shell-signal.service';
+import { withoutSaidAtTheAnswer } from '../../domain/helpers/said-at-the-answer.helper';
 import { SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../domain/constants/app-paths.constants';
 import { BAR_ACCESS_TEXT_KEYS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
 import { PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } from '../../domain/constants/panel.constants';
@@ -81,7 +82,9 @@ export class PanelPageComponent implements OnInit {
   private readonly readiness = inject(ReadinessService);
   private readonly current = signal<readonly ConnectionNotice[] | null>(null);
   private readonly idle = computed(() => !this.conversation.working() && !this.conversation.waiting());
-  readonly connectionNotices = computed(() => (this.idle() ? (this.current() ?? this.conversation.notices()) : this.conversation.notices()));
+  readonly connectionNotices = computed(() =>
+    withoutSaidAtTheAnswer(this.idle() ? (this.current() ?? this.conversation.notices()) : this.conversation.notices(), this.conversation.runs().at(-1)),
+  );
   private anchor: string | null = null;
   private ordered: string | null = null;
 

@@ -33,6 +33,9 @@
             }
           </ng-container>
           <p class="note-excerpt ratio-conversation-sentence">
+            @if (sentenceText(conversation)) {
+              <span class="note-todo-label ratio-conversation-answer-label">{{ 'ratio.conversations.answer-label' | translate }}</span>
+            }
             @if (sentenceKey(conversation); as sentence) {
               {{ sentence.key | translate: { app: sentence.app } }}
             } @else {

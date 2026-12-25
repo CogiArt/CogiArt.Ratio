@@ -127,13 +127,13 @@ describe('the plain confirmation card', () => {
   it('names remembered pasted text as a source of its own', () => {
     const { find } = render({ sources: { connections: [], pastedText: true, rememberedPastedText: true } });
     expect(find('.ratio-confirm-sources')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'ratio.confirm.sources ratio.confirm.source-pasted; ratio.confirm.source-remembered-pasted',
+      'ratio.confirm.sources ratio.confirm.source-pasted and ratio.confirm.source-remembered-pastedratio.confirm.sources-end',
     );
 
     TestBed.resetTestingModule();
     const only = render({ sources: { connections: [{ connection: 'Notes', date: null }], pastedText: false, rememberedPastedText: true } });
     expect(only.find('.ratio-confirm-sources')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'ratio.confirm.sources Notes; ratio.confirm.source-remembered-pasted',
+      'ratio.confirm.sources Notes and ratio.confirm.source-remembered-pastedratio.confirm.sources-end',
     );
   });
 
@@ -142,7 +142,7 @@ describe('the plain confirmation card', () => {
     const { find, element } = render({ sources });
 
     const line = find('.ratio-confirm-sources')!;
-    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('ratio.confirm.sources Notes; ratio.confirm.source-dated; ratio.confirm.source-pasted');
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('ratio.confirm.sources Notes, ratio.confirm.source-dated, and ratio.confirm.source-pastedratio.confirm.sources-end');
     expect(element.querySelector('.ratio-confirm-sources b')).toBeNull();
 
     TestBed.resetTestingModule();

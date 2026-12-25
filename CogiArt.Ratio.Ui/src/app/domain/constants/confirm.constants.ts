@@ -32,4 +32,6 @@ export const CONFIRMATION_FORM_KEYS: Readonly<Record<string, string>> = {
 export const CONFIRMATION_NO_FORM_KEY = 'ratio.confirm.form.not-named';
 export const PREVIEW_MAX_LINES = 8;
 export const PREVIEW_MAX_CHARS = 500;
-export const SOURCE_SEPARATOR = '; ';
+export const SOURCE_DATED_KEY = 'ratio.confirm.source-dated';
+export const SOURCE_PASTED_KEY = 'ratio.confirm.source-pasted';
+export const SOURCE_REMEMBERED_PASTED_KEY = 'ratio.confirm.source-remembered-pasted';

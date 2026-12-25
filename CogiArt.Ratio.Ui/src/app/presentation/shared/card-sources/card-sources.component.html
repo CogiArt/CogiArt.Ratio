@@ -1,16 +1,6 @@
 <p class="ratio-confirm-sources">
   {{ 'ratio.confirm.sources' | translate }}
-  @for (entry of entries(); track entry.connection; let last = $last) {
-    <span class="ratio-confirm-source">{{
-      entry.date === null ? entry.connection : ('ratio.confirm.source-dated' | translate: { app: entry.connection, date: entry.date })
-    }}</span
-    >@if (!last || sources().pastedText || sources().rememberedPastedText) {<span>{{ separator }}</span>}
-  }
-  @if (sources().pastedText) {
-    <span class="ratio-confirm-source">{{ 'ratio.confirm.source-pasted' | translate }}</span
-    >@if (sources().rememberedPastedText) {<span>{{ separator }}</span>}
-  }
-  @if (sources().rememberedPastedText) {
-    <span class="ratio-confirm-source">{{ 'ratio.confirm.source-remembered-pasted' | translate }}</span>
-  }
+  @for (part of parts(); track $index) {@if (part.entry; as entry) {<span class="ratio-confirm-source">{{
+    entry.key === null ? entry.params.app : (entry.key | translate: entry.params)
+  }}</span>} @else {<span>{{ part.literal }}</span>}}{{ 'ratio.confirm.sources-end' | translate }}
 </p>
