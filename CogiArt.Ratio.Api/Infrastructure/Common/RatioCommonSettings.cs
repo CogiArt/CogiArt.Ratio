@@ -28,6 +28,9 @@ public static class RatioCommonSettings
     public const string AppName = "Ratio";
     public const string TotpIssuer = AppName;
 
+    /// <summary>The name of Ratio's session cookie, without the prefix of the server mode.</summary>
+    public const string SessionCookieName = "cogiart_ratio_session";
+
     /// <summary>On: only the house signs the owner in. Off by default; the server scripts set it when they join Ratio to the house.</summary>
     public const string SignInAtHouseKey = "Auth:SignInAtHouse";
 
@@ -48,6 +51,7 @@ public static class RatioCommonSettings
         options.Llm.Tasks = RatioLlmTasks.All;
 
         options.Auth.Enabled = true;
+        options.Auth.CookieName = SessionCookieName;
         options.Auth.SecretPurpose = DataProtectionSetup.AuthSecretPurpose;
         options.Auth.TotpIssuer = TotpIssuer;
         options.Auth.SignInAtHouse = configuration.GetValue(SignInAtHouseKey, false);

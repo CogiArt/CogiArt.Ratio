@@ -8,7 +8,7 @@ using CogiArt.Ratio.Api.Infrastructure.Storage;
 namespace CogiArt.Ratio.Api.Presentation.Hosting;
 
 /// <summary>
-/// Ratio's settings of the hosting area of CogiArt.Common, and what follows from the mode in the Auth area and the outbound guard. The session cookie is the only cookie the Origin rule counts as a sign-in.
+/// Ratio's settings of the hosting area of CogiArt.Common, and what follows from the mode in the Auth area and the outbound guard. The session cookie, also under its earlier name (<see cref="EarlierSessionCookie"/>), is the only cookie the Origin rule counts as a sign-in.
 /// The local mode (default) serves this computer only. The server mode (<c>Ratio:Hosting:Mode=Server</c>) names the public https origin,
 /// the key ring folder and the data folder, which the library checks before the start; it refuses every unsafe combination. There the
 /// first setup asks for a one-time code out of a file, the library demands the authenticator app, and outgoing model addresses into the
@@ -29,7 +29,7 @@ public static class RatioHostingSettings
     {
         var hosting = options.Hosting;
         hosting.Mode = RatioHostingMode.Read(configuration);
-        hosting.OriginRuleCookieNames = [options.Auth.CookieName];
+        hosting.OriginRuleCookieNames = [options.Auth.CookieName, EarlierSessionCookie.Name];
         options.AppLink.ReturnOrigin = RatioReturnOrigin.Of(configuration);
         if (!hosting.IsServer)
         {
