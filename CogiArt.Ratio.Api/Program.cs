@@ -20,6 +20,12 @@ using CogiArt.Ratio.Api.Presentation.Middleware;
 using CogiArt.Ratio.Api.Presentation.Security;
 using Microsoft.EntityFrameworkCore;
 
+if (KcKeyRingCheckCommandLine.IsRequested(args))
+{
+    // First of all: it answers for a release that is not installed yet and must write nothing.
+    return await KcKeyRingCheckCommandLine.RunAsync(args, RatioKeyRingCheck.Configure, Console.Out);
+}
+
 var isWindowsService = WindowsServiceHosting.IsWindowsService();
 var builder = WebApplication.CreateBuilder(WindowsServiceHosting.CreateOptions(args, isWindowsService, AppContext.BaseDirectory));
 builder.Services.AddRatioWindowsService();
