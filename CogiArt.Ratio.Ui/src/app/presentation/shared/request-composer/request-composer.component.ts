@@ -161,6 +161,7 @@ export class RequestComposerComponent {
   readonly moreRowsKey = SEGMENT_MORE_ROWS_KEY;
   readonly hasText = computed(() => hasContent(this.segments(), this.draft()));
   readonly sendHeldKey = computed(() => (this.sendHeld() && this.hasText() ? SEND_HELD_KEY : null));
+  readonly statusShown = computed(() => Boolean(this.activityKey() || this.waiting() || this.errorKey() || this.sendHeldKey() || this.voice.failureKey()));
   readonly blockFirst = computed(() => this.shellControls() && this.segments().length > 0 && this.draft().length === 0);
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.hasText());
 

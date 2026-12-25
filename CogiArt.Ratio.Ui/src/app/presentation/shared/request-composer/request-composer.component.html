@@ -23,16 +23,16 @@
   (stopRequested)="stopRequested.emit()"
   (dictated)="dictated($event)"
 >
-  @if (activityKey() || waiting() || errorKey() || sendHeldKey() || voice.failureKey()) {
-    @if (shellControls()) {
-      <div kcBarStatus class="ratio-chat-status ratio-chat-status-line">
-        <ng-container *ngTemplateOutlet="status" />
-      </div>
-    } @else {
-      <div kcBarBelow class="ratio-chat-status ratio-chat-status-below">
-        <ng-container *ngTemplateOutlet="status" />
-      </div>
-    }
+  <!-- One root element per block: a nested block would be projected into the default slot, which is inside the row. -->
+  @if (statusShown() && shellControls()) {
+    <div kcBarStatus class="ratio-chat-status ratio-chat-status-line">
+      <ng-container *ngTemplateOutlet="status" />
+    </div>
+  }
+  @if (statusShown() && !shellControls()) {
+    <div kcBarBelow class="ratio-chat-status ratio-chat-status-below">
+      <ng-container *ngTemplateOutlet="status" />
+    </div>
   }
 
   @if (segments().length > 0) {

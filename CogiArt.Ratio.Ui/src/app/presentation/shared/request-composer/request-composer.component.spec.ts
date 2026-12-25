@@ -51,6 +51,20 @@ describe('RequestComposerComponent on its own: segments out, draft kept, locks i
     fixture.detectChanges();
   }
 
+  it('keeps the hints out of the row of the field: below it in a browser, in the row of a hosted bar', () => {
+    const hint = () => element.querySelector('#ratio-chat-decide-first');
+    fixture.componentRef.setInput('waiting', true);
+    fixture.detectChanges();
+
+    expect(hint()).not.toBeNull();
+    expect(hint()?.closest('.kc-bar-row')).toBeNull();
+
+    fixture.componentRef.setInput('shellControls', true);
+    fixture.detectChanges();
+
+    expect(hint()?.closest('.kc-bar-row')).not.toBeNull();
+  });
+
   it('counts the further rows of a hosted bar beside the list', () => {
     const count = () => element.querySelector('.ratio-chat-more');
     fixture.componentRef.setInput('shellControls', true);
