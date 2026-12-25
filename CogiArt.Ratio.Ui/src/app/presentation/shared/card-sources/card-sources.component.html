@@ -1,6 +1,6 @@
 <p class="ratio-confirm-sources">
-  {{ 'ratio.confirm.sources' | translate }}
-  @for (part of parts(); track $index) {@if (part.entry; as entry) {<span class="ratio-confirm-source">{{
+  @let sentence = around('ratio.confirm.sources' | translate);
+  {{ sentence.before }}@for (part of parts(); track $index) {@if (part.entry; as entry) {<span class="ratio-confirm-source">{{
     entry.key === null ? entry.params.app : (entry.key | translate: entry.params)
-  }}</span>} @else {<span>{{ part.literal }}</span>}}{{ 'ratio.confirm.sources-end' | translate }}
+  }}</span>} @else {<span>{{ part.literal }}</span>}}{{ sentence.after }}
 </p>

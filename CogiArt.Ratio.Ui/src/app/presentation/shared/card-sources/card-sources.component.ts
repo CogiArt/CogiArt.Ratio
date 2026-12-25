@@ -7,7 +7,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { SOURCE_DATED_KEY, SOURCE_PASTED_KEY, SOURCE_REMEMBERED_PASTED_KEY } from '../../../domain/constants/confirm.constants';
+import { SOURCE_DATED_KEY, SOURCE_PASTED_KEY, SOURCE_REMEMBERED_PASTED_KEY, SOURCES_PLACEHOLDER } from '../../../domain/constants/confirm.constants';
 import { formatSourceDate } from '../../../domain/helpers/source-date.helper';
 import { CardSources } from '../../../domain/models/runs/card-sources.interface';
 import { uiLanguage } from '../ui-language.helper';
@@ -37,4 +37,10 @@ export class CardSourcesComponent {
       .formatToParts(entries.map((_, index) => String(index)))
       .map((part) => ({ entry: part.type === 'element' ? entries[Number(part.value)] : null, literal: part.value }));
   });
+
+  /** The translated sentence on both sides of the place where the list stands. */
+  around(sentence: string): { before: string; after: string } {
+    const [before, after = ''] = sentence.split(SOURCES_PLACEHOLDER);
+    return { before, after };
+  }
 }
