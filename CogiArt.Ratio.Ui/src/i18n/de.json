@@ -15,6 +15,7 @@
   "bar.grip-hint": "Ziehe, um die Leiste zu verschieben",
   "mcp-client.app.connection-hint": "Den Zugriffstoken legst du in der anderen App an (Dictor oder Auditus, jeweils unter Einstellungen, KI-Werkzeuge). Wähle dort den engsten Zugriff, der reicht.",
   "mcp-client.app.data-flow": "Was ein Werkzeug einer anderen App liefert (zum Beispiel Nachrichten aus Auditus), gibt Ratio an das Sprachmodell weiter, das du für Ratio eingerichtet hast. Ein Entwurf, den Ratio in Dictor anlegt, geht dort an das Sprachmodell von Dictor. Mit lokalen Modellen bleibt alles auf diesem Rechner. Ratio sendet, veröffentlicht und löscht nie etwas in deinem Namen.",
+  "mcp-client.app.data-flow-short": "Was eine verbundene App liefert, geht an das Sprachmodell, das du für Ratio eingerichtet hast.",
   "mcp-client.app.intro": "Hier verbindest du Ratio mit deinen anderen Apps auf diesem Rechner (Dictor, Auditus). Ratio darf dann die Werkzeuge nutzen, die du erlaubst; alles, was schreibt, wartet auf deinen Klick.",
   "profile.settings.language-hint": "Die Sprache gilt für alle Texte von Ratio.",
   "ratio.app.name": "Ratio",

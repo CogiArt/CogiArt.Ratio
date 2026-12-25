@@ -606,4 +606,12 @@ describe('MemoryCandidateCardComponent', () => {
     expect(version.querySelector('.ratio-memory-text')?.textContent?.trim()).toBe('Keep answers short.');
     expect(own.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('keeps a space between each label and its sentence', () => {
+    const { element } = render();
+    const read = (selector: string) => element.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
+    expect(read('.ratio-memory-version')).toBe('ratio.memory.version Keep answers short.');
+    expect(read('.ratio-memory-original')).toMatch(/^ratio\.memory\.original \S/);
+  });
 });

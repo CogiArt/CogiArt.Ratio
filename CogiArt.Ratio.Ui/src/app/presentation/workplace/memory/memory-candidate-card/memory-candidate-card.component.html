@@ -1,6 +1,6 @@
 <ng-template #body>
   <p class="ratio-memory-original">
-    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
+    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
     {{ candidate().originQuote }}
   </p>
   @if (editing()) {
@@ -50,7 +50,7 @@
     <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
   } @else if (hasText()) {
     <p class="ratio-memory-version">
-      <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>
+      <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;
       <span class="ratio-memory-text">{{ candidate().proposedText }}</span>
     </p>
   } @else {

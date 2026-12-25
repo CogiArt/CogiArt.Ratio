@@ -1321,6 +1321,9 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.ratio-run-memory-active li .ratio-memory-text')?.textContent).toContain('Keep answers short.');
       expect(element.querySelector('.ratio-run-memory-active li .ratio-memory-original')?.textContent).toContain('Antworte immer kurz.');
       expect(element.querySelector('.ratio-run-memory-active li .ratio-memory-original-label')?.textContent).toContain('ratio.memory.original');
+      const spaced = (selector: string) => element.querySelector(`.ratio-run-memory-active li ${selector}`)?.textContent?.replace(/\s+/g, ' ').trim();
+      expect(spaced('.ratio-memory-version')).toBe('ratio.memory.version Keep answers short.');
+      expect(spaced('.ratio-memory-original')).toBe('ratio.memory.original Antworte immer kurz.');
       const notices = Array.from(element.querySelectorAll('.ratio-run-memory-notice')).map((node) => node.textContent?.trim());
       expect(notices).toEqual(['ratio.memory.cap-reached', 'ratio.memory.unavailable']);
       expect(element.querySelector('.ratio-run-memory-contradiction')).toBeNull();

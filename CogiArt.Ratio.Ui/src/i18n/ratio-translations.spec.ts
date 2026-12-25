@@ -161,4 +161,13 @@ describe('Ratio language files', () => {
       expect(Object.values(catalogue).filter((value) => !value.trim()), language).toEqual([]);
     }
   });
+
+  it.each(LANGUAGES)('%s says in one short sentence that what a connected app delivers reaches the language model', (language) => {
+    const catalogue = CATALOGUES[language];
+    const short = catalogue['mcp-client.app.data-flow-short'];
+
+    expect(short).toContain('Ratio');
+    expect(short.length).toBeLessThan(160);
+    expect(short.length).toBeLessThan(catalogue['mcp-client.app.data-flow'].length);
+  });
 });
