@@ -1347,8 +1347,9 @@ describe('MainPageComponent', () => {
       expect(rows[1].querySelector('.ratio-memory-hint')?.textContent).toContain('ratio.memory.keywords.matched');
       expect(rows[1].querySelector('.ratio-memory-hint')?.textContent).toContain('Atlas, Ende März');
       const order = Array.from(rows[1].children).map((child) => child.className.split(' ')[0]);
-      expect(order.indexOf('ratio-memory-kind')).toBeLessThan(order.indexOf('ratio-memory-text'));
-      expect(order.indexOf('ratio-memory-hint')).toBeGreaterThan(order.indexOf('ratio-memory-text'));
+      expect(order.indexOf('ratio-memory-kind')).toBeLessThan(order.indexOf('ratio-memory-version'));
+      expect(order.indexOf('ratio-memory-original')).toBeLessThan(order.indexOf('ratio-memory-version'));
+      expect(order.indexOf('ratio-memory-hint')).toBeGreaterThan(order.indexOf('ratio-memory-version'));
     });
 
     it('says when more projects and decisions matched than fit and when pasted text named known ones, each as a status notice', () => {

@@ -1,4 +1,8 @@
 <ng-template #body>
+  <p class="ratio-memory-original">
+    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
+    {{ item().originQuote }}
+  </p>
   @if (editing()) {
     <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-kind-' + item().id">{{ 'ratio.memory.kind.label' | translate }}</label>
     <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-item-kind-' + item().id" (change)="onKind($event)">
@@ -45,15 +49,14 @@
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-item-count-' + item().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
   } @else {
-    <p class="ratio-memory-text">{{ item().text }}</p>
+    <p class="ratio-memory-version">
+      <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>
+      <span class="ratio-memory-text">{{ item().text }}</span>
+    </p>
   }
   @if (!editing() && item().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
-  <p class="ratio-memory-original">
-    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
-    {{ item().originQuote }}
-  </p>
   @if (item().supersededByText; as successor) {
     <p class="ratio-memory-hint ratio-memory-successor">{{ 'ratio.memory.superseded-by' | translate: { text: successor } }}</p>
   }

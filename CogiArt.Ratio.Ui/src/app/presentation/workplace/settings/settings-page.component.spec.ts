@@ -39,6 +39,16 @@ describe('SettingsPageComponent', () => {
     expect(element.querySelector('kc-appearance-card')).toBeNull();
   });
 
+  it('puts the one message about a speech outage above the speech cards', () => {
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const message = element.querySelector('kc-speech-outage') as HTMLElement;
+    const row = element.querySelector('#ratio-settings-speech-row') as HTMLElement;
+    expect(message.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('brings the speech section into view when the speech hint opens it', () => {
     const scrolled: string[] = [];
     const original = HTMLElement.prototype.scrollIntoView;

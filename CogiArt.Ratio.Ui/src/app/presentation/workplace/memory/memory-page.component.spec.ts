@@ -276,4 +276,18 @@ describe('MemoryPageComponent', () => {
 
     expect(element.querySelector('#ratio-memory-error')?.textContent).toContain('ratio.memory.error.failed');
   });
+
+  it('folds the numbers away below the entries, so what applies stands high', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()]));
+    fixture.detectChanges();
+
+    const numbers = element.querySelector('details#ratio-memory-numbers') as HTMLDetailsElement;
+    expect(numbers.open).toBe(false);
+    for (const id of ['#ratio-memory-counts', '#ratio-memory-kept-share']) {
+      expect(numbers.querySelector(id)).not.toBeNull();
+    }
+    const active = element.querySelector('#ratio-memory-active') as HTMLElement;
+    expect(active.compareDocumentPosition(numbers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

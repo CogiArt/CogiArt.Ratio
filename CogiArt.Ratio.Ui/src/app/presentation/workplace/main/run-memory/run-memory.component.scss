@@ -36,8 +36,20 @@
   overflow-wrap: anywhere;
 }
 
+.ratio-memory-original {
+  font-size: var(--fontSizeBase);
+}
+
 .ratio-memory-original-label {
   color: var(--colorLabel);
+}
+
+.ratio-memory-version {
+  display: block;
+}
+
+.ratio-memory-version .ratio-memory-text {
+  display: inline;
 }
 
 .ratio-run-memory-section {

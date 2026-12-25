@@ -11,35 +11,6 @@
   }
 
   @if (overview(); as loaded) {
-    <p id="ratio-memory-counts" class="ratio-memory-counts">
-      {{
-        'ratio.memory.page.counts'
-          | translate: { proposed: loaded.counts.proposed, kept: loaded.counts.kept, rejected: loaded.counts.rejected, expired: loaded.counts.expired }
-      }}
-    </p>
-
-    <p id="ratio-memory-kept-share" class="ratio-memory-counts">
-      @if (keptShare() !== null) {
-        {{ 'ratio.memory.page.kept-share' | translate: { percent: keptShare() } }}
-      } @else {
-        {{ 'ratio.memory.page.kept-share-none' | translate }}
-      }
-    </p>
-
-    @if (keptShare() !== null) {
-      <div id="ratio-memory-kept-share-kinds" class="ratio-memory-kind-shares" role="group" [attr.aria-label]="'ratio.memory.page.kept-share-kinds-label' | translate">
-        @for (share of keptShareByKind(); track share.kind) {
-          <p class="ratio-memory-counts">
-            @if (share.percent !== null) {
-              {{ 'ratio.memory.page.kept-share-kind' | translate: { kind: (share.kindKey | translate), percent: share.percent } }}
-            } @else {
-              {{ 'ratio.memory.page.kept-share-kind-none' | translate: { kind: (share.kindKey | translate) } }}
-            }
-          </p>
-        }
-      </div>
-    }
-
     @if (empty()) {
       <p id="ratio-memory-empty" class="ratio-memory-empty">{{ 'ratio.memory.page.empty' | translate }}</p>
     }
@@ -115,5 +86,37 @@
         </div>
       </section>
     }
+
+    <details id="ratio-memory-numbers" class="ratio-memory-numbers">
+      <summary>{{ 'ratio.memory.page.numbers' | translate }}</summary>
+      <p id="ratio-memory-counts" class="ratio-memory-counts">
+        {{
+          'ratio.memory.page.counts'
+            | translate: { proposed: loaded.counts.proposed, kept: loaded.counts.kept, rejected: loaded.counts.rejected, expired: loaded.counts.expired }
+        }}
+      </p>
+
+      <p id="ratio-memory-kept-share" class="ratio-memory-counts">
+        @if (keptShare() !== null) {
+          {{ 'ratio.memory.page.kept-share' | translate: { percent: keptShare() } }}
+        } @else {
+          {{ 'ratio.memory.page.kept-share-none' | translate }}
+        }
+      </p>
+
+      @if (keptShare() !== null) {
+        <div id="ratio-memory-kept-share-kinds" class="ratio-memory-kind-shares" role="group" [attr.aria-label]="'ratio.memory.page.kept-share-kinds-label' | translate">
+          @for (share of keptShareByKind(); track share.kind) {
+            <p class="ratio-memory-counts">
+              @if (share.percent !== null) {
+                {{ 'ratio.memory.page.kept-share-kind' | translate: { kind: (share.kindKey | translate), percent: share.percent } }}
+              } @else {
+                {{ 'ratio.memory.page.kept-share-kind-none' | translate: { kind: (share.kindKey | translate) } }}
+              }
+            </p>
+          }
+        </div>
+      }
+    </details>
   }
 </div>

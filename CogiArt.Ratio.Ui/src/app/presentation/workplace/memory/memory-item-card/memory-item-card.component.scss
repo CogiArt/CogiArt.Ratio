@@ -43,3 +43,14 @@ article.ratio-memory-card {
   flex: 0 0 auto;
   padding: 0;
 }
+
+.ratio-memory-original {
+  font-size: var(--fontSizeCardHeader);
+}
+
+.ratio-memory-version {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+  overflow-wrap: anywhere;
+}

@@ -16,7 +16,7 @@ import { KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent 
 import { KcBarRole } from '@cogiart/common/bar';
 import { KcLlmSettingsSectionComponent } from '@cogiart/common/llm';
 import { KcMcpClientAuditCardComponent, KcMcpClientConnectionsCardComponent } from '@cogiart/common/mcp-client';
-import { SpeechGlossaryCardComponent, SpeechMicrophoneTestCardComponent, SpeechSettingsCardComponent, SpeechVoiceCardComponent } from '@cogiart/common/speech';
+import { KcSpeechOutageComponent, SpeechGlossaryCardComponent, SpeechMicrophoneTestCardComponent, SpeechSettingsCardComponent, SpeechVoiceCardComponent } from '@cogiart/common/speech';
 import { SETTINGS_SECTION_HEADING_IDS, SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { toSettingsSection } from '../../../domain/helpers/settings-section.helper';
 import { AiSourceFirstDirective } from './ai-source-first.directive';
@@ -33,6 +33,7 @@ import { AiSourceFirstDirective } from './ai-source-first.directive';
     AiSourceFirstDirective,
     KcMcpClientConnectionsCardComponent,
     KcMcpClientAuditCardComponent,
+    KcSpeechOutageComponent,
     SpeechSettingsCardComponent,
     SpeechMicrophoneTestCardComponent,
     SpeechVoiceCardComponent,

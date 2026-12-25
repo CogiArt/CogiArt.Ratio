@@ -594,4 +594,16 @@ describe('MemoryCandidateCardComponent', () => {
 
     expect(release.defaultPrevented).toBe(true);
   });
+
+  it('shows the own sentence first and the version for the model below it, each labelled', () => {
+    const { element } = render();
+
+    const own = element.querySelector('.ratio-memory-original') as HTMLElement;
+    const version = element.querySelector('.ratio-memory-version') as HTMLElement;
+    expect(own.textContent).toContain('ratio.memory.original');
+    expect(own.textContent).toContain('Antworte immer kurz.');
+    expect(version.textContent).toContain('ratio.memory.version');
+    expect(version.querySelector('.ratio-memory-text')?.textContent?.trim()).toBe('Keep answers short.');
+    expect(own.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

@@ -1,4 +1,8 @@
 <ng-template #body>
+  <p class="ratio-memory-original">
+    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
+    {{ candidate().originQuote }}
+  </p>
   @if (editing()) {
     <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-kind-' + candidate().id">{{ 'ratio.memory.kind.label' | translate }}</label>
     <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-candidate-kind-' + candidate().id" (change)="onKind($event)">
@@ -45,17 +49,16 @@
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
   } @else if (hasText()) {
-    <p class="ratio-memory-text">{{ candidate().proposedText }}</p>
+    <p class="ratio-memory-version">
+      <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>
+      <span class="ratio-memory-text">{{ candidate().proposedText }}</span>
+    </p>
   } @else {
     <p class="ratio-memory-write-yourself">{{ 'ratio.memory.write-yourself' | translate }}</p>
   }
   @if (!editing() && candidate().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
-  <p class="ratio-memory-original">
-    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>
-    {{ candidate().originQuote }}
-  </p>
   @if (candidate().replacesText; as replaced) {
     <p class="ratio-memory-replaces">
       <span class="ratio-memory-original-label">{{ 'ratio.memory.replaces' | translate }}</span>
