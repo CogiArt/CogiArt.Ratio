@@ -44,5 +44,13 @@ public static class RunEndpointConventions
         _ => Results.NotFound(),
     };
 
+    /// <summary>The answer to a step that is done on Ratio's own page: 403 with the header the shared page reads, as the library answers.</summary>
+    /// <param name="http">The request</param>
+    public static IResult OwnPage(HttpContext http)
+    {
+        http.Response.Headers[KcFreshSignIn.HeaderName] = KcFreshSignIn.OwnPageValue;
+        return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: RunRoutes.OwnPageTitle);
+    }
+
     public static IResult BodyInvalid() => Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: RunRoutes.BodyInvalidTitle);
 }
