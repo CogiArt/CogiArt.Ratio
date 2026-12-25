@@ -3,7 +3,7 @@
 /**
  * Composition root of Ratio: router (the query parameter of the settings route becomes the input of the page; a part of the app that cannot be loaded after an update loads the page in full, see ratioReloadOnChunkError), HTTP client with the request guard header and the session interceptor (a 401 loads the session state
  * again), translations (library texts merged with Ratio's own), the library configuration with the four UI languages, Ratio's
- * notifier, the speech settings opener, the microphone permission reset of the client shell, the answer about Ratio's own unsaved input (section outline and leave guard), and the start of theme and language. The first page waits until the language file is loaded.
+ * notifier, the speech settings opener, the microphone permission reset of the client shell, the answer about Ratio's own unsaved input (section outline, leave guard and app switcher), and the start of theme and language. The first page waits until the language file is loaded.
  */
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer } from '@angular/core';
@@ -20,6 +20,7 @@ import { TOOL_NAME_KEYS } from './domain/constants/tool-names.constants';
 import { routes } from './app.routes';
 import { RatioNotifier } from './presentation/toast/ratio-notifier';
 import { ratioRequestInterceptor } from './infrastructure/http/ratio-request.interceptor';
+import { provideAppSwitchHold } from './application/shell/provide-app-switch-hold';
 import { provideSectionOutline } from './application/shell/provide-section-outline';
 import { provideShellMicPermissionReset } from './application/shell/provide-shell-mic-permission-reset';
 import { ratioReloadOnChunkError } from './application/shell/reload-on-chunk-error.helper';
@@ -43,6 +44,7 @@ export const appConfig: ApplicationConfig = {
     { provide: KC_MCP_TOOL_NAME_KEYS, useValue: TOOL_NAME_KEYS },
     provideShellMicPermissionReset(),
     provideSectionOutline(),
+    provideAppSwitchHold(),
     importProvidersFrom(
       TranslateModule.forRoot({
         loader: { provide: TranslateLoader, useFactory: () => kcTranslateLoader(new RatioTranslateLoader()) },

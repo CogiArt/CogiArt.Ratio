@@ -410,7 +410,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `deploy/app.conf`) and the pairing by root (`--link-to-house`, in one line with the house's `--pair-offer`). With the setting on the
   pairing marks the owner row (`owner_account.sign_in_at_house`); without it the pairing connects only, and Ratio keeps its own password.
   The setting alone closes Ratio until it is paired. `ratio-way-back` leads out again. An update changes nothing by itself. From then on `GET api/session` says `signInAtHouse: true`: no password, no setup.
-- Routes (anonymous, the request guard covers the writes): `api/app-link/sign-in/start`, `/finish`, `/source`, `/once`, and `/fresh/start`, which asks for the session itself and answers 401 without one. The library's
+- Routes (anonymous, the request guard covers the writes): `api/app-link/sign-in/start`, `/finish`, `/source`, `/once`, and `/fresh/start` and `/apps` (the other apps for the switcher in the frame), which ask for the session themselves and answer 401 without one. The library's
   emergency link (`/once`) has no page here yet.
 - **Return address** (`RatioReturnOrigin`): on this computer the bound loopback address (`http://127.0.0.1:5100` as shipped), because the
   session cookie belongs to one host name; the button leads a browser on `localhost` there first. On a server the public origin.

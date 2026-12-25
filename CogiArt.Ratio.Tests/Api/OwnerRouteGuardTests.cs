@@ -40,6 +40,7 @@ public class OwnerRouteGuardTests
         "api/app-link/sign-in/start",
         "api/app-link/sign-in/finish",
         "api/app-link/sign-in/source",
+        "api/app-link/sign-in/apps",
         "api/app-link/sign-in/once",
         "api/app-link/sign-in/fresh/start",
     ];
