@@ -6,10 +6,12 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 
 /// <summary>
 /// Reads a small JSON body of the owner's run routes: at most <see cref="Constants.RunRoutes.MaxBodyBytes"/> bytes, else null; a body
-/// that is not valid JSON for the type is null too.
+/// that is not valid JSON for the type, or names a property twice, is null too.
 /// </summary>
 public static class BoundedJsonBody
 {
+    private static readonly JsonDocumentOptions EachPropertyOnce = new() { AllowDuplicateProperties = false };
+
     /// <param name="request">The request</param>
     /// <param name="serializer">The app's JSON options</param>
     /// <param name="cancellationToken">The request's abort</param>
@@ -37,6 +39,7 @@ public static class BoundedJsonBody
 
         try
         {
+            using var checkedBody = JsonDocument.Parse(buffer.AsMemory(0, total), EachPropertyOnce);
             return JsonSerializer.Deserialize<TInput>(buffer.AsSpan(0, total), serializer);
         }
         catch (JsonException)
