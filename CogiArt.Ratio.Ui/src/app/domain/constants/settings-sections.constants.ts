@@ -15,3 +15,7 @@ export const SETTINGS_SECTION_HEADING_IDS: Readonly<Record<SettingsSection, stri
   'mcp-client': 'ratio-settings-mcp-client-heading',
   speech: 'ratio-settings-speech-heading',
 };
+
+/** The sections of the profile page the house can lead to. */
+export const PROFILE_PREFERENCES_SECTION_ID = 'ratio-profile-preferences-row';
+export const PROFILE_SECURITY_SECTION_ID = 'ratio-profile-security-heading';

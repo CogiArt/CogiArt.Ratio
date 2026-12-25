@@ -5,8 +5,8 @@ import { MEMORY_URL, RATIO_URL } from '../../../domain/constants/app-paths.const
 import { ShellPage } from './shell-page.interface';
 
 export const SHELL_PAGES: readonly ShellPage[] = [
-  { id: 'main', path: RATIO_URL, labelKey: 'ratio.nav.main', icon: KcIconChatComponent },
-  { id: 'memory', path: MEMORY_URL, labelKey: 'ratio.nav.memory', icon: KcIconBookOpenComponent },
+  { id: 'main', path: RATIO_URL, labelKey: 'ratio.nav.main', icon: KcIconChatComponent, symbol: 'chat' },
+  { id: 'memory', path: MEMORY_URL, labelKey: 'ratio.nav.memory', icon: KcIconBookOpenComponent, symbol: 'book-open' },
 ];
 
 export const SHELL_SOURCE_LINK_ID = 'source-code';

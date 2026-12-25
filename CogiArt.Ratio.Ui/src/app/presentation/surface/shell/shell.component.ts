@@ -13,6 +13,8 @@
  * survive a visit to another page. A request from outside the shell to open the settings at a section (the speech hint of the library's
  * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page. The frame
  * shows the open security notices above every page and is the same inside the client shell; only the main page then leaves out its request input.
+ * Where the owner signs in at the house, profile and settings in the rail lead to its shared pages, the frame names Ratio's own sections to
+ * it, and the rail shows the owner's picture from there.
  * @param onMainPage - True while the router shows the main page
  * @param readiness - What is missing before the next request, read when the main page shows, becomes visible or a run ends
  * @param signingOut - True while the sign-out is on its way; a second click does nothing
@@ -21,8 +23,10 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { KcLinkedPictureService } from '@cogiart/common/app-link';
 import { KcOwnerNoticesComponent, SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
+import { KcLinkedRefreshService } from '@cogiart/common/core';
 import { KcAppFrameComponent, KcFrameFilterOption, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map, merge } from 'rxjs';
@@ -48,6 +52,7 @@ import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.
 import { SOURCE_CODE_URL } from '../../../domain/constants/source-code.constants';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 import { AttentionPanelComponent } from './attention-panel/attention-panel.component';
+import { FRAME_SETTINGS_SECTIONS } from './settings-sections.constants';
 import { SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
 
 const PATH_END = /[?#]/;
@@ -75,16 +80,22 @@ export class ShellComponent {
       SEARCH_PLACEHOLDER_KEY,
       ...Object.values(FILTER_KEYS),
       ...SHELL_PAGES.map((page) => page.labelKey),
+      ...FRAME_SETTINGS_SECTIONS.map((section) => section.labelKey),
     ]),
   );
 
   protected readonly logoLabel = computed(() => this.text(SHELL_APP_NAME_KEY));
   protected readonly pages = computed<readonly KcFramePage[]>(() =>
-    SHELL_PAGES.map(({ id, path, labelKey, icon }) => ({ id, path, icon, label: this.text(labelKey) })),
+    SHELL_PAGES.map(({ id, path, labelKey, icon, symbol }) => ({ id, path, icon, symbol, label: this.text(labelKey) })),
   );
   protected readonly footerLinks = computed<readonly KcFrameLink[]>(() => [
     { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
   ]);
+  protected readonly settingsSections = computed(() =>
+    FRAME_SETTINGS_SECTIONS.map(({ id, labelKey, path, fragment }) => ({ id, path, fragment, label: this.text(labelKey) })),
+  );
+  private readonly linkedPicture = inject(KcLinkedPictureService);
+  protected readonly profilePicture = this.linkedPicture.url;
   protected readonly role = KcBarRole.CONDUCT;
   protected readonly currentConversation = CURRENT_CONVERSATION;
   protected readonly startPath = OVERVIEW_URL;
@@ -127,6 +138,11 @@ export class ShellComponent {
 
   constructor() {
     inject(KcSectionJumpService).start();
+    const linkedChecks = inject(KcLinkedRefreshService).revision;
+    effect(() => {
+      linkedChecks();
+      untracked(() => this.linkedPicture.load());
+    });
     this.store.load();
     merge(this.channel.accepted, this.channel.cardWaiting, this.channel.cardSettled, this.channel.cleared)
       .pipe(takeUntilDestroyed())

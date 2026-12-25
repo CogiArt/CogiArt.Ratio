@@ -7,4 +7,6 @@ export interface ShellPage {
   readonly path: string;
   readonly labelKey: string;
   readonly icon: Type<unknown>;
+  /** The name of the symbol the shared pages show for it. */
+  readonly symbol: string;
 }

@@ -19,6 +19,7 @@ import { KcMcpClientAuditCardComponent, KcMcpClientConnectionsCardComponent } fr
 import { KcSpeechOutageComponent, SpeechGlossaryCardComponent, SpeechMicrophoneTestCardComponent, SpeechSettingsCardComponent, SpeechVoiceCardComponent } from '@cogiart/common/speech';
 import { SETTINGS_SECTION_HEADING_IDS, SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { toSettingsSection } from '../../../domain/helpers/settings-section.helper';
+import { scrollToSection } from '../../shared/fragment-scroll/scroll-to-section';
 import { AiSourceFirstDirective } from './ai-source-first.directive';
 
 @Component({
@@ -47,13 +48,19 @@ export class SettingsPageComponent {
   readonly section = input<SettingsSection | null, string | null | undefined>(null, { transform: toSettingsSection });
   protected readonly role = KcBarRole.CONDUCT;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly scrollAgain = scrollToSection(Object.values(SETTINGS_SECTION_HEADING_IDS));
 
   constructor() {
     afterRenderEffect(() => this.reveal());
   }
 
   /** Brings the named section into view: when the page opens, when another one is named, and again once the AI cards have their height. */
-  protected reveal(): void {
+  protected loaded(): void {
+    this.scrollAgain();
+    this.reveal();
+  }
+
+  private reveal(): void {
     const section = this.section();
     if (section !== null) {
       this.host.nativeElement.querySelector(`#${SETTINGS_SECTION_HEADING_IDS[section]}`)?.scrollIntoView?.();
