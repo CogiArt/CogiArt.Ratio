@@ -220,6 +220,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Last use:** every item that goes into a run's prompt gets `last_used_utc` and `use_count` (`IMemoryUse`), without changing
   `changed_utc`; nothing reads them yet (design 9c, package 4d).
 - Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 19 image).
+- Servers get pgvector through `deploy/app.conf` (`DB_EXTENSIONS=vector`, `APT_PACKAGES` with `postgresql-19-pgvector`,
+  `ServerVectorsGuardTests`); rehearsal `deploy/test/vectors.sh`. The server rehearsals run on PostgreSQL 19
+  (`deploy/test/postgresql19.sh`).
 - Before pgvector is enabled on a Windows PC, its restore must handle the extension (design 8.3, not done).
 
 ## Orchestration (S2, S2b)

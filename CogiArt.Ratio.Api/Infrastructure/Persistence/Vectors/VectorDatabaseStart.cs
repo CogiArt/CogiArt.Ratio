@@ -13,8 +13,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Vectors;
 /// </summary>
 /// <param name="db">The vector context</param>
 /// <param name="status">Receives the result</param>
+/// <param name="model">Whether a model can compute vectors; without one the log says that keywords are used</param>
 /// <param name="logger">Causes and exception types only</param>
-public sealed class VectorDatabaseStart(VectorDbContext db, MemoryVectorStatus status, ILogger<VectorDatabaseStart> logger)
+public sealed class VectorDatabaseStart(
+    VectorDbContext db, MemoryVectorStatus status, IEmbeddingModel model, ILogger<VectorDatabaseStart> logger)
 {
     private const string EnabledVersionQuery = "SELECT extversion AS \"Value\" FROM pg_extension WHERE extname = {0}";
     private const string AvailableQuery = "SELECT name AS \"Value\" FROM pg_available_extensions WHERE name = {0}";
@@ -46,6 +48,10 @@ public sealed class VectorDatabaseStart(VectorDbContext db, MemoryVectorStatus s
             }
 
             status.Set(MemoryVectorState.Ready, version);
+            if (!model.IsAvailable)
+            {
+                logger.LogWarning("The vector tables are ready, but there is no embedding model; memories are found by keywords only.");
+            }
         }
         catch (Exception exception) when (exception is DbException or InvalidOperationException)
         {

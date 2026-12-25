@@ -104,12 +104,13 @@ jobs:
         with:
           node-version: ^24.15.0
       - name: Check the shell scripts
-        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh deploy/test/together.sh
+        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh deploy/test/together.sh deploy/test/vectors.sh deploy/test/postgresql19.sh
       - name: Release archive
         run: bash deploy/build-release.sh "$RUNNER_TEMP/release"
       - name: Install, first setup, upgrade, backup, restore and rollback
         run: |
           [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
+          sudo CI=true bash deploy/test/postgresql19.sh
           sudo CI=true bash deploy/test/rehearsal.sh "$RUNNER_TEMP/release"
 
   two-apps-rehearsal:
@@ -142,7 +143,41 @@ jobs:
       - name: Ratio calls Dictor over https and has it write
         run: |
           [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
+          sudo CI=true bash deploy/test/postgresql19.sh
           sudo CI=true bash deploy/test/together.sh "$RUNNER_TEMP/release" "$RUNNER_TEMP/dictor-release" "$RUNNER_TEMP/dictor"
+
+  vectors-rehearsal:
+    name: meaning search on a server (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      # The release without the extension in its app.conf: what the server runs before this change
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 43df1614a77be09533d7552a5c4e114e8a4ccdee
+          path: before-checkout
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ^24.15.0
+      - name: Release archives, the one before and this one
+        run: |
+          mv before-checkout "$RUNNER_TEMP/before"
+          bash "$RUNNER_TEMP/before/deploy/build-release.sh" "$RUNNER_TEMP/release-before"
+          bash deploy/build-release.sh "$RUNNER_TEMP/release"
+      - name: Upgrade, rollback, backup and restore with the vector extension
+        run: |
+          [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
+          sudo CI=true bash deploy/test/postgresql19.sh
+          sudo CI=true bash deploy/test/vectors.sh "$RUNNER_TEMP/release-before" "$RUNNER_TEMP/release"
 
   ui:
     name: ui (ubuntu-latest)

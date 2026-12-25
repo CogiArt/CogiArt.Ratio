@@ -134,6 +134,17 @@ installation, once the installed script is new enough; on a server set up before
 role's connection limit come from there. An existing `ratio.env` is never rewritten: add `Maximum Pool Size=30` to its connection
 string by hand.
 
+## Meaning search (pgvector)
+
+`deploy/app.conf` names the extension `vector` and the package `postgresql-19-pgvector`: setup installs the package from the
+configured package sources and creates the extension as database administrator; Ratio never does. Before the first setup with it,
+look at what the package brings: `apt-get -s install --no-install-recommends postgresql-19-pgvector`. If that also upgrades
+`postgresql-19`, PostgreSQL restarts and every app of the server loses its database connections for that moment.
+
+Then run setup from the new release's `deploy/` folder and install the release (or restart Ratio). No model comes with a release:
+until there is one, memories are found by keywords only, and Ratio's log says so at each start. Going back to a release without the
+extension in its `app.conf` keeps the extension, and backups go on as long as setup is not run from that older release.
+
 ## Owner commands
 
 `ratio-owner <arguments>` runs Ratio's own command line with the settings and the user of the service. `--setup-link` shows the link
