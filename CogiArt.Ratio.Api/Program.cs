@@ -48,6 +48,7 @@ builder.Services.AddCogiArtCommon<RatioDbContext>(options =>
     RatioHostingSettings.Apply(options, builder.Configuration);
 });
 builder.Services.AddCogiArtCommonSignInLinked<RatioDbContext>();
+builder.Services.AddEarlierSessionCookie();
 builder.Services.AddRatioOrchestration(builder.Configuration);
 builder.Services.AddRatioMemory();
 
@@ -82,6 +83,7 @@ app.UseExceptionHandler();
 app.UseMiddleware<RequestGuardMiddleware>();
 app.UseRatioUiFiles(uiFiles);
 app.UseAuthentication();
+app.UseEarlierSessionCookie();
 app.UseAuthorization();
 app.MapRatioHealth();
 app.MapRatioCommon();
