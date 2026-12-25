@@ -59,8 +59,8 @@
   }
   @if (!onPage()) {
     <p class="ratio-memory-dates">
-      {{ 'ratio.memory.created' | translate: { date: (item().createdUtc | date: dateFormat) } }} ·
-      {{ 'ratio.memory.review' | translate: { date: (item().reviewUtc | date: dateFormat) } }}
+      {{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }} ·
+      {{ 'ratio.memory.review' | translate: { date: dateOf(item().reviewUtc) } }}
     </p>
   }
   @if (errorKey(); as key) {
@@ -113,8 +113,8 @@
   >
     <kc-icon-book-open kcNoteCardIcon />
     <span kcNoteCardMeta class="ratio-memory-dates">
-      {{ 'ratio.memory.created' | translate: { date: (item().createdUtc | date: dateFormat) } }} ·
-      {{ 'ratio.memory.review' | translate: { date: (item().reviewUtc | date: dateFormat) } }}
+      {{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }} ·
+      {{ 'ratio.memory.review' | translate: { date: dateOf(item().reviewUtc) } }}
     </span>
     <div class="ratio-memory-body">
       <ng-container *ngTemplateOutlet="body" />

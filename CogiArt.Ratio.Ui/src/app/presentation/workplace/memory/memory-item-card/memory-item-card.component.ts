@@ -23,14 +23,14 @@
  * @param errorKey - The i18n key of the last refusal, or null
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text
  */
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
-import { ITEM_ACTIVE, MEMORY_DATE_FORMAT, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../../../../domain/constants/memory.constants';
+import { ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind } from '../../../../domain/constants/memory.constants';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
@@ -41,11 +41,13 @@ import { PASTED, RequestSegmentKind } from '../../../../domain/constants/run.con
 import { TypedEditTracker } from '../../../../domain/helpers/typed-edit-tracker';
 import { TYPED_EDIT_KIND } from '../../../../domain/helpers/typed-edit.helper';
 import { refuseHeldEnter } from '../../../shared/held-key.helper';
+import { uiLanguage } from '../../../shared/ui-language.helper';
+import { formatSourceDate } from '../../../../domain/helpers/source-date.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 
 @Component({
   selector: 'ratio-memory-item-card',
-  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule, DatePipe, KcRefuseHeldKeyDirective],
+  imports: [NgTemplateOutlet, KcNoteCardComponent, KcIconBookOpenComponent, TranslateModule, KcRefuseHeldKeyDirective],
   templateUrl: './memory-item-card.component.html',
   styleUrl: './memory-item-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,7 +78,7 @@ export class MemoryItemCardComponent {
   readonly refuseHeldEnter = refuseHeldEnter;
   readonly kinds = MEMORY_KINDS;
   readonly kindKeys = MEMORY_KIND_KEYS;
-  readonly dateFormat = MEMORY_DATE_FORMAT;
+  private readonly language = uiLanguage();
   readonly active = computed(() => this.item().status === ITEM_ACTIVE);
   readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.item().kind]);
   readonly keywordLine = computed(() => joinKeywords(this.item().keywords));
@@ -168,5 +170,9 @@ export class MemoryItemCardComponent {
         }
       },
     });
+  }
+
+  dateOf(value: string): string {
+    return formatSourceDate(value, this.language());
   }
 }

@@ -37,7 +37,10 @@ public class CallLinesTests
         foreach (var outcome in Enum.GetValues<McpClientCallOutcome>().Except(silent).Append((McpClientCallOutcome)999))
         {
             CallLines.Of(outcome, reads: true, withheld: false, working: false).ShouldNotBeNull(outcome.ToString());
-            CallLines.Of(outcome, reads: false, withheld: false, working: false).ShouldBe(CallLineKind.WriteFailed, outcome.ToString());
+            var written = outcome is McpClientCallOutcome.Unreachable or McpClientCallOutcome.Timeout or McpClientCallOutcome.ServerError
+                ? CallLineKind.NotReached
+                : CallLineKind.WriteFailed;
+            CallLines.Of(outcome, reads: false, withheld: false, working: false).ShouldBe(written, outcome.ToString());
         }
     }
 

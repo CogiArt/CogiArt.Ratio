@@ -50,6 +50,7 @@ import {
   STOP_REASON_KEYS,
   STOPPED,
 } from '../../../domain/constants/run.constants';
+import { TOOL_NAME_KEYS, UNKNOWN_TOOL_NAME_KEY } from '../../../domain/constants/tool-names.constants';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { CallLine } from '../../../domain/models/runs/call-line.interface';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
@@ -253,6 +254,15 @@ export class ConversationLogComponent {
 
   callNoticeKey(notice: CallNotice): string {
     return notice.jobId ? UNKNOWN_JOB_KEY : CALL_NOTICE_KEYS[notice.kind];
+  }
+
+  /** The name of a known tool as a key, else the tool's own name, which the translation hands back unchanged. */
+  toolTextKey(tool: string): string {
+    return TOOL_NAME_KEYS[tool] ?? tool;
+  }
+
+  traceToolKey(tool: string): string {
+    return TOOL_NAME_KEYS[tool] ?? UNKNOWN_TOOL_NAME_KEY;
   }
 
   tracesAt(run: RunView, position: number): readonly DecisionTrace[] {

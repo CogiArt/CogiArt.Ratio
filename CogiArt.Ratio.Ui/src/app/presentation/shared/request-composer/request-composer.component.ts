@@ -22,6 +22,8 @@
  * windows (ConversationChannelService).
  * The draft, the blocks, a request on its way or in work and a running recording are reported as lost by a reload (reportLostByReload),
  * so the reload after an update asks first.
+ * The hints (working, decide first, send held, voice and failure) stand below the field, so a narrow screen keeps the field wide; with
+ * shellControls, whose window is one bar high, they stay one truncated line beside it.
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
  * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
@@ -53,8 +55,10 @@
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
+  KcBarBelowDirective,
   KcBarComponent,
   KcBarDictation,
   KcBarEscapeScope,
@@ -97,7 +101,7 @@ const isMicrophoneOpen = (phase: string): boolean => phase === 'starting' || pha
 
 @Component({
   selector: 'ratio-request-composer',
-  imports: [TranslateModule, KcBarComponent, KcBarFieldDirective, KcBarSegmentsDirective, KcBarStatusDirective, KcBarTrailingDirective, KcIconCommandDirective, FaIconComponent],
+  imports: [TranslateModule, NgTemplateOutlet, KcBarBelowDirective, KcBarComponent, KcBarFieldDirective, KcBarSegmentsDirective, KcBarStatusDirective, KcBarTrailingDirective, KcIconCommandDirective, FaIconComponent],
   providers: [SpeechInputController],
   templateUrl: './request-composer.component.html',
   styleUrl: './request-composer.component.scss',
@@ -157,6 +161,7 @@ export class RequestComposerComponent {
   readonly moreRowsKey = SEGMENT_MORE_ROWS_KEY;
   readonly hasText = computed(() => hasContent(this.segments(), this.draft()));
   readonly sendHeldKey = computed(() => (this.sendHeld() && this.hasText() ? SEND_HELD_KEY : null));
+  readonly statusShown = computed(() => Boolean(this.activityKey() || this.waiting() || this.errorKey() || this.sendHeldKey() || this.voice.failureKey()));
   readonly blockFirst = computed(() => this.shellControls() && this.segments().length > 0 && this.draft().length === 0);
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.hasText());
 

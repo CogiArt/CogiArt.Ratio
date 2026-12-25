@@ -17,6 +17,8 @@ export type CallNoticeKind =
   | 'OutcomeUnknown'
   | 'NewConfirmationNeeded'
   | 'Refused'
+  | 'NotReached'
+  | 'NotSent'
   | 'RepeatedWriteRefused'
   | 'JobNoModel'
   | 'JobModelFailed'
@@ -29,7 +31,7 @@ export type CallNoticeKind =
   | 'JobEmptyText';
 export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
-  | 'PartlyWithheld';
+  | 'PartlyWithheld' | 'NotReached';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -139,12 +141,15 @@ export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   NoSuchTool: 'ratio.call-line.no-such-tool',
   WriteFailed: 'ratio.call-line.write-failed',
   PartlyWithheld: 'ratio.call-line.partly-withheld',
+  NotReached: 'ratio.call-line.not-reached',
 };
 
 export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
   OutcomeUnknown: 'ratio.call.outcome-unknown',
   NewConfirmationNeeded: 'ratio.call.new-confirmation-needed',
   Refused: 'ratio.call.refused',
+  NotReached: 'ratio.call.not-reached',
+  NotSent: 'ratio.call.not-sent',
   RepeatedWriteRefused: 'ratio.call.repeated-write-refused',
   JobNoModel: 'ratio.call.job-no-model',
   JobModelFailed: 'ratio.call.job-model-failed',
