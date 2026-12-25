@@ -4,7 +4,8 @@
 .SYNOPSIS
 Starts Ratio locally on http://127.0.0.1:5100: builds the UI if wwwroot is missing, starts the API in the background and waits
 until GET /api/session answers. Writes the API process id to scripts/.ratio.pid for stop-ratio.ps1; a pid file that names no
-running Ratio API (ratio-api.ps1) counts as stale and does not stop the start. Ratio uses the local speech service
+running Ratio API (ratio-api.ps1) counts as stale and does not stop the start. A missing PowerShell 7, submodule or fitting
+Node.js ends the start with one sentence, and so does a start that fails on the database (start-checks.ps1). Ratio uses the local speech service
 Klacks.Stt for the microphone but starts none (one Stt per PC, started by its own owner, e.g. Dictor's or Auditus' script or the
 installed service): the script reads Speech:LocalSttUrl like the API (appsettings.json, appsettings.<environment>.json, then the
 environment variable Speech__LocalSttUrl; the bearer key is Speech__ApiKey, a secret file or the environment, never printed) and only
@@ -20,7 +21,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    Write-Host 'Ratio needs PowerShell 7: install it (winget install Microsoft.PowerShell), then run: pwsh -File scripts\start-ratio.ps1'
+    exit 1
+}
 $root = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path (Join-Path $root 'common\CogiArt.Common\CogiArt.Common.Ui'))) {
+    Write-Host "The shared library is missing (submodule common/CogiArt.Common); run in ${root}: git submodule update --init --recursive"
+    exit 1
+}
 $apiDir = Join-Path $root 'CogiArt.Ratio.Api'
 $uiDir = Join-Path $root 'CogiArt.Ratio.Ui'
 $wwwroot = Join-Path $apiDir 'wwwroot'
@@ -29,6 +38,7 @@ $url = 'http://127.0.0.1:5100'
 $environment = 'Development'
 
 . (Join-Path $PSScriptRoot 'ratio-api.ps1')
+. (Join-Path $PSScriptRoot 'start-checks.ps1')
 
 function Get-RatioSttUrl {
     $value = $null
@@ -69,12 +79,22 @@ try {
 } catch { }
 
 if ($RebuildUi -or -not (Test-Path (Join-Path $wwwroot 'index.html'))) {
+    $nodeProblem = Get-NodeProblem -Requirement (Get-NodeRequirement (Join-Path $uiDir 'package.json'))
+    if ($nodeProblem) {
+        Write-Host $nodeProblem
+        exit 1
+    }
     Write-Host 'Building the UI...'
+    Install-Packages $uiDir
     Push-Location $uiDir
     try {
-        if (-not (Test-Path 'node_modules')) { npm ci }
         npm run build
-        if ($LASTEXITCODE -ne 0) { throw 'UI build failed' }
+        if ($LASTEXITCODE -ne 0) {
+            if (-not (Test-OwnPackages $uiDir)) {
+                Write-Host "$(Join-Path $uiDir 'node_modules') was not installed by this script and is left as it is; if Node.js changed since, delete that folder and start again."
+            }
+            throw 'UI build failed'
+        }
     } finally { Pop-Location }
 }
 
@@ -85,7 +105,10 @@ Set-Content -Path $RatioApiPidFile -Value $process.Id
 
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 while ((Get-Date) -lt $deadline) {
-    if ($process.HasExited) { throw "Ratio stopped during start, see $logFile" }
+    if ($process.HasExited) {
+        Write-Host (Get-StartFailure -App 'Ratio' -LogFile $logFile -Otherwise 'Ratio stopped during start')
+        exit 1
+    }
     try {
         $response = Invoke-WebRequest -Uri "$url/api/session" -UseBasicParsing -TimeoutSec 3
         if ($response.StatusCode -eq 200) {
@@ -94,4 +117,5 @@ while ((Get-Date) -lt $deadline) {
         }
     } catch { Start-Sleep -Seconds 2 }
 }
-throw "Ratio did not answer within $TimeoutSeconds s, see $logFile"
+Write-Host (Get-StartFailure -App 'Ratio' -LogFile $logFile -Otherwise "Ratio did not answer within $TimeoutSeconds s")
+exit 1
