@@ -1,15 +1,15 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The notices about missing connections or a missing model. Where the page can lead to the settings each has a button that names the
- * section that fixes it; elsewhere the text stands alone.
+ * The notices about missing connections or a missing model, a missing model first, because without it nothing answers. Where the page can
+ * lead to the settings each has a button that names the section that fixes it; elsewhere the text stands alone.
  * @param notices - The notices of the newest run
  * @param linkable - True where the button may be offered (not in a window of the client shell that must not leave its page)
  * @param openSettings - Emits the settings section a button opens
  */
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { NOTICE_KEYS, NoticeSection, NOTICE_LINK_KEYS, NOTICE_SECTIONS } from '../../../domain/constants/run.constants';
+import { FIRST_NOTICE_KIND, NOTICE_KEYS, NoticeSection, NOTICE_LINK_KEYS, NOTICE_SECTIONS } from '../../../domain/constants/run.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 
@@ -25,10 +25,14 @@ export class ConnectionNoticesComponent {
   readonly linkable = input(true);
   readonly openSettings = output<SettingsSection>();
 
+  readonly ordered = computed(() =>
+    [...this.notices()].sort((a, b) => Number(b.kind === FIRST_NOTICE_KIND) - Number(a.kind === FIRST_NOTICE_KIND)),
+  );
+
   /** Two notices that lead to the same place share one way there. */
   lastOfSection(index: number): boolean {
-    const section = this.noticeSection(this.notices()[index]);
-    return !this.notices().slice(index + 1).some((later) => this.noticeSection(later) === section);
+    const section = this.noticeSection(this.ordered()[index]);
+    return !this.ordered().slice(index + 1).some((later) => this.noticeSection(later) === section);
   }
 
   noticeSection(notice: ConnectionNotice): NoticeSection {

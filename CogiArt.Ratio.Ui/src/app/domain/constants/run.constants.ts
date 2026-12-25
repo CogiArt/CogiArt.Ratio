@@ -83,6 +83,8 @@ export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = 
   Cancelled: 'ratio.stop.cancelled',
 };
 
+export const FIRST_NOTICE_KIND: ConnectionNoticeKind = 'NoModel';
+
 export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
   NotConnected: 'ratio.notice.not-connected',
   Disabled: 'ratio.notice.disabled',

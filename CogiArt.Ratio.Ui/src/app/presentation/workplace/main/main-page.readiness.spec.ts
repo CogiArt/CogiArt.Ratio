@@ -27,7 +27,7 @@ describe('MainPageComponent readiness', () => {
     ]);
     fixture.detectChanges();
 
-    expect(texts(element)).toEqual(['ratio.notice.not-connected', 'ratio.notice.no-model']);
+    expect(texts(element)).toEqual(['ratio.notice.no-model', 'ratio.notice.not-connected']);
     expect(element.querySelectorAll('.ratio-notice-link')).toHaveLength(2);
   });
 

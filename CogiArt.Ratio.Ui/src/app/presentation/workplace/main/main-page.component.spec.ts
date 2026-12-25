@@ -569,9 +569,9 @@ describe('MainPageComponent', () => {
     fixture.detectChanges();
 
     const links = Array.from(element.querySelectorAll('.ratio-notice-link')) as HTMLButtonElement[];
-    expect(links.map((link) => link.textContent?.trim())).toEqual(['ratio.notice.open-mcp-client', 'ratio.notice.open-ai']);
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['ratio.notice.open-ai', 'ratio.notice.open-mcp-client']);
     links.forEach((link) => link.click());
-    expect(opened).toEqual(['mcp-client', 'ai']);
+    expect(opened).toEqual(['ai', 'mcp-client']);
   });
 
   it('shows the working indicator while a run works and names the confirmed call while a decision is on its way', () => {

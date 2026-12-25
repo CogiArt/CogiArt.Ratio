@@ -19,6 +19,6 @@ describe('ConnectionNoticesComponent', () => {
     fixture.detectChanges();
 
     const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')];
-    expect(rows.map((row) => row.querySelector('button') !== null)).toEqual([false, true, true]);
+    expect(rows.map((row) => row.querySelector('button') !== null)).toEqual([true, false, true]);
   });
 });
