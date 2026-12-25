@@ -18,7 +18,7 @@
       <section aria-labelledby="ratio-settings-ai-heading">
         <kc-section-header id="ratio-settings-ai-heading" [heading]="'ratio.settings.section.ai' | translate" />
 
-        <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" (loaded)="reveal()">
+        <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" (loaded)="loaded()">
           <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
             @if (aiSource.recommended()) {
               <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">

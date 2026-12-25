@@ -5,6 +5,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
+import { KcAppFrameComponent } from '@cogiart/common/frame';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
@@ -80,6 +81,30 @@ describe('ShellComponent', () => {
       const hrefs = (selector: string) => Array.from(element.querySelectorAll(selector)).map((link) => link.getAttribute('href'));
       expect(hrefs('.kc-frame-nav-main a')).toEqual(['/ratio', '/memory']);
       expect(hrefs('.kc-frame-nav-foot a')).toEqual(['/profile', '/settings']);
+    });
+
+    it('names its own sections to the frame for the house, where the shared pages live then', async () => {
+      const { fixture, element } = await signedIn('/settings');
+      const frame = fixture.debugElement.query(By.directive(KcAppFrameComponent)).componentInstance as KcAppFrameComponent;
+      expect(frame.sharedInHouse()).toBe(true);
+      expect(frame.settingsSections().map((section) => `${section.id}: ${section.path}#${section.fragment}`)).toEqual([
+        'connections: /settings#ratio-settings-mcp-client-heading',
+        'ai: /settings#ratio-settings-ai-heading',
+        'speech: /settings#ratio-settings-speech-heading',
+        'preferences: /profile#ratio-profile-preferences-row',
+        'security: /profile#ratio-profile-security-heading',
+      ]);
+      const onPage = frame.settingsSections().filter((section) => section.path === '/settings');
+      expect(onPage.filter((section) => element.querySelector(`#${section.fragment}`) === null)).toEqual([]);
+    });
+
+    it('shows the picture of the shared profile in the rail once it is known', async () => {
+      const app = await signedIn('/settings');
+      expect(app.picture.load).toHaveBeenCalled();
+      expect(app.element.querySelector('nav img')).toBeNull();
+      app.picture.url.set('/api/app-link/source/picture?v=1');
+      app.fixture.detectChanges();
+      expect(app.element.querySelector('nav img')?.getAttribute('src')).toBe('/api/app-link/source/picture?v=1');
     });
 
     it('leaves no role attribute on the frame and opens the profile from its link', async () => {

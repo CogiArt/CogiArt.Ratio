@@ -12,6 +12,8 @@ import { AppearanceCardComponent } from '@cogiart/common/appearance/card';
 import { KcSignInLogCardComponent, KcTotpCardComponent, SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
 import { KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
+import { PROFILE_PREFERENCES_SECTION_ID, PROFILE_SECURITY_SECTION_ID } from '../../../domain/constants/settings-sections.constants';
+import { scrollToSection } from '../../shared/fragment-scroll/scroll-to-section';
 import { PreferencesCardComponent } from './preferences-card/preferences-card.component';
 
 @Component({
@@ -34,4 +36,8 @@ export class ProfilePageComponent {
   protected readonly role = KcBarRole.CONDUCT;
   private readonly session = inject(SessionStateService);
   protected readonly atHouse = computed(() => this.session.state()?.signInAtHouse === true);
+
+  constructor() {
+    scrollToSection([PROFILE_PREFERENCES_SECTION_ID, PROFILE_SECURITY_SECTION_ID]);
+  }
 }
