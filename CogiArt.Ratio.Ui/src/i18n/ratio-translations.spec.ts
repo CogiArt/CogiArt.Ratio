@@ -74,7 +74,7 @@ describe('Ratio language files', () => {
   it.each([
     ['de', 'Dein Befehl konnte nicht vermerkt werden.'],
     ['en', 'Your command could not be noted.'],
-    ['fr', 'Ta commande n’a pas pu être notée.'],
+    ['fr', 'Votre commande n’a pas pu être notée.'],
     ['it', 'Il tuo comando non ha potuto essere annotato.'],
   ])('%s tells the owner that a command could not be noted', (language, text) => {
     expect(CATALOGUES[language]['ratio.memory.command-discarded']).toBe(text);
@@ -127,7 +127,7 @@ describe('Ratio language files', () => {
   it.each([
     ['de', 'Ziehe, um die Leiste zu verschieben'],
     ['en', 'Drag to move the bar'],
-    ['fr', 'Fais glisser pour déplacer la barre'],
+    ['fr', 'Faites glisser pour déplacer la barre'],
     ['it', 'Trascina per spostare la barra'],
   ])('%s promises no arrow keys on the grip, which only drags', (language, text) => {
     expect(CATALOGUES[language]['bar.grip-hint']).toBe(text);
@@ -136,7 +136,7 @@ describe('Ratio language files', () => {
   it.each([
     ['de', 'Achtung: Wurde der Entwurf Wort für Wort gespeichert, ersetzt der Text unten das ganze Dokument', 'Rückfrage', 'nur ein Wunsch', 'Antwort auf seine Rückfrage', 'falls es einen gibt', 'Wartet ein Entwurf auf deine Freigabe'],
     ['en', 'Warning: if the draft was saved word for word, the text below replaces the whole document', 'ask a question', 'only a wish', 'the answer to its question', 'if there is one', 'If a draft waits for your release'],
-    ['fr', 'Attention : si le brouillon a été enregistré mot pour mot, le texte ci-dessous remplace tout le document', 'poser une question', 'qu’un souhait', 'réponse à sa question', 's’il y en a un', 'Si un brouillon attend ton accord'],
+    ['fr', 'Attention : si le brouillon a été enregistré mot pour mot, le texte ci-dessous remplace tout le document', 'poser une question', 'qu’un souhait', 'réponse à sa question', 's’il y en a un', 'Si un brouillon attend votre accord'],
     ['it', 'Attenzione: se la bozza è stata salvata parola per parola, il testo qui sotto sostituisce l’intero documento', 'fare una domanda', 'solo un desiderio', 'risposta alla sua domanda', 'se ce n’è una', 'Se una bozza aspetta il tuo via libera'],
   ])('%s warns first that a revision can replace the whole document, and says what else can happen', (language, warning, question, wish, answer, ifAny, ifWaiting) => {
     const catalogue = CATALOGUES[language];
