@@ -184,6 +184,16 @@ public class StartScriptTests
     }
 
     [Test]
+    public void A_port_that_does_not_answer_like_PostgreSQL_is_named()
+    {
+        FailingApi("Unhandled exception. Npgsql.NpgsqlException (0x80004005): The operation has timed out");
+
+        var run = _sandbox.Start();
+
+        run.Output.ShouldContain("does not answer like PostgreSQL");
+    }
+
+    [Test]
     public void Another_failure_names_both_log_files()
     {
         FailingApi("Unhandled exception. System.InvalidOperationException: something else");

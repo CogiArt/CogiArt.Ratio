@@ -124,7 +124,7 @@ function Get-DatabaseProblem {
         }
         return "the database is not reachable on port $port (is PostgreSQL running, and on this port?)"
     }
-    if ($text -match 'Received unexpected backend message|Npgsql\.NpgsqlException[^\r\n]*Exception while (reading|writing)') {
+    if ($text -match 'Received unexpected backend message|Npgsql\.NpgsqlException[^\r\n]*(Exception while (reading|writing)|The operation has timed out)') {
         return 'the database port does not answer like PostgreSQL (wrong port?)'
     }
     return $null
