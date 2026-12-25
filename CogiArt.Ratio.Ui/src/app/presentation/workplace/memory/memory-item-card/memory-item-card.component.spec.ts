@@ -208,20 +208,20 @@ describe('MemoryItemCardComponent', () => {
     request.flush(memoryOverview());
   });
 
-  it('shows the dates as year-month-day in every UI language', () => {
+  it('writes the dates in the format of the UI language', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', { 'ratio.memory.created': 'Seit {{date}}', 'ratio.memory.review': 'Prüfen am {{date}}' });
     translate.setTranslation('fr', { 'ratio.memory.created': 'Depuis le {{date}}', 'ratio.memory.review': 'À revoir le {{date}}' });
     translate.use('de');
     const { fixture, element } = render();
 
-    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('Seit 2026-12-19');
-    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('Prüfen am 2027-06-17');
+    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('Seit 19.12.2026');
+    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('Prüfen am 17.06.2027');
 
     translate.use('fr');
     fixture.detectChanges();
-    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('Depuis le 2026-12-19');
-    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('À revoir le 2027-06-17');
+    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('Depuis le 19 déc. 2026');
+    expect(element.querySelector('.ratio-memory-dates')?.textContent).toContain('À revoir le 17 juin 2027');
   });
 
   describe('a full memory on a kind change', () => {

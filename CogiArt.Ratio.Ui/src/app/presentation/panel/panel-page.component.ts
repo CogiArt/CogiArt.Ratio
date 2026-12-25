@@ -7,7 +7,8 @@
  * query parameter order when it starts. It takes over the current conversation of the server when it starts and whenever it becomes
  * visible (at start the run of the address wins over another one, and it is never dropped by a later read; when the server no longer knows it,
  * the current conversation is taken instead). When the bar says a request was refused because a card waits, it takes the current
- * conversation, which is the waiting one. A sign-out in another window empties the panel at once. New conversation closes it on the server first (after a dialog while a card waits) and is not offered while a run is being read. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
+ * conversation, which is the waiting one. A sign-out in another window empties the panel at once. New conversation closes it on the server first (after a dialog while a card waits) and is not offered while a run is being read. While no run works or waits, the hints about connections are read anew (when a shown
+ * run has some and when the window becomes visible), so a hint that is no longer true goes. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
  * (notices have no settings button) and closes by the × control or Escape (not while a dialog is open) through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
@@ -17,7 +18,7 @@
  * @param order - The id of a run to show at start; anything that is no id is ignored
  */
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, Injector, input, OnInit, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
@@ -26,6 +27,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { PanelRunIntakeService } from '../../application/panel/panel-run-intake.service';
+import { ReadinessService } from '../../application/runs/readiness.service';
 import { RunConversationService } from '../../application/runs/run-conversation.service';
 import { pageAccess } from '../../application/session/page-access.helper';
 import { ShellSignalService } from '../../application/shell/shell-signal.service';
@@ -33,6 +35,7 @@ import { SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../domain/constants
 import { BAR_ACCESS_TEXT_KEYS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
 import { PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } from '../../domain/constants/panel.constants';
 import { SettingsSection } from '../../domain/constants/settings-sections.constants';
+import { ConnectionNotice } from '../../domain/models/runs/connection-notice.interface';
 import { ConnectionNoticesComponent } from '../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../shared/conversation-log/conversation-log.component';
 import { NewConversationQuestionService } from '../shared/new-conversation-question.service';
@@ -75,6 +78,10 @@ export class PanelPageComponent implements OnInit {
   readonly reading = computed(() => this.intake.reading() || this.conversation.restoring());
   readonly cancellable = computed(() => this.conversation.working() || this.conversation.waiting());
   readonly emptyKey = computed(() => (this.intake.expired() ? PANEL_EXPIRED_KEY : PANEL_EMPTY_KEY));
+  private readonly readiness = inject(ReadinessService);
+  private readonly current = signal<readonly ConnectionNotice[] | null>(null);
+  private readonly idle = computed(() => !this.conversation.working() && !this.conversation.waiting());
+  readonly connectionNotices = computed(() => (this.idle() ? (this.current() ?? this.conversation.notices()) : this.conversation.notices()));
   private anchor: string | null = null;
   private ordered: string | null = null;
 
@@ -93,6 +100,14 @@ export class PanelPageComponent implements OnInit {
       this.shellNotice();
       untracked(() => {
         if (this.conversation.waiting()) this.conversation.holdCards();
+      });
+    });
+    effect(() => {
+      const stored = this.conversation.notices();
+      const idle = this.idle();
+      untracked(() => {
+        this.current.set(null);
+        if (idle && stored.length > 0) this.readNotices();
       });
     });
     effect(() => {
@@ -127,6 +142,7 @@ export class PanelPageComponent implements OnInit {
     if (this.document.visibilityState !== PAGE_VISIBLE) return;
     this.recheckSession();
     this.conversation.reloadShownMemory();
+    if (this.idle() && this.conversation.notices().length > 0) this.readNotices();
     if (this.access() === BarAccessState.READY) this.takeCurrent();
   }
 
@@ -187,6 +203,11 @@ export class PanelPageComponent implements OnInit {
     this.ordered = null;
     this.conversation.touch();
     if (this.access() === BarAccessState.READY) this.takeCurrent();
+  }
+
+  /** A run keeps the notices of its own time; what the owner changed since is only known to a new read. */
+  private readNotices(): void {
+    this.readiness.read().subscribe((notices) => this.current.set(notices));
   }
 
   private takeCurrent(): void {

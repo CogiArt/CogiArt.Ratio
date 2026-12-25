@@ -491,7 +491,7 @@ describe('MainPageComponent', () => {
 
     const notices = Array.from(element.querySelectorAll('.ratio-call-notice'));
     expect(notices.map((node) => node.textContent?.trim())).toEqual([
-      'may have been carried out, check in Dictor (create_draft)',
+      'may have been carried out, check in Dictor (ratio.tool.create_draft)',
       'not carried out in Dictor, confirm again',
     ]);
     expect(notices[0].classList.contains('ratio-call-notice-unknown')).toBe(true);

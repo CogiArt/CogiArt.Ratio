@@ -3,7 +3,7 @@
 /**
  * The values of the start page "Conversations": the list route, the filter choices (each a real state of a conversation), the label
  * of each chip, the texts of a card, the query parameter that opens a conversation and its value for the current one, how often the
- * list is read again while a conversation works and how long after a waiting card ran out, and the format of a card's time.
+ * list is read again while a conversation works and how long after a waiting card ran out.
  */
 export const CONVERSATIONS_PATH = '/api/conversations';
 export const CONVERSATION_PARAMETER = 'conversation';
@@ -43,4 +43,4 @@ export const SEARCH_PLACEHOLDER_KEY = 'ratio.conversations.search';
 export const CANCELLED_REASON = 'Cancelled';
 export const LIST_REFRESH_WORKING_MS = 2000;
 export const LIST_REFRESH_AFTER_EXPIRY_MS = 1000;
-export const CARD_TIME_FORMAT = 'yyyy-MM-dd HH:mm';
+

@@ -43,7 +43,7 @@
         </button>
       </p>
     }
-    <ratio-connection-notices [notices]="conversation.notices()" [linkable]="!hosted()" (openSettings)="openSettings($event)" />
+    <ratio-connection-notices [notices]="connectionNotices()" [linkable]="!hosted()" (openSettings)="openSettings($event)" />
     <ratio-conversation-log [emptyKey]="emptyKey()" />
     @if (conversation.activityKey(); as key) {
       <p id="ratio-panel-activity" class="ratio-panel-status" role="status">

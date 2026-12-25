@@ -7,22 +7,30 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Decides which writing calls of a run the owner gets a notice for (<see cref="CallNoticeView"/>). A confirmed call: unknown outcome
 /// (the library's <see cref="McpClientCallOutcome.OutcomeUnknown"/>, an interruption after which it may have run, or an outcome this
-/// version does not know), not run with its confirmation used up (cancelled before it left Ratio, or expired), or not run because it
-/// was refused or did not reach the app (the outcomes the library gives a write only when it did not leave Ratio or was refused). A
+/// version does not know), not run with its confirmation used up (cancelled before it left Ratio, or expired), or not run (the outcomes the library
+/// gives a write only when it did not leave Ratio or was refused): refused by the app, the app does not answer, or not sent by Ratio. A
 /// call of the model: the library refused an identical write of the run, or its outcome is unknown.
 /// </summary>
 public static class CallNotices
 {
-    private static readonly HashSet<McpClientCallOutcome> NotRun =
+    private static readonly HashSet<McpClientCallOutcome> Refused =
+    [
+        McpClientCallOutcome.Unauthorized, McpClientCallOutcome.ProtocolError,
+    ];
+
+    private static readonly HashSet<McpClientCallOutcome> NotReached =
+    [
+        McpClientCallOutcome.Unreachable, McpClientCallOutcome.Timeout, McpClientCallOutcome.ServerError,
+    ];
+
+    private static readonly HashSet<McpClientCallOutcome> NotSent =
     [
         McpClientCallOutcome.ToolUnknown, McpClientCallOutcome.ToolOff, McpClientCallOutcome.ToolChanged,
         McpClientCallOutcome.ConnectionDisabled, McpClientCallOutcome.CallBudgetExceeded, McpClientCallOutcome.Busy,
         McpClientCallOutcome.RepeatedWriteRefused, McpClientCallOutcome.ArgumentsTooLarge, McpClientCallOutcome.ArgumentsInvalid,
-        McpClientCallOutcome.SecretInArguments, McpClientCallOutcome.Unauthorized, McpClientCallOutcome.Unreachable,
-        McpClientCallOutcome.AddressRefused, McpClientCallOutcome.Redirected, McpClientCallOutcome.Timeout,
-        McpClientCallOutcome.ResponseTooLarge, McpClientCallOutcome.ProtocolError, McpClientCallOutcome.ServerError,
-        McpClientCallOutcome.Declined, McpClientCallOutcome.TokenUnreadable, McpClientCallOutcome.TooManyPendingCalls,
-        McpClientCallOutcome.ServerChanged,
+        McpClientCallOutcome.SecretInArguments, McpClientCallOutcome.AddressRefused, McpClientCallOutcome.Redirected,
+        McpClientCallOutcome.ResponseTooLarge, McpClientCallOutcome.Declined, McpClientCallOutcome.TokenUnreadable,
+        McpClientCallOutcome.TooManyPendingCalls, McpClientCallOutcome.ServerChanged,
     ];
 
     /// <param name="pending">The confirmation card the owner decided on</param>
@@ -56,7 +64,9 @@ public static class CallNotices
         {
             null or McpClientCallOutcome.Ok or McpClientCallOutcome.ToolError or McpClientCallOutcome.RequiresConfirmation => null,
             McpClientCallOutcome.PendingNotFound => CallNoticeKind.NewConfirmationNeeded,
-            { } outcome when NotRun.Contains(outcome) => CallNoticeKind.Refused,
+            { } outcome when Refused.Contains(outcome) => CallNoticeKind.Refused,
+            { } outcome when NotReached.Contains(outcome) => CallNoticeKind.NotReached,
+            { } outcome when NotSent.Contains(outcome) => CallNoticeKind.NotSent,
             _ => CallNoticeKind.OutcomeUnknown,
         };
     }

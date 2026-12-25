@@ -25,7 +25,7 @@
         }
       </div>
       @for (trace of tracesAt(run, $index + 1); track $index) {
-        <p class="ratio-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: trace.tool } }}</p>
+        <p class="ratio-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: (traceToolKey(trace.tool) | translate: { tool: trace.tool }) } }}</p>
       }
       @for (line of linesAt(run, $index + 1); track $index) {
         <p class="ratio-call-line" [class.ratio-call-line-failed]="line.kind !== looked">{{ callLineKey(line) | translate: { app: line.app } }}</p>
@@ -40,7 +40,7 @@
         }
         @if (pending.earlierCallMayHaveRun) {
           <p class="ratio-confirm-warning" role="alert">
-            {{ (pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run') | translate: { app: pending.connectionName, tool: pending.toolName } }}
+            {{ (pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run') | translate: { app: pending.connectionName, tool: (toolTextKey(pending.toolName) | translate) } }}
           </p>
         }
         <dl class="ratio-confirm-facts">
@@ -111,7 +111,7 @@
 
     @for (notice of run.callNotices; track $index) {
       <p class="ratio-call-notice card-outline" [class.ratio-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
-        {{ callNoticeKey(notice) | translate: { app: notice.app, tool: notice.tool, job: notice.jobId } }}
+        {{ callNoticeKey(notice) | translate: { app: notice.app, tool: (toolTextKey(notice.tool) | translate), job: notice.jobId } }}
       </p>
     }
 

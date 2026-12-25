@@ -33,7 +33,6 @@ export const MEMORY_LATE: RunMemoryState = 'Late';
 export const MEMORY_POLL_LIMIT = 90;
 export const MEMORY_ITEM_MAX_CHARS = 300;
 export const PERCENT = 100;
-export const MEMORY_DATE_FORMAT = 'yyyy-MM-dd';
 export const MEMORY_PATH = '/api/memory';
 export const CANDIDATES_SEGMENT = 'candidates';
 export const DECISION_SEGMENT = 'decision';

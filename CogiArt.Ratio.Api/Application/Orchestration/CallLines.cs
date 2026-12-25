@@ -7,7 +7,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Decides the line a call without a call notice (<see cref="CallNotices"/>) gets in the conversation, from its metadata only: a
 /// successful read says where Ratio looked (and whether entries of the list are missing), every failed call says so (a write with one
-/// kind, a read by what went wrong; an outcome this version does not know counts as not asked), a successful write and a waiting or
+/// kind, or its own when the app does not answer, a read by what went wrong; an outcome this version does not know counts as not asked), a successful write and a waiting or
 /// declined call get none.
 /// </summary>
 public static class CallLines
@@ -24,6 +24,7 @@ public static class CallLines
         McpClientCallOutcome.Ok when partlyWithheld => CallLineKind.PartlyWithheld,
         McpClientCallOutcome.Ok when working => CallLineKind.StillWorking,
         McpClientCallOutcome.Ok => reads ? CallLineKind.Looked : null,
+        McpClientCallOutcome.Unreachable or McpClientCallOutcome.Timeout or McpClientCallOutcome.ServerError when !reads => CallLineKind.NotReached,
         _ when !reads => CallLineKind.WriteFailed,
         McpClientCallOutcome.ToolError => CallLineKind.AnswerError,
         McpClientCallOutcome.Unreachable or McpClientCallOutcome.Timeout or McpClientCallOutcome.ServerError

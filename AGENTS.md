@@ -638,7 +638,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   names and every button has an aria-label including the card text. The request segment type `RequestSegmentKind` allows only
   `Speech` and `Pasted` (the view type may keep `Unclassified`). The memory page has its own "memory full" text without the pointer to
   itself (`error.full-on-page`); German uses "Gedächtnis" consistently. Every card shows the stored text and the owner's
-  original sentence. The memory page shows dates as year-month-day on purpose (ISO, because the app registers no locale data).
+  original sentence. Dates in the UI (memory page, conversation list, card sources) are written in the format of the chosen language (Intl medium date; `domain/helpers/source-date.helper.ts` and `KcTimestampPipe`).
 - **Golden set:** `CogiArt.Ratio.Tests/Memory/Golden/memory-golden-set.json`; a new language needs JSON entries only. The real-model
   measurement runs only with `RATIO_GOLDEN_PROVIDER`, `RATIO_GOLDEN_API_KEY`, `RATIO_GOLDEN_MODEL` (and
   `RATIO_GOLDEN_WEAK_MODEL`); it reports hit rates per language and never fails on quality.

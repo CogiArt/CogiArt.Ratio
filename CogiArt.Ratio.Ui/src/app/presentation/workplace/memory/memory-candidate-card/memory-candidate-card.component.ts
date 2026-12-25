@@ -7,6 +7,7 @@
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
  * @param changed - Emits the overview the server answered with after a decision
+ * @param kept - Emits before changed when the decision kept the text (Keep or the owner's own text)
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
  * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
  * @param refused - Emits after any other refusal (HTTP 409), so a card under a run can read its run's memory part again
@@ -63,6 +64,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly candidate = input.required<MemoryCandidate>();
   readonly onPage = input(false);
   readonly changed = output<MemoryOverview>();
+  readonly kept = output<void>();
   readonly reloaded = output<MemoryOverview>();
   readonly refused = output<void>();
   readonly lapsed = output<void>();
@@ -100,7 +102,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   }
 
   accept(): void {
-    this.send(this.service.decide(this.candidate().id, ACCEPT, null));
+    this.send(this.service.decide(this.candidate().id, ACCEPT, null), true);
   }
 
   startEdit(): void {
@@ -153,7 +155,7 @@ export class MemoryCandidateCardComponent implements OnInit {
 
   save(): void {
     const keywords = this.anchoredDraft() ? { keywords: splitKeywords(this.keywordsDraft()) } : {};
-    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords }));
+    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords }), true);
   }
 
   reject(): void {
@@ -164,7 +166,7 @@ export class MemoryCandidateCardComponent implements OnInit {
     this.send(this.service.deleteCandidate(this.candidate().id));
   }
 
-  private send(request: Observable<MemoryOverview>): void {
+  private send(request: Observable<MemoryOverview>, keeps = false): void {
     this.started.emit();
     this.busy.set(true);
     this.errorKey.set(null);
@@ -172,6 +174,7 @@ export class MemoryCandidateCardComponent implements OnInit {
       next: (overview) => {
         this.busy.set(false);
         this.editing.set(false);
+        if (keeps) this.kept.emit();
         this.changed.emit(overview);
       },
       error: (error: unknown) => {

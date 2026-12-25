@@ -9,6 +9,10 @@
   gap: var(--spaceXs);
 }
 
+.ratio-chat-status-below {
+  padding: var(--spaceXs) var(--spaceLg) 0;
+}
+
 .ratio-chat-status-line {
   max-width: 40%;
   min-width: 0;

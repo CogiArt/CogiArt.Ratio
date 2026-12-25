@@ -7,20 +7,20 @@
  * @param emptyKey - The text while there is no conversation at all
  * @param opened - The conversation the owner opened
  */
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { KcIconChatComponent, KcNoteCardComponent, KcPageTitleComponent } from '@cogiart/common/frame';
+import { KcTimestampPipe } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationsStore } from '../../../../application/conversations/conversations.store';
-import { CARD_TIME_FORMAT } from '../../../../domain/constants/conversation.constants';
 import { CHAT_EMPTY_KEY } from '../../../../domain/constants/run.constants';
 import { chipsOf, sentenceOf, todoOf } from '../../../../domain/helpers/conversation-card.helper';
 import { ConversationOverview } from '../../../../domain/models/conversations/conversation-overview.interface';
+import { uiLanguage } from '../../../shared/ui-language.helper';
 import { ConversationText } from '../../../../domain/models/conversations/conversation-text.interface';
 
 @Component({
   selector: 'ratio-conversation-list',
-  imports: [TranslateModule, DatePipe, KcPageTitleComponent, KcNoteCardComponent, KcIconChatComponent],
+  imports: [TranslateModule, KcTimestampPipe, KcPageTitleComponent, KcNoteCardComponent, KcIconChatComponent],
   templateUrl: './conversation-list.component.html',
   styleUrl: './conversation-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,7 +31,7 @@ export class ConversationListComponent {
   readonly emptyKey = input(CHAT_EMPTY_KEY);
   readonly opened = output<ConversationOverview>();
 
-  protected readonly timeFormat = CARD_TIME_FORMAT;
+  protected readonly language = uiLanguage();
   protected readonly chipsOf = chipsOf;
   protected readonly todoOf = todoOf;
 

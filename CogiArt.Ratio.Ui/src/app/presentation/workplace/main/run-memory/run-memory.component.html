@@ -29,10 +29,13 @@
     }
   </section>
 }
+@if (saved()) {
+  <p class="ratio-run-memory-notice ratio-run-memory-saved" role="status">{{ 'ratio.memory.saved' | translate }}</p>
+}
 @for (candidate of offered(); track candidate.id) {
   <section class="ratio-run-memory-section">
     <h3 class="ratio-run-memory-title">{{ 'ratio.memory.candidate.title' | translate }}</h3>
-    <ratio-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
+    <ratio-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (kept)="saved.set(true)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
   </section>
 }
 @if (lapsedNotice()) {
@@ -40,7 +43,7 @@
 }
 @if (memory().activeItems.length > 0) {
   <details class="ratio-run-memory-active">
-    <summary>{{ 'ratio.memory.active-in-run' | translate: { count: memory().activeItems.length } }}</summary>
+    <summary>{{ (memory().activeItems.length === 1 ? 'ratio.memory.active-in-run-one' : 'ratio.memory.active-in-run') | translate: { count: memory().activeItems.length } }}</summary>
     <ul>
       @for (item of memory().activeItems; track item.id) {
         <li>

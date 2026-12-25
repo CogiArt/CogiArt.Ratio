@@ -10,6 +10,7 @@
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed
  * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
  * @param errorKey - The i18n key of a failed load, or null
+ * @param saved - True after a proposal was kept, so the page says it is remembered
  * @param withdrawnOpen - Whether the withdrawn items are unfolded (closed when the page opens)
  * @param rejectedOpen - Whether the rejected and expired proposals are unfolded (closed when the page opens)
  */
@@ -37,6 +38,7 @@ export class MemoryPageComponent implements OnInit {
 
   readonly overview = signal<MemoryOverview | null>(null);
   readonly errorKey = signal<string | null>(null);
+  readonly saved = signal(false);
   readonly withdrawnOpen = signal(false);
   readonly rejectedOpen = signal(false);
   readonly waiting = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_WAITING) ?? []);

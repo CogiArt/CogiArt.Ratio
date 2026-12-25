@@ -26,7 +26,7 @@
           (click)="opened.emit(conversation)"
         >
           <kc-icon-chat kcNoteCardIcon />
-          <time kcNoteCardMeta [attr.datetime]="conversation.startedUtc">{{ conversation.startedUtc | date: timeFormat }}</time>
+          <time kcNoteCardMeta [attr.datetime]="conversation.startedUtc">{{ conversation.startedUtc | kcTimestamp: language() }}</time>
           <ng-container ngProjectAs="[kcNoteCardBadges]">
             @for (chip of chipsOf(conversation); track chip.key) {
               <span class="chip" [class]="'chip ratio-chip-' + chip.tone + (chip.tone === 'waiting' || chip.tone === 'check' ? ' chip-attention' : '')">{{ chip.key | translate }}</span>

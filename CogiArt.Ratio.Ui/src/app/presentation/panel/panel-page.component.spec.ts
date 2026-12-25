@@ -53,6 +53,7 @@ describe('the chat panel', () => {
   afterEach(() => {
     restoreLayout();
     TestBed.inject(HttpTestingController).match('/api/runs/current');
+    TestBed.inject(HttpTestingController).match('/api/readiness');
     TestBed.inject(HttpTestingController).verify();
     vi.useRealTimers();
   });
@@ -94,6 +95,17 @@ describe('the chat panel', () => {
       expect(find(absent), absent).toBeNull();
     }
     expect(document.documentElement.classList.contains('ratio-panel-page')).toBe(true);
+  });
+
+  it('reads the hints anew for a settled run and drops one that is no longer true', async () => {
+    await mount('/panel?order=' + FIRST);
+    read(answered(FIRST, 'Here it is'));
+    expect(text()).toContain('ratio.notice.not-connected');
+
+    for (const request of http().match('/api/readiness')) request.flush({ notices: [] });
+    refresh();
+
+    expect(text()).not.toContain('ratio.notice.not-connected');
   });
 
   it('reads the run of the query parameter order', async () => {

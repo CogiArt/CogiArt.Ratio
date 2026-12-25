@@ -40,12 +40,16 @@
       <p id="ratio-memory-empty" class="ratio-memory-empty">{{ 'ratio.memory.page.empty' | translate }}</p>
     }
 
+    @if (saved()) {
+      <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ 'ratio.memory.saved' | translate }}</p>
+    }
+
     @if (waiting().length > 0) {
       <section id="ratio-memory-waiting">
         <kc-section-header [heading]="'ratio.memory.page.waiting' | translate" />
         <div class="card-grid ratio-memory-cards">
           @for (candidate of waiting(); track candidate.id) {
-            <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" />
+            <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set(true)" />
           }
         </div>
       </section>

@@ -25,9 +25,11 @@ public class CallNoticesTests
     [TestCase(McpClientCallOutcome.PendingNotFound, CallNoticeKind.NewConfirmationNeeded)]
     [TestCase(McpClientCallOutcome.ProtocolError, CallNoticeKind.Refused)]
     [TestCase(McpClientCallOutcome.Unauthorized, CallNoticeKind.Refused)]
-    [TestCase(McpClientCallOutcome.Unreachable, CallNoticeKind.Refused)]
-    [TestCase(McpClientCallOutcome.Timeout, CallNoticeKind.Refused)]
-    [TestCase(McpClientCallOutcome.ToolChanged, CallNoticeKind.Refused)]
+    [TestCase(McpClientCallOutcome.Unreachable, CallNoticeKind.NotReached)]
+    [TestCase(McpClientCallOutcome.Timeout, CallNoticeKind.NotReached)]
+    [TestCase(McpClientCallOutcome.ServerError, CallNoticeKind.NotReached)]
+    [TestCase(McpClientCallOutcome.ToolChanged, CallNoticeKind.NotSent)]
+    [TestCase(McpClientCallOutcome.ConnectionDisabled, CallNoticeKind.NotSent)]
     [TestCase((McpClientCallOutcome)99, CallNoticeKind.OutcomeUnknown)]
     public void A_confirmed_call_that_ended_without_a_result_gets_its_notice(McpClientCallOutcome outcome, CallNoticeKind expected)
     {

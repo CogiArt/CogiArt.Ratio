@@ -24,37 +24,15 @@
   (dictated)="dictated($event)"
 >
   @if (activityKey() || waiting() || errorKey() || sendHeldKey() || voice.failureKey()) {
-    <div kcBarStatus class="ratio-chat-status" [class.ratio-chat-status-line]="shellControls()">
-      @if (activityKey(); as key) {
-        <p id="ratio-chat-working" class="ratio-chat-working" role="status" [attr.title]="shellControls() ? (key | translate) : null">
-          <span class="spinner-border spinner-border-sm ratio-chat-spinner" aria-hidden="true"></span>
-          {{ key | translate }}
-        </p>
-      }
-
-      @if (waiting()) {
-        <p id="ratio-chat-decide-first" class="ratio-chat-hint">{{ 'ratio.chat.decide-first' | translate }}</p>
-      }
-
-      @if (sendHeldKey(); as key) {
-        <p id="ratio-chat-send-held" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
-      }
-
-      @if (!errorKey() && !sendHeldKey() && voice.failureKey(); as key) {
-        <p id="ratio-chat-voice-hint" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
-      }
-
-      @if (errorKey(); as key) {
-        <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (errorDetailKey() ?? key | translate: errorParams()) : null">
-          @if (errorDetailKey(); as detail) {
-            <span aria-hidden="true">{{ key | translate: errorParams() }}</span>
-            <span class="sr-only">{{ detail | translate: errorParams() }}</span>
-          } @else {
-            {{ key | translate: errorParams() }}
-          }
-        </p>
-      }
-    </div>
+    @if (shellControls()) {
+      <div kcBarStatus class="ratio-chat-status ratio-chat-status-line">
+        <ng-container *ngTemplateOutlet="status" />
+      </div>
+    } @else {
+      <div kcBarBelow class="ratio-chat-status ratio-chat-status-below">
+        <ng-container *ngTemplateOutlet="status" />
+      </div>
+    }
   }
 
   @if (segments().length > 0) {
@@ -157,3 +135,35 @@
     </button>
   }
 </kc-bar>
+
+<ng-template #status>
+  @if (activityKey(); as key) {
+    <p id="ratio-chat-working" class="ratio-chat-working" role="status" [attr.title]="shellControls() ? (key | translate) : null">
+      <span class="spinner-border spinner-border-sm ratio-chat-spinner" aria-hidden="true"></span>
+      {{ key | translate }}
+    </p>
+  }
+
+  @if (waiting()) {
+    <p id="ratio-chat-decide-first" class="ratio-chat-hint">{{ 'ratio.chat.decide-first' | translate }}</p>
+  }
+
+  @if (sendHeldKey(); as key) {
+    <p id="ratio-chat-send-held" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
+  }
+
+  @if (!errorKey() && !sendHeldKey() && voice.failureKey(); as key) {
+    <p id="ratio-chat-voice-hint" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
+  }
+
+  @if (errorKey(); as key) {
+    <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (errorDetailKey() ?? key | translate: errorParams()) : null">
+      @if (errorDetailKey(); as detail) {
+        <span aria-hidden="true">{{ key | translate: errorParams() }}</span>
+        <span class="sr-only">{{ detail | translate: errorParams() }}</span>
+      } @else {
+        {{ key | translate: errorParams() }}
+      }
+    </p>
+  }
+</ng-template>
