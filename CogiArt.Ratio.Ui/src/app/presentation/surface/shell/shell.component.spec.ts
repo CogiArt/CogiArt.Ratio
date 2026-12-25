@@ -87,6 +87,7 @@ describe('ShellComponent', () => {
       const { fixture, element } = await signedIn('/settings');
       const frame = fixture.debugElement.query(By.directive(KcAppFrameComponent)).componentInstance as KcAppFrameComponent;
       expect(frame.sharedInHouse()).toBe(true);
+      expect(frame.pages().map((page) => `${page.id}: ${page.symbol}`)).toEqual(['main: chat', 'memory: book-open']);
       expect(frame.settingsSections().map((section) => `${section.id}: ${section.path}#${section.fragment}`)).toEqual([
         'connections: /settings#ratio-settings-mcp-client-heading',
         'ai: /settings#ratio-settings-ai-heading',

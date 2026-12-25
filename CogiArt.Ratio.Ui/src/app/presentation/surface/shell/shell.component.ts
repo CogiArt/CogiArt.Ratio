@@ -86,7 +86,7 @@ export class ShellComponent {
 
   protected readonly logoLabel = computed(() => this.text(SHELL_APP_NAME_KEY));
   protected readonly pages = computed<readonly KcFramePage[]>(() =>
-    SHELL_PAGES.map(({ id, path, labelKey, icon }) => ({ id, path, icon, label: this.text(labelKey) })),
+    SHELL_PAGES.map(({ id, path, labelKey, icon, symbol }) => ({ id, path, icon, symbol, label: this.text(labelKey) })),
   );
   protected readonly footerLinks = computed<readonly KcFrameLink[]>(() => [
     { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
