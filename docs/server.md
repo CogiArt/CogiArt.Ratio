@@ -125,7 +125,8 @@ the archive's SHA-256.
 6. `ratio-install-release <archive> <sha256>`, then put your address into `/etc/caddy/ratio-allowlist.caddy` and reload Caddy.
 7. `ratio-join-house` (above). Only an install without a house has a setup of its own: `ratio-owner --setup-link` shows its link.
 
-Upgrade: `ratio-install-release` with the next archive and the sum of its build run. It installs the app only. Back:
+Upgrade: `ratio-install-release` with the next archive and the sum of its build run. Before anything is switched it asks
+the new release whether it opens the key ring and the stored secrets (`--check-key-ring`). It installs the app only. Back:
 `ratio-install-release --rollback`. Backup and restore: `ratio-backup`, `ratio-restore <dump> --identity <key> [--files]`.
 
 **After an upgrade run setup once more** when `deploy/app.conf` or `deploy/server` changed (a new release says so at the end of its
