@@ -7,9 +7,10 @@
  * Ratio's prefix: the theme, the language and the speech input preferences of this device (microphone id and name, speech pause, talk
  * mode, the speech interruption switch) and which explanations are open. None of them is a secret or a session. The one file that
  * names the bearer header is the connection example of the MCP token card of CogiArt.Common: it builds the text the owner copies into
- * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. Two files of CogiArt.Common touch sessionStorage, for
+ * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. Three files of CogiArt.Common touch sessionStorage, for
  * this window and without a secret or a session: the reload after an update remembers which address was loaded again and when, so that it
- * never loops, and the sign-in at the house keeps the path of the page the owner wanted until the way back, and nothing of the answer.
+ * never loops, and the sign-in at the house keeps the path of the page the owner wanted until the way back, and nothing of the answer; the
+ * page that loads a new version by itself keeps the paths of the main scripts it tried, so it never loops.
  */
 import { readFileSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
@@ -26,8 +27,11 @@ const STORAGE_KEY_TYPE = `${COMMON_UI_SOURCES}/core/kc-storage-key.type.ts`;
 const MCP_SNIPPET_HELPER = `${COMMON_UI_SOURCES}/mcp/shared/mcp-connection-snippets.helper.ts`;
 const RELOAD_MARKS = `${COMMON_UI_SOURCES}/reload/kc-reload-after-update.service.ts`;
 const RELOAD_CONSTANTS = `${COMMON_UI_SOURCES}/reload/kc-reload.constants.ts`;
+// Without this mark a server that keeps answering with a new script name would load the page again and again.
+const PAGE_UPDATE = `${COMMON_UI_SOURCES}/core/page-update/kc-page-update.service.ts`;
+const PAGE_UPDATE_CONSTANTS = `${COMMON_UI_SOURCES}/core/page-update/kc-page-update.constants.ts`;
 const HOUSE_WANTED_PAGE = `${COMMON_UI_SOURCES}/house-return/kc-house-wanted-page.helper.ts`;
-const SESSION_STORAGE_FILES: readonly string[] = [RELOAD_MARKS, HOUSE_WANTED_PAGE];
+const SESSION_STORAGE_FILES: readonly string[] = [RELOAD_MARKS, HOUSE_WANTED_PAGE, PAGE_UPDATE];
 const RELOAD_MARKS_DECLARATION = "export const KC_RELOAD_MARKS_KEY = 'kc.reload-after-update';";
 const STORAGE_KEY_UNION = /=\s*([^;]+);/;
 const ALLOWED_STORAGE_KEYS: readonly string[] = [
@@ -123,6 +127,20 @@ describe('cookie-only session', () => {
     expect(source.match(/\bsessionStorage\b/g)).toHaveLength(calls.length);
     expect(calls.sort()).toEqual(['getItem WANTED_KEY', 'removeItem WANTED_KEY', 'setItem WANTED_KEY, path']);
     expect(source).toContain('path.startsWith(KC_HOUSE_RETURN_PATH)');
+  });
+
+  it('lets the page that loads a new version keep only the paths of main scripts in sessionStorage', () => {
+    const source = files.find((file) => file.path === PAGE_UPDATE)?.source ?? '';
+    const calls = [...source.matchAll(/sessionStorage\.(\w+\([^;]*);/g)].map((match) => match[1]);
+
+    expect(source.match(/\bsessionStorage\b/g)).toHaveLength(calls.length);
+    expect(calls).toEqual([
+      "getItem(KC_PAGE_UPDATE_TRIED_KEY) ?? '').split('\\n')",
+      "setItem(KC_PAGE_UPDATE_TRIED_KEY, [...tried, found].join('\\n'))",
+    ]);
+    expect(source).toContain('this.reload(view, found.pathname)');
+    expect(source.match(/this\.reload\(/g)).toHaveLength(1);
+    expect(files.find((file) => file.path === PAGE_UPDATE_CONSTANTS)?.source).toContain("KC_PAGE_UPDATE_TRIED_KEY = 'kc-page-update-tried'");
   });
 
   it('uses localStorage only in the preference store of CogiArt.Common', () => {
