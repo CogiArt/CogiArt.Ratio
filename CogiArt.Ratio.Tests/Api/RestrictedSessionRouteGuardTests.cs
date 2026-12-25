@@ -36,6 +36,7 @@ public class RestrictedSessionRouteGuardTests
         "GET api/runs/current",
         "GET api/runs/{runId:guid}",
         "GET api/session/events",
+        "GET api/session/notices",
         "GET api/session/second-factor",
         "GET api/speech/glossary",
         "GET api/speech/settings",

@@ -418,7 +418,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`api/app-link/sign-in/fresh/start` and `/finish`, the library's). Before each such step Ratio asks the house about the session: without a
   proof 403 with `X-Kc-Fresh-Sign-In: required`, without an answer of the house `house-unreachable`. Password, authenticator and recovery
   codes belong to the house and stay `not-from-here`. An own sensitive route takes the library's `ProvenAtHouse()`; there is none yet.
-- Tests: `SignInLinkedApiTests`, `SignInAtHouseSettingTests`, `RatioReturnOriginTests`, `ReleaseCommandsGuardTests`, `app.routes.spec.ts`, `login-page.component.spec.ts`.
+- What the owner is told about the security of Ratio (connected to the house by root, the address of an AI provider changed) is kept by the
+  library (`OwnerNotices`, table `owner_notice`) until seen and stands above every page of the shell; a recovery session reads it only.
+- Tests: `OwnerNoticesApiTests`, `SignInLinkedApiTests`, `SignInAtHouseSettingTests`, `RatioReturnOriginTests`, `ReleaseCommandsGuardTests`, `app.routes.spec.ts`, `login-page.component.spec.ts`.
 
 ## AI providers from Auditus (AppLink, linked side; 2026-12-22)
 

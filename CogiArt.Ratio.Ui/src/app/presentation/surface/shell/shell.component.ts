@@ -12,7 +12,7 @@
  * mounted and is only hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a running run
  * survive a visit to another page. A request from outside the shell to open the settings at a section (the speech hint of the library's
  * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page. The frame
- * is the same inside the client shell; only the main page then leaves out its request input.
+ * shows the open security notices above every page and is the same inside the client shell; only the main page then leaves out its request input.
  * @param onMainPage - True while the router shows the main page
  * @param readiness - What is missing before the next request, read when the main page shows, becomes visible or a run ends
  * @param signingOut - True while the sign-out is on its way; a second click does nothing
@@ -21,7 +21,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
+import { KcOwnerNoticesComponent, SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
 import { KcAppFrameComponent, KcFrameFilterOption, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -55,7 +55,7 @@ const SIGNED_IN: SessionStateName = 'SignedIn';
 
 @Component({
   selector: 'ratio-shell',
-  imports: [KcAppFrameComponent, RouterOutlet, MainPageComponent, AttentionPanelComponent, TranslateModule],
+  imports: [KcAppFrameComponent, KcOwnerNoticesComponent, RouterOutlet, MainPageComponent, AttentionPanelComponent, TranslateModule],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -111,6 +111,17 @@ describe('ShellComponent', () => {
       expect(current()).toEqual(['kc-frame-nav-settings']);
     });
 
+    it('shows the open security notices above the main page and every other page', async () => {
+      const app = await signedIn();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/session/notices')
+        .flush({ notices: [{ id: 'a1', kind: 'AiAddressChanged', name: 'Example AI', occurredUtc: '2026-12-18T09:00:00Z' }], further: 0, oldestUtc: null });
+      app.fixture.detectChanges();
+      expect(app.element.querySelector('#ratio-shell-content > kc-owner-notices:first-child li')).not.toBeNull();
+      await app.go('/settings');
+      expect(app.element.querySelector('#ratio-shell-content > kc-owner-notices:first-child li')).not.toBeNull();
+    });
+
     it('opens the page of a nav link with a click', async () => {
       const app = await signedIn();
       (app.element.querySelector('#kc-frame-nav-settings') as HTMLAnchorElement).click();

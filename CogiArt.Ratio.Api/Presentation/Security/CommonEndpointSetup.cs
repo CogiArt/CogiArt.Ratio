@@ -9,6 +9,7 @@ using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.Llm;
 using CogiArt.Common.Api.McpClient.Endpoints;
+using CogiArt.Common.Api.OwnerNotices;
 using CogiArt.Common.Api.Preferences;
 using CogiArt.Common.Api.Speech;
 using CogiArt.Ratio.Api.Infrastructure.Storage;
@@ -19,7 +20,7 @@ namespace CogiArt.Ratio.Api.Presentation.Security;
 /// Maps the routes of the CogiArt.Common areas Ratio uses: the owner sign-in (setup, sign-in, sign-out, password, authenticator, sign-in
 /// log), the preferences, the speech settings (recognition, transcription, glossary), the LLM settings, the connections to other apps
 /// (McpClient) and the linked side of AppLink (the link to the app that manages the AI providers). Every preference, speech, LLM and
-/// AppLink route, reads included, is pinned to the owner's cookie scheme of the Auth area; the Auth and McpClient routes pin themselves.
+/// AppLink route and the security notices, reads included, is pinned to the owner's cookie scheme of the Auth area; the Auth and McpClient routes pin themselves.
 /// Connecting, applying and adopting a link, and adding an AI provider or sending a new address or key, need a fresh sign-in (<see cref="KcAppLinkFreshSignIn.LibraryAuth"/>): the library adds that demand
 /// after <c>RequireOwner</c>, which ignores the endpoint kind. Writes are in addition covered by the request guard header
 /// (<c>RequestGuardMiddleware</c>) and the library's Origin rule. Besides the session routes of the Auth area, these answer without a session: the
@@ -41,6 +42,7 @@ public static class CommonEndpointSetup
         app.MapCogiArtCommonMcpClient();
         app.MapCogiArtCommonAppLinkLinked(KcAuthOptions.DefaultSchemeName, KcAppLinkFreshSignIn.LibraryAuth, RequireOwner);
         app.MapCogiArtCommonSignInLinked((_, _) => { });
+        app.MapCogiArtCommonOwnerNotices(RequireOwner);
         return app;
     }
 
