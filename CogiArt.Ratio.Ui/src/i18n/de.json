@@ -204,6 +204,7 @@
   "ratio.memory.page.kept-share-kind-none": "{{kind}}: Noch keine Vorschläge",
   "ratio.memory.page.kept-share-kinds-label": "Anteil übernommener Vorschläge je Art",
   "ratio.memory.page.kept-share-none": "Noch keine Vorschläge",
+  "ratio.memory.page.keywords-only": "Ratio findet Erinnerungen zurzeit über Stichwörter. Die Suche nach Bedeutung kommt später dazu.",
   "ratio.memory.page.rejected": "Abgelehnt",
   "ratio.memory.page.title": "Gedächtnis",
   "ratio.memory.page.waiting": "Vorschläge",

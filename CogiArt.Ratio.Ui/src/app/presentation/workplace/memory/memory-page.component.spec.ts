@@ -15,11 +15,44 @@ describe('MemoryPageComponent', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function render() {
+  function render(search: { state: string; modelAvailable: boolean } | null = { state: 'Ready', modelAvailable: true }) {
     const fixture = TestBed.createComponent(MemoryPageComponent);
     fixture.detectChanges();
-    return { fixture, element: fixture.nativeElement as HTMLElement, controller: TestBed.inject(HttpTestingController) };
+    const controller = TestBed.inject(HttpTestingController);
+    const asked = controller.expectOne('/api/memory/vectors');
+    if (search) {
+      asked.flush(search);
+    } else {
+      asked.flush(null, { status: 500, statusText: 'Server Error' });
+    }
+    return { fixture, element: fixture.nativeElement as HTMLElement, controller };
   }
+
+  describe('note about the search by keywords', () => {
+    function note(search: { state: string; modelAvailable: boolean } | null): HTMLElement | null {
+      const { fixture, element, controller } = render(search);
+      controller.expectOne('/api/memory').flush(memoryOverview());
+      fixture.detectChanges();
+      return element.querySelector('#ratio-memory-keywords-only');
+    }
+
+    it.each([
+      { state: 'Ready', modelAvailable: false },
+      { state: 'ExtensionNotInstalled', modelAvailable: true },
+    ])('stands quietly while the search by meaning cannot be used ($state, model $modelAvailable)', (search) => {
+      const shown = note(search);
+      expect(shown?.textContent).toContain('ratio.memory.page.keywords-only');
+      expect(shown?.getAttribute('role')).toBeNull();
+    });
+
+    it('is absent once the search by meaning works', () => {
+      expect(note({ state: 'Ready', modelAvailable: true })).toBeNull();
+    });
+
+    it('is absent when the state cannot be read', () => {
+      expect(note(null)).toBeNull();
+    });
+  });
 
   it('loads the overview and shows proposals, active and withdrawn items, rejected proposals and the counts', () => {
     const { fixture, element, controller } = render();

@@ -2,6 +2,10 @@
   <kc-page-title class="ratio-memory-title" [heading]="'ratio.memory.page.title' | translate" headingId="ratio-memory-headline" />
   <p class="ratio-memory-intro">{{ 'ratio.memory.page.intro' | translate }}</p>
 
+  @if (keywordsOnly()) {
+    <p id="ratio-memory-keywords-only" class="ratio-memory-counts">{{ 'ratio.memory.page.keywords-only' | translate }}</p>
+  }
+
   @if (errorKey(); as key) {
     <p id="ratio-memory-error" class="ratio-memory-page-error" role="alert">{{ key | translate }}</p>
   }

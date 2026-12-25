@@ -8,9 +8,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, MEMORY_PATH, MemoryDecision, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
+import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
 import { MemoryChange } from '../../domain/models/memory/memory-change.interface';
 import { MemoryOverview } from '../../domain/models/memory/memory-overview.interface';
+import { MemorySearch } from '../../domain/models/memory/memory-search.interface';
 
 @Injectable({ providedIn: 'root' })
 export class MemoryService {
@@ -18,6 +19,10 @@ export class MemoryService {
 
   overview(): Observable<MemoryOverview> {
     return this.http.get<MemoryOverview>(MEMORY_PATH);
+  }
+
+  search(): Observable<MemorySearch> {
+    return this.http.get<MemorySearch>(`${MEMORY_PATH}/${VECTORS_SEGMENT}`);
   }
 
   decide(candidateId: string, decision: MemoryDecision, text: string | null, change: MemoryChange | null = null): Observable<MemoryOverview> {

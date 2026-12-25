@@ -204,6 +204,7 @@
   "ratio.memory.page.kept-share-kind-none": "{{kind}}: ancora nessuna proposta",
   "ratio.memory.page.kept-share-kinds-label": "Quota di proposte tenute per tipo",
   "ratio.memory.page.kept-share-none": "Ancora nessuna proposta",
+  "ratio.memory.page.keywords-only": "Per ora Ratio trova i ricordi tramite le parole chiave. La ricerca per significato arriverà più avanti.",
   "ratio.memory.page.rejected": "Rifiutate",
   "ratio.memory.page.title": "Memoria",
   "ratio.memory.page.waiting": "Proposte",

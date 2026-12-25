@@ -204,6 +204,7 @@
   "ratio.memory.page.kept-share-kind-none": "{{kind}} : pas encore de propositions",
   "ratio.memory.page.kept-share-kinds-label": "Part des propositions conservées par type",
   "ratio.memory.page.kept-share-none": "Pas encore de propositions",
+  "ratio.memory.page.keywords-only": "Pour l’instant, Ratio retrouve les souvenirs grâce aux mots-clés. La recherche par le sens viendra plus tard.",
   "ratio.memory.page.rejected": "Refusées",
   "ratio.memory.page.title": "Mémoire",
   "ratio.memory.page.waiting": "Propositions",

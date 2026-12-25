@@ -4,7 +4,8 @@
 # Rehearsal of the delivery that gives a server pgvector, on a throwaway Ubuntu machine (CI) with PostgreSQL 19 (postgresql19.sh):
 # from the release before, whose app.conf names no extension, to this one; back and forward; backup and restore with vectors, also
 # on the machine after everything of Ratio is removed, as on a new server. A second database stands for the other apps of the
-# server. No embedding model and no download of one: the vector the backups carry is made up.
+# server. No embedding model and no download of one: the vector the backups carry is made up. The keyword search is asked through a
+# run, with the stand-in of together_llm.py as the model that answers.
 # It creates users, databases and services and removes them again in part: never run it on a real server.
 #
 # Usage (as root): vectors.sh <folder with the archive of the release before> <folder with the archive of this release>
@@ -124,6 +125,31 @@ owner vectors Ready
 logged_since "$since" "no embedding model; memories are found by keywords only" || fail "no message about the missing model"
 expect "$(vectors)" "0 " "vectors without a model"
 echo "RESULT: upgrade done; pgvector $(extension), keywords only, the log says so."
+
+step "e) without an embedding model the sentence is found by its keyword"
+readonly llm_host=llm.local llm_port=8765
+grep -q " $llm_host\$" /etc/hosts || echo "127.0.0.1 $llm_host" >> /etc/hosts
+python3 -I "$here/together_llm.py" "$llm_port" > "$work/llm.log" 2>&1 &
+llm=$!
+trap 'kill "$llm" 2>/dev/null || true' EXIT
+printf '\nRatio__Hosting__AllowedPrivateEndpoints__0=%s:443\n' "$llm_host" >> /etc/ratio/ratio.env
+printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "$llm_host" "$llm_port" > /etc/caddy/sites/llm.caddy
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null && systemctl reload caddy
+# The proxy's certificate of the rehearsal has to be one the machine trusts, or .NET refuses the call.
+install -m 0644 /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt /usr/local/share/ca-certificates/rehearsal-caddy.crt
+update-ca-certificates > /dev/null
+for _ in $(seq 60); do curl -s --max-time 10 -o /dev/null -X POST -d '{}' "https://$llm_host/v1/chat/completions" && break; sleep 1; done
+systemctl restart ratio
+answers
+owner login
+owner stand-in
+readonly project="The rehearsal project is called Lighthouse."
+sql "INSERT INTO memory_items (id, owner_id, kind, text, origin_quote, origin, status, keywords, created_utc, changed_utc, review_utc)
+  SELECT gen_random_uuid(), id, 'Project', '$project', '$project', 'OwnerCommand', 'Active', ARRAY['Lighthouse'], now(), now(), now() + interval '1 year'
+  FROM owner_account" > /dev/null
+owner recall Lighthouse "$project"
+sql "DELETE FROM memory_items WHERE kind = 'Project'" > /dev/null
+echo "RESULT: the keyword search finds the sentence on the server."
 
 step "d) the other databases and PostgreSQL itself"
 neighbour > "$work/neighbour.after"

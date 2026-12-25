@@ -7,6 +7,7 @@
  * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so; none of these lines while the whole memory has no proposals). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
  * @param overview - The last overview, or null before it loaded
+ * @param keywordsOnly - True while the search by meaning cannot be used; a quiet line says that keywords are used for now
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed
  * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
  * @param errorKey - The i18n key of a failed load, or null
@@ -20,7 +21,7 @@ import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from './memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from './memory-item-card/memory-item-card.component';
-import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT } from '../../../domain/constants/memory.constants';
+import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT, VECTORS_READY } from '../../../domain/constants/memory.constants';
 import { memoryErrorKey } from '../../../application/memory/memory-error.helper';
 import { MemoryOverview } from '../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../application/memory/memory.service';
@@ -38,6 +39,7 @@ export class MemoryPageComponent implements OnInit {
 
   readonly overview = signal<MemoryOverview | null>(null);
   readonly errorKey = signal<string | null>(null);
+  readonly keywordsOnly = signal(false);
   readonly saved = signal(false);
   readonly withdrawnOpen = signal(false);
   readonly rejectedOpen = signal(false);
@@ -66,6 +68,14 @@ export class MemoryPageComponent implements OnInit {
       .subscribe({
         next: (overview) => this.overview.set(overview),
         error: (error: unknown) => this.errorKey.set(memoryErrorKey(error)),
+      });
+    this.service
+      .search()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (search) => this.keywordsOnly.set(search.state !== VECTORS_READY || !search.modelAvailable),
+        // Without an answer nothing is claimed about the search.
+        error: () => this.keywordsOnly.set(false),
       });
   }
 

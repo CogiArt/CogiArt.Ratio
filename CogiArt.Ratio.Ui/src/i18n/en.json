@@ -204,6 +204,7 @@
   "ratio.memory.page.kept-share-kind-none": "{{kind}}: No proposals yet",
   "ratio.memory.page.kept-share-kinds-label": "Share of kept proposals by kind",
   "ratio.memory.page.kept-share-none": "No proposals yet",
+  "ratio.memory.page.keywords-only": "For now Ratio finds memories by keywords. Search by meaning will be added later.",
   "ratio.memory.page.rejected": "Rejected",
   "ratio.memory.page.title": "Memory",
   "ratio.memory.page.waiting": "Proposals",

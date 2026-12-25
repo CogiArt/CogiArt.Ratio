@@ -9,7 +9,9 @@ import base64
 import hashlib
 import hmac
 import http.cookiejar
+import importlib.util
 import json
+import os
 import secrets
 import ssl
 import struct
@@ -80,6 +82,35 @@ def check_memory(client, state):
             sys.exit(f"The memory changed: {texts}")
 
 
+def stand_in(client):
+    """Enters the stand-in of together_llm.py as Ratio's model for its runs, the way together.py does it."""
+    spec = importlib.util.spec_from_file_location("together", os.path.join(os.path.dirname(os.path.abspath(__file__)), "together.py"))
+    together = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(together)
+    together.use_stand_in(client, "Ratio", "orchestration")
+
+
+def found_in_run(client, question, sentence):
+    """Asks and answers the keywords by which the run took the remembered sentence, or None when the run did not take it."""
+    run = client.json("/api/runs", {"segments": [{"kind": "Speech", "text": question}]})
+    for _ in range(TIMEOUT_SECONDS * 2):
+        if run["status"] != "Working":
+            break
+        time.sleep(0.5)
+        run = client.json(f"/api/runs/{run['id']}")
+    items = run["memory"]["activeItems"]
+    return next((item["matchedKeywords"] for item in items if item["text"] == sentence), None)
+
+
+def recall(client, keyword, sentence):
+    """The search by keywords alone: a question with the word finds the sentence, one without it does not."""
+    if found_in_run(client, "What is the weather like today?", sentence) is not None:
+        sys.exit("A question without the keyword took the sentence.")
+    matched = found_in_run(client, f"What do you remember about {keyword}?", sentence)
+    if matched != [keyword]:
+        sys.exit(f"The question with the keyword did not find the sentence by it: {matched}")
+
+
 def setup(client, state, link):
     setup_code = link.strip().split("#code=", 1)[1]
     enrolment = client.json("/api/session/setup/authenticator", {"setupCode": setup_code})
@@ -122,6 +153,12 @@ def main():
         answer = client.json("/api/memory/vectors")
         if str(answer["state"]).lower() != sys.argv[4].lower() or answer["modelAvailable"]:
             sys.exit(f"Meaning search: {answer['state']}, model {answer['modelAvailable']}; expected {sys.argv[4]} without a model")
+    elif step == "stand-in":
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        stand_in(client)
+    elif step == "recall":
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        recall(client, sys.argv[4], sys.argv[5])
     elif step == "no-owner":
         answer = client.json("/api/session")
         if answer["state"] != "SetupRequired":
