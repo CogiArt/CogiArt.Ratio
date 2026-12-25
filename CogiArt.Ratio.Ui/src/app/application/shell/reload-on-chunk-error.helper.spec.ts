@@ -1,7 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, inject, signal } from '@angular/core';
+import { ApplicationInitStatus, Component, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withNavigationErrorHandler } from '@angular/router';
 import { KcUnsavedInputService } from '@cogiart/common/core';
@@ -135,6 +135,7 @@ describe('reload after an update and the work in the composer', () => {
 
   it('is what the app does when a page cannot be loaded', async () => {
     TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting(), loader()] });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
     TestBed.inject(Router).resetConfig([{ path: 'settings', loadComponent: failing }]);
 
     await fail();
