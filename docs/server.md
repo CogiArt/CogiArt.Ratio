@@ -24,8 +24,8 @@ unknown value stops the start.
 The library refuses every unsafe combination before the start. The first setup asks for the setup code and forces an authenticator
 app. A server refuses the addresses of AI models and cloud speech recognition that lead into its own network, except the listed
 entries. The local speech service (`Speech__LocalSttUrl`, for example `http://127.0.0.1:5095/`) is set by the administrator, has a
-client of its own outside this guard and needs no entry. `/health` says `Degraded` while requests arrive with forwarded headers the
-proxy setting did not take.
+client of its own outside this guard and needs no entry. The same holds for the address of a local text cleanup (`Speech__CleanupUrl`),
+which Ratio does not ask today. `/health` says `Degraded` while requests arrive with forwarded headers the proxy setting did not take.
 
 ## The house on the same server
 
