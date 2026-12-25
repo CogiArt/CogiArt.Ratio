@@ -3,8 +3,8 @@
 /**
  * Starts the Ratio web UI.
  */
-import { bootstrapApplication } from '@angular/platform-browser';
+import { kcStartApp } from '@cogiart/common/frame/outside';
 import { AppComponent } from './app/app.component';
 import { appConfig } from './app/app.config';
 
-bootstrapApplication(AppComponent, appConfig).catch((error: unknown) => console.error(error));
+kcStartApp(AppComponent, appConfig).catch((error: unknown) => console.error(error));
