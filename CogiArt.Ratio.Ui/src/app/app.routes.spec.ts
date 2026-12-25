@@ -1,10 +1,30 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { KcHouseReturnComponent } from '@cogiart/common/house-return';
+import { signedInGuard } from './application/session/signed-in.guard';
 import { routes } from './app.routes';
+import { AppPaths } from './domain/constants/app-paths.constants';
 
 describe('routes', () => {
   it('answers /from-house first, at once and without a guard', () => {
     expect(routes[0]).toEqual({ path: 'from-house', component: KcHouseReturnComponent });
+  });
+
+  const shell = routes.find((route) => route.path === '' && route.children !== undefined);
+  const inShell = shell?.children ?? [];
+
+  it('opens the overview at the start, behind the sign-in like every page of the shell', () => {
+    expect(shell?.canActivate).toEqual([signedInGuard]);
+    expect(inShell.find((route) => route.path === '')?.redirectTo).toBe(AppPaths.OVERVIEW);
+    expect(inShell.find((route) => route.path === AppPaths.OVERVIEW)?.loadComponent).toBeDefined();
+    expect(routes.filter((route) => route.path === AppPaths.OVERVIEW)).toEqual([]);
+  });
+
+  it.each([AppPaths.BAR, AppPaths.PANEL])('keeps /%s for the desktop client', (path) => {
+    expect(routes.find((route) => route.path === path)?.loadComponent).toBeDefined();
+  });
+
+  it.each([AppPaths.RATIO, AppPaths.MEMORY, AppPaths.PROFILE, AppPaths.SETTINGS])('keeps the address /%s', (path) => {
+    expect(inShell.some((route) => route.path === path)).toBe(true);
   });
 });

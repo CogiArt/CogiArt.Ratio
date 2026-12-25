@@ -3,7 +3,7 @@
 /**
  * Routes of Ratio: first the page a browser comes back to from the house (without a guard and part of the start file, so that the answer in its
  * fragment reaches it as it came), then the sign-in and setup pages (lazy, each only for its session state) and the bar page /bar and the chat panel /panel (lazy, shell page guard, outside the shell: no header, footer or navigation) and the shell with its pages behind the
- * signed-in guard. The main page "Ratio" is part of the shell (it stays mounted, see ShellComponent), so its route has no component;
+ * signed-in guard. The overview is the start after sign-in. The main page "Ratio" is part of the shell (it stays mounted, see ShellComponent), so its route has no component;
  * the memory page, the profile and the settings are lazy and ask before unsaved input is left. The settings take the section to bring into view from the query parameter section.
  */
 import { Routes } from '@angular/router';
@@ -43,7 +43,11 @@ export const routes: Routes = [
     component: ShellComponent,
     canActivate: [signedInGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: AppPaths.RATIO },
+      { path: '', pathMatch: 'full', redirectTo: AppPaths.OVERVIEW },
+      {
+        path: AppPaths.OVERVIEW,
+        loadComponent: () => import('./presentation/workplace/overview/overview-page.component').then((m) => m.OverviewPageComponent),
+      },
       { path: AppPaths.RATIO, children: [] },
       {
         path: AppPaths.MEMORY,

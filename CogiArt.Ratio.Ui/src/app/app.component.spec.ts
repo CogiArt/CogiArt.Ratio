@@ -14,6 +14,12 @@ describe('AppComponent routing and session', () => {
     expect(element.querySelector('ratio-main-page')).toBeNull();
   });
 
+  it('shows nothing of the overview to someone who is not signed in', async () => {
+    const { element, router } = await mountRatioApp(new FakeSessionState('SignedOut'), '/overview');
+    expect(router.url).toBe('/login?returnUrl=%2Foverview');
+    expect(element.querySelector('ratio-overview-page')).toBeNull();
+  });
+
   it('shows the setup page when no owner exists', async () => {
     const { element, router } = await mountRatioApp(new FakeSessionState('SetupRequired'), '/ratio');
     expect(router.url).toBe('/setup');
@@ -21,23 +27,23 @@ describe('AppComponent routing and session', () => {
     expect(element.querySelector('ratio-main-page')).toBeNull();
   });
 
-  it('asks the API once for an unknown state and sends a signed-in owner from the root to the main page', async () => {
+  it('asks the API once for an unknown state and sends a signed-in owner from the root to the overview', async () => {
     const session = new FakeSessionState(null);
     session.onLoad = 'SignedIn';
     const { element, router } = await mountRatioApp(session, '/');
     expect(session.loads).toBe(1);
-    expect(router.url).toBe('/ratio');
-    expect(element.querySelector('ratio-main-page')).not.toBeNull();
+    expect(router.url).toBe('/overview');
+    expect(element.querySelector('ratio-overview-page')).not.toBeNull();
   });
 
-  it('sends an unknown route to the main page', async () => {
+  it('sends an unknown route to the overview', async () => {
     const { router } = await mountRatioApp(new FakeSessionState('SignedIn'), '/nothing/here');
-    expect(router.url).toBe('/ratio');
+    expect(router.url).toBe('/overview');
   });
 
   it('does not show the sign-in page to a signed-in owner', async () => {
     const { router } = await mountRatioApp(new FakeSessionState('SignedIn'), '/login');
-    expect(router.url).toBe('/ratio');
+    expect(router.url).toBe('/overview');
   });
 
   it('shows the loading state with a retry when the API does not answer, and retries', async () => {

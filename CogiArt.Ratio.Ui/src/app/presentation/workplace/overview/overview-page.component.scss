@@ -1,0 +1,19 @@
+@use "../../../../../../common/CogiArt.Common/CogiArt.Common.Ui/src/core/styles/page";
+
+:host {
+  display: block;
+}
+
+.overview-start {
+  margin: 0 0 var(--spaceXl);
+  @include page.empty-state;
+
+  a {
+    color: var(--colorInfo);
+  }
+}
+
+.list-empty {
+  margin: 0;
+  color: var(--colorLabel);
+}

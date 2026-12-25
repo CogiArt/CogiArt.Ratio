@@ -3,8 +3,8 @@
 /**
  * Frame of every signed-in page: the library's app frame (header with the round brain logo, the search over the conversations, their
  * filter, the bell and the sign-out; the icon rail with the conversations and the memory above and profile and settings at its foot;
- * the footer with the source code link) around the page. Settings and profile show no search and no filter.
- * The start page is the list of conversations; the address parameter "conversation" opens one (the current one, or a finished
+ * the footer with the source code link) around the page. The overview, settings and profile show no search and no filter; the logo leads to the overview.
+ * The main page starts with the list of conversations; the address parameter "conversation" opens one (the current one, or a finished
  * other one). A conversation that works or waits when the app starts is opened at once (decided by the first answer of the list; a failed
  * first read opens the current conversation and stays there), and the bell counts only real states
  * (waiting cards, apps to check, what is missing before the next request).
@@ -41,7 +41,7 @@ import {
 } from '../../../domain/constants/conversation.constants';
 import { isUnfinished, isWaiting, needsCheck } from '../../../domain/helpers/conversation-card.helper';
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
-import { LOGIN_URL, PROFILE_URL, RATIO_URL, SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../../domain/constants/app-paths.constants';
+import { LOGIN_URL, OVERVIEW_URL, PROFILE_URL, RATIO_URL, SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../../domain/constants/app-paths.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
@@ -87,7 +87,7 @@ export class ShellComponent {
   ]);
   protected readonly role = KcBarRole.CONDUCT;
   protected readonly currentConversation = CURRENT_CONVERSATION;
-  protected readonly startPath = RATIO_URL;
+  protected readonly startPath = OVERVIEW_URL;
   readonly signingOut = signal(false);
   private readonly readinessService = inject(ReadinessService);
   protected readonly readiness = signal<readonly ConnectionNotice[] | null>(null);
@@ -100,7 +100,7 @@ export class ShellComponent {
   );
   protected readonly path = computed(() => this.url().split(PATH_END)[0]);
   protected readonly onMainPage = computed(() => this.path() === RATIO_URL);
-  protected readonly searchShown = computed(() => this.path() !== SETTINGS_URL && this.path() !== PROFILE_URL);
+  protected readonly searchShown = computed(() => ![OVERVIEW_URL, SETTINGS_URL, PROFILE_URL].includes(this.path()));
 
   protected readonly store = inject(ConversationsStore);
   private readonly openingHold = inject(OpeningHoldService);

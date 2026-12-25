@@ -64,9 +64,9 @@ describe('ShellComponent', () => {
       expect(app.element.querySelector('.kc-frame-search')?.hasAttribute('inert')).toBe(false);
     });
 
-    it('keeps the place of search and filter on settings and profile, invisible and out of reach', async () => {
+    it('keeps the place of search and filter on the overview, settings and profile, invisible and out of reach', async () => {
       const app = await signedIn('/settings');
-      for (const url of ['/settings', '/profile']) {
+      for (const url of ['/overview', '/settings', '/profile']) {
         await app.go(url);
         for (const part of ['.kc-frame-search', '.kc-frame-filter']) {
           expect(app.element.querySelector(part)?.classList.contains('kc-frame-concealed')).toBe(true);
@@ -92,12 +92,12 @@ describe('ShellComponent', () => {
       expect(app.element.querySelector('ratio-profile-page kc-appearance-card')).not.toBeNull();
     });
 
-    it('shows the bell left of the sign-out and links the logo to the main page', async () => {
+    it('shows the bell left of the sign-out and links the logo to the overview', async () => {
       const app = await signedIn('/settings');
       const actions = app.element.querySelector('.kc-frame-actions') as HTMLElement;
       expect(actions.lastElementChild?.classList.contains('kc-frame-sign-out')).toBe(true);
       expect(actions.querySelector('.kc-frame-bell')).not.toBeNull();
-      expect(app.element.querySelector('a.kc-frame-logo')?.getAttribute('href')).toBe('/ratio');
+      expect(app.element.querySelector('a.kc-frame-logo')?.getAttribute('href')).toBe('/overview');
     });
 
     it('marks only the link of the open page with aria-current', async () => {
