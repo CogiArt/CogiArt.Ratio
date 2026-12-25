@@ -22,8 +22,10 @@ unknown value stops the start.
 | `Security:KeyRingCertificatePath`, `...Password` | required on Linux; setup creates both |
 
 The library refuses every unsafe combination before the start. The first setup asks for the setup code and forces an authenticator
-app. A server refuses outgoing model and speech addresses that lead into its own network, except the listed entries. `/health` says
-`Degraded` while requests arrive with forwarded headers the proxy setting did not take.
+app. A server refuses the addresses of AI models and cloud speech recognition that lead into its own network, except the listed
+entries. The local speech service (`Speech__LocalSttUrl`, for example `http://127.0.0.1:5095/`) is set by the administrator, has a
+client of its own outside this guard and needs no entry. `/health` says `Degraded` while requests arrive with forwarded headers the
+proxy setting did not take.
 
 ## The house on the same server
 

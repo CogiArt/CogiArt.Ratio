@@ -6,7 +6,10 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using CogiArt.Common.Api.Auth.Maintenance;
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Llm.Clients;
 using CogiArt.Common.Api.McpClient;
+using CogiArt.Common.Api.Speech.Stt;
+using CogiArt.Ratio.Api.Infrastructure.Llm.Speech;
 using CogiArt.Ratio.Api.Infrastructure.Storage;
 using CogiArt.Ratio.Api.Infrastructure.Security;
 using CogiArt.Ratio.Api.Presentation.Hosting;
@@ -32,6 +35,7 @@ public class ServerModeApiTests
     private const string SessionPath = "/api/session";
     private const int RsaKeyBits = 2048;
     private const string HealthPath = "/health";
+    private const string GuardedProbe = "guarded-probe";
     private const string SameMachineHostKey = RatioHostingSettings.SameMachineHostsKey + ":0";
     private const string AllowedEndpointKey = "Ratio:Hosting:AllowedPrivateEndpoints:0";
 
@@ -90,6 +94,28 @@ public class ServerModeApiTests
 
         guard.Enabled.ShouldBe(true);
         guard.AllowedPrivateEndpoints.ShouldHaveSingleItem().ShouldBe("127.0.0.1:11434");
+    }
+
+    [Test]
+    public async Task A_server_reaches_the_local_speech_service_on_loopback_without_an_entry_of_the_allow_list()
+    {
+        await using var speech = await FakeLocalSpeechService.StartAsync();
+        using var client = StartServer(new Dictionary<string, string?> { [RatioSpeechSettings.LocalSttUrlKey] = speech.BaseUrl });
+        var services = _factory!.Services;
+        var options = services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value;
+        var address = options.Speech.NormalizedLocalSttUrl.ShouldNotBeNull();
+
+        var health = await services.GetRequiredService<ILocalSttClient>().CheckHealthAsync(address, CancellationToken.None);
+        var models = await services.GetRequiredService<ILocalSpeechModelsClient>().ListInstalledAsync(address, CancellationToken.None);
+
+        options.OutboundAddressGuard.IsOn.ShouldBeTrue();
+        options.OutboundAddressGuard.AllowedPrivateEndpoints.ShouldBeEmpty();
+        health.ShouldBeNull();
+        models.ShouldNotBeNull().ShouldBe([FakeLocalSpeechService.ModelId]);
+        speech.Paths.ShouldContain(FakeLocalSpeechService.HealthPath);
+        using var guarded = services.GetRequiredService<IHttpClientFactory>().CreateClient(LlmHttpClientNames.Llm);
+        await Should.ThrowAsync<HttpRequestException>(() => guarded.GetAsync(speech.BaseUrl + GuardedProbe));
+        speech.Paths.ShouldNotContain("/" + GuardedProbe);
     }
 
     [TestCase("127.0.0.1")]
