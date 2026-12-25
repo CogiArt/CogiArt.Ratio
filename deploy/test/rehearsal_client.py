@@ -114,8 +114,14 @@ def main():
     elif step == "login":
         client.call("/api/session/login",
                     {"password": state["password"], "code": code(state["secret"], state)}, expect=(204,))
+        client.jar.save(state_file + ".cookies", ignore_discard=True)
         check_signed_in(client)
         check_memory(client, state)
+    elif step == "vectors":
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        answer = client.json("/api/memory/vectors")
+        if str(answer["state"]).lower() != sys.argv[4].lower() or answer["modelAvailable"]:
+            sys.exit(f"Meaning search: {answer['state']}, model {answer['modelAvailable']}; expected {sys.argv[4]} without a model")
     elif step == "no-owner":
         answer = client.json("/api/session")
         if answer["state"] != "SetupRequired":
