@@ -59,6 +59,7 @@ import { DraftNote } from '../../../domain/models/runs/draft-note.interface';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { dictorOrderId, dictorOrderUrl, isLoopbackAddress, linkAddress } from '../../../domain/helpers/dictor-order-url.helper';
+import { withoutAllowedButNotRun } from '../../../domain/helpers/said-at-the-answer.helper';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { CardSourcesComponent } from '../card-sources/card-sources.component';
@@ -266,7 +267,7 @@ export class ConversationLogComponent {
   }
 
   tracesAt(run: RunView, position: number): readonly DecisionTrace[] {
-    return (this.conversation.decisions()[run.id] ?? []).filter((trace) => trace.afterMessage === position);
+    return withoutAllowedButNotRun(this.conversation.decisions()[run.id] ?? [], run).filter((trace) => trace.afterMessage === position);
   }
 
   traceKey(trace: DecisionTrace): string {

@@ -68,6 +68,7 @@ import { OpeningHoldService } from '../../../application/conversations/opening-h
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
+import { withoutSaidAtTheAnswer } from '../../../domain/helpers/said-at-the-answer.helper';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { PANEL_EMPTY_KEY } from '../../../domain/constants/panel.constants';
 import { CHAT_EMPTY_KEY, CHAT_TITLE_KEY } from '../../../domain/constants/run.constants';
@@ -140,6 +141,7 @@ export class MainPageComponent {
   readonly notices = computed<readonly ConnectionNotice[]>(() =>
     this.working() || this.waiting() ? this.conversation.notices() : (this.readiness() ?? this.conversation.notices()),
   );
+  readonly answerNotices = computed(() => withoutSaidAtTheAnswer(this.notices(), this.runs().at(-1)));
   private wasBusy = false;
 
   constructor() {

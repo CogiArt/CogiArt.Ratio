@@ -9,10 +9,14 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
+import { KC_OWNER_NOTICE_PLACES } from '@cogiart/common/auth';
 import { kcTranslateLoader, provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
 import { LanguageService } from '@cogiart/common/language';
+import { KC_MCP_TOOL_NAME_KEYS } from '@cogiart/common/mcp-client';
 import { ThemeService } from '@cogiart/common/theme';
 import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from './domain/constants/common.constants';
+import { OWNER_NOTICE_PLACES } from './domain/constants/owner-notice-places.constants';
+import { TOOL_NAME_KEYS } from './domain/constants/tool-names.constants';
 import { routes } from './app.routes';
 import { RatioNotifier } from './presentation/toast/ratio-notifier';
 import { ratioRequestInterceptor } from './infrastructure/http/ratio-request.interceptor';
@@ -35,6 +39,8 @@ export const appConfig: ApplicationConfig = {
       notifier: RatioNotifier,
     }),
     provideSpeechSettingsOpener(),
+    { provide: KC_OWNER_NOTICE_PLACES, useValue: OWNER_NOTICE_PLACES },
+    { provide: KC_MCP_TOOL_NAME_KEYS, useValue: TOOL_NAME_KEYS },
     provideShellMicPermissionReset(),
     provideSectionOutline(),
     importProvidersFrom(

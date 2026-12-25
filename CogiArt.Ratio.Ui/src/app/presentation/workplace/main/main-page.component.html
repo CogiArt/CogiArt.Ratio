@@ -28,7 +28,7 @@
         }
       </kc-page-title>
       @if (view() === 'current') {
-        <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
+        <ratio-connection-notices [notices]="answerNotices()" (openSettings)="openSettings.emit($event)" />
       }
       <ratio-conversation-log [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" />
     </div>

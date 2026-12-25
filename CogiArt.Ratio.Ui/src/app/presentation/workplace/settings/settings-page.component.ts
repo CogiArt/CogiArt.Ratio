@@ -9,7 +9,7 @@
  * service does not answer opens this section).
  * @param section - The section to bring into view when the page opens (a notice on the main page leads there, by the query parameter section of the route; an unknown name counts as none), or null
  */
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
 import { KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
@@ -48,11 +48,14 @@ export class SettingsPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
-    afterNextRender(() => {
-      const section = this.section();
-      if (section !== null) {
-        this.host.nativeElement.querySelector(`#${SETTINGS_SECTION_HEADING_IDS[section]}`)?.scrollIntoView?.();
-      }
-    });
+    afterRenderEffect(() => this.reveal());
+  }
+
+  /** Brings the named section into view: when the page opens, when another one is named, and again once the AI cards have their height. */
+  protected reveal(): void {
+    const section = this.section();
+    if (section !== null) {
+      this.host.nativeElement.querySelector(`#${SETTINGS_SECTION_HEADING_IDS[section]}`)?.scrollIntoView?.();
+    }
   }
 }

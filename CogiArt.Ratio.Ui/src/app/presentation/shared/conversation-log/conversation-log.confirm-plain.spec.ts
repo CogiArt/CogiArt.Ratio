@@ -3,10 +3,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
+import de from '../../../../i18n/de.json';
 import { CARD_A, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
@@ -16,11 +17,14 @@ describe('the plain confirmation card', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  function render(card: Partial<PendingConfirmation>) {
+  function render(card: Partial<PendingConfirmation>, texts: Record<string, string> = { 'ratio.confirm.sources': 'sources: {{sources}}.' }) {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
       providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', texts);
+    translate.use('de');
     const fixture = TestBed.createComponent(ConversationLogComponent);
     const element = fixture.nativeElement as HTMLElement;
     const run = waitingRun(RUN_A, 1, CARD_A);
@@ -124,16 +128,30 @@ describe('the plain confirmation card', () => {
     content.mockRestore();
   });
 
+  it('says where the content may come from as one translated sentence with each source as its own element', () => {
+    const sources = { connections: [{ connection: 'Auditus', date: null }, { connection: '<b>Dictor</b>', date: null }], pastedText: false, rememberedPastedText: false };
+    const { find, element } = render({ sources }, de);
+
+    expect(find('.ratio-confirm-sources')!.textContent?.trim()).toBe('Kann Inhalte aus Auditus und <b>Dictor</b> enthalten.');
+    expect([...element.querySelectorAll('.ratio-confirm-source')].map((source) => source.textContent)).toEqual(['Auditus', '<b>Dictor</b>']);
+    expect(element.querySelector('.ratio-confirm-sources b')).toBeNull();
+    expect(Object.keys(de)).not.toContain('ratio.confirm.sources-end');
+  });
+
+  it('asks in plain words to answer the open question first', () => {
+    expect(de['ratio.error.confirmation-waiting']).toBe('Bitte beantworte zuerst die offene Frage von Ratio. Dein Text bleibt stehen.');
+  });
+
   it('names remembered pasted text as a source of its own', () => {
     const { find } = render({ sources: { connections: [], pastedText: true, rememberedPastedText: true } });
     expect(find('.ratio-confirm-sources')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'ratio.confirm.sources ratio.confirm.source-pasted; ratio.confirm.source-remembered-pasted',
+      'sources: ratio.confirm.source-pasted und ratio.confirm.source-remembered-pasted.',
     );
 
     TestBed.resetTestingModule();
     const only = render({ sources: { connections: [{ connection: 'Notes', date: null }], pastedText: false, rememberedPastedText: true } });
     expect(only.find('.ratio-confirm-sources')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'ratio.confirm.sources Notes; ratio.confirm.source-remembered-pasted',
+      'sources: Notes und ratio.confirm.source-remembered-pasted.',
     );
   });
 
@@ -142,7 +160,7 @@ describe('the plain confirmation card', () => {
     const { find, element } = render({ sources });
 
     const line = find('.ratio-confirm-sources')!;
-    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('ratio.confirm.sources Notes; ratio.confirm.source-dated; ratio.confirm.source-pasted');
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('sources: Notes, ratio.confirm.source-dated und ratio.confirm.source-pasted.');
     expect(element.querySelector('.ratio-confirm-sources b')).toBeNull();
 
     TestBed.resetTestingModule();
