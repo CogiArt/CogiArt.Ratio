@@ -3,6 +3,7 @@
 using CogiArt.Common.Api.Auth;
 using CogiArt.Common.Api.Auth.Web;
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Hosting;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using Microsoft.Extensions.Options;
@@ -23,11 +24,11 @@ public static class RunEndpoints
     /// <param name="app">The application's routes</param>
     public static IEndpointRouteBuilder MapRatioRuns(this IEndpointRouteBuilder app)
     {
-        RunEndpointConventions.Owner(app.MapPost(RunRoutes.Runs, StartAsync));
+        RunEndpointConventions.Owner(app.MapPost(RunRoutes.Runs, StartAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Run, ReadAsync)).AllowRecoveryRestrictedSession();
-        RunEndpointConventions.Owner(app.MapPost(RunRoutes.Cancel, CancelAsync));
+        RunEndpointConventions.Owner(app.MapPost(RunRoutes.Cancel, CancelAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Current, Current)).AllowRecoveryRestrictedSession();
-        RunEndpointConventions.Owner(app.MapPost(RunRoutes.CloseCurrent, CloseAsync));
+        RunEndpointConventions.Owner(app.MapPost(RunRoutes.CloseCurrent, CloseAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Conversations, Conversations)).AllowRecoveryRestrictedSession();
         return app;
     }

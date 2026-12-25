@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Hosting;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -26,11 +27,11 @@ public static class MemoryEndpoints
     {
         RunEndpointConventions.Owner(app.MapGet(MemoryRoutes.Overview, OverviewAsync));
         RunEndpointConventions.Owner(app.MapGet(MemoryRoutes.Vectors, VectorStatus));
-        RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.CandidateDecision, DecideAsync));
-        RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Candidate, DeleteCandidateAsync));
-        RunEndpointConventions.Owner(app.MapPut(MemoryRoutes.Item, ChangeItemAsync));
-        RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.ItemWithdraw, WithdrawItemAsync));
-        RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Item, DeleteItemAsync));
+        RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.CandidateDecision, DecideAsync).WithWriteKind(KcWriteKind.Ordinary));
+        RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Candidate, DeleteCandidateAsync).WithWriteKind(KcWriteKind.Ordinary));
+        RunEndpointConventions.Owner(app.MapPut(MemoryRoutes.Item, ChangeItemAsync).WithWriteKind(KcWriteKind.Ordinary));
+        RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.ItemWithdraw, WithdrawItemAsync).WithWriteKind(KcWriteKind.Ordinary));
+        RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Item, DeleteItemAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
 
