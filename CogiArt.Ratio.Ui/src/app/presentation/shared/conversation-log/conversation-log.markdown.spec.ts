@@ -43,6 +43,18 @@ describe('the formatting of the conversation', () => {
     expect(answer.textContent).not.toContain('**');
   });
 
+  it('shows formulas, signs, item numbers and the address of a link as written', () => {
+    const answer = render(answeredRun(RUN_A, 1, '5*3*2\n\n- 500 CHF\n\n3. drei\n7. sieben\n\n[Portal](https://muster.invalid)')).querySelector('.ratio-message-assistant kc-markdown')!;
+
+    expect(Array.from(answer.querySelectorAll('p, li')).map((node) => node.textContent)).toEqual([
+      '5*3*2',
+      '- 500 CHF',
+      '3. drei',
+      '7. sieben',
+      'Portal (https://muster.invalid)',
+    ]);
+  });
+
   it('leaves the text of the owner as written, pasted segments too', () => {
     const run: RunView = {
       ...answeredRun(RUN_A, 1),
@@ -65,7 +77,6 @@ describe('the formatting of the conversation', () => {
     expect(answer.querySelector('a, img, script, iframe, b, object, embed, form, [href], [src], [srcset], [onerror], [style*="url"]')).toBeNull();
     expect(answer.textContent).toContain('<script>alert(1)</script>');
     expect(answer.textContent).toContain('<img src="https://bad.invalid/a.png" onerror="alert(1)">');
-    expect(answer.textContent).toContain('click');
-    expect(answer.textContent).not.toContain('javascript:alert');
+    expect(answer.textContent).toContain('click (javascript:alert(1))');
   });
 });
