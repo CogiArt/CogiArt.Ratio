@@ -17,7 +17,7 @@ before_built="$(cd "${1:?folder with the archive of the release before}" && pwd)
 built="$(cd "${2:?folder with the built archive}" && pwd)"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly before_built built here
-readonly host=ratio.local package=postgresql-19-pgvector
+readonly host=ratio.local package=postgresql-19-pgvector llm_host=llm.local llm_port=8765
 work="$(mktemp -d /root/vectors.XXXXXX)"
 readonly work
 
@@ -72,7 +72,8 @@ allow_owner() {
   answers
 }
 
-grep -q " $host\$" /etc/hosts || echo "127.0.0.1 $host" >> /etc/hosts
+# Both names from the start: Ratio's unit has a hosts file of its own, which setup writes anew when the server's changes.
+for name in "$host" "$llm_host"; do grep -q " $name\$" /etc/hosts || echo "127.0.0.1 $name" >> /etc/hosts; done
 unpack "$before_built" before
 unpack "$built" new
 if [[ -n "$(ss -Hltn src 127.0.0.2:443)" ]]; then
@@ -127,8 +128,6 @@ expect "$(vectors)" "0 " "vectors without a model"
 echo "RESULT: upgrade done; pgvector $(extension), keywords only, the log says so."
 
 step "e) without an embedding model the sentence is found by its keyword"
-readonly llm_host=llm.local llm_port=8765
-grep -q " $llm_host\$" /etc/hosts || echo "127.0.0.1 $llm_host" >> /etc/hosts
 python3 -I "$here/together_llm.py" "$llm_port" > "$work/llm.log" 2>&1 &
 llm=$!
 trap 'kill "$llm" 2>/dev/null || true' EXIT
