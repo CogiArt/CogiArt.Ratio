@@ -16,7 +16,8 @@
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
- * the log, holds its buttons for a moment. Model text is shown by interpolation only.
+ * the log, holds its buttons for a moment. Model text is shown by interpolation only. An answer of Ratio is shown with its Markdown formatting (kc-markdown: nothing in it
+ * becomes a link, an image or markup); the owner's text and pasted segments stay as written.
  * @param emptyKey - The i18n key of the text shown while there is no run
  * @param logId - Id of the log element; a second log on the same page gets its own
  */
@@ -26,6 +27,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcRefuseHeldKeyDirective, KcSessionRestrictionService, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
 import { KcItemJumpService } from '@cogiart/common/frame';
+import { KcMarkdownComponent } from '@cogiart/common/markdown';
 import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
   APPROVE,
@@ -69,7 +71,7 @@ import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.c
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent],
+  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

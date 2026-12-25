@@ -20,8 +20,10 @@
               <p class="ratio-message-text">{{ segment.text }}</p>
             }
           }
-        } @else {
+        } @else if (message.role === ownerRole) {
           <p class="ratio-message-text">{{ message.text }}</p>
+        } @else {
+          <kc-markdown class="ratio-message-text ratio-message-markdown" [text]="message.text" />
         }
       </div>
       @for (trace of tracesAt(run, $index + 1); track $index) {
