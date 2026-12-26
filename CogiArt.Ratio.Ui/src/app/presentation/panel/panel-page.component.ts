@@ -2,15 +2,15 @@
 
 /**
  * The chat panel /panel: the window the client shell docks to the input bar. It shows the conversation the bar writes (messages,
- * Allow and Decline cards, call notices, memory part, as on the main page), with cancel, new conversation and, hosted, a close
- * control; it has no composer, header or navigation. It hears accepted runs from the bar (ids only) and reads the run named by the
+ * Allow and Decline cards, call notices, memory part, as on the main page) inside the shared panel frame of CogiArt.Common
+ * (kc-panel-frame, role conduct), whose head holds cancel, new conversation and, hosted, the close cross; it has no composer or navigation. It hears accepted runs from the bar (ids only) and reads the run named by the
  * query parameter order when it starts. It takes over the current conversation of the server when it starts and whenever it becomes
  * visible (at start the run of the address wins over another one, and it is never dropped by a later read; when the server no longer knows it,
  * the current conversation is taken instead). When the bar says a request was refused because a card waits, it takes the current
  * conversation, which is the waiting one. A sign-out in another window empties the panel at once. New conversation closes it on the server first (after a dialog while a card waits) and is not offered while a run is being read. While no run works or waits, the hints about connections are read anew (when a shown
  * run has some and when the window becomes visible), so a hint that is no longer true goes. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
- * (notices have no settings button) and closes by the × control or Escape (not while a dialog is open) through ShellSignalService. In a plain browser it needs a
+ * (notices have no settings button) and closes by the cross or Escape (not while a dialog is open) through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
  *
  * What the client shell could not do (a jump to a draft that failed; the panel has no toast) stands as an alert above the conversation
@@ -18,11 +18,14 @@
  * @param order - The id of a run to show at start; anything that is no id is ignored
  */
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
-import { KcShellHostService, KcShellNoticeService } from '@cogiart/common/core';
+import { KcBarRole, KcPanelFrameComponent } from '@cogiart/common/bar';
+import { KcIconCommandDirective, KcShellHostService, KcShellNoticeService } from '@cogiart/common/core';
+import { FaIconComponent } from '@fortawesome/angular-fontawesome';
+import { faBan } from '@fortawesome/free-solid-svg-icons';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
@@ -43,7 +46,7 @@ import { NewConversationQuestionService } from '../shared/new-conversation-quest
 
 @Component({
   selector: 'ratio-panel-page',
-  imports: [TranslateModule, ConnectionNoticesComponent, ConversationLogComponent],
+  imports: [TranslateModule, FaIconComponent, KcIconCommandDirective, KcPanelFrameComponent, ConnectionNoticesComponent, ConversationLogComponent],
   providers: [RunConversationService, PanelRunIntakeService],
   templateUrl: './panel-page.component.html',
   styleUrl: './panel-page.component.scss',
@@ -64,6 +67,9 @@ export class PanelPageComponent implements OnInit {
   private readonly question = inject(NewConversationQuestionService);
   private readonly injector = inject(Injector);
   private readonly modals = inject(NgbModal);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly role = KcBarRole.CONDUCT;
+  protected readonly cancelIcon = faBan;
   readonly conversation = inject(RunConversationService);
   private readonly notices = inject(KcShellNoticeService);
   readonly shellNotice = this.notices.text.asReadonly();
@@ -152,6 +158,7 @@ export class PanelPageComponent implements OnInit {
   onEscape(event: Event): void {
     const key = event as KeyboardEvent;
     if (!this.hosted() || key.repeat || key.isComposing || this.modals.hasOpenModals()) return;
+    if (key.target instanceof Node && this.host.querySelector('kc-panel-frame')?.contains(key.target)) return;
     this.close();
   }
 
