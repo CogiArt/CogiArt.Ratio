@@ -6,6 +6,7 @@ using System.Text.Json;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
@@ -122,6 +123,18 @@ public class ConversationStorageApiTests
 
         (await ListedAsync(bed)).Count.ShouldBe(left);
         (await StoredAsync()).ShouldBe(left);
+    }
+
+    [Test]
+    public async Task A_conversation_with_a_newer_message_than_its_stored_one_is_not_deleted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await bed.RunAsync("Fresh");
+        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '6 days'");
+
+        await bed.Factory.Services.GetRequiredService<IConversationArchive>().DeleteExpiredAsync(CancellationToken.None);
+
+        (await StoredAsync()).ShouldBe(1);
     }
 
     [Test]

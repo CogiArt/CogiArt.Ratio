@@ -61,8 +61,9 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
         }
     }
 
-    /// <summary>The conversations that work or wait: they are kept however old they are.</summary>
-    public List<Guid> UnfinishedConversationIds() => _runs.Values.Where(run => run.IsUnfinished).Select(run => run.ConversationId).Distinct().ToList();
+    /// <summary>The held conversations that work, wait or have a message after <paramref name="cutoff"/>.</summary>
+    public List<Guid> LiveConversationIds(DateTime cutoff) =>
+        _runs.Values.Where(run => run.IsUnfinished || run.LastMessageUtc > cutoff).Select(run => run.ConversationId).Distinct().ToList();
 
     /// <summary>The owner's run, or null when unknown, expired or another owner's.</summary>
     public OrchestrationRunState? Find(Guid runId, int ownerId)

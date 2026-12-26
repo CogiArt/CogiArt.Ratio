@@ -76,17 +76,26 @@ public sealed class ConversationArchive(
 
     public async Task DeleteExpiredAsync(CancellationToken cancellationToken)
     {
-        var cutoff = KcConversationRetention.ExpiredAtOrBefore(Now());
-        var held = store.UnfinishedConversationIds();
-        await using var scope = scopes.CreateAsyncScope();
-        var rows = scope.ServiceProvider.GetRequiredService<RatioDbContext>().Set<ConversationRunRow>();
-        var deleted = await rows
-            .Where(row => !held.Contains(row.ConversationId)
-                && !rows.Any(newer => newer.ConversationId == row.ConversationId && newer.LastMessageUtc > cutoff))
-            .ExecuteDeleteAsync(cancellationToken);
-        if (deleted > 0)
+        await _writer.WaitAsync(cancellationToken);
+        try
         {
-            logger.LogInformation("Deleted {Count} expired runs of stored conversations", deleted);
+            // Asked while nothing is stored: a conversation that got a message meanwhile, or works, or waits, is not touched.
+            var cutoff = KcConversationRetention.ExpiredAtOrBefore(Now());
+            var held = store.LiveConversationIds(cutoff);
+            await using var scope = scopes.CreateAsyncScope();
+            var rows = scope.ServiceProvider.GetRequiredService<RatioDbContext>().Set<ConversationRunRow>();
+            var deleted = await rows
+                .Where(row => !held.Contains(row.ConversationId)
+                    && !rows.Any(newer => newer.ConversationId == row.ConversationId && newer.LastMessageUtc > cutoff))
+                .ExecuteDeleteAsync(cancellationToken);
+            if (deleted > 0)
+            {
+                logger.LogInformation("Deleted {Count} expired runs of stored conversations", deleted);
+            }
+        }
+        finally
+        {
+            _writer.Release();
         }
     }
 
