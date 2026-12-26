@@ -2,7 +2,12 @@
   <ul id="ratio-notices" class="ratio-notices" role="status">
     @for (notice of ordered(); track $index) {
       <li class="ratio-notice">
-        <span class="ratio-notice-text">{{ noticeKey(notice) | translate: { app: notice.app } }}</span>
+        <span class="ratio-notice-text">
+          @if (warningSign()) {
+            <fa-icon class="ratio-notice-sign" [icon]="warningIcon" aria-hidden="true" />
+          }
+          {{ noticeKey(notice) | translate: { app: notice.app } }}
+        </span>
         @if (linkable() && lastOfSection($index)) {
           <button type="button" class="ratio-notice-link" (click)="openSettings.emit(noticeSection(notice))">
             {{ noticeLinkKey(notice) | translate }}

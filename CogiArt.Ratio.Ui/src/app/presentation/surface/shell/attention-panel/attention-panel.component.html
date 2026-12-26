@@ -15,7 +15,7 @@
       </li>
     }
   </ul>
-  <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
+  <ratio-connection-notices [notices]="notices()" [warningSign]="true" (openSettings)="openSettings.emit($event)" />
   @if (waiting().length === 0 && toCheck().length === 0 && notices().length === 0) {
     <p id="ratio-attention-none" class="bell-empty">{{ 'ratio.attention.none' | translate }}</p>
   }

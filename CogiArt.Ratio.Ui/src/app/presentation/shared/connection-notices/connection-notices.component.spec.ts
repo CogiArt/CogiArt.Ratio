@@ -9,6 +9,18 @@ describe('ConnectionNoticesComponent', () => {
     TestBed.configureTestingModule({ providers: ratioTestProviders() });
   });
 
+  it('puts a warning sign before each notice where it is asked for', () => {
+    const fixture = TestBed.createComponent(ConnectionNoticesComponent);
+    fixture.componentRef.setInput('notices', [{ kind: 'NoModel', app: '' }]);
+    fixture.detectChanges();
+    const sign = (): Element | null => (fixture.nativeElement as HTMLElement).querySelector('.ratio-notice-sign');
+    expect(sign()).toBeNull();
+
+    fixture.componentRef.setInput('warningSign', true);
+    fixture.detectChanges();
+    expect(sign()?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('offers the way to one place in the settings once, under the last notice it fixes', () => {
     const fixture = TestBed.createComponent(ConnectionNoticesComponent);
     fixture.componentRef.setInput('notices', [
