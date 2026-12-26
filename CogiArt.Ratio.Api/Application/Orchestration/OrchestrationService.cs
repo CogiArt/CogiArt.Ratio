@@ -28,7 +28,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="logger">Ids only</param>
 public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
-    McpClientConnectionService connections, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
+    McpClientConnectionService connections, IConversationArchive archive, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
 {
     private const int HistoryBudgetShare = 3;
 
@@ -38,7 +38,7 @@ public sealed class OrchestrationService(
     /// Takes the owner's request and starts its run in the background; answers at once with the run's view (status Working). Segments
     /// without text are dropped; the message needs one segment with text and at most <see cref="RatioOrchestrationOptions.MaxMessageChars"/>
     /// characters in all segments together. The first run's id is the conversation id; a continued run keeps the conversation of the
-    /// run it continues. Refused while a run of the owner waits for a confirmation card; checked under the owner's work gate, which every
+    /// run it continues. A closed run cannot be continued (answered like an unknown one). Refused while a run of the owner waits for a confirmation card; checked under the owner's work gate, which every
     /// change to waiting happens under. The model gets speech and unclassified text as they are and every pasted segment wrapped (<see cref="PastedTextWrapper"/>),
     /// so a request in the old shape (one unclassified segment, already trimmed) reaches the model exactly as before.
     /// </summary>
@@ -71,7 +71,7 @@ public sealed class OrchestrationService(
             if (continueRunId is { } previousId)
             {
                 previous = store.Find(previousId, owner.Value);
-                if (previous is null)
+                if (previous is null || previous.Dismissed)
                 {
                     return new OrchestrationStart(null, OrchestrationRefusal.NotFound);
                 }
@@ -97,6 +97,7 @@ public sealed class OrchestrationService(
             state.AddOwnerMessage(kept);
             state.NextMessage = PastedTextWrapper.ForModel(kept);
             store.Add(state);
+            await archive.SaveAsync(state);
             runner.Launch(state, lease, (loop, cancellation) => loop.WorkAsync(state, cancellation));
             launched = true;
             return new OrchestrationStart(state.View(), OrchestrationRefusal.None);
@@ -131,10 +132,10 @@ public sealed class OrchestrationService(
     /// <summary>The run ids of the owner's current conversation (see <see cref="OrchestrationRunStore.CurrentRunIds"/>).</summary>
     public IReadOnlyList<Guid> CurrentRunIds() => store.CurrentRunIds(owner.Value);
 
-    /// <summary>The owner's conversations that are still in memory and not closed (<see cref="ConversationOverviews"/>).</summary>
+    /// <summary>The owner's conversations that are still in memory, closed ones included (<see cref="ConversationOverviews"/>).</summary>
     /// <param name="currentOnly">True for a session that may only see the current conversation</param>
     public IReadOnlyList<ConversationOverview> Conversations(bool currentOnly) =>
-        ConversationOverviews.Of(store.OpenConversations(owner.Value), store.CurrentRunIds(owner.Value), currentOnly);
+        ConversationOverviews.Of(store.AllConversations(owner.Value), store.CurrentRunIds(owner.Value), currentOnly);
 
     /// <summary>
     /// The owner started a new conversation: closes the conversations of the named runs up to those runs, so the current conversation no
@@ -165,6 +166,7 @@ public sealed class OrchestrationService(
             }
 
             state.Dismissed = true;
+            await archive.SaveAsync(state);
         }
 
         return OrchestrationRefusal.None;
@@ -185,7 +187,35 @@ public sealed class OrchestrationService(
             logger.LogInformation("Orchestration run {RunId}: cancel requested by the owner", state.Id);
         }
 
+        await archive.SaveAsync(state);
         return await ViewAsync(state.View(), true, cancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes a conversation of the owner for good, stored and held; a waiting call of it is cancelled first. Refused as busy while
+    /// any run of the owner works.
+    /// </summary>
+    public async Task<OrchestrationRefusal> DeleteConversationAsync(Guid conversationId)
+    {
+        using var lease = await store.TryEnterAsync(owner.Value);
+        if (lease is null)
+        {
+            return OrchestrationRefusal.Busy;
+        }
+
+        var runs = store.Conversation(owner.Value, conversationId);
+        if (runs.Count == 0)
+        {
+            return OrchestrationRefusal.NotFound;
+        }
+
+        foreach (var run in runs)
+        {
+            run.Cancel();
+        }
+
+        await archive.DeleteAsync(owner.Value, conversationId);
+        return OrchestrationRefusal.None;
     }
 
     /// <summary>
@@ -254,6 +284,7 @@ public sealed class OrchestrationService(
     public async Task<RunView> EndDecisionAsync(OrchestrationDecisionLease lease, CancellationToken cancellationToken)
     {
         lease.State.Stop(OrchestrationStopReason.Cancelled);
+        await archive.SaveAsync(lease.State);
         logger.LogInformation("Orchestration run {RunId}: ended by a decline in a restricted session", lease.State.Id);
         return await ViewAsync(lease.State.View(), false, cancellationToken);
     }

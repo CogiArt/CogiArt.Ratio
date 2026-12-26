@@ -36,7 +36,13 @@ internal sealed class RatioApiFactory(
     private const string LocalSttUrlKey = "Speech:LocalSttUrl";
     private const string ConnectionStringKey = "ConnectionStrings:" + RatioDatabaseSetup.ConnectionStringName;
 
-    private readonly string _dataRoot = Path.Combine(Path.GetTempPath(), $"ratio-api-tests-{Guid.NewGuid():N}");
+    private string _dataRoot = Path.Combine(Path.GetTempPath(), $"ratio-api-tests-{Guid.NewGuid():N}");
+
+    /// <summary>The data root; a later factory that gets it starts as the same installation, as after a restart.</summary>
+    internal string DataRoot { get => _dataRoot; init => _dataRoot = value; }
+
+    /// <summary>Leaves the data root for a later factory.</summary>
+    internal bool KeepData { get; set; }
 
     internal HttpClient CreateGuardedClient()
     {
@@ -71,7 +77,7 @@ internal sealed class RatioApiFactory(
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing && Directory.Exists(_dataRoot))
+        if (disposing && !KeepData && Directory.Exists(_dataRoot))
         {
             Directory.Delete(_dataRoot, recursive: true);
         }

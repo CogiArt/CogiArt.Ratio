@@ -16,7 +16,7 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// view (status Working); <c>GET api/runs/{runId}?after=n</c> reads it again with the messages from the cursor <c>n</c> on, which the UI
 /// polls while the run works (also with a recovery session); <c>POST api/runs/{runId}/cancel</c> is the owner's cancel. <c>GET api/runs/current</c> names the runs of the current conversation (204 when none; also with a recovery session) and
 /// <c>POST api/runs/current/close</c> <c>{runIds}</c> records that the owner started a new conversation. <c>GET api/conversations</c>
-/// lists the conversations in memory the owner did not close (a recovery session only the current one). Deciding on a
+/// lists the conversations in memory, closed ones included (a recovery session only the current one). Deciding on a
 /// waiting call is <see cref="OwnerConfirmationEndpoint"/>, nowhere else.
 /// </summary>
 public static class RunEndpoints
@@ -30,15 +30,22 @@ public static class RunEndpoints
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Current, Current)).AllowRecoveryRestrictedSession();
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.CloseCurrent, CloseAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Conversations, Conversations)).AllowRecoveryRestrictedSession();
+        RunEndpointConventions.Owner(app.MapDelete(RunRoutes.Conversation, DeleteAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
 
     private static IResult Current(OrchestrationService orchestration) =>
         orchestration.CurrentRunIds() is { Count: > 0 } runIds ? Results.Ok(new CurrentRunsView(runIds)) : Results.NoContent();
 
-    private static IResult Conversations(HttpContext http, OrchestrationService orchestration, IOptions<CogiArtCommonOptions> common) =>
+    private static IResult Conversations(HttpContext http, OrchestrationService orchestration) =>
         Results.Ok(new ConversationList(
-            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), common.Value.McpClient.RunLifetimeMinutes));
+            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), KcConversationRetention.Days));
+
+    private static async Task<IResult> DeleteAsync(Guid conversationId, OrchestrationService orchestration)
+    {
+        var refusal = await orchestration.DeleteConversationAsync(conversationId);
+        return refusal == OrchestrationRefusal.None ? Results.NoContent() : RunEndpointConventions.Refused(refusal);
+    }
 
     private static async Task<IResult> CloseAsync(
         HttpContext http, OrchestrationService orchestration, IOptions<JsonOptions> json, CancellationToken cancellationToken)

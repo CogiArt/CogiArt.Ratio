@@ -54,6 +54,10 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _commandDiscarded;
     private bool _selectionCapped;
     private bool _pastedKeywordsSkipped;
+    private int _stampedMessages;
+
+    /// <summary>When the newest message of the run was stored; a conversation expires from this.</summary>
+    public DateTime LastMessageUtc { get; private set; } = nowUtc;
 
     /// <summary>True when earlier messages of the conversation are missing in this run or in one it continues.</summary>
     public bool HistoryCut { get; init; }
@@ -593,6 +597,64 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
                 .Select(message => new LLMMessage { Role = message.Role, Content = message.Content })
                 .ToList();
         }
+    }
+
+    /// <summary>The run as it is stored now; a new message moves <see cref="LastMessageUtc"/>.</summary>
+    internal RunRecord Record(DateTime now)
+    {
+        var sources = Sources();
+        lock (_sync)
+        {
+            if (_messages.Count != _stampedMessages)
+            {
+                _stampedMessages = _messages.Count;
+                LastMessageUtc = now;
+            }
+
+            return new RunRecord(_status, _stopReason, StartedUtc, _foreignContent, HistoryCut, _askedToWrite, _messages.ToList(), OwnerSegments,
+                sources, _callNotices.ToList(), _calls.ToList(), _drafts.ToList());
+        }
+    }
+
+    /// <summary>
+    /// A stored run as it comes back after a restart. One that worked or waited is stopped as interrupted: no card and no consent
+    /// survives. <paramref name="history"/> holds the earlier messages of the conversation and gets this run's.
+    /// </summary>
+    internal static OrchestrationRunState Restore(
+        Guid id, int ownerId, Guid conversationId, long sequence, DateTime lastMessageUtc, bool closed, RunRecord record, List<RunHistoryEntry> history)
+    {
+        var answers = record.Messages.Where(message => message.Role == RunMessageRole.Assistant).Select(message => message.Text).ToList();
+        if (answers.Count > 0 && record.OwnerSegments.Count > 0)
+        {
+            history.Add(new RunHistoryEntry(HistoryRoles.User, PastedTextWrapper.ForModel(record.OwnerSegments)));
+            history.Add(new RunHistoryEntry(HistoryRoles.Assistant, string.Join(OwnerTextSeparator, answers)));
+        }
+
+        var state = new OrchestrationRunState(
+            id, ownerId, conversationId, history.Select(entry => new LLMMessage { Role = entry.Role, Content = entry.Content }).ToList(), record.StartedUtc)
+        {
+            HistoryCut = record.HistoryCut,
+        };
+        var finished = record.Status is OrchestrationRunStatus.Answered or OrchestrationRunStatus.Stopped;
+        state.Sequence = sequence;
+        state.LastMessageUtc = lastMessageUtc;
+        state.TouchedUtc = lastMessageUtc;
+        state.OwnerSegments = record.OwnerSegments;
+        state._messages.AddRange(record.Messages);
+        state._stampedMessages = record.Messages.Count;
+        state._callNotices.AddRange(record.CallNotices);
+        state._calls.AddRange(record.Calls);
+        state._drafts.AddRange(record.Drafts);
+        state._askedToWrite = record.AskedToWrite;
+        state._foreignContent = record.ForeignContent ?? true;
+        state._pastedText = record.Sources?.PastedText == true;
+        state._rememberedPastedText = record.Sources?.RememberedPastedText == true;
+        state._sources.AddRange(record.Sources?.Connections ?? []);
+        state._dismissed = closed;
+        state._status = finished ? record.Status : OrchestrationRunStatus.Stopped;
+        state._stopReason = finished ? record.StopReason : OrchestrationStopReason.Interrupted;
+        state._memoryState = state._status == OrchestrationRunStatus.Answered ? RunMemoryState.Done : RunMemoryState.NotNoted;
+        return state;
     }
 
     /// <param name="after">The cursor: how many messages the reader already has</param>

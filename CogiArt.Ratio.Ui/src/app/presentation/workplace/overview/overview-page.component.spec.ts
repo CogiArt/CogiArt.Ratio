@@ -28,7 +28,7 @@ describe('OverviewPageComponent', () => {
     });
     fixture = TestBed.createComponent(OverviewPageComponent);
     fixture.detectChanges();
-    http().expectOne('/api/conversations').flush({ conversations, keptMinutes: 30 });
+    http().expectOne('/api/conversations').flush({ conversations, keptDays: 30 });
     http().expectOne('/api/memory').flush(memory);
     fixture.detectChanges();
   }

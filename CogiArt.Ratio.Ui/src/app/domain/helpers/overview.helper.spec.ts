@@ -14,6 +14,10 @@ describe('overview figures', () => {
     expect(conversationsToCheck([waiting, unsure, done]).map((entry) => entry.id)).toEqual(['u']);
   });
 
+  it('no longer counts a closed conversation as to check', () => {
+    expect(conversationsToCheck([conversation({ checkApps: ['Dictor'], current: false, closed: true })])).toEqual([]);
+  });
+
   it('lists the newest conversations first, at most five', () => {
     const many = Array.from({ length: 7 }, (_, day) => conversation({ id: `${day}`, startedUtc: `2026-12-1${day}T08:00:00Z` }));
 

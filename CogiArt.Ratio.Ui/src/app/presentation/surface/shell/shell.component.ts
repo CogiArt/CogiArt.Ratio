@@ -44,7 +44,8 @@ import {
   FILTER_KEYS,
   SEARCH_PLACEHOLDER_KEY,
 } from '../../../domain/constants/conversation.constants';
-import { isUnfinished, isWaiting, needsCheck } from '../../../domain/helpers/conversation-card.helper';
+import { isUnfinished, isWaiting } from '../../../domain/helpers/conversation-card.helper';
+import { conversationsToCheck } from '../../../domain/helpers/overview.helper';
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
 import { LOGIN_URL, OVERVIEW_URL, PROFILE_URL, RATIO_URL, SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../../domain/constants/app-paths.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
@@ -133,7 +134,7 @@ export class ShellComponent {
     Object.entries(FILTER_KEYS).map(([value, key]) => ({ value, label: this.text(key) })),
   );
   protected readonly waiting = computed(() => this.store.conversations().filter(isWaiting));
-  protected readonly toCheck = computed(() => this.store.conversations().filter((item) => needsCheck(item) && !isWaiting(item)));
+  protected readonly toCheck = computed(() => conversationsToCheck(this.store.conversations()));
   protected readonly notificationCount = computed(() => this.waiting().length + this.toCheck().length + (this.readiness()?.length ?? 0));
   protected readonly notificationsOpen = signal(false);
   private firstList = true;

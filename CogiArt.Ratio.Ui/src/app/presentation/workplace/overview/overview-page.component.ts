@@ -90,7 +90,7 @@ export class OverviewPageComponent {
   protected readonly conversationsErrorKey = computed(() =>
     !this.store.loaded() && this.store.failed() ? CONVERSATIONS_FAILED_KEY : null,
   );
-  protected readonly keptMinutes = this.store.keptMinutes;
+  protected readonly keptDays = this.store.keptDays;
   protected readonly memory = signal<MemoryOverview | null>(null);
   protected readonly memoryErrorKey = signal<string | null>(null);
   protected readonly model = signal<AssistantModel | null>(null);

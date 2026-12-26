@@ -4,12 +4,11 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// Builds the overview of each conversation from its runs: a conversation that works or waits comes first, then the newest. The title
-/// is the owner's first own words (pasted text never names a conversation; it is empty when there are none), and a list is cut to
-/// <see cref="MaxConversations"/> without dropping an unfinished one.
+/// is the owner's first own words (pasted text never names a conversation; it is empty when there are none). Every held conversation is
+/// listed: what is stored can be seen and deleted.
 /// </summary>
 public static class ConversationOverviews
 {
-    public const int MaxConversations = 50;
     public const int MaxLineChars = 160;
 
     private const char Ellipsis = '…';
@@ -25,7 +24,6 @@ public static class ConversationOverviews
             .Where(overview => !currentOnly || overview.Current)
             .OrderByDescending(IsUnfinished)
             .ThenByDescending(overview => overview.StartedUtc)
-            .Take(MaxConversations)
             .ToList();
 
     private static bool IsUnfinished(ConversationOverview overview) =>
@@ -57,7 +55,8 @@ public static class ConversationOverviews
                 || latest.Calls.Any(line => line.Kind == CallLineKind.WriteFailed),
             FirstLine(own?.Text),
             FirstLine(answer?.Text),
-            string.Join(SearchSeparator, messages.Select(message => message.Text)));
+            string.Join(SearchSeparator, messages.Select(message => message.Text)),
+            runs.All(run => run.Dismissed));
     }
 
     private static string FirstLine(string? text)

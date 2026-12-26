@@ -3,7 +3,7 @@
   <section id="ratio-chat" class="ratio-chat" [attr.aria-label]="'ratio.chat.label' | translate">
     @if (view() === 'list') {
       <ratio-connection-notices [notices]="notices()" (openSettings)="openSettings.emit($event)" />
-      <ratio-conversation-list [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" (opened)="conversationOpened.emit($event)" />
+      <ratio-conversation-list [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" (opened)="conversationOpened.emit($event)" (deleted)="forget($event)" />
     } @else if (view() === 'past') {
       @for (id of [pastId()]; track id) {
         <ratio-past-conversation [conversationId]="id" />

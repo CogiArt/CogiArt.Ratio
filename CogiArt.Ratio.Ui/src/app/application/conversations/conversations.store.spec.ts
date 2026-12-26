@@ -14,7 +14,7 @@ describe('ConversationsStore', () => {
   let store: ConversationsStore;
   let http: HttpTestingController;
 
-  const answer = (conversations: ConversationOverview[]): void => http.expectOne(PATH).flush({ conversations, keptMinutes: 30 });
+  const answer = (conversations: ConversationOverview[]): void => http.expectOne(PATH).flush({ conversations, keptDays: 30 });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -34,7 +34,7 @@ describe('ConversationsStore', () => {
     const late = http.expectOne(PATH);
 
     store.reset();
-    late.flush({ conversations: [conversation()], keptMinutes: 30 });
+    late.flush({ conversations: [conversation()], keptDays: 30 });
 
     expect(store.conversations()).toEqual([]);
     expect(store.loaded()).toBe(false);

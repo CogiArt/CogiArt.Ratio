@@ -18,4 +18,8 @@ export class ConversationsService {
   list(background = false): Observable<ConversationList> {
     return this.http.get<ConversationList>(CONVERSATIONS_PATH, { context: kcBackgroundContext(background) });
   }
+
+  remove(id: string): Observable<void> {
+    return this.http.delete<void>(`${CONVERSATIONS_PATH}/${encodeURIComponent(id)}`);
+  }
 }

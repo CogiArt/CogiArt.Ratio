@@ -1,7 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Asks with the library's confirm dialog before New conversation discards a waiting confirmation.
+ * Asks with the library's confirm dialog before New conversation discards a waiting confirmation, and before a conversation is
+ * deleted.
  * @param injector - Of the asking page, so the dialog ends with it
  */
 import { inject, Injectable, Injector } from '@angular/core';
@@ -12,17 +13,31 @@ const NEW_CONVERSATION_DIALOG = {
   messageKey: 'ratio.chat.new-discard.message',
   confirmKey: 'ratio.chat.new-discard.confirm',
 };
+const DELETE_CONVERSATION_DIALOG = {
+  titleKey: 'ratio.conversations.delete-question.title',
+  messageKey: 'ratio.conversations.delete-question.message',
+  confirmKey: 'ratio.conversations.delete-question.confirm',
+};
 
 @Injectable({ providedIn: 'root' })
 export class NewConversationQuestionService {
   private readonly dialogs = inject(KC_DIALOG_OPENER);
 
   ask(injector: Injector): Promise<boolean> {
+    return this.confirm(injector, NEW_CONVERSATION_DIALOG);
+  }
+
+  /** Asks before a conversation is deleted for good. */
+  askDelete(injector: Injector): Promise<boolean> {
+    return this.confirm(injector, DELETE_CONVERSATION_DIALOG);
+  }
+
+  private confirm(injector: Injector, texts: typeof NEW_CONVERSATION_DIALOG): Promise<boolean> {
     return this.dialogs
       .open(KcConfirmDialogComponent, {
         injector,
         titleId: KC_CONFIRM_DIALOG_TITLE_ID,
-        configure: (dialog) => dialog.configure(NEW_CONVERSATION_DIALOG),
+        configure: (dialog) => dialog.configure(texts),
       })
       .result.then(
         () => true,

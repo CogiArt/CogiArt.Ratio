@@ -1154,10 +1154,11 @@ taking or giving text.**
   `/ratio?conversation=current` is the current conversation, `?conversation=<conversationId>` a finished other one (read only, its own
   `RunConversationService` and log `ratio-past-log`; the input bar stays). The main page stays mounted: the current conversation is only
   `[hidden]` while the list shows, so runs, cards, traces and the unsent text survive, and showing it holds a waiting card's buttons.
-- `GET api/conversations` (owner cookie, no-store): the runs still in memory and **not closed**, grouped per conversation, at most 50,
-  working or waiting first, plus `keptMinutes` (the library's `RunLifetimeMinutes`). Reading it never counts as activity
-  (`ConversationListApiTests`). A recovery session gets only the current conversation. Nothing new is stored; no model call. A
-  conversation closed by "New conversation" is not listed (owner decision open: history).
+- `GET api/conversations` (owner cookie, no-store): every conversation still held, working or waiting first, plus `keptDays`. Reading it
+  never counts as activity (`ConversationListApiTests`). A recovery session gets only the current conversation. No model call.
+  **What is stored is seen and can be deleted:** a conversation closed by "New conversation" stays listed (`closed: true`) until it
+  expires, can be read and deleted, but not continued (`POST api/runs` with one of its closed runs answers `404`). The current one
+  carries the chip "Current".
 - **Only real states.** Chips: waiting for your yes, working, task (Ratio asked to confirm a write), please check (unknown outcome),
   not carried out, cancelled, done. There is no "question" chip: nothing classifies a request that way. Filter: all, waiting, tasks,
   done. Search: the text of all messages of a conversation. **A working or waiting conversation is never filtered or searched away.**
@@ -1165,7 +1166,7 @@ taking or giving text.**
 - When the app starts on `/ratio` and the current conversation works or waits, it opens at once. When the list cannot be read, the
   current conversation shows.
 - Bell (`ratio-attention-panel`): waiting conversations, conversations with an app to check, and the readiness notices. The count
-  stays until the conversation is closed or gone; there is no "read" state.
+  stays until the conversation is closed or gone (a closed one is not counted as to check); there is no "read" state.
 
 - `cookie-only-session.guard.spec.ts` allows `sessionStorage` in exactly one library file, the reload after an update
   (`reload/kc-reload-after-update.service.ts`), and only with its reload marks key.

@@ -5,13 +5,14 @@
  * load() reads the list again and drops an older answer that arrives late; while a conversation works it is read again by itself,
  * and once after the first waiting card ran out. reset() empties everything after a sign-out or when the session ends.
  * @param conversations - The list, newest and unfinished first
- * @param keptMinutes - After how many minutes without use a conversation is gone
+ * @param keptDays - How many days after its last message a conversation is deleted
  * @param loaded - True once a list arrived
  * @param failed - True when the last read failed
  * @param query - The search text of the header
  * @param filter - The filter of the header
  */
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { catchError, map, Observable, of, tap } from 'rxjs';
 import {
   ConversationFilter,
   FILTER_ALL,
@@ -31,7 +32,7 @@ export class ConversationsStore {
   private epoch = 0;
 
   readonly conversations = signal<readonly ConversationOverview[]>([]);
-  readonly keptMinutes = signal<number | null>(null);
+  readonly keptDays = signal<number | null>(null);
   readonly loaded = signal(false);
   readonly failed = signal(false);
   readonly query = signal('');
@@ -55,11 +56,20 @@ export class ConversationsStore {
     });
   }
 
+  /** Deletes the conversation for good and reads the list again; false when the server refused. */
+  remove(id: string): Observable<boolean> {
+    return this.service.remove(id).pipe(
+      map(() => true),
+      catchError(() => of(false)),
+      tap(() => this.load()),
+    );
+  }
+
   reset(): void {
     this.epoch++;
     clearTimeout(this.timer);
     this.conversations.set([]);
-    this.keptMinutes.set(null);
+    this.keptDays.set(null);
     this.loaded.set(false);
     this.failed.set(false);
     this.query.set('');
@@ -68,7 +78,7 @@ export class ConversationsStore {
 
   private take(list: ConversationList): void {
     this.conversations.set(list.conversations);
-    this.keptMinutes.set(list.keptMinutes);
+    this.keptDays.set(list.keptDays);
     this.loaded.set(true);
     this.failed.set(false);
     this.schedule(list.conversations);

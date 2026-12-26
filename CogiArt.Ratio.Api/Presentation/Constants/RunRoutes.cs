@@ -14,6 +14,7 @@ public static class RunRoutes
     public const string Readiness = "api/readiness";
     public const string Current = "api/runs/current";
     public const string Conversations = "api/conversations";
+    public const string Conversation = "api/conversations/{conversationId:guid}";
     public const string CloseCurrent = "api/runs/current/close";
     public const string Cancel = "api/runs/{runId:guid}/cancel";
     public const string Confirmation = "api/runs/{runId:guid}/confirmations/{pendingId:guid}";
