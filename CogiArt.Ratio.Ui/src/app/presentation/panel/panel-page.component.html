@@ -7,7 +7,7 @@
     [roleName]="'ratio.app.name' | translate"
     [showNew]="true"
     [newDisabled]="blockedTextKey() !== null || conversation.busy() || conversation.working() || reading()"
-    [showClose]="hosted()"
+    [showClose]="closable()"
     [showNotice]="false"
     (cleared)="startOver()"
     (closed)="close()"

@@ -15,6 +15,9 @@
  *
  * What the client shell could not do (a jump to a draft that failed; the panel has no toast) stands as an alert above the conversation
  * until the owner dismisses it, closes the panel or starts a new conversation; its appearing and going hold a waiting card's buttons.
+ *
+ * In the chat window of a frame it also offers the cross and closes by Escape; the settings a notice leads to open in the frame's
+ * main window.
  * @param order - The id of a run to show at start; anything that is no id is ignored
  */
 import { DOCUMENT } from '@angular/common';
@@ -23,6 +26,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole, KcPanelFrameComponent } from '@cogiart/common/bar';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { KcIconCommandDirective, KcShellHostService, KcShellNoticeService } from '@cogiart/common/core';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faBan } from '@fortawesome/free-solid-svg-icons';
@@ -74,6 +78,8 @@ export class PanelPageComponent implements OnInit {
   private readonly notices = inject(KcShellNoticeService);
   readonly shellNotice = this.notices.text.asReadonly();
   readonly hosted = inject(KcShellHostService).isHosted;
+  private readonly chat = inject(KC_FRAME_OUTSIDE, { optional: true })?.chat;
+  readonly closable = computed(() => this.hosted() || this.chat !== undefined);
 
   readonly order = input<string>();
   readonly access = pageAccess(this.session, this.hosted);
@@ -157,7 +163,7 @@ export class PanelPageComponent implements OnInit {
 
   onEscape(event: Event): void {
     const key = event as KeyboardEvent;
-    if (!this.hosted() || key.repeat || key.isComposing || this.modals.hasOpenModals()) return;
+    if (!this.closable() || key.repeat || key.isComposing || this.modals.hasOpenModals()) return;
     if (key.target instanceof Node && this.host.querySelector('kc-panel-frame')?.contains(key.target)) return;
     this.close();
   }
@@ -170,7 +176,8 @@ export class PanelPageComponent implements OnInit {
     this.dismissShellNotice();
     (this.document.activeElement as HTMLElement | null)?.blur();
     this.channel.announceClosed();
-    this.shell.closePanel();
+    if (this.chat) this.chat.close();
+    else this.shell.closePanel();
   }
 
   startOver(): void {
@@ -225,6 +232,10 @@ export class PanelPageComponent implements OnInit {
   }
 
   openSettings(section: SettingsSection): void {
+    if (this.chat) {
+      this.chat.open('settings', section);
+      return;
+    }
     void this.router.navigate([SETTINGS_URL], { queryParams: { [SETTINGS_SECTION_PARAMETER]: section } });
   }
 }

@@ -1,5 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { By } from '@angular/platform-browser';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
+import { PanelPageComponent } from './panel-page.component';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { CARD_HOLD_MS } from '../../domain/constants/run.constants';
 import { TestBed } from '@angular/core/testing';
@@ -407,6 +410,31 @@ describe('the chat panel', () => {
       expect(find('.ratio-notice-link')).not.toBeNull();
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(signals.closePanel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('in the chat window of a frame', () => {
+    const chat = { close: vi.fn(), open: vi.fn() };
+    beforeEach(async () => {
+      chat.close.mockClear();
+      chat.open.mockClear();
+      TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { chat, report: () => undefined, onAction: () => () => undefined, othersUnsaved: () => false } });
+      await mount('/panel', false);
+      refresh();
+    });
+
+    it('offers to close the window and closes it, also with Escape', () => {
+      click('.kc-panel-close');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+      expect(chat.close).toHaveBeenCalledTimes(2);
+      expect(signals.closePanel).not.toHaveBeenCalled();
+    });
+
+    it('has the settings opened in the main window, by name', () => {
+      app.fixture.debugElement.query(By.directive(PanelPageComponent)).componentInstance.openSettings('app-link');
+
+      expect(chat.open).toHaveBeenCalledExactlyOnceWith('settings', 'app-link');
     });
   });
 });
