@@ -901,7 +901,7 @@ describe('MainPageComponent', () => {
       expect(microphone.getAttribute('aria-describedby')).toBe(hint.id);
     });
 
-    it('opens the hint on hover and on a click of the locked microphone', () => {
+    it('opens the hint only on a click of the locked microphone, never on hover', () => {
       const { fixture, element } = render();
       TestBed.inject(HttpTestingController).expectOne(SPEECH_STATUS_URL).flush(UNREACHABLE_STATUS);
       fixture.detectChanges();
@@ -909,9 +909,8 @@ describe('MainPageComponent', () => {
 
       (element.querySelector('.kc-bar-microphone-wrap') as HTMLElement).dispatchEvent(new Event('mouseenter'));
       fixture.detectChanges();
-      expect(hint.classList.contains('kc-bar-speech-hint-open')).toBe(true);
+      expect(hint.classList.contains('kc-bar-speech-hint-open')).toBe(false);
 
-      (element.querySelector('.kc-bar-microphone-wrap') as HTMLElement).dispatchEvent(new Event('mouseleave'));
       (element.querySelector('.kc-bar-microphone') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(hint.classList.contains('kc-bar-speech-hint-open')).toBe(true);
