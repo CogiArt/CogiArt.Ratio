@@ -4,7 +4,6 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SessionStateService } from '@cogiart/common/auth';
 import { TranslateService } from '@ngx-translate/core';
-import { TOAST_ERROR, TOAST_SUCCESS } from '../../domain/constants/toast.constants';
 import { RatioNotifier } from './ratio-notifier';
 import { ToastService } from './toast.service';
 
@@ -24,13 +23,13 @@ describe('RatioNotifier', () => {
     const { notifier, toast, translate } = create();
     notifier.error('ratio.some.error');
     expect(translate.instant).toHaveBeenCalledWith('ratio.some.error');
-    expect(toast.toasts().map((entry) => [entry.text, entry.kind])).toEqual([['T:ratio.some.error', TOAST_ERROR]]);
+    expect(toast.toasts().map((entry) => [entry.text, entry.kind])).toEqual([['T:ratio.some.error', 'alarm']]);
   });
 
   it('shows a success key as a success toast in the current language', () => {
     const { notifier, toast } = create();
     notifier.success('common.saved');
-    expect(toast.toasts().map((entry) => [entry.text, entry.kind])).toEqual([['T:common.saved', TOAST_SUCCESS]]);
+    expect(toast.toasts().map((entry) => [entry.text, entry.kind])).toEqual([['T:common.saved', 'message']]);
   });
 
   it('defines every method of the library contract', () => {

@@ -58,7 +58,7 @@ describe('the conversation of the chat panel across reload and close', () => {
     refresh();
   };
   const startOver = (): void => {
-    find<HTMLButtonElement>('#ratio-chat-new')!.click();
+    find<HTMLButtonElement>('.kc-panel-new')!.click();
     refresh();
   };
   const closed = (status = 204): unknown => {
@@ -160,7 +160,7 @@ describe('the conversation of the chat panel across reload and close', () => {
     expect(text()).toContain('meanwhile');
   });
 
-  const newButton = () => find<HTMLButtonElement>('#ratio-chat-new')!;
+  const newButton = () => find<HTMLButtonElement>('.kc-panel-new')!;
 
   it('offers no new conversation while an accepted run is still being read, so its card is never cancelled unseen', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

@@ -3,7 +3,7 @@
 import { ToastKind } from './toast-kind.type';
 
 export interface Toast {
-  id: string;
-  text: string;
-  kind: ToastKind;
+  readonly id: number;
+  readonly text: string;
+  readonly kind: ToastKind;
 }

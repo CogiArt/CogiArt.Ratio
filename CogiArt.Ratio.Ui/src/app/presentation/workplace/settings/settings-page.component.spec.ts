@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
@@ -83,5 +84,16 @@ describe('SettingsPageComponent', () => {
     } finally {
       HTMLElement.prototype.scrollIntoView = original;
     }
+  });
+
+  it('leaves to the frame’s shared page what the house carries, and keeps what only Ratio has', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: KC_FRAME_OUTSIDE, useValue: { report: () => undefined, onAction: () => () => undefined, othersUnsaved: () => false, toast: () => undefined, confirm: () => Promise.resolve() } }] });
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('kc-speech-settings-card, kc-speech-glossary-card')).toBeNull();
+    expect(element.querySelector('kc-speech-microphone-test-card')).not.toBeNull();
+    expect(element.querySelector('kc-speech-voice-card')).not.toBeNull();
   });
 });

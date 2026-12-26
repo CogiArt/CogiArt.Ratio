@@ -177,7 +177,7 @@ describe('AppComponent routing and session', () => {
       ['SetupRequired', '/setup'],
     ] as const)('mounts the toast host exactly once while the session is %s', async (state, url) => {
       const { element } = await mountRatioApp(new FakeSessionState(state), url);
-      expect(element.querySelectorAll('ratio-toast-host').length).toBe(1);
+      expect(element.querySelectorAll('kc-toasts').length).toBe(1);
     });
 
     it('shows a library confirmation as a polite status toast and an error as an alert', async () => {
