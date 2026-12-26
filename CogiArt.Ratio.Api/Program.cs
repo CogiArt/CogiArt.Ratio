@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using CogiArt.Common.Api.AppLink;
 using CogiArt.Common.Api.AppLink.SignIn.Linked;
 using CogiArt.Common.Api.Auth.Maintenance;
+using CogiArt.Common.Api.Confirm;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.Llm.Settings;
@@ -51,6 +52,7 @@ builder.Services.AddCogiArtCommonSignInLinked<RatioDbContext>();
 builder.Services.AddEarlierSessionCookie();
 builder.Services.AddRatioOrchestration(builder.Configuration);
 builder.Services.AddRatioMemory();
+builder.Services.AddScoped<IKcConfirmSource, OwnerConfirmationEndpoint>();
 
 var app = builder.Build();
 if (KcOwnerCommandLine.IsRequested(args))
@@ -89,7 +91,7 @@ app.MapRatioHealth();
 app.MapRatioCommon();
 app.MapRatioRuns();
 app.MapRatioReadiness();
-app.MapRatioOwnerConfirmation();
+OwnerConfirmationEndpoint.MapRatioOwnerConfirmation(app);
 app.MapRatioMemory();
 app.MapRatioFallbacks(uiFiles);
 

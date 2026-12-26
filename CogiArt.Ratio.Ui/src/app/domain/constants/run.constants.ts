@@ -35,6 +35,9 @@ export type CallLineKind =
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
+/** The confirmation of a waiting call in Ratio's own window: its kind for the page around, and how its reference starts. */
+export const CONFIRM_KIND = 'confirm';
+export const CONFIRM_RUN_PREFIX = 'run-';
 export const APPROVE: ConfirmationDecision = 'Approve';
 export const DECLINE: ConfirmationDecision = 'Decline';
 export const OWNER_ROLE: RunMessageRole = 'Owner';

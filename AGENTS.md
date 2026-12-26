@@ -29,7 +29,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    offered to the model as a tool, never triggered by a prompt, a tool result or the agent loop. Guard: `OwnerConfirmationGuardTests`
    (Ratio's own API code may name `ConfirmAsync` and `DeclineAsync` (also as a method group) only in
    `Presentation/Endpoints/OwnerConfirmationEndpoint.cs`, the owner route `POST api/runs/{runId}/confirmations/{pendingId}` of the
-   confirmation buttons; the guard pins exactly that one file).
+   confirmation buttons and the owner's yes in the confirmation in Ratio's own window (`/modal/confirm`); the guard pins exactly that one file).
 3. **Drafts with `insertedValues = true` are never passed to an LLM.** Dictor marks a draft whose placeholders the owner filled with
    real values; such a draft (and its text) must not enter any prompt, tool argument or summary of Ratio. Every tool result reaches
    the model only through `Application/Orchestration/ToolResultForModel.cs`, whose `InsertedValuesGuard` replaces such a result by a

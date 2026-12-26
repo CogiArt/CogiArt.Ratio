@@ -117,6 +117,12 @@ describe('AppComponent routing and session', () => {
     });
   });
 
+  it.each(['SignedOut', 'SetupRequired', 'SignedIn'] as const)('stays on the confirmation while the session is %s', async (state) => {
+    const { element, router } = await mountRatioApp(new FakeSessionState(state), '/modal/confirm?ref=run-1');
+    expect(router.url).toBe('/modal/confirm?ref=run-1');
+    expect(element.querySelector('kc-confirm-page')).not.toBeNull();
+  });
+
   it('loads the server preferences once the owner is signed in', async () => {
     const session = new FakeSessionState('SignedOut');
     const { loadPreferences, fixture } = await mountRatioApp(session, '/ratio');

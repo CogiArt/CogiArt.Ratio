@@ -7,6 +7,7 @@
  * from themselves); a sign-in or setup that succeeded leads from the auth page to the page the owner wanted. Created once by the root
  * component. Inside the client shell the bar page and the chat panel are left where they are: they show the session state themselves.
  * The page a browser comes back to from the house is never left from here: it goes on by itself after it finished the sign-in.
+ * The confirmation in its own window is never left either: signed out, it says so itself.
  * A sign-in or setup done on an auth page is announced to the other windows, and every window reads the session state again when
  * another one announces it. When the session ends it also empties the list of conversations.
  */
@@ -18,7 +19,7 @@ import { KcShellHostService } from '@cogiart/common/core';
 import { ConversationsStore } from '../conversations/conversations.store';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { BAR_URL, LOGIN_URL, PANEL_URL, RETURN_URL_PARAMETER, SETUP_URL } from '../../domain/constants/app-paths.constants';
-import { isAuthPageUrl, isReturnPageUrl, isSetupPageUrl, isUrlOfPage, safeReturnUrl } from '../../domain/helpers/return-url.helper';
+import { isAuthPageUrl, isConfirmPageUrl, isReturnPageUrl, isSetupPageUrl, isUrlOfPage, safeReturnUrl } from '../../domain/helpers/return-url.helper';
 
 const SIGNED_IN: SessionStateName = 'SignedIn';
 const SETUP_REQUIRED: SessionStateName = 'SetupRequired';
@@ -49,6 +50,7 @@ export class SessionRouteService {
     this.last = name;
     if (name !== SIGNED_IN) this.conversations.reset();
     const url = this.pageUrl();
+    if (isConfirmPageUrl(url)) return;
     if (isReturnPageUrl(url)) {
       if (signedInNow) this.channel.announceSignedIn();
       return;

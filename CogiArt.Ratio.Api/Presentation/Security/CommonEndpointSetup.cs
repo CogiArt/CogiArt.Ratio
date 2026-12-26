@@ -5,6 +5,7 @@ using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.AppLink.SignIn.Linked;
 using CogiArt.Common.Api.Auth;
 using CogiArt.Common.Api.Auth.Endpoints;
+using CogiArt.Common.Api.Confirm;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.Llm;
@@ -43,6 +44,7 @@ public static class CommonEndpointSetup
         app.MapCogiArtCommonAppLinkLinked(KcAuthOptions.DefaultSchemeName, KcAppLinkFreshSignIn.LibraryAuth, RequireOwner);
         app.MapCogiArtCommonSignInLinked((_, _) => { });
         app.MapCogiArtCommonOwnerNotices(RequireOwner);
+        app.MapCogiArtCommonConfirm(RequireOwner);
         return app;
     }
 

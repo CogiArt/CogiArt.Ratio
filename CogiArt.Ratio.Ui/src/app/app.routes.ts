@@ -7,6 +7,7 @@
  * the memory page, the profile and the settings are lazy and ask before unsaved input is left. The settings take the section to bring into view from the query parameter section.
  */
 import { Routes } from '@angular/router';
+import { KcConfirmPageComponent } from '@cogiart/common/confirm';
 import { KcHouseReturnComponent } from '@cogiart/common/house-return';
 import { setupRequiredGuard } from './application/session/setup-required.guard';
 import { shellPageGuard } from './application/session/shell-page.guard';
@@ -18,6 +19,8 @@ import { ShellComponent } from './presentation/surface/shell/shell.component';
 
 export const routes: Routes = [
   { path: AppPaths.FROM_HOUSE, component: KcHouseReturnComponent },
+  // Without a guard: signed out, the confirmation says so itself.
+  { path: AppPaths.CONFIRM, component: KcConfirmPageComponent },
   {
     path: AppPaths.LOGIN,
     canActivate: [signedOutGuard],
