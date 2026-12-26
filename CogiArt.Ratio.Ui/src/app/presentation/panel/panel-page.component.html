@@ -5,14 +5,14 @@
     class="ratio-panel-frame"
     [role]="role"
     [roleName]="'ratio.app.name' | translate"
-    [showNew]="true"
+    [showNew]="viewed() === null"
     [newDisabled]="blockedTextKey() !== null || conversation.busy() || conversation.working() || reading()"
     [showClose]="closable()"
     [showNotice]="false"
     (cleared)="startOver()"
     (closed)="close()"
   >
-    @if (cancellable() && blockedTextKey() === null) {
+    @if (cancellable() && blockedTextKey() === null && viewed() === null) {
       <button kcPanelActions type="button" kcIconCommand id="ratio-panel-cancel" [label]="'ratio.panel.cancel' | translate" [disabled]="conversation.busy()" (click)="conversation.cancel()">
         <fa-icon [icon]="cancelIcon" aria-hidden="true" />
       </button>
@@ -30,7 +30,14 @@
         </p>
       }
 
-      <div id="ratio-panel-conversation" class="ratio-panel-conversation" [hidden]="blockedTextKey() !== null">
+      @for (id of viewed() === null ? [] : [viewed()!]; track id) {
+        <div class="ratio-panel-past">
+          <button type="button" id="ratio-panel-back" class="btn btn-secondary btn-sm" (click)="backToCurrent()">{{ 'ratio.panel.back-to-current' | translate }}</button>
+          <ratio-past-conversation [conversationId]="id" />
+        </div>
+      }
+
+      <div id="ratio-panel-conversation" class="ratio-panel-conversation" [hidden]="blockedTextKey() !== null || viewed() !== null">
         @if (shellNotice(); as key) {
           <p id="ratio-panel-shell-notice" class="ratio-panel-shell-notice ratio-panel-error" role="alert">
             <span>{{ key | translate }}</span>

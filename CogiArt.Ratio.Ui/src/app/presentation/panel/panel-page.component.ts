@@ -19,6 +19,8 @@
  * In the chat window of a frame it also offers the cross and closes by Escape; the settings a notice leads to open in the frame's
  * main window.
  * @param order - The id of a run to show at start; anything that is no id is ignored
+ * @param look - In the chat window of a frame: the id of a conversation to show only to read. The current conversation stays as it is
+ *   and comes back by the button above it or with the next request from the bar; anything that is no id is ignored
  */
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, OnInit, signal, untracked } from '@angular/core';
@@ -32,6 +34,7 @@ import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faBan } from '@fortawesome/free-solid-svg-icons';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
+import { ConversationsStore } from '../../application/conversations/conversations.store';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { PanelRunIntakeService } from '../../application/panel/panel-run-intake.service';
 import { ReadinessService } from '../../application/runs/readiness.service';
@@ -46,11 +49,12 @@ import { SettingsSection } from '../../domain/constants/settings-sections.consta
 import { ConnectionNotice } from '../../domain/models/runs/connection-notice.interface';
 import { ConnectionNoticesComponent } from '../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../shared/conversation-log/conversation-log.component';
+import { PastConversationComponent } from '../workplace/conversations/past-conversation/past-conversation.component';
 import { NewConversationQuestionService } from '../shared/new-conversation-question.service';
 
 @Component({
   selector: 'ratio-panel-page',
-  imports: [TranslateModule, FaIconComponent, KcIconCommandDirective, KcPanelFrameComponent, ConnectionNoticesComponent, ConversationLogComponent],
+  imports: [TranslateModule, FaIconComponent, KcIconCommandDirective, KcPanelFrameComponent, ConnectionNoticesComponent, ConversationLogComponent, PastConversationComponent],
   providers: [RunConversationService, PanelRunIntakeService],
   templateUrl: './panel-page.component.html',
   styleUrl: './panel-page.component.scss',
@@ -84,6 +88,14 @@ export class PanelPageComponent implements OnInit {
   readonly linkable = computed(() => !this.hosted() || this.chat !== undefined);
 
   readonly order = input<string>();
+  readonly look = input<string>();
+  private readonly conversations = inject(ConversationsStore);
+  /** The conversation only looked at; null shows the current one, also when the asked-for one is the current one. */
+  readonly viewed = computed(() => {
+    const id = this.look();
+    if (this.chat === undefined || id === undefined || !RUN_ID_PATTERN.test(id) || this.blockedTextKey() !== null) return null;
+    return this.conversations.conversations().some((entry) => entry.id === id && entry.current) ? null : id;
+  });
   readonly access = pageAccess(this.session, this.hosted);
   readonly blockedTextKey = computed(() => {
     const access = this.access();
@@ -106,11 +118,18 @@ export class PanelPageComponent implements OnInit {
     const root = this.document.documentElement;
     root.classList.add(PANEL_PAGE_CLASS);
     inject(DestroyRef).onDestroy(() => root.classList.remove(PANEL_PAGE_CLASS));
+    effect(() => {
+      if (this.look() !== undefined && this.chat && this.access() === BarAccessState.READY) untracked(() => this.conversations.load());
+    });
     this.channel.accepted.pipe(takeUntilDestroyed()).subscribe((run) => {
+      this.backToCurrent();
       this.intake.accept(run);
       this.recheckSession();
     });
-    this.channel.cardWaiting.pipe(takeUntilDestroyed()).subscribe(() => this.showWaitingRun());
+    this.channel.cardWaiting.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.backToCurrent();
+      this.showWaitingRun();
+    });
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
     this.intake.missing.pipe(takeUntilDestroyed()).subscribe((runId) => this.dropAddressedRun(runId));
     effect(() => {
@@ -170,6 +189,10 @@ export class PanelPageComponent implements OnInit {
     this.close();
   }
 
+  backToCurrent(): void {
+    if (this.look() !== undefined) void this.router.navigate([], { queryParams: { look: null }, queryParamsHandling: 'merge' });
+  }
+
   dismissShellNotice(): void {
     this.notices.text.set(null);
   }
@@ -206,6 +229,8 @@ export class PanelPageComponent implements OnInit {
     this.ordered = null;
     this.intake.reset();
     this.conversation.reset();
+    this.conversations.reset();
+    this.backToCurrent();
     this.session.load().subscribe();
   }
 

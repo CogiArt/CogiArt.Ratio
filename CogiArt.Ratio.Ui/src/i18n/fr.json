@@ -268,6 +268,7 @@
   "ratio.overview.title": "Aperçu",
   "ratio.overview.waiting.text": "actions à autoriser",
   "ratio.overview.waiting.title": "Attend votre accord",
+  "ratio.panel.back-to-current": "Vers la conversation en cours",
   "ratio.panel.cancel": "Annuler",
   "ratio.panel.empty": "Pas encore de conversation. Écrivez à Ratio dans la barre.",
   "ratio.panel.expired": "Cette conversation a expiré. Écrivez à Ratio dans la barre pour en commencer une nouvelle.",
