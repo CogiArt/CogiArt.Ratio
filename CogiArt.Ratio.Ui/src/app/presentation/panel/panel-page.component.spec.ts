@@ -205,7 +205,7 @@ describe('the chat panel', () => {
     accept(FIRST);
     read(answered(FIRST, 'first answer'));
 
-    click('#ratio-chat-new');
+    click('.kc-panel-new');
     closeConversation();
 
     expect(text()).not.toContain('first answer');
@@ -216,23 +216,34 @@ describe('the chat panel', () => {
     await mount();
     accept(FIRST);
     const request = readRequest(FIRST);
-    click('#ratio-chat-new');
+    click('.kc-panel-new');
     http().expectNone('/api/runs/current/close');
 
     request.flush(answered(FIRST, 'late answer'));
     refresh();
-    click('#ratio-chat-new');
+    click('.kc-panel-new');
     closeConversation();
 
     expect(text()).not.toContain('late answer');
+  });
+
+  it('has the shared head, and Escape inside the frame closes once', async () => {
+    await mount();
+
+    expect(find('kc-panel-frame .kc-panel-role-name')?.textContent).toBe('ratio.app.name');
+    find('.kc-panel-close')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    refresh();
+
+    expect(signals.closePanel).toHaveBeenCalledTimes(1);
+    expect(channel.announceClosed).toHaveBeenCalledTimes(1);
   });
 
   it.each(['click', 'escape'])('closes by %s: tells the bar and the shell, drops the focus', async (way) => {
     await mount();
 
     if (way === 'click') {
-      find('#ratio-panel-close')!.focus();
-      click('#ratio-panel-close');
+      find('.kc-panel-close')!.focus();
+      click('.kc-panel-close');
     } else {
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     }
@@ -392,7 +403,7 @@ describe('the chat panel', () => {
       accept(FIRST);
       read(answered(FIRST, 'x'));
 
-      expect(find('#ratio-panel-close')).toBeNull();
+      expect(find('.kc-panel-close')).toBeNull();
       expect(find('.ratio-notice-link')).not.toBeNull();
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(signals.closePanel).not.toHaveBeenCalled();

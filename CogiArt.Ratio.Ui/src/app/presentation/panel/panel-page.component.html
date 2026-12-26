@@ -1,58 +1,56 @@
-<main id="ratio-panel-page" class="ratio-panel card-outline">
+<main id="ratio-panel-page" class="ratio-panel">
   <h1 id="ratio-panel-headline" class="sr-only">{{ 'ratio.panel.title' | translate }}</h1>
 
-  <div class="ratio-panel-tools">
-    <button
-      type="button"
-      class="btn btn-secondary btn-sm"
-      id="ratio-chat-new"
-      [disabled]="blockedTextKey() !== null || conversation.busy() || conversation.working() || reading()"
-      (click)="startOver()"
-    >
-      {{ 'ratio.chat.new' | translate }}
-    </button>
+  <kc-panel-frame
+    class="ratio-panel-frame"
+    [role]="role"
+    [roleName]="'ratio.app.name' | translate"
+    [showNew]="true"
+    [newDisabled]="blockedTextKey() !== null || conversation.busy() || conversation.working() || reading()"
+    [showClose]="hosted()"
+    [showNotice]="false"
+    (cleared)="startOver()"
+    (closed)="close()"
+  >
     @if (cancellable() && blockedTextKey() === null) {
-      <button type="button" class="btn btn-secondary btn-sm" id="ratio-panel-cancel" [disabled]="conversation.busy()" (click)="conversation.cancel()">
-        {{ 'ratio.panel.cancel' | translate }}
+      <button kcPanelActions type="button" kcIconCommand id="ratio-panel-cancel" [label]="'ratio.panel.cancel' | translate" [disabled]="conversation.busy()" (click)="conversation.cancel()">
+        <fa-icon [icon]="cancelIcon" aria-hidden="true" />
       </button>
     }
-    @if (hosted()) {
-      <button type="button" class="btn btn-secondary btn-sm ratio-panel-close" id="ratio-panel-close" [attr.aria-label]="'ratio.panel.close' | translate" (click)="close()">
-        <span aria-hidden="true">&times;</span>
-      </button>
-    }
-  </div>
 
-  @if (blockedTextKey(); as key) {
-    <p id="ratio-panel-access" class="ratio-panel-status" role="status">
-      {{ key | translate }}
-      @if (offersRetry()) {
-        <button type="button" id="ratio-panel-retry" class="btn btn-primary btn-sm" (click)="recheckSession()">
-          {{ 'ratio.session.retry' | translate }}
-        </button>
+    <div class="ratio-panel-body">
+      @if (blockedTextKey(); as key) {
+        <p id="ratio-panel-access" class="ratio-panel-status" role="status">
+          {{ key | translate }}
+          @if (offersRetry()) {
+            <button type="button" id="ratio-panel-retry" class="btn btn-primary btn-sm" (click)="recheckSession()">
+              {{ 'ratio.session.retry' | translate }}
+            </button>
+          }
+        </p>
       }
-    </p>
-  }
 
-  <div id="ratio-panel-conversation" class="ratio-panel-conversation" [hidden]="blockedTextKey() !== null">
-    @if (shellNotice(); as key) {
-      <p id="ratio-panel-shell-notice" class="ratio-panel-shell-notice ratio-panel-error" role="alert">
-        <span>{{ key | translate }}</span>
-        <button type="button" class="btn btn-secondary btn-sm" id="ratio-panel-shell-notice-dismiss" [attr.aria-label]="'ratio.panel.notice-dismiss' | translate" (click)="dismissShellNotice()">
-          <span aria-hidden="true">&times;</span>
-        </button>
-      </p>
-    }
-    <ratio-connection-notices [notices]="connectionNotices()" [linkable]="!hosted()" (openSettings)="openSettings($event)" />
-    <ratio-conversation-log [emptyKey]="emptyKey()" />
-    @if (conversation.activityKey(); as key) {
-      <p id="ratio-panel-activity" class="ratio-panel-status" role="status">
-        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-        {{ key | translate }}
-      </p>
-    }
-    @if (conversation.errorKey(); as key) {
-      <p id="ratio-panel-error" class="ratio-panel-error" role="alert">{{ key | translate }}</p>
-    }
-  </div>
+      <div id="ratio-panel-conversation" class="ratio-panel-conversation" [hidden]="blockedTextKey() !== null">
+        @if (shellNotice(); as key) {
+          <p id="ratio-panel-shell-notice" class="ratio-panel-shell-notice ratio-panel-error" role="alert">
+            <span>{{ key | translate }}</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="ratio-panel-shell-notice-dismiss" [attr.aria-label]="'ratio.panel.notice-dismiss' | translate" (click)="dismissShellNotice()">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </p>
+        }
+        <ratio-connection-notices [notices]="connectionNotices()" [linkable]="!hosted()" (openSettings)="openSettings($event)" />
+        <ratio-conversation-log [emptyKey]="emptyKey()" />
+        @if (conversation.activityKey(); as key) {
+          <p id="ratio-panel-activity" class="ratio-panel-status" role="status">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            {{ key | translate }}
+          </p>
+        }
+        @if (conversation.errorKey(); as key) {
+          <p id="ratio-panel-error" class="ratio-panel-error" role="alert">{{ key | translate }}</p>
+        }
+      </div>
+    </div>
+  </kc-panel-frame>
 </main>
