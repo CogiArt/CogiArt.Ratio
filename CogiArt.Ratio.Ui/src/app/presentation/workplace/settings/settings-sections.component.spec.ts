@@ -67,6 +67,7 @@ describe('the sections of the settings page', () => {
     expect(card.textContent).not.toContain('wxyz');
     expect(card.textContent).not.toContain('calendar.example');
     expect(card.querySelectorAll('.connection-commands button').length).toBe(3);
+    expect(card.querySelector('kc-own-page-note')).toBeNull();
     card.querySelector<HTMLButtonElement>('.connection-test')!.click();
     expect(opened).toHaveBeenCalledWith('http://own.example/settings', '_blank', 'noopener,noreferrer');
     expect(element().querySelector('input[type=password]')).toBeNull();

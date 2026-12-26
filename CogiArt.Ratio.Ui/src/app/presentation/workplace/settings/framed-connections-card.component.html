@@ -28,11 +28,12 @@
         }
       </ul>
     }
-    @if (leads) {
-      <button kcIconCommand type="button" id="ratio-framed-connections-add" [label]="'mcp-client.add.open' | translate" (click)="openOwnPage()">
-        <fa-icon [icon]="icons.add" aria-hidden="true" />
-      </button>
-    }
   }
-  <kc-own-page-note />
+  @if (leads) {
+    <button kcIconCommand type="button" id="ratio-framed-connections-add" [label]="'mcp-client.add.open' | translate" (click)="openOwnPage()">
+      <fa-icon [icon]="icons.add" aria-hidden="true" />
+    </button>
+  } @else {
+    <kc-own-page-note />
+  }
 </kc-settings-card>
