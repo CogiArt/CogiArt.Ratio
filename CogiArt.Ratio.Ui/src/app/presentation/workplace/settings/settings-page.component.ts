@@ -12,7 +12,7 @@
 import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
-import { KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
+import { KC_FRAME_OUTSIDE, KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
 import { KcBarRole } from '@cogiart/common/bar';
 import { KcLlmSettingsSectionComponent } from '@cogiart/common/llm';
 import { KcMcpClientAuditCardComponent, KcMcpClientConnectionsCardComponent } from '@cogiart/common/mcp-client';
@@ -45,6 +45,8 @@ import { AiSourceFirstDirective } from './ai-source-first.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsPageComponent {
+  /** Inside a frame around several apps the house's shared page carries the recognition settings and the name list, once. */
+  protected readonly framed = inject(KC_FRAME_OUTSIDE, { optional: true }) !== null;
   readonly section = input<SettingsSection | null, string | null | undefined>(null, { transform: toSettingsSection });
   protected readonly role = KcBarRole.CONDUCT;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
