@@ -16,6 +16,8 @@
   (escaped)="onEscape()"
   (conversationToggled)="conversationToggled.emit()"
   [multiline]="true"
+  [content]="content()"
+  (contentCommand)="run($event)"
   [canSend]="canSend()"
   [microphoneLocked]="locked() || busy()"
   [busy]="working() || waiting()"
@@ -23,74 +25,6 @@
   (stopRequested)="stopRequested.emit()"
   (dictated)="dictated($event)"
 >
-  <!-- One root element per block: a nested block would be projected into the default slot, which is inside the row. -->
-  @if (statusShown() && shellControls()) {
-    <div kcBarStatus class="ratio-chat-status ratio-chat-status-line">
-      <ng-container *ngTemplateOutlet="status" />
-    </div>
-  }
-  @if (statusShown() && !shellControls()) {
-    <div kcBarBelow class="ratio-chat-status ratio-chat-status-below">
-      <ng-container *ngTemplateOutlet="status" />
-    </div>
-  }
-
-  @if (segments().length > 0) {
-    <ol
-      #segmentList
-      kcBarSegments
-      id="ratio-chat-segments"
-      class="ratio-chat-segments"
-      [class.ratio-chat-segments-line]="shellControls()"
-      [class.ratio-chat-segments-wide]="blockFirst()"
-    >
-      @for (segment of segments(); track $index) {
-        <li class="ratio-chat-segment" [class.ratio-chat-segment-pasted]="segment.kind === pasted">
-          @if (segment.kind === pasted) {
-            @if (shellControls()) {
-              <span class="ratio-chat-segment-mark" [attr.title]="'ratio.chat.pasted-label' | translate">
-                <fa-icon [icon]="pastedIcon" aria-hidden="true" />
-                <span class="sr-only">{{ 'ratio.chat.pasted-label' | translate }}</span>
-              </span>
-            } @else {
-              <span class="ratio-chat-segment-label">{{ 'ratio.chat.pasted-label' | translate }}</span>
-            }
-          }
-          <span class="ratio-chat-segment-text" [attr.title]="shellControls() ? segment.text : null">{{ segment.text }}</span>
-          @if (shellControls()) {
-            <button
-              type="button"
-              kcIconCommand
-              class="ratio-chat-segment-remove"
-              [label]="removeLabelKey(segment) | translate: { n: ordinal($index) }"
-              [disabled]="busy()"
-              (click)="removeSegment($index)"
-            >
-              <fa-icon [icon]="removeIcon" aria-hidden="true" />
-            </button>
-          } @else {
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm ratio-chat-segment-remove"
-              [disabled]="busy()"
-              [attr.aria-label]="removeLabelKey(segment) | translate: { n: ordinal($index) }"
-              (click)="removeSegment($index)"
-            >
-              {{ 'ratio.chat.segment-remove' | translate }}
-            </button>
-          }
-        </li>
-      }
-    </ol>
-  }
-
-  @if (shellControls() && segments().length > 1) {
-    <span kcBarSegments class="ratio-chat-more" [attr.title]="moreRowsKey | translate: { n: segments().length - 1 }">
-      <span aria-hidden="true">+{{ segments().length - 1 }}</span>
-      <span class="sr-only">{{ moreRowsKey | translate: { n: segments().length - 1 } }}</span>
-    </span>
-  }
-
   @if (noticeKey(); as key) {
     <span id="ratio-chat-notice" class="sr-only" role="status">{{ key | translate }}</span>
   }
@@ -108,7 +42,6 @@
     [kcBarMaxRows]="shellControls() ? lineRows : growRows"
     [attr.aria-describedby]="segments().length > 0 ? 'ratio-chat-segments' : null"
     [disabled]="busy() || working() || waiting()"
-    [placeholder]="blockFirst() ? '' : (noticeKey() ?? 'ratio.chat.placeholder' | translate)"
     [value]="draft()"
     [kcBarField]="draft()"
     kcBarForeign="divert"
@@ -122,48 +55,4 @@
     (textRestored)="restored($event)"
     (foreignDiverted)="takeForeign($event)"
   ></textarea>
-
-  @if (voice.speaking()) {
-    <button kcBarTrailing type="button" kcIconCommand id="ratio-chat-voice-stop" tone="attention" [label]="stopVoiceKey | translate" (click)="silenceVoice()">
-      <fa-icon [icon]="stopVoiceIcon" aria-hidden="true" />
-    </button>
-  }
-
-  @if (shellControls()) {
-    <button kcBarTrailing type="button" kcIconCommand id="ratio-bar-settings" [label]="'ratio.bar.settings' | translate" (click)="settingsRequested.emit()">
-      <fa-icon [icon]="settingsIcon" aria-hidden="true" />
-    </button>
-  }
 </kc-bar>
-
-<ng-template #status>
-  @if (activityKey(); as key) {
-    <p id="ratio-chat-working" class="ratio-chat-working" role="status" [attr.title]="shellControls() ? (key | translate) : null">
-      <span class="spinner-border spinner-border-sm ratio-chat-spinner" aria-hidden="true"></span>
-      {{ key | translate }}
-    </p>
-  }
-
-  @if (waiting()) {
-    <p id="ratio-chat-decide-first" class="ratio-chat-hint">{{ 'ratio.chat.decide-first' | translate }}</p>
-  }
-
-  @if (sendHeldKey(); as key) {
-    <p id="ratio-chat-send-held" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
-  }
-
-  @if (!errorKey() && !sendHeldKey() && voice.failureKey(); as key) {
-    <p id="ratio-chat-voice-hint" class="ratio-chat-hint" role="status" [attr.title]="shellControls() ? (key | translate) : null">{{ key | translate }}</p>
-  }
-
-  @if (errorKey(); as key) {
-    <p id="ratio-chat-error" class="ratio-chat-error" role="alert" [attr.title]="shellControls() ? (errorDetailKey() ?? key | translate: errorParams()) : null">
-      @if (errorDetailKey(); as detail) {
-        <span aria-hidden="true">{{ key | translate: errorParams() }}</span>
-        <span class="sr-only">{{ detail | translate: errorParams() }}</span>
-      } @else {
-        {{ key | translate: errorParams() }}
-      }
-    </p>
-  }
-</ng-template>

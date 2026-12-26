@@ -617,7 +617,7 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       mount();
       receive('received');
 
-      expect(press(element.querySelector('button.ratio-chat-segment-remove')!, { repeat: true }).defaultPrevented).toBe(true);
+      expect(press(element.querySelector('button.kc-bar-item-remove')!, { repeat: true }).defaultPrevented).toBe(true);
     });
 
     it('cancels a Space release on the remove button of a received text whose Space went down elsewhere', () => {
@@ -625,10 +625,10 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       receive('received');
       const release = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
 
-      element.querySelector('button.ratio-chat-segment-remove')!.dispatchEvent(release);
+      element.querySelector('button.kc-bar-item-remove')!.dispatchEvent(release);
 
       expect(release.defaultPrevented).toBe(true);
-      expect(element.querySelector('button.ratio-chat-segment-remove fa-icon svg')?.getAttribute('data-icon')).toBe('circle-xmark');
+      expect(element.querySelector('button.kc-bar-item-remove fa-icon svg')?.getAttribute('data-icon')).toBe('circle-xmark');
     });
 
     it('never sends a received text from a repeating key, with or without the window focus', () => {
@@ -706,7 +706,7 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       mount();
       receive('received');
 
-      expect(list().classList).toContain('ratio-chat-segments-wide');
+      expect(list().classList).toContain('kc-bar-items-wide');
       expect(field().classList).toContain('ratio-chat-input-narrow');
       expect(field().title).toContain('ratio.bar.received');
       expect(field().placeholder).toBe('');
@@ -720,20 +720,20 @@ describe('BarPageComponent hand-over (shell contract 2)', () => {
       type('go');
 
       expect(field()).toBe(input);
-      expect(list().classList).not.toContain('ratio-chat-segments-wide');
+      expect(list().classList).not.toContain('kc-bar-items-wide');
       expect(input.classList).not.toContain('ratio-chat-input-narrow');
       expect(input.getAttribute('title')).toBeNull();
-      expect(list().querySelector('.ratio-chat-segment-pasted')).not.toBeNull();
+      expect(list().querySelector('.kc-bar-item-pasted')).not.toBeNull();
     });
 
     it('marks the block with a small named symbol and removes it with a named cross', () => {
       mount();
       receive('received');
 
-      const mark = list().querySelector('.ratio-chat-segment-mark') as HTMLElement;
+      const mark = list().querySelector('.kc-bar-item-mark') as HTMLElement;
       expect(mark.textContent).toContain('ratio.chat.pasted-label');
       expect(mark.querySelector('fa-icon')).not.toBeNull();
-      const remove = list().querySelector('button.ratio-chat-segment-remove') as HTMLButtonElement;
+      const remove = list().querySelector('button.kc-bar-item-remove') as HTMLButtonElement;
       expect(remove.getAttribute('aria-label')).toContain('ratio.chat.segment-remove-pasted');
       expect(remove.querySelector('fa-icon')).not.toBeNull();
       expect(remove.textContent?.trim()).toBe('');

@@ -59,11 +59,12 @@
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
-  KcBarBelowDirective,
+  KcBarButton,
+  KcBarCommand,
   KcBarComponent,
+  KcBarContent,
   KcBarDictation,
   KcBarEscapeScope,
   KcBarFieldDirective,
@@ -71,16 +72,13 @@ import {
   KcBarRole,
   KcBarRoleName,
   KcBarRun,
+  KcBarStatus,
+  kcBarTexts,
   KcHandOverSource,
-  KcBarSegmentsDirective,
-  KcBarStatusDirective,
   KcBarSubmission,
-  KcBarTrailingDirective,
 } from '@cogiart/common/bar';
-import { COMMAND_ICONS, KcIconCommandDirective, KcPageHoldService, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
+import { KcPageHoldService, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { SpeechInputController, SpeechOutputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
-import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faGear, faPaste, faVolumeXmark } from '@fortawesome/free-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
@@ -105,7 +103,7 @@ const isMicrophoneOpen = (phase: string): boolean => phase === 'starting' || pha
 
 @Component({
   selector: 'ratio-request-composer',
-  imports: [TranslateModule, NgTemplateOutlet, KcBarBelowDirective, KcBarComponent, KcBarFieldDirective, KcBarSegmentsDirective, KcBarStatusDirective, KcBarTrailingDirective, KcIconCommandDirective, FaIconComponent],
+  imports: [TranslateModule, KcBarComponent, KcBarFieldDirective],
   providers: [SpeechInputController],
   templateUrl: './request-composer.component.html',
   styleUrl: './request-composer.component.scss',
@@ -117,8 +115,6 @@ export class RequestComposerComponent {
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
   private readonly field = viewChild.required(KcBarFieldDirective);
   private readonly bar = viewChild.required(KcBarComponent);
-  private readonly segmentList = viewChild<ElementRef<HTMLOListElement>>('segmentList');
-  private readonly injector = inject(Injector);
 
   readonly speech = inject(SpeechInputController);
   readonly voice = inject(SpeechOutputController);
@@ -126,8 +122,7 @@ export class RequestComposerComponent {
   private readonly channel = inject(ConversationChannelService);
   private readonly recorderId = crypto.randomUUID();
   private announcedPhase: string | null = null;
-  readonly stopVoiceKey = SPOKEN_KEYS.stop;
-  readonly stopVoiceIcon = faVolumeXmark;
+  private readonly text = kcBarTexts();
   readonly busy = input(false);
   readonly working = input(false);
   readonly waiting = input(false);
@@ -157,21 +152,22 @@ export class RequestComposerComponent {
   readonly movable = computed(() => this.shellControls() || this.docked());
   readonly canFold = computed(() => this.shellControls() || (!this.busy() && !this.working() && this.speech.phase() === 'idle' && !this.voice.speaking()));
   readonly escapeScope = computed(() => (this.shellControls() ? KcBarEscapeScope.DOCUMENT : KcBarEscapeScope.BAR));
-  readonly settingsIcon = faGear;
-  readonly pastedIcon = faPaste;
   readonly lineRows = HOSTED_FIELD_ROWS;
   readonly growRows = PAGE_FIELD_ROWS;
-  readonly removeIcon = COMMAND_ICONS.remove;
 
   readonly draft = signal('');
   readonly segments = signal<RequestSegment[]>([]);
-  readonly pasted = PASTED;
-  readonly moreRowsKey = SEGMENT_MORE_ROWS_KEY;
   readonly hasText = computed(() => hasContent(this.segments(), this.draft()));
   readonly sendHeldKey = computed(() => (this.sendHeld() && this.hasText() ? SEND_HELD_KEY : null));
-  readonly statusShown = computed(() => Boolean(this.activityKey() || this.waiting() || this.errorKey() || this.sendHeldKey() || this.voice.failureKey()));
   readonly blockFirst = computed(() => this.shellControls() && this.segments().length > 0 && this.draft().length === 0);
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.hasText());
+  /** What stands beside the field, as the bar takes it: plain data in the language of the page. */
+  readonly content = computed<KcBarContent>(() => ({
+    status: this.statusLines(),
+    ...this.blocks(),
+    buttons: this.buttons(),
+    field: { placeholder: this.blockFirst() ? '' : this.text()(this.noticeKey() ?? 'ratio.chat.placeholder') },
+  }));
 
   constructor() {
     const speechSettings = inject(SpeechSettingsRevisionService);
@@ -205,6 +201,62 @@ export class RequestComposerComponent {
     this.announcedPhase = phase;
     if (phase === null) this.channel.announceRecordingEnded(this.recorderId);
     else this.channel.announceRecordingStarted(this.recorderId);
+  }
+
+  private statusLines(): KcBarStatus[] {
+    const text = this.text();
+    const inLine = this.shellControls();
+    const place = inLine ? 'line' : 'below';
+    const line = (key: string, id: string, kind: KcBarStatus['kind'], shown: string, extra: Partial<KcBarStatus> = {}): KcBarStatus => ({ key, id, kind, place, text: shown, ...extra });
+    const titled = (shown: string) => (inLine ? shown : undefined);
+    const lines: KcBarStatus[] = [];
+    const activity = this.activityKey();
+    if (activity) lines.push(line('working', 'ratio-chat-working', 'busy', text(activity), { title: titled(text(activity)) }));
+    if (this.waiting()) lines.push(line('waiting', 'ratio-chat-decide-first', 'hint', text('ratio.chat.decide-first'), { quiet: true }));
+    const held = this.sendHeldKey();
+    if (held) lines.push(line('held', 'ratio-chat-send-held', 'hint', text(held), { title: titled(text(held)) }));
+    const error = this.errorKey();
+    const voiceFailure = this.voice.failureKey();
+    if (!error && !held && voiceFailure) lines.push(line('voice', 'ratio-chat-voice-hint', 'hint', text(voiceFailure), { title: titled(text(voiceFailure)) }));
+    if (error) {
+      const detailKey = this.errorDetailKey();
+      const detail = detailKey ? text(detailKey, this.errorParams()) : undefined;
+      lines.push(line('error', 'ratio-chat-error', 'error', text(error, this.errorParams()), { detail, title: titled(detail ?? text(error, this.errorParams())) }));
+    }
+    return lines;
+  }
+
+  private blocks(): Pick<KcBarContent, 'items' | 'itemsId' | 'itemsLayout' | 'itemsWide' | 'itemsMore'> {
+    const text = this.text();
+    const segments = this.segments();
+    const inLine = this.shellControls();
+    return {
+      itemsId: 'ratio-chat-segments',
+      itemsLayout: inLine ? 'line' : 'stack',
+      itemsWide: this.blockFirst(),
+      itemsMore: inLine && segments.length > 1 ? text(SEGMENT_MORE_ROWS_KEY, { n: segments.length - 1 }) : undefined,
+      items: segments.map((segment, index) => ({
+        key: String(index),
+        kind: segment.kind === PASTED ? 'pasted' : 'speech',
+        text: segment.text,
+        label: segment.kind === PASTED ? text('ratio.chat.pasted-label') : undefined,
+        remove: { label: text(this.removeLabelKey(segment), { n: this.ordinal(index) }), text: text('ratio.chat.segment-remove'), disabled: this.busy() },
+      })),
+    };
+  }
+
+  private buttons(): KcBarButton[] {
+    const text = this.text();
+    const buttons: KcBarButton[] = [];
+    if (this.voice.speaking()) buttons.push({ key: 'silence', id: 'ratio-chat-voice-stop', icon: 'silence', label: text(SPOKEN_KEYS.stop), place: 'trailing', tone: 'attention' });
+    if (this.shellControls()) buttons.push({ key: 'settings', id: 'ratio-bar-settings', icon: 'settings', label: text('ratio.bar.settings'), place: 'trailing' });
+    return buttons;
+  }
+
+  run(command: KcBarCommand): void {
+    if (command.kind === 'remove') this.removeSegment(Number(command.key));
+    else if (command.key === 'silence') this.silenceVoice();
+    else this.settingsRequested.emit();
   }
 
   onEscape(): void {
@@ -350,14 +402,6 @@ export class RequestComposerComponent {
       return;
     }
 
-    afterNextRender(
-      () => {
-        const list = this.segmentList()?.nativeElement;
-        if (list) {
-          list.scrollTop = list.scrollHeight;
-        }
-      },
-      { injector: this.injector },
-    );
+    this.bar().revealNewestItem();
   }
 }

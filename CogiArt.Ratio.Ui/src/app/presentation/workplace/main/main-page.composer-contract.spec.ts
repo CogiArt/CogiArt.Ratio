@@ -101,7 +101,7 @@ describe('Composer contract of the main page: what the owner writes, how it is s
     fixture.detectChanges();
 
     expect(field.value).toBe('');
-    expect(element.querySelectorAll('.ratio-chat-segment-pasted').length).toBe(1);
+    expect(element.querySelectorAll('.kc-bar-item-pasted').length).toBe(1);
     expect(submit()).toEqual([{ kind: 'Pasted', text: 'Pasted words' }]);
   });
 
@@ -140,7 +140,7 @@ describe('Composer contract of the main page: what the owner writes, how it is s
     TestBed.inject(HttpTestingController).expectOne(RUNS_URL).flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(element.querySelectorAll('.ratio-chat-segment-pasted').length).toBe(1);
+    expect(element.querySelectorAll('.kc-bar-item-pasted').length).toBe(1);
     expect(submit()).toEqual([
       { kind: 'Speech', text: 'Keep me ' },
       { kind: 'Pasted', text: 'KEPT' },
@@ -183,7 +183,7 @@ describe('Composer contract of the main page: what the owner writes, how it is s
     fixture.detectChanges();
 
     expect(field.disabled).toBe(true);
-    expect((element.querySelector('.ratio-chat-segment-remove') as HTMLButtonElement).disabled).toBe(true);
+    expect((element.querySelector('.kc-bar-item-remove') as HTMLButtonElement).disabled).toBe(true);
     TestBed.inject(HttpTestingController).expectOne(RUNS_URL).flush(run('Answered'));
   });
 
@@ -198,7 +198,7 @@ describe('Composer contract of the main page: what the owner writes, how it is s
 
     expect(escape.defaultPrevented).toBe(false);
     expect(field.value).toBe('');
-    expect(element.querySelectorAll('.ratio-chat-segment-pasted').length).toBe(1);
+    expect(element.querySelectorAll('.kc-bar-item-pasted').length).toBe(1);
     TestBed.inject(HttpTestingController).expectNone(RUNS_URL);
     expect(submit()).toEqual([
       { kind: 'Speech', text: 'Draft ' },

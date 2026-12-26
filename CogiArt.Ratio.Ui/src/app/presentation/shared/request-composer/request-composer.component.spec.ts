@@ -87,7 +87,7 @@ describe('RequestComposerComponent on its own: segments out, draft kept, locks i
   });
 
   it('counts the further rows of a hosted bar beside the list', () => {
-    const count = () => element.querySelector('.ratio-chat-more');
+    const count = () => element.querySelector('.kc-bar-items-more');
     fixture.componentRef.setInput('shellControls', true);
     typeText('Summarise this: ');
     paste('PASTED');
@@ -105,7 +105,7 @@ describe('RequestComposerComponent on its own: segments out, draft kept, locks i
     typeText('Summarise this: ');
     paste('PASTED');
 
-    expect(element.querySelector('.ratio-chat-more')).toBeNull();
+    expect(element.querySelector('.kc-bar-items-more')).toBeNull();
   });
 
   it('brings a newly pasted block into view', () => {

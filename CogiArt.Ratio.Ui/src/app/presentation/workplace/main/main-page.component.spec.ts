@@ -694,7 +694,7 @@ describe('MainPageComponent', () => {
         { kind: 'Pasted', text: 'Second figures' },
       ]);
 
-      const labels = Array.from(element.querySelectorAll('.ratio-chat-segment-remove')).map((button) => button.getAttribute('aria-label'));
+      const labels = Array.from(element.querySelectorAll('.kc-bar-item-remove')).map((button) => button.getAttribute('aria-label'));
       expect(labels).toEqual(['Remove written text 1', 'Remove pasted text 1', 'Remove written text 2', 'Remove pasted text 2']);
     });
 
@@ -720,9 +720,9 @@ describe('MainPageComponent', () => {
 
       expect(paste.defaultPrevented).toBe(true);
       expect(input.value).toBe('');
-      expect(element.querySelector('.ratio-chat-segment-pasted .ratio-chat-segment-text')?.textContent).toBe('Quarterly figures');
-      expect(element.querySelector('.ratio-chat-segment-pasted .ratio-chat-segment-label')?.textContent).toContain('ratio.chat.pasted-label');
-      expect(element.querySelector('.ratio-chat-segment-pasted textarea, .ratio-chat-segment-pasted input, .ratio-chat-segment-pasted [contenteditable]')).toBeNull();
+      expect(element.querySelector('.kc-bar-item-pasted .kc-bar-item-text')?.textContent).toBe('Quarterly figures');
+      expect(element.querySelector('.kc-bar-item-pasted .kc-bar-item-label')?.textContent).toContain('ratio.chat.pasted-label');
+      expect(element.querySelector('.kc-bar-item-pasted textarea, .kc-bar-item-pasted input, .kc-bar-item-pasted [contenteditable]')).toBeNull();
 
       type(element, 'Thanks');
       fixture.detectChanges();
@@ -927,7 +927,7 @@ describe('MainPageComponent', () => {
       chatInput(element).dispatchEvent(pasteEvent('Second'));
       fixture.detectChanges();
 
-      (element.querySelector('.ratio-chat-segment-remove') as HTMLButtonElement).click();
+      (element.querySelector('.kc-bar-item-remove') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(composerOf(fixture).segments()).toEqual([{ kind: 'Pasted', text: 'Second' }]);
       expect((element.querySelector(SEND_BUTTON) as HTMLButtonElement).disabled).toBe(false);
