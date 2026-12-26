@@ -4,7 +4,8 @@
   <kc-app-sections page="settings" [role]="role">
     <div kcSectionOwn>
       <section aria-labelledby="ratio-settings-mcp-client-heading">
-        <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
+        <!-- The card below carries the same name; this heading is read out only. -->
+        <kc-section-header class="sr-only" id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
 
         <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
           @if (!framed) {
