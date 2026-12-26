@@ -17,6 +17,7 @@ const UI_ROOT = resolve(APP_ROOT, '..', '..');
 const I18N_FOLDER = join(UI_ROOT, 'src', 'i18n');
 const JSON_EXTENSION = '.json';
 const KNOWN_FILE = 'src/app/app.config.ts';
+const LIBRARY_CONNECTIONS = '../common/CogiArt.Common/CogiArt.Common.Ui/src/mcp-client/i18n/en.json';
 const KEY_PREFIXES: readonly string[] = ['ai-settings', 'mcp-client', 'profile', 'ratio', 'settings', 'speech'];
 const PLACEHOLDER = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
 const QUOTED = /(['"`])([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)\1/g;
@@ -30,8 +31,11 @@ const load = (language: string): Catalogue =>
   JSON.parse(readFileSync(join(I18N_FOLDER, `${language}${JSON_EXTENSION}`), 'utf8')) as Catalogue;
 const placeholders = (text: string): string[] => [...text.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
 
+// A fold key names a section of a page and is no text, although it looks like a key.
+const FOLD_KEY = /foldKey="[^"]*"/g;
+
 export function keysInSource(source: string): string[] {
-  return [...source.matchAll(QUOTED)]
+  return [...source.replace(FOLD_KEY, '').matchAll(QUOTED)]
     .map((match) => match[2])
     .filter((key) => KEY_PREFIXES.includes(key.split('.')[0]));
 }
@@ -87,6 +91,8 @@ describe('i18n catalogue', () => {
   });
 
   it('knows every key the code uses', () => {
+    // The words of the library's connection card, used again by the list that shows the connections inside a frame.
+    const library = JSON.parse(readFileSync(join(UI_ROOT, LIBRARY_CONNECTIONS), 'utf8')) as Catalogue;
     const files = collectFiles(
       join(UI_ROOT, 'src', 'app'),
       (path) => (path.endsWith('.ts') || path.endsWith('.html')) && !path.endsWith('.spec.ts'),
@@ -95,7 +101,7 @@ describe('i18n catalogue', () => {
     expect(files.map((file) => toPosix(relative(UI_ROOT, file)))).toContain(KNOWN_FILE);
     const missing = files.flatMap((file) =>
       keysInSource(readFileSync(file, 'utf8'))
-        .filter((key) => !(key in en))
+        .filter((key) => !(key in en) && !(key in library))
         .map((key) => `${toPosix(relative(UI_ROOT, file))}: ${key}`),
     );
     expect(missing).toEqual([]);

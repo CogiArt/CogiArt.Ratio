@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.connections {
+  margin: 0 0 var(--spaceMd);
+  padding: 0;
+  list-style: none;
+}
+
+.connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spaceSm);
+  padding-block: var(--spaceXs);
+}
+
+.connection-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.connection-commands {
+  display: flex;
+  gap: var(--spaceXs);
+  margin-inline-start: auto;
+}

@@ -1,0 +1,75 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { HttpTestingController } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame';
+import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
+import { SettingsPageComponent } from './settings-page.component';
+
+describe('the sections of the settings page', () => {
+  let fixture: ComponentFixture<SettingsPageComponent>;
+
+  const render = (framed: boolean): void => {
+    TestBed.configureTestingModule({
+      imports: [SettingsPageComponent],
+      providers: [...ratioTestProviders(), provideRouter([]), ...(framed ? [{ provide: KC_FRAME_OUTSIDE, useValue: { ownAddress: 'http://own.example', report: () => undefined, onAction: () => () => undefined, othersUnsaved: () => false, toast: () => undefined, confirm: () => Promise.resolve() } }] : [])],
+    });
+    fixture = TestBed.createComponent(SettingsPageComponent);
+    fixture.detectChanges();
+  };
+
+  const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const headers = (): HTMLButtonElement[] => [...element().querySelectorAll<HTMLButtonElement>('.kc-sections-own kc-section-header button')];
+  const names = (): string[] => headers().map((header) => header.textContent!.trim());
+
+  // Every card is a cell of the shared grid: no class that gives one of them its own width or margin.
+  const ownMeasures = (): string[] =>
+    [...element().querySelectorAll('.container-profilline > *')]
+      .filter((card) => !card.classList.contains('container-setting-small') || card.hasAttribute('style') || ['first', 'container-profile-small', 'container-profile-login-margin'].some((name) => card.classList.contains(name)))
+      .map((card) => card.id || card.tagName);
+
+  it.each([[false], [true]])('lets no card of a row set its own width or margin (framed: %s)', (framed) => {
+    render(framed);
+
+    expect(element().querySelectorAll('.container-profilline > *').length).toBeGreaterThan(3);
+    expect(ownMeasures()).toEqual([]);
+  });
+
+  it('folds every section, closes all from the title and opens the one a link names first', () => {
+    render(false);
+    expect(headers().map((header) => header.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'true']);
+
+    element().querySelector<HTMLButtonElement>('button.collapse-all')!.click();
+    fixture.detectChanges();
+    expect(element().querySelector('#ratio-settings-speech-body')!.hasAttribute('hidden')).toBe(true);
+    fixture.componentRef.setInput('section', 'speech');
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(element().querySelector('#ratio-settings-speech-body')!.hasAttribute('hidden')).toBe(false);
+    expect(element().querySelector('#ratio-settings-ai-body')!.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('inside a frame names the sections for what they hold and lists the connections read only', () => {
+    render(true);
+    TestBed.inject(HttpTestingController)
+      .match((request) => request.method === 'GET' && request.url.endsWith('/mcp-client/connections'))
+      .forEach((request) => request.flush([{ id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok', displaySuffix: 'wxyz', baseUrl: 'http://calendar.example' }]));
+    fixture.detectChanges();
+    const card = element().querySelector<HTMLElement>('#ratio-framed-connections-card')!;
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+
+    expect(names().length).toBe(3);
+    expect(element().querySelector('#ratio-settings-mcp-client-heading')!.textContent).toContain('mcp-client-framed');
+    expect(card.querySelector('.connection-name')!.textContent).toBe('Calendar');
+    expect(card.textContent).not.toContain('wxyz');
+    expect(card.textContent).not.toContain('calendar.example');
+    expect(card.querySelectorAll('.connection-commands button').length).toBe(3);
+    card.querySelector<HTMLButtonElement>('.connection-test')!.click();
+    expect(opened).toHaveBeenCalledWith('http://own.example/settings', '_blank', 'noopener,noreferrer');
+    expect(element().querySelector('input[type=password]')).toBeNull();
+    opened.mockRestore();
+  });
+});

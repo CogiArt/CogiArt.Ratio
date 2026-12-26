@@ -1,27 +1,25 @@
-@use "standard-home-page.scss";
+// The cards of settings and profile pages: every card of a row is a cell of the shared card grid, so none sets a width or a margin.
 
-$breakpoint-narrow: 1320px;
-$breakpoint-phone: 480px;
+.container-setting-small {
+  display: block;
+  border-radius: var(--radiusMd);
+  background-color: var(--backgroundColorCard);
+}
 
-.ratio-settings-row {
-  flex-wrap: wrap;
-  padding-top: 0;
+.border-bottom-card {
+  border-bottom: var(--borderWidthThin) solid var(--cardBorderColor);
+}
+
+.border-right-card {
+  border-inline-end: var(--borderWidthThin) solid var(--cardBorderColor);
 }
 
 .ratio-settings-llm {
   display: block;
 }
 
-.ratio-settings-app-link {
-  width: min(460px, 100%);
-  border-inline-end: var(--borderWidthThin) solid var(--cardBorderColor);
-  border-bottom: var(--borderWidthThin) solid var(--cardBorderColor);
-  border-radius: var(--radiusMd);
-  background-color: var(--backgroundColorCard);
-
-  &.is-first {
-    order: -1;
-  }
+.ratio-settings-app-link.is-first {
+  order: -1;
 }
 
 .ratio-settings-app-link-recommended {
@@ -30,24 +28,12 @@ $breakpoint-phone: 480px;
   font-weight: 600;
 }
 
-.first {
-  margin-inline-start: 0;
-}
-
-.container-profile-small {
-  width: min(460px, 100%);
-  border-radius: var(--radiusMd);
-  background-color: var(--backgroundColorCard);
-}
-
-.container-profile-login-margin {
-  margin-inline-end: calc(3 * var(--space5xl) + var(--space2xl));
-
-  @media screen and (max-width: $breakpoint-narrow) {
-    margin-inline-end: var(--space2xl);
-  }
-
-  @media screen and (max-width: $breakpoint-phone) {
-    margin-inline-end: 0;
-  }
+// Inside the frame the header of the section already says this name; the card keeps it for screen readers only.
+:host(.is-framed) kc-llm-settings-section kc-settings-card ::ng-deep .container-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

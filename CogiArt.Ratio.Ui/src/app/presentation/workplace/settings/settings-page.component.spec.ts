@@ -40,13 +40,12 @@ describe('SettingsPageComponent', () => {
     expect(element.querySelector('kc-appearance-card')).toBeNull();
   });
 
-  it('shows the name of the connected apps once: on the card, with the section’s heading only read out', () => {
+  it('shows every section under a visible header', () => {
     const fixture = TestBed.createComponent(SettingsPageComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('#ratio-settings-mcp-client-heading')!.classList).toContain('sr-only');
-    expect(element.querySelector('#ratio-settings-ai-heading')!.classList).not.toContain('sr-only');
+    expect(element.querySelector('kc-section-header.sr-only')).toBeNull();
   });
 
   it('puts the one message about a speech outage above the speech cards', () => {
