@@ -25,7 +25,8 @@
   border: 0;
   background: none;
   font-size: var(--fontSizeSmall);
-  color: var(--colorLink);
+  // As every other link in the chat.
+  color: var(--bs-link-color);
   text-decoration: underline;
   cursor: pointer;
 }
