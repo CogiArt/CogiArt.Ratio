@@ -58,6 +58,7 @@
  * @param showCurrent - Emits after an accepted request, so the current conversation shows
  * @param changed - Emits when the runs, their status or their waiting cards change, so the list is read again
  */
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, output, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -149,6 +150,7 @@ export class MainPageComponent {
     this.working() || this.waiting() ? this.conversation.notices() : (this.readiness() ?? this.conversation.notices()),
   );
   readonly answerNotices = computed(() => withoutSaidAtTheAnswer(this.notices(), this.runs().at(-1)));
+  private readonly barDrawnOutside = inject(KC_FRAME_OUTSIDE, { optional: true })?.bar !== undefined;
   private wasBusy = false;
 
   constructor() {
@@ -232,6 +234,7 @@ export class MainPageComponent {
 
   send(segments: RequestSegment[]): void {
     if (this.composer()?.holdSendForRecording()) return;
+    const continued = this.runs().at(-1)?.id ?? null;
     this.log().follow();
     this.spoken.prepare();
     this.conversation.send(
@@ -239,6 +242,8 @@ export class MainPageComponent {
       (run) => {
         this.composer()?.clear();
         this.spoken.follow(run.id);
+        // A frame that draws the bar can show the conversation in a window of its own, which hears of the run from here.
+        if (this.barDrawnOutside) this.channel.announceAccepted(run.id, continued);
         if (this.view() !== 'current') this.showCurrent.emit();
       },
       () => this.spoken.silence(),

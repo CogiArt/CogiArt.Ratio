@@ -6,8 +6,11 @@
  * @param notices - The notices of the newest run
  * @param linkable - True where the button may be offered (not in a window of the client shell that must not leave its page)
  * @param openSettings - Emits the settings section a button opens
+ * @param warningSign - True puts a warning sign before each notice, as in the bell's panel
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { FaIconComponent } from '@fortawesome/angular-fontawesome';
+import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import { FIRST_NOTICE_KIND, NOTICE_KEYS, NoticeSection, NOTICE_LINK_KEYS, NOTICE_SECTIONS } from '../../../domain/constants/run.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
@@ -15,7 +18,7 @@ import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.
 
 @Component({
   selector: 'ratio-connection-notices',
-  imports: [TranslateModule],
+  imports: [TranslateModule, FaIconComponent],
   templateUrl: './connection-notices.component.html',
   styleUrl: './connection-notices.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,6 +27,8 @@ export class ConnectionNoticesComponent {
   readonly notices = input.required<readonly ConnectionNotice[]>();
   readonly linkable = input(true);
   readonly openSettings = output<SettingsSection>();
+  readonly warningSign = input(false);
+  protected readonly warningIcon = faTriangleExclamation;
 
   readonly ordered = computed(() =>
     [...this.notices()].sort((a, b) => Number(b.kind === FIRST_NOTICE_KIND) - Number(a.kind === FIRST_NOTICE_KIND)),

@@ -252,8 +252,8 @@ describe('the bar page inside the client shell', () => {
       TestBed.inject(HttpTestingController).expectOne('/api/runs').flush({}, { status: 500, statusText: 'Server Error' });
       app.fixture.detectChanges();
 
-      const status = find('.ratio-chat-status') as HTMLElement;
-      expect(status.classList.contains('ratio-chat-status-line')).toBe(true);
+      const status = find('.kc-bar-status-group') as HTMLElement;
+      expect(status.classList.contains('kc-bar-status-line')).toBe(true);
       expect(find('#ratio-chat-error')?.getAttribute('title')).toBe('ratio.error.failed');
     });
 
@@ -261,8 +261,8 @@ describe('the bar page inside the client shell', () => {
       composerOf(app.fixture).takeForeign({ before: '', inserted: 'A long pasted letter', after: '', beforeRuns: [], afterRuns: [] });
       refresh();
 
-      expect(find('#ratio-chat-segments')!.classList.contains('ratio-chat-segments-line')).toBe(true);
-      expect(find('.ratio-chat-segment-text')!.getAttribute('title')).toBe('A long pasted letter');
+      expect(find('#ratio-chat-segments')!.classList.contains('kc-bar-items-line')).toBe(true);
+      expect(find('.kc-bar-item-text')!.getAttribute('title')).toBe('A long pasted letter');
     });
 
     it('signals the accepted run and adds no line under the bar, which would not fit the shell window', () => {

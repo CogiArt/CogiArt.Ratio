@@ -1,5 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { By } from '@angular/platform-browser';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
+import { PanelPageComponent } from './panel-page.component';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { CARD_HOLD_MS } from '../../domain/constants/run.constants';
 import { TestBed } from '@angular/core/testing';
@@ -407,6 +410,82 @@ describe('the chat panel', () => {
       expect(find('.ratio-notice-link')).not.toBeNull();
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(signals.closePanel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('in the chat window of a frame', () => {
+    const chat = { close: vi.fn(), open: vi.fn() };
+    beforeEach(async () => {
+      chat.close.mockClear();
+      chat.open.mockClear();
+      TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { chat, report: () => undefined, onAction: () => () => undefined, othersUnsaved: () => false } });
+      await mount('/panel', false);
+      refresh();
+    });
+
+    it('offers to close the window and closes it, also with Escape', () => {
+      click('.kc-panel-close');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+      expect(chat.close).toHaveBeenCalledTimes(2);
+      expect(signals.closePanel).not.toHaveBeenCalled();
+    });
+
+    it('offers the settings links inside the client too', async () => {
+      expect(app.fixture.debugElement.query(By.directive(PanelPageComponent)).componentInstance.linkable()).toBe(true);
+    });
+
+    describe('asked to look at one conversation', () => {
+      const PAST = '00000000-0000-4000-8000-0000000000aa';
+      const look = async (current = false) => {
+        await app.router.navigateByUrl(`/panel?look=${PAST}`);
+        refresh();
+        for (const request of http().match('/api/conversations')) request.flush({ conversations: [{ id: PAST, runIds: [FIRST], current, status: 'Answered', title: 'x' }], keptMinutes: 30 });
+        refresh();
+      };
+
+      it('shows it only to read, with no way to empty the current one, and goes back to that', async () => {
+        await look();
+        read(answered(FIRST, 'an earlier answer'));
+
+        expect(find('ratio-past-conversation')!.textContent).toContain('an earlier answer');
+        expect(find<HTMLElement>('#ratio-panel-conversation')!.hidden).toBe(true);
+        expect(find('.kc-panel-new')).toBeNull();
+        expect(find('.ratio-past-title')).toBeNull();
+        click('#ratio-panel-back');
+        await app.fixture.whenStable();
+        refresh();
+
+        expect(app.router.url).toBe('/panel');
+        expect(find('ratio-past-conversation')).toBeNull();
+        expect(find<HTMLElement>('#ratio-panel-conversation')!.hidden).toBe(false);
+      });
+
+      it('shows the current conversation as usual when it is that one', async () => {
+        await look(true);
+
+        expect(find('ratio-past-conversation')).toBeNull();
+        expect(find<HTMLElement>('#ratio-panel-conversation')!.hidden).toBe(false);
+      });
+
+      it('turns to the current conversation when the bar sends a request', async () => {
+        await look();
+        read(answered(FIRST, 'an earlier answer'));
+
+        accept(SECOND);
+        await app.fixture.whenStable();
+        refresh();
+        read(answered(SECOND, 'new'));
+
+        expect(find('ratio-past-conversation')).toBeNull();
+        expect(app.router.url).toBe('/panel');
+      });
+    });
+
+    it('has the settings opened in the main window, by name', () => {
+      app.fixture.debugElement.query(By.directive(PanelPageComponent)).componentInstance.openSettings('app-link');
+
+      expect(chat.open).toHaveBeenCalledExactlyOnceWith('settings', 'app-link');
     });
   });
 });

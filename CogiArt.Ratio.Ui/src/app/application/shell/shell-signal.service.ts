@@ -7,7 +7,7 @@
  */
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
-import { KcShellHostService } from '@cogiart/common/core';
+import { KcShellHostService, kcShellShowsOneBar } from '@cogiart/common/core';
 import {
   BAR_CLOSE_URL,
   BAR_CONTRACT_PARAMETER,
@@ -43,7 +43,8 @@ export class ShellSignalService {
   }
 
   sent(runId: string): void {
-    this.navigate(this.withParameter(BAR_SENT_URL, BAR_ORDER_PARAMETER, runId));
+    // The one bar of a frame only asks for the chat window: it names nothing.
+    this.navigate(kcShellShowsOneBar(this.document.defaultView) ? BAR_SENT_URL : this.withParameter(BAR_SENT_URL, BAR_ORDER_PARAMETER, runId));
   }
 
   login(): void {

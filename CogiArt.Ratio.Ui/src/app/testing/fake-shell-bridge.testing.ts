@@ -25,6 +25,7 @@ export function fakeShellBridge() {
     start: () => listening.set(true),
     switches,
     switchesRole: () => switches(),
+    oneBar: () => false,
     opensItems: () => false,
     hasHouse: () => false,
     passesSignIn: () => false,

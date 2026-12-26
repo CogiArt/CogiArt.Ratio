@@ -5,6 +5,7 @@
  * has no request input (a request continues the current conversation only). A conversation the server no longer holds says so; any other failed read (of the runs or
  * of the list) says it could not be loaded and offers to try again.
  * @param conversationId - The conversation to show
+ * @param titled - False where the surrounding head already names what is shown
  */
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -36,6 +37,7 @@ export class PastConversationComponent {
   private read = false;
 
   readonly conversationId = input.required<string>();
+  readonly titled = input(true);
 
   protected readonly emptyKey = PANEL_EMPTY_KEY;
   private readonly missing = signal(false);
