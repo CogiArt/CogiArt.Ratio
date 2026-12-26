@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
@@ -18,6 +19,8 @@ import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { beforeInput, inputEvent, pasteEvent } from '../../../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
+import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { ConversationBroadcastChannel } from '../../../infrastructure/broadcast/conversation-broadcast.channel';
 import { SIGNED_OUT_MESSAGE } from '../../../domain/constants/panel.constants';
 import { POLL_RETRIES } from '../../../domain/constants/run.constants';
@@ -135,6 +138,33 @@ describe('MainPageComponent', () => {
       const icon = element.querySelector('.kc-bar-role-icon kc-icon-brain') as HTMLElement;
 
       expect(icon.classList.contains('kc-icon-conduct')).toBe(true);
+    });
+  });
+
+  describe('what it tells the chat window', () => {
+    const accepted = async (framed: boolean): Promise<unknown[][]> => {
+      const channel = fakeConversationChannel();
+      TestBed.overrideProvider(ConversationChannelService, { useValue: channel });
+      if (framed) {
+        const outside = { bar: () => undefined, onAction: () => () => undefined, report: () => undefined, othersUnsaved: () => false };
+        TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: outside });
+      }
+      const { fixture } = render();
+      type(fixture.nativeElement as HTMLElement, 'Draft a letter');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(SEND_BUTTON)!.click();
+      TestBed.inject(HttpTestingController).expectOne('/api/runs').flush(waitingRun());
+      TestBed.inject(HttpTestingController).match(() => true);
+      return channel.announceAccepted.mock.calls;
+    };
+
+    it('names an accepted run where a frame draws the bar, so its chat window reads it from the server', async () => {
+      expect(await accepted(true)).toEqual([[waitingRun().id, null]]);
+    });
+
+    it('names nothing without such a frame', async () => {
+      expect(await accepted(false)).toEqual([]);
     });
   });
 
