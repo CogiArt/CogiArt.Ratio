@@ -16,6 +16,7 @@
   (escaped)="onEscape()"
   (conversationToggled)="conversationToggled.emit()"
   [multiline]="true"
+  [remote]="docked()"
   [content]="content()"
   (contentCommand)="run($event)"
   [canSend]="canSend()"
