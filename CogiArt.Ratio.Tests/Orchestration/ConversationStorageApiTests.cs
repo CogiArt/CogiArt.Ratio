@@ -90,6 +90,7 @@ public class ConversationStorageApiTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var run = (await bed.RunAsync("Typed only")).GetProperty("id").GetGuid();
+        await StoredRunsAsync(bed);
         await ExecuteAsync($"UPDATE conversation_runs SET data = {damaged.Replace("{", "{{").Replace("}", "}}")}");
 
         await bed.RestartAsync();
@@ -103,6 +104,7 @@ public class ConversationStorageApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var first = (await bed.RunAsync("First")).GetProperty("id").GetGuid();
         var second = (await bed.RunAsync("Second", first)).GetProperty("id").GetGuid();
+        await StoredRunsAsync(bed);
         await ExecuteAsync($"UPDATE conversation_runs SET data = '[]' WHERE id = '{second}'");
 
         await bed.RestartAsync();
@@ -117,6 +119,7 @@ public class ConversationStorageApiTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         await bed.RunAsync("Old");
+        await StoredRunsAsync(bed);
         await ExecuteAsync($"UPDATE conversation_runs SET last_message_utc = now() - interval '{age}'");
 
         await bed.RestartAsync();
@@ -130,6 +133,7 @@ public class ConversationStorageApiTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         await bed.RunAsync("Fresh");
+        await StoredRunsAsync(bed);
         await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '6 days'");
 
         await bed.Factory.Services.GetRequiredService<IConversationArchive>().DeleteExpiredAsync(CancellationToken.None);
@@ -163,6 +167,9 @@ public class ConversationStorageApiTests
         (await bed.Client.GetAsync($"{OrchestrationTestBed.RunsPath}/{run}")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await bed.Client.DeleteAsync($"{ListPath}/{run}")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    // A run is stored after its status is already shown; stopping the server waits for that, so no save undoes what a test writes.
+    private static Task StoredRunsAsync(OrchestrationTestBed bed) => bed.RestartAsync();
 
     private static async Task ExecuteAsync(string statement)
     {
