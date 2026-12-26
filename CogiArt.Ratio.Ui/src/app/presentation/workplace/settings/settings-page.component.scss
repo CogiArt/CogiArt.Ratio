@@ -27,13 +27,3 @@
   padding-top: var(--spaceLg);
   font-weight: 600;
 }
-
-// Inside the frame the header of the section already says this name; the card keeps it for screen readers only.
-:host(.is-framed) kc-llm-settings-section kc-settings-card ::ng-deep .container-header {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}

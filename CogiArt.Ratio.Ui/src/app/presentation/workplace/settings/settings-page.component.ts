@@ -48,7 +48,6 @@ import { FramedConnectionsCardComponent } from './framed-connections-card.compon
   templateUrl: './settings-page.component.html',
   styleUrl: './settings-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.is-framed]': 'framed' },
 })
 export class SettingsPageComponent {
   /** Inside a frame around several apps the house's shared page carries the recognition settings and the name list, once. */
