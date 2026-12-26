@@ -233,7 +233,7 @@ public class MemoryRunViewCurrentTests
         var service = new OrchestrationService(
             services.GetRequiredService<IKcMcpClientService>(), services.GetRequiredService<ICurrentOwnerId>(),
             services.GetRequiredService<OrchestrationRunStore>(), services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
-            services.GetRequiredService<McpClientConnectionService>(),
+            services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
 
         var view = await service.FindAsync(run, 0, true, CancellationToken.None);
@@ -265,7 +265,7 @@ public class MemoryRunViewCurrentTests
         var service = new OrchestrationService(
             services.GetRequiredService<IKcMcpClientService>(), owner, services.GetRequiredService<OrchestrationRunStore>(),
             services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
-            services.GetRequiredService<McpClientConnectionService>(),
+            services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
 
         var view = await service.FindAsync(runId, 0, true, CancellationToken.None);

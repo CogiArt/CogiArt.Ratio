@@ -16,7 +16,7 @@ internal static class TestDatabase
     private const string LocalDefault =
         "Host=localhost;Port=5434;Database=ratio_test;Username=postgres;Password=admin";
     private const string ResetStatement =
-        "TRUNCATE owner_notice, speech_glossary_entry, speech_setting, app_link_source, app_link_shared_section, memory_candidates, memory_items, mcp_client_call, mcp_client_tool, mcp_client_connection, mcp_client_audit_key, " +
+        "TRUNCATE conversation_runs, owner_notice, speech_glossary_entry, speech_setting, app_link_source, app_link_shared_section, memory_candidates, memory_items, mcp_client_call, mcp_client_tool, mcp_client_connection, mcp_client_audit_key, " +
         "llm_task_model, llm_model_sync_log, llm_model_setting, llm_provider_setting, owner_preference, sign_in_event, auth_throttle, " +
         "owner_recovery_code, owner_session, owner_account CASCADE";
 

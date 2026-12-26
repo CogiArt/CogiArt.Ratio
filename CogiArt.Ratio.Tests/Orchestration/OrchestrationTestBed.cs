@@ -37,6 +37,8 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     private static readonly TimeSpan SettleTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(25);
 
+    private Func<string, RatioApiFactory> _again = null!;
+
     private OrchestrationTestBed(RatioApiFactory factory, HttpClient client, ScriptedLlm llm)
     {
         Factory = factory;
@@ -44,9 +46,9 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         Llm = llm;
     }
 
-    internal RatioApiFactory Factory { get; }
+    internal RatioApiFactory Factory { get; private set; }
 
-    internal HttpClient Client { get; }
+    internal HttpClient Client { get; private set; }
 
     internal ScriptedLlm Llm { get; }
 
@@ -68,7 +70,7 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     {
         await TestDatabase.ResetAsync();
         var llm = new ScriptedLlm { PassModel = new ScriptedLlm { DefaultText = ScriptedLlm.EmptyPassAnswer } };
-        var factory = new RatioApiFactory(settings, collection =>
+        Action<IServiceCollection> register = collection =>
         {
             collection.RemoveAll<ILlmProviderFactory>();
             collection.AddSingleton<ILlmProviderFactory>(llm);
@@ -78,10 +80,11 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
             }
 
             services?.Invoke(collection);
-        });
+        };
+        var factory = new RatioApiFactory(settings, register);
         var client = factory.CreateGuardedClient();
         (await client.PostAsJsonAsync(SetupPath, new { password = OwnerPassword })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        var bed = new OrchestrationTestBed(factory, client, llm);
+        var bed = new OrchestrationTestBed(factory, client, llm) { _again = dataRoot => new RatioApiFactory(settings, register) { DataRoot = dataRoot } };
         if (connectPeer)
         {
             await bed.ConnectPeerAsync(peerServerName, reachesOutside);
@@ -182,6 +185,18 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
 
     internal Task<HttpResponseMessage> DecideAsync(Guid runId, Guid pendingId, string decision) =>
         Client.PostAsJsonAsync($"{RunsPath}/{runId}/confirmations/{pendingId}", new { decision });
+
+    /// <summary>Stops the app and starts it again on the same database and data root, then signs in anew.</summary>
+    internal async Task RestartAsync()
+    {
+        var dataRoot = Factory.DataRoot;
+        Factory.KeepData = true;
+        Client.Dispose();
+        await Factory.DisposeAsync();
+        Factory = _again(dataRoot);
+        Client = Factory.CreateGuardedClient();
+        (await Client.PostAsJsonAsync(LoginPath, new { password = OwnerPassword })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
 
     public async ValueTask DisposeAsync()
     {

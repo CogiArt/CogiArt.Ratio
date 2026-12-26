@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.Core;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,5 +22,6 @@ public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : D
     {
         modelBuilder.ApplyCogiArtCommonConfigurations(Areas);
         MemoryModelConfiguration.Apply(modelBuilder);
+        ConversationModelConfiguration.Apply(modelBuilder);
     }
 }

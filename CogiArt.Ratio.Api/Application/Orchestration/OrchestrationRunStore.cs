@@ -2,20 +2,18 @@
 
 using System.Collections.Concurrent;
 using CogiArt.Common.Api.Core;
-using Microsoft.Extensions.Options;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// The runs of this process in memory (singleton), each visible only to the owner who started it, dropped after the library's run
-/// lifetime without activity unless it still works (a waiting run whose cards all ran out is stopped on the next access); and one work gate per owner, so only one run works at a time. A run's background
+/// The runs (singleton), each visible only to the owner who started it, held in memory and stored by <see cref="IConversationArchive"/>, and dropped with their conversation
+/// <see cref="KcConversationRetention.Days"/> days after its last message unless it works or waits (a waiting run whose cards all ran out is stopped on the next access); and one work gate per owner, so only one run works at a time. A run's background
 /// work releases the gate right after it published its status, so entering waits up to <see cref="GateGraceMilliseconds"/> before it
 /// answers busy (a client that saw the status never gets a stale busy). The order numbers start at the process start time in
 /// milliseconds, so a page that outlives a restart still sorts new runs after the old ones it shows.
 /// </summary>
 /// <param name="clock">The time source</param>
-/// <param name="common">The library options (its McpClient run lifetime)</param>
-public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<CogiArtCommonOptions> common)
+public sealed class OrchestrationRunStore(TimeProvider clock)
 {
     public const int GateGraceMilliseconds = 1_000;
     public const int MaxCurrentRuns = 20;
@@ -30,6 +28,41 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<CogiArtCo
         state.Sequence = Interlocked.Increment(ref _sequence);
         _runs[state.Id] = state;
     }
+
+    /// <summary>Takes back a stored run with the order number it had.</summary>
+    public void Restore(OrchestrationRunState state)
+    {
+        _runs[state.Id] = state;
+        var seen = Interlocked.Read(ref _sequence);
+        if (state.Sequence > seen)
+        {
+            Interlocked.CompareExchange(ref _sequence, state.Sequence, seen);
+        }
+    }
+
+    /// <summary>True while this very run is held, so a deleted one is not stored again.</summary>
+    public bool Holds(OrchestrationRunState state) => _runs.TryGetValue(state.Id, out var held) && ReferenceEquals(held, state);
+
+    /// <summary>The runs of one conversation of the owner.</summary>
+    public IReadOnlyList<OrchestrationRunState> Conversation(int ownerId, Guid conversationId)
+    {
+        Prune();
+        return _runs.Values.Where(run => run.OwnerId == ownerId && run.ConversationId == conversationId).OrderBy(run => run.Sequence).ToList();
+    }
+
+    public void Remove(int ownerId, Guid conversationId)
+    {
+        foreach (var (id, state) in _runs)
+        {
+            if (state.OwnerId == ownerId && state.ConversationId == conversationId)
+            {
+                _runs.TryRemove(id, out _);
+            }
+        }
+    }
+
+    /// <summary>The conversations that work or wait: they are kept however old they are.</summary>
+    public List<Guid> UnfinishedConversationIds() => _runs.Values.Where(run => run.IsUnfinished).Select(run => run.ConversationId).Distinct().ToList();
 
     /// <summary>The owner's run, or null when unknown, expired or another owner's.</summary>
     public OrchestrationRunState? Find(Guid runId, int ownerId)
@@ -122,13 +155,20 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IOptions<CogiArtCo
     private void Prune()
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var oldest = now.AddMinutes(-common.Value.McpClient.RunLifetimeMinutes);
-        foreach (var (id, state) in _runs)
+        var cutoff = KcConversationRetention.ExpiredAtOrBefore(now);
+        foreach (var state in _runs.Values)
         {
             state.ExpireOverdue(now);
-            if (state.TouchedUtc < oldest && state.Status != OrchestrationRunStatus.Working)
+        }
+
+        foreach (var conversation in _runs.Values.GroupBy(run => run.ConversationId))
+        {
+            if (conversation.All(run => !run.IsUnfinished) && conversation.Max(run => run.LastMessageUtc) <= cutoff)
             {
-                _runs.TryRemove(id, out _);
+                foreach (var run in conversation)
+                {
+                    _runs.TryRemove(run.Id, out _);
+                }
             }
         }
     }

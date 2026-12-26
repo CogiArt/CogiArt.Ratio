@@ -1460,6 +1460,46 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("memory_items", (string)null);
                 });
 
+            modelBuilder.Entity("CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations.ConversationRunRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Closed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("closed");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<DateTime>("LastMessageUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_message_utc");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conversation_runs");
+
+                    b.HasIndex("OwnerId", "ConversationId")
+                        .HasDatabaseName("ix_conversation_runs_owner_id_conversation_id");
+
+                    b.ToTable("conversation_runs", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Common.Api.AppLink.SignIn.Linked.SignInDerivedSession", b =>
                 {
                     b.HasOne("CogiArt.Common.Api.Auth.Sessions.OwnerSession", null)

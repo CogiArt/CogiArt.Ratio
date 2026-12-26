@@ -16,7 +16,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="scopes">Creates the scope of each piece of work</param>
 /// <param name="memory">Starts the memory pass of an answered run once the work released the gate</param>
 /// <param name="logger">Run ids and exception types only</param>
-public sealed class OrchestrationRunner(IServiceScopeFactory scopes, MemoryPassRunner memory, ILogger<OrchestrationRunner> logger) : IHostedService
+public sealed class OrchestrationRunner(
+    IServiceScopeFactory scopes, MemoryPassRunner memory, IConversationArchive archive, ILogger<OrchestrationRunner> logger) : IHostedService
 {
     private readonly ConcurrentDictionary<Guid, (OrchestrationRunState State, Task Work)> _working = new();
 
@@ -45,6 +46,7 @@ public sealed class OrchestrationRunner(IServiceScopeFactory scopes, MemoryPassR
             }
             finally
             {
+                await archive.SaveAsync(state);
                 _working.TryRemove(state.Id, out _);
                 lease.Dispose();
                 memory.Launch(state);

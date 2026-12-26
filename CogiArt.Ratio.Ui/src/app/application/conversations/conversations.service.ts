@@ -16,4 +16,8 @@ export class ConversationsService {
   list(): Observable<ConversationList> {
     return this.http.get<ConversationList>(CONVERSATIONS_PATH);
   }
+
+  remove(id: string): Observable<void> {
+    return this.http.delete<void>(`${CONVERSATIONS_PATH}/${encodeURIComponent(id)}`);
+  }
 }

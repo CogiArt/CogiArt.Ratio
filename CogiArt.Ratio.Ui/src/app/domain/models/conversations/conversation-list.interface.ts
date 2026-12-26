@@ -4,5 +4,5 @@ import { ConversationOverview } from './conversation-overview.interface';
 
 export interface ConversationList {
   readonly conversations: readonly ConversationOverview[];
-  readonly keptMinutes: number;
+  readonly keptDays: number;
 }

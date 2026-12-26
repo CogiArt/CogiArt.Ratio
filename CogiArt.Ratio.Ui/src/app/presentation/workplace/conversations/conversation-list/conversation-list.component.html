@@ -56,12 +56,27 @@
           >
             {{ 'ratio.conversations.open' | translate }}
           </button>
+          @if (conversation.status !== working) {
+            <button
+              kcNoteCardFoot
+              type="button"
+              class="btn btn-secondary btn-sm ratio-conversation-delete"
+              [attr.aria-label]="'ratio.conversations.delete-named' | translate: { title: conversation.title }"
+              (click)="remove(conversation, $event)"
+            >
+              {{ 'ratio.conversations.delete' | translate }}
+            </button>
+          }
         </kc-note-card>
       }
     </div>
   }
 
-  @if (store.loaded() && store.keptMinutes(); as minutes) {
-    <p id="ratio-conversations-kept" class="ratio-conversations-status">{{ 'ratio.conversations.kept' | translate: { minutes: minutes } }}</p>
+  @if (deleteFailed()) {
+    <p id="ratio-conversations-delete-error" class="ratio-conversations-error" role="alert">{{ 'ratio.conversations.delete-failed' | translate }}</p>
+  }
+
+  @if (store.loaded() && store.keptDays(); as days) {
+    <p id="ratio-conversations-kept" class="ratio-conversations-status">{{ 'ratio.conversations.kept' | translate: { days: days } }}</p>
   }
 </div>

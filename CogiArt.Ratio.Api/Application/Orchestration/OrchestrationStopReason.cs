@@ -15,4 +15,6 @@ public enum OrchestrationStopReason
     TokenBudget = 5,
     RunExpired = 6,
     Cancelled = 7,
+    /// <summary>Ratio was restarted while the run worked or waited: nothing of it runs, the owner asks again.</summary>
+    Interrupted = 8,
 }

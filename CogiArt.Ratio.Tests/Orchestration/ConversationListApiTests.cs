@@ -26,7 +26,7 @@ public class ConversationListApiTests
     private static readonly TimeSpan BlockLimit = TimeSpan.FromSeconds(20);
 
     [Test]
-    public async Task No_conversation_answers_an_empty_list_with_the_kept_minutes_and_no_store()
+    public async Task No_conversation_answers_an_empty_list_with_the_kept_days_and_no_store()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
 
@@ -36,7 +36,7 @@ public class ConversationListApiTests
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
         var body = await BodyAsync(response);
         body.GetProperty("conversations").GetArrayLength().ShouldBe(0);
-        body.GetProperty("keptMinutes").GetInt32().ShouldBeGreaterThan(0);
+        body.GetProperty("keptDays").GetInt32().ShouldBe(5);
     }
 
     [Test]

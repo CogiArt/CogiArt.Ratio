@@ -233,6 +233,14 @@ export class MainPageComponent {
     this.conversation.cancel();
   }
 
+  /** A deleted conversation leaves this page and the other windows at once. */
+  forget(conversationId: string): void {
+    if (!this.runs().some((run) => run.id === conversationId)) return;
+    this.spoken.silence();
+    this.conversation.reset();
+    this.channel.announceCleared();
+  }
+
   private takeFromBar(): void {
     if (!this.hosted() || this.document.visibilityState !== PAGE_VISIBLE) return;
     this.conversation.touch();

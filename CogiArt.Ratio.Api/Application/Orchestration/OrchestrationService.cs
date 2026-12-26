@@ -28,7 +28,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="logger">Ids only</param>
 public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
-    McpClientConnectionService connections, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
+    McpClientConnectionService connections, IConversationArchive archive, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
 {
     private const int HistoryBudgetShare = 3;
 
@@ -97,6 +97,7 @@ public sealed class OrchestrationService(
             state.AddOwnerMessage(kept);
             state.NextMessage = PastedTextWrapper.ForModel(kept);
             store.Add(state);
+            await archive.SaveAsync(state);
             runner.Launch(state, lease, (loop, cancellation) => loop.WorkAsync(state, cancellation));
             launched = true;
             return new OrchestrationStart(state.View(), OrchestrationRefusal.None);
@@ -165,6 +166,7 @@ public sealed class OrchestrationService(
             }
 
             state.Dismissed = true;
+            await archive.SaveAsync(state);
         }
 
         return OrchestrationRefusal.None;
@@ -185,7 +187,35 @@ public sealed class OrchestrationService(
             logger.LogInformation("Orchestration run {RunId}: cancel requested by the owner", state.Id);
         }
 
+        await archive.SaveAsync(state);
         return await ViewAsync(state.View(), true, cancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes a conversation of the owner for good, stored and held; a waiting call of it is cancelled first. Refused as busy while
+    /// any run of the owner works.
+    /// </summary>
+    public async Task<OrchestrationRefusal> DeleteConversationAsync(Guid conversationId)
+    {
+        using var lease = await store.TryEnterAsync(owner.Value);
+        if (lease is null)
+        {
+            return OrchestrationRefusal.Busy;
+        }
+
+        var runs = store.Conversation(owner.Value, conversationId);
+        if (runs.Count == 0)
+        {
+            return OrchestrationRefusal.NotFound;
+        }
+
+        foreach (var run in runs)
+        {
+            run.Cancel();
+        }
+
+        await archive.DeleteAsync(owner.Value, conversationId);
+        return OrchestrationRefusal.None;
     }
 
     /// <summary>
@@ -254,6 +284,7 @@ public sealed class OrchestrationService(
     public async Task<RunView> EndDecisionAsync(OrchestrationDecisionLease lease, CancellationToken cancellationToken)
     {
         lease.State.Stop(OrchestrationStopReason.Cancelled);
+        await archive.SaveAsync(lease.State);
         logger.LogInformation("Orchestration run {RunId}: ended by a decline in a restricted session", lease.State.Id);
         return await ViewAsync(lease.State.View(), false, cancellationToken);
     }

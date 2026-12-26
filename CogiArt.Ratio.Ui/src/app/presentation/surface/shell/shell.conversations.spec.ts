@@ -74,7 +74,7 @@ const settle = async (app: RatioApp): Promise<void> => {
 
 async function open(conversations: readonly ConversationOverview[], url = '/ratio'): Promise<RatioApp> {
   const app = await mountRatioApp(new FakeSessionState('SignedIn'), url, [provideSectionOutline()]);
-  for (const request of http().match('/api/conversations')) request.flush({ conversations, keptMinutes: 30 });
+  for (const request of http().match('/api/conversations')) request.flush({ conversations, keptDays: 30 });
   await settle(app);
   return app;
 }
@@ -141,7 +141,7 @@ describe('ShellComponent, the start page', () => {
     expect(app.router.url).toBe('/ratio?conversation=current');
     expect(conversationShown(app)).toBe(true);
     await app.go('/ratio');
-    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING, OTHER], keptMinutes: 30 });
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING, OTHER], keptDays: 30 });
     await settle(app);
     expect(app.router.url).toBe('/ratio');
     expect(cards(app).length).toBe(2);
@@ -155,7 +155,7 @@ describe('ShellComponent, the start page', () => {
     search.value = 'nothing like it';
     search.dispatchEvent(new Event('input'));
     await settle(app);
-    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING, OTHER], keptMinutes: 30 });
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING, OTHER], keptDays: 30 });
     await settle(app);
     expect(app.router.url).toBe('/ratio');
     expect(cards(app)).toEqual(['What came in today?']);
@@ -191,7 +191,7 @@ describe('ShellComponent, the start page', () => {
     ];
     for (const openIt of openings) {
       await app.go('/ratio');
-      for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptMinutes: 30 });
+      for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptDays: 30 });
       await held();
       await settle(app);
       expect(approve().disabled).toBe(false);
@@ -245,7 +245,7 @@ describe('ShellComponent, the start page', () => {
   it('shows no request input in the list and in a past conversation inside the client shell', async () => {
     const hosted = [{ provide: KcShellHostService, useValue: { isHosted: signal(true), contract: signal(1) } }];
     const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio', hosted);
-    for (const request of http().match('/api/conversations')) request.flush({ conversations: [CURRENT, OTHER], keptMinutes: 30 });
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [CURRENT, OTHER], keptDays: 30 });
     await settle(app);
     expect(app.element.querySelector('ratio-conversation-list')).not.toBeNull();
     expect(app.element.querySelector('ratio-request-composer')).toBeNull();
@@ -318,7 +318,7 @@ describe('ShellComponent, the start page', () => {
   it('holds New conversation, Cancel and the card buttons when the bell opens the conversation already shown', async () => {
     const hosted = [{ provide: KcShellHostService, useValue: { isHosted: signal(true), contract: signal(1) } }, provideSectionOutline()];
     const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio?conversation=current', hosted);
-    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptMinutes: 30 });
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptDays: 30 });
     await settle(app);
     await answerCurrent(app, waitingRun);
     const buttons = () =>
@@ -361,7 +361,7 @@ describe('ShellComponent, the start page', () => {
   it('still redirects to an unfinished conversation when a later read overtakes the first one', async () => {
     const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio');
     document.dispatchEvent(new Event('visibilitychange'));
-    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptMinutes: 30 });
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [WAITING], keptDays: 30 });
     await settle(app);
     expect(app.router.url).toBe('/ratio?conversation=current');
   });
@@ -371,7 +371,7 @@ describe('ShellComponent, the start page', () => {
     for (const request of http().match('/api/conversations')) request.flush('', { status: 500, statusText: 'Error' });
     await settle(app);
     document.dispatchEvent(new Event('visibilitychange'));
-    for (const request of http().match('/api/conversations')) request.flush({ conversations: [CURRENT], keptMinutes: 30 });
+    for (const request of http().match('/api/conversations')) request.flush({ conversations: [CURRENT], keptDays: 30 });
     await settle(app);
     expect(conversationShown(app)).toBe(true);
   });

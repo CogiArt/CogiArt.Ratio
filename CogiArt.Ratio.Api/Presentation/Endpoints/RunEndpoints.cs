@@ -30,15 +30,22 @@ public static class RunEndpoints
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Current, Current)).AllowRecoveryRestrictedSession();
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.CloseCurrent, CloseAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Conversations, Conversations)).AllowRecoveryRestrictedSession();
+        RunEndpointConventions.Owner(app.MapDelete(RunRoutes.Conversation, DeleteAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
 
     private static IResult Current(OrchestrationService orchestration) =>
         orchestration.CurrentRunIds() is { Count: > 0 } runIds ? Results.Ok(new CurrentRunsView(runIds)) : Results.NoContent();
 
-    private static IResult Conversations(HttpContext http, OrchestrationService orchestration, IOptions<CogiArtCommonOptions> common) =>
+    private static IResult Conversations(HttpContext http, OrchestrationService orchestration) =>
         Results.Ok(new ConversationList(
-            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), common.Value.McpClient.RunLifetimeMinutes));
+            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), KcConversationRetention.Days));
+
+    private static async Task<IResult> DeleteAsync(Guid conversationId, OrchestrationService orchestration)
+    {
+        var refusal = await orchestration.DeleteConversationAsync(conversationId);
+        return refusal == OrchestrationRefusal.None ? Results.NoContent() : RunEndpointConventions.Refused(refusal);
+    }
 
     private static async Task<IResult> CloseAsync(
         HttpContext http, OrchestrationService orchestration, IOptions<JsonOptions> json, CancellationToken cancellationToken)
