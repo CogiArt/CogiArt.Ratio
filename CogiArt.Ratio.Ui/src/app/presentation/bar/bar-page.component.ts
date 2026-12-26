@@ -11,7 +11,9 @@
  * (KcShellHostService) the page reports ready at once, the composer shows grip, fold, settings and conversation toggle, each sent to
  * the shell through ShellSignalService and an accepted run is signalled with its id. The route has no guard there: while there is no session the access frame shows the state (the composer
  * is only hidden and its microphone locked, so the draft survives and nothing records), and the session is checked again when the window
- * gets the focus or becomes visible. The shell's window is one bar high, so hosted nothing is added below the bar (no confirmation
+ * gets the focus or becomes visible. The client's bar has a session of its own: without one it asks the client silently for one
+ * (kcBarSignIn; again on focus and when shown), tells the panel about a success, and its button signs in visibly; it also ends
+ * its session when the whole client signs out. The shell's window is one bar high, so hosted nothing is added below the bar (no confirmation
  * line; the panel shows the run) and the composer shows its status as one line.
  * The shell of contract 2 only hides a folded bar and never loads it anew (keepsOnFold): text, run to continue and the answer toggle
  * stay (the shell opens the panel again with the bar, so fold resets nothing), a running recording ends because the window is hidden
@@ -42,7 +44,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge, takeUntil } from 'rxjs';
 import { RouterLink } from '@angular/router';
-import { SessionStateService } from '@cogiart/common/auth';
+import { DataAuthService, kcBarSignIn, SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
@@ -62,6 +64,7 @@ import { BarHandOverService } from './bar-hand-over.service';
 import { BarAccessFrameComponent } from './bar-access-frame/bar-access-frame.component';
 
 const SIGNED_IN = 'SignedIn';
+const SIGNED_OUT = 'SignedOut';
 const CONVERSATION_EXPIRED_KEY = 'ratio.bar.expired';
 
 @Component({
@@ -72,7 +75,7 @@ const CONVERSATION_EXPIRED_KEY = 'ratio.bar.expired';
   styleUrl: './bar-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(window:focus)': 'recheckSession()',
+    '(window:focus)': 'onFocus()',
     '(document:visibilitychange)': 'onVisibilityChange()',
   },
 })
@@ -83,6 +86,7 @@ export class BarPageComponent implements OnInit {
   private readonly composer = viewChild.required(RequestComposerComponent);
   private readonly session = inject(SessionStateService);
   private readonly document = inject(DOCUMENT);
+  private readonly auth = inject(DataAuthService);
   private readonly channel = inject(ConversationChannelService);
   private readonly spoken = inject(SpokenAnswerService);
   private lastRunId: string | null = null;
@@ -91,6 +95,21 @@ export class BarPageComponent implements OnInit {
   readonly shell = inject(ShellSignalService);
   readonly handOver = inject(BarHandOverService);
   readonly hosted = inject(KcShellHostService).isHosted;
+  private readonly barSignIn = kcBarSignIn({
+    signedOut: () => this.hosted() && this.session.state()?.state === SIGNED_OUT,
+    ownSignIn: () => this.shell.login(),
+    signedIn: () => {
+      this.channel.announceSignedIn();
+      this.session.load().subscribe();
+    },
+    signOut: {
+      endSession: () => this.auth.signOut(),
+      showSignedOut: () => {
+        this.channel.announceSignedOut();
+        this.signedOut();
+      },
+    },
+  });
 
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
@@ -131,13 +150,24 @@ export class BarPageComponent implements OnInit {
 
   recheckSession(): void {
     if (!this.hosted()) return;
-    if (this.session.state()?.state === SIGNED_IN) this.composer().speech.refresh();
+    this.refreshSpeech();
     this.session.load().subscribe();
+  }
+
+  onFocus(): void {
+    if (!this.hosted()) return;
+    this.refreshSpeech();
+    this.session.load().subscribe(() => this.barSignIn.retry());
+  }
+
+  requestSignIn(): void {
+    if (this.access() === BarAccessState.SIGNED_OUT) this.barSignIn.signIn();
+    else this.shell.login();
   }
 
   onVisibilityChange(): void {
     if (this.document.visibilityState !== PAGE_VISIBLE) return;
-    this.recheckSession();
+    this.onFocus();
     this.takeCurrent();
     this.shownAgain();
   }
@@ -220,6 +250,10 @@ export class BarPageComponent implements OnInit {
           this.busy.set(false);
         },
       });
+  }
+
+  private refreshSpeech(): void {
+    if (this.session.state()?.state === SIGNED_IN) this.composer().speech.refresh();
   }
 
   private shownAgain(): void {
