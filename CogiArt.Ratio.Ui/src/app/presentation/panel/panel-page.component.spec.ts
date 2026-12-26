@@ -431,6 +431,10 @@ describe('the chat panel', () => {
       expect(signals.closePanel).not.toHaveBeenCalled();
     });
 
+    it('offers the settings links inside the client too', async () => {
+      expect(app.fixture.debugElement.query(By.directive(PanelPageComponent)).componentInstance.linkable()).toBe(true);
+    });
+
     it('has the settings opened in the main window, by name', () => {
       app.fixture.debugElement.query(By.directive(PanelPageComponent)).componentInstance.openSettings('app-link');
 

@@ -80,6 +80,8 @@ export class PanelPageComponent implements OnInit {
   readonly hosted = inject(KcShellHostService).isHosted;
   private readonly chat = inject(KC_FRAME_OUTSIDE, { optional: true })?.chat;
   readonly closable = computed(() => this.hosted() || this.chat !== undefined);
+  /** In the client only a frame's chat window can have a settings page opened. */
+  readonly linkable = computed(() => !this.hosted() || this.chat !== undefined);
 
   readonly order = input<string>();
   readonly access = pageAccess(this.session, this.hosted);
