@@ -7,10 +7,16 @@
         <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
 
         <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
-          <kc-mcp-client-connections-card
-            id="ratio-mcp-client-connections-card"
-            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-          />
+          @if (!framed) {
+            <kc-mcp-client-connections-card
+              id="ratio-mcp-client-connections-card"
+              class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+            />
+          } @else {
+            <kc-settings-card class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card" [heading]="'ratio.settings.section.mcp-client' | translate">
+              <kc-own-page-note />
+            </kc-settings-card>
+          }
           <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-profile-small border-right-card border-bottom-card" />
         </div>
       </section>
@@ -19,14 +25,16 @@
         <kc-section-header id="ratio-settings-ai-heading" [heading]="'ratio.settings.section.ai' | translate" />
 
         <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" (loaded)="loaded()">
-          <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
-            @if (aiSource.recommended()) {
-              <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">
-                {{ 'ratio.settings.app-link-recommended' | translate }}
-              </p>
-            }
-            <kc-app-link-source-card />
-          </div>
+          @if (!framed) {
+            <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
+              @if (aiSource.recommended()) {
+                <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">
+                  {{ 'ratio.settings.app-link-recommended' | translate }}
+                </p>
+              }
+              <kc-app-link-source-card />
+            </div>
+          }
         </kc-llm-settings-section>
       </section>
 

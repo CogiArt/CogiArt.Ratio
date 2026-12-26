@@ -12,7 +12,7 @@
 import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
-import { KC_FRAME_OUTSIDE, KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
+import { KC_FRAME_OUTSIDE, KcAppSectionsComponent, KcOwnPageNoteComponent, KcPageTitleComponent, KcSectionHeaderComponent, KcSettingsCardComponent } from '@cogiart/common/frame';
 import { KcBarRole } from '@cogiart/common/bar';
 import { KcLlmSettingsSectionComponent } from '@cogiart/common/llm';
 import { KcMcpClientAuditCardComponent, KcMcpClientConnectionsCardComponent } from '@cogiart/common/mcp-client';
@@ -39,6 +39,8 @@ import { AiSourceFirstDirective } from './ai-source-first.directive';
     SpeechMicrophoneTestCardComponent,
     SpeechVoiceCardComponent,
     SpeechGlossaryCardComponent,
+    KcOwnPageNoteComponent,
+    KcSettingsCardComponent,
   ],
   templateUrl: './settings-page.component.html',
   styleUrl: './settings-page.component.scss',
