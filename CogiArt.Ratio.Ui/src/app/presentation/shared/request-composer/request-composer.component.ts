@@ -256,7 +256,7 @@ export class RequestComposerComponent {
   run(command: KcBarCommand): void {
     if (command.kind === 'remove') this.removeSegment(Number(command.key));
     else if (command.key === 'silence') this.silenceVoice();
-    else this.settingsRequested.emit();
+    else if (command.key === 'settings') this.settingsRequested.emit();
   }
 
   onEscape(): void {

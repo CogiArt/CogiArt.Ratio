@@ -52,6 +52,16 @@ describe('RequestComposerComponent on its own: segments out, draft kept, locks i
     fixture.detectChanges();
   }
 
+  it('does nothing for a command of the bar it does not know', () => {
+    let settings = 0;
+    fixture.componentInstance.settingsRequested.subscribe(() => (settings += 1));
+
+    fixture.componentInstance.run({ kind: 'button', key: 'nothing-known' });
+    expect(settings).toBe(0);
+    fixture.componentInstance.run({ kind: 'button', key: 'settings' });
+    expect(settings).toBe(1);
+  });
+
   it.each(['busy', 'working'])('keeps the page from loading a new version by itself while it is %s', (state) => {
     const holds = TestBed.inject(KcPageHoldService);
     TestBed.inject(HttpTestingController).match('/api/speech/status').forEach((request) => request.flush(null, { status: 503, statusText: 'off' }));
