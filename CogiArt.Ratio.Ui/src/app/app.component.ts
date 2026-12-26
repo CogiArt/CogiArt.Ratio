@@ -10,12 +10,12 @@ import { RouterOutlet } from '@angular/router';
 import { PreferenceSyncService } from '@cogiart/common/appearance';
 import { SessionStateService } from '@cogiart/common/auth';
 import { SessionRouteService } from './application/session/session-route.service';
-import { ToastHostComponent } from './presentation/toast/toast-host/toast-host.component';
+import { KcToastsComponent } from '@cogiart/common/frame';
 
 @Component({
   selector: 'ratio-root',
-  imports: [RouterOutlet, ToastHostComponent],
-  template: '<router-outlet /><ratio-toast-host />',
+  imports: [RouterOutlet, KcToastsComponent],
+  template: '<router-outlet /><kc-toasts />',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {

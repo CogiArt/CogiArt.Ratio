@@ -238,7 +238,7 @@ describe('the /bar route', () => {
     expect(router.url).toBe(BAR_URL);
     expect(element.querySelector('ratio-bar-page')).not.toBeNull();
     expect(element.querySelector('ratio-shell')).toBeNull();
-    expect(element.querySelector('ratio-toast-host')).not.toBeNull();
+    expect(element.querySelector('kc-toasts')).not.toBeNull();
   });
 
   it('sends a signed-out owner to the sign-in page and brings the owner back to /bar', async () => {
