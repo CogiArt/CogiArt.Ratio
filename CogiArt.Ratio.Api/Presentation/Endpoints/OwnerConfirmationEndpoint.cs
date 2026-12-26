@@ -33,10 +33,12 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <c>OwnerConfirmationGuardTests</c> allows the library's confirmation methods in this file only.
 /// </summary>
 /// <param name="orchestration">The runs of the owner</param>
-/// <param name="preferences">Names the UI language of the owner</param>
+/// <param name="shownLanguage">Names the UI language of the confirmation page</param>
+/// <param name="preferences">Names the UI language of the owner where the page names none</param>
 /// <param name="logger">Ids only</param>
 public sealed partial class OwnerConfirmationEndpoint(
-    OrchestrationService orchestration, OwnerPreferenceService preferences, ILogger<OrchestrationService> logger) : IKcConfirmSource
+    OrchestrationService orchestration, KcConfirmLanguage shownLanguage, OwnerPreferenceService preferences, ILogger<OrchestrationService> logger)
+    : IKcConfirmSource
 {
     private const string IdFormat = "N";
 
@@ -51,7 +53,7 @@ public sealed partial class OwnerConfirmationEndpoint(
         IdsOf(reference) is var (runId, pendingId)
         && await orchestration.FindAsync(runId, 0, withMemory: false, cancellationToken) is { Status: OrchestrationRunStatus.AwaitingConfirmation } run
         && run.Pending.FirstOrDefault(waiting => waiting.Id == pendingId) is { } pending
-            ? WaitingCallConfirmation.Of(runId, pending, (await preferences.GetAsync(cancellationToken)).Language)
+            ? WaitingCallConfirmation.Of(runId, pending, shownLanguage.Value ?? (await preferences.GetAsync(cancellationToken)).Language)
             : null;
 
     public async Task<KcConfirmResult> ConfirmAsync(string reference, KcConfirmation shown, CancellationToken cancellationToken)
