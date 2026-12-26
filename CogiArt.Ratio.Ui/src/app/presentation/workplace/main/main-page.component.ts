@@ -64,7 +64,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarDockComponent, KcBarDockContentDirective } from '@cogiart/common/bar';
 import { KcShellHostService } from '@cogiart/common/core';
-import { KcPageTitleComponent } from '@cogiart/common/frame';
+import { KcElsewhereService, KcPageTitleComponent } from '@cogiart/common/frame';
+import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { TranslateModule } from '@ngx-translate/core';
 import { merge } from 'rxjs';
 import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
@@ -117,6 +118,7 @@ export class MainPageComponent {
   private readonly session = inject(SessionStateService);
   private readonly question = inject(NewConversationQuestionService);
   private readonly injector = inject(Injector);
+  private readonly list = inject(ConversationsStore);
   private wasHidden = false;
 
   readonly visible = input(true);
@@ -182,6 +184,7 @@ export class MainPageComponent {
       const dock = this.dock();
       if (this.working() || this.errorKey()) untracked(() => dock?.expand());
     });
+    if (inject(KcElsewhereService).inFrame) this.followList();
     let shown = '';
     effect(() => {
       const state = this.runs()
@@ -198,6 +201,21 @@ export class MainPageComponent {
       previous = view;
       if (view !== 'current') untracked(() => this.spoken.silence());
       if (entered) untracked(() => this.enterConversation());
+    });
+  }
+
+  /** Inside a frame the bar and the chat window are heard over the list of the server: it changed, so the conversation is read again. */
+  private followList(): void {
+    let known: string | null = null;
+    effect(() => {
+      if (!this.list.loaded()) return;
+      const state = this.list
+        .conversations()
+        .map((item) => `${item.id}:${item.current}:${item.status}:${item.runIds.join()}`)
+        .join(';');
+      const changed = known !== null && known !== state;
+      known = state;
+      if (changed) untracked(() => this.restores() && this.conversation.restore());
     });
   }
 

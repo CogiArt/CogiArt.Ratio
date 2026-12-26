@@ -2,9 +2,11 @@
 
 /**
  * The HTTP call of the list of conversations.
+ * @param background - True when nobody asked for it, so it does not count as use of the session
  */
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { kcBackgroundContext } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
 import { CONVERSATIONS_PATH } from '../../domain/constants/conversation.constants';
 import { ConversationList } from '../../domain/models/conversations/conversation-list.interface';
@@ -13,7 +15,7 @@ import { ConversationList } from '../../domain/models/conversations/conversation
 export class ConversationsService {
   private readonly http = inject(HttpClient);
 
-  list(): Observable<ConversationList> {
-    return this.http.get<ConversationList>(CONVERSATIONS_PATH);
+  list(background = false): Observable<ConversationList> {
+    return this.http.get<ConversationList>(CONVERSATIONS_PATH, { context: kcBackgroundContext(background) });
   }
 }

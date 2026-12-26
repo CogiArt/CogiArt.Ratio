@@ -10,7 +10,7 @@ import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer }
 import { provideRouter, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { KC_OWNER_NOTICE_PLACES } from '@cogiart/common/auth';
-import { kcTranslateLoader, provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
+import { kcBackgroundInterceptor, kcTranslateLoader, provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
 import { LanguageService } from '@cogiart/common/language';
 import { KC_MCP_TOOL_NAME_KEYS } from '@cogiart/common/mcp-client';
 import { ThemeService } from '@cogiart/common/theme';
@@ -31,7 +31,7 @@ import { RatioTranslateLoader } from './infrastructure/i18n/ratio-translate-load
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes, withComponentInputBinding(), withNavigationErrorHandler(ratioReloadOnChunkError)),
-    provideHttpClient(withInterceptors([ratioRequestInterceptor, sessionExpiredInterceptor])),
+    provideHttpClient(withInterceptors([ratioRequestInterceptor, kcBackgroundInterceptor, sessionExpiredInterceptor])),
     provideCogiArtCommon({
       storagePrefix: RATIO_STORAGE_PREFIX,
       appName: RATIO_APP_NAME,

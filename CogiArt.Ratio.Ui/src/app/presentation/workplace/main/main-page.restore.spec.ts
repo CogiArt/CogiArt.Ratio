@@ -2,12 +2,16 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { KC_FRAME_OUTSIDE, KcFrameOutside } from '@cogiart/common/frame';
+import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { answeredRun, CURRENT_URL, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { MainPageComponent } from './main-page.component';
+
+const FRAME: KcFrameOutside = { report: () => undefined, onAction: () => () => undefined, othersUnsaved: () => false, toast: () => undefined, confirm: () => Promise.resolve() };
 
 describe('the main page across reload and hidden window', () => {
   let channel: ReturnType<typeof fakeConversationChannel>;
@@ -61,6 +65,28 @@ describe('the main page across reload and hidden window', () => {
 
     expect(element.textContent).toContain('meanwhile');
     expect(composerOf(fixture).draft()).toBe('unsent');
+  });
+
+  it('reads it again inside a frame when the list of the server shows that the bar went on, and only then', () => {
+    TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: FRAME });
+    const { fixture, element } = render(true);
+    http().expectOne(CURRENT_URL).flush(null, { status: 204, statusText: 'No Content' });
+    const list = TestBed.inject(ConversationsStore);
+    const listed = (runIds: string[]) => {
+      list.conversations.set([{ id: 'c1', current: true, status: 'Answered', runIds } as never]);
+      list.loaded.set(true);
+      fixture.detectChanges();
+    };
+
+    listed([]);
+    listed([]);
+    http().expectNone(CURRENT_URL);
+
+    listed([RUN_A]);
+    http().expectOne(CURRENT_URL).flush({ runIds: [RUN_A] });
+    read().flush(answeredRun(RUN_A, 1, 'from the bar'));
+    fixture.detectChanges();
+    expect(element.textContent).toContain('from the bar');
   });
 
   it('drops the finished runs when the chat panel starts a new conversation', () => {

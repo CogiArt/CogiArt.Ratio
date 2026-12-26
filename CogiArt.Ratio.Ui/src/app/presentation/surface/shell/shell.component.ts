@@ -28,7 +28,7 @@ import { KcLinkedPictureService } from '@cogiart/common/app-link';
 import { KcOwnerNoticesComponent, SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole } from '@cogiart/common/bar';
 import { KcLinkedRefreshService, KcShellHostService } from '@cogiart/common/core';
-import { KcAppFrameComponent, KcFrameFilterOption, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
+import { KcAppFrameComponent, KcElsewhereService, KcFrameFilterOption, KcFrameLink, KcFramePage, KcSectionJumpService } from '@cogiart/common/frame';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map, merge } from 'rxjs';
 import { ConversationsStore } from '../../../application/conversations/conversations.store';
@@ -150,6 +150,9 @@ export class ShellComponent {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.store.load());
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.store.reset());
+    inject(KcElsewhereService)
+      .looks.pipe(takeUntilDestroyed())
+      .subscribe(() => this.store.load(true));
     effect(() => {
       const main = this.onMainPage();
       this.view();
