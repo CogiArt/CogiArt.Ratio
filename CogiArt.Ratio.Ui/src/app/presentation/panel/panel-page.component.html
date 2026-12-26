@@ -33,7 +33,7 @@
       @for (id of viewed() === null ? [] : [viewed()!]; track id) {
         <div class="ratio-panel-past">
           <button type="button" id="ratio-panel-back" class="btn btn-secondary btn-sm" (click)="backToCurrent()">{{ 'ratio.panel.back-to-current' | translate }}</button>
-          <ratio-past-conversation [conversationId]="id" />
+          <ratio-past-conversation [conversationId]="id" [titled]="false" />
         </div>
       }
 

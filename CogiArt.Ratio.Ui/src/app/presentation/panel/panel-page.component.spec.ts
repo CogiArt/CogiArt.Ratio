@@ -451,6 +451,7 @@ describe('the chat panel', () => {
         expect(find('ratio-past-conversation')!.textContent).toContain('an earlier answer');
         expect(find<HTMLElement>('#ratio-panel-conversation')!.hidden).toBe(true);
         expect(find('.kc-panel-new')).toBeNull();
+        expect(find('.ratio-past-title')).toBeNull();
         click('#ratio-panel-back');
         await app.fixture.whenStable();
         refresh();
