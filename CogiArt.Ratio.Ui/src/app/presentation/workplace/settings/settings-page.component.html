@@ -35,13 +35,17 @@
 
         <kc-speech-outage />
         <div id="ratio-settings-speech-row" class="container-profilline ratio-settings-row">
-          <kc-speech-settings-card
-            id="ratio-speech-settings-card"
-            class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-          />
+          @if (!framed) {
+            <kc-speech-settings-card
+              id="ratio-speech-settings-card"
+              class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+            />
+          }
           <kc-speech-microphone-test-card id="ratio-speech-microphone-test-card" class="container-profile-small border-right-card border-bottom-card" />
           <kc-speech-voice-card id="ratio-speech-voice-card" class="container-profile-small border-right-card border-bottom-card" />
-          <kc-speech-glossary-card id="ratio-speech-glossary-card" class="container-profile-small border-right-card border-bottom-card" />
+          @if (!framed) {
+            <kc-speech-glossary-card id="ratio-speech-glossary-card" class="container-profile-small border-right-card border-bottom-card" />
+          }
         </div>
       </section>
     </div>
