@@ -8,8 +8,9 @@
   white-space: nowrap;
 }
 
+// From no width of its own, so closed blocks beside the field get the width their text needs.
 .ratio-chat-input {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   resize: none;
   border: none;
