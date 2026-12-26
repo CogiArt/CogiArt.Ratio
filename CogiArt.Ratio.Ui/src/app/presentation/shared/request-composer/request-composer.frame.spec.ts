@@ -94,7 +94,7 @@ describe('RequestComposerComponent with the bar drawn by a frame', () => {
     expect(field().value).toBe('said before the change');
   });
 
-  it('keeps its own dock unseen', () => {
-    expect((page.nativeElement as HTMLElement).querySelector('kc-bar-dock')!.classList).toContain('kc-bar-dock-remote');
+  it('marks its own bar as drawn elsewhere', () => {
+    expect((page.nativeElement as HTMLElement).querySelector('kc-bar')!.classList).toContain('kc-bar-remote');
   });
 });
