@@ -125,6 +125,7 @@
   "ratio.conversations.answer-label": "Dernière réponse",
   "ratio.conversations.chip.cancelled": "Annulé",
   "ratio.conversations.chip.check": "À vérifier",
+  "ratio.conversations.chip.current": "Actuelle",
   "ratio.conversations.chip.done": "Terminé",
   "ratio.conversations.chip.not-done": "Dernière étape : pas exécutée",
   "ratio.conversations.chip.order": "Mission",

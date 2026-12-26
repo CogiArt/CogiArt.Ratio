@@ -21,6 +21,7 @@ export function conversation(changes: Partial<ConversationOverview> = {}): Conve
     title: 'What came in today?',
     answer: 'Two messages came in.',
     searchText: 'What came in today? Two messages came in.',
+    closed: false,
     ...changes,
   };
 }

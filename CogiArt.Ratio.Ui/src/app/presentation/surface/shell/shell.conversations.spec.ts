@@ -23,6 +23,7 @@ const OTHER = conversation({
   id: 'bbbbbbbb-2222-2222-2222-222222222222',
   runIds: ['bbbbbbbb-2222-2222-2222-222222222222'],
   current: false,
+  closed: false,
   title: 'An older subject',
   searchText: 'An older subject',
 });

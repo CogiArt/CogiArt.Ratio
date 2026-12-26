@@ -22,6 +22,8 @@ const conversation = (id: string, status: string) => ({
   decideByUtc: null,
   answer: 'Done.',
   searchText: id,
+  current: false,
+  closed: false,
 });
 
 describe('ConversationListComponent, deleting', () => {
@@ -65,6 +67,18 @@ describe('ConversationListComponent, deleting', () => {
     expect(opened).toEqual([]);
     expect(deleted).toEqual(['a']);
     http.expectOne('/api/conversations').flush({ keptDays: 5, conversations: [] });
+  });
+
+  it('marks the current conversation and no other', () => {
+    const { fixture, http } = render();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.ratio-chip-current')).toBeNull();
+
+    TestBed.inject(ConversationsStore).load();
+    http.expectOne('/api/conversations').flush({ keptDays: 5, conversations: [{ ...conversation('a', 'Answered'), current: true }] });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.ratio-chip-current')).not.toBeNull();
   });
 
   it('deletes nothing when the question is answered with no', async () => {

@@ -18,7 +18,7 @@ export const waitingConversations = (conversations: readonly ConversationOvervie
 
 /** A conversation that waits is counted once, as waiting; the bell counts the same way. */
 export const conversationsToCheck = (conversations: readonly ConversationOverview[]): ConversationOverview[] =>
-  conversations.filter((entry) => needsCheck(entry) && !isWaiting(entry));
+  conversations.filter((entry) => needsCheck(entry) && !isWaiting(entry) && !entry.closed);
 
 export function latestConversations(conversations: readonly ConversationOverview[]): ConversationOverview[] {
   return [...conversations].sort((left, right) => Date.parse(right.startedUtc) - Date.parse(left.startedUtc)).slice(0, OVERVIEW_ROW_COUNT);

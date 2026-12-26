@@ -13,9 +13,9 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// The list of the owner's conversations that are still in memory and not closed (<c>GET api/conversations</c>): what each card can
-/// say (real states only), that a waiting or working conversation is never left out, that a closed or foreign one is never brought
-/// back, and that reading the list keeps nothing alive longer. Scripted model and fake app only.
+/// The list of the owner's conversations that are still held (<c>GET api/conversations</c>): what each card can say (real states only),
+/// that nothing held is left out (also a closed conversation, which can be read and deleted but not continued), that a foreign one is
+/// never listed, and that reading the list keeps nothing alive longer. Scripted model and fake app only.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -139,17 +139,63 @@ public class ConversationListApiTests
     }
 
     [Test]
-    public async Task A_closed_conversation_is_not_brought_back()
+    public async Task A_closed_conversation_stays_listed_and_readable_but_is_not_brought_back()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
-        var kept = await RunAsync(bed, "Kept");
         var closed = await RunAsync(bed, "Closed");
-
-        (await bed.Client.PostAsJsonAsync(ClosePath, new { runIds = new[] { closed } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await CloseAsync(bed, closed);
 
         var only = (await ConversationsAsync(bed)).ShouldHaveSingleItem();
-        only.GetProperty("id").GetGuid().ShouldBe(kept);
+
+        only.GetProperty("id").GetGuid().ShouldBe(closed);
         only.GetProperty("current").GetBoolean().ShouldBeFalse();
+        only.GetProperty("closed").GetBoolean().ShouldBeTrue();
+        (await bed.Client.GetAsync($"{OrchestrationTestBed.RunsPath}/{closed}")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await bed.Client.GetAsync("/api/runs/current")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Test]
+    public async Task A_closed_conversation_takes_no_new_message_and_can_be_deleted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var closed = await RunAsync(bed, "Closed");
+        await CloseAsync(bed, closed);
+
+        var refused = await bed.Client.PostAsJsonAsync(
+            OrchestrationTestBed.RunsPath, new { segments = new[] { OrchestrationTestBed.Speech("Back to it") }, continueRunId = closed });
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ConversationsAsync(bed)).ShouldHaveSingleItem().GetProperty("runIds").GetArrayLength().ShouldBe(1);
+        (await bed.Client.DeleteAsync($"{ListPath}/{closed}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ConversationsAsync(bed)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_conversation_with_a_run_the_close_did_not_reach_is_not_closed()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var first = await RunAsync(bed, "One");
+        await RunAsync(bed, "Two", first);
+
+        await CloseAsync(bed, first);
+
+        var only = (await ConversationsAsync(bed)).ShouldHaveSingleItem();
+        only.GetProperty("closed").GetBoolean().ShouldBeFalse();
+        only.GetProperty("current").GetBoolean().ShouldBeTrue();
+        only.GetProperty("runIds").GetArrayLength().ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Every_held_conversation_is_listed()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        const int held = 60;
+        for (var added = 0; added < held; added++)
+        {
+            AddRun(bed, ownerOffset: 0);
+        }
+
+        (await ConversationsAsync(bed)).Count.ShouldBe(held);
     }
 
     [Test]
@@ -206,6 +252,9 @@ public class ConversationListApiTests
         bed.Factory.Services.GetRequiredService<OrchestrationRunStore>().Add(run);
         return run;
     }
+
+    private static async Task CloseAsync(OrchestrationTestBed bed, Guid runId) =>
+        (await bed.Client.PostAsJsonAsync(ClosePath, new { runIds = new[] { runId } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
     private static async Task<Guid> RunAsync(OrchestrationTestBed bed, string message, Guid? continueRunId = null) =>
         (await bed.RunAsync(message, continueRunId)).GetProperty("id").GetGuid();

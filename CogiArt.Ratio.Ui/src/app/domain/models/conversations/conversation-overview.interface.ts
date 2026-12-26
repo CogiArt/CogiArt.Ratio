@@ -17,4 +17,5 @@ export interface ConversationOverview {
   readonly title: string;
   readonly answer: string;
   readonly searchText: string;
+  readonly closed: boolean;
 }
