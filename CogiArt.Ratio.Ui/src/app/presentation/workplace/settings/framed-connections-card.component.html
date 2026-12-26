@@ -1,0 +1,39 @@
+<kc-settings-card [heading]="'ratio.settings.section.mcp-client-framed' | translate">
+  @if (connections(); as list) {
+    @if (list.length === 0) {
+      <p id="ratio-framed-connections-empty">{{ 'mcp-client.empty' | translate }}</p>
+    } @else {
+      <ul class="connections">
+        @for (connection of list; track connection.id) {
+          <li class="connection" [attr.data-connection]="connection.id">
+            <strong class="connection-name">{{ connection.name }}</strong>
+            <span class="chip">{{ statusKey(connection.lastStatus) | translate }}</span>
+            @if (!connection.enabled) {
+              <span class="chip">{{ 'mcp-client.off' | translate }}</span>
+            }
+            @if (leads) {
+              <span class="connection-commands">
+                <button kcIconCommand type="button" class="connection-test" [label]="'mcp-client.test-label' | translate: { name: connection.name }" (click)="openOwnPage()">
+                  <fa-icon [icon]="icons.test" aria-hidden="true" />
+                </button>
+                <button kcIconCommand type="button" class="connection-tools" [label]="'mcp-client.tools-label' | translate: { name: connection.name }" (click)="openOwnPage()">
+                  <fa-icon [icon]="icons.tools" aria-hidden="true" />
+                </button>
+                <button kcIconCommand type="button" class="connection-menu" [label]="'mcp-client.more-label' | translate: { name: connection.name }" (click)="openOwnPage()">
+                  <fa-icon [icon]="icons.more" aria-hidden="true" />
+                </button>
+              </span>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+  @if (leads) {
+    <button kcIconCommand type="button" id="ratio-framed-connections-add" [label]="'mcp-client.add.open' | translate" (click)="openOwnPage()">
+      <fa-icon [icon]="icons.add" aria-hidden="true" />
+    </button>
+  } @else {
+    <kc-own-page-note />
+  }
+</kc-settings-card>

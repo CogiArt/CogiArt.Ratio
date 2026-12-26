@@ -2,18 +2,18 @@
   <kc-page-title [heading]="'frame.profile' | translate" headingId="ratio-profile-headline" />
 
   <kc-app-sections page="profile" [role]="role">
-    <div kcSectionAll id="ratio-profile-appearance-row" class="container-profilline ratio-settings-row">
+    <div kcSectionAll id="ratio-profile-appearance-row" class="container-profilline">
       <kc-appearance-card
         id="ratio-appearance-card"
-        class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+        class="container-setting-small border-right-card border-bottom-card"
       />
     </div>
 
     <div kcSectionOwn>
-      <div id="ratio-profile-preferences-row" class="container-profilline ratio-settings-row">
+      <div id="ratio-profile-preferences-row" class="container-profilline">
         <ratio-preferences-card
           id="ratio-preferences-card"
-          class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+          class="container-setting-small border-right-card border-bottom-card"
         />
       </div>
 
@@ -23,14 +23,14 @@
         @if (atHouse()) {
           <p id="ratio-profile-security-house">{{ 'ratio.profile.security.at-house' | translate }}</p>
         }
-        <div id="ratio-profile-security-row" class="container-profilline ratio-settings-row">
+        <div id="ratio-profile-security-row" class="container-profilline">
           @if (!atHouse()) {
             <kc-totp-card
               id="ratio-totp-card"
-              class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
+              class="container-setting-small border-right-card border-bottom-card"
             />
           }
-          <kc-sign-in-log-card id="ratio-sign-in-log-card" class="container-profile-small border-right-card border-bottom-card" />
+          <kc-sign-in-log-card id="ratio-sign-in-log-card" class="container-setting-small border-right-card border-bottom-card" />
         </div>
       </section>
     </div>

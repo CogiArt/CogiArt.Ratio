@@ -1,64 +1,78 @@
 <div id="ratio-settings-container" class="ratio-settings-page">
-  <kc-page-title [heading]="'ratio.settings.title' | translate" headingId="ratio-settings-headline" />
+  <kc-page-title [heading]="'ratio.settings.title' | translate" headingId="ratio-settings-headline" [foldAll]="true" />
 
   <kc-app-sections page="settings" [role]="role">
     <div kcSectionOwn>
-      <section aria-labelledby="ratio-settings-mcp-client-heading">
-        <!-- The card below carries the same name; this heading is read out only. -->
-        <kc-section-header class="sr-only" id="ratio-settings-mcp-client-heading" [heading]="'ratio.settings.section.mcp-client' | translate" />
-
-        <div id="ratio-settings-mcp-client-row" class="container-profilline ratio-settings-row">
-          @if (!framed) {
-            <kc-mcp-client-connections-card
-              id="ratio-mcp-client-connections-card"
-              class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-            />
-          } @else {
-            <kc-settings-card class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card" [heading]="'ratio.settings.section.mcp-client' | translate">
-              <kc-own-page-note />
-            </kc-settings-card>
-          }
-          <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-profile-small border-right-card border-bottom-card" />
-        </div>
-      </section>
-
-      <section aria-labelledby="ratio-settings-ai-heading">
-        <kc-section-header id="ratio-settings-ai-heading" [heading]="'ratio.settings.section.ai' | translate" />
-
-        <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" (loaded)="loaded()">
-          @if (!framed) {
-            <div id="ratio-settings-app-link" class="ratio-settings-app-link" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
-              @if (aiSource.recommended()) {
-                <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">
-                  {{ 'ratio.settings.app-link-recommended' | translate }}
-                </p>
-              }
-              <kc-app-link-source-card />
-            </div>
-          }
-        </kc-llm-settings-section>
-      </section>
-
-      <section aria-labelledby="ratio-settings-speech-heading">
-        <kc-section-header id="ratio-settings-speech-heading" [heading]="'ratio.settings.section.speech' | translate" />
-
-        <kc-speech-outage />
-        <div id="ratio-settings-speech-row" class="container-profilline ratio-settings-row">
-          @if (!framed) {
-            <kc-speech-settings-card
-              id="ratio-speech-settings-card"
-              class="container-profile-small container-profile-login-margin first border-right-card border-bottom-card"
-            />
-          }
-          <kc-speech-microphone-test-card id="ratio-speech-microphone-test-card" class="container-profile-small border-right-card border-bottom-card" />
-          <kc-speech-voice-card id="ratio-speech-voice-card" class="container-profile-small border-right-card border-bottom-card" />
-          @if (!framed) {
-            <kc-speech-glossary-card id="ratio-speech-glossary-card" class="container-profile-small border-right-card border-bottom-card" />
-          }
-        </div>
-      </section>
+      <!-- Inside the frame the models come first and the tools last; on Ratio's own page the connected apps stand first. -->
+      @if (framed) {
+        <ng-container [ngTemplateOutlet]="ai" />
+        <ng-container [ngTemplateOutlet]="speech" />
+        <ng-container [ngTemplateOutlet]="tools" />
+      } @else {
+        <ng-container [ngTemplateOutlet]="tools" />
+        <ng-container [ngTemplateOutlet]="ai" />
+        <ng-container [ngTemplateOutlet]="speech" />
+      }
     </div>
   </kc-app-sections>
 
   <div class="bottom-border-space"></div>
 </div>
+
+<ng-template #tools>
+  <section aria-labelledby="ratio-settings-mcp-client-heading">
+    <kc-section-header id="ratio-settings-mcp-client-heading" [heading]="(framed ? 'ratio.settings.section.mcp-client-framed' : 'ratio.settings.section.mcp-client') | translate" foldKey="ratio.tools" controls="ratio-settings-mcp-client-body" #toolsFold="kcFold" />
+
+    <div id="ratio-settings-mcp-client-body" [hidden]="!toolsFold.open()">
+      <div id="ratio-settings-mcp-client-row" class="container-profilline">
+        @if (!framed) {
+          <kc-mcp-client-connections-card id="ratio-mcp-client-connections-card" class="container-setting-small border-right-card border-bottom-card" />
+        } @else {
+          <ratio-framed-connections-card id="ratio-framed-connections-card" class="container-setting-small border-right-card border-bottom-card" />
+        }
+        <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-setting-small border-right-card border-bottom-card" />
+      </div>
+    </div>
+  </section>
+</ng-template>
+
+<ng-template #ai>
+  <section aria-labelledby="ratio-settings-ai-heading">
+    <kc-section-header id="ratio-settings-ai-heading" [heading]="(framed ? 'ratio.settings.section.ai-framed' : 'ratio.settings.section.ai') | translate" foldKey="ratio.ai" controls="ratio-settings-ai-body" #aiFold="kcFold" />
+
+    <div id="ratio-settings-ai-body" [hidden]="!aiFold.open()">
+      <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" (loaded)="loaded()">
+        @if (!framed) {
+          <div id="ratio-settings-app-link" class="ratio-settings-app-link container-setting-small border-right-card border-bottom-card" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
+            @if (aiSource.recommended()) {
+              <p id="ratio-settings-app-link-recommended" class="ratio-settings-app-link-recommended">
+                {{ 'ratio.settings.app-link-recommended' | translate }}
+              </p>
+            }
+            <kc-app-link-source-card />
+          </div>
+        }
+      </kc-llm-settings-section>
+    </div>
+  </section>
+</ng-template>
+
+<ng-template #speech>
+  <section aria-labelledby="ratio-settings-speech-heading">
+    <kc-section-header id="ratio-settings-speech-heading" [heading]="(framed ? 'ratio.settings.section.speech-framed' : 'ratio.settings.section.speech') | translate" foldKey="ratio.speech" controls="ratio-settings-speech-body" #speechFold="kcFold" />
+
+    <div id="ratio-settings-speech-body" [hidden]="!speechFold.open()">
+      <kc-speech-outage />
+      <div id="ratio-settings-speech-row" class="container-profilline">
+        @if (!framed) {
+          <kc-speech-settings-card id="ratio-speech-settings-card" class="container-setting-small border-right-card border-bottom-card" />
+        }
+        <kc-speech-microphone-test-card id="ratio-speech-microphone-test-card" class="container-setting-small border-right-card border-bottom-card" />
+        <kc-speech-voice-card id="ratio-speech-voice-card" class="container-setting-small border-right-card border-bottom-card" />
+        @if (!framed) {
+          <kc-speech-glossary-card id="ratio-speech-glossary-card" class="container-setting-small border-right-card border-bottom-card" />
+        }
+      </div>
+    </div>
+  </section>
+</ng-template>

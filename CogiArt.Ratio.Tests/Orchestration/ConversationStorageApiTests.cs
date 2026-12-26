@@ -128,6 +128,21 @@ public class ConversationStorageApiTests
         refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    [Test]
+    public async Task A_closed_conversation_is_gone_five_days_after_its_last_message()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = (await bed.RunAsync("Closed")).GetProperty("id").GetGuid();
+        (await bed.Client.PostAsJsonAsync("/api/runs/current/close", new { runIds = new[] { run } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await StoredRunsAsync(bed);
+        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '5 days'");
+
+        await bed.RestartAsync();
+
+        (await ListedAsync(bed)).ShouldBeEmpty();
+        (await StoredAsync()).ShouldBe(0);
+    }
+
     [TestCase("4 days 23 hours", 1)]
     [TestCase("5 days", 0)]
     public async Task A_conversation_is_gone_five_days_after_its_last_message(string age, int left)
