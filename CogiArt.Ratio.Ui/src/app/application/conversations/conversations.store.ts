@@ -43,9 +43,9 @@ export class ConversationsStore {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
-  load(): void {
+  load(background = false): void {
     const epoch = ++this.epoch;
-    this.service.list().subscribe({
+    this.service.list(background).subscribe({
       next: (list) => {
         if (epoch !== this.epoch) return;
         this.take(list);
