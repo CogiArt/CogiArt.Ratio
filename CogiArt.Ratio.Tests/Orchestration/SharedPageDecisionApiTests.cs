@@ -33,6 +33,7 @@ public class SharedPageDecisionApiTests
     [TestCase("""{"decision":"Approve","decision":"Decline"}""")]
     [TestCase("""{"decision":"Decline","decision":"Approve"}""")]
     [TestCase("""{"decision":"Decline","Decision":"Approve"}""")]
+    [TestCase("""{"Decision":"Approve","decision":"Decline"}""")]
     [TestCase("""{"decision":"Decline"}{"decision":"Approve"}""")]
     [TestCase("""{"decision":"Decline" """)]
     [TestCase("""{"other":"Decline"}""")]
