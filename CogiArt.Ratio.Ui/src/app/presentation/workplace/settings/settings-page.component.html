@@ -41,7 +41,7 @@
     <kc-section-header id="ratio-settings-ai-heading" [heading]="(framed ? 'ratio.settings.section.ai-framed' : 'ratio.settings.section.ai') | translate" foldKey="ratio.ai" controls="ratio-settings-ai-body" #aiFold="kcFold" />
 
     <div id="ratio-settings-ai-body" [hidden]="!aiFold.open()">
-      <kc-llm-settings-section [taskHeadingHidden]="framed" id="ratio-llm-settings-section" class="ratio-settings-llm" (loaded)="loaded()">
+      <kc-llm-settings-section id="ratio-llm-settings-section" class="ratio-settings-llm" (loaded)="loaded()">
         @if (!framed) {
           <div id="ratio-settings-app-link" class="ratio-settings-app-link container-setting-small border-right-card border-bottom-card" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
             @if (aiSource.recommended()) {

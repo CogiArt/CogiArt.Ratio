@@ -20,7 +20,7 @@ describe('the sections of the settings page', () => {
   };
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const headers = (): HTMLButtonElement[] => [...element().querySelectorAll<HTMLButtonElement>('.kc-sections-own kc-section-header button')];
+  const headers = (): HTMLButtonElement[] => [...element().querySelectorAll<HTMLButtonElement>('.kc-sections-block kc-section-header button')];
   const names = (): string[] => headers().map((header) => header.textContent!.trim());
 
   // Every card is a cell of the shared grid: no class that gives one of them its own width or margin.
