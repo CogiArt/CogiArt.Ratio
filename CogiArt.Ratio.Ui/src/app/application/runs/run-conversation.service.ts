@@ -17,7 +17,8 @@
  * decision, a restore) or moved or removed something above a shown card (also a line of an earlier run's memory part or its lapse
  * notice), and whenever the log says so through holdCards() (a card
  * came into sight or the page scrolled); they are also blocked while OpeningHoldService holds after an opening. reset() empties everything at once after a sign-out and drops every request on its way, so
- * no late answer brings text back. Cancel takes the newest open run (an older one shown as open is stale).
+ * no late answer brings text back. Inside another page Allow opens the confirmation in Ratio's own window; when that is gone, the run is
+ * read again and nothing is said about the decision here. Cancel takes the newest open run (an older one shown as open is stale).
  * @param runs - The runs of this conversation
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
@@ -30,12 +31,17 @@
  */
 import { HttpErrorResponse } from '@angular/common/http';
 import { KcShellHostService } from '@cogiart/common/core';
+import { KC_FRAME_OUTSIDE, KcFrameOutside } from '@cogiart/common/frame/outside';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, forkJoin, map, MonoTypeOperatorFunction, Observable, of, retry, Subject, switchMap, takeUntil, throwError, timer } from 'rxjs';
+import { catchError, defer, finalize, forkJoin, map, MonoTypeOperatorFunction, Observable, of, retry, Subject, switchMap, takeUntil, throwError, timer } from 'rxjs';
+import { RATIO_APP_NAME } from '../../domain/constants/common.constants';
 import {
+  APPROVE,
   AWAITING_CONFIRMATION,
   CARD_HOLD_MS,
+  CONFIRM_KIND,
+  CONFIRM_RUN_PREFIX,
   ConfirmationDecision,
   ERROR_CARD_WAITING_KEY,
   HTTP_NOT_FOUND,
@@ -97,9 +103,16 @@ export class RunConversationService {
   readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
   readonly errorKey = signal<string | null>(null);
   readonly notices = computed<ConnectionNotice[]>(() => this.runs().at(-1)?.notices ?? []);
+  private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
+  private readonly asking = signal(false);
+
   readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
   readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
   readonly activityKey = computed(() => {
+    if (this.asking()) {
+      return null;
+    }
+
     if (this.deciding()) {
       return WORKING_CONFIRMED_KEY;
     }
@@ -162,6 +175,7 @@ export class RunConversationService {
     this.errorKey.set(null);
     this.busy.set(false);
     this.deciding.set(false);
+    this.asking.set(false);
     this.restoring.set(false);
     this.rereading.set(0);
     this.held.set(false);
@@ -199,6 +213,11 @@ export class RunConversationService {
     this.deciding.set(true);
     this.decidingRunId = run.id;
     this.errorKey.set(null);
+    if (decision === APPROVE && this.outside !== null) {
+      this.askInOwnWindow(this.outside, run, pending);
+      return;
+    }
+
     this.service
       .decide(run.id, pending.id, decision)
       .pipe(this.untilDropped())
@@ -545,7 +564,26 @@ export class RunConversationService {
     }
   }
 
+  private askInOwnWindow(outside: KcFrameOutside, run: RunView, pending: PendingConfirmation): void {
+    const ref = CONFIRM_RUN_PREFIX + [run.id, pending.id].map((id) => id.replaceAll('-', '')).join('-');
+    this.asking.set(true);
+    defer(() => outside.confirm({ at: RATIO_APP_NAME, kind: CONFIRM_KIND, ref }))
+      .pipe(this.untilDropped())
+      .subscribe({
+        next: () => {
+          this.decided();
+          this.resync(run.id);
+        },
+        error: (error: unknown) => {
+          this.errorKey.set(this.errorKeyOf(error));
+          this.decided();
+          this.resync(run.id);
+        },
+      });
+  }
+
   private decided(): void {
+    this.asking.set(false);
     this.decidingRunId = null;
     this.deciding.set(false);
   }

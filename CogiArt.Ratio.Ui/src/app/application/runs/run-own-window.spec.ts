@@ -1,0 +1,81 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
+import { APPROVE, CARD_HOLD_MS, ConfirmationDecision, DECLINE } from '../../domain/constants/run.constants';
+import { answeredRun, CARD_A, RUN_A, waitingRun } from '../../testing/run-fixtures.testing';
+import { RunConversationService } from './run-conversation.service';
+
+describe('a decision while Ratio is shown inside another page', () => {
+  let conversation: RunConversationService;
+  let http: HttpTestingController;
+  let closeWindow: () => void;
+  const confirm = vi.fn();
+  const path = '/api/runs/' + RUN_A;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    confirm.mockReset().mockReturnValue(new Promise<void>((resolve) => (closeWindow = resolve)));
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        RunConversationService,
+        { provide: KC_FRAME_OUTSIDE, useValue: { confirm } },
+      ],
+    });
+    conversation = TestBed.inject(RunConversationService);
+    http = TestBed.inject(HttpTestingController);
+    conversation.append(waitingRun(RUN_A, 1, CARD_A));
+    vi.advanceTimersByTime(CARD_HOLD_MS);
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  const decide = (decision: ConfirmationDecision): void => {
+    const run = conversation.runs()[0];
+    conversation.decide(run, run.pending[0], decision);
+  };
+
+  it('allows in the own window and reads the run again when that is gone', async () => {
+    decide(APPROVE);
+
+    const plain = (id: string): string => id.replaceAll('-', '');
+    expect(confirm).toHaveBeenCalledWith({ at: 'Ratio', kind: 'confirm', ref: `run-${plain(RUN_A)}-${plain(CARD_A)}` });
+    expect(conversation.canDecide(conversation.runs()[0])).toBe(false);
+    expect(conversation.activityKey()).toBeNull();
+    http.expectNone((request) => request.url.startsWith(path));
+
+    closeWindow();
+    await vi.advanceTimersByTimeAsync(0);
+    http.expectOne((request) => request.method === 'GET' && request.url === path).flush(answeredRun(RUN_A, 1));
+
+    expect(conversation.runs()[0].pending).toEqual([]);
+    expect(conversation.decisions()).toEqual({});
+  });
+
+  it('leaves the card as it is when the window was closed without a yes', async () => {
+    decide(APPROVE);
+    closeWindow();
+    await vi.advanceTimersByTimeAsync(0);
+    http.expectOne((request) => request.method === 'GET' && request.url === path).flush(waitingRun(RUN_A, 1, CARD_A));
+    await vi.advanceTimersByTimeAsync(CARD_HOLD_MS);
+
+    expect(conversation.runs()[0].pending.map((pending) => pending.id)).toEqual([CARD_A]);
+    expect(conversation.canDecide(conversation.runs()[0])).toBe(true);
+  });
+
+  it('declines right here', () => {
+    decide(DECLINE);
+
+    expect(confirm).not.toHaveBeenCalled();
+    const sent = http.expectOne({ method: 'POST', url: `${path}/confirmations/${CARD_A}` });
+    expect(sent.request.body).toEqual({ decision: DECLINE });
+    sent.flush(answeredRun(RUN_A, 1));
+  });
+});

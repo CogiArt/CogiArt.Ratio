@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { KC_CONFIRM_PAGE_PATH, KcConfirmPageComponent } from '@cogiart/common/confirm';
 import { KcHouseReturnComponent } from '@cogiart/common/house-return';
 import { signedInGuard } from './application/session/signed-in.guard';
 import { routes } from './app.routes';
@@ -8,6 +9,10 @@ import { AppPaths } from './domain/constants/app-paths.constants';
 describe('routes', () => {
   it('answers /from-house first, at once and without a guard', () => {
     expect(routes[0]).toEqual({ path: 'from-house', component: KcHouseReturnComponent });
+  });
+
+  it('shows the confirmation at the address of CogiArt.Common, at once, outside the shell and without a guard', () => {
+    expect(routes.find((route) => route.path === KC_CONFIRM_PAGE_PATH)).toEqual({ path: 'modal/confirm', component: KcConfirmPageComponent });
   });
 
   const shell = routes.find((route) => route.path === '' && route.children !== undefined);

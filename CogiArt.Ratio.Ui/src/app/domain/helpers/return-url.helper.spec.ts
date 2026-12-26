@@ -14,7 +14,7 @@ describe('return URL', () => {
     },
   );
 
-  it.each(['/from-house', '/from-house/', '/FROM-HOUSE?x=1', '/from%2Dhouse', '/from-house#kc1=value'])('never leads to the return page %s', (url) => {
+  it.each(['/from-house', '/from-house/', '/FROM-HOUSE?x=1', '/from%2Dhouse', '/from-house#kc1=value', '/modal/confirm?ref=run-1'])('never leads to the return page %s', (url) => {
     expect(safeReturnUrl(url)).toBe('/overview');
   });
 

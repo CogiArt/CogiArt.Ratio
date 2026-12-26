@@ -1,9 +1,12 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Text.RegularExpressions;
 using CogiArt.Common.Api.Auth;
 using CogiArt.Common.Api.Auth.Web;
+using CogiArt.Common.Api.Confirm;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.McpClient.Run;
+using CogiArt.Common.Api.Preferences;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using Microsoft.Extensions.Options;
@@ -24,15 +27,57 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// cancel after that comes back from the library as OutcomeUnknown; any other failure may have let it run
 /// (<see cref="ConfirmationInterruption.MayHaveRun"/>; see <see cref="ConfirmationInterruptions"/>). Then the run continues in the background (a running Dictor job is waited for
 /// there) and the route answers with the run's view at once. The result goes back to the run through the same filter as every result.
+/// The page that shows several apps gets the owner's yes through the confirmation in a window of Ratio's own (<see cref="IKcConfirmSource"/>,
+/// <c>run-{run id}-{pending id}</c>, ids without hyphens): it shows the tool and all stored arguments (<see cref="WaitingCallConfirmation"/>)
+/// and the owner's click there allows exactly that call, through the same steps as the button here.
 /// <c>OwnerConfirmationGuardTests</c> allows the library's confirmation methods in this file only.
 /// </summary>
-public static class OwnerConfirmationEndpoint
+/// <param name="orchestration">The runs of the owner</param>
+/// <param name="preferences">Names the UI language of the owner</param>
+/// <param name="logger">Ids only</param>
+public sealed partial class OwnerConfirmationEndpoint(
+    OrchestrationService orchestration, OwnerPreferenceService preferences, ILogger<OrchestrationService> logger) : IKcConfirmSource
 {
+    private const string IdFormat = "N";
+
     /// <param name="app">The application's routes</param>
-    public static IEndpointRouteBuilder MapRatioOwnerConfirmation(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapRatioOwnerConfirmation(IEndpointRouteBuilder app)
     {
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.Confirmation, DecideAsync).WithWriteKind(KcWriteKind.Ordinary)).AllowRecoveryRestrictedSession();
         return app;
+    }
+
+    public async Task<KcConfirmation?> FindAsync(string reference, CancellationToken cancellationToken) =>
+        IdsOf(reference) is var (runId, pendingId)
+        && await orchestration.FindAsync(runId, 0, withMemory: false, cancellationToken) is { Status: OrchestrationRunStatus.AwaitingConfirmation } run
+        && run.Pending.FirstOrDefault(waiting => waiting.Id == pendingId) is { } pending
+            ? WaitingCallConfirmation.Of(runId, pending, (await preferences.GetAsync(cancellationToken)).Language)
+            : null;
+
+    public async Task<KcConfirmResult> ConfirmAsync(string reference, KcConfirmation shown, CancellationToken cancellationToken)
+    {
+        if (IdsOf(reference) is not var (runId, pendingId) || await FindAsync(reference, cancellationToken) is not { } current)
+        {
+            return KcConfirmResult.Gone;
+        }
+
+        // A waiting call never changes under its id: what is compared here is what the decision below runs.
+        if (current != shown)
+        {
+            return KcConfirmResult.Changed;
+        }
+
+        var started = await orchestration.BeginDecisionAsync(runId, pendingId);
+        if (started.Lease is not { } lease)
+        {
+            return started.Refusal == OrchestrationRefusal.Busy ? KcConfirmResult.Changed : KcConfirmResult.Gone;
+        }
+
+        using (lease)
+        {
+            await orchestration.ContinueDecisionAsync(lease, await RunDecisionAsync(lease, approved: true, logger), cancellationToken);
+            return lease.Run is null ? KcConfirmResult.Gone : KcConfirmResult.Done;
+        }
     }
 
     private static async Task<IResult> DecideAsync(
@@ -65,35 +110,46 @@ public static class OwnerConfirmationEndpoint
 
         using (lease)
         {
-            var approved = decision == ConfirmationDecision.Approve;
-            McpClientCallResult? confirmed = null;
-            var interruption = ConfirmationInterruption.None;
-            if (lease.Run is { } run)
-            {
-                try
-                {
-                    if (approved)
-                    {
-                        confirmed = await run.ConfirmAsync(pendingId, lease.State.Cancellation);
-                    }
-                    else
-                    {
-                        await run.DeclineAsync(pendingId, CancellationToken.None);
-                    }
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning("Owner decision on run {RunId} failed with {ExceptionType}", runId, exception.GetType().Name);
-                    interruption = approved ? ConfirmationInterruptions.Of(exception, lease.State.Cancellation) : ConfirmationInterruption.None;
-                }
-            }
-
-            if (restricted)
-            {
-                return Results.Ok(await orchestration.EndDecisionAsync(lease, cancellationToken));
-            }
-
-            return Results.Ok(await orchestration.ContinueDecisionAsync(lease, new OwnerDecisionOutcome(approved, confirmed, interruption), cancellationToken));
+            var outcome = await RunDecisionAsync(lease, decision == ConfirmationDecision.Approve, logger);
+            return Results.Ok(restricted
+                ? await orchestration.EndDecisionAsync(lease, cancellationToken)
+                : await orchestration.ContinueDecisionAsync(lease, outcome, cancellationToken));
         }
     }
+
+    private static async Task<OwnerDecisionOutcome> RunDecisionAsync(
+        OrchestrationDecisionLease lease, bool approved, ILogger<OrchestrationService> logger)
+    {
+        McpClientCallResult? confirmed = null;
+        var interruption = ConfirmationInterruption.None;
+        if (lease.Run is { } run)
+        {
+            try
+            {
+                if (approved)
+                {
+                    confirmed = await run.ConfirmAsync(lease.PendingId, lease.State.Cancellation);
+                }
+                else
+                {
+                    await run.DeclineAsync(lease.PendingId, CancellationToken.None);
+                }
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning("Owner decision on run {RunId} failed with {ExceptionType}", lease.State.Id, exception.GetType().Name);
+                interruption = approved ? ConfirmationInterruptions.Of(exception, lease.State.Cancellation) : ConfirmationInterruption.None;
+            }
+        }
+
+        return new OwnerDecisionOutcome(approved, confirmed, interruption);
+    }
+
+    private static (Guid RunId, Guid PendingId)? IdsOf(string reference) =>
+        ReferenceRegex().Match(reference) is { Success: true } match
+            ? (Guid.ParseExact(match.Groups[1].Value, IdFormat), Guid.ParseExact(match.Groups[2].Value, IdFormat))
+            : null;
+
+    [GeneratedRegex(@"\Arun-([0-9a-f]{32})-([0-9a-f]{32})\z")]
+    private static partial Regex ReferenceRegex();
 }

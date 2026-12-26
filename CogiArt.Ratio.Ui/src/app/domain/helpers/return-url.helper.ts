@@ -2,11 +2,11 @@
 
 /**
  * Accepts a return URL after sign-in only when it is a path inside the app; anything else (missing, protocol-relative, absolute, with a
- * backslash or a control character, undecodable, or the sign-in, setup and return pages themselves) leads to the main page. The value is checked
+ * backslash or a control character, undecodable, or the sign-in, setup, return and confirmation pages themselves) leads to the main page. The value is checked
  * as given and once more after one round of percent-decoding, so an encoded "//" or "\" does not slip through.
  * @param raw - The returnUrl query parameter
  */
-import { DEFAULT_SIGNED_IN_URL, FROM_HOUSE_URL, LOGIN_URL, ROOT_URL, SETUP_URL } from '../constants/app-paths.constants';
+import { CONFIRM_URL, DEFAULT_SIGNED_IN_URL, FROM_HOUSE_URL, LOGIN_URL, ROOT_URL, SETUP_URL } from '../constants/app-paths.constants';
 
 const PATH_END = /[?#;]/;
 const TRAILING_SLASHES = /\/+$/;
@@ -46,8 +46,12 @@ export function isReturnPageUrl(url: string): boolean {
   return pathOf(url) === FROM_HOUSE_URL;
 }
 
+export function isConfirmPageUrl(url: string): boolean {
+  return pathOf(url) === CONFIRM_URL;
+}
+
 export function isAuthPageUrl(url: string): boolean {
-  return pathOf(url) === LOGIN_URL || isSetupPageUrl(url) || isReturnPageUrl(url);
+  return pathOf(url) === LOGIN_URL || isSetupPageUrl(url) || isReturnPageUrl(url) || isConfirmPageUrl(url);
 }
 
 export function safeReturnUrl(raw: string | null | undefined): string {
