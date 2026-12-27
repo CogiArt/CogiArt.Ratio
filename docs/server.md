@@ -106,12 +106,14 @@ Details: "Connections between apps" in the README of the scripts. A connection t
 
 ## Calling Auditus on the same server
 
-`ratio-connect auditus` works the same way: after one yes the eleven reading tools of Auditus run without asking, with names and
-addresses masked, and the connection counts as passing nothing on. Auditus brings server scripts of its own, so first do the steps
+`ratio-connect auditus` works the same way: after one yes the eleven reading tools of Auditus run without asking. Auditus
+masks the names and addresses it recognizes; names in the text of a note or in a subject can stay readable and go to the provider of the
+language model chosen in Ratio. The connection counts as passing nothing on. Auditus brings server scripts of its own, so first do the steps
 under "Connecting Ratio with one command" in `docs/deployment.md` of Auditus (its site, its `auditus-owner`, two lines in
 `/etc/auditus/frame.conf`), and run Ratio's `setup.sh` again after the upgrade to the release that names Auditus. A connection to Auditus the owner
-made by hand is left alone; delete it in the settings first. After a restore of either app the connection has to be made anew with
-`--again`. Way back: `ratio-connect auditus --answer no`, before a rollback of either app.
+made by hand is left alone; delete it in the settings first. After `ratio-restore` the connection has to be made anew
+with `ratio-connect auditus --again`. After `auditus-restore` too, and there external AI tools are off as well: the owner first switches them on in
+the settings of Auditus. Way back: `ratio-connect auditus --answer no`, before a rollback of either app.
 
 ## What Ratio brings
 

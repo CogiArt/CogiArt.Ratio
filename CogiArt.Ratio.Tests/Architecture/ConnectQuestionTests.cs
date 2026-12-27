@@ -34,11 +34,12 @@ public class ConnectQuestionTests
     {
         var question = Line(AuditusQuestionKey);
 
-        question.ShouldContain("reads your notes, accounts");
+        question.ShouldContain("reads your notes, your accounts");
+        question.ShouldContain("subjects of failed messages and bulk mail");
         question.ShouldContain("WITHOUT asking");
-        question.ShouldContain("masks names");
+        question.ShouldContain("masks the names and addresses it recognizes; names in the text of a note or in a subject can stay readable");
         question.ShouldContain("changes nothing");
-        question.ShouldContain("language model");
+        question.ShouldContain("goes to the provider of the language model");
     }
 
     [Test]
