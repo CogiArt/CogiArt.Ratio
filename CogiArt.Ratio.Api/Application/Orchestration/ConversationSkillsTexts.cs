@@ -28,7 +28,7 @@ public static class ConversationSkillsTexts
         "«Gedächtnis» steht, bleibt und wird dort gelöscht.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
-    public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Darf ich fragen?"];
+    public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Darf ich fragen?"];
 
     public static readonly string Remembering = string.Create(
         CultureInfo.InvariantCulture,
