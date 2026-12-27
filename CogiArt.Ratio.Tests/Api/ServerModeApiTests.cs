@@ -152,14 +152,14 @@ public class ServerModeApiTests
     }
 
     [Test]
-    public async Task The_setup_knows_two_apps_each_with_a_fixed_list_of_tools()
+    public async Task The_setup_knows_three_apps_each_with_a_fixed_list_of_tools()
     {
         using var client = StartServer();
         await client.GetAsync(SessionPath);
 
         var partners = _factory!.Services.GetRequiredService<IOptions<CogiArtCommonOptions>>().Value.McpClient.AppPartners;
 
-        partners.Select(partner => partner.App).ShouldBe(["dictor", "auditus"]);
+        partners.Select(partner => partner.App).ShouldBe(["dictor", "auditus", "visus"]);
         partners[0].ServerName.ShouldBe("cogiart-dictor");
         partners[0].Tools.ShouldBe(["create_draft", "revise_draft", "get_writing_result", "list_drafts", "get_draft"]);
         partners[0].StaysInside.ShouldBeFalse();
@@ -170,8 +170,13 @@ public class ServerModeApiTests
             "get_pipeline_status", "get_token_budget", "get_assistant_state", "explain_auditus",
         ]);
         partners[1].StaysInside.ShouldBeTrue();
+        partners[2].ServerName.ShouldBe("cogiart-visus");
+        partners[2].Tools.ShouldBe(["get_weather"]);
+        partners[2].AllowedTools.ShouldBe(["get_weather"]);
+        partners[2].StaysInside.ShouldBeFalse();
         (await RunAppConnectionCommandAsync("status", "dictor")).ShouldBe((KcAppConnectionCommandLine.SucceededExitCode, "state=none"));
         (await RunAppConnectionCommandAsync("status", "auditus")).ShouldBe((KcAppConnectionCommandLine.SucceededExitCode, "state=none"));
+        (await RunAppConnectionCommandAsync("status", "visus")).ShouldBe((KcAppConnectionCommandLine.SucceededExitCode, "state=none"));
         (await RunAppConnectionCommandAsync("status", "stranger")).ExitCode.ShouldBe(KcAppConnectionCommandLine.UsageExitCode);
     }
 

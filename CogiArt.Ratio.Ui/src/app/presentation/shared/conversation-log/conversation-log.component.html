@@ -30,7 +30,7 @@
         <p class="ratio-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: (traceToolKey(trace.tool) | translate: { tool: trace.tool }) } }}</p>
       }
       @for (line of linesAt(run, $index + 1); track $index) {
-        <p class="ratio-call-line" [class.ratio-call-line-failed]="line.kind !== looked">{{ callLineKey(line) | translate: { app: line.app } }}</p>
+        <p class="ratio-call-line" [class.ratio-call-line-failed]="!successful.has(line.kind)">{{ callLineKey(line) | translate: { app: line.app } }}</p>
       }
     }
 

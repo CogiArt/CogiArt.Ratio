@@ -70,6 +70,9 @@ Die andere App muss laufen. In Ratio unter **Einstellungen** › **Verbundene Ap
 | Dictor | `http://127.0.0.1:5090/mcp` | Einstellungen › „Externe KI-Werkzeuge (MCP)“, dort die Zeile „Für Fachleute: andere KI-Werkzeuge verbinden“ aufklappen |
 | Auditus | `http://127.0.0.1:5080/mcp` | Seite „Einstellungen“: externe KI-Werkzeuge zuerst einschalten, dann einen Token anlegen |
 
+Auf einem Server verbindet `ratio-connect visus` Ratio zusätzlich mit Visus. Dann beantwortet Ratio Fragen nach dem Wetter von heute und
+morgen am Ort, den du in Visus gewählt hast ([docs/server.md](docs/server.md)).
+
 ### Beenden, neu bauen, neue Node.js-Version
 
 ```powershell

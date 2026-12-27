@@ -50,8 +50,8 @@ public class ConnectQuestionTests
     }
 
     [Test]
-    public void The_setup_connects_dictor_and_auditus() =>
-        Line(ConnectsToKey).ShouldBe(ConnectsToKey + DictorConnection.App + "=/mcp " + AuditusConnection.App + "=/mcp");
+    public void The_setup_connects_dictor_auditus_and_visus() =>
+        Line(ConnectsToKey).ShouldBe(ConnectsToKey + DictorConnection.App + "=/mcp " + AuditusConnection.App + "=/mcp " + VisusConnection.App + "=/mcp");
 
     private static string Line(string start) =>
         File.ReadLines(Path.Combine(Directory.GetParent(RepositoryPaths.ApiRoot())!.FullName, AppConf))
