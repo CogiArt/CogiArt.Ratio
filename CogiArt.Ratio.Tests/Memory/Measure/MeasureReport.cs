@@ -17,6 +17,8 @@ internal static class MeasureReport
     private const double SixPlacesGoal = 0.90;
     private const int SecondPlaces = 6;
 
+    private static readonly double[] SweptThresholds = [0.79, 0.80, MemoryMeaningLimits.MinSimilarity, 0.81, 0.815, 0.82, 0.825, 0.83, 0.835, 0.84];
+
     private static readonly string[] AlwaysOnKinds = ["Preference", "Rule"];
 
     internal static IEnumerable<string> Lines(MeasureSet set, IReadOnlyList<MeasureScore> scores)
@@ -48,7 +50,37 @@ internal static class MeasureReport
         {
             yield return line;
         }
+
+        foreach (var group in scores.GroupBy(score => score.Question.Language))
+        {
+            yield return Distribution(group.Key, group.ToList());
+        }
+
+        yield return Distribution("all", scores);
+        foreach (var threshold in SweptThresholds)
+        {
+            var row = MeaningMeasure.At("all", selected, threshold);
+            yield return $"threshold {threshold:F3}: found {row.Found}/{row.Questions}, foreign with an entry {row.FalseHits}/{row.Foreign}";
+        }
     }
+
+    /// <summary>Similarity of the expected entry of each question, and of the closest entry of each foreign question.</summary>
+    private static string Distribution(string name, IReadOnlyList<MeasureScore> scores)
+    {
+        var right = scores.Where(score => score.Question.Expected.Count > 0)
+            .Select(score => score.Items.Where(item => score.Question.Expected.Contains(item.ItemId)).Max(item => item.Similarity))
+            .Order().ToList();
+        var foreign = scores.Where(score => score.Question.Expected.Count == 0)
+            .Select(score => score.Items.Max(item => item.Similarity))
+            .Order().ToList();
+        return $"similarity {name}: expected {Quantiles(right)}; closest of a foreign question {Quantiles(foreign)}";
+    }
+
+    private static string Quantiles(IReadOnlyList<double> sorted) => sorted.Count == 0
+        ? "none"
+        : $"min {sorted[0]:F3}, p10 {At(sorted, 0.1):F3}, median {At(sorted, 0.5):F3}, p90 {At(sorted, 0.9):F3}, max {sorted[^1]:F3}";
+
+    private static double At(IReadOnlyList<double> sorted, double share) => sorted[(int)Math.Round(share * (sorted.Count - 1))];
 
     private static string Summary(string name, IReadOnlyList<MeasureScore> scores)
     {
@@ -62,7 +94,8 @@ internal static class MeasureReport
     private static string Places(IReadOnlyList<MeasureScore> scores)
     {
         var asked = scores.Count(score => score.Question.Expected.Count > 0);
-        return $"{Share(scores, MemoryMeaningLimits.MaxItems, asked, FirstPlacesGoal)}, {Share(scores, SecondPlaces, asked, SixPlacesGoal)}";
+        return $"first 1 {MeaningMeasure.InFirst(scores, 1)}/{asked}, {Share(scores, MemoryMeaningLimits.MaxItems, asked, FirstPlacesGoal)}, "
+            + Share(scores, SecondPlaces, asked, SixPlacesGoal);
     }
 
     private static string Share(IReadOnlyList<MeasureScore> scores, int places, int asked, double goal)

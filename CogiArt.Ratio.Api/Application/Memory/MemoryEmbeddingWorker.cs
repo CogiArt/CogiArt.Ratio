@@ -5,8 +5,8 @@ using CogiArt.Ratio.Api.Domain.Constants;
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
-/// The background job that fills missing vectors. It ends at once without the vector tables or without a model (both are fixed for
-/// the life of the process). After a failure, of one item or of the whole run, it waits and repeats.
+/// The background job that fills missing vectors. It ends at once without the vector tables or without a model, and when the model
+/// becomes unavailable (a failed load, for the rest of the process). After a failure, of one item or of the whole run, it waits and repeats.
 /// </summary>
 /// <param name="scopes">Creates the scope of each run</param>
 /// <param name="status">The result of the start check</param>
@@ -24,7 +24,7 @@ public sealed class MemoryEmbeddingWorker(
             return;
         }
 
-        while (!stoppingToken.IsCancellationRequested)
+        while (!stoppingToken.IsCancellationRequested && model.IsAvailable)
         {
             var delay = await RunOnceAsync(stoppingToken);
             await Task.Delay(delay, clock, stoppingToken);

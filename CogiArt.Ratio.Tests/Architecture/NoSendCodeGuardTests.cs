@@ -12,6 +12,9 @@ namespace CogiArt.Ratio.Tests.Architecture;
 /// McpClient area of the library, whose writing tools always wait for the owner's click (<c>OwnerConfirmationGuardTests</c>).
 /// Microsoft.Extensions.Hosting.WindowsServices 10.0.16 (MIT, Windows service hosting for the installer, 2026-12-19, same version as
 /// Dictor and Auditus) depends only on Microsoft.Extensions.Hosting, Logging.EventLog and System.ServiceProcess.ServiceController: no network.
+/// Microsoft.ML.OnnxRuntime 1.31.0 and Tokenizers.DotNet 1.4.1 with its native runtimes (MIT, the local embedding model,
+/// 2026-12-28): the tokenizer reads a file from disk; ONNX Runtime's official build sends telemetry to Microsoft by default, which
+/// Ratio switches off before the runtime initialises (<c>OnnxRuntimeTelemetry</c>).
 /// </summary>
 [TestFixture]
 public class NoSendCodeGuardTests
@@ -44,8 +47,14 @@ public class NoSendCodeGuardTests
         "Microsoft.EntityFrameworkCore.Design",
         "Microsoft.EntityFrameworkCore.Relational",
         "Microsoft.Extensions.Hosting.WindowsServices",
+        "Microsoft.ML.OnnxRuntime",
         "ModelContextProtocol.AspNetCore",
         "Npgsql.EntityFrameworkCore.PostgreSQL",
+        "Tokenizers.DotNet",
+        "Tokenizers.DotNet.runtime.linux-arm64",
+        "Tokenizers.DotNet.runtime.linux-x64",
+        "Tokenizers.DotNet.runtime.win-arm64",
+        "Tokenizers.DotNet.runtime.win-x64",
     ];
 
     [Test]

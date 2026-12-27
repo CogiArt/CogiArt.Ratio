@@ -1,13 +1,17 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Infrastructure.Embedding;
+using CogiArt.Ratio.Tests.Memory.Embedding;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Memory.Measure;
 
 /// <summary>
 /// The measurement itself, tried with invented data and the deterministic stand-in model; and the opt-in run over a collection:
-/// set RATIO_MEASURE_SET to its golden-set folder. The collection is never part of the repository.
+/// set RATIO_MEASURE_SET to its golden-set folder (and RATIO_EMBEDDING_MODEL_DIR to measure the real model). The collection is never
+/// part of the repository.
 /// </summary>
 [TestFixture]
 public class MeaningMeasureTests
@@ -96,9 +100,14 @@ public class MeaningMeasureTests
         }
 
         var set = MeasureSetFolder.Read(folder);
-        var scores = await MeaningMeasure.ScoreAsync(set, new FakeEmbeddingModel(), CancellationToken.None);
+        using var real = RealEmbeddingModel.Folder is { } modelFolder
+            ? new OnnxEmbeddingModel(modelFolder, TimeProvider.System, new CapturingLogger<OnnxEmbeddingModel>())
+            : null;
+        IEmbeddingModel model = real is null ? new FakeEmbeddingModel() : real;
+        model.IsAvailable.ShouldBeTrue();
+        var scores = await MeaningMeasure.ScoreAsync(set, model, CancellationToken.None);
 
-        TestContext.Out.WriteLine("Stand-in model: the numbers say nothing about a real one.");
+        TestContext.Out.WriteLine(real is null ? "Stand-in model: the numbers say nothing about a real one." : model.ModelId);
         TestContext.Out.WriteLine($"{set.Items.Count} entries, {set.Questions.Count} questions, today's threshold {MemoryMeaningLimits.MinSimilarity}.");
         foreach (var line in MeasureReport.Lines(set, scores))
         {
