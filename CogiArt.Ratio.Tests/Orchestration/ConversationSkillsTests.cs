@@ -101,6 +101,16 @@ public class ConversationSkillsTests
     }
 
     [Test]
+    public void No_skill_says_that_the_program_and_not_ratio_speaks_about_the_weather()
+    {
+        var skills = string.Join('\n', ConversationSkills.Texts);
+
+        skills.ShouldNotContain("Meldungen nach der Uhr");
+        skills.ShouldNotContain("das Wetter nicht sagen");
+        skills.ShouldContain("Eine Frage nach dem Wetter ist eine gewöhnliche Aufgabe");
+    }
+
+    [Test]
     public void Every_mark_of_the_offer_stands_in_the_first_skill()
     {
         ConversationSkillsTexts.OfferMarks.ShouldAllBe(mark => ConversationSkills.Texts[0].Contains(mark, StringComparison.Ordinal));

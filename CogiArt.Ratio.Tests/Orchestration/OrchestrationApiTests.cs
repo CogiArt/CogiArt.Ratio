@@ -288,18 +288,23 @@ public class OrchestrationApiTests
 
         var run = await bed.RunAsync("What came from the Spitex group?");
 
-        Notices(run).ShouldBe([$"{nameof(ConnectionNoticeKind.NotConnected)}:Auditus"]);
+        Notices(run).ShouldBe([$"{nameof(ConnectionNoticeKind.NotConnected)}:Auditus", $"{nameof(ConnectionNoticeKind.NotConnected)}:Visus"]);
         bed.Llm.Requests[0].SystemPrompt.ShouldContain("- Auditus: not connected");
     }
 
     [Test]
-    public async Task Without_any_connection_both_apps_are_missing()
+    public async Task Without_any_connection_every_app_is_missing()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
 
         var run = await bed.RunAsync("Hello");
 
-        Notices(run).ShouldBe([$"{nameof(ConnectionNoticeKind.NotConnected)}:Dictor", $"{nameof(ConnectionNoticeKind.NotConnected)}:Auditus"], ignoreOrder: true);
+        Notices(run).ShouldBe(
+            [
+                $"{nameof(ConnectionNoticeKind.NotConnected)}:Dictor", $"{nameof(ConnectionNoticeKind.NotConnected)}:Auditus",
+                $"{nameof(ConnectionNoticeKind.NotConnected)}:Visus",
+            ],
+            ignoreOrder: true);
         bed.Llm.Requests[0].AvailableFunctions.ShouldBeEmpty();
         bed.Llm.Requests[0].SystemPrompt.ShouldContain(OrchestrationTexts.NoConnections);
     }

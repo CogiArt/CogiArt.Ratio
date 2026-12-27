@@ -33,6 +33,7 @@ public class ReadinessApiTests
             [
                 (nameof(ConnectionNoticeKind.NotConnected), "Dictor"),
                 (nameof(ConnectionNoticeKind.NotConnected), "Auditus"),
+                (nameof(ConnectionNoticeKind.NotConnected), "Visus"),
             ]);
         (await bed.Client.GetAsync("/api/runs/current")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }

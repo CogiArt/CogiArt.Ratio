@@ -108,6 +108,16 @@ The program also knows Auditus as an app a setup may connect: its eleven reading
 passing nothing on. `deploy/app.conf` does not name Auditus, so there is no `ratio-connect auditus` yet; it follows once Auditus is
 installed with the scripts of CogiArt.Common. Until then the owner connects Auditus in the settings.
 
+## Reading the weather in Visus on the same server
+
+`ratio-connect visus` works the same way: after one yes Ratio reads the forecast for the place chosen in Visus (`get_weather`) without
+asking. The tool takes no input, so nothing of a conversation reaches Visus, and it runs without a click also after foreign text. The name
+of the place and the forecast go to the provider of the language model chosen in Ratio and stay in the conversation until it is deleted.
+Ratio cannot search with it. The connection counts as passing things on, so any tool with input a later Visus brings would ask again after foreign text.
+
+First install the release of Visus that has the tool, let it start once and choose the place there on the overview; then the release of
+Ratio that names Visus, then run Ratio's `setup.sh` again. Way back: `ratio-connect visus --answer no`, before a rollback of either app.
+
 ## What Ratio brings
 
 `deploy/app.conf` (name, program, limits) and `deploy/ratio.env.example` (the settings). `deploy/build-release.sh <out>` builds

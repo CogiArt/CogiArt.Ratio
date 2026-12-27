@@ -36,7 +36,8 @@ public class ConnectQuestionTests
     }
 
     [Test]
-    public void The_setup_connects_dictor_alone() => Line(ConnectsToKey).ShouldBe(ConnectsToKey + DictorConnection.App + "=/mcp");
+    public void The_setup_connects_dictor() =>
+        Line(ConnectsToKey)[ConnectsToKey.Length..].Split(' ').ShouldContain(DictorConnection.App + "=/mcp");
 
     private static string Line(string start) =>
         File.ReadLines(Path.Combine(Directory.GetParent(RepositoryPaths.ApiRoot())!.FullName, AppConf))

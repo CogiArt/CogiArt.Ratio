@@ -25,7 +25,7 @@ public class ConnectionNoticesTests
         var apps = KnownAppConnections.From(
             [Summary(pen, accepted: RatioKnownApps.DictorServerName), Summary(mail, accepted: null, seen: RatioKnownApps.AuditusServerName)]);
 
-        ConnectionNotices.Of(Catalog(pen, mail), apps).ShouldBeEmpty();
+        ConnectionNotices.Of(Catalog(pen, mail), apps).ShouldBe([new ConnectionNotice(ConnectionNoticeKind.NotConnected, RatioKnownApps.Visus)]);
         apps.AppOf(pen.ConnectionId).ShouldBe(RatioKnownApps.Dictor);
         apps.AppOf(mail.ConnectionId).ShouldBe(RatioKnownApps.Auditus);
     }
@@ -42,6 +42,7 @@ public class ConnectionNoticesTests
         [
             new ConnectionNotice(ConnectionNoticeKind.NotConnected, RatioKnownApps.Dictor),
             new ConnectionNotice(ConnectionNoticeKind.NotConnected, RatioKnownApps.Auditus),
+            new ConnectionNotice(ConnectionNoticeKind.NotConnected, RatioKnownApps.Visus),
         ]);
     }
 
@@ -71,6 +72,7 @@ public class ConnectionNoticesTests
 
         ConnectionNotices.Of(Catalog(connections), apps).ShouldBe(
         [
+            new ConnectionNotice(ConnectionNoticeKind.NotConnected, RatioKnownApps.Visus),
             new ConnectionNotice(ConnectionNoticeKind.Disabled, "Dictor"),
             new ConnectionNotice(ConnectionNoticeKind.NotReachable, "Auditus"),
             new ConnectionNotice(ConnectionNoticeKind.ToolsAwaitReview, "Other"),
@@ -85,7 +87,11 @@ public class ConnectionNoticesTests
         var catalog = Catalog(dictor);
         var notices = ConnectionNotices.Of(catalog, KnownAppConnections.From([Summary(dictor, RatioKnownApps.DictorServerName)]));
 
-        notices.ShouldBe([new ConnectionNotice(ConnectionNoticeKind.NotConnected, "Auditus"), new ConnectionNotice(ConnectionNoticeKind.NeedsAttention, "Dictor")]);
+        notices.ShouldBe(
+        [
+            new ConnectionNotice(ConnectionNoticeKind.NotConnected, "Auditus"), new ConnectionNotice(ConnectionNoticeKind.NotConnected, "Visus"),
+            new ConnectionNotice(ConnectionNoticeKind.NeedsAttention, "Dictor"),
+        ]);
         OrchestrationSystemPrompt.Build(catalog, notices, [], string.Empty).ShouldContain("- Auditus: not connected");
     }
 

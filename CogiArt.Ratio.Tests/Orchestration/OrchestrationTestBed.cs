@@ -63,10 +63,13 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     /// <param name="connectPeer">True to connect a fake Dictor</param>
     /// <param name="peerServerName">The server name the fake app reports</param>
     /// <param name="callDeadlineSeconds">The library's call deadline, or null for its default</param>
+    /// <param name="peerReadTools">The reading tools the fake app offers in place of Dictor's</param>
+    /// <param name="peerReadSchema">The input schema of those tools</param>
     /// <param name="services">Further test services, registered after the bed's own (for example a failing memory store)</param>
     internal static async Task<OrchestrationTestBed> StartAsync(
         IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true, string peerServerName = FakeAppPeer.ServerName,
-        int? callDeadlineSeconds = null, Action<IServiceCollection>? services = null, bool reachesOutside = false)
+        int? callDeadlineSeconds = null, Action<IServiceCollection>? services = null, bool reachesOutside = false,
+        IReadOnlyList<string>? peerReadTools = null, string peerReadSchema = FakeAppPeer.ObjectSchema)
     {
         await TestDatabase.ResetAsync();
         var llm = new ScriptedLlm { PassModel = new ScriptedLlm { DefaultText = ScriptedLlm.EmptyPassAnswer } };
@@ -87,7 +90,7 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         var bed = new OrchestrationTestBed(factory, client, llm) { _again = dataRoot => new RatioApiFactory(settings, register) { DataRoot = dataRoot } };
         if (connectPeer)
         {
-            await bed.ConnectPeerAsync(peerServerName, reachesOutside);
+            await bed.ConnectPeerAsync(await FakeAppPeer.StartAsync(peerServerName, peerReadTools, peerReadSchema), reachesOutside);
         }
 
         return bed;
@@ -208,9 +211,9 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         }
     }
 
-    private async Task ConnectPeerAsync(string serverName, bool reachesOutside)
+    private async Task ConnectPeerAsync(FakeAppPeer peer, bool reachesOutside)
     {
-        Peer = await FakeAppPeer.StartAsync(serverName);
+        Peer = peer;
         var added = await Client.PostAsJsonAsync(
             ConnectionsPath, new { key = ConnectionKey, name = ConnectionName, baseUrl = Peer.BaseUrl, token = FakeAppPeer.Token, reachesOutside });
         added.StatusCode.ShouldBe(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
