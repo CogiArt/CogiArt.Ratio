@@ -3,7 +3,9 @@
 /**
  * The chat panel /panel: the window the client shell docks to the input bar. It shows the conversation the bar writes (messages,
  * Allow and Decline cards, call notices, memory part, as on the main page) inside the shared panel frame of CogiArt.Common
- * (kc-panel-frame, role conduct), whose head holds cancel, new conversation and, hosted, the close cross; it has no composer or navigation. It hears accepted runs from the bar (ids only) and reads the run named by the
+ * (kc-panel-frame, role conduct), whose head holds cancel, new conversation and, hosted, the close cross; it has no composer or navigation.
+ * While one conversation is only looked at, the way back to the current one is the only command of the app in the head. In a chat
+ * window that draws card and head itself the frame reports these commands there instead. It hears accepted runs from the bar (ids only) and reads the run named by the
  * query parameter order when it starts. It takes over the current conversation of the server when it starts and whenever it becomes
  * visible (at start the run of the address wins over another one, and it is never dropped by a later read; when the server no longer knows it,
  * the current conversation is taken instead). When the bar says a request was refused because a card waits, it takes the current
@@ -28,12 +30,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole, KcPanelFrameComponent } from '@cogiart/common/bar';
-import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
-import { KcIconCommandDirective, KcShellHostService, KcShellNoticeService } from '@cogiart/common/core';
-import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faBan } from '@fortawesome/free-solid-svg-icons';
+import { KC_FRAME_OUTSIDE, KcFramePanelAction } from '@cogiart/common/frame/outside';
+import { KcShellHostService, KcShellNoticeService } from '@cogiart/common/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ConversationsStore } from '../../application/conversations/conversations.store';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { PanelRunIntakeService } from '../../application/panel/panel-run-intake.service';
@@ -45,17 +45,18 @@ import { ShellSignalService } from '../../application/shell/shell-signal.service
 import { withoutSaidAtTheAnswer } from '../../domain/helpers/said-at-the-answer.helper';
 import { SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../domain/constants/app-paths.constants';
 import { BAR_ACCESS_TEXT_KEYS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
-import { PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } from '../../domain/constants/panel.constants';
+import { PANEL_BACK_ACTION, PANEL_BACK_KEY, PANEL_CANCEL_ACTION, PANEL_CANCEL_KEY, PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } from '../../domain/constants/panel.constants';
 import { SettingsSection } from '../../domain/constants/settings-sections.constants';
 import { ConnectionNotice } from '../../domain/models/runs/connection-notice.interface';
 import { ConnectionNoticesComponent } from '../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../shared/conversation-log/conversation-log.component';
 import { PastConversationComponent } from '../workplace/conversations/past-conversation/past-conversation.component';
 import { NewConversationQuestionService } from '../shared/new-conversation-question.service';
+import { uiLanguage } from '../shared/ui-language.helper';
 
 @Component({
   selector: 'ratio-panel-page',
-  imports: [TranslateModule, FaIconComponent, KcIconCommandDirective, KcPanelFrameComponent, ConnectionNoticesComponent, ConversationLogComponent, PastConversationComponent],
+  imports: [TranslateModule, KcPanelFrameComponent, ConnectionNoticesComponent, ConversationLogComponent, PastConversationComponent],
   providers: [RunConversationService, PanelRunIntakeService],
   templateUrl: './panel-page.component.html',
   styleUrl: './panel-page.component.scss',
@@ -78,7 +79,8 @@ export class PanelPageComponent implements OnInit {
   private readonly modals = inject(NgbModal);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly role = KcBarRole.CONDUCT;
-  protected readonly cancelIcon = faBan;
+  private readonly translate = inject(TranslateService);
+  private readonly language = uiLanguage();
   readonly conversation = inject(RunConversationService);
   private readonly notices = inject(KcShellNoticeService);
   readonly shellNotice = this.notices.text.asReadonly();
@@ -106,6 +108,12 @@ export class PanelPageComponent implements OnInit {
   readonly reading = computed(() => this.intake.reading() || this.conversation.restoring());
   readonly cancellable = computed(() => this.conversation.working() || this.conversation.waiting());
   readonly emptyKey = computed(() => (this.intake.expired() ? PANEL_EXPIRED_KEY : PANEL_EMPTY_KEY));
+  readonly headActions = computed<readonly KcFramePanelAction[]>(() => {
+    this.language();
+    if (this.viewed() !== null) return [{ key: PANEL_BACK_ACTION, label: this.translate.instant(PANEL_BACK_KEY), icon: PANEL_BACK_ACTION }];
+    if (!this.cancellable() || this.blockedTextKey() !== null) return [];
+    return [{ key: PANEL_CANCEL_ACTION, label: this.translate.instant(PANEL_CANCEL_KEY), icon: PANEL_CANCEL_ACTION, disabled: this.conversation.busy() }];
+  });
   private readonly readiness = inject(ReadinessService);
   private readonly current = signal<readonly ConnectionNotice[] | null>(null);
   private readonly idle = computed(() => !this.conversation.working() && !this.conversation.waiting());
@@ -192,6 +200,11 @@ export class PanelPageComponent implements OnInit {
     if (!this.closable() || key.repeat || key.isComposing || this.modals.hasOpenModals()) return;
     if (key.target instanceof Node && this.host.querySelector('kc-panel-frame')?.contains(key.target)) return;
     this.close();
+  }
+
+  onHeadAction(key: string): void {
+    if (key === PANEL_BACK_ACTION) this.backToCurrent();
+    else this.conversation.cancel();
   }
 
   backToCurrent(): void {
