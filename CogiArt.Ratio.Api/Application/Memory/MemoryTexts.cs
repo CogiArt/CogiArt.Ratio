@@ -50,6 +50,8 @@ public static class MemoryTexts
         "keywords: only for Project and Decision, 1 to 8: every name as written (project, customer, person, product, place) and the words that distinguish this entry from others, " +
         "both in the language of the owner's sentence and in English; never generic words that many entries share; for other kinds give [].\n" +
         "If an entry contradicts an active item, give that item's id as replacesItemId; otherwise null.\n" +
+        "Never give an entry that tells something about anybody's health, faith, politics, love life, origin or money troubles, even when it " +
+        "is said in passing or fits a kind; only with command = true may such a sentence be an entry.\n" +
         "Never repeat an active item and never propose a rejected one again.\n" +
         "Answer with JSON only, no other text: {\"entries\":[{\"kind\":\"OneOff|Preference|Rule|Project|Decision\",\"text\":\"...\",\"quote\":\"...\"," +
         "\"replacesItemId\":null,\"command\":false,\"pastedMarker\":null,\"keywords\":[]}]}, at most 3 entries; {\"entries\":[]} when there is nothing.";
