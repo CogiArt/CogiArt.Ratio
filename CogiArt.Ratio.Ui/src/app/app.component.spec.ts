@@ -117,6 +117,17 @@ describe('AppComponent routing and session', () => {
     });
   });
 
+  it('leads from the sign-in page back to the confirmation the sign-in was asked for', async () => {
+    const session = new FakeSessionState('SignedOut');
+    const back = '/modal/confirm?id=request-1&ref=run-1&window=1&back=1';
+    const { element, fixture, router } = await mountRatioApp(session, `/login?returnUrl=${encodeURIComponent(back)}`);
+    session.set('SignedIn');
+    TestBed.tick();
+    await fixture.whenStable();
+    expect(router.url).toBe(back);
+    expect(element.querySelector('kc-confirm-page')).not.toBeNull();
+  });
+
   it.each(['SignedOut', 'SetupRequired', 'SignedIn'] as const)('stays on the confirmation while the session is %s', async (state) => {
     const { element, router } = await mountRatioApp(new FakeSessionState(state), '/modal/confirm?ref=run-1');
     expect(router.url).toBe('/modal/confirm?ref=run-1');

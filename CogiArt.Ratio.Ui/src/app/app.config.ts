@@ -10,10 +10,12 @@ import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer }
 import { provideRouter, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { KC_OWNER_NOTICE_PLACES } from '@cogiart/common/auth';
+import { KC_CONFIRM_SIGN_IN_PAGE } from '@cogiart/common/confirm';
 import { kcBackgroundInterceptor, kcTranslateLoader, provideCogiArtCommon, UI_LANGUAGES } from '@cogiart/common/core';
 import { LanguageService } from '@cogiart/common/language';
 import { KC_MCP_TOOL_NAME_KEYS } from '@cogiart/common/mcp-client';
 import { ThemeService } from '@cogiart/common/theme';
+import { LOGIN_URL } from './domain/constants/app-paths.constants';
 import { RATIO_APP_NAME, RATIO_FALLBACK_LANGUAGE, RATIO_STORAGE_PREFIX } from './domain/constants/common.constants';
 import { OWNER_NOTICE_PLACES } from './domain/constants/owner-notice-places.constants';
 import { TOOL_NAME_KEYS } from './domain/constants/tool-names.constants';
@@ -54,5 +56,6 @@ export const appConfig: ApplicationConfig = {
       inject(ThemeService).start();
       return inject(LanguageService).start();
     }),
+    { provide: KC_CONFIRM_SIGN_IN_PAGE, useValue: LOGIN_URL },
   ],
 };

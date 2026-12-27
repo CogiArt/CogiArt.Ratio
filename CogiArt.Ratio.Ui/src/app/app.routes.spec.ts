@@ -5,6 +5,9 @@ import { KcHouseReturnComponent } from '@cogiart/common/house-return';
 import { signedInGuard } from './application/session/signed-in.guard';
 import { routes } from './app.routes';
 import { AppPaths } from './domain/constants/app-paths.constants';
+import { KC_CONFIRM_SIGN_IN_PAGE } from '@cogiart/common/confirm';
+import { appConfig } from './app.config';
+import { LOGIN_URL } from './domain/constants/app-paths.constants';
 
 describe('routes', () => {
   it('answers /from-house first, at once and without a guard', () => {
@@ -31,5 +34,9 @@ describe('routes', () => {
 
   it.each([AppPaths.RATIO, AppPaths.MEMORY, AppPaths.PROFILE, AppPaths.SETTINGS])('keeps the address /%s', (path) => {
     expect(inShell.some((route) => route.path === path)).toBe(true);
+  });
+
+  it('names the sign-in page to the confirmation page', () => {
+    expect(appConfig.providers).toContainEqual({ provide: KC_CONFIRM_SIGN_IN_PAGE, useValue: LOGIN_URL });
   });
 });
