@@ -32,7 +32,13 @@ Ratio erwartet die Datenbank auf `localhost`, **Port 5434**, Benutzer `postgres`
 (`CogiArt.Ratio.Api/appsettings.Development.json`). Im Installationsprogramm also als Port 5434 statt des vorgeschlagenen 5432 und
 als Passwort `admin` eingeben. Diese Zugangsdaten gelten nur für die Entwicklung auf dem eigenen Rechner. Die Datenbank `ratio` legt
 Ratio beim ersten Start selbst an; dabei steht im Protokoll einmal eine Zeile `fail: … database 'ratio'`, das ist normal.
-**pgvector** ist freiwillig: ohne die Erweiterung findet das Gedächtnis Einträge nur über Stichwörter.
+**pgvector** ist freiwillig: ohne die Erweiterung findet das Gedächtnis Einträge nur über Stichwörter. Die Suche nach Bedeutung braucht
+zusätzlich das lokale Sprachmodell für Vektoren (etwa 415 MB, Apache-2.0); Ratio lädt es nie selbst. Einmal in **Git Bash** im
+Ordner `CogiArt.Ratio` holen, danach findet `start-ratio.ps1` es von selbst (unter Windows braucht es die Visual-C++-Laufzeit):
+
+```bash
+bash deploy/fetch-embedding-model.sh "$LOCALAPPDATA/CogiArt.Ratio/models/granite-embedding-97m-multilingual-r2"
+```
 
 Läuft dein PostgreSQL mit anderem Port oder Passwort, oder soll die Datenbank anders heissen, gib das vor dem Start im selben
 Fenster an:

@@ -160,6 +160,7 @@ What an installer must provide (target layout `C:\ProgramData\CogiArtRatio\{data
 | `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\CogiArtRatio\config`, created by the setup (as Auditus' `AuditusInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
 | `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
+| `Memory__Embedding__ModelDirectory` | file in the secrets folder, service environment or `appsettings.json` | absolute folder with the embedding model (the installer must place it; none is built) | memory searched by keywords only |
 | `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered and none is taken until the owner chooses one | no local recognition; the microphone says there is no local service and leads to the settings |
 | `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Ratio); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
 | `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
@@ -200,8 +201,19 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`VectorDatabaseStart`): enabled → vector migration; else Ratio starts as before, logs which cause applies (not on the server, or not
   enabled for Ratio's database) with the setup step, and `GET api/memory/vectors` (owner route) answers the state. A failed vector
   migration never stops the start. After the setup Ratio is restarted once.
-- No embedding model is shipped yet (`NoEmbeddingModel`): nothing is computed and the meaning search answers no hit. The stand-ins
-  are in the tests only. `IEmbeddingModel` asks for a question and for a stored entry separately (some models need two prefixes).
+- **Embedding model** (2026-12-28): `OnnxEmbeddingModel` (ONNX Runtime and Tokenizers.DotNet, `EmbeddingModelPins`) when
+  `Memory:Embedding:ModelDirectory` names an absolute folder with `onnx/model.onnx` and `tokenizer.json` of the pinned SHA-256, else
+  `NoEmbeddingModel` or an unavailable model: the meaning search answers no hit and the start never fails. Model
+  `granite-embedding-97m-multilingual-r2` (Apache-2.0), 384 values, first token, normalised, no prefix, at most 512 tokens, 2 threads,
+  one computation at a time, loaded at first use, released after 10 idle minutes (never during a computation; a caller that gives up
+  does not stop the load, so the first question after a pause usually goes by keywords alone). A failed load makes it unavailable until
+  the restart, logged once. **Ratio never downloads it** (`deploy/fetch-embedding-model.sh`, build or administrator only; `ORT_DISABLE_TELEMETRY`
+  is set before the runtime initialises because its official builds send telemetry). `IEmbeddingModel` asks for a question and for a
+  stored entry separately (some models need two prefixes). Tests with the model need `RATIO_EMBEDDING_MODEL_DIR`, else they are ignored
+  (CI runs them on Linux).
+- **Measured** on the invented set outside the repository (`RATIO_MEASURE_SET`, Windows ARM64): the right entry first/in 3/in 6 of the
+  anchored kinds 114/125/128 of 132; at 0.805 the right one is chosen for 121, and 18 of 40 foreign questions still get an entry
+  (0.81: 120 and 13, 0.82: 114 and 8). No threshold separates cleanly; `MinSimilarity` is unchanged.
 - The background job (`MemoryEmbeddingWorker`) fills missing vectors of active items and repeats after a failure. A vector of another
   model or another text counts as missing; only vectors of the present model are compared. Items that failed in this process wait
   behind all others (`MemoryEmbeddingFailures`), so they never block the rest. A trigger on `memory_items` takes the
@@ -212,7 +224,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Selection from keywords and meaning (package 4):** after the keyword selection (`MemorySelection`, unchanged) the run asks the
   meaning search (`MemoryMeaningRecall`) and `MemorySelectionMerge` fills only the places left: keyword hits first and never pushed
   out, at most 3 by meaning alone, 6 items and 3,600 characters in all, from similarity 0.805 up (`MemoryMeaningLimits`; a start
-  value, not measured with a real model). Preferences and rules stay always on. The question (`MemoryMeaningQuery`) holds only the
+  value, see the measurement above). Preferences and rules stay always on. The question (`MemoryMeaningQuery`) holds only the
   owner's speech of the newest message, plus the one before when it has fewer than 40 characters, at most 2,000 characters. A
   search that fails or takes over 2 s is given up (at most one question is embedded at a time; while one still runs, keywords
   only, `MemoryQueryGate`); without a model or table the selection is exactly the keyword one. The view says

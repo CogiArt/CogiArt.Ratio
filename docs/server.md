@@ -152,9 +152,26 @@ configured package sources and creates the extension as database administrator; 
 look at what the package brings: `apt-get -s install --no-install-recommends postgresql-19-pgvector`. If that also upgrades
 `postgresql-19`, PostgreSQL restarts and every app of the server loses its database connections for that moment.
 
-Then run setup from the new release's `deploy/` folder and install the release (or restart Ratio). No model comes with a release:
-until there is one, memories are found by keywords only, and Ratio's log says so at each start. Going back to a release without the
+Then run setup from the new release's `deploy/` folder and install the release (or restart Ratio). Going back to a release without the
 extension in its `app.conf` keeps the extension, and backups go on as long as setup is not run from that older release.
+
+### The embedding model
+
+The model (`ibm-granite/granite-embedding-97m-multilingual-r2`, Apache-2.0, about 415 MB) does not come with a release and Ratio
+never downloads it. Once, as root, fetch it into a read-only folder beside the app; it stays there across releases:
+
+```
+bash /opt/ratio/current/deploy/fetch-embedding-model.sh /opt/ratio/models/granite-embedding-97m-multilingual-r2
+systemctl restart ratio
+```
+
+The script (needs `curl`) takes the files at a pinned revision, keeps them only with the pinned SHA-256 and puts the licence text
+beside them. `/etc/ratio/ratio.env` names the folder (`Memory__Embedding__ModelDirectory`); a new installation has the line, an
+existing file is never rewritten, so add it by hand and run setup of the new release once more (it raises the unit's memory limit).
+While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords only and
+Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and released
+after ten idle minutes; while loaded it takes several hundred MB (not yet measured on Linux). The telemetry that ONNX Runtime
+sends to Microsoft by default is switched off by Ratio.
 
 ## Owner commands
 
@@ -165,5 +182,5 @@ service before, start it afterwards).
 ## Before the server is reachable
 
 - A security review of the server mode, the unit and the proxy.
-- Not verified: a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
+- Not verified: the embedding model on a real server (memory, time, return of memory after release; CI runs it in the test host only), a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
   up), upgrade and rollback with a new database migration, real memory use, a connection from Ratio to another app on the server.

@@ -9,7 +9,9 @@ Node.js ends the start with one sentence, and so does a start that fails on the 
 Klacks.Stt for the microphone but starts none (one Stt per PC, started by its own owner, e.g. Dictor's or Auditus' script or the
 installed service): the script reads Speech:LocalSttUrl like the API (appsettings.json, appsettings.<environment>.json, then the
 environment variable Speech__LocalSttUrl; the bearer key is Speech__ApiKey, a secret file or the environment, never printed) and only
-warns when nothing answers on its /health. A speech problem never stops the start.
+warns when nothing answers on its /health. A speech problem never stops the start. The script downloads no model: when the
+embedding model lies in %LOCALAPPDATA%\CogiArt.Ratio\models\granite-embedding-97m-multilingual-r2 (deploy/fetch-embedding-model.sh)
+and Memory__Embedding__ModelDirectory is not set, it points Ratio there.
 .PARAMETER RebuildUi
 Build the UI even when wwwroot already exists.
 .PARAMETER TimeoutSeconds
@@ -96,6 +98,11 @@ if ($RebuildUi -or -not (Test-Path (Join-Path $wwwroot 'index.html'))) {
             throw 'UI build failed'
         }
     } finally { Pop-Location }
+}
+
+if ($env:LOCALAPPDATA -and -not $env:Memory__Embedding__ModelDirectory) {
+    $embeddingModel = Join-Path $env:LOCALAPPDATA 'CogiArt.Ratio\models\granite-embedding-97m-multilingual-r2'
+    if (Test-Path $embeddingModel) { $env:Memory__Embedding__ModelDirectory = $embeddingModel }
 }
 
 $env:ASPNETCORE_ENVIRONMENT = $environment
