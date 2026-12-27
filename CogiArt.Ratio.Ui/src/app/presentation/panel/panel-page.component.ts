@@ -45,7 +45,7 @@ import { ShellSignalService } from '../../application/shell/shell-signal.service
 import { withoutSaidAtTheAnswer } from '../../domain/helpers/said-at-the-answer.helper';
 import { SETTINGS_SECTION_PARAMETER, SETTINGS_URL } from '../../domain/constants/app-paths.constants';
 import { BAR_ACCESS_TEXT_KEYS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
-import { PANEL_BACK_ACTION, PANEL_BACK_KEY, PANEL_CANCEL_ACTION, PANEL_CANCEL_KEY, PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } from '../../domain/constants/panel.constants';
+import { PANEL_EMPTY_KEY, PANEL_EXPIRED_KEY, PANEL_PAGE_CLASS, RUN_ID_PATTERN } from '../../domain/constants/panel.constants';
 import { SettingsSection } from '../../domain/constants/settings-sections.constants';
 import { ConnectionNotice } from '../../domain/models/runs/connection-notice.interface';
 import { ConnectionNoticesComponent } from '../shared/connection-notices/connection-notices.component';
@@ -53,6 +53,7 @@ import { ConversationLogComponent } from '../shared/conversation-log/conversatio
 import { PastConversationComponent } from '../workplace/conversations/past-conversation/past-conversation.component';
 import { NewConversationQuestionService } from '../shared/new-conversation-question.service';
 import { uiLanguage } from '../shared/ui-language.helper';
+import { PANEL_BACK_ACTION, PANEL_BACK_KEY, PANEL_CANCEL_ACTION, PANEL_CANCEL_KEY } from './panel-page.constants';
 
 @Component({
   selector: 'ratio-panel-page',
@@ -204,7 +205,7 @@ export class PanelPageComponent implements OnInit {
 
   onHeadAction(key: string): void {
     if (key === PANEL_BACK_ACTION) this.backToCurrent();
-    else this.conversation.cancel();
+    else if (key === PANEL_CANCEL_ACTION) this.conversation.cancel();
   }
 
   backToCurrent(): void {
