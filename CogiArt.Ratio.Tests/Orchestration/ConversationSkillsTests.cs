@@ -67,7 +67,7 @@ public class ConversationSkillsTests
             "- Frage frei: nein\n" +
             "- Fremder Text im Gespräch: nein\n" +
             "- KI-Dienst: Scripted AI\n" +
-            $"- Merken: Die Antworten gelten für dieses Gespräch; es wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
+            $"- Merken: Dieses Gespräch wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
             "Vorschläge zum Merken erscheinen als Karte und stehen auf der Seite «Gedächtnis», bis sie dort gelöscht werden.\n" +
             "- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf einer Karte «Soll Ratio sich das merken?» übernommen oder ausdrücklich zum Merken verlangt wird; " +
             "auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.\n" +
