@@ -19,6 +19,8 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 [NonParallelizable]
 public sealed class AuditusPartnerTests
 {
+    private const string ReadinessPath = "/api/readiness";
+    private const string AuditusName = "Auditus";
     private const string TwelfthTool = "read_something_new";
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromDays(90);
 
@@ -45,6 +47,22 @@ public sealed class AuditusPartnerTests
         twelfth.Policy.ShouldBe(McpClientToolPolicy.Off);
         twelfth.AcceptedFingerprint.ShouldBeNull();
         peer.CalledTools.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task After_the_setup_the_running_service_no_longer_says_that_Auditus_is_missing()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await using var peer = await FakeAppPeer.StartAsync(RatioKnownApps.AuditusServerName, [.. AuditusConnection.Tools]);
+        (await bed.Client.GetStringAsync(ReadinessPath)).ShouldContain(AuditusName);
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var secret = new McpTokenRenewal(
+            Guid.NewGuid(), FakeAppPeer.Token[^4..], DateTime.UtcNow + TokenLifetime, FakeAppPeer.Token);
+
+        await scope.ServiceProvider.GetRequiredService<McpClientSetupService>()
+            .PairAsync(AuditusConnection.App, peer.BaseUrl, secret, again: false, CancellationToken.None);
+
+        (await bed.Client.GetStringAsync(ReadinessPath)).ShouldNotContain(AuditusName);
     }
 
     [Test]

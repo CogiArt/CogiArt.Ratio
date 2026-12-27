@@ -6,6 +6,7 @@
  */
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { kcBackgroundContext } from '@cogiart/common/core';
 import { catchError, map, Observable, of } from 'rxjs';
 import { READINESS_PATH } from '../../domain/constants/run.constants';
 import { ConnectionNotice } from '../../domain/models/runs/connection-notice.interface';
@@ -15,8 +16,9 @@ import { Readiness } from '../../domain/models/runs/readiness.interface';
 export class ReadinessService {
   private readonly http = inject(HttpClient);
 
-  read(): Observable<ConnectionNotice[] | null> {
-    return this.http.get<Readiness | null>(READINESS_PATH).pipe(
+  /** @param background - True for a read nobody asked for: it never keeps a session alive */
+  read(background = false): Observable<ConnectionNotice[] | null> {
+    return this.http.get<Readiness | null>(READINESS_PATH, { context: kcBackgroundContext(background) }).pipe(
       map((readiness) => readiness?.notices ?? null),
       catchError(() => of(null)),
     );

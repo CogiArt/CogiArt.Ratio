@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { PanelPageComponent } from './panel-page.component';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
-import { CARD_HOLD_MS } from '../../domain/constants/run.constants';
+import { CARD_HOLD_MS, READINESS_RECHECK_MS } from '../../domain/constants/run.constants';
 import { TestBed } from '@angular/core/testing';
 import { KcShellBridgeService, KcShellMessage } from '@cogiart/common/core';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
@@ -109,6 +109,27 @@ describe('the chat panel', () => {
     refresh();
 
     expect(text()).not.toContain('ratio.notice.not-connected');
+  });
+
+  it('drops the hint by itself once the app was connected elsewhere, also after a read that failed, and then asks no more', async () => {
+    await mount('/panel?order=' + FIRST);
+    vi.useFakeTimers();
+    read(answered(FIRST, 'Here it is'));
+    for (const request of http().match('/api/readiness')) request.flush({ notices: [{ kind: 'NotConnected', app: 'Auditus' }] });
+    refresh();
+
+    vi.advanceTimersByTime(READINESS_RECHECK_MS);
+    http().expectOne('/api/readiness').flush(null, { status: 502, statusText: 'Bad Gateway' });
+    refresh();
+    expect(text()).toContain('ratio.notice.not-connected');
+
+    vi.advanceTimersByTime(READINESS_RECHECK_MS);
+    http().expectOne('/api/readiness').flush({ notices: [] });
+    refresh();
+    expect(text()).not.toContain('ratio.notice.not-connected');
+
+    vi.advanceTimersByTime(3 * READINESS_RECHECK_MS);
+    http().expectNone('/api/readiness');
   });
 
   it('reads the run of the query parameter order', async () => {
