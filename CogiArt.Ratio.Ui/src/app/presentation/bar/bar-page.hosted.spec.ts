@@ -233,9 +233,8 @@ describe('the bar page inside the client shell', () => {
       expect(inComposer('.kc-bar-conversation')?.getAttribute('aria-expanded')).toBe('true');
     });
 
-    it('opens the settings with the gear', () => {
-      click('#ratio-bar-settings');
-      expect(signals.openSettings).toHaveBeenCalledTimes(1);
+    it('shows no settings button: the settings are reached in the window, as with every app', () => {
+      expect(inComposer('#ratio-bar-settings')).toBeNull();
     });
 
     it('opens the settings from the speech hint instead of routing', () => {
