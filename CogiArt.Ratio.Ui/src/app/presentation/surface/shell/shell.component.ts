@@ -17,7 +17,8 @@
  * Where the owner signs in at the house, profile and settings in the rail lead to its shared pages, the frame names Ratio's own sections to
  * it, and the rail shows the owner's picture from there.
  * @param onMainPage - True while the router shows the main page
- * @param readiness - What is missing before the next request, read when the main page shows, becomes visible or a run ends
+ * @param readiness - What is missing before the next request, read when the main page shows, becomes visible or a run ends, and
+ *   every few seconds while something is missing
  * @param signingOut - True while the sign-out is on its way; a second click does nothing
  */
 import { DOCUMENT } from '@angular/common';
@@ -33,6 +34,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { filter, finalize, map, merge } from 'rxjs';
 import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
+import { recheckWhile } from '../../../application/runs/recheck-while.helper';
 import { ReadinessService } from '../../../application/runs/readiness.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { SettingsRequestService } from '../../../application/speech/settings-request.service';
@@ -161,6 +163,10 @@ export class ShellComponent {
         if (main || this.readiness() === null) this.refreshReadiness();
       });
     });
+    recheckWhile(
+      computed(() => this.readiness()?.length !== 0),
+      () => this.recheckReadiness(),
+    );
     effect(() => {
       if (this.onMainPage() && this.requested() === null) untracked(() => this.store.load());
     });
@@ -180,6 +186,13 @@ export class ShellComponent {
 
   protected refreshReadiness(): void {
     this.readinessService.read().subscribe((notices) => this.readiness.set(notices));
+  }
+
+  /** A read that fails, for example while the server restarts, changes nothing: the next one tells. */
+  private recheckReadiness(): void {
+    this.readinessService.read(true).subscribe((notices) => {
+      if (notices !== null) this.readiness.set(notices);
+    });
   }
 
   protected onVisibilityChange(): void {

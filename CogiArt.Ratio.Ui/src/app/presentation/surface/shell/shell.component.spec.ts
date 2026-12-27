@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
 import { KcAppFrameComponent } from '@cogiart/common/frame';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
+import { READINESS_RECHECK_MS } from '../../../domain/constants/run.constants';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
 import { fakeShellBridge, shellBridgeProvider } from '../../../testing/fake-shell-bridge.testing';
@@ -392,6 +393,32 @@ describe('ShellComponent', () => {
       http.expectOne('/api/readiness').flush({ notices: [] });
       app.fixture.detectChanges();
       expect(app.element.querySelector('.ratio-notice-text')).toBeNull();
+    });
+  });
+
+  describe('a hint that stands', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('goes by itself once the app was connected elsewhere, without a new sign-in, and is then not asked for again', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const app = await signedIn();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne('/api/readiness').flush({ notices: [{ kind: 'NotConnected', app: 'Auditus' }] });
+      TestBed.tick();
+      app.fixture.detectChanges();
+      vi.advanceTimersByTime(READINESS_RECHECK_MS);
+      http.expectOne('/api/readiness').flush(null, { status: 502, statusText: 'Bad Gateway' });
+      app.fixture.detectChanges();
+      expect(app.element.querySelector('.ratio-notice-text')?.textContent).toContain('ratio.notice.not-connected');
+
+      vi.advanceTimersByTime(READINESS_RECHECK_MS);
+      http.expectOne('/api/readiness').flush({ notices: [] });
+      TestBed.tick();
+      app.fixture.detectChanges();
+      expect(app.element.querySelector('.ratio-notice-text')).toBeNull();
+
+      vi.advanceTimersByTime(3 * READINESS_RECHECK_MS);
+      http.expectNone('/api/readiness');
     });
   });
 

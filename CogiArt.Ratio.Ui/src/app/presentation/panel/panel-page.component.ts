@@ -8,7 +8,7 @@
  * visible (at start the run of the address wins over another one, and it is never dropped by a later read; when the server no longer knows it,
  * the current conversation is taken instead). When the bar says a request was refused because a card waits, it takes the current
  * conversation, which is the waiting one. A sign-out in another window empties the panel at once. New conversation closes it on the server first (after a dialog while a card waits) and is not offered while a run is being read. While no run works or waits, the hints about connections are read anew (when a shown
- * run has some and when the window becomes visible), so a hint that is no longer true goes. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
+ * run has some, when the window becomes visible and every few seconds while a hint stands), so a hint that is no longer true goes. A card runs only by the owner's click on it: nothing here focuses a control or decides by key.
  * Inside the client shell it has no guard, shows the session state itself (the conversation is only hidden), never leaves /panel
  * (notices have no settings button) and closes by the cross or Escape (not while a dialog is open) through ShellSignalService. In a plain browser it needs a
  * signed-in owner and the notices lead to the settings.
@@ -37,6 +37,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ConversationsStore } from '../../application/conversations/conversations.store';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { PanelRunIntakeService } from '../../application/panel/panel-run-intake.service';
+import { recheckWhile } from '../../application/runs/recheck-while.helper';
 import { ReadinessService } from '../../application/runs/readiness.service';
 import { RunConversationService } from '../../application/runs/run-conversation.service';
 import { pageAccess } from '../../application/session/page-access.helper';
@@ -146,6 +147,10 @@ export class PanelPageComponent implements OnInit {
         if (idle && stored.length > 0) this.readNotices();
       });
     });
+    recheckWhile(
+      computed(() => this.access() === BarAccessState.READY && this.idle() && this.conversation.notices().length > 0 && this.current()?.length !== 0),
+      () => this.recheckNotices(),
+    );
     effect(() => {
       if (this.access() !== BarAccessState.READY) return;
       untracked(() => {
@@ -252,6 +257,13 @@ export class PanelPageComponent implements OnInit {
   /** A run keeps the notices of its own time; what the owner changed since is only known to a new read. */
   private readNotices(): void {
     this.readiness.read().subscribe((notices) => this.current.set(notices));
+  }
+
+  /** A read that fails, for example while the server restarts, changes nothing: the next one tells. */
+  private recheckNotices(): void {
+    this.readiness.read(true).subscribe((notices) => {
+      if (notices !== null) this.current.set(notices);
+    });
   }
 
   private takeCurrent(): void {
