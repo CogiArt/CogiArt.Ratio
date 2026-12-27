@@ -19,34 +19,6 @@
   color: var(--colorLabel);
 }
 
-.ratio-message {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space2xs);
-  min-width: 0;
-  max-width: 85%;
-  padding: var(--spaceSm) var(--spaceMd);
-  border-radius: var(--radiusLg);
-}
-
-.ratio-message-owner {
-  align-self: flex-end;
-  color: var(--kcRoleFillText);
-  background-color: var(--kcRoleFillConduct);
-}
-
-.ratio-message-assistant {
-  align-self: flex-start;
-  border: var(--borderWidthThin) solid var(--cardBorderColor);
-  color: var(--standartTextColor);
-  background-color: var(--backgroundColorSubCards);
-}
-
-.ratio-message-role {
-  font-size: var(--fontSizeSmall);
-  font-weight: 600;
-}
-
 .ratio-message-text {
   margin: 0;
   white-space: pre-wrap;

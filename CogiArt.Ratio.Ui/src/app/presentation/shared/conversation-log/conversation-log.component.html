@@ -1,14 +1,14 @@
 <div id="ratio-chat-log" [attr.id]="logId()" #chatLog class="ratio-chat-log card-outline" role="log" aria-live="polite" (scroll)="onLogScroll()">
   @for (run of conversation.runs(); track run.id) {
     @for (message of run.messages; track $index) {
-      <div
+      <kc-chat-line
         class="ratio-message"
         [class.ratio-message-owner]="message.role === ownerRole"
         [class.ratio-message-assistant]="message.role !== ownerRole"
+        [appRole]="appRole"
+        [own]="message.role === ownerRole"
+        [roleLabel]="(message.role === ownerRole ? 'ratio.chat.role.owner' : 'ratio.chat.role.assistant') | translate"
       >
-        <span class="ratio-message-role">{{
-          (message.role === ownerRole ? 'ratio.chat.role.owner' : 'ratio.chat.role.assistant') | translate
-        }}</span>
         @if (message.segments.length > 0) {
           @for (segment of message.segments; track $index) {
             @if (segment.kind === pasted) {
@@ -25,7 +25,7 @@
         } @else {
           <kc-markdown class="ratio-message-text ratio-message-markdown" [text]="message.text" />
         }
-      </div>
+      </kc-chat-line>
       @for (trace of tracesAt(run, $index + 1); track $index) {
         <p class="ratio-decision-trace">{{ traceKey(trace) | translate: { app: trace.app, tool: (traceToolKey(trace.tool) | translate: { tool: trace.tool }) } }}</p>
       }
