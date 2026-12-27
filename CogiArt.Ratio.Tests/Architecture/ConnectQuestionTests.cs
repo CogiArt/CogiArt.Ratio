@@ -7,13 +7,14 @@ namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
 /// The question <c>ratio-connect</c> asks belongs to the tools that run without asking after the yes: it says what is read without asking,
-/// what asks each time, and where the read text goes. Auditus is not connected by a setup yet.
+/// what asks each time, and where the read text goes.
 /// </summary>
 [TestFixture]
 public class ConnectQuestionTests
 {
     private const string AppConf = "deploy/app.conf";
     private const string QuestionKey = "CONNECT_QUESTION_" + DictorConnection.App + "=";
+    private const string AuditusQuestionKey = "CONNECT_QUESTION_" + AuditusConnection.App + "=";
     private const string ConnectsToKey = "CONNECTS_TO=";
 
     [Test]
@@ -29,6 +30,18 @@ public class ConnectQuestionTests
     }
 
     [Test]
+    public void The_question_for_auditus_says_that_ratio_only_reads_and_what_is_masked()
+    {
+        var question = Line(AuditusQuestionKey);
+
+        question.ShouldContain("reads your notes, accounts");
+        question.ShouldContain("WITHOUT asking");
+        question.ShouldContain("masks names");
+        question.ShouldContain("changes nothing");
+        question.ShouldContain("language model");
+    }
+
+    [Test]
     public void No_writing_tool_runs_without_asking()
     {
         DictorConnection.ReadingTools.Intersect(DictorJobProtocol.WriteTools).ShouldBeEmpty();
@@ -36,7 +49,8 @@ public class ConnectQuestionTests
     }
 
     [Test]
-    public void The_setup_connects_dictor_alone() => Line(ConnectsToKey).ShouldBe(ConnectsToKey + DictorConnection.App + "=/mcp");
+    public void The_setup_connects_dictor_and_auditus() =>
+        Line(ConnectsToKey).ShouldBe(ConnectsToKey + DictorConnection.App + "=/mcp " + AuditusConnection.App + "=/mcp");
 
     private static string Line(string start) =>
         File.ReadLines(Path.Combine(Directory.GetParent(RepositoryPaths.ApiRoot())!.FullName, AppConf))

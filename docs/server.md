@@ -104,9 +104,14 @@ whether the token is due and renews it. A no is kept, and so is a connection the
 a new yes, connects after that. After `ratio-restore` or `dictor-restore` the connection has ended and has to be made anew the same way.
 Details: "Connections between apps" in the README of the scripts. A connection the owner made by hand in the settings is left alone.
 
-The program also knows Auditus as an app a setup may connect: its eleven reading tools run without asking after the yes, and the connection counts as
-passing nothing on. `deploy/app.conf` does not name Auditus, so there is no `ratio-connect auditus` yet; it follows once Auditus is
-installed with the scripts of CogiArt.Common. Until then the owner connects Auditus in the settings.
+## Calling Auditus on the same server
+
+`ratio-connect auditus` works the same way: after one yes the eleven reading tools of Auditus run without asking, with names and
+addresses masked, and the connection counts as passing nothing on. Auditus brings server scripts of its own, so first do the steps
+under "Connecting Ratio with one command" in `docs/deployment.md` of Auditus (its site, its `auditus-owner`, two lines in
+`/etc/auditus/frame.conf`), and run Ratio's `setup.sh` again after the upgrade to the release that names Auditus. A connection to Auditus the owner
+made by hand is left alone; delete it in the settings first. After a restore of either app the connection has to be made anew with
+`--again`. Way back: `ratio-connect auditus --answer no`, before a rollback of either app.
 
 ## What Ratio brings
 
