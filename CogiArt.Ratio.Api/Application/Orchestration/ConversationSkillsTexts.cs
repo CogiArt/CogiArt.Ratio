@@ -28,12 +28,12 @@ public static class ConversationSkillsTexts
         "«Gedächtnis» steht, bleibt und wird dort gelöscht.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
-    public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Darf ich fragen?"];
+    public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Darf ich fragen?"];
 
     public static readonly string Remembering = string.Create(
         CultureInfo.InvariantCulture,
-        $"- Merken: Die Antworten gelten für dieses Gespräch; es wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
-        $"Vorschläge zum Merken erscheinen als Karte und stehen auf der Seite «Gedächtnis», bis sie dort gelöscht werden.\n" +
+        $"- Merken: Dieses Gespräch wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
+        $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird.\n" +
         $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf einer Karte «Soll Ratio sich das merken?» " +
         $"übernommen oder ausdrücklich zum Merken verlangt wird; " +
         $"auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.");
