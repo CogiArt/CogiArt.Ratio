@@ -7,9 +7,9 @@ import {
   faComments,
   faHand,
   faLightbulb,
+  faRobot,
   faSpinner,
   faTriangleExclamation,
-  faWandMagicSparkles,
 } from '@fortawesome/free-solid-svg-icons';
 
 export const OVERVIEW_ICONS = {
@@ -17,7 +17,7 @@ export const OVERVIEW_ICONS = {
   check: faTriangleExclamation,
   suggestions: faLightbulb,
   remembered: faBookmark,
-  model: faWandMagicSparkles,
+  model: faRobot,
   recent: faComments,
 } as const;
 
