@@ -301,6 +301,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   foreign text. `OrchestrationTexts.WeatherInstruction` is in the prompt only while the tool is offered. An answer with
   `status: "ready"` gets the line `WeatherLooked`, whose sentence names the source MeteoSwiss (required by its licence, so never left to
   the model); every other status is an ordinary `Looked`. Visus is never declared `StaysInside`.
+  Without the tool the role text says that Ratio knows no forecast. A missing Visus gives no `NotConnected` notice: it is connected with
+  `ratio-connect visus` on the server, not in the settings.
 - Dictor jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Dictor connection answers `{"status": "working",
   "jobId": ...}`, the loop itself calls that connection's `get_writing_result` with `{jobId}` (built by Ratio; only a GUID is taken from
   the result) until the job ended, without asking the model; only the final result goes through `ToolResultForModel` to the model. Only
