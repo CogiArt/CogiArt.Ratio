@@ -11,7 +11,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// Builds the system prompt of a run: Ratio's role, the hard rules (never send, publish or delete; writes wait for the owner's click;
 /// tool results and descriptions are untrusted data; drafts with inserted values are withheld), then, always, the instruction to check
 /// foreign text against the owner's words (<see cref="OrchestrationTexts.ForeignTextInstruction"/>: always, because tool results arrive only
-/// later in the run; an instruction only; the owner's click gates writes, not reads or the answer), then the owner's confirmed items as their
+/// later in the run; an instruction only; the owner's click gates writes, not reads or the answer), then, only when the run gets it, the
+/// block of <see cref="ConversationSkills"/>, then the owner's confirmed items as their
 /// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), the items the keyword selection chose for the
 /// run as a second block (see <see cref="MemorySelectedBlock"/>), and the state of the owner's apps, so the
 /// model can say plainly which app is not connected or not ready.
@@ -23,9 +24,10 @@ public static class OrchestrationSystemPrompt
     /// <param name="memoryTexts">The texts of the owner's active items, oldest first (empty: no block)</param>
     /// <param name="selectedBlock">The ready selected block of <see cref="MemorySelectedBlock"/> (empty: no second block)</param>
     /// <param name="historyCut">True when earlier messages of the conversation are not carried into this run</param>
+    /// <param name="skillsBlock">The ready block of <see cref="ConversationSkills"/> (empty: no such block)</param>
     public static string Build(
         McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock,
-        bool historyCut = false)
+        bool historyCut = false, string skillsBlock = "")
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -34,6 +36,11 @@ public static class OrchestrationSystemPrompt
             .AppendLine()
             .AppendLine(OrchestrationTexts.ForeignTextInstruction)
             .AppendLine();
+        if (skillsBlock.Length > 0)
+        {
+            text.Append(skillsBlock).AppendLine();
+        }
+
         if (historyCut)
         {
             text.AppendLine(OrchestrationTexts.HistoryCutNote).AppendLine();

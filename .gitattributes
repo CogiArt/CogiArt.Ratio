@@ -2,3 +2,5 @@
 *.sh text eol=lf
 deploy/app.conf text eol=lf
 deploy/ratio.env.example text eol=lf
+# Embedded word for word
+CogiArt.Ratio.Api/Application/Orchestration/Skills/*.md text eol=lf

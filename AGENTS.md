@@ -385,6 +385,16 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 
   The library's own call budget of a run (`McpClient.MaxToolCallsPerRun`) is set to 100 (`LibraryCallsPerRun`), so real calls and job
   waits at their maximum still fit. One working run per owner (a gate; entering waits up to 1 s for a run that just published its end).
+- **Conversation skills (`Orchestration:ConversationSkills`, default off):** five German texts (`Orchestration/Skills/*.md`, embedded word
+  for word) and the state the program knows (`ConversationSkills`, `ConversationSkillsTexts`) stand after the foreign-text instruction
+  and before the memory blocks, under a heading that lets the rules above win. A run gets them only when the switch is on, the owner's
+  stored UI language is `de` (none stored: no skills; Ratio has no installation language) and nothing foreign is in the conversation
+  (pasted text, an earlier tool call, a remembered item of pasted origin). Foreign text that arrives during a run stays beside the
+  skills until that run ends; every later run of the conversation goes without them. "Kennenlernen offen" turns to `nein` once a stored
+  message of Ratio in the conversation holds a mark of the offer (`OfferMarks`), however short the carried history is.
+  `Orchestration:EmergencyNumbers` (default empty: line left out) is the text of the line "Notruf". The skills are text for the
+  model, no limit is enforced by them. Change storing, remembering or deleting, and the state lines must follow. Tests:
+  `ConversationSkillsTests`, `ConversationSkillsApiTests`.
 - Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
   carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
 

@@ -1,0 +1,111 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.McpClient.Run;
+using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Orchestration;
+using Shouldly;
+
+namespace CogiArt.Ratio.Tests.Orchestration;
+
+/// <summary>
+/// The block of the conversation skills: its place and order in the system prompt, the lines of the state, and that a prompt without
+/// it is the same text as before there were skills.
+/// </summary>
+[TestFixture]
+public class ConversationSkillsTests
+{
+    private const string Numbers = "112";
+    private static readonly McpClientCatalog NoApps = new([], []);
+
+    [Test]
+    public void Without_the_block_the_prompt_is_exactly_the_text_of_before()
+    {
+        var line = Environment.NewLine;
+
+        OrchestrationSystemPrompt.Build(NoApps, [], ["Keep answers short."], string.Empty, true).ShouldBe(
+            OrchestrationTexts.Role + line + line
+            + OrchestrationTexts.HardRules + line + line
+            + OrchestrationTexts.ForeignTextInstruction + line + line
+            + OrchestrationTexts.HistoryCutNote + line + line
+            + MemoryPromptBlock.Build(["Keep answers short."]) + line
+            + OrchestrationTexts.ConnectionsHeader + line
+            + OrchestrationTexts.NoConnections + line);
+    }
+
+    [Test]
+    public void The_block_stands_after_the_foreign_text_rule_and_before_the_memory()
+    {
+        var block = ConversationSkills.Build(false, "Scripted", string.Empty);
+
+        var prompt = OrchestrationSystemPrompt.Build(NoApps, [], ["Keep answers short."], string.Empty, true, block);
+
+        string[] parts =
+        [
+            OrchestrationTexts.HardRules, OrchestrationTexts.ForeignTextInstruction, ConversationSkillsTexts.Heading, "# Kennenlernen\n",
+            "# Im Moment fragen\n", "# Nein annehmen\n", "# Schweigen\n", "# Hinweis geben\n", ConversationSkillsTexts.StateHeading,
+            OrchestrationTexts.HistoryCutNote, MemoryTexts.PromptBlockHeading, OrchestrationTexts.ConnectionsHeader,
+        ];
+        var places = parts.Select(part => prompt.IndexOf(part, StringComparison.Ordinal)).ToList();
+        places.ShouldAllBe(place => place >= 0);
+        places.ShouldBeInOrder();
+        ConversationSkills.Texts.Count.ShouldBe(5);
+        ConversationSkills.Texts.ShouldAllBe(text => prompt.Contains(text, StringComparison.Ordinal));
+        ConversationSkillsTexts.Heading.ShouldContain("the rules above win");
+    }
+
+    [Test]
+    public void The_state_holds_exactly_the_lines_the_program_knows()
+    {
+        var state = StateOf(ConversationSkills.Build(false, "Scripted\nAI", Numbers));
+        TestContext.Out.WriteLine(state);
+        TestContext.Out.WriteLine("Block: " + ConversationSkills.Build(false, "Scripted AI", Numbers).Length + " characters");
+
+        state.ShouldBe(
+            "Stand (vom Programm):\n" +
+            "- Kennenlernen offen: ja\n" +
+            "- Frage frei: nein\n" +
+            "- Fremder Text im Gespräch: nein\n" +
+            "- KI-Dienst: Scripted AI\n" +
+            $"- Merken: Die Antworten gelten für dieses Gespräch; es wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
+            "Darüber hinaus gilt nur, was auf einer Karte «Soll Ratio sich das merken?» übernommen oder ausdrücklich zum Merken verlangt wird; " +
+            "auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.\n" +
+            "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio; was auf der Seite " +
+            "«Gedächtnis» steht, bleibt und wird dort gelöscht.\n" +
+            "- Notruf: 112\n");
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("  ")]
+    public void A_missing_value_leaves_its_line_out(string? missing)
+    {
+        var state = StateOf(ConversationSkills.Build(true, missing, missing ?? string.Empty));
+
+        state.ShouldNotContain(ConversationSkillsTexts.Provider.Trim());
+        state.ShouldNotContain(ConversationSkillsTexts.Emergency.Trim());
+        state.ShouldContain(ConversationSkillsTexts.OfferSeen);
+        state.ShouldNotContain(ConversationSkillsTexts.OfferOpen);
+    }
+
+    [Test]
+    public void The_page_and_card_names_in_the_state_are_those_of_the_German_UI()
+    {
+        var texts = File.ReadAllText(Path.Combine(Architecture.RepositoryPaths.ApiRoot(), "..", "CogiArt.Ratio.Ui", "src", "i18n", "de.json"));
+
+        texts.ShouldContain("\"ratio.memory.candidate.title\": \"Soll Ratio sich das merken?\"");
+        texts.ShouldContain("\"ratio.nav.main\": \"Gespräche\"");
+        texts.ShouldContain("\"ratio.nav.memory\": \"Gedächtnis\"");
+        texts.ShouldContain("\"ratio.conversations.delete\": \"Löschen\"");
+    }
+
+    [Test]
+    public void Every_mark_of_the_offer_stands_in_the_first_skill()
+    {
+        ConversationSkillsTexts.OfferMarks.ShouldAllBe(mark => ConversationSkills.Texts[0].Contains(mark, StringComparison.Ordinal));
+        ConversationSkills.HoldsOffer("Ein paar kurze Fragen, Höchstens fünf, helfen mir.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Guten Tag. Womit kann ich helfen?").ShouldBeFalse();
+    }
+
+    private static string StateOf(string block) => block[block.IndexOf(ConversationSkillsTexts.StateHeading, StringComparison.Ordinal)..];
+}

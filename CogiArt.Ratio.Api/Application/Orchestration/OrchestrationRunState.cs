@@ -321,6 +321,15 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>The messages of Ratio in this run.</summary>
+    internal IReadOnlyList<string> Answers()
+    {
+        lock (_sync)
+        {
+            return _messages.Where(message => message.Role == RunMessageRole.Assistant).Select(message => message.Text).ToList();
+        }
+    }
+
     internal void AddMessage(RunMessageRole role, string text)
     {
         lock (_sync)

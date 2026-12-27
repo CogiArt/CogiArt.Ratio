@@ -5,10 +5,12 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Service;
+using CogiArt.Common.Api.Preferences;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -37,12 +39,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="runs">The runs in memory (the owner's earlier messages of the conversation, for the keyword selection)</param>
 /// <param name="recall">The meaning search before the run</param>
 /// <param name="use">Notes the use of the items in the prompt</param>
-/// <param name="options">The caps</param>
+/// <param name="preferences">The UI language the owner chose, for the conversation skills</param>
+/// <param name="options">The caps and the switch of the conversation skills</param>
 /// <param name="clock">The time source</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
-    MemoryMeaningRecall recall, IMemoryUse use, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
+    MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
     ILogger<OrchestrationRunLoop> logger)
 {
     private const string UserRole = "user";
@@ -71,11 +74,12 @@ public sealed class OrchestrationRunLoop(
             }
 
             var selected = await SelectMemoryAsync(state, memoryItems, token);
+            state.ReadRemembered(selected.IncludesPastedItem);
+            var skills = await SkillsAsync(state, llm, token);
             state.Prepare(
                 OrchestrationToolset.From(catalog, apps),
-                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut), notices, selected.ActiveItems,
+                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped);
-            state.ReadRemembered(selected.IncludesPastedItem);
             if (llm is null)
             {
                 state.Stop(OrchestrationStopReason.NoModel);
@@ -179,6 +183,23 @@ public sealed class OrchestrationRunLoop(
             { Result: { } result } => ToolResultForModel.Of(name, result, toolset.OfDictor(name)),
             _ => ToolResultForModel.Plain(name, McpClientCallOutcome.PendingNotFound.ToString(), McpClientCallTexts.PendingNotFound),
         };
+
+    /// <summary>
+    /// The conversation skills of this run, or empty: only when they are switched on, the conversation holds nothing foreign so far and
+    /// the owner's stored UI language is German. The prompt of a run is never rebuilt, so foreign text that arrives later in the run
+    /// takes them away only from the next run on.
+    /// </summary>
+    private async Task<string> SkillsAsync(OrchestrationRunState state, ConfiguredLlm? llm, CancellationToken cancellationToken)
+    {
+        if (!Settings.ConversationSkills || state.ForeignContent
+            || (await preferences.FindAsync(state.OwnerId, cancellationToken))?.UiLanguage != UiLanguages.De)
+        {
+            return string.Empty;
+        }
+
+        var offerSeen = runs.Conversation(state.OwnerId, state.ConversationId).SelectMany(run => run.Answers()).Any(ConversationSkills.HoldsOffer);
+        return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers);
+    }
 
     /// <summary>The owner's active items, or null when the memory cannot be read (the run works on without them; never fails because of it).</summary>
     private async Task<IReadOnlyList<MemoryItem>?> ReadActiveItemsAsync(OrchestrationRunState state, CancellationToken cancellationToken)

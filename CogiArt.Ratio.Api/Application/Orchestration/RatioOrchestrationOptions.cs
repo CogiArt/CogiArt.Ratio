@@ -10,7 +10,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// or its token budget; tool calls past the budget are refused and the model is told so. Waiting for a running Dictor job is done by
 /// the loop itself with the result tool, without asking the model: such a question counts against <see cref="MaxJobWaitCalls"/>, not
 /// against <see cref="MaxToolCallsPerRun"/> or the rounds, with a pause of <see cref="JobWaitPauseMilliseconds"/> before each. Every
-/// call still uses the library's own call budget of the run, <see cref="LibraryCallsPerRun"/>, which the two caps together never pass.
+/// call still uses the library's own call budget of the run, <see cref="LibraryCallsPerRun"/>, which the two caps together never pass. Beside the caps it holds
+/// the switch of the conversation skills (<see cref="ConversationSkills"/>, off by default) and the emergency numbers they may name.
 /// </summary>
 public sealed class RatioOrchestrationOptions
 {
@@ -26,6 +27,7 @@ public sealed class RatioOrchestrationOptions
     public const int DefaultJobWaitPauseMilliseconds = 1_000;
     public const int MaxToolCallsLimit = 50;
     public const int MaxJobWaitCallsLimit = 50;
+    public const int MaxEmergencyNumbersChars = 200;
     public const int LibraryCallsPerRun = MaxToolCallsLimit + MaxJobWaitCallsLimit;
 
     [Range(1, MaxToolCallsLimit)]
@@ -51,6 +53,11 @@ public sealed class RatioOrchestrationOptions
 
     [Range(0, MaxJobWaitCallsLimit)]
     public int MaxJobWaitCalls { get; set; } = DefaultMaxJobWaitCalls;
+
+    public bool ConversationSkills { get; set; }
+
+    [MaxLength(MaxEmergencyNumbersChars)]
+    public string EmergencyNumbers { get; set; } = string.Empty;
 
     [Range(0, 60_000)]
     public int JobWaitPauseMilliseconds { get; set; } = DefaultJobWaitPauseMilliseconds;

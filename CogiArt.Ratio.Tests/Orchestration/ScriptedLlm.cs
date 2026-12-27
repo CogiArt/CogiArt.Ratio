@@ -29,6 +29,9 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 
     internal bool HasModel { get; set; } = true;
 
+    /// <summary>The display name the resolution gives with the model, or null.</summary>
+    internal string? ResolvedName { get; set; }
+
     /// <summary>The answer when no scripted step is left.</summary>
     internal string DefaultText { get; init; } = DefaultAnswer;
 
@@ -84,5 +87,5 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
     public Task<ConfiguredLlm?> ResolveForTaskAsync(string taskKey, CancellationToken cancellationToken) =>
         PassModel is not null && string.Equals(taskKey, RatioLlmTaskKeys.MemoryPass, StringComparison.Ordinal) ? PassModel.Resolve() : Resolve();
 
-    internal Task<ConfiguredLlm?> Resolve() => Task.FromResult(HasModel ? new ConfiguredLlm(this, ModelId) : null);
+    internal Task<ConfiguredLlm?> Resolve() => Task.FromResult(HasModel ? new ConfiguredLlm(this, ModelId, ProviderName: ResolvedName) : null);
 }
