@@ -37,7 +37,7 @@
  *   dock): the frame's microphone is locked, so the space bar talks nothing
  * @param submitted - Emits the segments of the request, in order, when the owner sends it and sending is allowed
  * @param stopRequested - Emits when the owner presses the stop button of the frame
- * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle, settings) are shown and Escape
+ * @param shellControls - The frame's controls for the client shell (grip, fold, conversation toggle) are shown and Escape
  *   counts from the whole page, and the status beside the field is one truncated line with its text as title (the shell's window is
  *   one bar high), a closed block takes one row (its text truncated, the whole text as title), the number of the further rows
  *   stands beside the list and the field is one line that scrolls sideways with the caret; false (the main page and the plain browser) shows none of them
@@ -49,7 +49,6 @@
  * @param foldRequested - The fold command was used
  * @param escaped - Escape was pressed while no recording ran
  * @param conversationToggled - The conversation toggle was used
- * @param settingsRequested - The settings command was used
  * @param role - The role whose icon and colour the frame shows, with roleName its name (null: Ratio's own); with roleSwitchable the
  *   icon is a button that emits roleIconPressed
  * @param noticeKey - The i18n key of a hint the empty field shows as its placeholder, or null
@@ -139,7 +138,6 @@ export class RequestComposerComponent {
   readonly foldRequested = output<void>();
   readonly escaped = output<void>();
   readonly conversationToggled = output<void>();
-  readonly settingsRequested = output<void>();
   readonly role = input<KcBarRoleName>(KcBarRole.CONDUCT);
   readonly roleName = input<string | null>(null);
   readonly roleSwitchable = input(false);
@@ -249,14 +247,12 @@ export class RequestComposerComponent {
     const text = this.text();
     const buttons: KcBarButton[] = [];
     if (this.voice.speaking()) buttons.push({ key: 'silence', id: 'ratio-chat-voice-stop', icon: 'silence', label: text(SPOKEN_KEYS.stop), place: 'trailing', tone: 'attention' });
-    if (this.shellControls()) buttons.push({ key: 'settings', id: 'ratio-bar-settings', icon: 'settings', label: text('ratio.bar.settings'), place: 'trailing' });
     return buttons;
   }
 
   run(command: KcBarCommand): void {
     if (command.kind === 'remove') this.removeSegment(Number(command.key));
     else if (command.key === 'silence') this.silenceVoice();
-    else if (command.key === 'settings') this.settingsRequested.emit();
   }
 
   onEscape(): void {

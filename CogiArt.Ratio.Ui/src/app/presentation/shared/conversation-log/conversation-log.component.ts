@@ -13,6 +13,8 @@
  * or all was shown once; a click on a resting Allow does nothing. Decline never rests.
  * In a restricted session (opened with a recovery code) a card has no Allow, only Decline, and says so; a change of the restriction
  * holds the card buttons.
+ * A message is drawn by the shared kc-chat-line (a person or Ratio's symbol, the speaker as hidden text); the runs carry no time per
+ * message, so none is shown.
  * The log scrolls on its own; while the owner reads near the end, new content scrolls into view, but not below a card that was already shown and still waits (content must not move under the
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
@@ -25,6 +27,7 @@ import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
+import { KcBarRole, KcChatLineComponent } from '@cogiart/common/bar';
 import { KcRefuseHeldKeyDirective, KcSessionRestrictionService, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
 import { KcItemJumpService } from '@cogiart/common/frame';
 import { KcMarkdownComponent } from '@cogiart/common/markdown';
@@ -71,7 +74,7 @@ import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.c
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent],
+  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,6 +95,7 @@ export class ConversationLogComponent {
   readonly conversation = inject(RunConversationService);
   readonly emptyKey = input(CHAT_EMPTY_KEY);
   readonly logId = input('ratio-chat-log');
+  readonly appRole = KcBarRole.CONDUCT;
   readonly pasted = PASTED;
   readonly confirmReasonKeys = MCP_CLIENT_CONFIRM_REASON_KEYS;
   readonly ownerRole = OWNER_ROLE;
