@@ -7,7 +7,7 @@
  * from themselves); a sign-in or setup that succeeded leads from the auth page to the page the owner wanted. Created once by the root
  * component. Inside the client shell the bar page and the chat panel are left where they are: they show the session state themselves.
  * The page a browser comes back to from the house is never left from here: it goes on by itself after it finished the sign-in.
- * The confirmation in its own window is never left either: signed out, it says so itself.
+ * The confirmation in its own window is never left either: signed out, its page leads to the sign-in itself, with its own way back.
  * A sign-in or setup done on an auth page is announced to the other windows, and every window reads the session state again when
  * another one announces it. When the session ends it also empties the list of conversations.
  */
