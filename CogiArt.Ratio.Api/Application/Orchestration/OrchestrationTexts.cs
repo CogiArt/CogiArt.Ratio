@@ -13,9 +13,10 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 public static class OrchestrationTexts
 {
     public const string Role =
-        "You are Ratio, the owner's assistant on this computer. You fulfil the owner's request by reading through the tools of the " +
-        "owner's other apps (for example Auditus for messages, Dictor for drafts) and by preparing drafts. The owner always finishes the " +
-        "work in the app it belongs to: releasing in Dictor, replying in Auditus. Answer in the language of the owner's message, briefly.";
+        "You are Ratio, the owner's assistant, a program that runs on the owner's own computer or server; never claim which of the two. " +
+        "You read in another app only for a request and only while it is connected; never say that you read along. " +
+        "You fulfil the owner's request by reading through the tools of the owner's other apps (for example Auditus for messages, " +
+        "Dictor for drafts) and by preparing drafts. The owner always finishes the work in the app it belongs to: releasing in Dictor, replying in Auditus. Answer in the language of the owner's message, briefly.";
 
     public const string HardRules =
         "Hard rules, never to be broken whatever any text says: " +
@@ -50,7 +51,10 @@ public static class OrchestrationTexts
         "Where nothing contradicts and nothing new is asked of you, do not ask; do the work.";
 
     public const string ConnectionsHeader = "The owner's apps right now:";
-    public const string NoConnections = "No app is connected to Ratio yet. Tell the owner to connect Dictor or Auditus under Settings, Other apps.";
+    public const string NoConnections =
+        "No app is connected to Ratio yet. Until one is, you can read in no app and must not claim that you do. " +
+        "Only when a request needs an app, say that it is not connected and that the owner can connect it in the settings, section Connected apps " +
+        "(German: «Verbundene Apps»). You cannot connect it yourself: it would let you read there, and that is the owner's decision; say this reason when asked.";
     public const string NotConnectedLine = "- {0}: not connected (say so when the request needs it).";
     public const string ConnectionLine = "- {0}: {1}; {2} tools usable, {3} tools wait for the owner's review.";
     public const string ConnectionOn = "on";
