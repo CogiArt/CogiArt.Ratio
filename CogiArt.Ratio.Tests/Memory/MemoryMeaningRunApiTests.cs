@@ -35,6 +35,7 @@ public class MemoryMeaningRunApiTests
     public void SetUp()
     {
         _store.Hits.Clear();
+        _store.HitsPerSearch.Clear();
         _model = new FixedVectorModel();
     }
 
@@ -136,6 +137,26 @@ public class MemoryMeaningRunApiTests
         await bed.RunAsync("And now?", first.GetProperty("id").GetGuid());
 
         _model.Queries.ShouldBe(["About the bills.", "And now?", "About the bills. And now?"]);
+    }
+
+    [Test]
+    public async Task An_item_near_only_together_with_the_previous_message_is_in_the_prompt_of_a_follow_up()
+    {
+        await using var bed = await StartAsync();
+        var meant = await AddAsync(Meant, "money");
+        AddFillerHits();
+        List<MemoryVectorHit> newestAlone = [.. _store.Hits, new MemoryVectorHit(meant, 0.01)];
+        List<MemoryVectorHit> withPrevious = [new MemoryVectorHit(meant, 0.95), .. _store.Hits];
+        var first = await bed.RunAsync("About the bills.");
+        await bed.MemorySettledAsync(first.GetProperty("id").GetGuid());
+        _store.HitsPerSearch.AddRange([.. Enumerable.Repeat(newestAlone, _store.Searches + 1), withPrevious]);
+
+        var run = await bed.RunAsync("And now?", first.GetProperty("id").GetGuid());
+
+        Ids(first).ShouldNotContain(meant);
+        Ids(run).Count.ShouldBe(MemoryMeaningLimits.OfferMaxItems);
+        Ids(run).ShouldContain(meant);
+        bed.Llm.Requests.ShouldContain(request => request.SystemPrompt.Contains(Meant, StringComparison.Ordinal));
     }
 
     [Test]

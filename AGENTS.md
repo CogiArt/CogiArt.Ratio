@@ -209,16 +209,19 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   memory never fails for that.
 - A recorded vector migration whose table or vector column is gone gives the state `TableMissing`, not `Ready`; the log names the
   repair (drop what is left and the vector history table, restart).
-- **Selection from keywords and meaning (package 4):** after the keyword selection (`MemorySelection`, unchanged) the run asks the
-  meaning search (`MemoryMeaningRecall`) and `MemorySelectionMerge` fills only the places left: keyword hits first and never pushed
-  out, at most 3 by meaning alone, 6 items and 3,600 characters in all, from similarity 0.805 up (`MemoryMeaningLimits`; a start
-  value, not measured with a real model). Preferences and rules stay always on. The question (`MemoryMeaningQuery`) holds only the
-  owner's speech of the newest message, plus the one before when it has fewer than 40 characters, at most 2,000 characters. A
-  search that fails or takes over 2 s is given up (at most one question is embedded at a time; while one still runs, keywords
-  only, `MemoryQueryGate`); without a model or table the selection is exactly the keyword one. The view says
-  `byMeaning` per item ("found by meaning"). The memory pass keeps the keyword selection only. Guards: `MemorySelectionGuardTests`.
-- **Last use:** every item that goes into a run's prompt gets `last_used_utc` and `use_count` (`IMemoryUse`), without changing
-  `changed_utc`; nothing reads them yet (design 9c, package 4d).
+- **Selection from keywords and meaning (since 2026-12-28 an offer):** when not everything is sent (`MemorySendAll`), the run takes
+  all keyword matches (`MemorySelection`) and two meaning searches (`MemoryMeaningRecall`), and `MemorySelectionMerge` offers at most
+  10 projects and decisions by meaning, without a similarity threshold (`MemoryMeaningLimits`): 7 places from the newest message
+  alone, up to 3 from the newest with the previous one in front, the rest again from the first search. Besides them come at most 3
+  keyword hits outside the offer; the block holds 7,306 characters (`OfferBlockMaxChars`). Items of pasted origin are never offered,
+  they come by keyword only. Without a hit, or while more than 10 items that could be offered have no vector, the first 6 keyword
+  matches are taken. Preferences and rules stay always on. Both questions (`MemoryMeaningQuery`) hold only the owner's speech, at most
+  2,000 characters each. The searches run one after the other under one limit of 2 s: a failed first one means keywords only, a
+  failed second one the first alone (at most one question is embedded at a time, `MemoryQueryGate`). `byMeaning` marks an item that
+  was only offered; the run view lists it apart from the used ones. The memory pass keeps the keyword selection only. The numbers in
+  the owner's texts are held against the constants by `MemoryOfferTextNumbersTests`. Guards: `MemorySelectionGuardTests`.
+- **Last use:** every item that goes into a run's prompt, except facts and items only sent along or offered, gets `last_used_utc`
+  and `use_count` (`IMemoryUse`), without changing `changed_utc`; nothing reads them yet (design 9c, package 4d).
 - Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 19 image).
 - Servers get pgvector through `deploy/app.conf` (`DB_EXTENSIONS=vector`, `APT_PACKAGES` with `postgresql-19-pgvector`,
   `ServerVectorsGuardTests`); rehearsal `deploy/test/vectors.sh`. The server rehearsals run on PostgreSQL 19
@@ -733,9 +736,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 
 - **Since 2026-12-28 (owner), over what this section and the memory sections before it say:** while there are at most 20 active
   entries (`SendAllMaxItems`) and the memory blocks together stay within `SendAllMaxChars` (9,600), every active item goes into every
-  run (`MemorySendAll`); a project or decision of pasted origin still only by keyword. Above that the selection below applies
-  unchanged (6 items, 3,600 characters, meaning search). Sending along is no use of an item: `last_used_utc` counts keyword or
-  meaning hits (preferences and rules as before). The heading of the selected block lets a newer entry replace an older one only
+  run (`MemorySendAll`); a project or decision of pasted origin still only by keyword. Otherwise the offer applies
+  ("Selection from keywords and meaning"). Sending along or offering is no use of an item: `last_used_utc` counts keyword hits only
+  (preferences and rules as before). The heading of the selected block lets a newer entry replace an older one only
   when it clearly does. Facts about the owner are preferences flagged `is_owner_fact`: always only a suggestion, at most 20 in a
   run, not bound by the pass's 3 entries or the 2 offers per conversation, hidden while "About me" holds the same field
   (`about_field`). The pass answers with up to 2,000 output tokens and no longer gets the rejected proposals: the store drops a
@@ -790,9 +793,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   never select. Earlier messages count, so a follow-up keeps the project named one message before. Tiers: items with a hit in the
   newest message first, then items with hits only in earlier ones; within a tier the higher weight (a matched keyword weighs
   `1/df`, `df` = the number of the owner's active anchored items with a keyword of the same match key; the sum is rounded to nine
-  decimals, `WeightRoundingDecimals`, so equal sums tie); then the most recently changed; then the id. Caps: 6 items in a run
-  (`SelectedMaxItems`), 10 in the pass listing (`PassMaxSelected`), 3,600 characters for the lines of the block
-  (`SelectedBlockMaxChars`), the source quote shown cut at 200 runes (`SourceQuoteMaxChars`, the stored quote stays whole), at most
+  decimals, `WeightRoundingDecimals`, so equal sums tie); then the most recently changed; then the id. Caps: a run takes
+  all matches and the merge caps them (6 without an offer, `SelectedMaxItems`), 10 in the pass listing (`PassMaxSelected`), 7,306
+  characters for the lines of a run's block (`OfferBlockMaxChars`), the source quote shown cut at 200 runes (`SourceQuoteMaxChars`, the stored quote stays whole), at most
   500 active anchored items per owner (`AnchoredMaxActive`; a further one is refused as `409 MemoryFull`, never dropped). The run
   loop calls it at run start (`OrchestrationRunLoop.SelectMemory`) with all active items it read: always-on items go to the
   always-on block (filtered by kind, an anchored item never stands there), anchored ones only through the selection. The run view
@@ -811,10 +814,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   and quote are one line (white space runs become one space); a quote over 200 runes is cut (never inside a surrogate pair) with an
   ellipsis. A line that would pass the character cap is skipped and a later, shorter one may still fit. Arithmetic: the longest line
   is 562 characters (`- Decision: ` 12 + text 300 + ` (source: pasted by the owner on ` 33 + date 10 + `: "` 3 + quote
-  201 + `")` 2 + line break 1; 552 for an origin that is not pasted), so six full lines (3,372) always fit in 3,600; the
-  heading takes 371, the block at most 3,971. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
-  block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt is at most
-  about 10,000 characters, unmeasured.
+  201 + `")` 2 + line break 1; 552 for an origin that is not pasted), so 13 full lines (7,306) always fit in a run's
+  block; the heading comes on top. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
+  block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt (always-on
+  block, facts, selected block) is at most about 20,000 characters, unmeasured.
 - **The pass:** `MemoryPassInputBuilder` lists the always-on items plus the anchored items selected by the owner's speech of the
   conversation (the same `MemorySelection`, at most 10), each line `{id} ({kind}): {text}`. **No item of origin `PastedByCommand`,
   of any kind, is listed**: they are filtered before the selection runs, so pasted words cannot steer the pass and such an id is

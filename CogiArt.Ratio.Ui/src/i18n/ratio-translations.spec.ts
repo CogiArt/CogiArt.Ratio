@@ -172,7 +172,7 @@ describe('Ratio language files', () => {
   });
 
   it('says on the memory page and in the privacy text that the oldest part of a very long conversation is left out', () => {
-    const sentence = 'Deine Sätze im laufenden Gespräch gehen ebenfalls mit; bei sehr langen Gesprächen fällt der älteste Teil weg.';
+    const sentence = 'Deine Sätze und Ratios Antworten im laufenden Gespräch gehen ebenfalls mit; bei sehr langen Gesprächen fällt der älteste Teil weg.';
     for (const key of ['ratio.memory.page.send-all', 'ai-settings.provider.privacy']) {
       expect(CATALOGUES['de'][key], key).toContain(sentence);
       expect(CATALOGUES['de'][key], key).not.toContain('Gespräch gehen immer mit');
