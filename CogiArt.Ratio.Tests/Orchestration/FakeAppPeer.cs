@@ -46,7 +46,8 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     private const string EventStreamType = "text/event-stream";
     private const string MethodKey = "method";
     private const string BearerPrefix = "Bearer ";
-    private const string ObjectSchema = "{\"type\":\"object\",\"properties\":{\"filter\":{\"type\":\"string\"}}}";
+    internal const string NoInputSchema = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+    internal const string ObjectSchema = "{\"type\":\"object\",\"properties\":{\"filter\":{\"type\":\"string\"}}}";
     private const string JobSchema = "{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\"}},\"required\":[\"jobId\"]}";
     private const string DraftSchema = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}";
 
@@ -84,7 +85,9 @@ internal sealed class FakeAppPeer : IAsyncDisposable
 
     /// <param name="serverName">The server name the peer reports at initialize</param>
     /// <param name="readTools">The names of the reading tools it offers in place of the tools of Dictor</param>
-    internal static async Task<FakeAppPeer> StartAsync(string serverName = ServerName, IReadOnlyList<string>? readTools = null)
+    /// <param name="readSchema">The input schema of those reading tools</param>
+    internal static async Task<FakeAppPeer> StartAsync(
+        string serverName = ServerName, IReadOnlyList<string>? readTools = null, string readSchema = ObjectSchema)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Configuration.Sources.Clear();
@@ -94,7 +97,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         FakeAppPeer? self = null;
         builder.Services.AddMcpServer(options => options.ServerInfo = new Implementation { Name = serverName, Version = ServerVersion })
             .WithHttpTransport(transport => transport.Stateless = true)
-            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = readTools is null ? Tools() : ReadTools(readTools) }))
+            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = readTools is null ? Tools() : ReadTools(readTools, readSchema) }))
             .WithCallToolHandler((request, _) =>
             {
                 self!.CalledTools.Enqueue(request.Params!.Name);
@@ -203,8 +206,8 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         return true;
     }
 
-    private static List<Tool> ReadTools(IReadOnlyList<string> names) =>
-        [.. names.Select(name => Tool(name, "Reads.", ObjectSchema, readOnly: true))];
+    private static List<Tool> ReadTools(IReadOnlyList<string> names, string schema) =>
+        [.. names.Select(name => Tool(name, "Reads.", schema, readOnly: true))];
 
     private static List<Tool> Tools() =>
     [

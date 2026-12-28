@@ -76,9 +76,10 @@ public sealed class OrchestrationRunLoop(
             var selected = await SelectMemoryAsync(state, memoryItems, token);
             state.ReadRemembered(selected.IncludesPastedItem);
             var skills = await SkillsAsync(state, llm, token);
+            var toolset = OrchestrationToolset.From(catalog, apps);
             state.Prepare(
-                OrchestrationToolset.From(catalog, apps),
-                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills), notices, selected.ActiveItems,
+                toolset,
+                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped);
             if (llm is null)
             {
@@ -503,7 +504,8 @@ public sealed class OrchestrationRunLoop(
         var withheld = forModel[ToolResultForModel.OutcomeKey]?.GetValue<string>() == ToolResultForModel.WithheldOutcome;
         var working = state.Toolset.JobWaitKey(functionName) is not null && DictorJobStatus.WorkingJobId(result) is not null;
         var line = CallLines.Of(
-            result.Outcome, state.Toolset.Reads(functionName), withheld, working, ToolResultForModel.IsPartlyWithheld(forModel));
+            result.Outcome, state.Toolset.Reads(functionName), withheld, working, ToolResultForModel.IsPartlyWithheld(forModel),
+            state.Toolset.ReadsWeather(functionName) && WeatherAnswer.HoldsForecast(result));
         state.AddCallLine(line, app);
         return withheld;
     }

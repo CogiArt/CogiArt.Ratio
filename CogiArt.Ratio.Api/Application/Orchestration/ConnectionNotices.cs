@@ -13,11 +13,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// </summary>
 public static class ConnectionNotices
 {
+    /// <summary>The notices; a missing Visus gives none, because it is connected on the server and not in the settings the notice points to.</summary>
     /// <param name="catalog">The library's catalogue of this owner</param>
     /// <param name="apps">Which connection is which known app</param>
     public static IReadOnlyList<ConnectionNotice> Of(McpClientCatalog catalog, KnownAppConnections apps)
     {
         var notices = RatioKnownApps.All
+            .Where(app => app.Name != RatioKnownApps.Visus)
             .Where(app => !apps.Has(app.Name))
             .Select(app => new ConnectionNotice(ConnectionNoticeKind.NotConnected, app.Name))
             .ToList();

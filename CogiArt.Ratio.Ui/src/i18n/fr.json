@@ -41,6 +41,7 @@
   "ratio.call-line.not-reached": "{{app}} ne répond pas pour le moment. Rien n’a été exécuté.",
   "ratio.call-line.partly-withheld": "Consulté : {{app}}. Ratio ne lit pas les entrées qui contiennent ou peuvent contenir vos propres valeurs ; elles manquent dans la réponse.",
   "ratio.call-line.still-working": "{{app}} travaille encore, sa réponse n’est donc pas encore là.",
+  "ratio.call-line.weather-looked": "Consulté : {{app}}. Source : MétéoSuisse.",
   "ratio.call-line.withheld": "{{app}} a une réponse qui contient ou peut contenir vos propres valeurs. Ratio ne la lit pas, elle manque donc.",
   "ratio.call-line.write-failed": "{{app}} n’a pas fait ce que Ratio a demandé, ou a répondu par une erreur. Vérifiez dans {{app}}.",
   "ratio.call.done-read-in-app": "{{app}} : « {{tool}} » est terminé. Le texte est trop long pour Ratio – lisez-le dans {{app}}.",
