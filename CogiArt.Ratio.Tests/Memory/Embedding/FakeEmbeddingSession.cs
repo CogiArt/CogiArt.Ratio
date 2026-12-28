@@ -5,7 +5,8 @@ using CogiArt.Ratio.Api.Infrastructure.Embedding;
 namespace CogiArt.Ratio.Tests.Memory.Embedding;
 
 /// <summary>
-/// A session without a model: it can be held inside a computation and notes when it is released.
+/// A session without a model: it can be held inside a computation, counts the computations and how many ran at once, and notes
+/// when it is released.
 /// </summary>
 internal sealed class FakeEmbeddingSession : IEmbeddingSession
 {
@@ -17,13 +18,24 @@ internal sealed class FakeEmbeddingSession : IEmbeddingSession
 
     internal bool DisposedWhileRunning { get; private set; }
 
+    internal int Calls => Volatile.Read(ref _calls);
+
+    internal int MostAtOnce => Volatile.Read(ref _mostAtOnce);
+
+    private int _calls;
+    private int _now;
+    private int _mostAtOnce;
     private volatile bool _inside;
 
     public float[] Embed(string text)
     {
         _inside = true;
+        Interlocked.Increment(ref _calls);
+        var now = Interlocked.Increment(ref _now);
+        InterlockedMax(ref _mostAtOnce, now);
         Running.Set();
         Finish.Wait();
+        Interlocked.Decrement(ref _now);
         _inside = false;
         return [text.Length];
     }
@@ -32,5 +44,14 @@ internal sealed class FakeEmbeddingSession : IEmbeddingSession
     {
         DisposedWhileRunning |= _inside;
         Disposed = true;
+    }
+
+    private static void InterlockedMax(ref int target, int value)
+    {
+        var seen = Volatile.Read(ref target);
+        while (value > seen)
+        {
+            seen = Interlocked.CompareExchange(ref target, value, seen) is var before && before == seen ? value : before;
+        }
     }
 }

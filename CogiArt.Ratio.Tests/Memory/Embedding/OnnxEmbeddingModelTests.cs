@@ -103,6 +103,25 @@ public class OnnxEmbeddingModelTests
     }
 
     [Test]
+    public async Task Overlapping_callers_compute_one_at_a_time()
+    {
+        using var model = Model();
+        _session.Finish.Reset();
+
+        var first = model.EmbedQueryAsync("a", CancellationToken.None);
+        _session.Running.Wait();
+        var second = model.EmbedItemAsync("bb", CancellationToken.None);
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        _session.Calls.ShouldBe(1);
+        _session.Finish.Set();
+
+        (await first).ShouldBe([1f]);
+        (await second).ShouldBe([2f]);
+        _session.MostAtOnce.ShouldBe(1);
+        _loads.ShouldBe(1);
+    }
+
+    [Test]
     public async Task A_failed_load_makes_it_unavailable_and_is_logged_once()
     {
         using var model = Model(() => throw new DllNotFoundException("native library"));
