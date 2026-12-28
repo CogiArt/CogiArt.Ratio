@@ -193,16 +193,18 @@ systemctl restart ratio
 **When the model does not fit into the unit's limit, the kernel kills the whole service**, not only the meaning search: Ratio does
 not fall back to keywords. Observed in the CI rehearsal with a limit of 768M and no swap: the kernel killed Ratio while the
 background job loaded the model (`status=9/KILL`), systemd started it again, the next load was killed too, the proxy answered 502
-and no vector was computed. At the old limit of 1G that load survived in the same rehearsal, with and without swap (peak 781 MB,
-five short entries); that is one run on a CI runner and no promise that 1G is enough.
+and no vector was computed. At the old limit of 1G that load survived in the same rehearsal, with and without swap (peak about
+0.8 GB; only the background job with five short entries, no question under that limit). These are runs on a CI runner and no
+promise that 1G is enough.
 
 The script (needs `curl`) takes the files at a pinned revision, keeps them only with the pinned SHA-256 and puts the licence text
 beside them. While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords
 only and Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and
-released after ten idle minutes. In the CI rehearsal (`deploy/test/model.sh`: installed Ratio under systemd, one run) the unit
-took 92 MB before the first load (limit 1536M), 744 MB after the first question and 798 MB at most after questions by meaning; the
-memory after the idle release is not measured there. The test process of the CI tests, which holds other things too, reached about 0.9 to 1.1 GB with the model loaded in different
-runs, and 280 to 434 MB after release (two runs of six rounds). The unit's limit is `MEMORY_MAX=1536M`.
+released after ten idle minutes. In the CI rehearsal (`deploy/test/model.sh`: installed Ratio under systemd, three runs) the unit
+took about 0.1 GB before the first load (limit 1536M), about 0.75 GB after the first question and about 0.8 GB at most after
+questions by meaning; the memory after the idle release is not measured there. The test process of the CI tests, which holds other
+things too, took about 0.7 to 1.1 GB with the model loaded and 0.25 to 0.5 GB after release (several runs). The unit's limit is
+`MEMORY_MAX=1536M`.
 
 **Telemetry of ONNX Runtime**, the library that runs the model (package 1.31.0): its Linux libraries read `ORT_DISABLE_TELEMETRY`, which
 switches the telemetry off as ONNX Runtime documents it; `ratio.env` sets it and Ratio sets it again in its process before the
