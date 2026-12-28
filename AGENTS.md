@@ -207,7 +207,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `granite-embedding-97m-multilingual-r2` (Apache-2.0), 384 values, first token, normalised, no prefix, at most 512 tokens (start and
   end token kept; a too long question keeps its end, a stored entry its start, `EmbeddingCut`), 2 threads, one computation at a time,
   loaded at first use, released after 10 idle minutes (never during a computation; a caller that gives up does not stop the load, so
-  the first question after a pause usually goes by keywords alone). The model id names revision and token limit, so vectors of another
+  the first question after a pause goes by keywords alone when loading passes the 2 s; in CI it took 1.03 s). The model id names revision and token limit, so vectors of another
   one are computed again. After a release on Linux the freed memory is given back (`NativeHeap`, else it grew with each load: 404 to
   917 MB after release over six rounds in CI). A failed load or check makes it unavailable until the restart, logged once.
 - **Model files:** hashed at start. Before every load a file is hashed again only if its size or last-write time differ from the

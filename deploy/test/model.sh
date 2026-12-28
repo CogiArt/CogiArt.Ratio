@@ -134,6 +134,7 @@ lines="$(ratio_lines "$since")"
 measure "first question after the idle release, $(search_of 1 "$lines")"
 measure "first question after the idle release, $(search_of 2 "$lines")"
 loaded="$(grep -oE 'embedding model loaded in [0-9]+ ms' <<< "$lines" | tail -1 || true)"
+[[ -n "$loaded" ]] || { echo "The model was not released after the idle time." >&2; unmet=1; }
 measure "first question after the idle release: ${loaded:-no load line, the model had not been released}; limit of both searches together 2000 ms"
 used "after the first question following the idle release, $stored vectors"
 journalctl -u ratio --no-pager -o cat --since "@$since" | grep -iE "embedding model|meaning search|vector" | tail -10 || true
