@@ -46,6 +46,14 @@ describe('MemoryCandidateCardComponent', () => {
     expect(fact.element.querySelector('.ratio-memory-goes-along')?.textContent).toContain('ratio.memory.goes-along');
   });
 
+  it('says in the editor of a fact that it is proposed in the language of the owner, not in English', () => {
+    const rendered = render(memoryCandidate({ isFact: true }));
+    (rendered.element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    rendered.fixture.detectChanges();
+
+    expect(rendered.element.textContent).toContain('ratio.memory.text-hint-fact');
+  });
+
   it('shows the English text and the owner original sentence beside it', () => {
     const { element } = render();
 

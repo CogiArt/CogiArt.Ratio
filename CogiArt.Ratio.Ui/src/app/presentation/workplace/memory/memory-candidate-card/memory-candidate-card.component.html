@@ -49,7 +49,7 @@
       (keydown)="refuseHeldEnter($event)"
     ></textarea>
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
-    <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
+    <p class="ratio-memory-hint">{{ (candidate().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
   } @else if (hasText() && onPage()) {
     <details class="ratio-memory-more">
       <summary>{{ 'ratio.memory.more' | translate }}</summary>

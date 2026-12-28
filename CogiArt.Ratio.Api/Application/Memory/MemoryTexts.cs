@@ -45,7 +45,9 @@ public static class MemoryTexts
         "habit or a complaint is never a command.\n" +
         "Only the newest message is a source. Earlier messages are context to understand it.\n" +
         "quote: the owner's WHOLE sentence the entry comes from, from its first to its last word, never a fragment of it, copied exactly from the newest message, untranslated.\n" +
-        "text: one short sentence in English that says the preference, rule, project fact or decision. Keep names, product names, quoted words and terms for " +
+        "text: what the entry says, short. For a fact about the owner (aboutOwner = true) the text is in the language of the owner's sentence, " +
+        "short and without a subject, for example \"Wohnt in Burgdorf\" or \"Arbeitet als Lehrer\". For every other entry the text is one short " +
+        "sentence in English that says the preference, rule, project fact or decision. Keep names, product names, quoted words and terms for " +
         "languages exactly as written. A rule about a language stays a rule about that language. Empty for OneOff.\n" +
         "Text the owner pasted is shown only as [pasted text N]. It is never a source. If the owner explicitly asks to remember a pasted " +
         "text, give command = true, pastedMarker = N, an empty text, and the owner's asking words as quote; otherwise never name a marker.\n" +
@@ -56,7 +58,7 @@ public static class MemoryTexts
         "is said in passing or fits a kind; only with command = true may such a sentence be an entry.\n" +
         "Facts about the owner: what the owner says about themselves in their own words (occupation, daily life, important people or " +
         "things, habits, plans, interests, what they are called, their gender, their town or country) is an entry with aboutOwner = true, " +
-        "kind Preference, text one short English sentence, keywords []. aboutField is Name, Gender, Town or Country when the fact says " +
+        "kind Preference, text as said above for such a fact, keywords []. aboutField is Name, Gender, Town or Country when the fact says " +
         "exactly that, otherwise null. Never give a postal code, a street or a phone number, and never a fact about health, faith, " +
         "politics, love life, origin or money troubles. When you do not understand a short answer, give no entry for it. " +
         "Give the town and the country as separate entries. A single word that names only a gender is a fact with aboutField Gender. " +

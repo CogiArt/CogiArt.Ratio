@@ -243,6 +243,7 @@
   "ratio.memory.stored.title": "I remembered this, as you asked",
   "ratio.memory.superseded-by": "Replaced by: {{text}}",
   "ratio.memory.text-hint": "I propose the version for the model in English; what you write yourself stays as you write it. Your own sentence stands above.",
+  "ratio.memory.text-hint-fact": "I propose details about you in the language of your sentence; what you write yourself stays as you write it. Your own sentence stands above.",
   "ratio.memory.unavailable": "I could not reach my memory; I did not know your items for this answer.",
   "ratio.memory.undo": "Undo",
   "ratio.memory.version": "Version for the model:",
