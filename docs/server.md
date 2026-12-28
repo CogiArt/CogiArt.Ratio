@@ -158,10 +158,19 @@ backups are deleted; they never go to a language model, to another app or into a
 `ratio-connect visus` works the same way: after one yes Ratio reads the forecast for the place chosen in Visus (`get_weather`) without
 asking. The tool takes no input, so nothing of a conversation reaches Visus, and it runs without a click also after foreign text. The name
 of the place and the forecast go to the provider of the language model chosen in Ratio and stay in the conversation until it is deleted.
-Ratio cannot search with it. The connection counts as passing things on, so any tool with input a later Visus brings would ask again after foreign text.
+The search is asked for each time (see below). The connection counts as passing things on, so any tool with input a later Visus brings would ask again after foreign text.
 
 First install the release of Visus that has the tool, let it start once and choose the place there on the overview; then the release of
 Ratio that names Visus, then run Ratio's `setup.sh` again. Way back: `ratio-connect visus --answer no`, before a rollback of either app.
+
+## Searching the internet with Visus on the same server
+
+`ratio-connect visus` also accepts Visus' search (`search_web`) and sets it to "ask": every search shows its exact words on a card and
+runs only after the owner's click. A yes in the chat never starts it. Ratio offers the search only while Visus lists it for this
+connection; without the right for it, the weather still works and the setup reports that a tool is open.
+
+A connection made before this release has not accepted the search yet. After the upgrade, accept it on the server with the accept step of
+`ratio-connect`; it is then set to "ask". Way back: set the tool to "off" in the settings.
 
 ## What Ratio brings
 

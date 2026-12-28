@@ -31,6 +31,15 @@
       }
       @for (line of linesAt(run, $index + 1); track $index) {
         <p class="ratio-call-line" [class.ratio-call-line-failed]="!successful.has(line.kind)">{{ callLineKey(line) | translate: { app: line.app } }}</p>
+        @if (sourcesOf(line); as sources) {
+          @if (sources.length > 0) {
+            <ul class="ratio-call-sources">
+              @for (source of sources; track $index) {
+                <li><a [href]="source.address" target="_blank" rel="noopener noreferrer">{{ source.title }}</a></li>
+              }
+            </ul>
+          }
+        }
       }
     }
 
@@ -82,7 +91,7 @@
               [attr.aria-describedby]="resting(pending) ? 'ratio-confirm-resting-' + pending.id : null"
               (click)="allow(run, pending)"
             >
-              {{ 'ratio.confirm.approve' | translate }}
+              {{ approveKey(pending) | translate }}
             </button>
           }
           <button
@@ -91,7 +100,7 @@
             [disabled]="!conversation.canDecide(run)"
             (click)="conversation.decide(run, pending, decline)"
           >
-            {{ 'ratio.confirm.decline' | translate }}
+            {{ declineKey(pending) | translate }}
           </button>
         </div>
       </article>

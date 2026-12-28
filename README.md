@@ -82,7 +82,8 @@ Die andere App muss laufen. In Ratio unter **Einstellungen** › **Verbundene Ap
 | Auditus | `http://127.0.0.1:5080/mcp` | Seite „Einstellungen“: externe KI-Werkzeuge zuerst einschalten, dann einen Token anlegen |
 
 Auf einem Server verbindet `ratio-connect visus` Ratio zusätzlich mit Visus. Dann beantwortet Ratio Fragen nach dem Wetter von heute und
-morgen am Ort, den du in Visus gewählt hast ([docs/server.md](docs/server.md)).
+morgen am Ort, den du in Visus gewählt hast, und kann im Internet suchen: Vor jeder Suche zeigt Ratio die genauen Suchwörter und
+fragt dich ([docs/server.md](docs/server.md)).
 
 ### Beenden, neu bauen, neue Node.js-Version
 

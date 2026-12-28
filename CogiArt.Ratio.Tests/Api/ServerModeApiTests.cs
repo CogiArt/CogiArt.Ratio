@@ -171,7 +171,7 @@ public class ServerModeApiTests
         ]);
         partners[1].StaysInside.ShouldBeTrue();
         partners[2].ServerName.ShouldBe("cogiart-visus");
-        partners[2].Tools.ShouldBe(["get_weather"]);
+        partners[2].Tools.ShouldBe(["get_weather", "search_web"]);
         partners[2].AllowedTools.ShouldBe(["get_weather"]);
         partners[2].StaysInside.ShouldBeFalse();
         (await RunAppConnectionCommandAsync("status", "dictor")).ShouldBe((KcAppConnectionCommandLine.SucceededExitCode, "state=none"));

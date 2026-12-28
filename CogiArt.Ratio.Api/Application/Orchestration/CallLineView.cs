@@ -8,4 +8,5 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="Kind">What happened</param>
 /// <param name="App">The connection (app) as the owner named it; empty when no app offers what was asked for</param>
 /// <param name="AfterMessage">The number of messages of the run that stand above the line</param>
-public sealed record CallLineView(CallLineKind Kind, string App, int AfterMessage);
+/// <param name="Sources">The sources a search found, or null</param>
+public sealed record CallLineView(CallLineKind Kind, string App, int AfterMessage, IReadOnlyList<SearchSource>? Sources = null);

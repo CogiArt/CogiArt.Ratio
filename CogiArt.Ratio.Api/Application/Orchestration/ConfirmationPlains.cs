@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Decides from the stored arguments whether a waiting call can be told in plain words (read from
 /// <c>CogiArt.Dictor.Api/Application/Mcp/McpToolCatalog</c>): only <c>create_draft</c> and <c>revise_draft</c> of a Dictor connection,
-/// with exactly the known argument names, every one in its known shape. Anything else (another app, another tool, an unknown,
+/// with exactly the known argument names, every one in its known shape; and the search of a Visus connection with words as they are sent. Anything else (another app, another tool, an unknown,
 /// missing or differently typed argument, a null, a form Dictor does not name, a verbatim draft without a form that allows it) gets no
 /// plain view, so the card shows everything as it is: the plain view must never leave out or bend a part of what is passed on.
 /// </summary>
@@ -28,12 +28,18 @@ public static class ConfirmationPlains
     /// <param name="dictor">True when the call goes to a Dictor connection</param>
     /// <param name="tool">The tool's name in that app</param>
     /// <param name="arguments">The stored arguments of the waiting call</param>
-    public static ConfirmationPlain? Of(bool dictor, string tool, JsonObject arguments) => (dictor, tool) switch
+    /// <param name="search">True when the call is the search of a Visus connection</param>
+    public static ConfirmationPlain? Of(bool dictor, string tool, JsonObject arguments, bool search = false) => search ? Search(arguments) : (dictor, tool) switch
     {
         (true, DictorJobProtocol.CreateDraft) => Create(arguments),
         (true, DictorJobProtocol.ReviseDraft) => Revise(arguments),
         _ => null,
     };
+
+    private static ConfirmationPlain? Search(JsonObject arguments) =>
+        SearchQuery.Refusal(arguments) is null
+            ? new ConfirmationPlain(ConfirmationTemplate.VisusSearch, Text(arguments, SearchProtocol.QueryArgument)!, null, null)
+            : null;
 
     private static ConfirmationPlain? Create(JsonObject arguments)
     {

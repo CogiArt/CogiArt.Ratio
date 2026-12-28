@@ -392,7 +392,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <summary>Records a line about a call below the messages so far; a line that already stands there is not repeated.</summary>
     /// <param name="kind">What happened, or null for no line</param>
     /// <param name="app">The connection (app) name, empty when there is none</param>
-    internal void AddCallLine(CallLineKind? kind, string app)
+    internal void AddCallLine(CallLineKind? kind, string app, IReadOnlyList<SearchSource>? sources = null)
     {
         if (kind is not { } known)
         {
@@ -401,7 +401,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
         lock (_sync)
         {
-            var line = new CallLineView(known, app, _messages.Count);
+            var line = new CallLineView(known, app, _messages.Count, sources);
             if (!_calls.Contains(line))
             {
                 _calls.Add(line);

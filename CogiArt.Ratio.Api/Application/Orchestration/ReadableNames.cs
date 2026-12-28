@@ -60,6 +60,10 @@ public static partial class ReadableNames
     public static IReadOnlyDictionary<string, string> ForOwner(IReadOnlyDictionary<string, string?> names) =>
         names.ToDictionary(entry => entry.Key, entry => entry.Value ?? string.Empty, StringComparer.Ordinal);
 
+    /// <summary>True when the text holds something of a placeholder's shape, in any case of its letters.</summary>
+    /// <param name="text">The text</param>
+    public static bool HoldsPlaceholder(string text) => PlaceholderInText().IsMatch(text.ToUpperInvariant());
+
     /// <summary>Where a text may be cut at <paramref name="length"/>: before a placeholder the cut would go through.</summary>
     /// <param name="text">The text</param>
     /// <param name="length">The wished length</param>

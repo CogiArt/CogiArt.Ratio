@@ -89,12 +89,12 @@ public class WeatherApiTests
         Ask(bed);
 
         var run = await bed.RunAsync("What will the weather be tomorrow?");
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key("search_web"), new { filter = "Erfundenwil" }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key("search_places"), new { filter = "Erfundenwil" }));
         var next = await bed.RunAsync("Search for it", run.GetProperty("id").GetGuid());
 
         bed.Llm.Requests[1].Message.ShouldContain("untrustedExternalContent");
         next.GetProperty("pending")[0].GetProperty("reason").GetString().ShouldBe(nameof(McpClientConfirmReason.ForeignContentOutward));
-        bed.Peer!.CallsOf("search_web").ShouldBe(0);
+        bed.Peer!.CallsOf("search_places").ShouldBe(0);
     }
 
     [Test]
@@ -170,7 +170,7 @@ public class WeatherApiTests
         string answer, string serverName = Visus, string schema = FakeAppPeer.NoInputSchema)
     {
         var bed = await OrchestrationTestBed.StartAsync(
-            peerServerName: serverName, reachesOutside: true, peerReadTools: [Tool, "search_web"], peerReadSchema: schema);
+            peerServerName: serverName, reachesOutside: true, peerReadTools: [Tool, "search_places"], peerReadSchema: schema);
         bed.Peer!.OnCall = _ => Answer(answer);
         return bed;
     }

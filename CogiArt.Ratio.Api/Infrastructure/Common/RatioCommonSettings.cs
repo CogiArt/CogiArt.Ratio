@@ -72,7 +72,7 @@ public static class RatioCommonSettings
                 AllowedTools: AuditusConnection.Tools),
             new KcMcpClientAppPartner(
                 VisusConnection.App, RatioKnownApps.Visus, RatioKnownApps.VisusServerName, VisusConnection.Tools,
-                AllowedTools: VisusConnection.Tools),
+                AllowedTools: VisusConnection.ReadingTools),
         ];
 
         options.AppLink.LinkedEnabled = true;

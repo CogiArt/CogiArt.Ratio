@@ -89,7 +89,7 @@ public sealed class OrchestrationRunLoop(
             var ownerDetails = OwnerDetailsBlock.Build(details, RatioAboutMe.Requested);
             state.Prepare(
                 toolset,
-                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock), notices, selected.ActiveItems,
+                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock, toolset.OffersSearch), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped,
                 (selected.ActionTexts ?? ActionPromptTexts.None) with
                 {
@@ -507,8 +507,14 @@ public sealed class OrchestrationRunLoop(
                 refusal == CallLineKind.NeedsAsk ? OrchestrationTexts.NeedsClick : OrchestrationTexts.ToolGone));
         }
 
-        state.ToolCalls++;
         var arguments = JsonSerializer.SerializeToNode(call.Parameters);
+        if (state.Toolset.Searches(name) && SearchQuery.Refusal(arguments) is { } invalid)
+        {
+            state.AddCallLine(CallLineKind.NotAsked, state.Toolset.TargetOf(name).App);
+            return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, invalid));
+        }
+
+        state.ToolCalls++;
         var attempt = await actions.AttemptAsync(state, call);
         McpClientCallResult result;
         try
@@ -528,7 +534,7 @@ public sealed class OrchestrationRunLoop(
             state.AddPending(PendingConfirmationView.Of(pending) with
             {
                 EarlierCallMayHaveRun = state.HadUnknownOutcome(pending.ConnectionName, pending.ToolName),
-                Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments),
+                Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments, state.Toolset.Searches(name)),
                 Sources = state.Sources(),
                 Reads = state.Toolset.Reads(name),
             });
@@ -615,6 +621,12 @@ public sealed class OrchestrationRunLoop(
     {
         var forModel = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName));
         var withheld = forModel[ToolResultForModel.OutcomeKey]?.GetValue<string>() == ToolResultForModel.WithheldOutcome;
+        if (state.Toolset.Searches(functionName) && SearchAnswer.Read(result) is { } search)
+        {
+            state.AddCallLine(search.Line, app, search.Sources);
+            return withheld;
+        }
+
         var working = state.Toolset.JobWaitKey(functionName) is not null && DictorJobStatus.WorkingJobId(result) is not null;
         var line = CallLines.Of(
             result.Outcome, state.Toolset.Reads(functionName), withheld, working, ToolResultForModel.IsPartlyWithheld(forModel),

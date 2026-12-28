@@ -3,16 +3,18 @@
 namespace CogiArt.Ratio.Api.Domain.Constants;
 
 /// <summary>
-/// What a setup may connect Ratio to beside Dictor and Auditus: Visus, under the key it has on a server, and the one tool the setup
-/// accepts (read from <c>CogiArt.Visus.Api/Presentation/Mcp/WeatherToolTexts</c>). It takes no input and runs without asking after the
-/// yes, which the question in <c>deploy/app.conf</c> says. Any other tool of Visus stays off until the owner accepts it.
+/// What a setup may connect Ratio to beside Dictor and Auditus: Visus, under the key it has on a server, and the two tools the setup
+/// accepts. The weather takes no input and runs without asking after the yes; the search is set to ask, so each search waits for the
+/// owner's click. The question in <c>deploy/app.conf</c> says both. Any other tool of Visus stays off until the owner accepts it.
 /// </summary>
 public static class VisusConnection
 {
     public const string App = "visus";
     public const string GetWeather = "get_weather";
+    public const string SearchWeb = "search_web";
     public const string StatusKey = "status";
     public const string StatusReady = "ready";
 
-    public static readonly string[] Tools = [GetWeather];
+    public static readonly string[] Tools = [GetWeather, SearchWeb];
+    public static readonly string[] ReadingTools = [GetWeather];
 }

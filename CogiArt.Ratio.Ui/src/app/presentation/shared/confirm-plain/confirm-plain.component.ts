@@ -14,6 +14,7 @@ import {
   CONFIRMATION_FORM_KEYS,
   CONFIRMATION_NO_FORM_KEY,
   CONFIRMATION_TEMPLATE_KEYS,
+  SEARCH_TEMPLATE,
   PREVIEW_MAX_CHARS,
   PREVIEW_MAX_LINES,
 } from '../../../domain/constants/confirm.constants';
@@ -35,6 +36,7 @@ export class ConfirmPlainComponent {
   readonly keys = computed(() => CONFIRMATION_TEMPLATE_KEYS[this.plain().template]);
   readonly preview = computed(() => previewOf(this.plain().text, PREVIEW_MAX_LINES, PREVIEW_MAX_CHARS));
   readonly formKey = computed(() => CONFIRMATION_FORM_KEYS[this.plain().form ?? ''] ?? CONFIRMATION_NO_FORM_KEY);
+  readonly search = computed(() => this.plain().template === SEARCH_TEMPLATE);
   readonly takesForm = computed(() => this.plain().orderId === null);
 
   toggle(): void {

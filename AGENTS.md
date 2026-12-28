@@ -601,6 +601,17 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
   Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
 
+## Internet search (Visus, `search_web`)
+
+- Every search waits for the owner's click: the setup sets the tool to "ask" (`VisusConnection.ReadingTools` holds the weather alone), and
+  the rule of the next section covers every other policy. Ratio never repeats a search by itself.
+- `SearchQuery` refuses, before any card, words Visus would not take as they are (more than 150 characters, double or outer spaces,
+  line breaks, invisible characters) and words that hold a name placeholder. Nothing is cut or repaired: the card shows the stored
+  argument as plain text, and exactly it is sent. Nothing on that card is resolved to a name.
+- The end of a search is a line of the conversation (`SearchAnswer`), with the http and https sources of its results. Titles are foreign
+  text; the results reach the model only in the untrusted frame.
+- Tests: `SearchApiTests`, `VisusPartnerTests`, `conversation-log.search.spec.ts`.
+
 ## Visus: nothing with an input without the click
 
 Without the owner's click the run loop calls a Visus tool only when it takes no input and the call brings none (`ToolInput`, the same

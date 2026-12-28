@@ -35,8 +35,18 @@ import { KcItemJumpService } from '@cogiart/common/frame';
 import { KcMarkdownComponent } from '@cogiart/common/markdown';
 import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
+  APPROVE_KEY,
+  CONFIRMATION_TEMPLATE_KEYS,
+  DECLINE_KEY,
+  SEARCH_APPROVE_KEY,
+  SEARCH_DECLINE_KEY,
+  SEARCH_TEMPLATE,
+} from '../../../domain/constants/confirm.constants';
+import { SearchSource } from '../../../domain/models/runs/search-source.interface';
+import {
   APPROVE,
   CALL_LINE_KEYS,
+  WEB_ADDRESS_PATTERN,
   SUCCESSFUL_CALL_LINES,
   CALL_NOTICE_KEYS,
   UNKNOWN_JOB_KEY,
@@ -281,7 +291,23 @@ export class ConversationLogComponent {
     return CALL_LINE_KEYS[line.kind];
   }
 
+  approveKey(pending: PendingConfirmation): string {
+    return pending.plain?.template === SEARCH_TEMPLATE ? SEARCH_APPROVE_KEY : APPROVE_KEY;
+  }
+
+  declineKey(pending: PendingConfirmation): string {
+    return pending.plain?.template === SEARCH_TEMPLATE ? SEARCH_DECLINE_KEY : DECLINE_KEY;
+  }
+
+  sourcesOf(line: CallLine): readonly SearchSource[] {
+    return (line.sources ?? []).filter((source) => WEB_ADDRESS_PATTERN.test(source.address));
+  }
+
   confirmTitleKey(pending: PendingConfirmation): string {
+    if (pending.plain?.template === SEARCH_TEMPLATE) {
+      return CONFIRMATION_TEMPLATE_KEYS[SEARCH_TEMPLATE].what;
+    }
+
     if (pending.reads) {
       return 'ratio.confirm.title-read';
     }
