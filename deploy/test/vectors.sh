@@ -162,6 +162,10 @@ readonly project="The rehearsal project is called Lighthouse."
 sql "INSERT INTO memory_items (id, owner_id, kind, text, origin_quote, origin, status, keywords, created_utc, changed_utc, review_utc)
   SELECT gen_random_uuid(), id, 'Project', '$project', '$project', 'OwnerCommand', 'Active', ARRAY['Lighthouse'], now(), now(), now() + interval '1 year'
   FROM owner_account" > /dev/null
+# Up to twenty entries all go along with every question: only a larger memory shows what the keyword search alone selects.
+sql "INSERT INTO memory_items (id, owner_id, kind, text, origin_quote, origin, status, keywords, created_utc, changed_utc, review_utc)
+  SELECT gen_random_uuid(), id, 'Project', 'Another project number ' || n || '.', 'another project', 'OwnerCommand', 'Active', ARRAY['unnamed' || n], now(), now(), now() + interval '1 year'
+  FROM owner_account, generate_series(1, 20) n" > /dev/null
 owner recall Lighthouse "$project"
 sql "DELETE FROM memory_items WHERE kind = 'Project'" > /dev/null
 echo "RESULT: the keyword search finds the sentence on the server."
