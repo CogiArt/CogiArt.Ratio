@@ -54,14 +54,15 @@ password of its own keeps it.
 ### Connecting Ratio again, marked as Ratio
 
 The house notes which app a connection was made for when the pairing is offered, from the app name in the command. A connection
-without that note gets of the owner's "About me" details only the form of address. `ratio-join-house` leaves a working connection as
+without that note gets none of the owner's "About me" details, the form of address included. `ratio-join-house` leaves a working connection as
 it is and so adds no note. To pair anew, as root, in one line, once the house has a release whose list of apps names Ratio:
 
 ```
 set -o pipefail; cogiart_home-owner --pair-offer "Ratio" --return-origin https://<host of Ratio> | ratio-owner --link-to-house
 ```
 
-The name is the one Ratio gives itself to the house, `Ratio` in this release: the house refuses the code under another name. The earlier link ends and Ratio's sessions from the
+The name is the one Ratio gives itself to the house, `Ratio` in this release: the house refuses the code under another name. It also
+offers none while it holds a connection of another name, or of none, for the same address: disconnect that one at the house first. The earlier link ends and Ratio's sessions from the
 house with it. On one PC the library's pairing tool runs both sides:
 
 ```

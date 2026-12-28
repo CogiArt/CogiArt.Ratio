@@ -398,7 +398,7 @@ public sealed class OrchestrationRunLoop(
     /// call goes to the library only when the library stores it as a card: the tool is set to ask, or the run carries foreign text and the
     /// connection reaches outside. The stored state is read now, in a scope of its own, not as this run read it at its start.
     /// </summary>
-    private async Task<bool> MayGoWithoutAskingFirstAsync(
+    private async Task<CallLineKind?> RefusalAsync(
         OrchestrationRunState state, McpClientRun run, LLMFunctionCall call, CancellationToken cancellationToken)
     {
         var functionName = call.FunctionName;
@@ -406,7 +406,7 @@ public sealed class OrchestrationRunLoop(
         var carriesDetail = !state.Toolset.OfOwnApp(functionName) && OwnerDetailValues.StandIn(call.Parameters, state.OwnerValues);
         if (!ofVisus && !carriesDetail)
         {
-            return true;
+            return null;
         }
 
         await using var scope = scopes.CreateAsyncScope();
@@ -414,17 +414,17 @@ public sealed class OrchestrationRunLoop(
             .GetCatalogAsync(McpClientCatalogMode.Stored, cancellationToken);
         if (catalog.Tools.FirstOrDefault(candidate => string.Equals(candidate.ToolKey, functionName, StringComparison.Ordinal)) is not { } tool)
         {
-            return false;
+            return CallLineKind.NotAsked;
         }
 
         if (tool.Policy == McpClientToolPolicy.Confirm || (ofVisus && !carriesDetail && call.Parameters.Count == 0 && ToolInput.TakesNone(tool.InputSchema)))
         {
-            return true;
+            return null;
         }
 
         var stored = await scope.ServiceProvider.GetRequiredService<McpClientConnectionService>().ListAsync(cancellationToken);
         var connection = stored.FirstOrDefault(candidate => candidate.Id == tool.ConnectionId);
-        return run.ForeignContent && connection is { ReachesOutside: true };
+        return run.ForeignContent && connection is { ReachesOutside: true } ? null : CallLineKind.NeedsAsk;
     }
 
     /// <summary>Keeps the names beside an answer for the owner; the model never gets them.</summary>
@@ -452,9 +452,9 @@ public sealed class OrchestrationRunLoop(
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.ToolBudgetReached));
         }
 
-        if (!await MayGoWithoutAskingFirstAsync(state, run, call, cancellationToken))
+        if (await RefusalAsync(state, run, call, cancellationToken) is { } refusal)
         {
-            state.AddCallLine(CallLineKind.NeedsAsk, state.Toolset.TargetOf(name).App);
+            state.AddCallLine(refusal, state.Toolset.TargetOf(name).App);
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.NeedsClick));
         }
 
