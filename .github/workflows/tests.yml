@@ -131,7 +131,7 @@ jobs:
         with:
           node-version: ^24.15.0
       - name: Check the shell scripts
-        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh deploy/test/together.sh deploy/test/vectors.sh deploy/test/postgresql19.sh deploy/fetch-embedding-model.sh .github/require-all-passed.sh
+        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh deploy/test/together.sh deploy/test/vectors.sh deploy/test/model.sh deploy/test/postgresql19.sh deploy/fetch-embedding-model.sh .github/require-all-passed.sh
       - name: Release archive
         run: bash deploy/build-release.sh "$RUNNER_TEMP/release"
       - name: Install, first setup, upgrade, backup, restore and rollback
@@ -200,11 +200,19 @@ jobs:
           mv before-checkout "$RUNNER_TEMP/before"
           bash "$RUNNER_TEMP/before/deploy/build-release.sh" "$RUNNER_TEMP/release-before"
           bash deploy/build-release.sh "$RUNNER_TEMP/release"
-      - name: Upgrade, rollback, backup and restore with the vector extension
+      # The same cache and script as the tests with the model: on a hit nothing is downloaded
+      - name: Cache the embedding model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/embedding-model
+          key: embedding-model-${{ hashFiles('deploy/fetch-embedding-model.sh') }}
+      - name: Fetch the embedding model
+        run: bash deploy/fetch-embedding-model.sh "$RUNNER_TEMP/embedding-model"
+      - name: Upgrade, rollback, backup and restore with the vector extension, then the embedding model
         run: |
           [ "$(command -v dotnet)" = /usr/bin/dotnet ] || sudo ln -sfn "$(command -v dotnet)" /usr/bin/dotnet
           sudo CI=true bash deploy/test/postgresql19.sh
-          sudo CI=true bash deploy/test/vectors.sh "$RUNNER_TEMP/release-before" "$RUNNER_TEMP/release"
+          sudo CI=true bash deploy/test/vectors.sh "$RUNNER_TEMP/release-before" "$RUNNER_TEMP/release" "$RUNNER_TEMP/embedding-model"
 
   ui:
     name: ui (ubuntu-latest)

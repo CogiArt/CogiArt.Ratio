@@ -4,11 +4,12 @@
 # Rehearsal of the delivery that gives a server pgvector, on a throwaway Ubuntu machine (CI) with PostgreSQL 19 (postgresql19.sh):
 # from the release before, whose app.conf names no extension, to this one; back and forward; backup and restore with vectors, also
 # on the machine after everything of Ratio is removed, as on a new server. A second database stands for the other apps of the
-# server. No embedding model and no download of one: the vector the backups carry is made up. The keyword search is asked through a
-# run, with the stand-in of together_llm.py as the model that answers.
+# server. Up to there no embedding model and no download of one: the vector the backups carry is made up. The keyword search is
+# asked through a run, with the stand-in of together_llm.py as the model that answers. With a folder that holds the embedding model
+# model.sh follows: the model on that installation, the search by meaning and what the unit uses.
 # It creates users, databases and services and removes them again in part: never run it on a real server.
 #
-# Usage (as root): vectors.sh <folder with the archive of the release before> <folder with the archive of this release>
+# Usage (as root): vectors.sh <folder with the archive of the release before> <folder with the archive of this release> [<model folder>]
 
 set -euo pipefail
 
@@ -16,7 +17,8 @@ set -euo pipefail
 before_built="$(cd "${1:?folder with the archive of the release before}" && pwd)"
 built="$(cd "${2:?folder with the built archive}" && pwd)"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly before_built built here
+model_cache="${3:+$(cd "$3" && pwd)}"
+readonly before_built built here model_cache
 readonly host=ratio.local package=postgresql-19-pgvector llm_host=llm.local llm_port=8765
 work="$(mktemp -d /root/vectors.XXXXXX)"
 readonly work
@@ -106,6 +108,7 @@ sql "CREATE TABLE kept (note text); INSERT INTO kept VALUES ('of the other app')
 
 step "the release before, without the extension"
 setup before
+echo "MEASURE: limit of the unit after setup of the release before: $(systemctl show ratio -p MemoryMax)"
 since="$(date +%s)"
 release before
 allow_owner
@@ -131,6 +134,7 @@ echo "What apt would do for the package:"
 apt-get update -qq
 apt-get -s install --no-install-recommends "$package" | grep -E '^(Inst|Remv) '
 setup new
+echo "MEASURE: limit of the unit after setup of this release: $(systemctl show ratio -p MemoryMax)"
 grep -q "^change: install packages: .*$package" "$work/setup-new.log" || fail "setup did not install the package"
 grep -q '^change: extension vector' "$work/setup-new.log" || fail "setup did not create the extension"
 [[ -n "$(extension)" ]] || fail "no extension after setup"
@@ -247,6 +251,11 @@ echo "RESULT: restored on a new server, vector and memory are back."
 step "d) the other database, at the end"
 sql "SELECT note FROM kept" neighbour
 expect "$(sql 'SELECT note FROM kept' neighbour)" "of the other app" "the other app's row"
+
+if [[ -n "$model_cache" ]]; then
+  # shellcheck source=model.sh
+  source "$here/model.sh"
+fi
 
 echo
 echo "All checks passed."
