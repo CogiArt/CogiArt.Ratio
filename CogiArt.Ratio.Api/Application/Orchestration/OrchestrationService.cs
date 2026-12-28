@@ -1,7 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.Core;
-using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Service;
@@ -30,8 +29,6 @@ public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
     McpClientConnectionService connections, IConversationArchive archive, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
 {
-    private const int HistoryBudgetShare = 3;
-
     private RatioOrchestrationOptions Settings => options.Value;
 
     /// <summary>
@@ -66,7 +63,7 @@ public sealed class OrchestrationService(
                 return new OrchestrationStart(null, OrchestrationRefusal.ConfirmationWaiting, waiting);
             }
 
-            List<LLMMessage> history = [];
+            var carried = new CarriedHistory([], false);
             OrchestrationRunState? previous = null;
             if (continueRunId is { } previousId)
             {
@@ -76,17 +73,16 @@ public sealed class OrchestrationService(
                     return new OrchestrationStart(null, OrchestrationRefusal.NotFound);
                 }
 
-                // A third of the run's budget at most, so a long conversation can still be answered.
-                history = HistoryTrim.Within(
-                    previous.HistorySnapshot(Settings.MaxHistoryMessages), Settings.MaxRunTokens / HistoryBudgetShare);
+                carried = HistoryTrim.Carry(
+                    previous.HistorySnapshot(), Settings.MaxHistoryMessages, HistoryTrim.Cap(Settings.MaxRunTokens));
             }
 
             // Foreign at the start: a continued conversation that was marked, or anything the owner did not type or speak.
             var foreign = previous?.ForeignContent == true || kept.Any(segment => segment.Kind != MessageSegmentKind.Speech);
             var runId = mcp.BeginRun(foreign).Id;
-            var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, history, Now())
+            var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, carried.Messages, Now())
             {
-                HistoryCut = previous is not null && (previous.HistoryCut || history.Count < previous.HistoryForRequest().Count),
+                HistoryCut = previous?.HistoryCut == true || carried.Cut,
             };
             state.ForeignContent = foreign;
             if (previous is not null)

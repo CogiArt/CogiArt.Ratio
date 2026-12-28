@@ -81,7 +81,7 @@ public static class ToolResultForModel
         return Plain(functionName, result.Outcome.ToString(), result.Text);
     }
 
-    /// <summary>True when the model got the answer without some of its entries: only then Ratio's text stands beside a frame.</summary>
+    /// <summary>True when the model got the answer without some of its entries: only then <see cref="Of"/> puts Ratio's text beside a frame.</summary>
     /// <param name="modelResult">A result as built by <see cref="Of"/></param>
     public static bool IsPartlyWithheld(JsonObject modelResult) => modelResult.ContainsKey(TextKey) && modelResult.ContainsKey(ResultKey);
 
@@ -111,6 +111,10 @@ public static class ToolResultForModel
         [OutcomeKey] = outcome,
         [TextKey] = text,
     };
+
+    /// <summary>A node as compact JSON, written as the model gets it.</summary>
+    /// <param name="node">The node to write</param>
+    internal static string Compact(JsonNode node) => node.ToJsonString(Serializer);
 
     /// <param name="results">The results of one round, in call order</param>
     public static string Message(IEnumerable<JsonObject> results) =>

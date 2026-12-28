@@ -600,12 +600,12 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
-    /// <param name="maxMessages">The most messages carried over, newest kept</param>
-    internal List<LLMMessage> HistorySnapshot(int maxMessages)
+    /// <summary>A copy of the model history, for a run that continues this one.</summary>
+    internal List<LLMMessage> HistorySnapshot()
     {
         lock (_sync)
         {
-            return _history.Skip(Math.Max(0, _history.Count - maxMessages))
+            return _history
                 .Select(message => new LLMMessage { Role = message.Role, Content = message.Content })
                 .ToList();
         }

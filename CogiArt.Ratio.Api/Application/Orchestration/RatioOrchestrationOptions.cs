@@ -22,7 +22,7 @@ public sealed class RatioOrchestrationOptions
     public const int DefaultMaxRunTokens = 80_000;
     public const int DefaultMaxOutputTokens = 2_000;
     public const int DefaultMaxMessageChars = 4_000;
-    public const int DefaultMaxHistoryMessages = 20;
+    public const int DefaultMaxHistoryMessages = 60;
     public const int DefaultMaxJobWaitCalls = 30;
     public const int DefaultJobWaitPauseMilliseconds = 1_000;
     public const int MaxToolCallsLimit = 50;
