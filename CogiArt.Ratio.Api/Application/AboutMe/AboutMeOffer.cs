@@ -10,6 +10,16 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// </summary>
 public static class AboutMeOffer
 {
+    /// <summary>A postal code goes with a town: it is suggested only while the house holds no town or the same one.</summary>
+    /// <param name="prefill">What the conversation says</param>
+    /// <param name="details">What the house holds</param>
+    public static AboutMePrefill Fitting(AboutMePrefill prefill, AboutMeDetails details)
+    {
+        var town = details.Of(AboutMeKind.HomeTown);
+        var fits = !details.Unreachable && (town is null || string.Equals(town, prefill.HomeTown, StringComparison.OrdinalIgnoreCase));
+        return fits ? prefill : prefill with { PostalCode = null };
+    }
+
     /// <param name="prefill">What the conversation says</param>
     /// <param name="details">What the house holds</param>
     public static bool Adds(AboutMePrefill prefill, AboutMeDetails details) => !details.Unreachable

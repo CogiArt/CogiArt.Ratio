@@ -11,8 +11,8 @@ const ID = '11111111-1111-1111-1111-111111111111';
 const URL = '/api/conversations/' + ID + '/about-me';
 
 describe('the handover page of About me', () => {
-  function render(framed: boolean) {
-    const suggestAboutMe = vi.fn();
+  function render(framed: boolean, accepted = true) {
+    const suggestAboutMe = vi.fn(() => accepted);
     TestBed.configureTestingModule({
       imports: [AboutMeHandoverComponent],
       providers: [
@@ -32,6 +32,18 @@ describe('the handover page of About me', () => {
     const { suggestAboutMe, http } = render(true);
     http.expectOne(URL).flush({ callName: 'Mira' });
     expect(suggestAboutMe).toHaveBeenCalledWith({ callName: 'Mira' });
+  });
+
+  it('goes back into the conversation when the frame does not take it', () => {
+    const { back, http } = render(true, false);
+    http.expectOne(URL).flush({ callName: 'Mira' });
+    expect(back).toHaveBeenCalledWith('/ratio?conversation=' + ID, { replaceUrl: true });
+  });
+
+  it('stays for the frame to move on when it takes it', () => {
+    const { back, http } = render(true);
+    http.expectOne(URL).flush({ callName: 'Mira' });
+    expect(back).not.toHaveBeenCalled();
   });
 
   it('hands on that a conversation is gone', () => {

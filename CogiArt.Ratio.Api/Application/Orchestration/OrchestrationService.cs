@@ -153,12 +153,14 @@ public sealed class OrchestrationService(
 
         var waiting = await memory.WaitingCandidatesAsync(owner.Value, cancellationToken);
         var active = await memory.ActiveItemsAsync(owner.Value, cancellationToken);
+        var own = await memory.ConversationCandidateIdsAsync(owner.Value, conversationId, cancellationToken);
         var facts = waiting.Where(candidate => candidate.ConversationId == conversationId && candidate.AboutField is not null)
             .Select(candidate => new OwnerFactQuote(candidate.AboutField!.Value, candidate.OriginQuote))
-            .Concat(active.Where(item => item.IsOwnerFact && item.AboutField is not null)
+            .Concat(active.Where(item => item.IsOwnerFact && item.AboutField is not null && item.CandidateId is { } id && own.Contains(id))
                 .Select(item => new OwnerFactQuote(item.AboutField!.Value, item.OriginQuote)))
             .ToList();
-        return AboutMePrefillReader.Read(runs.SelectMany(run => run.View().Messages).ToList(), facts);
+        var prefill = AboutMePrefillReader.Read(runs.SelectMany(run => run.View().Messages).ToList(), facts);
+        return prefill.PostalCode is null ? prefill : AboutMeOffer.Fitting(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
     }
 
     /// <summary>
@@ -342,7 +344,7 @@ public sealed class OrchestrationService(
     {
         var messages = runs.SelectMany(run => run.View().Messages).ToList();
         var last = messages.LastOrDefault(message => message.Role == RunMessageRole.Assistant);
-        if (last is null || OnboardingQuestions.All.Any(question => last.Text.Contains(question.Fragment, StringComparison.Ordinal)))
+        if (last is null || OnboardingQuestions.StillAsks(last.Text))
         {
             return false;
         }

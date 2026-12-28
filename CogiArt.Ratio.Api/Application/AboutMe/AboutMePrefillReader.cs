@@ -9,9 +9,9 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
 /// Reads the pre-fill for «About me» by code from the owner's own words of one conversation: speech segments only, never pasted text
-/// and never a word of Ratio. A field comes from the answer to the fixed question Ratio asked just before, or, where no answer says
-/// anything, from the sentence the memory pass assigned to it; in doubt it stays empty. Negations and questions say nothing; two
-/// different values leave the field empty.
+/// and never a word of Ratio. A field comes from the answer to the fixed question Ratio asked just before, and from the whole sentence
+/// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
+/// nothing; two different values leave the field empty.
 /// </summary>
 public static partial class AboutMePrefillReader
 {
@@ -20,6 +20,7 @@ public static partial class AboutMePrefillReader
     private const string Female = "female";
     private const string Male = "male";
     private const string Diverse = "diverse";
+    private const string Neutral = "neutral";
 
     private static readonly HashSet<string> Countries = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -31,6 +32,8 @@ public static partial class AboutMePrefillReader
     private static readonly HashSet<string> NoNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "Ja", "Nein", "Gern", "Gerne", "Klar", "Okay", "Ok", "Gut", "Du", "Sie", "Weiter", "Genug", "Hallo", "Danke", "Passt", "Egal", "Später",
+        "Frau", "Herr", "Stopp", "Stop", "Halt", "Abbrechen", "Abbruch", "Warum", "Wozu", "Wieso", "Weshalb", "Was", "Wie", "Wer", "Wo",
+        "Nichts", "Niemand", "Privat", "Geheim", "Kein", "Keine", "Keinen", "Moment", "Nee",
     };
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
@@ -38,7 +41,7 @@ public static partial class AboutMePrefillReader
     public static AboutMePrefill Read(IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts)
     {
         var found = new AboutMeValues();
-        var speeches = new List<string>();
+        var sentences = new List<string>();
         for (var index = 0; index < messages.Count; index++)
         {
             if (messages[index].Role != RunMessageRole.Owner)
@@ -52,59 +55,49 @@ public static partial class AboutMePrefillReader
                 continue;
             }
 
-            speeches.Add(speech);
+            sentences.AddRange(SentenceEnd().Split(speech));
             if (index > 0 && Asked(messages[index - 1]) is { } asked)
             {
-                Answer(asked, speech, found);
+                Answer(asked.Kind, asked.BareYesMeans, speech, found);
             }
         }
 
-        var said = Normalized(string.Join('\n', speeches));
-        var assigned = new AboutMeValues();
-        foreach (var fact in facts.Where(fact => said.Contains(Normalized(fact.Quote), StringComparison.Ordinal)))
+        foreach (var fact in facts)
         {
-            Assigned(fact, assigned);
+            Assigned(fact, sentences, found);
         }
 
+        // Two towns: the postal code and the country may belong to either.
+        var oneTown = found.HomeTown.Count <= 1;
+        var gender = Only(found.Gender, AboutMeKind.Gender);
         return new AboutMePrefill(
-            Single(found.CallName, assigned.CallName, AboutMeKind.CallName),
-            Single(found.AddressForm, assigned.AddressForm, AboutMeKind.AddressForm),
-            Single(found.Gender, assigned.Gender, AboutMeKind.Gender),
-            Only(found.PostalCode, assigned.PostalCode),
-            Single(found.HomeTown, assigned.HomeTown, AboutMeKind.HomeTown),
-            Single(found.Country, assigned.Country, AboutMeKind.Country));
+            Only(found.CallName, AboutMeKind.CallName),
+            Only(found.AddressForm, AboutMeKind.AddressForm),
+            gender == Neutral ? null : gender,
+            oneTown && found.PostalCode.Count == 1 ? found.PostalCode.First() : null,
+            Only(found.HomeTown, AboutMeKind.HomeTown),
+            oneTown ? Only(found.Country, AboutMeKind.Country) : null);
     }
 
-    private static string? Single(HashSet<string> found, HashSet<string> assigned, AboutMeKind kind)
-    {
-        var value = Only(found, assigned);
-        return value?.Length <= AboutMeKinds.MaxLength(kind) ? value : null;
-    }
+    private static string? Only(HashSet<string> values, AboutMeKind kind) =>
+        values.Count == 1 && values.First().Length <= AboutMeKinds.MaxLength(kind) ? values.First() : null;
 
-    // The statements and answers come first; the pass's sentences count only where those say nothing.
-    private static string? Only(HashSet<string> found, HashSet<string> assigned)
-    {
-        var values = found.Count > 0 ? found : assigned;
-        return values.Count == 1 ? values.First() : null;
-    }
-
-    private static AboutMeKind? Asked(RunMessageView previous)
+    private static OnboardingQuestion? Asked(RunMessageView previous)
     {
         if (previous.Role != RunMessageRole.Assistant)
         {
             return null;
         }
 
-        var kinds = OnboardingQuestions.All.Where(question => previous.Text.Contains(question.Fragment, StringComparison.Ordinal))
-            .Select(question => question.Kind).Distinct().ToList();
-        return kinds.Count == 1 ? kinds[0] : null;
+        var asked = OnboardingQuestions.All.Where(question => previous.Text.Contains(question.Fragment, StringComparison.Ordinal)).ToList();
+        return asked.Select(question => question.Kind).Distinct().Count() == 1 ? asked[0] : null;
     }
 
     private static IEnumerable<string> Sentences(string speech) =>
         SentenceEnd().Split(speech).Select(part => part.Trim().TrimEnd('.', '!'))
             .Where(part => part.Length > 0 && !part.EndsWith('?') && !Negation().IsMatch(part));
 
-    private static void Answer(AboutMeKind asked, string speech, AboutMeValues found)
+    private static void Answer(AboutMeKind asked, string? bareYes, string speech, AboutMeValues found)
     {
         var sentences = Sentences(speech).ToList();
         if (sentences.Count == 0)
@@ -112,15 +105,17 @@ public static partial class AboutMePrefillReader
             return;
         }
 
+        var whole = speech.Trim().TrimEnd('.', '!');
+        var clear = string.Join(' ', sentences);
         var first = YesWords().Replace(sentences[0], string.Empty);
         switch (asked)
         {
             case AboutMeKind.CallName:
-                if (NickName().Match(speech) is { Success: true } nick)
+                if (NickName().Match(clear) is { Success: true } nick)
                 {
                     Name(nick.Groups["name"].Value, found);
                 }
-                else if (OwnName().Match(first) is { Success: true } own && !own.Groups["second"].Success)
+                else if (OwnName().Match(first) is { Success: true } own)
                 {
                     Name(own.Groups["name"].Value, found);
                 }
@@ -131,42 +126,70 @@ public static partial class AboutMePrefillReader
 
                 break;
             case AboutMeKind.AddressForm:
-                var clear = string.Join(' ', sentences);
-                if (InformalWord().IsMatch(clear))
-                {
-                    found.AddressForm.Add(Informal);
-                }
-
-                if (FormalWord().IsMatch(clear))
-                {
-                    found.AddressForm.Add(Formal);
-                }
-
+                Address(whole, clear, bareYes, found);
                 break;
             case AboutMeKind.Gender:
-                Gender(string.Join(' ', sentences), found);
-                break;
-            case AboutMeKind.HomeTown:
-                // A short answer is the place itself; a whole sentence holds it behind its first «in».
-                if (!Place(first, found) && AfterIn().Match(first) is { Success: true } after)
+                if (NeutralWord().IsMatch(speech))
                 {
-                    Place(after.Groups["rest"].Value, found);
+                    found.Gender.Add(Neutral);
+                }
+                else if (GenderForm().Match(YesWords().Replace(whole, string.Empty)) is { Success: true } gender)
+                {
+                    Gender(gender.Groups["word"].Value, found);
                 }
 
+                break;
+            case AboutMeKind.HomeTown:
+                Place(LivesIn().Match(first) is { Success: true } lives ? lives.Groups["rest"].Value : first, found);
                 break;
         }
     }
 
-    // The sentence the pass assigned to a field is read as the answer to that field's question.
-    private static void Assigned(OwnerFactQuote fact, AboutMeValues values) => Answer(
-        fact.Field switch
+    // A pronoun alone is no choice: «duzen»/«siezen» say it, else only a short form that is the whole answer.
+    private static void Address(string whole, string clear, string? bareYes, AboutMeValues found)
+    {
+        var informal = InformalVerb().IsMatch(clear);
+        var formal = FormalVerb().IsMatch(clear);
+        if (informal)
+        {
+            found.AddressForm.Add(Informal);
+        }
+
+        if (formal)
+        {
+            found.AddressForm.Add(Formal);
+        }
+
+        if (informal || formal)
+        {
+            return;
+        }
+
+        if (ShortAddress().Match(whole) is { Success: true } chosen)
+        {
+            found.AddressForm.Add(string.Equals(chosen.Groups["form"].Value, "du", StringComparison.OrdinalIgnoreCase) ? Informal : Formal);
+        }
+        else if (bareYes is not null && BareYes().IsMatch(whole))
+        {
+            found.AddressForm.Add(bareYes);
+        }
+    }
+
+    // The whole sentence the quote stands in is read, as the answer to that field's question: the quote alone may drop a «not».
+    private static void Assigned(OwnerFactQuote fact, IReadOnlyList<string> sentences, AboutMeValues found)
+    {
+        var kind = fact.Field switch
         {
             AboutOwnerField.Name => AboutMeKind.CallName,
             AboutOwnerField.Gender => AboutMeKind.Gender,
             _ => AboutMeKind.HomeTown,
-        },
-        fact.Quote,
-        values);
+        };
+        var quote = new Regex(@"(?<![\p{L}\p{N}])" + Regex.Escape(Normalized(fact.Quote)) + @"(?![\p{L}\p{N}])");
+        foreach (var sentence in sentences.Where(sentence => quote.IsMatch(Normalized(sentence))))
+        {
+            Answer(kind, null, sentence, found);
+        }
+    }
 
     private static void Name(string name, AboutMeValues found)
     {
@@ -176,26 +199,15 @@ public static partial class AboutMePrefillReader
         }
     }
 
-    private static void Gender(string text, AboutMeValues found)
+    private static void Gender(string word, AboutMeValues found) => found.Gender.Add(word.ToLowerInvariant() switch
     {
-        if (MaleWord().IsMatch(text))
-        {
-            found.Gender.Add(Male);
-        }
-
-        if (FemaleWord().IsMatch(text))
-        {
-            found.Gender.Add(Female);
-        }
-
-        if (DiverseWord().IsMatch(text))
-        {
-            found.Gender.Add(Diverse);
-        }
-    }
+        "männlich" or "mann" or "male" => Male,
+        "weiblich" or "frau" or "female" => Female,
+        _ => Diverse,
+    });
 
     // «1234 Town, Country» in any of its parts; a part that is neither, or a second town, leaves the whole place unread.
-    private static bool Place(string text, AboutMeValues found)
+    private static void Place(string text, AboutMeValues found)
     {
         string? postalCode = null, town = null, country = null;
         foreach (var part in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -204,14 +216,26 @@ public static partial class AboutMePrefillReader
             var name = match.Groups["town"].Value;
             if (!match.Success || (name.Length > 0 && NoNames.Contains(name.Split(' ')[0])))
             {
-                return false;
+                return;
+            }
+
+            var words = name.Split(' ');
+            if (words.Length > 1 && Countries.Contains(words[^1]) && !match.Groups["country"].Success)
+            {
+                if (country is not null)
+                {
+                    return;
+                }
+
+                country = words[^1];
+                name = string.Join(' ', words[..^1]);
             }
 
             var isCountry = Countries.Contains(name);
             var said = isCountry ? name : match.Groups["country"].Value;
             if ((said.Length > 0 && (country is not null || !Countries.Contains(said))) || (name.Length > 0 && !isCountry && town is not null))
             {
-                return false;
+                return;
             }
 
             country = said.Length > 0 ? said : country;
@@ -222,7 +246,6 @@ public static partial class AboutMePrefillReader
         Keep(found.PostalCode, postalCode);
         Keep(found.HomeTown, town);
         Keep(found.Country, country);
-        return true;
     }
 
     private static void Keep(HashSet<string> values, string? value)
@@ -250,7 +273,7 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"(?i:\b(?:nenn(?:t|en Sie)? mich|genannt|call me))\s+(?<name>" + NameWord + ")")]
     private static partial Regex NickName();
 
-    [GeneratedRegex(@"^(?i:ich heisse|ich heiße|ich bin|my name is|i am)\s+(?<name>" + NameWord + @")(?<second>\s+" + NameWord + ")?")]
+    [GeneratedRegex(@"^(?i:ich heisse|ich heiße|ich bin|my name is|i am)\s+(?<name>" + NameWord + ")$")]
     private static partial Regex OwnName();
 
     [GeneratedRegex("^" + NameWord + "$")]
@@ -259,24 +282,27 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"^(?:(?:ja|gern|gerne|klar|okay|ok|also|hallo)\b[\s,:]*)+", RegexOptions.IgnoreCase)]
     private static partial Regex YesWords();
 
-    [GeneratedRegex(@"^.*?\bin\s+(?<rest>(?!der\b).+)$")]
-    private static partial Regex AfterIn();
+    [GeneratedRegex(@"^ich (?:wohne|lebe)\b.*?\bin\s+(?<rest>(?!der\b).+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex LivesIn();
 
     [GeneratedRegex(@"^(?:(?i:PLZ|Postleitzahl)\s*)?(?<code>\d{4,5})?\s*(?:(?i:in der|in the|in|im|en|au)\s+)?(?<town>" + TownWords + @")?(?:\s+(?i:in der|in|en)\s+(?<country>" + NameWord + @"))?(?<=\S)$")]
     private static partial Regex PlacePart();
 
-    [GeneratedRegex(@"\bdu\b", RegexOptions.IgnoreCase)]
-    private static partial Regex InformalWord();
+    [GeneratedRegex(@"\bduz\w*", RegexOptions.IgnoreCase)]
+    private static partial Regex InformalVerb();
 
-    [GeneratedRegex(@"\bSie\b")]
-    private static partial Regex FormalWord();
+    [GeneratedRegex(@"\bsiez\w*", RegexOptions.IgnoreCase)]
+    private static partial Regex FormalVerb();
 
-    [GeneratedRegex(@"\b(?:männlich|Mann|male|masculin|maschile)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex MaleWord();
+    [GeneratedRegex(@"^(?:(?:ja|gern|gerne|lieber|bitte)\b[\s,]*)*(?<form>du|sie)(?:\s+ist\s+(?:recht|gut|ok|okay))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex ShortAddress();
 
-    [GeneratedRegex(@"\b(?:weiblich|Frau|female|féminin|femminile)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex FemaleWord();
+    [GeneratedRegex(@"^(?:(?:ja|gern|gerne|passt)\b[\s,.!]*)+$", RegexOptions.IgnoreCase)]
+    private static partial Regex BareYes();
 
-    [GeneratedRegex(@"\b(?:divers|diverse)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex DiverseWord();
+    [GeneratedRegex(@"\bneutral", RegexOptions.IgnoreCase)]
+    private static partial Regex NeutralWord();
+
+    [GeneratedRegex(@"^(?:(?:lieber|bitte|eher)\b[\s,]*)*(?:ich bin\s+(?:eine?\s+)?)?(?<word>männlich|weiblich|diverse?|mann|frau|male|female)(?:\s+bitte)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex GenderForm();
 }
