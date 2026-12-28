@@ -393,7 +393,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   | `MaxJobWaitCalls` | 30 | 0-50 | the loop's waits on Dictor jobs; at the cap the model gets the "working" result with its job id |
   | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Dictor itself waits up to its `Mcp:Limits:JobWaitMilliseconds`, 15 s since Dictor `16ef542`, earlier 25 s) |
   | `MaxRunSeconds` | 600 | 1-1800 | working time incl. job waits; the owner's time to decide does not count |
-  | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token; a request that would pass it is not sent. The conversation carried into a run is first cut from the front, in whole exchanges (`HistoryTrim`), to a third of it; a run missing earlier messages says so in its system prompt |
+  | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token; a request that would pass it is not sent. The conversation carried into a run (`HistoryTrim`) keeps the newest exchange whole and older ones without framed results, keeping Ratio's own lines and order or job ids, newest first, within `MaxHistoryMessages` (60) and min(12,000, a third of this cap) tokens; if still too large, the newest tool results are shortened to one common length inside their frame. A run missing exchanges or results says so in its system prompt |
 
   The library's own call budget of a run (`McpClient.MaxToolCallsPerRun`) is set to 100 (`LibraryCallsPerRun`), so real calls and job
   waits at their maximum still fit. One working run per owner (a gate; entering waits up to 1 s for a run that just published its end).
