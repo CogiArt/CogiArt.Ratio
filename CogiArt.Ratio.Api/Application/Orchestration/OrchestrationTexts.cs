@@ -36,7 +36,7 @@ public static class OrchestrationTexts
 
     public const string HistoryCutNote =
         "Earlier exchanges or tool results are missing here. If the owner refers to something you do not see, say so or read it again " +
-        "with a tool; do not guess.";
+        "with a tool; do not guess. Read again only when the request really needs it.";
 
     public const string ResultShortened = "text is missing here, do not guess";
 
