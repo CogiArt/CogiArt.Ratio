@@ -184,19 +184,25 @@ systemctl restart ratio
    `bash /opt/ratio/current/deploy/fetch-embedding-model.sh /opt/ratio/models/granite-embedding-97m-multilingual-r2`
 2. Add to `/etc/ratio/ratio.env` (an existing file is never rewritten):
    `Memory__Embedding__ModelDirectory=/opt/ratio/models/granite-embedding-97m-multilingual-r2` and `ORT_DISABLE_TELEMETRY=1`
-3. Run setup of the new release once more; it raises the unit's memory limit:
+3. Run setup of the new release once more. It raises the unit's memory limit if the upgrade did not already (the setup after an
+   upgrade, above, does):
    `bash /opt/ratio/current/deploy/server/setup.sh /opt/ratio/current/deploy/app.conf <public-host>`
 4. Check the limit: `systemctl show ratio -p MemoryMax` answers `MemoryMax=1610612736` (1536M).
 5. `systemctl restart ratio`
 
-Without steps 3 and 4 the unit keeps its old limit of 1G, and the kernel can kill Ratio when the model loads. Ratio does **not** fall
-back to keywords then: the process is gone (systemd starts it again, and the next load is under the same limit).
+**When the model does not fit into the unit's limit, the kernel kills the whole service**, not only the meaning search: Ratio does
+not fall back to keywords. Observed in the CI rehearsal with a limit of 768M and no swap: the kernel killed Ratio while the
+background job loaded the model (`status=9/KILL`), systemd started it again, the next load was killed too, the proxy answered 502
+and no vector was computed. At the old limit of 1G that load survived in the same rehearsal, with and without swap (peak 781 MB,
+five short entries); that is one run on a CI runner and no promise that 1G is enough.
 
 The script (needs `curl`) takes the files at a pinned revision, keeps them only with the pinned SHA-256 and puts the licence text
 beside them. While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords
 only and Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and
-released after ten idle minutes. In CI on Linux the test process took 110 MB before the first load, up to 911 MB with the model
-loaded and 280 to 420 MB after release (six rounds; not measured in Ratio on a server). The unit's limit is `MEMORY_MAX=1536M`.
+released after ten idle minutes. In the CI rehearsal (`deploy/test/model.sh`: installed Ratio under systemd, one run) the unit
+took 92 MB before the first load (limit 1536M), 744 MB after the first question and 798 MB at most after questions by meaning; the
+memory after the idle release is not measured there. The test process of the CI tests took up to 965 MB with the model loaded and
+280 to 420 MB after release (six rounds). The unit's limit is `MEMORY_MAX=1536M`.
 
 **Telemetry of ONNX Runtime**, the library that runs the model (package 1.31.0): its Linux libraries read `ORT_DISABLE_TELEMETRY`, which
 switches the telemetry off as ONNX Runtime documents it; `ratio.env` sets it and Ratio sets it again in its process before the
@@ -214,5 +220,6 @@ service before, start it afterwards).
 ## Before the server is reachable
 
 - A security review of the server mode, the unit and the proxy.
-- Not verified: the embedding model on a real server (memory, time, return of memory after release; CI runs it in the test host only), a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
+- Not verified: the embedding model on a real server (memory, time, return of memory after release; CI runs it in the test host and
+  in the rehearsal on a runner), a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
   up), upgrade and rollback with a new database migration, real memory use, a connection from Ratio to another app on the server.
