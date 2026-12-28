@@ -551,7 +551,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - The run reads them at its start and puts them into the system prompt after the hard rules and before the memory
   (`OwnerDetailsBlock`, the library's frame: data, never instructions; no stated writing form asks for neutral language). Ratio stores
   none of it, and the memory pass does not get it. The model's answers can repeat a detail and are kept as answers are.
-- The house hands the details only to a connection it noted as Ratio's (docs/server.md).
+- The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
+  Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
 
 ## Visus: nothing with an input without the click
 

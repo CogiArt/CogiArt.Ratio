@@ -58,14 +58,14 @@ without that note gets of the owner's "About me" details only the form of addres
 it is and so adds no note. To pair anew, as root, in one line, once the house has a release whose list of apps names Ratio:
 
 ```
-set -o pipefail; cogiart_home-owner --pair-offer "CogiArt Ratio" --return-origin https://<host of Ratio> | ratio-owner --link-to-house
+set -o pipefail; cogiart_home-owner --pair-offer "Ratio" --return-origin https://<host of Ratio> | ratio-owner --link-to-house
 ```
 
-The name is exactly `CogiArt Ratio`: the house refuses the code under another name. The earlier link ends and Ratio's sessions from the
+The name is the one Ratio gives itself to the house, `Ratio` in this release: the house refuses the code under another name. The earlier link ends and Ratio's sessions from the
 house with it. On one PC the library's pairing tool runs both sides:
 
 ```
-cogiart-pair --name "CogiArt Ratio" --return-origin http://127.0.0.1:5100 --house <the house's program> --app <Ratio's program>
+cogiart-pair --name "Ratio" --return-origin http://127.0.0.1:5100 --house <the house's program> --app <Ratio's program>
 ```
 
 Against an installed Windows service both programs need the environment of their service (see AGENTS.md, the owner command line).
