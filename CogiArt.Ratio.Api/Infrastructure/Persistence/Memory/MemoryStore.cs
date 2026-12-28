@@ -57,7 +57,7 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
     private async Task<MemoryCandidate?> AddCandidateCoreAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
     {
         if (candidate.Origin == MemoryCandidateOrigin.Proposed && (await IsKnownTextAsync(candidate.OwnerId, candidate.ProposedText, cancellationToken)
-            || await IsRejectedSentenceAsync(candidate.OwnerId, candidate.OriginQuote, cancellationToken)))
+            || await IsRejectedSentenceAsync(candidate, cancellationToken)))
         {
             return null;
         }
@@ -67,14 +67,16 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return candidate;
     }
 
-    private async Task<bool> IsRejectedSentenceAsync(int ownerId, string quote, CancellationToken cancellationToken)
+    private async Task<bool> IsRejectedSentenceAsync(MemoryCandidate proposal, CancellationToken cancellationToken)
     {
         var rejected = await db.Set<MemoryCandidate>().AsNoTracking()
-            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Rejected
-                && candidate.Origin == MemoryCandidateOrigin.Proposed)
-            .Select(candidate => candidate.OriginQuote)
+            .Where(candidate => candidate.OwnerId == proposal.OwnerId && candidate.Status == MemoryCandidateStatus.Rejected
+                && candidate.Origin == MemoryCandidateOrigin.Proposed && candidate.IsOwnerFact == proposal.IsOwnerFact)
             .ToListAsync(cancellationToken);
-        return rejected.Any(known => SameText(known, quote));
+        return rejected.Any(known => SameText(known.OriginQuote, proposal.OriginQuote)
+            && (!proposal.IsOwnerFact
+                || (known.AboutField == proposal.AboutField
+                    && (proposal.AboutField is not null || SameText(known.ProposedText, proposal.ProposedText)))));
     }
 
     private async Task<bool> IsKnownTextAsync(int ownerId, string text, CancellationToken cancellationToken)
@@ -169,7 +171,7 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         }
 
         var fact = candidate?.IsOwnerFact == true && activation.Kind == MemoryKind.Preference;
-        if (fact ? !FitsFacts(remaining, text) : !FitsGroup(remaining, activation.Kind, MemoryPromptBlock.Entry(text, MemoryOrigins.IsPasted(activation.Origin))))
+        if (fact ? !FitsFacts(remaining, MemoryPromptBlock.Entry(text, MemoryOrigins.IsPasted(activation.Origin))) : !FitsGroup(remaining, activation.Kind, MemoryPromptBlock.Entry(text, MemoryOrigins.IsPasted(activation.Origin))))
         {
             return new MemoryActivationResult(MemoryOutcome.CapReached, null);
         }
@@ -269,7 +271,7 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
 
         var staysInGroup = MemoryKinds.IsAnchored(newKind) == MemoryKinds.IsAnchored(item.Kind);
         var stillFact = item.IsOwnerFact && newKind == MemoryKind.Preference;
-        if (stillFact ? !FitsFacts(others, trimmed) : !FitsGroup(others, newKind, MemoryPromptBlock.Entry(trimmed, MemoryOrigins.IsPasted(origin)), staysInGroup))
+        if (stillFact ? !FitsFacts(others, MemoryPromptBlock.Entry(trimmed, MemoryOrigins.IsPasted(origin))) : !FitsGroup(others, newKind, MemoryPromptBlock.Entry(trimmed, MemoryOrigins.IsPasted(origin)), staysInGroup))
         {
             return MemoryOutcome.CapReached;
         }
@@ -471,11 +473,11 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return staysInGroup || others.Count(item => MemoryKinds.IsAnchored(item.Kind)) < MemoryLimits.AnchoredMaxActive;
     }
 
-    private static bool FitsFacts(IReadOnlyList<MemoryItem> others, string text)
+    private static bool FitsFacts(IReadOnlyList<MemoryItem> others, string entry)
     {
         var facts = others.Where(item => item.IsOwnerFact).ToList();
         return facts.Count < MemoryLimits.OwnerFactsMaxItems
-            && facts.Sum(item => item.Text.Length) + text.Length + MemoryLimits.OwnerFactsLineOverhead * (facts.Count + 1) <= MemoryLimits.OwnerFactsBlockMaxChars;
+            && facts.Sum(item => MemoryPromptBlock.Entry(item).Length) + entry.Length + MemoryLimits.OwnerFactsLineOverhead * (facts.Count + 1) <= MemoryLimits.OwnerFactsBlockMaxChars;
     }
 
     private static bool IsValidText(string text) => text.Length > 0 && text.Length <= MemoryLimits.ItemMaxChars;

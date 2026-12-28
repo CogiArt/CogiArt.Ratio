@@ -18,10 +18,11 @@ public static partial class MemoryQuote
 
     /// <param name="quote">The quote from the pass</param>
     /// <param name="normalizedSpeech">The owner's speech, already normalised</param>
-    public static bool Occurs(string quote, string normalizedSpeech)
+    /// <param name="minChars">The fewest characters a quote needs; a fact about the owner may be one short word</param>
+    public static bool Occurs(string quote, string normalizedSpeech, int minChars = MemoryLimits.QuoteMinChars)
     {
         var normalized = Normalize(quote);
-        return normalized.Length >= MemoryLimits.QuoteMinChars && normalizedSpeech.Contains(normalized, StringComparison.Ordinal);
+        return normalized.Length >= minChars && normalizedSpeech.Contains(normalized, StringComparison.Ordinal);
     }
 
     /// <param name="text">A stored or proposed text</param>

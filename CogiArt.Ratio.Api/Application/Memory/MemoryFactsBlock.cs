@@ -24,7 +24,7 @@ public static class MemoryFactsBlock
         var included = new List<MemoryItem>();
         foreach (var fact in facts.Reverse().Take(MemoryLimits.OwnerFactsMaxItems))
         {
-            var line = string.Format(CultureInfo.InvariantCulture, MemoryTexts.PromptBlockLine, MemoryQuote.Normalize(fact.Text)) + LineBreak;
+            var line = string.Format(CultureInfo.InvariantCulture, MemoryTexts.PromptBlockLine, MemoryQuote.Normalize(MemoryPromptBlock.Entry(fact))) + LineBreak;
             if (lines.Length + line.Length <= MemoryLimits.OwnerFactsBlockMaxChars)
             {
                 lines.Append(line);

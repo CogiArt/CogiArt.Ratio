@@ -59,7 +59,8 @@ public static class MemoryTexts
         "kind Preference, text one short English sentence, keywords []. aboutField is Name, Gender, Town or Country when the fact says " +
         "exactly that, otherwise null. Never give a postal code, a street or a phone number, and never a fact about health, faith, " +
         "politics, love life, origin or money troubles. When you do not understand a short answer, give no entry for it. " +
-        "All other entries have aboutOwner = false.\n" +
+        "Give the town and the country as separate entries. A single word that names only a gender is a fact with aboutField Gender. " +
+        "From a single proper name alone, guess nothing. All other entries have aboutOwner = false.\n" +
         "Never repeat an active item.\n" +
         "Answer with JSON only, no other text: {\"entries\":[{\"kind\":\"OneOff|Preference|Rule|Project|Decision\",\"text\":\"...\",\"quote\":\"...\"," +
         "\"replacesItemId\":null,\"command\":false,\"pastedMarker\":null,\"keywords\":[],\"aboutOwner\":false,\"aboutField\":null}]}, at most 3 entries " +

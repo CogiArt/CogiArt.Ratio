@@ -258,8 +258,9 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, AboutMeDetails details, HashSet<string> seen,
         List<Guid> proposals, CancellationToken cancellationToken)
     {
-        if (!MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech) || AboutOwnerFields.AtHouse(details, entry.AboutField)
-            || !seen.Add(MemoryQuote.DuplicateKey(entry.Text)))
+        var text = entry.AboutField is null ? entry.Text : MemoryFactText.WithoutDigits(entry.Text);
+        if (!MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech, MemoryLimits.FactQuoteMinChars) || AboutOwnerFields.AtHouse(details, entry.AboutField)
+            || MemoryFactText.HasPhoneNumber(entry.Text) || text.Length == 0 || !seen.Add(MemoryQuote.DuplicateKey(text)))
         {
             return Dropped(entry);
         }
@@ -268,7 +269,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             ? named
             : (Guid?)null;
         var proposal = await AddCandidateAsync(
-            request, readUtc, MemoryKind.Preference, entry.Text, entry with { ReplacesItemId = replaces }, [], MemoryCandidateOrigin.Proposed, cancellationToken);
+            request, readUtc, MemoryKind.Preference, text, entry with { ReplacesItemId = replaces }, [], MemoryCandidateOrigin.Proposed, cancellationToken);
         if (proposal is null)
         {
             return Dropped(entry);
