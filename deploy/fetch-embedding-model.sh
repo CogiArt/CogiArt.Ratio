@@ -16,6 +16,7 @@ readonly source="https://huggingface.co/ibm-granite/$name/resolve/$revision"
 readonly files=(
   "onnx/model.onnx 68e592b160673d30250824c1116bc6ab33f70efb22b97c9e1d7ce1e69c1c9d70"
   "tokenizer.json 4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f"
+  "LICENSE cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 )
 
 target="${1:?model folder}"
@@ -41,6 +42,5 @@ for entry in "${files[@]}"; do
   mv "$file.part" "$file"
 done
 
-download LICENSE "$target/LICENSE"
 chmod -R a+rX,go-w "$target"
 echo "The embedding model is in $target."

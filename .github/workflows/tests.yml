@@ -71,7 +71,15 @@ jobs:
           RATIO_EMBEDDING_MODEL_DIR: ${{ runner.temp }}/embedding-model
         run: >-
           dotnet test CogiArt.Ratio.slnx --no-build --configuration Release
-          --filter "FullyQualifiedName~Memory.Embedding" --logger "console;verbosity=detailed"
+          --filter "FullyQualifiedName~Memory.Embedding&FullyQualifiedName!~ModelMemoryTests" --logger "console;verbosity=detailed"
+          --blame-hang-timeout 5m --blame-hang-dump-type none
+      # Alone in its own test host, so that the numbers are of the model
+      - name: Memory of the embedding model
+        env:
+          RATIO_EMBEDDING_MODEL_DIR: ${{ runner.temp }}/embedding-model
+        run: >-
+          dotnet test CogiArt.Ratio.slnx --no-build --configuration Release
+          --filter "FullyQualifiedName~ModelMemoryTests" --logger "console;verbosity=detailed"
           --blame-hang-timeout 5m --blame-hang-dump-type none
 
   dotnet-windows:
