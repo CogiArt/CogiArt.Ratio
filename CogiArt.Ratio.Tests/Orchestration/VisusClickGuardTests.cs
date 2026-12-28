@@ -34,6 +34,7 @@ public class VisusClickGuardTests
         Pending(run).ShouldBe(0);
         bed.Peer!.CalledTools.ShouldBeEmpty();
         bed.Llm.Requests[^1].Message.ShouldContain("Refused");
+        run.GetProperty("calls")[0].GetProperty("kind").GetString().ShouldBe("NeedsAsk");
     }
 
     [TestCase(true)]

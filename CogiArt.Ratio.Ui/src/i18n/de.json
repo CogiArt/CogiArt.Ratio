@@ -34,6 +34,7 @@
   "ratio.bar.unreachable": "Ratio antwortet nicht.",
   "ratio.call-line.answer-error": "{{app}} hat mit einem Fehler geantwortet, darum fehlen die Angaben von dort.",
   "ratio.call-line.looked": "In {{app}} nachgesehen.",
+  "ratio.call-line.needs-ask": "Ratio hat ein Werkzeug von {{app}} nicht aufgerufen; stell es auf „Jedes Mal fragen“, dann kannst du den Aufruf mit einem Klick erlauben.",
   "ratio.call-line.no-access": "Ratio darf {{app}} im Moment nicht nutzen, darum fehlen die Angaben von dort. Prüfe die Verbindung in den Einstellungen.",
   "ratio.call-line.no-answer": "{{app}} hat nicht geantwortet, darum fehlen die Angaben von dort.",
   "ratio.call-line.no-such-tool": "Ratio hat etwas gesucht, das keine verbundene App anbietet.",

@@ -63,6 +63,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <summary>True when earlier messages of the conversation are missing in this run or in one it continues.</summary>
     public bool HistoryCut { get; init; }
 
+    /// <summary>The owner's details a call to another party may not carry without a click, as read at the run's start.</summary>
+    public IReadOnlyList<string> OwnerValues { get; set; } = [];
+
     /// <summary>
     /// True once content that is not the owner's own words entered the conversation (pasted text, a tool call, a remembered item of
     /// pasted origin in the prompt); a continued run keeps it.

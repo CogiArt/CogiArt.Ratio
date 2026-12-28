@@ -31,7 +31,7 @@ export type CallNoticeKind =
   | 'JobEmptyText';
 export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
-  | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked';
+  | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked' | 'NeedsAsk';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -154,6 +154,7 @@ export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   PartlyWithheld: 'ratio.call-line.partly-withheld',
   NotReached: 'ratio.call-line.not-reached',
   WeatherLooked: 'ratio.call-line.weather-looked',
+  NeedsAsk: 'ratio.call-line.needs-ask',
 };
 
 export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {

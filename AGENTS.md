@@ -561,6 +561,10 @@ strict reading as the library's). Any other call of a Visus tool waits as a card
 that reaches outside) or, when the tool is set to run without asking and no foreign text is in the run, is not made. Guards:
 `VisusClickGuardTests`, `ToolCallPathGuardTests`.
 
+A tool of an app that is none of Ratio's own is held to the same rule when its input holds the owner's town, work place or whole call
+name as a word (`OwnerDetailValues`): it waits as a card or is not made. The refusal line tells the owner to set the tool to ask.
+Guard: `OwnerDetailOutwardGuardTests`.
+
 ## Memory, stage 1: preferences and rules (2026-12-19)
 
 Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `docs/plans/2026-12-19-memory-preferences-and-rules.md`.
