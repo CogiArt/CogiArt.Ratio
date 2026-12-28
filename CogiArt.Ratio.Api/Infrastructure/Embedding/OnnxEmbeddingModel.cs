@@ -146,7 +146,13 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 
     private void Unload()
     {
-        _session?.Dispose();
+        if (_session is null)
+        {
+            return;
+        }
+
+        _session.Dispose();
         _session = null;
+        NativeHeap.Trim();
     }
 }
