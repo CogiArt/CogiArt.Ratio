@@ -233,13 +233,15 @@ promise that 1G is enough.
 The script (needs `curl`) takes the files at a pinned revision, keeps them only with the pinned SHA-256 and puts the licence text
 beside them. While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords
 only and Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and
-released after ten idle minutes. In the CI rehearsal's earlier form (`deploy/test/model.sh`: installed Ratio under systemd, five
-entries, three runs) the unit took about 0.1 GB before the first load (limit 1536M), about 0.75 GB after the first question and
-about 0.8 GB at most after questions by meaning; the memory after the idle release was not measured. The rehearsal now runs with 500
-entries and prints the unit's memory also after the idle release; its figures are not recorded here yet. The test process of the CI
-tests, which holds other things too, took about 0.7 to 1.1 GB with the model loaded and 0.25 to 0.5 GB after release (several
-runs). The unit's limit is
-`MEMORY_MAX=1536M`.
+released after ten idle minutes. In the CI rehearsal (`deploy/test/model.sh`: installed Ratio under systemd, 500 entries, one
+run on 2026-12-28, a runner and no real server) the unit took about 0.1 GB before the first load, 0.75 to 0.86 GB with the model
+loaded, about 0.4 GB after the idle release and 1.1 GB at most after the model was loaded again. The test process of the CI tests,
+which holds other things too, took about 0.7 to 1.1 GB with the model loaded and 0.25 to 0.5 GB after release (several runs). The
+unit's limit is `MEMORY_MAX=1536M`.
+
+In the same run both searches of a follow-up question took 24 ms together (median of five). The first question after the idle
+release took 1.06 s for both, 1.03 s of it for loading the model; the limit is 2 s. A server that has to read the model file from a
+slow disk first may pass it: that one question is then answered with keywords only, while the load goes on for the next one.
 
 **Telemetry of ONNX Runtime**, the library that runs the model (package 1.31.0): its Linux libraries read `ORT_DISABLE_TELEMETRY`, which
 switches the telemetry off as ONNX Runtime documents it; `ratio.env` sets it and Ratio sets it again in its process before the
