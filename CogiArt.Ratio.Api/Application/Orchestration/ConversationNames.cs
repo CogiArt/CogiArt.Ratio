@@ -3,12 +3,12 @@
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// The names of a whole conversation from the names each of its runs keeps: a placeholder with two different values is left out.
+/// The names of a whole conversation from the names each of its runs keeps: a placeholder with two different values or without one is empty.
 /// </summary>
 public static class ConversationNames
 {
     /// <param name="runs">The runs of one conversation</param>
-    /// <returns>The known names; null when no run was given any</returns>
+    /// <returns>The names, empty for unknown; null when no run was given any</returns>
     public static IReadOnlyDictionary<string, string>? Of(IEnumerable<OrchestrationRunState> runs)
     {
         Dictionary<string, string?>? names = null;
@@ -18,6 +18,6 @@ public static class ConversationNames
             ReadableNames.Add(names, more);
         }
 
-        return names is null ? null : ReadableNames.Known(names);
+        return names is null ? null : ReadableNames.ForOwner(names);
     }
 }

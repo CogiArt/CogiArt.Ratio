@@ -8,24 +8,36 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// The names another app gives beside its answer, placeholder by placeholder, as Ratio keeps them: only for the owner's eyes, never for
-/// a model, a log or another app. A placeholder is a kind of up to eight capitals, four digits and an optional part, whatever the kind;
-/// a value is one visible line, capped. A placeholder that stood for two different values is unknown for good (null).
+/// a model, a log or another app. Only the placeholders of names are taken: the kind, four digits and an optional part; a value is one
+/// visible line, capped. A placeholder that came without a usable value, or stood for two different values, is unknown for good (null).
 /// </summary>
 public static partial class ReadableNames
 {
     public const int MaxEntries = 200;
     public const int MaxValueChars = 200;
 
+    private const string AcceptedKind = "NAME";
+    private const string NamePattern = AcceptedKind + "-[0-9]{4}(?:-[0-9])?";
     private const string PlaceholderPattern = "[A-Z]{2,8}-[0-9]{4}(?:-[0-9])?";
 
-    /// <summary>The entries worth keeping, cleaned.</summary>
+    /// <summary>
+    /// The name placeholders, cleaned; null for one without a usable value and for every name beyond <see cref="MaxEntries"/>.
+    /// </summary>
     /// <param name="given">The entries as the other app gave them</param>
-    public static IReadOnlyDictionary<string, string> Clean(IReadOnlyDictionary<string, string> given) =>
-        given.Where(entry => Placeholder().IsMatch(entry.Key))
-            .Select(entry => (entry.Key, Value: Line(entry.Value)))
-            .Where(entry => entry.Value.Length > 0)
-            .Take(MaxEntries)
-            .ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
+    public static IReadOnlyDictionary<string, string?> Clean(IReadOnlyDictionary<string, string> given)
+    {
+        var kept = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var known = 0;
+        foreach (var (placeholder, value) in given.Where(entry => Placeholder().IsMatch(entry.Key)))
+        {
+            var line = Line(value);
+            var isKnown = line.Length > 0 && known < MaxEntries;
+            kept[placeholder] = isKnown ? line : null;
+            known += isKnown ? 1 : 0;
+        }
+
+        return kept;
+    }
 
     /// <param name="names">The names so far; null stands for unknown</param>
     /// <param name="more">Further entries; a different value makes the placeholder unknown</param>
@@ -39,10 +51,11 @@ public static partial class ReadableNames
         }
     }
 
-    /// <summary>The placeholders whose value is known.</summary>
+    /// <summary>The names as the owner's view carries them: an unknown placeholder comes with an empty value, so it takes an
+    /// earlier name of an older view away.</summary>
     /// <param name="names">The names, with null for unknown</param>
-    public static IReadOnlyDictionary<string, string> Known(IReadOnlyDictionary<string, string?> names) =>
-        names.Where(entry => entry.Value is not null).ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal);
+    public static IReadOnlyDictionary<string, string> ForOwner(IReadOnlyDictionary<string, string?> names) =>
+        names.ToDictionary(entry => entry.Key, entry => entry.Value ?? string.Empty, StringComparer.Ordinal);
 
     /// <summary>Where a text may be cut at <paramref name="length"/>: before a placeholder the cut would go through.</summary>
     /// <param name="text">The text</param>
@@ -95,7 +108,7 @@ public static partial class ReadableNames
         return line.ToString();
     }
 
-    [GeneratedRegex("^" + PlaceholderPattern + "$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^" + NamePattern + "$", RegexOptions.CultureInvariant)]
     private static partial Regex Placeholder();
 
     [GeneratedRegex(PlaceholderPattern, RegexOptions.CultureInvariant)]

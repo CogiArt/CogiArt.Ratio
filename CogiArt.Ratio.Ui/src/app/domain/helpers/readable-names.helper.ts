@@ -21,7 +21,7 @@ export function conversationNames(runs: readonly { readonly names?: ReadableName
     names.set(placeholder, !names.has(placeholder) || names.get(placeholder) === value ? value : null);
   }
 
-  return Object.fromEntries([...names].filter((entry): entry is [string, string] => entry[1] !== null));
+  return Object.fromEntries([...names].filter((entry): entry is [string, string] => !!entry[1]));
 }
 
 export function placeholderNumbers(texts: readonly string[]): ReadonlyMap<string, number> {
@@ -51,7 +51,8 @@ export function shownText(
 
   return text.replace(PLACEHOLDER, (whole, placeholder: string, kind: string, part?: string, ending?: string) => {
     const full = placeholder + (part ?? '');
-    if (Object.hasOwn(names, full)) return (formatted ? plain(names[full]) : names[full]) + (ending ?? '');
+    const name = Object.hasOwn(names, full) ? names[full] : '';
+    if (name) return (formatted ? plain(name) : name) + (ending ?? '');
     if (!LABELLED_PLACEHOLDER_KINDS.includes(kind)) return whole;
 
     return translate(PLACEHOLDER_LABEL_KEY_PREFIX + kind, { number: numbers.get(placeholder) ?? 1 });

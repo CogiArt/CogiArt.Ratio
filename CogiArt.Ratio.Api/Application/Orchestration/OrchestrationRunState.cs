@@ -617,7 +617,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             _names ??= new Dictionary<string, string?>(StringComparer.Ordinal);
-            ReadableNames.Add(_names, clean.Select(entry => new KeyValuePair<string, string?>(entry.Key, entry.Value)));
+            ReadableNames.Add(_names, clean);
         }
     }
 

@@ -81,8 +81,28 @@ public class ReadableNamesApiTests
 
         var next = await bed.RunAsync("Again?", first);
 
-        NamesOf(next).ShouldBeEmpty();
-        NamesOf(await bed.ReadAsync(first)).ShouldBeEmpty();
+        var unknown = new Dictionary<string, string> { [Token] = string.Empty };
+        NamesOf(next).ShouldBe(unknown);
+        NamesOf(await bed.ReadAsync(first)).ShouldBe(unknown);
+    }
+
+    [Test]
+    public async Task A_placeholder_given_without_a_value_after_a_restart_takes_the_earlier_name_away()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await using var auditus = await PairAsync(bed, Name);
+        Script(bed, Answer);
+        var first = (await bed.RunAsync("What came in?")).GetProperty("id").GetGuid();
+        await bed.MemorySettledAsync(first);
+        await bed.RestartAsync();
+        auditus.OnCall = _ => Notes(string.Empty);
+        Script(bed, Answer);
+
+        var next = await bed.RunAsync("Again?", first);
+
+        NamesOf(next).ShouldBe(new Dictionary<string, string> { [Token] = string.Empty });
+        next.GetRawText().ShouldNotContain(Sentinel);
+        (await bed.Client.GetStringAsync(ConversationsPath)).ShouldNotContain(Sentinel);
     }
 
     [Test]

@@ -40,6 +40,7 @@ public class ConnectQuestionTests
         question.ShouldContain("masks the names and addresses it recognizes; names in the text of a note or in a subject can stay readable");
         question.ShouldContain("changes nothing");
         question.ShouldContain("keeps recognized names with the conversation, so server backups contain them too");
+        question.ShouldContain("A name you type yourself goes to that provider");
         question.ShouldContain("goes to the provider of the language model");
     }
 

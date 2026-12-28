@@ -35,6 +35,12 @@ describe('readable names', () => {
     expect(show('NAME-0001 wrote', names)).toBe('# **Vera** [x](y) `z` | wrote');
   });
 
+  it('labels a placeholder that came without a value, also when an earlier run had a name for it', () => {
+    expect(show('NAME-0412 wrote.', { 'NAME-0412': '' })).toBe('NAME 1 wrote.');
+    expect(conversationNames([{ names: { 'NAME-0001': 'Vera' } }, { names: { 'NAME-0001': '' } }])).toEqual({});
+    expect(conversationNames([{ names: { 'NAME-0001': '' } }])).toEqual({});
+  });
+
   it('merges the names of the runs and drops a placeholder with two values', () => {
     expect(conversationNames([{}, {}])).toBeUndefined();
     expect(conversationNames([{}, { names: { 'NAME-0001': 'Vera' } }])).toEqual({ 'NAME-0001': 'Vera' });

@@ -10,7 +10,7 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 public class ReadableNamesRulesTests
 {
     [Test]
-    public void Only_placeholders_of_the_token_shape_are_kept_whatever_their_kind()
+    public void Only_name_placeholders_of_the_token_shape_are_kept()
     {
         var kept = ReadableNames.Clean(new Dictionary<string, string>
         {
@@ -18,7 +18,7 @@ public class ReadableNamesRulesTests
             ["ISO-9001x"] = "no", ["name-0001"] = "no", ["NAME-12"] = "no", ["free text"] = "no",
         });
 
-        kept.Keys.ShouldBe(["NAME-0412", "NAME-0412-1", "MAIL-0001"], ignoreOrder: true);
+        kept.Keys.ShouldBe(["NAME-0412", "NAME-0412-1"], ignoreOrder: true);
     }
 
     [Test]
@@ -31,19 +31,20 @@ public class ReadableNamesRulesTests
         });
 
         kept["NAME-0001"].ShouldBe("Vera Testname");
-        kept.ShouldNotContainKey("NAME-0002");
+        kept["NAME-0002"].ShouldBeNull();
     }
 
     [Test]
-    public void Long_values_and_many_entries_are_cut()
+    public void Long_values_are_cut_and_names_beyond_the_cap_are_unknown()
     {
         var many = Enumerable.Range(0, ReadableNames.MaxEntries + 20)
             .ToDictionary(index => $"NAME-{index:D4}", _ => new string('a', ReadableNames.MaxValueChars + 20));
 
         var kept = ReadableNames.Clean(many);
 
-        kept.Count.ShouldBe(ReadableNames.MaxEntries);
-        kept.Values.ShouldAllBe(value => value.Length == ReadableNames.MaxValueChars);
+        kept.Count.ShouldBe(many.Count);
+        kept.Values.OfType<string>().Count().ShouldBe(ReadableNames.MaxEntries);
+        kept.Values.OfType<string>().ShouldAllBe(value => value.Length == ReadableNames.MaxValueChars);
     }
 
     [Test]
@@ -55,7 +56,18 @@ public class ReadableNamesRulesTests
         ReadableNames.Add(names, [new("NAME-0001", "Otto"), new("NAME-0002", "Otto")]);
         ReadableNames.Add(names, [new("NAME-0001", "Vera")]);
 
-        ReadableNames.Known(names).ShouldBe(new Dictionary<string, string> { ["NAME-0002"] = "Otto" });
+        ReadableNames.ForOwner(names).ShouldBe(new Dictionary<string, string> { ["NAME-0001"] = string.Empty, ["NAME-0002"] = "Otto" });
+    }
+
+    [Test]
+    public void A_placeholder_given_without_a_value_is_unknown_also_against_an_earlier_name()
+    {
+        var names = new Dictionary<string, string?>(StringComparer.Ordinal);
+
+        ReadableNames.Add(names, [new("NAME-0001", "Vera")]);
+        ReadableNames.Add(names, ReadableNames.Clean(new Dictionary<string, string> { ["NAME-0001"] = string.Empty }));
+
+        ReadableNames.ForOwner(names).ShouldBe(new Dictionary<string, string> { ["NAME-0001"] = string.Empty });
     }
 
     [Test]
