@@ -202,7 +202,7 @@ only and Ratio's log says why. The folder is in no backup: fetch it again on a n
 released after ten idle minutes. In the CI rehearsal (`deploy/test/model.sh`: installed Ratio under systemd, one run) the unit
 took 92 MB before the first load (limit 1536M), 744 MB after the first question and 798 MB at most after questions by meaning; the
 memory after the idle release is not measured there. The test process of the CI tests, which holds other things too, reached between 884 and 1096 MB with the model loaded in different
-runs, and 280 to 420 MB after release (six rounds). The unit's limit is `MEMORY_MAX=1536M`.
+runs, and 280 to 434 MB after release (two runs of six rounds). The unit's limit is `MEMORY_MAX=1536M`.
 
 **Telemetry of ONNX Runtime**, the library that runs the model (package 1.31.0): its Linux libraries read `ORT_DISABLE_TELEMETRY`, which
 switches the telemetry off as ONNX Runtime documents it; `ratio.env` sets it and Ratio sets it again in its process before the
