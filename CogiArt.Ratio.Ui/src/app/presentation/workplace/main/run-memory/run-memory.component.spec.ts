@@ -6,7 +6,8 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY_RUN_MEMORY } from '../../../../domain/constants/memory.constants';
-import { activeItem } from '../../../../testing/memory-fixtures.testing';
+import { activeItem, memoryCandidate } from '../../../../testing/memory-fixtures.testing';
+import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
 import { RunMemoryComponent } from './run-memory.component';
 
 describe('RunMemoryComponent', () => {
@@ -21,6 +22,18 @@ describe('RunMemoryComponent', () => {
 
     expect(shown('Preference', 'Rule')).toBe(false);
     expect(shown('Preference', 'Project')).toBe(true);
+  });
+
+  it('counts a fact about the owner as memory use and points to About me under its suggestion', async () => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, activeItems: [activeItem({ isFact: true })], offered: [memoryCandidate({ isFact: true })] });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.ratio-run-memory-active')).not.toBeNull();
+    expect(element.querySelector('.ratio-run-memory-active .ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.owner-fact');
+    expect(element.querySelector('.ratio-run-memory-about-me')?.textContent).toContain('ratio.memory.about-me-hint');
   });
 
   it('names the word or the meaning that chose an item', async () => {

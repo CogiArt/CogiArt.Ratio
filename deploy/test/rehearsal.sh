@@ -142,6 +142,8 @@ ratio-install-release --rollback || fail "rollback"
 expect "$(current)" "$first" "rollback"
 expect "$(web /health)" 200 "health after rollback"
 owner login
+# A release before this one writes memory rows without the newer columns: the database has to fill them itself.
+expect "$(sql "SELECT count(*) FROM information_schema.columns WHERE column_name = 'is_owner_fact' AND column_default = 'false'")" 2 "defaults for an older release"
 
 echo
 echo "All checks passed."

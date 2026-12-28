@@ -26,6 +26,8 @@ internal static class MemoryModelConfiguration
             entity.Property(item => item.OriginQuote).HasMaxLength(MemoryLimits.QuoteMaxChars);
             entity.Property(item => item.Keywords).HasColumnType(MemoryTables.KeywordsColumnType).IsRequired().HasDefaultValueSql(MemoryTables.KeywordsDefaultSql);
             entity.Property(item => item.UseCount).HasDefaultValue(0);
+            entity.Property(item => item.IsOwnerFact).HasDefaultValue(false);
+            entity.Property(item => item.AboutField).HasConversion<string>().HasMaxLength(MemoryLimits.EnumMaxLength);
             entity.HasIndex(item => new { item.OwnerId, item.Status }).HasDatabaseName(MemoryTables.ItemsOwnerStatusIndex);
         });
 
@@ -39,6 +41,8 @@ internal static class MemoryModelConfiguration
             entity.Property(candidate => candidate.ProposedText).HasMaxLength(MemoryLimits.ItemMaxChars);
             entity.Property(candidate => candidate.OriginQuote).HasMaxLength(MemoryLimits.QuoteMaxChars);
             entity.Property(candidate => candidate.Keywords).HasColumnType(MemoryTables.KeywordsColumnType).IsRequired().HasDefaultValueSql(MemoryTables.KeywordsDefaultSql);
+            entity.Property(candidate => candidate.IsOwnerFact).HasDefaultValue(false);
+            entity.Property(candidate => candidate.AboutField).HasConversion<string>().HasMaxLength(MemoryLimits.EnumMaxLength);
             entity.HasIndex(candidate => new { candidate.OwnerId, candidate.Status }).HasDatabaseName(MemoryTables.CandidatesOwnerStatusIndex);
         });
     }

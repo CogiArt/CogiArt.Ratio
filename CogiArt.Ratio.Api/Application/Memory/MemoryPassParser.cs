@@ -2,13 +2,14 @@
 
 using System.Text.Json;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// Parses the pass output strictly: the root holds only <c>entries</c>; each entry only <c>kind</c>, <c>text</c>, <c>quote</c>,
 /// <c>command</c> (required) and <c>replacesItemId</c>, <c>pastedMarker</c>, <c>keywords</c> (optional, may be null; keywords an array of strings, kept only for a project or decision, never counted or measured here: the pass cleans them); at most
-/// <see cref="MemoryLimits.PassMaxEntries"/> entries; a preference or rule without a pasted marker needs a text. Anything else (also an unknown or padded kind, numeric kind text, or a key twice in an object) gives
+/// <see cref="MemoryLimits.PassMaxEntries"/> entries that are not facts about the owner (those, marked <c>aboutOwner</c>, are not counted; an unknown <c>aboutField</c> is none); a preference or rule without a pasted marker needs a text. Anything else (also an unknown or padded kind, numeric kind text, or a key twice in an object) gives
 /// null: the whole output is discarded, never a part. One surrounding code fence is removed first.
 /// </summary>
 public static class MemoryPassParser
@@ -23,8 +24,10 @@ public static class MemoryPassParser
     private const string CommandKey = "command";
     private const string MarkerKey = "pastedMarker";
     private const string KeywordsKey = "keywords";
+    private const string AboutOwnerKey = "aboutOwner";
+    private const string AboutFieldKey = "aboutField";
     private static readonly string[] KindNames = Enum.GetNames<MemoryPassKind>();
-    private static readonly HashSet<string> EntryKeys = [KindKey, TextKey, QuoteKey, ReplacesKey, CommandKey, MarkerKey, KeywordsKey];
+    private static readonly HashSet<string> EntryKeys = [KindKey, TextKey, QuoteKey, ReplacesKey, CommandKey, MarkerKey, KeywordsKey, AboutOwnerKey, AboutFieldKey];
 
     /// <param name="content">The model's answer</param>
     public static IReadOnlyList<MemoryPassEntry>? Parse(string? content)
@@ -39,8 +42,7 @@ public static class MemoryPassParser
             using var document = JsonDocument.Parse(Unfenced(content.Trim()));
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1
-                || !root.TryGetProperty(EntriesKey, out var entries) || entries.ValueKind != JsonValueKind.Array
-                || entries.GetArrayLength() > MemoryLimits.PassMaxEntries)
+                || !root.TryGetProperty(EntriesKey, out var entries) || entries.ValueKind != JsonValueKind.Array)
             {
                 return null;
             }
@@ -56,7 +58,7 @@ public static class MemoryPassParser
                 parsed.Add(entry);
             }
 
-            return parsed;
+            return parsed.Count(entry => !entry.AboutOwner) > MemoryLimits.PassMaxEntries ? null : parsed;
         }
         catch (JsonException)
         {
@@ -80,14 +82,34 @@ public static class MemoryPassParser
         var quote = quoteValue.GetString()!.Trim();
         if (text.Length > MemoryLimits.ItemMaxChars || quote.Length == 0 || quote.Length > MemoryLimits.QuoteMaxChars
             || !TryReplaces(element, out var replaces) || !TryMarker(element, out var marker) || !TryKeywords(element, out var keywords)
-            || (kind != MemoryPassKind.OneOff && marker is null && text.Length == 0))
+            || !TryFlag(element, AboutOwnerKey, out var aboutOwner)
+            || ((aboutOwner || kind != MemoryPassKind.OneOff) && marker is null && text.Length == 0))
         {
             return null;
         }
 
         var anchored = kind is MemoryPassKind.Project or MemoryPassKind.Decision;
-        return new MemoryPassEntry(kind, text, quote, replaces, commandValue.GetBoolean(), marker, anchored ? keywords : []);
+        var fact = aboutOwner && marker is null;
+        return new MemoryPassEntry(kind, text, quote, replaces, commandValue.GetBoolean(), marker, anchored ? keywords : [], fact, fact ? Field(element) : null);
     }
+
+    private static bool TryFlag(JsonElement element, string key, out bool flag)
+    {
+        flag = false;
+        if (!element.TryGetProperty(key, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        flag = value.ValueKind == JsonValueKind.True;
+        return value.ValueKind is JsonValueKind.True or JsonValueKind.False;
+    }
+
+    private static AboutOwnerField? Field(JsonElement element) =>
+        element.TryGetProperty(AboutFieldKey, out var value) && value.ValueKind == JsonValueKind.String
+            && Enum.GetNames<AboutOwnerField>().Contains(value.GetString(), StringComparer.Ordinal)
+            ? Enum.Parse<AboutOwnerField>(value.GetString()!)
+            : null;
 
     private static bool TryKind(string? name, out MemoryPassKind kind)
     {

@@ -11,7 +11,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// </summary>
 public sealed record MemoryCandidateView(
     Guid Id, MemoryKind Kind, string ProposedText, string OriginQuote, IReadOnlyList<string> Keywords, MemoryCandidateOrigin Origin, MemoryCandidateStatus Status,
-    Guid? ReplacesItemId, DateTime CreatedUtc, DateTime ExpiresUtc, string? ReplacesText = null, string? ReplacesQuote = null)
+    Guid? ReplacesItemId, DateTime CreatedUtc, DateTime ExpiresUtc, string? ReplacesText = null, string? ReplacesQuote = null, bool IsFact = false)
 {
     /// <param name="candidate">The stored row</param>
     /// <param name="activeTexts">The texts of the owner's active items by id; the item the candidate names gives the text it replaces, else null</param>
@@ -20,5 +20,6 @@ public sealed record MemoryCandidateView(
         new(candidate.Id, candidate.Kind, candidate.ProposedText, candidate.OriginQuote, candidate.Keywords.ToList(), candidate.Origin, candidate.Status,
             candidate.ReplacesItemId, candidate.CreatedUtc, candidate.ExpiresUtc,
             candidate.ReplacesItemId is { } replaces && activeTexts.TryGetValue(replaces, out var text) ? text : null,
-            candidate.ReplacesItemId is { } replaced && activeQuotes.TryGetValue(replaced, out var quote) ? quote : null);
+            candidate.ReplacesItemId is { } replaced && activeQuotes.TryGetValue(replaced, out var quote) ? quote : null,
+            candidate.IsOwnerFact);
 }

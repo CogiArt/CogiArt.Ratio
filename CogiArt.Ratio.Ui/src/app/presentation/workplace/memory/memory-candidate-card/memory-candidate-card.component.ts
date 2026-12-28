@@ -35,7 +35,7 @@ import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/fr
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
-import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, MemoryKind, ORIGIN_PASTED, REJECT } from '../../../../domain/constants/memory.constants';
+import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT } from '../../../../domain/constants/memory.constants';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
@@ -86,7 +86,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly kindKeys = MEMORY_KIND_KEYS;
   readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED || this.candidate().status === CANDIDATE_EXPIRED);
   readonly hasText = computed(() => this.candidate().proposedText.trim().length > 0);
-  readonly kindKey = computed(() => MEMORY_KIND_KEYS[this.candidate().kind]);
+  readonly kindKey = computed(() => (this.candidate().isFact ? OWNER_FACT_KEY : MEMORY_KIND_KEYS[this.candidate().kind]));
   readonly keywordLine = computed(() => joinKeywords(this.candidate().keywords));
   readonly needsKeywords = computed(() => isAnchoredKind(this.candidate().kind) && this.candidate().keywords.length === 0);
   readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));

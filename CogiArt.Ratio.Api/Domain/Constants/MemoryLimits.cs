@@ -20,13 +20,16 @@ public static class MemoryLimits
     public const int PassMaxEntries = 3;
     public const int PassMaxRejections = 20;
     public const int PassMaxInputChars = 12_000;
-    public const int PassMaxOutputTokens = 1_200;
+    public const int PassMaxOutputTokens = 2_000;
     public const int PassTimeoutSeconds = 60;
     public const int PastedVerbatimMaxChars = ItemMaxChars;
     public const int KeywordsMaxPerItem = 8;
     public const int KeywordMinChars = 2;
     public const int KeywordMaxChars = 40;
     public const int KeywordPrefixMinChars = 4;
+    public const int OwnerFactsMaxItems = 20;
+    public const int OwnerFactsBlockMaxChars = 6_000;
+    public const int OwnerFactsLineOverhead = 3;
     public const int SelectedMaxItems = 6;
     public const int SelectedBlockMaxChars = 3_600;
     public const int SourceQuoteMaxChars = 200;

@@ -44,6 +44,9 @@
     <ratio-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (kept)="saved.set(true)" (declined)="declined.set(true)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
   </section>
 }
+@if (offersFact()) {
+  <p class="ratio-run-memory-notice ratio-run-memory-about-me">{{ 'ratio.memory.about-me-hint' | translate }}</p>
+}
 @if (lapsedNotice()) {
   <p class="ratio-run-memory-lapsed" role="status" aria-live="polite">{{ 'ratio.memory.error.replaced-changed' | translate }}</p>
 }
@@ -53,7 +56,7 @@
     <ul>
       @for (item of memory().activeItems; track item.id) {
         <li>
-          <span class="ratio-memory-kind">{{ kindKeys[item.kind] | translate }}</span>
+          <span class="ratio-memory-kind">{{ (item.isFact ? ownerFactKey : kindKeys[item.kind]) | translate }}</span>
           <span class="ratio-memory-original">
             <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
             {{ item.originQuote }}
