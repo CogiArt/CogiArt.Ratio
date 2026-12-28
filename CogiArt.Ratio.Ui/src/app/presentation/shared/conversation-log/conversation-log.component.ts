@@ -143,7 +143,7 @@ export class ConversationLogComponent {
         run.memory.stored.length +
         (run.status === STOPPED ? 1 : 0),
       0,
-    ),
+    ) + (this.aboutMe() === null ? 0 : 1),
   );
 
   /** The conversation the offer for «About me» is for: the server says it has something, and nothing works or waits in it. */

@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.Auth;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.AspNetCore.Authorization;
@@ -39,6 +40,7 @@ public class AboutMePrefillApiTests
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        (await bed.ReadAsync(run)).GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
         var view = await bed.ReadAsync(await LastRunAsync(bed));
         view.GetProperty("conversationId").GetGuid().ShouldBe(run);
         view.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
@@ -100,12 +102,25 @@ public class AboutMePrefillApiTests
 
         var read = Rules(endpoints, "GET", RunRoutes.ConversationAboutMe);
 
-        read.ShouldNotBeEmpty();
+        read.ShouldContain(rule => rule.Contains(KcAuthOptions.DefaultSchemeName, StringComparison.Ordinal));
         read.ShouldBe(Rules(endpoints, "DELETE", RunRoutes.Conversation));
     }
 
     [Test]
-    public async Task It_is_not_offered_while_Ratio_still_asks_or_when_the_house_holds_the_field()
+    public async Task It_is_not_offered_while_Ratios_last_message_still_asks()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
+        var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+
+        var named = await bed.RunAsync("Zzmira", conversation);
+
+        named.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task It_is_not_offered_when_the_house_holds_the_field()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: services =>
         {

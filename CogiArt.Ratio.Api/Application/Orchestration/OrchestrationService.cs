@@ -329,7 +329,8 @@ public sealed class OrchestrationService(
         }
 
         var runs = store.Conversation(owner.Value, state.ConversationId);
-        var offered = view.Status is not (OrchestrationRunStatus.Working or OrchestrationRunStatus.AwaitingConfirmation)
+        // Only the newest run answers yes, so there is one card.
+        var offered = runs[^1].View().Id == view.Id && view.Status is not (OrchestrationRunStatus.Working or OrchestrationRunStatus.AwaitingConfirmation)
             && await OffersAboutMeAsync(runs, state.ConversationId, view, cancellationToken);
         return view with { Names = ConversationNames.Of(runs), AboutMeOffered = offered };
     }

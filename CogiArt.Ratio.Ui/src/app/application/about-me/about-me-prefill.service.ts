@@ -6,7 +6,6 @@
  */
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { kcBackgroundContext } from '@cogiart/common/core';
 import type { KcAboutMeSuggestion } from '@cogiart/common/frame/outside';
 import { Observable } from 'rxjs';
 import { ABOUT_ME_PAGE } from '../../domain/constants/about-me.constants';
@@ -18,6 +17,6 @@ export class AboutMePrefillService {
 
   read(id: string): Observable<KcAboutMeSuggestion> {
     const url = `${CONVERSATIONS_PATH}/${encodeURIComponent(id)}/${ABOUT_ME_PAGE}`;
-    return this.http.get<KcAboutMeSuggestion>(url, { context: kcBackgroundContext(true) });
+    return this.http.get<KcAboutMeSuggestion>(url);
   }
 }
