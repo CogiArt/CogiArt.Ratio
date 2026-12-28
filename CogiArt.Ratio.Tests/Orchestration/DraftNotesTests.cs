@@ -38,6 +38,8 @@ public class DraftNotesTests
         DraftNotes.Current([Ready], [Connection(accepted: null)]).ShouldBe(sentence);
         DraftNotes.Current([Ready], [Connection(accepted: "another-app")]).ShouldBe(sentence);
         DraftNotes.Current([Ready], [Connection() with { ServerChanged = true }]).ShouldBe(sentence);
+        DraftNotes.Current([Ready], [Connection() with { MadeBySetup = false }]).ShouldBe(sentence);
+        DraftNotes.Current([Ready], [Connection() with { Key = "typed-in" }]).ShouldBe(sentence);
         DraftNotes.Current([Ready], [Connection() with { BaseUrl = "http://127.0.0.1:5091/mcp" }]).ShouldBe(sentence);
     }
 
@@ -69,5 +71,9 @@ public class DraftNotesTests
     private static McpClientConnectionSummary Connection(string? accepted = RatioKnownApps.DictorServerName) =>
         new(
             ConnectionId, "dictor", "Dictor", Address, "1234", DateTime.UtcNow, true, RatioKnownApps.DictorServerName, "1.0.0", accepted,
-            "1.0.0", false, null, null, DateTime.UtcNow, McpClientConnectionStatus.Ok, new McpClientToolCounts(0, 0, 0, 0, 0), false, null);
+            "1.0.0", false, null, null, DateTime.UtcNow, McpClientConnectionStatus.Ok, new McpClientToolCounts(0, 0, 0, 0, 0), false, null)
+        {
+            MadeBySetup = true,
+            Key = DictorConnection.App,
+        };
 }

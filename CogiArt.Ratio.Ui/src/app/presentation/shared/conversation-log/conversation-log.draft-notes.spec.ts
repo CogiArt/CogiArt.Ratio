@@ -189,7 +189,9 @@ describe('the notes about drafts in Dictor', () => {
     expect(view.sentence()).toBe('ratio.draft.asked-back');
   });
 
-  const framed = (chat?: object): Provider[] => [{ provide: KC_FRAME_OUTSIDE, useValue: { chat } }];
+  const framed = (chat?: object, unsaved = false, toast = vi.fn()): Provider[] => [
+    { provide: KC_FRAME_OUTSIDE, useValue: { chat, toast, othersUnsaved: () => unsaved } },
+  ];
 
   function watchFrame() {
     const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
@@ -233,12 +235,32 @@ describe('the notes about drafts in Dictor', () => {
     },
   );
 
-  it('does not move the address of the chat window of a frame', () => {
+  it('asks the main window from the chat window of a frame, by the order id alone, and moves no address', () => {
     serverMode(true);
-    const view = render(ready(URL_A), framed({}));
+    const open = vi.fn();
+    const frame = watchFrame();
+    const view = render(ready(`https://elsewhere.example.org/orders/${ORDER}`), framed({ open }, true));
 
-    expect(view.button()).toBeNull();
-    expect(view.sentence()).toBe(SENTENCE);
+    view.button()!.click();
+
+    expect(open).toHaveBeenCalledExactlyOnceWith('order', ORDER);
+    expect(frame.push).not.toHaveBeenCalled();
+    frame.done();
+  });
+
+  it('stays while another app of the frame holds unsaved input, says so and keeps the button', () => {
+    const toast = vi.fn();
+    const frame = watchFrame();
+    const view = render(ready(URL_A), framed(undefined, true, toast));
+
+    view.button()!.click();
+    view.update();
+
+    expect(frame.push).not.toHaveBeenCalled();
+    expect(frame.popped).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledExactlyOnceWith({ kind: 'hint', text: 'ratio.draft.not-opened-unsaved' });
+    expect(view.button()).not.toBeNull();
+    frame.done();
   });
 
   const askedBack = (url: string | null): RunView => ({ ...answeredRun(RUN_A, 1), drafts: [{ kind: 'AskedBack', url }] });

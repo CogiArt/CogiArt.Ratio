@@ -162,6 +162,7 @@
   "ratio.draft.answer-link": "Rispondi alla domanda in Dictor ({{address}})",
   "ratio.draft.asked-back": "In questa chiamata Dictor ha fatto una domanda e non ha scritto alcuna bozza.",
   "ratio.draft.look-in-dictor": "Cerca la bozza in Dictor.",
+  "ratio.draft.not-opened-unsaved": "Non aperto: in un’altra pagina ci sono dati non salvati.",
   "ratio.draft.open": "Apri la bozza in Dictor ({{address}})",
   "ratio.draft.switch": "Apri la bozza in Dictor",
   "ratio.draft.written": "Dictor ha scritto una bozza.",

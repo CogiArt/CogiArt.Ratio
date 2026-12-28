@@ -95,7 +95,7 @@ public sealed class OrchestrationToolset
         var ownKeys = catalog.Tools.Where(tool => apps.MadeOwn(tool.ConnectionId)).Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
         var draftTargets = catalog.Tools
-            .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
+            .Where(tool => apps.MadeOwn(tool.ConnectionId) && apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                 && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal))
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
         var nameKeys = catalog.Tools.Where(tool => apps.GivesNames(tool.ConnectionId)).Select(tool => tool.ToolKey)

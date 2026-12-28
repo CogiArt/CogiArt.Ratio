@@ -162,6 +162,7 @@
   "ratio.draft.answer-link": "Répondre à la question dans Dictor ({{address}})",
   "ratio.draft.asked-back": "Lors de cet appel, Dictor a posé une question et n’a pas rédigé de brouillon.",
   "ratio.draft.look-in-dictor": "Cherchez le brouillon dans Dictor.",
+  "ratio.draft.not-opened-unsaved": "Pas ouvert : une autre page contient une saisie non enregistrée.",
   "ratio.draft.open": "Ouvrir le brouillon dans Dictor ({{address}})",
   "ratio.draft.switch": "Ouvrir le brouillon dans Dictor",
   "ratio.draft.written": "Dictor a rédigé un brouillon.",

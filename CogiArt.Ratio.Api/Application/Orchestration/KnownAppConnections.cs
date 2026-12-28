@@ -54,7 +54,7 @@ public sealed class KnownAppConnections
                 }
             }
 
-            if (app.Name == RatioKnownApps.Dictor && DictorWebBase.Of(connection.BaseUrl) is { } webBase)
+            if (app.Name == RatioKnownApps.Dictor && own.Contains(connection.Id) && DictorWebBase.Of(connection.BaseUrl) is { } webBase)
             {
                 dictorTargets[connection.Id] = new DictorTarget(connection.Id, connection.BaseUrl, webBase);
             }
@@ -66,7 +66,7 @@ public sealed class KnownAppConnections
     /// <summary>The known app of the connection, or null.</summary>
     public string? AppOf(Guid connectionId) => _apps.GetValueOrDefault(connectionId);
 
-    /// <summary>A Dictor connection with a web address (<see cref="DictorWebBase"/>), or null.</summary>
+    /// <summary>A Dictor connection a setup made with a web address (<see cref="DictorWebBase"/>), or null.</summary>
     public DictorTarget? DictorTargetOf(Guid connectionId) => _dictorTargets.GetValueOrDefault(connectionId);
 
     /// <summary>True for a connection a setup made as one of Ratio's apps, whatever the other side reports otherwise.</summary>

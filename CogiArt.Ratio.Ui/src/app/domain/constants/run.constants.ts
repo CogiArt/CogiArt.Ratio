@@ -141,6 +141,9 @@ export const DRAFT_KEYS: Readonly<Record<Exclude<DraftNoteKind, 'LookInDictor'>,
 export const DICTOR_ORDER_PATH_PREFIX = '/orders/';
 /** Under which the page that shows several apps has Dictor. */
 export const FRAME_DICTOR_BASE = '/dictor';
+/** The name under which that page's chat window asks the main window for an order. */
+export const FRAME_CHAT_ORDER_PAGE = 'order';
+export const DRAFT_NOT_OPENED_KEY = 'ratio.draft.not-opened-unsaved';
 
 export const LINK_DEFAULT_PORTS: Readonly<Record<string, string>> = { 'http:': '80', 'https:': '443' };
 

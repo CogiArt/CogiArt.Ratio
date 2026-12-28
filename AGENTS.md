@@ -365,7 +365,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `ratio.draft.look-in-dictor`. **Inside the page that shows several apps** (Ratio mounted there, not in the client shell, not in its
   chat window) the same button moves that page to `/dictor/orders/<id>` (`FrameOrderJumpService`: `history.pushState` and a
   `popstate`, nothing is loaded anew), in the local and the server mode, with nothing but the checked order id from the address.
-  Its chat window keeps the display of a browser. In a browser the link (new tab, `noopener noreferrer`, address checked again) only when the session
+  While another app of that page holds unsaved input it stays and says so (`ratio.draft.not-opened-unsaved`). Its chat window asks
+  the main window instead (`chat.open('order', id)`; CogiArt.Home has to know the page, an older one ignores it). A note is written
+  only for a Dictor connection a setup made (`MadeOwn`), never for one typed in by hand, whatever it calls itself. In a browser the link (new tab, `noopener noreferrer`, address checked again) only when the session
   state positively says local mode (`serverMode === false`) **and** the host of the address is exactly `127.0.0.1`, `localhost` or
   `[::1]` (not for the jump); else the sentence, also while the mode is unknown. **If a link ever returns in the server mode
   browser, it needs the check again: https and a host in `McpClient.AllowedHttpsHosts`** (a loopback address would there be the

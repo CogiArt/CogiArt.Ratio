@@ -7,7 +7,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// The notes about drafts as a view may show them now, so the owner sees where the link leads: a note keeps its address only while
-/// its connection is still stored, accepted as Dictor and at the same address, else a question back stays one without an address and a draft
+/// its connection is still stored, made by a setup, accepted as Dictor and at the same address, else a question back stays one without an address and a draft
 /// becomes the sentence to look in Dictor (<see cref="DraftNoteKind.LookInDictor"/>; equal notes are one). A note without an address always stays.
 /// </summary>
 public static class DraftNotes
@@ -24,7 +24,7 @@ public static class DraftNotes
         new(note.Kind == DraftNoteKind.AskedBack ? DraftNoteKind.AskedBack : DraftNoteKind.LookInDictor, null);
 
     private static bool Holds(DictorTarget target, IReadOnlyList<McpClientConnectionSummary> connections) =>
-        connections.Any(connection => connection.Id == target.ConnectionId
+        KnownAppConnections.From(connections).MadeOwn(target.ConnectionId) && connections.Any(connection => connection.Id == target.ConnectionId
             && !connection.ServerChanged
             && string.Equals(connection.AcceptedServerName, RatioKnownApps.DictorServerName, StringComparison.Ordinal)
             && string.Equals(connection.BaseUrl, target.Address, StringComparison.Ordinal));

@@ -162,6 +162,7 @@
   "ratio.draft.answer-link": "Rückfrage in Dictor beantworten ({{address}})",
   "ratio.draft.asked-back": "Dictor hat bei diesem Aufruf nachgefragt und keinen Entwurf geschrieben.",
   "ratio.draft.look-in-dictor": "Sieh in Dictor nach dem Entwurf.",
+  "ratio.draft.not-opened-unsaved": "Nicht geöffnet: Auf einer anderen Seite gibt es ungespeicherte Eingaben.",
   "ratio.draft.open": "Entwurf in Dictor öffnen ({{address}})",
   "ratio.draft.switch": "Entwurf in Dictor öffnen",
   "ratio.draft.written": "Dictor hat einen Entwurf geschrieben.",
