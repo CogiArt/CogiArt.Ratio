@@ -3,6 +3,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Service;
@@ -234,6 +235,7 @@ public class MemoryRunViewCurrentTests
             services.GetRequiredService<IKcMcpClientService>(), services.GetRequiredService<ICurrentOwnerId>(),
             services.GetRequiredService<OrchestrationRunStore>(), services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
             services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
+            services.GetRequiredService<IAboutMeReader>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
 
         var view = await service.FindAsync(run, 0, true, CancellationToken.None);
@@ -266,6 +268,7 @@ public class MemoryRunViewCurrentTests
             services.GetRequiredService<IKcMcpClientService>(), owner, services.GetRequiredService<OrchestrationRunStore>(),
             services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
             services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
+            services.GetRequiredService<IAboutMeReader>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
 
         var view = await service.FindAsync(runId, 0, true, CancellationToken.None);

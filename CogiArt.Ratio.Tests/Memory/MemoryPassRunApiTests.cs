@@ -61,6 +61,7 @@ public class MemoryPassRunApiTests
 
         offered.GetProperty("replacesItemId").GetGuid().ShouldBe(oldId);
         offered.GetProperty("replacesText").GetString().ShouldBe("Address customers formally.");
+        offered.GetProperty("replacesQuote").GetString().ShouldNotBeNullOrWhiteSpace();
     }
 
     [Test]
@@ -103,6 +104,7 @@ public class MemoryPassRunApiTests
         notice.GetProperty("storedItemId").GetGuid().ShouldBe(stored.GetProperty("id").GetGuid());
         notice.GetProperty("oldItemId").GetGuid().ShouldBe(oldId);
         notice.GetProperty("oldText").GetString().ShouldBe("Address customers formally.");
+        notice.GetProperty("oldQuote").GetString().ShouldNotBeNullOrWhiteSpace();
         await using var context = TestDatabase.CreateContext();
         context.Set<MemoryItem>().Single(item => item.Id == oldId).Status.ShouldBe(MemoryItemStatus.Active);
     }

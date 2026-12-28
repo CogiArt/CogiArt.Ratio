@@ -2,6 +2,7 @@
 
 using System.Text.Json;
 using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Tests.Integration;
 using CogiArt.Ratio.Tests.Orchestration;
@@ -23,6 +24,10 @@ public class MemoryMeaningRunApiTests
 {
     private const string Meant = "Invoices go out on Friday.";
     private const string Named = "Project Atlas is for the Spitex.";
+    private const string Rule = "Never send anything on Sundays.";
+    private const string Preference = "Answer me briefly.";
+    private const int Fillers = MemoryLimits.SendAllMaxItems + 1;
+    private IReadOnlyList<Guid> _fillers = [];
     private readonly FakeMemoryVectorStore _store = new();
     private FixedVectorModel _model = null!;
 
@@ -30,6 +35,7 @@ public class MemoryMeaningRunApiTests
     public void SetUp()
     {
         _store.Hits.Clear();
+        _store.HitsPerSearch.Clear();
         _model = new FixedVectorModel();
     }
 
@@ -40,14 +46,138 @@ public class MemoryMeaningRunApiTests
         var meant = await AddAsync(Meant, "money");
         var named = await AddAsync(Named, "Atlas");
         _store.Hits.Add(new MemoryVectorHit(meant, 0.95));
+        AddFillerHits();
 
         var run = await bed.RunAsync("What about Atlas and the bills?");
 
         bed.Llm.Requests[0].SystemPrompt.ShouldContain(Meant);
         bed.Llm.Requests[0].SystemPrompt.ShouldContain(Named);
         var items = Items(run);
-        items.Select(item => item.GetProperty("id").GetGuid()).ShouldBe([named, meant]);
-        items.Select(item => item.GetProperty("byMeaning").GetBoolean()).ShouldBe([false, true]);
+        items.Count.ShouldBe(MemoryMeaningLimits.OfferMaxItems + 1);
+        items.Take(2).Select(item => item.GetProperty("id").GetGuid()).ShouldBe([named, meant]);
+        items.Take(2).Select(item => item.GetProperty("byMeaning").GetBoolean()).ShouldBe([false, true]);
+        items.Skip(2).Select(item => item.GetProperty("id").GetGuid()).ShouldBe(_fillers.Take(MemoryMeaningLimits.OfferMaxItems - 1));
+    }
+
+    [Test]
+    public async Task The_twenty_first_item_switches_to_the_offer()
+    {
+        await using var bed = await StartAsync();
+        AddFillerHits();
+
+        var run = await bed.RunAsync("What about the bills?");
+
+        Ids(run).ShouldBe(_fillers.Take(MemoryMeaningLimits.OfferMaxItems));
+        var prompt = bed.Llm.Requests[0].SystemPrompt;
+        for (var index = MemoryMeaningLimits.OfferMaxItems; index < Fillers; index++)
+        {
+            prompt.ShouldNotContain($"Filler {index}.");
+        }
+    }
+
+    [Test]
+    public async Task Twenty_items_all_go_along_and_no_question_is_embedded()
+    {
+        await using var bed = await StartAsync(fillers: false);
+        for (var index = 0; index < MemoryLimits.SendAllMaxItems; index++)
+        {
+            _store.Hits.Add(new MemoryVectorHit(await AddAsync($"Entry {index}.", "zzentry"), 0.5));
+        }
+
+        var searchesBefore = _store.Searches;
+
+        var run = await bed.RunAsync("What about the bills?");
+
+        Items(run).Count.ShouldBe(MemoryLimits.SendAllMaxItems);
+        _model.Queries.ShouldBeEmpty();
+        _store.Searches.ShouldBe(searchesBefore);
+    }
+
+    [Test]
+    public async Task Twenty_items_that_do_not_fit_together_are_offered_by_meaning()
+    {
+        await using var bed = await StartAsync(fillers: false);
+        for (var index = 0; index < MemoryLimits.SendAllMaxItems; index++)
+        {
+            var text = $"Long {index:00} " + new string('x', 280);
+            _store.Hits.Add(new MemoryVectorHit(await AddAsync(text, "zzlong"), 0.9 - index / 100.0));
+        }
+
+        var run = await bed.RunAsync("What about the bills?");
+
+        Items(run).Count.ShouldBe(MemoryMeaningLimits.OfferMaxItems);
+        Items(run).ShouldAllBe(item => item.GetProperty("byMeaning").GetBoolean());
+    }
+
+    [Test]
+    public async Task Rules_and_preferences_are_in_the_prompt_above_twenty_items()
+    {
+        await using var bed = await StartAsync();
+        var rule = await AddAsync(Rule, null, MemoryKind.Rule);
+        var preference = await AddAsync(Preference, null, MemoryKind.Preference);
+        _store.Hits.Add(new MemoryVectorHit(rule, 0.99));
+        _store.Hits.Add(new MemoryVectorHit(preference, 0.98));
+        AddFillerHits();
+
+        var run = await bed.RunAsync("What about the bills?");
+
+        bed.Llm.Requests[0].SystemPrompt.ShouldContain(Rule);
+        bed.Llm.Requests[0].SystemPrompt.ShouldContain(Preference);
+        Items(run).Count(item => item.GetProperty("byMeaning").GetBoolean()).ShouldBe(MemoryMeaningLimits.OfferMaxItems);
+    }
+
+    [Test]
+    public async Task A_follow_up_asks_with_and_without_the_previous_message()
+    {
+        await using var bed = await StartAsync();
+        AddFillerHits();
+
+        var first = await bed.RunAsync("About the bills.");
+        await bed.MemorySettledAsync(first.GetProperty("id").GetGuid());
+        await bed.RunAsync("And now?", first.GetProperty("id").GetGuid());
+
+        _model.Queries.ShouldBe(["About the bills.", "And now?", "About the bills. And now?"]);
+    }
+
+    [Test]
+    public async Task An_item_near_only_together_with_the_previous_message_is_in_the_prompt_of_a_follow_up()
+    {
+        await using var bed = await StartAsync();
+        var meant = await AddAsync(Meant, "money");
+        AddFillerHits();
+        List<MemoryVectorHit> newestAlone = [.. _store.Hits, new MemoryVectorHit(meant, 0.01)];
+        List<MemoryVectorHit> withPrevious = [new MemoryVectorHit(meant, 0.95), .. _store.Hits];
+        var first = await bed.RunAsync("About the bills.");
+        await bed.MemorySettledAsync(first.GetProperty("id").GetGuid());
+        _store.HitsPerSearch.AddRange([.. Enumerable.Repeat(newestAlone, _store.Searches + 1), withPrevious]);
+
+        var run = await bed.RunAsync("And now?", first.GetProperty("id").GetGuid());
+
+        Ids(first).ShouldNotContain(meant);
+        Ids(run).Count.ShouldBe(MemoryMeaningLimits.OfferMaxItems);
+        Ids(run).ShouldContain(meant);
+        bed.Llm.Requests.ShouldContain(request => request.SystemPrompt.Contains(Meant, StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task An_item_only_offered_is_not_counted_as_used()
+    {
+        await using var bed = await StartAsync();
+        var named = await AddAsync(Named, "Atlas");
+        var meant = await AddAsync(Meant, "money");
+        _store.Hits.Add(new MemoryVectorHit(meant, 0.95));
+        AddFillerHits();
+
+        var run = await bed.RunAsync("What about Atlas?");
+        await bed.MemorySettledAsync(run.GetProperty("id").GetGuid());
+
+        Ids(run).ShouldContain(meant);
+        await using var context = TestDatabase.CreateContext();
+        var items = await context.Set<MemoryItem>().AsNoTracking().ToDictionaryAsync(item => item.Id);
+        items[named].UseCount.ShouldBe(1);
+        items[meant].UseCount.ShouldBe(0);
+        items[meant].LastUsedUtc.ShouldBeNull();
+        items.Values.Sum(item => item.UseCount).ShouldBe(1);
     }
 
     [Test]
@@ -123,17 +253,24 @@ public class MemoryMeaningRunApiTests
                 services: services =>
                 {
                     services.RemoveAll<IEmbeddingModel>();
-                    services.AddSingleton<IEmbeddingModel>(_model);
+                    services.AddSingleton<IEmbeddingModel>(new FakeEmbeddingModel());
                 });
             var meant = await AddAsync(Meant, "money");
+            await MemoryFillers.SeedAsync();
             await using (var scope = bed.Factory.Services.CreateAsyncScope())
             {
-                await scope.ServiceProvider.GetRequiredService<MemoryEmbeddingPass>().RunAsync(CancellationToken.None);
+                var pass = scope.ServiceProvider.GetRequiredService<MemoryEmbeddingPass>();
+                while ((await pass.RunAsync(CancellationToken.None)).More)
+                {
+                }
             }
 
-            var run = await bed.RunAsync("What about the bills?");
+            var run = await bed.RunAsync("When do invoices go out?");
 
-            Items(run).Select(item => item.GetProperty("id").GetGuid()).ShouldBe([meant]);
+            var first = Items(run)[0];
+            first.GetProperty("id").GetGuid().ShouldBe(meant);
+            first.GetProperty("byMeaning").GetBoolean().ShouldBeTrue();
+            Items(run).Count.ShouldBe(MemoryMeaningLimits.OfferMaxItems);
         }
         finally
         {
@@ -144,7 +281,12 @@ public class MemoryMeaningRunApiTests
     private static List<JsonElement> Items(JsonElement run) =>
         run.GetProperty("memory").GetProperty("activeItems").EnumerateArray().ToList();
 
-    private async Task<OrchestrationTestBed> StartAsync()
+    private static List<Guid> Ids(JsonElement run) => Items(run).Select(item => item.GetProperty("id").GetGuid()).ToList();
+
+    private void AddFillerHits() =>
+        _store.Hits.AddRange(_fillers.Select((id, index) => new MemoryVectorHit(id, 0.5 - index / 100.0)));
+
+    private async Task<OrchestrationTestBed> StartAsync(bool fillers = true)
     {
         var bed = await OrchestrationTestBed.StartAsync(
             connectPeer: false,
@@ -156,18 +298,19 @@ public class MemoryMeaningRunApiTests
                 services.AddSingleton<IMemoryVectorStore>(_store);
             });
         bed.Factory.Services.GetRequiredService<MemoryVectorStatus>().Set(MemoryVectorState.Ready, null);
+        _fillers = fillers ? await MemoryFillers.SeedAsync() : [];
         return bed;
     }
 
-    private static async Task<Guid> AddAsync(string text, string keyword)
+    private static async Task<Guid> AddAsync(string text, string? keyword, MemoryKind kind = MemoryKind.Project)
     {
         await using var context = TestDatabase.CreateContext();
         var now = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
         var item = new MemoryItem
         {
-            Id = Guid.NewGuid(), OwnerId = 1, Kind = MemoryKind.Project, Text = text, OriginQuote = text,
+            Id = Guid.NewGuid(), OwnerId = 1, Kind = kind, Text = text, OriginQuote = text,
             Origin = MemoryItemOrigin.OwnerCommand, Status = MemoryItemStatus.Active, CreatedUtc = now, ChangedUtc = now, ReviewUtc = now,
-            Keywords = [keyword],
+            Keywords = keyword is null ? [] : [keyword],
         };
         context.Add(item);
         await context.SaveChangesAsync();

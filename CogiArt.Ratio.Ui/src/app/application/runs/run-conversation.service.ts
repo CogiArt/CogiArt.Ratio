@@ -106,7 +106,11 @@ export class RunConversationService {
   private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
   private readonly asking = signal(false);
 
-  readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
+  /** A card to decide on. Not one whose decision is being carried out: from here, or (with the run at work) from the own window. */
+  readonly waiting = computed(() => {
+    const decidedHere = this.deciding() && !this.asking();
+    return this.runs().some((run) => run.status === AWAITING_CONFIRMATION && run.pending.length > 0 && !(decidedHere && run.id === this.decidingRunId));
+  });
   readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
   readonly activityKey = computed(() => {
     if (this.asking()) {
@@ -494,7 +498,7 @@ export class RunConversationService {
             return;
           }
 
-          const merged: RunView = { ...current, memory: fresh.memory };
+          const merged: RunView = { ...current, memory: fresh.memory, aboutMeOffered: fresh.aboutMeOffered };
           this.replace(merged);
           this.pollMemory(merged, remaining - 1);
         },
@@ -515,7 +519,7 @@ export class RunConversationService {
         next: (fresh) => {
           const current = this.runs().find((existing) => existing.id === runId);
           if (current) {
-            this.replace({ ...current, memory: fresh.memory });
+            this.replace({ ...current, memory: fresh.memory, aboutMeOffered: fresh.aboutMeOffered });
           }
         },
         error: () => undefined,

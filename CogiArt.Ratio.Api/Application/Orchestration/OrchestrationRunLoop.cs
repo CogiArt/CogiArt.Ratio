@@ -5,11 +5,13 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Service;
+using CogiArt.Common.Api.McpClient.Store;
 using CogiArt.Common.Api.Preferences;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -28,8 +30,9 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// (<see cref="RatioOrchestrationOptions"/>). A failure of the model or of a call stops the run (never left working). Logs only run
 /// ids, counts, outcomes and exception types, never a message or tool content. At run start the owner's active items are read: the
 /// always-on ones (preference, rule) go into the system prompt, the project and decision items only when the selection chose them
-/// from the owner's speech of the conversation: by keyword (<see cref="MemorySelection"/>), then by meaning in the places left
-/// (<see cref="MemoryMeaningRecall"/>, <see cref="MemorySelectionMerge"/>; second block). The use of every item in the prompt is noted; when the memory cannot be read or the
+/// from the owner's speech of the conversation: by keyword (<see cref="MemorySelection"/>) and, when not all are sent, offered by
+/// meaning (<see cref="MemoryMeaningRecall"/>, <see cref="MemorySelectionMerge"/>; second block). The use of every item in the
+/// prompt is noted except of those that are only sent along or only offered; when the memory cannot be read or the
 /// selection fails, the run works without both blocks.
 /// </summary>
 /// <param name="mcp">The library's McpClient area of the current owner</param>
@@ -42,11 +45,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="preferences">The UI language the owner chose, for the conversation skills</param>
 /// <param name="options">The caps and the switch of the conversation skills</param>
 /// <param name="clock">The time source</param>
+/// <param name="aboutMe">The owner's details at the house, only the kinds Ratio asks for</param>
+/// <param name="scopes">A scope of its own for reading a tool's stored state as it is now</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
     MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
-    ILogger<OrchestrationRunLoop> logger)
+    IAboutMeReader aboutMe, IServiceScopeFactory scopes, ILogger<OrchestrationRunLoop> logger)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -73,13 +78,15 @@ public sealed class OrchestrationRunLoop(
                 notices.Add(new ConnectionNotice(ConnectionNoticeKind.NoModel, string.Empty));
             }
 
-            var selected = await SelectMemoryAsync(state, memoryItems, token);
+            var details = await aboutMe.ReadAsync(fresh: false, token);
+            var selected = await SelectMemoryAsync(state, memoryItems, details, token);
             state.ReadRemembered(selected.IncludesPastedItem);
             var skills = await SkillsAsync(state, llm, token);
             var toolset = OrchestrationToolset.From(catalog, apps);
+            var ownerDetails = OwnerDetailsBlock.Build(details, RatioAboutMe.Requested);
             state.Prepare(
                 toolset,
-                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather), notices, selected.ActiveItems,
+                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped);
             if (llm is null)
             {
@@ -123,6 +130,11 @@ public sealed class OrchestrationRunLoop(
             var pendingId = pending.Id;
             var run = mcp.FindRun(state.Id);
             var result = decision.Result;
+            if (result is not null && state.FunctionOf(pendingId) is { } decided)
+            {
+                NoteNames(state, decided, result);
+            }
+
             JobWaitResult? job = null;
             string? functionName = null;
             if (decision.Approved && run is not null && result is not null && (functionName = state.FunctionOf(pendingId)) is not null)
@@ -171,6 +183,13 @@ public sealed class OrchestrationRunLoop(
             }
         });
 
+    /// <summary>A call's result as the model gets it; a Dictor job tool's one also names its order or running job.</summary>
+    private static JsonObject ForModel(string functionName, McpClientCallResult result, OrchestrationToolset toolset)
+    {
+        var forModel = ToolResultForModel.Of(functionName, result, toolset.OfDictor(functionName));
+        return toolset.AnswersDictorJob(functionName) ? DictorOrderReference.Add(forModel, result) : forModel;
+    }
+
     /// <summary>
     /// The model's result of the owner's decision on one waiting call: declined, approved but interrupted after which it may have run
     /// (the library's fixed notice only), approved with the library's result (filtered like every result), or no result (the library's
@@ -181,7 +200,7 @@ public sealed class OrchestrationRunLoop(
         {
             { Approved: false } => ToolResultForModel.Plain(name, ToolResultForModel.DeclinedOutcome, OrchestrationTexts.DeclinedByOwner),
             { Interruption: ConfirmationInterruption.MayHaveRun } => ToolResultForModel.OutcomeUnknown(name, app),
-            { Result: { } result } => ToolResultForModel.Of(name, result, toolset.OfDictor(name)),
+            { Result: { } result } => ForModel(name, result, toolset),
             _ => ToolResultForModel.Plain(name, McpClientCallOutcome.PendingNotFound.ToString(), McpClientCallTexts.PendingNotFound),
         };
 
@@ -221,7 +240,7 @@ public sealed class OrchestrationRunLoop(
     /// could not be read or the selection throws, both blocks are left out and the run view says the memory was not available.
     /// </summary>
     private async Task<SelectedMemory> SelectMemoryAsync(
-        OrchestrationRunState state, IReadOnlyList<MemoryItem>? items, CancellationToken cancellationToken)
+        OrchestrationRunState state, IReadOnlyList<MemoryItem>? items, AboutMeDetails details, CancellationToken cancellationToken)
     {
         if (items is null)
         {
@@ -230,19 +249,21 @@ public sealed class OrchestrationRunLoop(
 
         try
         {
-            var always = items.Where(item => !MemoryKinds.IsAnchored(item.Kind)).ToList();
-            var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SelectedMaxItems);
-            IReadOnlyList<MemoryVectorHit> hits = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
-                ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), cancellationToken)
-                : [];
-            var selection = MemorySelectionMerge.WithMeaning(byKeyword, hits, items, MemoryLimits.SelectedMaxItems);
-            var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.SelectedBlockMaxChars);
+            var always = items.Where(item => !MemoryKinds.IsAnchored(item.Kind) && !item.IsOwnerFact).ToList();
+            var facts = MemoryFactsBlock.Build(items.Where(item => item.IsOwnerFact && !AboutOwnerFields.AtHouse(details, item.AboutField)).ToList());
+            var everything = items.Count <= MemoryLimits.SendAllMaxItems
+                ? MemorySendAll.Build(
+                    items, MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SendAllMaxItems).Matches,
+                    always.Sum(item => MemoryPromptBlock.Entry(item).Length) + facts.Text.Length)
+                : null;
+            var (block, capped) = everything is null ? await SelectAsync(state, items, cancellationToken) : (everything, false);
             var views = always.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote, item.Kind, []))
+                .Concat(facts.Included.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote, item.Kind, [], IsFact: true)))
                 .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords, match.ByMeaning)))
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
-            var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => MemoryOrigins.IsPasted(item.Origin));
-            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted);
+            var pasted = always.Concat(facts.Included).Concat(block.Included.Select(match => match.Item)).Any(item => MemoryOrigins.IsPasted(item.Origin));
+            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, capped, skipped, pasted, facts.Text, SentAlong(facts.Included, block.Included));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -251,12 +272,29 @@ public sealed class OrchestrationRunLoop(
         }
     }
 
+    private async Task<(MemorySelectedBlockResult Block, bool Capped)> SelectAsync(
+        OrchestrationRunState state, IReadOnlyList<MemoryItem> items, CancellationToken cancellationToken)
+    {
+        var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.AnchoredMaxActive);
+        var (first, second) = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
+            ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), cancellationToken)
+            : ([], []);
+        var selection = MemorySelectionMerge.WithMeaning(byKeyword, first, second, items, MemoryLimits.SelectedMaxItems);
+        var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.OfferBlockMaxChars);
+        return (block, selection.Capped || block.Capped);
+    }
+
+    private static List<Guid> SentAlong(IReadOnlyList<MemoryItem> facts, IReadOnlyList<MemorySelectionMatch> selected) =>
+        facts.Select(item => item.Id)
+            .Concat(selected.Where(match => match.MatchedKeywords.Count == 0).Select(match => match.Item.Id))
+            .ToList();
+
     /// <summary>Notes which items went into the prompt; a failure is only logged.</summary>
     private async Task NoteUseAsync(OrchestrationRunState state, SelectedMemory selected, CancellationToken cancellationToken)
     {
         try
         {
-            await use.NoteAsync(state.OwnerId, selected.ActiveItems?.Select(item => item.Id).ToList() ?? [], cancellationToken);
+            await use.NoteAsync(state.OwnerId, selected.ActiveItems?.Select(item => item.Id).Except(selected.SentAlong ?? []).ToList() ?? [], cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -380,6 +418,47 @@ public sealed class OrchestrationRunLoop(
         return true;
     }
 
+    /// <summary>
+    /// Without the owner's click a tool of Visus, or of a connection no setup made as one of Ratio's apps, is called only when it takes no
+    /// input and the call brings none. Every other such call goes to the library only when the library stores it as a card: the tool is set to ask, or the run carries foreign text and the
+    /// connection reaches outside. The stored state is read now, in a scope of its own, not as this run read it at its start.
+    /// </summary>
+    private async Task<CallLineKind?> RefusalAsync(
+        OrchestrationRunState state, McpClientRun run, LLMFunctionCall call, CancellationToken cancellationToken)
+    {
+        var functionName = call.FunctionName;
+        if (!state.Toolset.OfVisus(functionName) && state.Toolset.OfOwnApp(functionName))
+        {
+            return null;
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var catalog = await scope.ServiceProvider.GetRequiredService<IKcMcpClientService>()
+            .GetCatalogAsync(McpClientCatalogMode.Stored, cancellationToken);
+        if (catalog.Tools.FirstOrDefault(candidate => string.Equals(candidate.ToolKey, functionName, StringComparison.Ordinal)) is not { } tool)
+        {
+            return CallLineKind.NotAsked;
+        }
+
+        if (tool.Policy == McpClientToolPolicy.Confirm || (call.Parameters.Count == 0 && ToolInput.TakesNone(tool.InputSchema)))
+        {
+            return null;
+        }
+
+        var stored = await scope.ServiceProvider.GetRequiredService<McpClientConnectionService>().ListAsync(cancellationToken);
+        var connection = stored.FirstOrDefault(candidate => candidate.Id == tool.ConnectionId);
+        return run.ForeignContent && connection is { ReachesOutside: true } ? null : CallLineKind.NeedsAsk;
+    }
+
+    /// <summary>Keeps the names beside an answer for the owner; the model never gets them.</summary>
+    private static void NoteNames(OrchestrationRunState state, string functionName, McpClientCallResult result)
+    {
+        if (result.ReadableNames is { } names && state.Toolset.GivesNames(functionName))
+        {
+            state.AddNames(names.Values);
+        }
+    }
+
     private async Task<RoundSlot> CallAsync(OrchestrationRunState state, McpClientRun run, LLMFunctionCall call, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -396,9 +475,17 @@ public sealed class OrchestrationRunLoop(
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.ToolBudgetReached));
         }
 
+        if (await RefusalAsync(state, run, call, cancellationToken) is { } refusal)
+        {
+            state.AddCallLine(refusal, state.Toolset.TargetOf(name).App);
+            return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome,
+                refusal == CallLineKind.NeedsAsk ? OrchestrationTexts.NeedsClick : OrchestrationTexts.ToolGone));
+        }
+
         state.ToolCalls++;
         var arguments = JsonSerializer.SerializeToNode(call.Parameters);
         var result = await run.CallToolAsync(name, arguments, cancellationToken);
+        NoteNames(state, name, result);
         if (result is { Outcome: McpClientCallOutcome.RequiresConfirmation, Pending: { } pending })
         {
             state.AddPending(PendingConfirmationView.Of(pending) with
@@ -432,20 +519,20 @@ public sealed class OrchestrationRunLoop(
 
         var forModel = job.Notice == CallNoticeKind.DoneReadInApp
             ? ToolResultForModel.DoneTooLong(name)
-            : ToolResultForModel.Of(name, job.Result, state.Toolset.OfDictor(name));
+            : ForModel(name, job.Result, state.Toolset);
         return new RoundSlot(name, null, forModel);
     }
 
     /// <summary>
-    /// After a confirmed <c>create_draft</c> of Dictor: notes the draft with the address of its order, or that Dictor asked back
+    /// After a confirmed <c>create_draft</c> or <c>revise_draft</c> of Dictor: notes the draft, or that Dictor asked back, with the address of its order
     /// (<see cref="DictorDraftAnswer"/>). An Ok answer that still says "working", or a cut "done" one, only says where to look: the
-    /// caller comes here only when no job notice is given. The library never allows <c>create_draft</c> without a click. The other job
+    /// caller comes here only when no job notice is given. The library never allows these two without a click. The other job
     /// tools get the note only when their answer was withheld: the owner then still learns where the finished draft is, or, when the
     /// answer names no order Ratio can read, to look in Dictor.
     /// </summary>
     private static void AddDraftNote(OrchestrationRunState state, string functionName, McpClientCallResult result, bool withheld)
     {
-        if (!state.Toolset.CreatesDictorDraft(functionName) && !(withheld && state.Toolset.AnswersDictorJob(functionName)))
+        if (!state.Toolset.WritesDictorDraft(functionName) && !(withheld && state.Toolset.AnswersDictorJob(functionName)))
         {
             return;
         }
@@ -467,18 +554,14 @@ public sealed class OrchestrationRunLoop(
             return;
         }
 
-        if (draft.Kind != DraftNoteKind.Ready)
+        if (state.Toolset.DraftTargetOf(functionName) is { } target)
         {
-            state.AddDraftNote(new DraftNoteView(draft.Kind, null));
-        }
-        else if (state.Toolset.DraftTargetOf(functionName) is { } target)
-        {
-            state.AddDraftNote(new DraftNoteView(DraftNoteKind.Ready, target.WebBase + DictorWeb.OrderPath + draft.OrderId, target));
+            state.AddDraftNote(new DraftNoteView(draft.Kind, target.WebBase + DictorWeb.OrderPath + draft.OrderId, target));
         }
         else
         {
-            // The stored address gives no web address: still say where the draft is.
-            state.AddDraftNote(new DraftNoteView(DraftNoteKind.LookInDictor, null));
+            // The stored address gives no web address: still say what happened and where.
+            state.AddDraftNote(new DraftNoteView(draft.Kind == DraftNoteKind.AskedBack ? draft.Kind : DraftNoteKind.LookInDictor, null));
         }
     }
 

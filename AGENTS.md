@@ -229,8 +229,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   model need `RATIO_EMBEDDING_MODEL_DIR`, else they are ignored; the Linux job of CI fails unless every one of them ran and passed
   (`.github/require-all-passed.sh`).
 - **Measured** on the invented set outside the repository (`RATIO_MEASURE_SET`, Windows ARM64): the right entry first/in 3/in 6 of the
-  anchored kinds 114/125/128 of 132; at 0.805 the right one is chosen for 121, and 18 of 40 foreign questions still get an entry
-  (0.81: 120 and 13, 0.82: 114 and 8). No threshold separates cleanly; `MinSimilarity` is unchanged.
+  anchored kinds 114/125/128 of 132. Similarities of right and foreign questions overlap, so the selection has no similarity
+  cut-off. The harness (`Memory/Measure`) now reports places 1, 5 and the offer's size; it measures one search per question, not
+  the two of a follow-up.
 - The background job (`MemoryEmbeddingWorker`) fills missing vectors of active items and repeats after a failure. A vector of another
   model or another text counts as missing; only vectors of the present model are compared. Items that failed in this process wait
   behind all others (`MemoryEmbeddingFailures`), so they never block the rest. A trigger on `memory_items` takes the
@@ -238,21 +239,27 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   memory never fails for that.
 - A recorded vector migration whose table or vector column is gone gives the state `TableMissing`, not `Ready`; the log names the
   repair (drop what is left and the vector history table, restart).
-- **Selection from keywords and meaning (package 4):** after the keyword selection (`MemorySelection`, unchanged) the run asks the
-  meaning search (`MemoryMeaningRecall`) and `MemorySelectionMerge` fills only the places left: keyword hits first and never pushed
-  out, at most 3 by meaning alone, 6 items and 3,600 characters in all, from similarity 0.805 up (`MemoryMeaningLimits`; a start
-  value, see the measurement above). Preferences and rules stay always on. The question (`MemoryMeaningQuery`) holds only the
-  owner's speech of the newest message, plus the one before when it has fewer than 40 characters, at most 2,000 characters. A
-  search that fails or takes over 2 s is given up (at most one question is embedded at a time; while one still runs, keywords
-  only, `MemoryQueryGate`); without a model or table the selection is exactly the keyword one. The view says
-  `byMeaning` per item ("found by meaning"). The memory pass keeps the keyword selection only. Guards: `MemorySelectionGuardTests`.
-- **Last use:** every item that goes into a run's prompt gets `last_used_utc` and `use_count` (`IMemoryUse`), without changing
-  `changed_utc`; nothing reads them yet (design 9c, package 4d).
+- **Selection from keywords and meaning (since 2026-12-28 an offer):** when not everything is sent (`MemorySendAll`), the run takes
+  all keyword matches (`MemorySelection`) and two meaning searches (`MemoryMeaningRecall`), and `MemorySelectionMerge` offers at most
+  10 projects and decisions by meaning, without a similarity threshold (`MemoryMeaningLimits`): 7 places from the newest message
+  alone, up to 3 from the newest with the previous one in front, the rest again from the first search. Besides them come at most 3
+  keyword hits outside the offer; the block holds 7,306 characters (`OfferBlockMaxChars`). Items of pasted origin are never offered,
+  they come by keyword only. Without a hit, or while more than 10 items that could be offered have no vector, the first 6 keyword
+  matches are taken. Preferences and rules stay always on. Both questions (`MemoryMeaningQuery`) hold only the owner's speech, at most
+  2,000 characters each. The searches run one after the other under one limit of 2 s: a failed first one means keywords only, a
+  failed second one the first alone (at most one question is embedded at a time, `MemoryQueryGate`; a computation that is given up
+  keeps the gate until it has ended). Each started search writes one log line with its duration, its hit count and the time since
+  the first began, and every load of the model its duration: numbers and exception types only. `byMeaning` marks an item that
+  was only offered; the run view lists it apart from the used ones. The memory pass keeps the keyword selection only. The numbers in
+  the owner's texts are held against the constants by `MemoryOfferTextNumbersTests`. Guards: `MemorySelectionGuardTests`.
+- **Last use:** every item that goes into a run's prompt, except facts and items only sent along or offered, gets `last_used_utc`
+  and `use_count` (`IMemoryUse`), without changing `changed_utc`; nothing reads them yet (design 9c, package 4d).
 - Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 19 image).
 - Servers get pgvector through `deploy/app.conf` (`DB_EXTENSIONS=vector`, `APT_PACKAGES` with `postgresql-19-pgvector`,
   `ServerVectorsGuardTests`); rehearsal `deploy/test/vectors.sh`, which ends with `deploy/test/model.sh`: the installed Ratio with
-  the real model, a search by meaning, the unit's memory (log lines `MEASURE:`) and, as an observation only, what a lower limit
-  does. The server rehearsals run on PostgreSQL 19
+  the real model and 500 invented entries, a search by meaning, the time of the two searches of a follow-up question warm and after
+  the idle release (ten and a half minutes of waiting), the unit's memory (log lines `MEASURE:`) and, as an observation only,
+  what a lower limit does. The server rehearsals run on PostgreSQL 19
   (`deploy/test/postgresql19.sh`).
 - Before pgvector is enabled on a Windows PC, its restore must handle the extension (design 8.3, not done).
 
@@ -334,7 +341,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   the model); every other status is an ordinary `Looked`. Visus is never declared `StaysInside`.
   Without the tool the role text says that Ratio knows no forecast. A missing Visus gives no `NotConnected` notice: it is connected with
   `ratio-connect visus` on the server, not in the settings.
-- Dictor jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Dictor connection answers `{"status": "working",
+- Dictor jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Dictor connection a setup made answers `{"status": "working",
   "jobId": ...}`, the loop itself calls that connection's `get_writing_result` with `{jobId}` (built by Ratio; only a GUID is taken from
   the result) until the job ended, without asking the model; only the final result goes through `ToolResultForModel` to the model. Only
   when `get_writing_result` is offered as Allowed and read-only: the setup (`ratio-connect`) sets it so after the owner's yes
@@ -393,12 +400,18 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   inside the client shell, in the main window (current and earlier conversations) and in `/panel`, in the local and the server mode, the button "Entwurf in Dictor öffnen", which switches to Dictor and
   shows the order (`KcItemJumpService.jump` with the role `write` and only the order id taken from the checked address; no
   `window.open`, no link) when the shell offers that (`offered()`); else, and after a jump that answered false, the sentence
-  `ratio.draft.look-in-dictor`. In a browser the link (new tab, `noopener noreferrer`, address checked again) only when the session
+  `ratio.draft.look-in-dictor`. **Inside the page that shows several apps** (Ratio mounted there, not in the client shell, not in its
+  chat window) the same button moves that page to `/dictor/orders/<id>` (`FrameOrderJumpService`: `history.pushState` and a
+  `popstate`, nothing is loaded anew), in the local and the server mode, with nothing but the checked order id from the address.
+  While another app of that page holds unsaved input it stays and says so (`ratio.draft.not-opened-unsaved`). Its chat window asks
+  the main window instead (`chat.open('order', id)`; CogiArt.Home has to know the page, an older one ignores it). A note is written
+  only for a Dictor connection a setup made (`MadeOwn`), never for one typed in by hand, whatever it calls itself. In a browser the link (new tab, `noopener noreferrer`, address checked again) only when the session
   state positively says local mode (`serverMode === false`) **and** the host of the address is exactly `127.0.0.1`, `localhost` or
   `[::1]` (not for the jump); else the sentence, also while the mode is unknown. **If a link ever returns in the server mode
   browser, it needs the check again: https and a host in `McpClient.AllowedHttpsHosts`** (a loopback address would there be the
   owner's own PC). A change of the display (session state arriving, refused jump) holds the card buttons. `AskedBack`
-  keeps its sentence. `offered()` is a plain read of the shell's marker, not a signal, so it is read once when the log is created. A refusal the shell reports later
+  carries the same address and offers the same ways ("Rückfrage in Dictor beantworten"); the question itself is never shown, and
+  without a way or an address its sentence stands. A button or link stands below a heading that says what happened. `offered()` is a plain read of the shell's marker, not a signal, so it is read once when the log is created. A refusal the shell reports later
   is said by CogiArt.Common as the toast `frame.item-jump-failed` (Ratio's `RatioNotifier`); the button stays. **In `/panel`** the
   library's `offered()` asks for the marker property `openItemFromPanel` (`openItem` alone gives the sentence there, so an older shell
   stays with it). The panel has no toast and no `kc-panel-frame`: it shows `KcShellNoticeService.text` itself as an alert with a
@@ -406,8 +419,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   The library sends `listen` from the panel at a jump and never an appearance. Ratio does not use `/panel/__open`. The jump was not
   tried in Ianus.
   Limits: a cut done answer is told by the job notice `DoneReadInApp` where the loop may ask Dictor's result tool, else by
-  `LookInDictor`; a question back inside a cut answer cannot be told apart and gets the same; a job the model asks about itself later
-  adds no note and `revise_draft` gets none, unless the answer was withheld from the model (hard rule 3): then all three job tools give it, without a readable order as `LookInDictor`; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
+  `LookInDictor`; a question back inside a cut answer cannot be told apart and gets the same; `revise_draft` is noted like
+  `create_draft` (its answer was not tried against a real Dictor); a job the model asks about itself later adds no note, unless the answer was withheld from the model (hard rule 3): then all three job tools give it, without a readable order as `LookInDictor`; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
   (not a development server on another port). Never tried against a real Dictor or in a real browser.
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 
@@ -418,7 +431,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   | `MaxJobWaitCalls` | 30 | 0-50 | the loop's waits on Dictor jobs; at the cap the model gets the "working" result with its job id |
   | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Dictor itself waits up to its `Mcp:Limits:JobWaitMilliseconds`, 15 s since Dictor `16ef542`, earlier 25 s) |
   | `MaxRunSeconds` | 600 | 1-1800 | working time incl. job waits; the owner's time to decide does not count |
-  | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token; a request that would pass it is not sent. The conversation carried into a run is first cut from the front, in whole exchanges (`HistoryTrim`), to a third of it; a run missing earlier messages says so in its system prompt |
+  | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token; a request that would pass it is not sent. The conversation carried into a run (`HistoryTrim`) keeps the newest exchange whole and older ones without framed results, keeping Ratio's own lines and order or job ids, newest first, within `MaxHistoryMessages` (60) and min(12,000, a third of this cap) tokens; if still too large, the newest tool results are shortened to one common length inside their frame. A run missing exchanges or results says so in its system prompt |
 
   The library's own call budget of a run (`McpClient.MaxToolCallsPerRun`) is set to 100 (`LibraryCallsPerRun`), so real calls and job
   waits at their maximum still fit. One working run per owner (a gate; entering waits up to 1 s for a run that just published its end).
@@ -572,6 +585,31 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Database:** migration `AppLinkLinked` adds `llm_provider_setting.is_shared` and the table `app_link_source`; the provider row
   version is PostgreSQL's `xmin` (snapshot only, `AppLinkMigrationGuardTests`). **Ratio migrates its database on every start**
   (`Program.cs`, also as the Windows service; not for the owner command line): **back up the owner database before upgrading.**
+
+## The owner's details from the house ("About me")
+
+- `Domain/Constants/RatioAboutMe` is the one list of what Ratio asks the house for (the library's `IAboutMeReader`): call name, form
+  of address, writing form, occupation, hobbies, interests, other, home town, country, work place. Birth year, marital status and
+  children only with `FamilyDetailsToAi`, which is off: while it is off they are not asked for. Street, postal code and phone are never
+  asked for. Guards: `AboutMeKindsGuardTests`, `AboutMeApiTests`, `OwnerDetailsBlockTests`.
+- The run reads them at its start and puts them into the system prompt after the hard rules and before the memory
+  (`OwnerDetailsBlock`, the library's frame: data, never instructions; no stated writing form asks for neutral language). Ratio stores
+  none of it, and the memory pass does not get it. Details the house could not be asked for leave no block at all, and the system
+  prompt is dropped when the run ends (`RunPromptLifetimeTests`). The model's answers can repeat a detail and are kept as answers are.
+- The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
+  Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
+
+## Visus: nothing with an input without the click
+
+Without the owner's click the run loop calls a Visus tool only when it takes no input and the call brings none (`ToolInput`, the same
+strict reading as the library's). Any other call of a Visus tool waits as a card (the tool is set to ask, or foreign text on a connection
+that reaches outside) or, when the tool is set to run without asking and no foreign text is in the run, is not made. Guards:
+`VisusClickGuardTests`, `ToolCallPathGuardTests`.
+
+A tool of a connection that no setup made as one of Ratio's apps is held to the same rule (`KnownAppConnections.MadeOwn`: the server
+name of the app, the connection made by a setup, under the app's key); the loop waits for a Dictor job only on such a connection. The
+refusal line tells the owner to set the tool to ask.
+Guard: `ForeignAppClickGuardTests`.
 
 ## Memory, stage 1: preferences and rules (2026-12-19)
 
@@ -731,6 +769,16 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 
 ## Memory, stage 2: projects and decisions (2026-12-20)
 
+- **Since 2026-12-28 (owner), over what this section and the memory sections before it say:** while there are at most 20 active
+  entries (`SendAllMaxItems`) and the memory blocks together stay within `SendAllMaxChars` (9,600), every active item goes into every
+  run (`MemorySendAll`); a project or decision of pasted origin still only by keyword. Otherwise the offer applies
+  ("Selection from keywords and meaning"). Sending along or offering is no use of an item: `last_used_utc` counts keyword hits only
+  (preferences and rules as before). The heading of the selected block lets a newer entry replace an older one only
+  when it clearly does. Facts about the owner are preferences flagged `is_owner_fact`: always only a suggestion, at most 20 in a
+  run, not bound by the pass's 3 entries or the 2 offers per conversation, hidden while "About me" holds the same field
+  (`about_field`). The pass answers with up to 2,000 output tokens and no longer gets the rejected proposals: the store drops a
+  proposal whose text or whose owner sentence was rejected.
+
 Design: `docs/specs/2026-12-20-memory-projects-and-decisions-design.md` (its section 3 is not negotiable; every "Night decision N" below is
 a decision the PC 1 session took for the sleeping owner, listed in design section 15); plan:
 `docs/plans/2026-12-20-memory-projects-and-decisions.md`; hand-off: `docs/handoffs/2026-12-20-pc2-memory-stage-2.md`. Written from the
@@ -780,9 +828,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   never select. Earlier messages count, so a follow-up keeps the project named one message before. Tiers: items with a hit in the
   newest message first, then items with hits only in earlier ones; within a tier the higher weight (a matched keyword weighs
   `1/df`, `df` = the number of the owner's active anchored items with a keyword of the same match key; the sum is rounded to nine
-  decimals, `WeightRoundingDecimals`, so equal sums tie); then the most recently changed; then the id. Caps: 6 items in a run
-  (`SelectedMaxItems`), 10 in the pass listing (`PassMaxSelected`), 3,600 characters for the lines of the block
-  (`SelectedBlockMaxChars`), the source quote shown cut at 200 runes (`SourceQuoteMaxChars`, the stored quote stays whole), at most
+  decimals, `WeightRoundingDecimals`, so equal sums tie); then the most recently changed; then the id. Caps: a run takes
+  all matches and the merge caps them (6 without an offer, `SelectedMaxItems`), 10 in the pass listing (`PassMaxSelected`), 7,306
+  characters for the lines of a run's block (`OfferBlockMaxChars`), the source quote shown cut at 200 runes (`SourceQuoteMaxChars`, the stored quote stays whole), at most
   500 active anchored items per owner (`AnchoredMaxActive`; a further one is refused as `409 MemoryFull`, never dropped). The run
   loop calls it at run start (`OrchestrationRunLoop.SelectMemory`) with all active items it read: always-on items go to the
   always-on block (filtered by kind, an anchored item never stands there), anchored ones only through the selection. The run view
@@ -801,10 +849,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   and quote are one line (white space runs become one space); a quote over 200 runes is cut (never inside a surrogate pair) with an
   ellipsis. A line that would pass the character cap is skipped and a later, shorter one may still fit. Arithmetic: the longest line
   is 562 characters (`- Decision: ` 12 + text 300 + ` (source: pasted by the owner on ` 33 + date 10 + `: "` 3 + quote
-  201 + `")` 2 + line break 1; 552 for an origin that is not pasted), so six full lines (3,372) always fit in 3,600; the
-  heading takes 371, the block at most 3,971. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
-  block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt is at most
-  about 10,000 characters, unmeasured.
+  201 + `")` 2 + line break 1; 552 for an origin that is not pasted), so 13 full lines (7,306) always fit in a run's
+  block; the heading comes on top. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
+  block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt (always-on
+  block, facts, selected block) is at most about 20,000 characters, unmeasured.
 - **The pass:** `MemoryPassInputBuilder` lists the always-on items plus the anchored items selected by the owner's speech of the
   conversation (the same `MemorySelection`, at most 10), each line `{id} ({kind}): {text}`. **No item of origin `PastedByCommand`,
   of any kind, is listed**: they are filtered before the selection runs, so pasted words cannot steer the pass and such an id is

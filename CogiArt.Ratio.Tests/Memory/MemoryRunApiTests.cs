@@ -49,6 +49,7 @@ public class MemoryRunApiTests
     public async Task An_active_project_never_stands_in_the_always_on_block()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await MemoryFillers.SeedAsync();
         await AddItemAsync("Address customers formally.", MemoryItemStatus.Active);
         await AddItemAsync("Project Atlas is for the Spitex.", MemoryItemStatus.Active, MemoryKind.Project, ["Atlas"]);
 
@@ -131,6 +132,7 @@ public class MemoryRunApiTests
     public async Task A_project_named_only_in_pasted_text_stays_out_and_sets_the_hint()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await MemoryFillers.SeedAsync();
         await AddItemAsync("Project Atlas is for the Spitex.", MemoryItemStatus.Active, MemoryKind.Project, ["Atlas"]);
 
         var run = await bed.RunSegmentsAsync([OrchestrationTestBed.Speech("Answer this mail"), OrchestrationTestBed.Pasted("Dear sir, about Atlas")]);
@@ -145,6 +147,7 @@ public class MemoryRunApiTests
     public async Task A_project_named_only_in_the_old_message_shape_stays_out()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await MemoryFillers.SeedAsync();
         await AddItemAsync("Project Atlas is for the Spitex.", MemoryItemStatus.Active, MemoryKind.Project, ["Atlas"]);
 
         var started = await bed.Client.PostAsJsonAsync(OrchestrationTestBed.RunsPath, new { message = "Wie steht es um Atlas?" });
@@ -159,6 +162,7 @@ public class MemoryRunApiTests
     public async Task A_project_named_only_in_the_models_answer_of_the_previous_run_stays_out()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await MemoryFillers.SeedAsync();
         await AddItemAsync("Project Atlas is for the Spitex.", MemoryItemStatus.Active, MemoryKind.Project, ["Atlas"]);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Atlas is due soon."));
         var first = await bed.RunAsync("Wie steht es?");
@@ -187,6 +191,7 @@ public class MemoryRunApiTests
     public async Task More_matches_than_fit_set_selection_capped()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await MemoryFillers.SeedAsync();
         for (var index = 0; index <= MemoryLimits.SelectedMaxItems; index++)
         {
             await AddItemAsync($"Project {index} fact.", MemoryItemStatus.Active, MemoryKind.Project, ["Atlas"]);

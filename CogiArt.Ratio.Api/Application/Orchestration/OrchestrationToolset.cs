@@ -26,7 +26,10 @@ public sealed class OrchestrationToolset
     private readonly HashSet<string> _keys;
     private readonly HashSet<string> _readKeys;
     private readonly HashSet<string> _dictorKeys;
+    private readonly HashSet<string> _nameKeys;
     private readonly HashSet<string> _weatherKeys;
+    private readonly HashSet<string> _visusKeys;
+    private readonly HashSet<string> _ownKeys;
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
     private readonly Dictionary<string, DictorTarget?> _draftTargets;
@@ -34,8 +37,11 @@ public sealed class OrchestrationToolset
     private OrchestrationToolset(
         IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, HashSet<string> dictorKeys, HashSet<string> weatherKeys,
         Dictionary<string, string> jobWaitKeys,
-        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets)
+        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys, HashSet<string> visusKeys, HashSet<string> ownKeys)
     {
+        _ownKeys = ownKeys;
+        _visusKeys = visusKeys;
+        _nameKeys = nameKeys;
         _draftTargets = draftTargets;
         _readKeys = readKeys;
         _dictorKeys = dictorKeys;
@@ -46,7 +52,7 @@ public sealed class OrchestrationToolset
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -55,7 +61,7 @@ public sealed class OrchestrationToolset
     public static OrchestrationToolset From(McpClientCatalog catalog, KnownAppConnections apps)
     {
         var waitKeys = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var tool in catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
+        foreach (var tool in catalog.Tools.Where(tool => apps.MadeOwn(tool.ConnectionId) && apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                      && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal)))
         {
             var wait = catalog.Tools.FirstOrDefault(candidate => candidate.ConnectionId == tool.ConnectionId
@@ -83,11 +89,18 @@ public sealed class OrchestrationToolset
                 && string.Equals(tool.ToolName, VisusConnection.GetWeather, StringComparison.Ordinal))
             .Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
+        var visusKeys = catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Visus)
+            .Select(tool => tool.ToolKey)
+            .ToHashSet(StringComparer.Ordinal);
+        var ownKeys = catalog.Tools.Where(tool => apps.MadeOwn(tool.ConnectionId)).Select(tool => tool.ToolKey)
+            .ToHashSet(StringComparer.Ordinal);
         var draftTargets = catalog.Tools
-            .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
+            .Where(tool => apps.MadeOwn(tool.ConnectionId) && apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                 && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal))
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
-        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets);
+        var nameKeys = catalog.Tools.Where(tool => apps.GivesNames(tool.ConnectionId)).Select(tool => tool.ToolKey)
+            .ToHashSet(StringComparer.Ordinal);
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys, ownKeys);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -99,15 +112,24 @@ public sealed class OrchestrationToolset
     /// <summary>True when the offered tool belongs to a Dictor connection (by the server name, never the owner's label).</summary>
     public bool OfDictor(string functionName) => _dictorKeys.Contains(functionName);
 
+    /// <summary>True when the offered tool belongs to a Visus connection (by the server name, never the owner's label).</summary>
+    public bool OfVisus(string functionName) => _visusKeys.Contains(functionName);
+
+    /// <summary>True when the offered tool's connection was made by a setup as one of Ratio's apps.</summary>
+    public bool OfOwnApp(string functionName) => _ownKeys.Contains(functionName);
+
+    /// <summary>True when names beside an answer of the offered tool are taken (<see cref="KnownAppConnections.GivesNames"/>).</summary>
+    public bool GivesNames(string functionName) => _nameKeys.Contains(functionName);
+
     /// <summary>True when the weather of a Visus connection is offered.</summary>
     public bool OffersWeather => _weatherKeys.Count > 0;
 
     /// <summary>True when the offered tool is the weather of a Visus connection (by the server name, never the owner's label).</summary>
     public bool ReadsWeather(string functionName) => _weatherKeys.Contains(functionName);
 
-    /// <summary>True when the offered tool is <c>create_draft</c> of a Dictor connection.</summary>
-    public bool CreatesDictorDraft(string functionName) =>
-        AnswersDictorJob(functionName) && string.Equals(TargetOf(functionName).Tool, DictorJobProtocol.CreateDraft, StringComparison.Ordinal);
+    /// <summary>True when the offered tool is <c>create_draft</c> or <c>revise_draft</c> of a Dictor connection.</summary>
+    public bool WritesDictorDraft(string functionName) =>
+        AnswersDictorJob(functionName) && DictorJobProtocol.WriteTools.Contains(TargetOf(functionName).Tool, StringComparer.Ordinal);
 
     /// <summary>True when the offered tool is a job tool (<see cref="DictorJobProtocol.JobTools"/>) of a Dictor connection.</summary>
     public bool AnswersDictorJob(string functionName) => _draftTargets.ContainsKey(functionName);

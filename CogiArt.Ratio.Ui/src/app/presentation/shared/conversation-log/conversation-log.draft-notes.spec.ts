@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcItemJumpService } from '@cogiart/common/frame';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
@@ -186,6 +187,120 @@ describe('the notes about drafts in Dictor', () => {
 
     expect(view.displays()).toBe(1);
     expect(view.sentence()).toBe('ratio.draft.asked-back');
+  });
+
+  const framed = (chat?: object, unsaved = false, toast = vi.fn()): Provider[] => [
+    { provide: KC_FRAME_OUTSIDE, useValue: { chat, toast, othersUnsaved: () => unsaved } },
+  ];
+
+  function watchFrame() {
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+    const popped = vi.fn();
+    window.addEventListener('popstate', popped);
+    const done = (): void => {
+      window.removeEventListener('popstate', popped);
+      push.mockRestore();
+    };
+    return { push, popped, done };
+  }
+
+  it.each([
+    [true, URL_A],
+    [false, URL_A],
+    [true, `https://elsewhere.example.org:8443/orders/${ORDER}`],
+  ])('goes to the order inside the shared window, server mode %s, address %s, by the order id alone', (server, url) => {
+    serverMode(server);
+    const open = vi.spyOn(window, 'open');
+    const frame = watchFrame();
+    const view = render(ready(url), framed());
+
+    expect(view.displays()).toBe(1);
+    expect(view.link()).toBeNull();
+    view.button()!.click();
+
+    expect(frame.push).toHaveBeenCalledExactlyOnceWith(null, '', `/dictor/orders/${ORDER}`);
+    expect(frame.popped).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+    frame.done();
+    open.mockRestore();
+  });
+
+  it.each(['javascript:alert(1)', `//example.org/orders/${ORDER}`, 'http://127.0.0.1:5090/settings', `${URL_A}?x=1`, null])(
+    'offers nothing to go to inside the shared window for the address %s',
+    (url) => {
+      const view = render(ready(url), framed());
+
+      expect(view.button()).toBeNull();
+      expect(view.sentence()).toBe(SENTENCE);
+    },
+  );
+
+  it('asks the main window from the chat window of a frame, by the order id alone, and moves no address', () => {
+    serverMode(true);
+    const open = vi.fn();
+    const frame = watchFrame();
+    const view = render(ready(`https://elsewhere.example.org/orders/${ORDER}`), framed({ open }, true));
+
+    view.button()!.click();
+
+    expect(open).toHaveBeenCalledExactlyOnceWith('order', ORDER);
+    expect(frame.push).not.toHaveBeenCalled();
+    frame.done();
+  });
+
+  it('stays while another app of the frame holds unsaved input, says so and keeps the button', () => {
+    const toast = vi.fn();
+    const frame = watchFrame();
+    const view = render(ready(URL_A), framed(undefined, true, toast));
+
+    view.button()!.click();
+    view.update();
+
+    expect(frame.push).not.toHaveBeenCalled();
+    expect(frame.popped).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledExactlyOnceWith({ kind: 'hint', text: 'ratio.draft.not-opened-unsaved' });
+    expect(view.button()).not.toBeNull();
+    frame.done();
+  });
+
+  const askedBack = (url: string | null): RunView => ({ ...answeredRun(RUN_A, 1), drafts: [{ kind: 'AskedBack', url }] });
+
+  const title = (element: HTMLElement) => element.querySelector('.ratio-draft-title')?.textContent?.trim();
+
+  it('heads a written draft and a question back each with their own words', () => {
+    const view = render(ready(URL_A), framed());
+
+    expect(title(view.element)).toBe('ratio.draft.written');
+    expect(view.button()!.textContent?.trim()).toBe('ratio.draft.switch');
+  });
+
+  it('offers to answer a question back inside the shared window', () => {
+    serverMode(true);
+    const frame = watchFrame();
+    const view = render(askedBack(URL_A), framed());
+
+    expect(title(view.element)).toBe('ratio.draft.asked-back');
+    expect(view.button()!.textContent?.trim()).toBe('ratio.draft.answer');
+    view.button()!.click();
+    expect(frame.push).toHaveBeenCalledExactlyOnceWith(null, '', `/dictor/orders/${ORDER}`);
+    frame.done();
+  });
+
+  it('offers to answer a question back inside the client shell', () => {
+    const fake = jumps();
+    const view = render(askedBack(URL_A), hosted(fake));
+
+    expect(view.button()!.textContent?.trim()).toBe('ratio.draft.answer');
+    view.button()!.click();
+    expect(fake.jump).toHaveBeenCalledExactlyOnceWith('write', ORDER);
+  });
+
+  it('offers to answer a question back on a link in a browser in the local mode', () => {
+    const view = render(askedBack(URL_A));
+
+    expect(view.link()!.getAttribute('href')).toBe(URL_A);
+    expect(view.link()!.textContent?.trim()).toBe('ratio.draft.answer-link');
+    expect(title(view.element)).toBe('ratio.draft.asked-back');
   });
 
   it('holds the cards when the mode arrives and changes what is shown', () => {

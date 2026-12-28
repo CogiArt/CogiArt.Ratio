@@ -6,11 +6,14 @@ import { CallNotice } from './call-notice.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { DraftNote } from './draft-note.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
+import { ReadableNames } from './readable-names.type';
 import { RunMessage } from './run-message.interface';
 import { RunStatus, RunStopReason } from '../../constants/run.constants';
 
 export interface RunView {
   id: string;
+  conversationId?: string;
+  aboutMeOffered?: boolean;
   status: RunStatus;
   stopReason: RunStopReason;
   messages: RunMessage[];
@@ -23,4 +26,5 @@ export interface RunView {
   sequence?: number;
   foreignContent?: boolean;
   drafts?: DraftNote[];
+  names?: ReadableNames;
 }

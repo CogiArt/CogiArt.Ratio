@@ -12,6 +12,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Embedding;
 /// gives up stops waiting, while the load and the computation go on and only then release the model. A question keeps the end of a too
 /// long text, a stored entry its start. A folder that does not pass
 /// the check or a load that fails makes the model unavailable for the life of the process, logged once, without any text of the owner.
+/// Every load writes how long it took.
 /// </summary>
 public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 {
@@ -29,7 +30,7 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 
     /// <param name="directory">The configured model folder</param>
     /// <param name="clock">The time source of the idle limit</param>
-    /// <param name="logger">Why the model is unavailable</param>
+    /// <param name="logger">Why the model is unavailable, and load durations</param>
     public OnnxEmbeddingModel(string directory, TimeProvider clock, ILogger<OnnxEmbeddingModel> logger)
         : this(new EmbeddingModelFiles(directory).Problem, () => new OnnxEmbeddingSession(directory), clock, logger)
     {
@@ -38,7 +39,7 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
     /// <param name="check">Why the files cannot be used, or null; asked now and before every load</param>
     /// <param name="load">Loads the model</param>
     /// <param name="clock">The time source of the idle limit</param>
-    /// <param name="logger">Why the model is unavailable</param>
+    /// <param name="logger">Why the model is unavailable, and load durations</param>
     internal OnnxEmbeddingModel(
         Func<string?> check, Func<IEmbeddingSession> load, TimeProvider clock, ILogger<OnnxEmbeddingModel> logger)
     {
@@ -138,6 +139,7 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 
     private IEmbeddingSession Load()
     {
+        var began = _clock.GetTimestamp();
         if (_check() is { } problem)
         {
             Refuse(problem);
@@ -146,7 +148,10 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 
         try
         {
-            return _load();
+            var session = _load();
+            _logger.LogInformation(
+                "The embedding model loaded in {ElapsedMs} ms.", (long)_clock.GetElapsedTime(began).TotalMilliseconds);
+            return session;
         }
         catch (Exception exception)
         {

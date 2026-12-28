@@ -9,4 +9,5 @@ export interface ActiveItem {
   kind: MemoryKind;
   matchedKeywords: string[];
   byMeaning: boolean;
+  isFact?: boolean;
 }

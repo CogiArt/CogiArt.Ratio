@@ -20,7 +20,7 @@ public static class ConversationOverviews
     public static IReadOnlyList<ConversationOverview> Of(
         IReadOnlyList<IReadOnlyList<OrchestrationRunState>> conversations, IReadOnlyList<Guid> currentRunIds, bool currentOnly) =>
         conversations
-            .Select(runs => Overview(runs, runs.Any(run => currentRunIds.Contains(run.Id))))
+            .Select(runs => Overview(runs, runs.Any(run => currentRunIds.Contains(run.Id)), !currentOnly))
             .Where(overview => !currentOnly || overview.Current)
             .OrderByDescending(IsUnfinished)
             .ThenByDescending(overview => overview.StartedUtc)
@@ -29,7 +29,7 @@ public static class ConversationOverviews
     private static bool IsUnfinished(ConversationOverview overview) =>
         overview.Status is OrchestrationRunStatus.Working or OrchestrationRunStatus.AwaitingConfirmation;
 
-    private static ConversationOverview Overview(IReadOnlyList<OrchestrationRunState> runs, bool current)
+    private static ConversationOverview Overview(IReadOnlyList<OrchestrationRunState> runs, bool current, bool withNames)
     {
         var views = runs.Select(run => run.View()).ToList();
         var latest = views[^1];
@@ -56,7 +56,8 @@ public static class ConversationOverviews
             FirstLine(own?.Text),
             FirstLine(answer?.Text),
             string.Join(SearchSeparator, messages.Select(message => message.Text)),
-            runs.All(run => run.Dismissed));
+            runs.All(run => run.Dismissed),
+            withNames ? ConversationNames.Of(runs) : null);
     }
 
     private static string FirstLine(string? text)
@@ -67,7 +68,8 @@ public static class ConversationOverviews
             return line;
         }
 
-        var cut = char.IsHighSurrogate(line[MaxLineChars - 1]) ? MaxLineChars - 1 : MaxLineChars;
+        var end = ReadableNames.CutBefore(line, MaxLineChars);
+        var cut = char.IsHighSurrogate(line[end - 1]) ? end - 1 : end;
         return line[..cut].TrimEnd() + Ellipsis;
     }
 }

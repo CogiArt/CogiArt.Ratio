@@ -4,14 +4,21 @@
 # Last part of vectors.sh, run only when it is given a folder with the embedding model: Ratio with the model, installed, on the
 # existing installation that vectors.sh leaves behind (its ratio.env comes from the release before and has no line of the model). It
 # follows the upgrade steps of docs/server.md as written, lets the background job compute vectors of invented memories with the real
-# model, asks questions that share no keyword with them, prints what the unit uses (lines starting with "MEASURE:") and then only
-# observes what a lower memory limit does. It is sourced, not run: it uses the functions and variables of vectors.sh.
+# model, five that are asked for and as many more as an owner can have, asks questions that share no keyword with them, times the two
+# searches of a follow-up question, warm and after the idle release (ten minutes of waiting), prints what the unit uses (lines
+# starting with "MEASURE:") and then only observes what a lower memory limit does. It is sourced, not run: it uses the functions and
+# variables of vectors.sh. The times come from Ratio's own lines in the journal.
 #
 # Needs: $model_cache (the folder deploy/fetch-embedding-model.sh filled), $work, $host, step, fail, sql, owner, answers, timers_rest.
 
 readonly model_dir=/opt/ratio/models/granite-embedding-97m-multilingual-r2
 readonly invoices="The Lighthouse project sends its invoices on the last Friday of every month."
 readonly piano="For the Orion move the old piano goes to the music school."
+# MemoryLimits.AnchoredMaxActive: the most projects and decisions an owner can have.
+readonly stored=500 remembered=5
+readonly warm_questions=5
+# Longer than EmbeddingModelPins.IdleUnload (ten minutes).
+readonly idle_seconds=630
 
 measure() { echo "MEASURE: $*"; }
 property() { systemctl show -p "$1" --value ratio; }
@@ -64,22 +71,76 @@ remember Orion "$piano"
 remember Meadow "In the Meadow project the garden gets gravel paths and a lavender hedge."
 remember Falcon "The Falcon team meets the supplier of the coffee beans in Bern."
 remember Harbour "For Project Harbour the website is written in French and Italian."
-owner ask "How do I bake sourdough bread?"
-sleep 5
-used "2 after the first question (model loaded, $(model_vectors) of 5 vectors computed)"
-for _ in $(seq 60); do [[ "$(model_vectors)" == 5 ]] && break; sleep 2; done
-expect "$(model_vectors)" 5 "the vectors of the background job"
-used "3 after the background job computed the vectors"
-owner unrelated "How do I bake sourdough bread?"
-owner meaning "When do we bill the customer?" "$invoices"
-owner meaning "Where does the musical instrument end up when we relocate?" "$piano"
-owner unrelated "Who won the football match yesterday?"
+for _ in $(seq 60); do [[ "$(model_vectors)" == "$remembered" ]] && break; sleep 2; done
+expect "$(model_vectors)" "$remembered" "the vectors of the background job"
+used "2 after the background job loaded the model and computed $remembered vectors"
+
+# Up to twenty entries all go along and no question is searched: only a large memory shows the search by meaning.
+sql "INSERT INTO memory_items (id, owner_id, kind, text, origin_quote, origin, status, keywords, created_utc, changed_utc, review_utc)
+  SELECT gen_random_uuid(), o.id, 'Project', t.text, t.text, 'OwnerCommand', 'Active', ARRAY['Filler' || g], now(), now(), now() + interval '1 year'
+  FROM owner_account o, generate_series(1, $((stored - remembered))) g,
+  LATERAL (SELECT format('Filler%s: %s of site %s is checked by %s every %s.', g,
+    (ARRAY['the fire door', 'the roof gutter', 'the window seal', 'the boundary fence', 'the lift shaft', 'the drain cover', 'the alarm siren'])[1 + g % 7],
+    g, (ARRAY['Nora', 'Tomas', 'Ines', 'Pavel', 'Sana', 'Jonas', 'Mira', 'Leon', 'Edda', 'Ruben', 'Alma'])[1 + g % 11],
+    (ARRAY['spring', 'summer', 'autumn', 'winter'])[1 + g % 4]) AS text) t" > /dev/null
+for _ in $(seq 150); do [[ "$(model_vectors)" == "$stored" ]] && break; sleep 2; done
+expect "$(model_vectors)" "$stored" "the vectors of all stored entries"
+used "3 after the background job computed the vectors ($stored entries)"
+
+# Ratio's lines about the meaning searches and about loading the model, written since a moment.
+ratio_lines() { journalctl -u ratio --since "@$1" --no-pager -o cat | grep -E 'Meaning search|embedding model' || true; }
+# What one of the two searches of a run did, from its line; without a line it was not started.
+search_of() { # <1|2> <lines>
+  local found
+  found="$(grep -oE "Meaning search $1(: [0-9]+ ms, [0-9]+ hits| gave no result after [0-9]+ ms \([A-Za-z]+\)), [0-9]+ ms since the first began" <<< "$2" | tail -1 || true)"
+  echo "${found:-Meaning search $1 not started}"
+}
+
+# A follow-up question is searched twice, and both searches share one limit: the time of the second, counted from the start of the
+# first, is what has to stay below it. The model has just been used by the background job.
+owner converse "What should I look at this week?"
+since="$(date +%s)"
+for question in "And who is responsible for it?" "Which of these comes first?" "Is anything overdue there?" \
+  "What did we settle about the schedule?" "Can you sum that up for me?"; do
+  owner follow "$question"
+done
+sleep 2
+lines="$(ratio_lines "$since")"
+sed 's/^ */MEASURE: Ratio: /' <<< "$lines"
+# Only a search that answered with hits counts: a busy or missing model answers none.
+mapfile -t together < <(sed -n 's/.*Meaning search 2: [0-9]* ms, [1-9][0-9]* hits, \([0-9]*\) ms since the first began.*/\1/p' <<< "$lines")
+expect "${#together[@]}" "$warm_questions" "warm questions of which both searches answered"
+measure "warm search with $stored stored items: median $(printf '%s\n' "${together[@]}" | sort -n | sed -n "$((warm_questions / 2 + 1))p") ms (both searches together, $warm_questions follow-up questions, limit 2000 ms)"
+
+# What the model finds is checked here and fails the run only at the end, so that the figures below are printed in every case.
+# Whether the two meant sentences are among the closest of $stored entries has not been measured: a failure is a finding.
+unmet=0
+check() { python3 -I "$here/rehearsal_client.py" "$1" "https://$host" "$work/state.json" "${@:2}" || unmet=1; }
+check meaning "When do we bill the customer?" "$invoices"
+check meaning "Where does the musical instrument end up when we relocate?" "$piano"
+check offered "Who won the football match yesterday?"
 # A question close to the longest the search takes, so that the peak holds a long input too.
 owner ask "$(printf 'Please tell me how to bake bread. %.0s' $(seq 58))"
 used "4 after questions by meaning"
-measure "5 after the idle release: not measured, the ten idle minutes have no way to be shortened from outside"
-journalctl -u ratio --no-pager -o cat --since "-3 min" | grep -E "embedding model|meaning search|vector" | tail -10 || true
-echo "RESULT: the installed Ratio finds a memory by its meaning with the real model."
+
+# Nothing is embedded while every entry has its vector, so the model is released during this wait.
+sleep "$idle_seconds"
+used "5 after the idle release"
+since="$(date +%s)"
+owner follow "And what was the last point again?"
+# A search that was given up leaves the load running: it has to end before its line is there.
+sleep 15
+lines="$(ratio_lines "$since")"
+measure "first question after the idle release, $(search_of 1 "$lines")"
+measure "first question after the idle release, $(search_of 2 "$lines")"
+loaded="$(grep -oE 'embedding model loaded in [0-9]+ ms' <<< "$lines" | tail -1 || true)"
+measure "first question after the idle release: ${loaded:-no load line, the model had not been released}; limit of both searches together 2000 ms"
+used "after the first question following the idle release, $stored vectors"
+journalctl -u ratio --no-pager -o cat --since "@$since" | grep -iE "embedding model|meaning search|vector" | tail -10 || true
+[[ "$unmet" != 0 ]] || echo "RESULT: the installed Ratio finds a memory by its meaning with the real model."
+
+# The part below waits for the vectors of the five alone.
+sql "DELETE FROM memory_items WHERE text LIKE 'Filler%'" > /dev/null
 
 # From here on nothing fails the run: what happens when the model does not fit into the unit's limit is only written down.
 # A limit set at run time lies above the unit's and is gone with the drop-in; the shipped files stay as they are.
@@ -125,3 +186,4 @@ step "h) observation: the unit with less memory than the model wants"
   measure "limit of the unit again: $(megabytes "$(property MemoryMax)")"
 ) || measure "the observation did not finish"
 answers
+[[ "$unmet" == 0 ]] || fail "the search by meaning did not choose what was expected, see the owner's steps above"

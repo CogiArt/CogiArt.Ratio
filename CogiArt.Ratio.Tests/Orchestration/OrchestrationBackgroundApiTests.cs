@@ -259,11 +259,13 @@ public class OrchestrationBackgroundApiTests
     [Test]
     public async Task A_connection_named_Dictor_with_another_server_name_is_not_Dictor_and_gets_no_waiting()
     {
-        await using var bed = await OrchestrationTestBed.StartAsync(peerServerName: "another-app");
+        await using var bed = await OrchestrationTestBed.StartAsync(peerServerName: "another-app", reachesOutside: true);
         bed.Peer!.OnCall = _ => FakeAppPeer.Text(DictorJobStatusTests.WorkingText(JobId.ToString()));
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.GetWritingResultTool), new { jobId = JobId }));
+        var waiting = await bed.RunSegmentsAsync([OrchestrationTestBed.Speech("Wait"), OrchestrationTestBed.Pasted("A mail")]);
+        var pendingId = waiting.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
 
-        var run = await bed.RunAsync("Wait");
+        var run = await bed.DecideAndSettleAsync(waiting.GetProperty("id").GetGuid(), pendingId, "Approve");
 
         bed.Peer.CallsOf(FakeAppPeer.GetWritingResultTool).ShouldBe(1);
         run.GetProperty("notices").EnumerateArray().Select(notice => notice.GetProperty("kind").GetString() + ":" + notice.GetProperty("app").GetString())

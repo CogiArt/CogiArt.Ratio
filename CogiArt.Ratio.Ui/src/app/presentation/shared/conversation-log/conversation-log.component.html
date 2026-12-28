@@ -23,7 +23,7 @@
         } @else if (message.role === ownerRole) {
           <p class="ratio-message-text">{{ message.text }}</p>
         } @else {
-          <kc-markdown class="ratio-message-text ratio-message-markdown" [text]="message.text" />
+          <kc-markdown class="ratio-message-text ratio-message-markdown" [text]="shown(message.text)" />
         }
       </kc-chat-line>
       @for (trace of tracesAt(run, $index + 1); track $index) {
@@ -100,14 +100,17 @@
     @for (note of run.drafts ?? []; track $index) {
       @if (draftNoteKey(note); as key) {
         <p class="ratio-draft-note">{{ key | translate }}</p>
-      } @else if (draftOrder(note); as order) {
-        <p>
-          <button type="button" class="btn btn-secondary ratio-draft-jump" (click)="openInDictor(order)">{{ 'ratio.draft.switch' | translate }}</button>
-        </p>
-      } @else if (draftUrl(note); as url) {
-        <p>
-          <a class="btn btn-secondary ratio-draft-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ 'ratio.draft.open' | translate: { address: linkAddress(url) } }}</a>
-        </p>
+      } @else {
+        <p class="ratio-draft-title">{{ draftWords(note).title | translate }}</p>
+        @if (draftOrder(note); as order) {
+          <p>
+            <button type="button" class="btn btn-secondary ratio-draft-jump" (click)="openInDictor(order)">{{ draftWords(note).button | translate }}</button>
+          </p>
+        } @else if (draftUrl(note); as url) {
+          <p>
+            <a class="btn btn-secondary ratio-draft-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ draftWords(note).link | translate: { address: linkAddress(url) } }}</a>
+          </p>
+        }
       }
     }
 
@@ -123,6 +126,9 @@
     <ratio-run-memory class="ratio-run-memory" [memory]="run.memory" [lapsedNotice]="conversation.lapsedRuns().has(run.id)" (refresh)="conversation.reloadMemory(run.id)" (lapse)="conversation.markLapsed(run.id)" (activity)="conversation.clearLapsed(run.id)" />
   } @empty {
     <p id="ratio-chat-empty" class="ratio-chat-empty">{{ emptyKey() | translate }}</p>
+  }
+  @if (aboutMe(); as id) {
+    <ratio-about-me-offer [conversationId]="id" />
   }
 </div>
 

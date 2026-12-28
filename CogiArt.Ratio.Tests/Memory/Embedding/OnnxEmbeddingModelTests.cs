@@ -26,6 +26,7 @@ public class OnnxEmbeddingModelTests
         _session = new FakeEmbeddingSession();
         _loads = 0;
         _logger.Entries.Clear();
+        _logger.Messages.Clear();
     }
 
     [TearDown]
@@ -78,6 +79,25 @@ public class OnnxEmbeddingModelTests
 
         await model.EmbedItemAsync("a", CancellationToken.None);
         _loads.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Every_load_writes_its_duration_and_no_text()
+    {
+        using var model = Model(() =>
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(1234));
+            return _session;
+        });
+
+        await model.EmbedQueryAsync("owner words", CancellationToken.None);
+        await model.EmbedQueryAsync("owner words", CancellationToken.None);
+        _clock.Advance(EmbeddingModelPins.IdleUnload);
+        await model.EmbedQueryAsync("owner words", CancellationToken.None);
+
+        _logger.Messages.Where(entry => entry.Level == LogLevel.Information).Select(entry => entry.Message)
+            .ShouldBe(["The embedding model loaded in 1234 ms.", "The embedding model loaded in 1234 ms."]);
+        _logger.Messages.ShouldAllBe(entry => !entry.Message.Contains("owner words"));
     }
 
     [Test]

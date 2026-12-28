@@ -5,10 +5,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Common.Api.McpClient.Store;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using CogiArt.Ratio.Tests.Api;
 using CogiArt.Ratio.Tests.Integration;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Net.Http.Headers;
@@ -65,11 +68,12 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
     /// <param name="callDeadlineSeconds">The library's call deadline, or null for its default</param>
     /// <param name="peerReadTools">The reading tools the fake app offers in place of Dictor's</param>
     /// <param name="peerReadSchema">The input schema of those tools</param>
+    /// <param name="setupMade">A connection to a fake of one of Ratio's apps is stored as a setup makes it; false leaves it as typed in</param>
     /// <param name="services">Further test services, registered after the bed's own (for example a failing memory store)</param>
     internal static async Task<OrchestrationTestBed> StartAsync(
         IReadOnlyDictionary<string, string?>? settings = null, bool connectPeer = true, string peerServerName = FakeAppPeer.ServerName,
         int? callDeadlineSeconds = null, Action<IServiceCollection>? services = null, bool reachesOutside = false,
-        IReadOnlyList<string>? peerReadTools = null, string peerReadSchema = FakeAppPeer.ObjectSchema)
+        IReadOnlyList<string>? peerReadTools = null, string peerReadSchema = FakeAppPeer.ObjectSchema, bool setupMade = true)
     {
         await TestDatabase.ResetAsync();
         var llm = new ScriptedLlm { PassModel = new ScriptedLlm { DefaultText = ScriptedLlm.EmptyPassAnswer } };
@@ -90,7 +94,12 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         var bed = new OrchestrationTestBed(factory, client, llm) { _again = dataRoot => new RatioApiFactory(settings, register) { DataRoot = dataRoot } };
         if (connectPeer)
         {
-            await bed.ConnectPeerAsync(await FakeAppPeer.StartAsync(peerServerName, peerReadTools, peerReadSchema), reachesOutside);
+            var connectionId = await bed.ConnectPeerAsync(
+                await FakeAppPeer.StartAsync(peerServerName, peerReadTools, peerReadSchema), reachesOutside);
+            if (setupMade && RatioKnownApps.All.Any(known => known.ServerName == peerServerName))
+            {
+                await MarkSetupMadeAsync(connectionId);
+            }
         }
 
         return bed;
@@ -211,7 +220,7 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         }
     }
 
-    private async Task ConnectPeerAsync(FakeAppPeer peer, bool reachesOutside)
+    private async Task<Guid> ConnectPeerAsync(FakeAppPeer peer, bool reachesOutside)
     {
         Peer = peer;
         var added = await Client.PostAsJsonAsync(
@@ -227,5 +236,17 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
                 new { policy, fingerprint = tool.GetProperty("seenFingerprint").GetString() });
             set.StatusCode.ShouldBe(HttpStatusCode.NoContent, await set.Content.ReadAsStringAsync());
         }
+
+        return connectionId;
+    }
+
+    private static async Task MarkSetupMadeAsync(Guid connectionId)
+    {
+        await using var context = TestDatabase.CreateContext();
+        var connection = await context.Set<McpClientConnection>().SingleAsync(stored => stored.Id == connectionId);
+        connection.RemoteTokenId = Guid.NewGuid();
+        connection.SetupTokenSetUtc = connection.TokenSetUtc;
+        connection.SetupBaseUrl = connection.BaseUrl;
+        await context.SaveChangesAsync();
     }
 }

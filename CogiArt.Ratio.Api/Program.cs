@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Text.Json.Serialization;
+using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.AppLink;
 using CogiArt.Common.Api.AppLink.SignIn.Linked;
 using CogiArt.Common.Api.Auth.Maintenance;
@@ -10,6 +11,7 @@ using CogiArt.Common.Api.Hosting;
 using CogiArt.Common.Api.Llm.Settings;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Infrastructure.Common;
 using CogiArt.Ratio.Api.Infrastructure.Persistence;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
@@ -52,6 +54,7 @@ builder.Services.AddCogiArtCommonSignInLinked<RatioDbContext>();
 builder.Services.AddEarlierSessionCookie();
 builder.Services.AddRatioOrchestration(builder.Configuration);
 builder.Services.AddRatioMemory();
+builder.Services.AddCogiArtCommonAboutMeReader([.. RatioAboutMe.Requested]);
 builder.Services.AddScoped<IKcConfirmSource, OwnerConfirmationEndpoint>();
 
 var app = builder.Build();

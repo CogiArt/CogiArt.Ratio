@@ -51,6 +51,35 @@ the setup link.
 A restore of Ratio or of the house ends the pairing; run `ratio-join-house` again. An upgrade alone changes nothing: an install with a
 password of its own keeps it.
 
+### Connecting Ratio again, marked as Ratio
+
+The house notes which app a connection was made for when the pairing is offered, from the app name in the command. A connection
+without that note gets none of the owner's "About me" details, the form of address included. `ratio-join-house` leaves a working connection as
+it is and so adds no note. To pair anew, as root, in one line, once the house has a release whose list of apps names Ratio:
+
+```
+set -o pipefail; cogiart_home-owner --pair-offer "Ratio" --return-origin https://<host of Ratio> | ratio-owner --link-to-house
+```
+
+The name is the one Ratio gives itself to the house, `Ratio` in this release: the house refuses the code under another name. It also
+offers none while it holds a connection of another name, or of none, for the same address: disconnect that one at the house first. The earlier link ends and Ratio's sessions from the
+house with it. On one PC the library's pairing tool runs both sides:
+
+```
+cogiart-pair --name "Ratio" --return-origin http://127.0.0.1:5100 --house <the house's program> --app <Ratio's program>
+```
+
+Against an installed Windows service both programs need the environment of their service (see AGENTS.md, the owner command line).
+Pairing Ratio anew has been carried out on a server installation. The command for one PC above is read from the code and the
+library's README.
+
+### "About me" and a rollback
+
+A release from before the call line `NeedsAsk` cannot read a run that holds one: after a rollback that run is missing from its
+conversation, and the rest of that conversation counts as holding foreign content. The rows stay in the database until they expire,
+and the newer release shows the run again. What a rollback of the house does with the details stored there is said in the house's
+own server notes.
+
 ### Taking an upgrade back after joining
 
 `ratio-install-release --rollback` to a release from before the house is refused. It switches the program and leaves the database,
@@ -114,6 +143,10 @@ under "Connecting Ratio with one command" in `docs/deployment.md` of Auditus (it
 made by hand is left alone; delete it in the settings first. After `ratio-restore` the connection has to be made anew
 with `ratio-connect auditus --again`. After `auditus-restore` too, and there external AI tools are off as well: the owner first switches them on in
 the settings of Auditus. Way back: `ratio-connect auditus --answer no`, before a rollback of either app.
+
+On such a connection the setup made, Auditus gives beside each answer the names behind the `NAME` placeholders in it. Ratio shows
+them to the owner in place of the placeholders and keeps them with the conversation, so server backups contain them until the
+backups are deleted; they never go to a language model, to another app or into a log.
 
 ## Reading the weather in Visus on the same server
 
@@ -200,10 +233,12 @@ promise that 1G is enough.
 The script (needs `curl`) takes the files at a pinned revision, keeps them only with the pinned SHA-256 and puts the licence text
 beside them. While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords
 only and Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and
-released after ten idle minutes. In the CI rehearsal (`deploy/test/model.sh`: installed Ratio under systemd, three runs) the unit
-took about 0.1 GB before the first load (limit 1536M), about 0.75 GB after the first question and about 0.8 GB at most after
-questions by meaning; the memory after the idle release is not measured there. The test process of the CI tests, which holds other
-things too, took about 0.7 to 1.1 GB with the model loaded and 0.25 to 0.5 GB after release (several runs). The unit's limit is
+released after ten idle minutes. In the CI rehearsal's earlier form (`deploy/test/model.sh`: installed Ratio under systemd, five
+entries, three runs) the unit took about 0.1 GB before the first load (limit 1536M), about 0.75 GB after the first question and
+about 0.8 GB at most after questions by meaning; the memory after the idle release was not measured. The rehearsal now runs with 500
+entries and prints the unit's memory also after the idle release; its figures are not recorded here yet. The test process of the CI
+tests, which holds other things too, took about 0.7 to 1.1 GB with the model loaded and 0.25 to 0.5 GB after release (several
+runs). The unit's limit is
 `MEMORY_MAX=1536M`.
 
 **Telemetry of ONNX Runtime**, the library that runs the model (package 1.31.0): its Linux libraries read `ORT_DISABLE_TELEMETRY`, which

@@ -6,7 +6,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// What one line of the conversation says about a call to another app: Ratio looked there; the app did not answer, may not be used,
 /// answered with an error, was not asked, holds an answer Ratio may not read, or is still working; no connected app offers what was
 /// asked for; a write failed; Ratio looked there but may not read some entries of the list; the app of a write does not answer (nothing ran); or
-/// Ratio read the weather there, whose source has to be named. The UI owns the sentence of each kind.
+/// Ratio read the weather there, whose source has to be named; or a tool was not called because it would have to be set to ask. The UI owns the sentence of each kind.
 /// </summary>
 public enum CallLineKind
 {
@@ -22,4 +22,5 @@ public enum CallLineKind
     PartlyWithheld = 9,
     NotReached = 10,
     WeatherLooked = 11,
+    NeedsAsk = 12,
 }

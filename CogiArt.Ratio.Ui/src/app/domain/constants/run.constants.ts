@@ -31,7 +31,7 @@ export type CallNoticeKind =
   | 'JobEmptyText';
 export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
-  | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked';
+  | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked' | 'NeedsAsk';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -124,16 +124,26 @@ export const FOLLOW_END_THRESHOLD_PX = 48;
 export type DraftNoteKind = 'Ready' | 'AskedBack' | 'LookInDictor';
 
 export const DRAFT_READY = 'Ready' satisfies DraftNoteKind;
+export const DRAFT_ASKED_BACK = 'AskedBack' satisfies DraftNoteKind;
+export const DRAFT_LOOK_IN = 'LookInDictor' satisfies DraftNoteKind;
 export const DRAFT_LOOK_IN_DICTOR_KEY = 'ratio.draft.look-in-dictor';
 export const DRAFT_AS_SWITCH = 'switch';
 export const DRAFT_AS_LINK = 'link';
 export const DRAFT_AS_SENTENCE = 'sentence';
 export const DICTOR_LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', 'localhost', '[::1]'];
 
-export const DRAFT_NOTE_KEYS: Readonly<Record<Exclude<DraftNoteKind, typeof DRAFT_READY>, string>> = {
-  AskedBack: 'ratio.draft.asked-back',
-  LookInDictor: DRAFT_LOOK_IN_DICTOR_KEY,
+/** The words of a note that can lead to its order; without an address it says only `alone`. */
+export const DRAFT_KEYS: Readonly<Record<Exclude<DraftNoteKind, 'LookInDictor'>, { title: string; button: string; link: string; alone: string }>> = {
+  Ready: { title: 'ratio.draft.written', button: 'ratio.draft.switch', link: 'ratio.draft.open', alone: DRAFT_LOOK_IN_DICTOR_KEY },
+  AskedBack: { title: 'ratio.draft.asked-back', button: 'ratio.draft.answer', link: 'ratio.draft.answer-link', alone: 'ratio.draft.asked-back' },
 };
+
+export const DICTOR_ORDER_PATH_PREFIX = '/orders/';
+/** Under which the page that shows several apps has Dictor. */
+export const FRAME_DICTOR_BASE = '/dictor';
+/** The name under which that page's chat window asks the main window for an order. */
+export const FRAME_CHAT_ORDER_PAGE = 'order';
+export const DRAFT_NOT_OPENED_KEY = 'ratio.draft.not-opened-unsaved';
 
 export const LINK_DEFAULT_PORTS: Readonly<Record<string, string>> = { 'http:': '80', 'https:': '443' };
 
@@ -154,6 +164,7 @@ export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   PartlyWithheld: 'ratio.call-line.partly-withheld',
   NotReached: 'ratio.call-line.not-reached',
   WeatherLooked: 'ratio.call-line.weather-looked',
+  NeedsAsk: 'ratio.call-line.needs-ask',
 };
 
 export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {

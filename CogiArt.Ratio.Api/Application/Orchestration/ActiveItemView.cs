@@ -14,4 +14,5 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="Kind">The item's kind</param>
 /// <param name="MatchedKeywords">The keywords of the item that occur in the owner's speech (empty for an always-on item)</param>
 /// <param name="ByMeaning">True for an item chosen by meaning, without a keyword</param>
-public sealed record ActiveItemView(Guid Id, string Text, string OriginQuote, MemoryKind Kind, IReadOnlyList<string> MatchedKeywords, bool ByMeaning = false);
+/// <param name="IsFact">True for a confirmed fact about the owner, sent with every run</param>
+public sealed record ActiveItemView(Guid Id, string Text, string OriginQuote, MemoryKind Kind, IReadOnlyList<string> MatchedKeywords, bool ByMeaning = false, bool IsFact = false);

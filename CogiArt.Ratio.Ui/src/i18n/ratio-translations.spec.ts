@@ -72,10 +72,10 @@ describe('Ratio language files', () => {
   });
 
   it.each([
-    ['de', 'Dein Befehl konnte nicht vermerkt werden.'],
-    ['en', 'Your command could not be noted.'],
-    ['fr', 'Votre commande n’a pas pu être notée.'],
-    ['it', 'Il tuo comando non ha potuto essere annotato.'],
+    ['de', 'Deinen Befehl konnte ich nicht vermerken.'],
+    ['en', 'I could not note your command.'],
+    ['fr', 'Je n’ai pas pu noter votre commande.'],
+    ['it', 'Non ho potuto annotare il tuo comando.'],
   ])('%s tells the owner that a command could not be noted', (language, text) => {
     expect(CATALOGUES[language]['ratio.memory.command-discarded']).toBe(text);
   });
@@ -169,5 +169,13 @@ describe('Ratio language files', () => {
     expect(short).toContain('Ratio');
     expect(short.length).toBeLessThan(160);
     expect(short.length).toBeLessThan(catalogue['mcp-client.app.data-flow'].length);
+  });
+
+  it('says on the memory page and in the privacy text that the oldest part of a very long conversation is left out', () => {
+    const sentence = 'Deine Sätze und Ratios Antworten im laufenden Gespräch gehen ebenfalls mit; bei sehr langen Gesprächen fällt der älteste Teil weg.';
+    for (const key of ['ratio.memory.page.send-all', 'ai-settings.provider.privacy']) {
+      expect(CATALOGUES['de'][key], key).toContain(sentence);
+      expect(CATALOGUES['de'][key], key).not.toContain('Gespräch gehen immer mit');
+    }
   });
 });

@@ -1,6 +1,8 @@
 <ng-template #body>
   <p class="ratio-memory-original">
-    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
+    @if (onPage()) {
+      <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
+    }
     {{ item().originQuote }}
   </p>
   @if (editing()) {
@@ -48,14 +50,20 @@
     ></textarea>
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-item-count-' + item().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
-  } @else {
-    <p class="ratio-memory-version">
-      <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;
-      <span class="ratio-memory-text">{{ item().text }}</span>
-    </p>
+  } @else if (onPage()) {
+    <details class="ratio-memory-more">
+      <summary>{{ 'ratio.memory.more' | translate }}</summary>
+      <p class="ratio-memory-version">
+        <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;
+        <span class="ratio-memory-text">{{ item().text }}</span>
+      </p>
+    </details>
   }
-  @if (!editing() && item().keywords.length > 0) {
+  @if (onPage() && !editing() && item().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
+  }
+  @if (undo() && active()) {
+    <p class="ratio-memory-hint ratio-memory-goes-along">{{ 'ratio.memory.goes-along' | translate }}</p>
   }
   @if (item().supersededByText; as successor) {
     <p class="ratio-memory-hint ratio-memory-successor">{{ 'ratio.memory.superseded-by' | translate: { text: successor } }}</p>
@@ -128,7 +136,6 @@
   </kc-note-card>
 } @else {
   <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-item-' + item().id">
-    <p class="ratio-memory-kind">{{ kindKey() | translate }}</p>
     <ng-container *ngTemplateOutlet="body" />
     <ng-container *ngTemplateOutlet="actions" />
   </article>

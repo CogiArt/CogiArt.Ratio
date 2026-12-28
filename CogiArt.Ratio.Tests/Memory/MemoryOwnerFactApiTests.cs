@@ -1,0 +1,192 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Text.Json;
+using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.Core;
+using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Tests.Integration;
+using CogiArt.Ratio.Tests.Orchestration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Shouldly;
+
+namespace CogiArt.Ratio.Tests.Memory;
+
+/// <summary>
+/// Facts about the owner: every fact the pass model delivers becomes a suggestion (the limits on entries and offers do not count
+/// them), a command never activates one, a field "About me" holds is neither proposed nor sent, and the confirmed ones reach every
+/// run without a keyword, never more than 20.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public class MemoryOwnerFactApiTests
+{
+    private const string Speech = "Ich bin Schreinerin. Ich habe einen Hund. Ich spiele Klarinette. Ich gehe früh ins Bett. Ich plane eine Reise.";
+
+    private static readonly (string Text, string Quote)[] Facts =
+    [
+        ("The owner is a carpenter.", "Ich bin Schreinerin"),
+        ("The owner has a dog.", "Ich habe einen Hund"),
+        ("The owner plays the clarinet.", "Ich spiele Klarinette"),
+        ("The owner goes to bed early.", "Ich gehe früh ins Bett"),
+        ("The owner plans a trip.", "Ich plane eine Reise"),
+    ];
+
+    [Test]
+    public async Task Every_delivered_fact_is_offered_as_a_suggestion_and_none_is_activated()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Facts.Select((fact, index) => Fact(fact.Text, fact.Quote, command: index == 0)))));
+
+        var run = await bed.RunAsync(Speech);
+        var memory = (await bed.MemorySettledAsync(Id(run))).GetProperty("memory");
+
+        memory.GetProperty("stored").GetArrayLength().ShouldBe(0);
+        var offered = memory.GetProperty("offered").EnumerateArray().ToList();
+        offered.Select(card => card.GetProperty("proposedText").GetString()).ShouldBe(Facts.Select(fact => fact.Text), ignoreOrder: true);
+        offered.ShouldAllBe(card => card.GetProperty("isFact").GetBoolean());
+    }
+
+    [Test]
+    public async Task A_field_that_about_me_does_not_hold_is_proposed_with_that_field()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("The owner lives in Thun.", "Ich wohne in Thun", false, "Town")])));
+
+        var run = await bed.RunAsync("Ich wohne in Thun.");
+        await bed.MemorySettledAsync(Id(run));
+
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var waiting = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().WaitingCandidatesAsync(SingleOwnerId.OwnerId, CancellationToken.None);
+        var proposed = waiting.ShouldHaveSingleItem();
+        proposed.IsOwnerFact.ShouldBeTrue();
+        proposed.AboutField.ShouldBe(AboutOwnerField.Town);
+    }
+
+    [Test]
+    public async Task A_field_that_about_me_holds_is_neither_proposed_nor_sent()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+        {
+            collection.RemoveAll<IAboutMeReader>();
+            collection.AddScoped<IAboutMeReader, EveryDetailReader>();
+        });
+        await SeedFactAsync(bed, "The owner lives in Burgdorf.", AboutOwnerField.Town);
+        await SeedFactAsync(bed, "The owner likes hiking.", null);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("The owner lives in Thun.", "Ich wohne in Thun", false, "Town")])));
+
+        var run = await bed.RunAsync("Ich wohne in Thun.");
+        var memory = (await bed.MemorySettledAsync(Id(run))).GetProperty("memory");
+
+        memory.GetProperty("offered").GetArrayLength().ShouldBe(0);
+        var prompt = bed.Llm.Requests[0].SystemPrompt;
+        prompt.ShouldContain("- The owner likes hiking.");
+        prompt.ShouldNotContain("Burgdorf");
+    }
+
+    [Test]
+    public async Task Confirmed_facts_reach_every_run_and_never_more_than_twenty()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        for (var index = 0; index < MemoryLimits.OwnerFactsMaxItems; index++)
+        {
+            (await SeedFactAsync(bed, $"Fact number {index:00}.", null)).ShouldBe(MemoryOutcome.Done);
+        }
+
+        (await SeedFactAsync(bed, "Fact too many.", null)).ShouldBe(MemoryOutcome.CapReached);
+
+        await bed.RunAsync("Something unrelated");
+
+        var prompt = bed.Llm.Requests[^1].SystemPrompt;
+        prompt.ShouldContain(MemoryTexts.FactsBlockHeading);
+        prompt.ShouldContain("- Fact number 00.");
+        prompt.ShouldContain("- Fact number 19.");
+        prompt.ShouldNotContain("Fact too many");
+    }
+
+    [Test]
+    public async Task Sending_a_fact_along_does_not_count_as_use()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedFactAsync(bed, "The owner likes hiking.", null);
+
+        var run = await bed.RunAsync("Something unrelated");
+        await bed.MemorySettledAsync(Id(run));
+
+        await using var context = TestDatabase.CreateContext();
+        var item = context.Set<MemoryItem>().Single();
+        item.UseCount.ShouldBe(0);
+        item.LastUsedUtc.ShouldBeNull();
+    }
+
+    [Test]
+    public void The_facts_block_holds_the_newest_facts_within_count_and_length()
+    {
+        var many = Enumerable.Range(0, MemoryLimits.OwnerFactsMaxItems + 5)
+            .Select(index => new MemoryItem { Text = $"Fact {index:00}." }).ToList();
+        var long_ = Enumerable.Range(0, MemoryLimits.OwnerFactsMaxItems)
+            .Select(_ => new MemoryItem { Text = new string('x', MemoryLimits.ItemMaxChars) }).ToList();
+
+        var block = MemoryFactsBlock.Build(many);
+        block.Included.Count.ShouldBe(MemoryLimits.OwnerFactsMaxItems);
+        block.Text.ShouldNotContain("Fact 04.");
+        block.Text.ShouldContain("Fact 24.");
+        MemoryFactsBlock.Build(long_).Text.Length.ShouldBeLessThanOrEqualTo(MemoryLimits.OwnerFactsBlockMaxChars + MemoryTexts.FactsBlockHeading.Length + 1);
+        MemoryFactsBlock.Build([]).Text.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void The_entry_limit_does_not_count_facts()
+    {
+        var facts = Facts.Select(fact => Fact(fact.Text, fact.Quote, false));
+
+        MemoryPassParser.Parse(Output(facts)).ShouldNotBeNull().Count.ShouldBe(Facts.Length);
+        var ordinary = "{\"kind\":\"Preference\",\"text\":\"a.\",\"quote\":\"aaaa\",\"command\":false}";
+        MemoryPassParser.Parse(Output([ordinary, ordinary, ordinary, ordinary])).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task A_discarded_fact_is_counted_in_the_log_without_content()
+    {
+        var logger = new CapturingLogger<MemoryPass>();
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+            collection.AddSingleton<ILogger<MemoryPass>>(logger));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("The owner is a secret agent.", "never said this", false)])));
+
+        var run = await bed.RunAsync("Hallo zusammen.");
+        await bed.MemorySettledAsync(Id(run));
+
+        var message = logger.Messages.Select(entry => entry.Message).Single(text => text.Contains("discarded", StringComparison.Ordinal));
+        message.ShouldBe("Memory pass: 1 of 1 entries discarded");
+    }
+
+    private static async Task<MemoryOutcome> SeedFactAsync(OrchestrationTestBed bed, string text, AboutOwnerField? field)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IMemoryStore>();
+        var candidate = await store.AddCandidateAsync(
+            new MemoryCandidate
+            {
+                Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = text,
+                Status = MemoryCandidateStatus.Waiting, CreatedUtc = DateTime.UtcNow, ExpiresUtc = DateTime.UtcNow.AddDays(1),
+                IsOwnerFact = true, AboutField = field,
+            },
+            CancellationToken.None);
+        var result = await store.ActivateItemAsync(
+            new MemoryActivation(
+                SingleOwnerId.OwnerId, MemoryKind.Preference, text, text, MemoryItemOrigin.Proposed, candidate!.Id, MemoryCandidateStatus.Accepted, null, []),
+            CancellationToken.None);
+        return result.Outcome;
+    }
+
+    private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
+
+    private static string Fact(string text, string quote, bool command, string? field = null) =>
+        $"{{\"kind\":\"Preference\",\"text\":\"{text}\",\"quote\":\"{quote}\",\"command\":{(command ? "true" : "false")},\"aboutOwner\":true," +
+        $"\"aboutField\":{(field is null ? "null" : $"\"{field}\"")}}}";
+
+    private static string Output(IEnumerable<string> entries) => "{\"entries\":[" + string.Join(",", entries) + "]}";
+}

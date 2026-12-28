@@ -86,7 +86,10 @@ public class DictorJobStatusTests
                 Tool(connection.ConnectionId, DictorJobProtocol.GetWritingResult, McpClientToolPolicy.Allowed, readOnly: true),
             ],
             [connection]);
-        var dictor = KnownAppConnections.From([ConnectionNoticesTests.Summary(connection, RatioKnownApps.DictorServerName)]);
+        var typedIn = ConnectionNoticesTests.Summary(connection, RatioKnownApps.DictorServerName);
+        OrchestrationToolset.From(catalog, KnownAppConnections.From([typedIn]))
+            .JobWaitKey(catalog.Tools[0].ToolKey).ShouldBeNull();
+        var dictor = KnownAppConnections.From([typedIn with { MadeBySetup = true, Key = DictorConnection.App }]);
 
         OrchestrationToolset.From(catalog, dictor).JobWaitKey("pen__create_draft").ShouldBe("pen__get_writing_result");
         OrchestrationToolset.From(catalog, dictor).JobWaitKey("pen__get_writing_result").ShouldBe("pen__get_writing_result");

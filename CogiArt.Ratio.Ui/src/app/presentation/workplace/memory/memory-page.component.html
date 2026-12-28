@@ -1,6 +1,8 @@
 <div id="ratio-memory-page" class="ratio-memory-page">
   <kc-page-title class="ratio-memory-title" [heading]="'ratio.memory.page.title' | translate" headingId="ratio-memory-headline" />
   <p class="ratio-memory-intro">{{ 'ratio.memory.page.intro' | translate }}</p>
+  <p class="ratio-memory-intro ratio-memory-facts">{{ 'ratio.memory.page.facts' | translate }}</p>
+  <p class="ratio-memory-intro ratio-memory-send-all">{{ 'ratio.memory.page.send-all' | translate }}</p>
 
   @if (keywordsOnly()) {
     <p id="ratio-memory-keywords-only" class="ratio-memory-counts">{{ 'ratio.memory.page.keywords-only' | translate }}</p>

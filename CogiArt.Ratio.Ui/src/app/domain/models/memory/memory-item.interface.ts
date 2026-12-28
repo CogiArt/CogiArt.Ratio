@@ -15,4 +15,5 @@ export interface MemoryItem {
   reviewUtc: string;
   supersededById: string | null;
   supersededByText: string | null;
+  isFact?: boolean;
 }

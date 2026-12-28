@@ -1,6 +1,8 @@
 <ng-template #body>
   <p class="ratio-memory-original">
-    <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
+    @if (onPage()) {
+      <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
+    }
     {{ candidate().originQuote }}
   </p>
   @if (editing()) {
@@ -48,21 +50,39 @@
     ></textarea>
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
     <p class="ratio-memory-hint">{{ 'ratio.memory.text-hint' | translate }}</p>
-  } @else if (hasText()) {
-    <p class="ratio-memory-version">
-      <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;
-      <span class="ratio-memory-text">{{ candidate().proposedText }}</span>
-    </p>
-  } @else {
+  } @else if (hasText() && onPage()) {
+    <details class="ratio-memory-more">
+      <summary>{{ 'ratio.memory.more' | translate }}</summary>
+      <p class="ratio-memory-version">
+        <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;
+        <span class="ratio-memory-text">{{ candidate().proposedText }}</span>
+      </p>
+    </details>
+  } @else if (hasText() && pasted()) {
+    <p class="ratio-memory-text">{{ candidate().proposedText }}</p>
+  } @else if (!hasText()) {
     <p class="ratio-memory-write-yourself">{{ 'ratio.memory.write-yourself' | translate }}</p>
   }
-  @if (!editing() && candidate().keywords.length > 0) {
+  @if (!onPage() && !editing() && candidate().isFact && hasText()) {
+    <p class="ratio-memory-hint ratio-memory-stored-as">{{ 'ratio.memory.stored-as' | translate: { text: candidate().proposedText } }}</p>
+  }
+  @if (!onPage() && (pasted() || candidate().isFact)) {
+    <p class="ratio-memory-hint ratio-memory-goes-along">{{ 'ratio.memory.goes-along' | translate }}</p>
+  }
+  @if (onPage() && !editing() && candidate().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
   @if (candidate().replacesText; as replaced) {
     <p class="ratio-memory-replaces">
-      <span class="ratio-memory-original-label">{{ 'ratio.memory.replaces' | translate }}</span>
-      {{ replaced }}
+      @if (onPage()) {
+        <span class="ratio-memory-original-label">{{ 'ratio.memory.replaces' | translate }}</span>
+        {{ replaced }}
+      } @else {
+        {{ 'ratio.memory.replaces-earlier' | translate }}
+        @if (candidate().replacesQuote; as earlier) {
+          <q>{{ earlier }}</q>
+        }
+      }
     </p>
   }
   @if (errorKey(); as key) {
@@ -92,20 +112,22 @@
     } @else {
       @if (hasText() && !needsKeywords()) {
         <button type="button" class="btn btn-primary btn-sm ratio-memory-accept" [disabled]="busy() || openingHeld()" (click)="accept()"
-          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.accept' | translate), text: cardLabel() }"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (acceptKey() | translate), text: cardLabel() }"
         >
-          {{ 'ratio.memory.accept' | translate }}
+          {{ acceptKey() | translate }}
         </button>
       }
+      @if (onPage() || needsKeywords() || !hasText()) {
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-change" [disabled]="busy()" (click)="openEdit()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.change' | translate), text: cardLabel() }"
       >
         {{ 'ratio.memory.change' | translate }}
       </button>
+      }
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-reject" [disabled]="busy() || openingHeld()" (click)="reject()"
-        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.reject' | translate), text: cardLabel() }"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (rejectKey() | translate), text: cardLabel() }"
       >
-        {{ 'ratio.memory.reject' | translate }}
+        {{ rejectKey() | translate }}
       </button>
     }
   </div>
@@ -129,7 +151,6 @@
   </kc-note-card>
 } @else {
   <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-candidate-' + candidate().id">
-    <p class="ratio-memory-kind">{{ kindKey() | translate }}</p>
     <ng-container *ngTemplateOutlet="body" />
     <ng-container *ngTemplateOutlet="actions" />
   </article>

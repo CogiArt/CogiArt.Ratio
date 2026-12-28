@@ -14,7 +14,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// oldest dropped first while the input passes <see cref="MemoryLimits.PassMaxInputChars"/>; then the items with ids and kind: the always-on
 /// items and at most <see cref="MemoryLimits.PassMaxSelected"/> anchored items selected by the owner's speech (<see cref="MemorySelection"/>),
 /// never an item of origin pasted text of any kind (filtered before the selection runs: pasted words cannot steer the pass, so such an id is
-/// no valid replacement), and the recent rejections of proposals (a rejected card of pasted text carries that text and is never listed).
+/// no valid replacement). Rejected proposals never reach the input: the store keeps them from coming back.
 /// </summary>
 public static class MemoryPassInputBuilder
 {
@@ -22,7 +22,7 @@ public static class MemoryPassInputBuilder
 
     /// <param name="ownerMessages">The segments of the owner's messages of the conversation, oldest first; the last is the newest</param>
     /// <param name="activeItems">The owner's active items</param>
-    /// <param name="rejections">The owner's recently rejected candidates</param>
+    /// <param name="rejections">The owner's recently rejected candidates; they are not written into the input</param>
     public static MemoryPassInput Build(
         IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, IReadOnlyList<MemoryItem> activeItems, IReadOnlyList<MemoryCandidate> rejections)
     {
@@ -69,7 +69,7 @@ public static class MemoryPassInputBuilder
 
         var newest = rendered.Count > 0 ? rendered[^1] : string.Empty;
         var earlier = rendered.Take(Math.Max(0, rendered.Count - 1)).ToList();
-        var lists = Lists(listed, rejections);
+        var lists = Lists(listed);
         while (earlier.Count > 0 && Length(earlier, newest, lists) > MemoryLimits.PassMaxInputChars)
         {
             earlier.RemoveAt(0);
@@ -93,12 +93,9 @@ public static class MemoryPassInputBuilder
     private static int Length(List<string> earlier, string newest, string lists) =>
         earlier.Sum(message => message.Length) + newest.Length + lists.Length;
 
-    private static string Lists(IReadOnlyList<MemoryItem> activeItems, IReadOnlyList<MemoryCandidate> rejections)
+    private static string Lists(IReadOnlyList<MemoryItem> activeItems)
     {
         var active = activeItems.Select(item => string.Format(CultureInfo.InvariantCulture, MemoryTexts.PassItemLine, item.Id, item.Kind, item.Text)).ToList();
-        var rejected = rejections.Where(candidate => candidate.Origin == MemoryCandidateOrigin.Proposed)
-            .Select(candidate => candidate.ProposedText).Where(text => text.Length > 0).ToList();
-        return MemoryTexts.PassActiveHeading + LineBreak + (active.Count > 0 ? string.Join(LineBreak, active) : MemoryTexts.PassNone) + LineBreak + LineBreak
-            + MemoryTexts.PassRejectedHeading + LineBreak + (rejected.Count > 0 ? string.Join(LineBreak, rejected) : MemoryTexts.PassNone);
+        return MemoryTexts.PassActiveHeading + LineBreak + (active.Count > 0 ? string.Join(LineBreak, active) : MemoryTexts.PassNone);
     }
 }

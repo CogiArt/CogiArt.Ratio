@@ -249,6 +249,43 @@ public class OrchestrationApiTests
     }
 
     [Test]
+    public async Task The_foreign_mark_survives_dropped_results()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        bed.Peer!.OnCall = _ => FakeAppPeer.Text("FOUND-4713");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.ListTool)));
+        var first = await bed.RunAsync("List them");
+        var second = await bed.RunAsync("Thanks", first.GetProperty("id").GetGuid());
+
+        var third = await bed.RunAsync("And now?", second.GetProperty("id").GetGuid());
+
+        var history = string.Concat(bed.Llm.Requests[^1].ConversationHistory.Select(message => message.Content));
+        history.ShouldContain("List them");
+        history.ShouldNotContain("FOUND-4713");
+        history.ShouldNotContain(OrchestrationTexts.ToolResultsHeader);
+        bed.Llm.Requests[^1].SystemPrompt.ShouldContain(OrchestrationTexts.HistoryCutNote);
+        third.GetProperty("foreignContent").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task A_large_result_of_the_last_run_is_shortened_inside_its_frame()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxRunTokens"] = "18000" });
+        bed.Peer!.OnCall = _ => FakeAppPeer.Text("LARGE-4714 " + new string('z', 30_000));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.ListTool)));
+        var first = await bed.RunAsync("List them");
+
+        await bed.RunAsync("And now?", first.GetProperty("id").GetGuid());
+
+        var results = bed.Llm.Requests[^1].ConversationHistory
+            .Single(message => message.Content.StartsWith(OrchestrationTexts.ToolResultsHeader, StringComparison.Ordinal)).Content;
+        results.ShouldContain("LARGE-4714");
+        results.ShouldContain("untrustedExternalContent");
+        results.ShouldContain(OrchestrationTexts.ResultShortened);
+        results.Length.ShouldBeLessThan(24_000);
+    }
+
+    [Test]
     public async Task A_run_is_told_that_earlier_messages_are_missing_also_in_the_runs_after_it()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(new Dictionary<string, string?> { ["Orchestration:MaxHistoryMessages"] = "2" });

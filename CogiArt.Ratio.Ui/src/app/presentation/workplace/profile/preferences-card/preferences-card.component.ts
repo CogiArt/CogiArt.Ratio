@@ -30,7 +30,7 @@ export class PreferencesCardComponent implements OnInit {
   protected readonly items = signal<readonly MemoryItem[] | null>(null);
   protected readonly errorKey = signal<string | null>(null);
   protected readonly preferences = computed(
-    () => this.items()?.filter((item) => item.status === ITEM_ACTIVE && item.kind === PREFERENCE_KIND) ?? [],
+    () => this.items()?.filter((item) => item.status === ITEM_ACTIVE && item.kind === PREFERENCE_KIND && !item.isFact) ?? [],
   );
 
   ngOnInit(): void {
