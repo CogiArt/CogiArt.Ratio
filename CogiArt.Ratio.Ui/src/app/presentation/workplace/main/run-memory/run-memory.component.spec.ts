@@ -62,9 +62,10 @@ describe('RunMemoryComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const lines = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')].map((line) => line.textContent ?? '');
-    expect(lines[0]).toContain('ratio.memory.keywords.matched Atlas');
-    expect(lines[0]).not.toContain('ratio.memory.found-by-meaning');
-    expect(lines[1]).toContain('ratio.memory.found-by-meaning');
+    const groups = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.ratio-run-memory-active')];
+    expect(groups.map((group) => group.querySelector('summary')?.textContent)).toEqual(['ratio.memory.active-in-run-one', 'ratio.memory.offered-in-run-one']);
+    expect(groups.map((group) => group.querySelectorAll('li').length)).toEqual([1, 1]);
+    expect(groups[0].textContent).toContain('ratio.memory.keywords.matched Atlas');
+    expect(groups[1].textContent).not.toContain('ratio.memory.keywords.matched');
   });
 });

@@ -3,7 +3,7 @@
 /**
  * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel or a failure) or when it is late; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
- * under the run (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded and only when a project or decision was among them, the items that applied to this answer, each with its kind and, for a project or decision, the keywords that chose it or the note that its meaning did, with notices when more matched than fit and when pasted text named known ones. Decided cards and
+ * under the run (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
  * overview the card reads again.
  * @param memory - The run's memory part from the run API
@@ -42,7 +42,13 @@ export class RunMemoryComponent {
   readonly kindKeys = MEMORY_KIND_KEYS;
   readonly saved = signal(false);
   readonly declined = signal(false);
-  readonly usedItems = computed(() => this.memory().activeItems.filter((item) => item.matchedKeywords.length > 0 || item.byMeaning));
+  readonly itemGroups = computed(() => {
+    const items = this.memory().activeItems;
+    return [
+      { one: 'ratio.memory.active-in-run-one', many: 'ratio.memory.active-in-run', items: items.filter((item) => item.matchedKeywords.length > 0) },
+      { one: 'ratio.memory.offered-in-run-one', many: 'ratio.memory.offered-in-run', items: items.filter((item) => item.byMeaning) },
+    ].filter((group) => group.items.length > 0);
+  });
   readonly offersFact = computed(() => this.offered().some((candidate) => candidate.isFact));
   readonly unavailable = computed(() => this.memory().state === MEMORY_UNAVAILABLE);
 

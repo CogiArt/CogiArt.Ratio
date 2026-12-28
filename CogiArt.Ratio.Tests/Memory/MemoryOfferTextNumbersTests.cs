@@ -33,12 +33,21 @@ public class MemoryOfferTextNumbersTests
         [Values("de", "en", "fr", "it")] string language,
         [Values("ratio.memory.page.send-all", "ai-settings.provider.privacy")] string key)
     {
+        Numbers(language, key).ShouldBe(Expected);
+    }
+
+    [Test]
+    public void The_note_without_a_search_by_meaning_names_the_same_limit([Values("de", "en", "fr", "it")] string language)
+    {
+        Numbers(language, "ratio.memory.page.keywords-only").ShouldBe([MemoryLimits.SendAllMaxItems]);
+    }
+
+    private static List<int> Numbers(string language, string key)
+    {
         var path = Path.Combine(RepositoryPaths.ApiRoot(), "..", "CogiArt.Ratio.Ui", "src", "i18n", language + ".json");
         using var texts = JsonDocument.Parse(File.ReadAllText(path));
-
-        var numbers = Regex.Matches(texts.RootElement.GetProperty(key).GetString()!, WholeNumberPattern)
-            .Select(match => int.Parse(match.Value, CultureInfo.InvariantCulture));
-
-        numbers.ShouldBe(Expected);
+        return Regex.Matches(texts.RootElement.GetProperty(key).GetString()!, WholeNumberPattern)
+            .Select(match => int.Parse(match.Value, CultureInfo.InvariantCulture))
+            .ToList();
     }
 }
