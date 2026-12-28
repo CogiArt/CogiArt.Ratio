@@ -6,6 +6,7 @@ using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Tests.Integration;
 using CogiArt.Ratio.Tests.Orchestration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
