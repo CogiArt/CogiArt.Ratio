@@ -158,21 +158,42 @@ extension in its `app.conf` keeps the extension, and backups go on as long as se
 ### The embedding model
 
 The model (`ibm-granite/granite-embedding-97m-multilingual-r2`, Apache-2.0, about 415 MB) does not come with a release and Ratio
-never downloads it. Once, as root, fetch it into a read-only folder beside the app; it stays there across releases:
+never downloads it. It is fetched once, as root, into a read-only folder beside the app and stays there across releases.
+
+**New installation** (its `/etc/ratio/ratio.env` is written from the current example and its unit has the higher memory limit): once a
+release is installed, fetch the model and restart.
 
 ```
 bash /opt/ratio/current/deploy/fetch-embedding-model.sh /opt/ratio/models/granite-embedding-97m-multilingual-r2
 systemctl restart ratio
 ```
 
+**Existing installation**, after the upgrade to a release that knows the model, in this order and without restarting Ratio in between:
+
+1. Fetch the model, as root:
+   `bash /opt/ratio/current/deploy/fetch-embedding-model.sh /opt/ratio/models/granite-embedding-97m-multilingual-r2`
+2. Add to `/etc/ratio/ratio.env` (an existing file is never rewritten):
+   `Memory__Embedding__ModelDirectory=/opt/ratio/models/granite-embedding-97m-multilingual-r2` and `ORT_DISABLE_TELEMETRY=1`
+3. Run setup of the new release once more; it raises the unit's memory limit:
+   `bash /opt/ratio/current/deploy/server/setup.sh /opt/ratio/current/deploy/app.conf <public-host>`
+4. Check the limit: `systemctl show ratio -p MemoryMax` answers `MemoryMax=1610612736` (1536M).
+5. `systemctl restart ratio`
+
+Without steps 3 and 4 the unit keeps its old limit of 1G, and the kernel can kill Ratio when the model loads. Ratio does **not** fall
+back to keywords then: the process is gone (systemd starts it again, and the next load is under the same limit).
+
 The script (needs `curl`) takes the files at a pinned revision, keeps them only with the pinned SHA-256 and puts the licence text
-beside them. `/etc/ratio/ratio.env` names the folder (`Memory__Embedding__ModelDirectory`); a new installation has the line, an
-existing file is never rewritten, so add it by hand and run setup of the new release once more (it raises the unit's memory limit).
-While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords only and
-Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and released
-after ten idle minutes. In CI on Linux the test process took 110 MB before the first load, up to 911 MB with the model loaded
-and 280 to 420 MB after release (six rounds; not measured in Ratio on a server). The unit's limit is `MEMORY_MAX=1536M`. The telemetry that ONNX Runtime
-sends to Microsoft by default is switched off by Ratio.
+beside them. While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords
+only and Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and
+released after ten idle minutes. In CI on Linux the test process took 110 MB before the first load, up to 911 MB with the model
+loaded and 280 to 420 MB after release (six rounds; not measured in Ratio on a server). The unit's limit is `MEMORY_MAX=1536M`.
+
+**Telemetry of ONNX Runtime**, the library that runs the model (package 1.31.0): its Linux libraries read `ORT_DISABLE_TELEMETRY`, which
+switches the telemetry off as ONNX Runtime documents it; `ratio.env` sets it and Ratio sets it again in its process before the
+runtime starts. Its Windows libraries do not contain that name and import the Windows event tracing functions: on Windows the
+variable does nothing, and the runtime writes events (hardware facts such as CPU model, core count and memory; no text of the
+owner) to Windows event tracing under the Microsoft telemetry option. Whether Windows uploads them is not proven. Switching the
+model on for Windows PCs is a decision of the owner that has not been taken.
 
 ## Owner commands
 

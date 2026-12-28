@@ -33,8 +33,13 @@ Ratio erwartet die Datenbank auf `localhost`, **Port 5434**, Benutzer `postgres`
 als Passwort `admin` eingeben. Diese Zugangsdaten gelten nur für die Entwicklung auf dem eigenen Rechner. Die Datenbank `ratio` legt
 Ratio beim ersten Start selbst an; dabei steht im Protokoll einmal eine Zeile `fail: … database 'ratio'`, das ist normal.
 **pgvector** ist freiwillig: ohne die Erweiterung findet das Gedächtnis Einträge nur über Stichwörter. Die Suche nach Bedeutung braucht
-zusätzlich das lokale Sprachmodell für Vektoren (etwa 415 MB, Apache-2.0); Ratio lädt es nie selbst. Einmal in **Git Bash** im
-Ordner `CogiArt.Ratio` holen, danach findet `start-ratio.ps1` es von selbst (unter Windows braucht es die Visual-C++-Laufzeit):
+zusätzlich das lokale Sprachmodell für Vektoren (etwa 415 MB, Apache-2.0); Ratio lädt es nie selbst. **Unter Windows schaltet nichts
+das Modell von selbst ein.** Die Bibliothek, die es ausführt (ONNX Runtime 1.31.0), lässt ihre Telemetrie dort nicht über
+`ORT_DISABLE_TELEMETRY` abschalten: Sie schreibt Ereignisse (Angaben zur Hardware wie Prozessor, Kernzahl, Speicher; keinen Text
+von dir) in die Windows-Ereignisablaufverfolgung. Ob Windows sie hochlädt, ist nicht belegt. Ob Ratio das Modell auf Windows-PCs
+einschalten soll, ist noch nicht entschieden. Wer entwickelt, kann es von Hand setzen: die Dateien in **Git Bash** im Ordner
+`CogiArt.Ratio` holen und vor dem Start `Memory__Embedding__ModelDirectory` auf den Ordner stellen (es braucht die
+Visual-C++-Laufzeit).
 
 ```bash
 bash deploy/fetch-embedding-model.sh "$LOCALAPPDATA/CogiArt.Ratio/models/granite-embedding-97m-multilingual-r2"

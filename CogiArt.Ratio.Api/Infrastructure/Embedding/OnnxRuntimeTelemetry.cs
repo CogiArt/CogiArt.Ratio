@@ -5,8 +5,9 @@ using System.Runtime.InteropServices;
 namespace CogiArt.Ratio.Api.Infrastructure.Embedding;
 
 /// <summary>
-/// The official builds of ONNX Runtime send telemetry to Microsoft unless it is switched off (its Privacy.md). The variable has to
-/// be set before the runtime initialises; on Unix .NET keeps its own copy of the environment, so the C library is told as well.
+/// Sets ONNX Runtime's variable that switches its telemetry off. It works for the Linux libraries only: it has to be set before the
+/// runtime initialises, and on Unix .NET keeps its own copy of the environment, so the C library is told as well. The Windows
+/// libraries of 1.31.0 do not read the variable; there the runtime writes events to Windows event tracing.
 /// </summary>
 public static class OnnxRuntimeTelemetry
 {

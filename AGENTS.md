@@ -160,7 +160,7 @@ What an installer must provide (target layout `C:\ProgramData\CogiArtRatio\{data
 | `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\CogiArtRatio\config`, created by the setup (as Auditus' `AuditusInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
 | `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
-| `Memory__Embedding__ModelDirectory` | file in the secrets folder, service environment or `appsettings.json` | absolute folder with the embedding model (the installer must place it; none is built) | memory searched by keywords only |
+| `Memory__Embedding__ModelDirectory` | file in the secrets folder, service environment or `appsettings.json` | absolute folder with the embedding model (the installer must place it; none is built; not switched on for Windows PCs until the owner decides, see "Memory, meaning search") | memory searched by keywords only |
 | `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered and none is taken until the owner chooses one | no local recognition; the microphone says there is no local service and leads to the settings |
 | `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Ratio); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
 | `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
@@ -204,14 +204,30 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Embedding model** (2026-12-28): `OnnxEmbeddingModel` (ONNX Runtime and Tokenizers.DotNet, `EmbeddingModelPins`) when
   `Memory:Embedding:ModelDirectory` names an absolute folder with `onnx/model.onnx` and `tokenizer.json` of the pinned SHA-256, else
   `NoEmbeddingModel` or an unavailable model: the meaning search answers no hit and the start never fails. Model
-  `granite-embedding-97m-multilingual-r2` (Apache-2.0), 384 values, first token, normalised, no prefix, at most 512 tokens, 2 threads,
-  one computation at a time, loaded at first use, released after 10 idle minutes (never during a computation; a caller that gives up
-  does not stop the load, so the first question after a pause usually goes by keywords alone). After a release on Linux the freed
-  memory is given back (`NativeHeap`, else it grew with each load: 404 to 917 MB after release over six rounds in CI). A failed load makes it unavailable until
-  the restart, logged once. **Ratio never downloads it** (`deploy/fetch-embedding-model.sh`, build or administrator only; `ORT_DISABLE_TELEMETRY`
-  is set before the runtime initialises because its official builds send telemetry). `IEmbeddingModel` asks for a question and for a
-  stored entry separately (some models need two prefixes). Tests with the model need `RATIO_EMBEDDING_MODEL_DIR`, else they are ignored
-  (CI runs them on Linux).
+  `granite-embedding-97m-multilingual-r2` (Apache-2.0), 384 values, first token, normalised, no prefix, at most 512 tokens (start and
+  end token kept; a too long question keeps its end, a stored entry its start, `EmbeddingCut`), 2 threads, one computation at a time,
+  loaded at first use, released after 10 idle minutes (never during a computation; a caller that gives up does not stop the load, so
+  the first question after a pause usually goes by keywords alone). The model id names revision and token limit, so vectors of another
+  one are computed again. After a release on Linux the freed memory is given back (`NativeHeap`, else it grew with each load: 404 to
+  917 MB after release over six rounds in CI). A failed load or check makes it unavailable until the restart, logged once.
+- **Model files:** hashed at start. Before every load a file is hashed again only if its size or last-write time differ from the
+  last successful check (`EmbeddingModelFiles`): hashing the 390 MB file took about 0.53 s on the ARM64 PC beside 1.7 s for load and
+  first question, more than the 2 s of a search together. That catches a replaced, truncated or rewritten file, not a change that
+  keeps or restores both values, nor one between check and opening. **Ratio never downloads the model**
+  (`deploy/fetch-embedding-model.sh`, build or administrator only). The package Tokenizers.DotNet contains a download helper
+  (`HuggingFace.GetFileFromHub`) that no source file may name (`OutboundHttpGuardTests`).
+- **Telemetry of ONNX Runtime** (1.31.0): the Linux libraries read `ORT_DISABLE_TELEMETRY` (set in `deploy/ratio.env.example` and
+  again in the process before the runtime starts, `OnnxRuntimeTelemetry`), so there it is off as ONNX Runtime documents it. The
+  Windows libraries (`win-x64`, `win-arm64`) do not contain that name and import the Windows event tracing functions: on Windows the
+  variable does nothing, and the runtime writes events (hardware facts such as CPU model, core count, memory; no text of the owner)
+  to Windows event tracing under the Microsoft telemetry option. Whether Windows uploads them is not proven. The session also calls
+  ONNX Runtime's `DisableTelemetryEvents`; what that stops on Windows is not verified. **So nothing switches the model on by itself on
+  Windows** (the start script does not; a developer may set the folder by hand), and switching it on for Windows PCs is an owner
+  decision that has not been taken.
+- `IEmbeddingModel` asks for a question and for a stored entry separately (some models need two prefixes); its cancellation ends only
+  the caller's wait, which is why the meaning search passes none and leaves its gate when the computation has ended. Tests with the
+  model need `RATIO_EMBEDDING_MODEL_DIR`, else they are ignored; the Linux job of CI fails unless every one of them ran and passed
+  (`.github/require-all-passed.sh`).
 - **Measured** on the invented set outside the repository (`RATIO_MEASURE_SET`, Windows ARM64): the right entry first/in 3/in 6 of the
   anchored kinds 114/125/128 of 132; at 0.805 the right one is chosen for 121, and 18 of 40 foreign questions still get an entry
   (0.81: 120 and 13, 0.82: 114 and 8). No threshold separates cleanly; `MinSimilarity` is unchanged.
