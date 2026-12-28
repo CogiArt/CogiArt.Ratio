@@ -1004,7 +1004,7 @@ describe('MainPageComponent', () => {
         vi.advanceTimersByTime(1000);
         controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
         fixture.detectChanges();
-        expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-text')?.textContent).toContain('Keep answers short.');
+        expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-original')?.textContent).toContain('Antworte immer kurz.');
         expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-original')?.textContent).toContain('Antworte immer kurz.');
         vi.advanceTimersByTime(3000);
         controller.expectNone((request) => request.url === `/api/runs/${RUN_ID}`);
@@ -1079,7 +1079,7 @@ describe('MainPageComponent', () => {
         controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', offered: [memoryCandidate()] }));
         fixture.detectChanges();
         expect(element.querySelector('.ratio-run-memory-notice')).toBeNull();
-        expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-text')?.textContent).toContain('Keep answers short.');
+        expect(element.querySelector('ratio-memory-candidate-card .ratio-memory-original')?.textContent).toContain('Antworte immer kurz.');
       } finally {
         vi.useRealTimers();
       }
@@ -1340,7 +1340,7 @@ describe('MainPageComponent', () => {
     it('shows a directly stored item with Undo, the active items of the run and the notices', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([
-        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [activeItem()], capReached: true }),
+        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [activeItem({ kind: 'Project' })], capReached: true }),
         { ...answeredRun({ state: 'Unavailable' }), id: 'second' },
       ]);
       fixture.detectChanges();
@@ -1428,15 +1428,15 @@ describe('MainPageComponent', () => {
         answeredRun({
           state: 'Done',
           stored: [memoryItem()],
-          mayContradict: [{ storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.' }],
+          mayContradict: [{ storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.', oldQuote: 'Kunden duzen.' }],
         }),
       ]);
       fixture.detectChanges();
 
       const notice = element.querySelector('.ratio-run-memory-contradiction') as HTMLElement;
-      expect(notice.textContent).toContain('ratio.memory.may-contradict');
-      expect(notice.textContent).toContain('Address customers informally.');
-      expect(notice.textContent).toContain('ratio.memory.may-contradict-hint');
+      expect(notice.textContent).toContain('ratio.memory.contradicts-earlier');
+      expect(notice.textContent).toContain('Kunden duzen.');
+      expect(notice.textContent).not.toContain('Address customers informally.');
     });
   });
 });

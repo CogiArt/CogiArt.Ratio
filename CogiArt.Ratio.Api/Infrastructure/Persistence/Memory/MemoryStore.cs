@@ -56,7 +56,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
 
     private async Task<MemoryCandidate?> AddCandidateCoreAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
     {
-        if (candidate.Origin == MemoryCandidateOrigin.Proposed && await IsKnownTextAsync(candidate.OwnerId, candidate.ProposedText, cancellationToken))
+        if (candidate.Origin == MemoryCandidateOrigin.Proposed && (await IsKnownTextAsync(candidate.OwnerId, candidate.ProposedText, cancellationToken)
+            || await IsRejectedSentenceAsync(candidate.OwnerId, candidate.OriginQuote, cancellationToken)))
         {
             return null;
         }
@@ -64,6 +65,16 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         db.Add(candidate);
         await db.SaveChangesAsync(cancellationToken);
         return candidate;
+    }
+
+    private async Task<bool> IsRejectedSentenceAsync(int ownerId, string quote, CancellationToken cancellationToken)
+    {
+        var rejected = await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Rejected
+                && candidate.Origin == MemoryCandidateOrigin.Proposed)
+            .Select(candidate => candidate.OriginQuote)
+            .ToListAsync(cancellationToken);
+        return rejected.Any(known => SameText(known, quote));
     }
 
     private async Task<bool> IsKnownTextAsync(int ownerId, string text, CancellationToken cancellationToken)
@@ -90,17 +101,12 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         var proposals = db.Set<MemoryCandidate>().Where(candidate => candidate.OwnerId == ownerId
             && candidate.Origin == MemoryCandidateOrigin.Proposed);
         var free = MemoryLimits.OffersPerConversation
-            - await proposals.CountAsync(candidate => candidate.OfferedInConversation == conversationId, cancellationToken);
-        if (free <= 0)
-        {
-            return [];
-        }
-
-        var offered = await proposals
+            - await proposals.CountAsync(candidate => !candidate.IsOwnerFact && candidate.OfferedInConversation == conversationId, cancellationToken);
+        var open = proposals
             .Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)
-            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
-            .Take(free)
-            .ToListAsync(cancellationToken);
+            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id);
+        var offered = await open.Where(candidate => !candidate.IsOwnerFact).Take(Math.Max(0, free)).ToListAsync(cancellationToken);
+        offered.AddRange(await open.Where(candidate => candidate.IsOwnerFact).ToListAsync(cancellationToken));
         foreach (var candidate in offered)
         {
             candidate.OfferedInConversation = conversationId;
@@ -162,7 +168,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             return new MemoryActivationResult(MemoryOutcome.Duplicate, null);
         }
 
-        if (!FitsGroup(remaining, activation.Kind, MemoryPromptBlock.Entry(text, MemoryOrigins.IsPasted(activation.Origin))))
+        var fact = candidate?.IsOwnerFact == true && activation.Kind == MemoryKind.Preference;
+        if (fact ? !FitsFacts(remaining, text) : !FitsGroup(remaining, activation.Kind, MemoryPromptBlock.Entry(text, MemoryOrigins.IsPasted(activation.Origin))))
         {
             return new MemoryActivationResult(MemoryOutcome.CapReached, null);
         }
@@ -182,6 +189,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
             CandidateId = candidate?.Id,
             Keywords = keywords.ToList(),
+            IsOwnerFact = fact,
+            AboutField = fact ? candidate!.AboutField : null,
         };
         db.Add(stored);
         if (candidate is not null)
@@ -259,7 +268,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         }
 
         var staysInGroup = MemoryKinds.IsAnchored(newKind) == MemoryKinds.IsAnchored(item.Kind);
-        if (!FitsGroup(others, newKind, MemoryPromptBlock.Entry(trimmed, MemoryOrigins.IsPasted(origin)), staysInGroup))
+        var stillFact = item.IsOwnerFact && newKind == MemoryKind.Preference;
+        if (stillFact ? !FitsFacts(others, trimmed) : !FitsGroup(others, newKind, MemoryPromptBlock.Entry(trimmed, MemoryOrigins.IsPasted(origin)), staysInGroup))
         {
             return MemoryOutcome.CapReached;
         }
@@ -267,6 +277,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         item.Origin = origin;
         item.Text = trimmed;
         item.Kind = newKind;
+        item.IsOwnerFact = stillFact;
+        item.AboutField = stillFact ? item.AboutField : null;
         item.Keywords = newKeywords.ToList();
         item.ChangedUtc = Now();
         await db.SaveChangesAsync(cancellationToken);
@@ -371,9 +383,10 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         var counts = new MemoryCounts(byKind.Sum(row => row.Proposed), byKind.Sum(row => row.Kept), byKind.Sum(row => row.Rejected), byKind.Sum(row => row.Expired));
         var activeTexts = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.Text);
         var texts = items.ToDictionary(item => item.Id, item => item.Text);
+        var activeQuotes = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.OriginQuote);
         var itemViews = items.Select(item => MemoryItemView.Of(item, item.SupersededById is { } successor ? texts.GetValueOrDefault(successor) : null)).ToList();
-        return new MemoryOverview(itemViews, candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts,
-            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), byKind);
+        return new MemoryOverview(itemViews, candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes)).ToList(), counts,
+            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes)).ToList(), byKind);
     }
 
     public async Task<MemoryCurrent> CurrentAsync(
@@ -452,10 +465,17 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
     {
         if (!MemoryKinds.IsAnchored(kind))
         {
-            return MemoryPromptBlock.Fits(others.Where(item => !MemoryKinds.IsAnchored(item.Kind)).Select(MemoryPromptBlock.Entry).Append(entry));
+            return MemoryPromptBlock.Fits(others.Where(item => !MemoryKinds.IsAnchored(item.Kind) && !item.IsOwnerFact).Select(MemoryPromptBlock.Entry).Append(entry));
         }
 
         return staysInGroup || others.Count(item => MemoryKinds.IsAnchored(item.Kind)) < MemoryLimits.AnchoredMaxActive;
+    }
+
+    private static bool FitsFacts(IReadOnlyList<MemoryItem> others, string text)
+    {
+        var facts = others.Where(item => item.IsOwnerFact).ToList();
+        return facts.Count < MemoryLimits.OwnerFactsMaxItems
+            && facts.Sum(item => item.Text.Length) + text.Length + MemoryLimits.OwnerFactsLineOverhead * (facts.Count + 1) <= MemoryLimits.OwnerFactsBlockMaxChars;
     }
 
     private static bool IsValidText(string text) => text.Length > 0 && text.Length <= MemoryLimits.ItemMaxChars;

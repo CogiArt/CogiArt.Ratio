@@ -52,7 +52,7 @@ public class MemorySelectedBlockTests
     [Test]
     public void The_heading_says_the_newer_entry_applies()
     {
-        MemoryTexts.SelectedBlockHeading.ShouldContain("the newer one applies");
+        MemoryTexts.SelectedBlockHeading.ShouldContain("A newer entry replaces an older one only when it clearly does; otherwise ask briefly.");
     }
 
     [Test]

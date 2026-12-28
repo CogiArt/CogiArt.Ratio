@@ -3,7 +3,7 @@
 /**
  * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel or a failure) or when it is late; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
- * under the run (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded, the items that applied to this answer, each with its kind and, for a project or decision, the keywords that chose it or the note that its meaning did, with notices when more matched than fit and when pasted text named known ones. Decided cards and
+ * under the run (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded and only when a project or decision was among them, the items that applied to this answer, each with its kind and, for a project or decision, the keywords that chose it or the note that its meaning did, with notices when more matched than fit and when pasted text named known ones. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
  * overview the card reads again.
  * @param memory - The run's memory part from the run API
@@ -18,9 +18,9 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, outp
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
-import { MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
+import { MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE, OWNER_FACT_KEY } from '../../../../domain/constants/memory.constants';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
-import { joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
+import { isAnchoredKind, joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { RunMemory } from '../../../../domain/models/memory/run-memory.interface';
 
@@ -41,6 +41,10 @@ export class RunMemoryComponent {
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly kindKeys = MEMORY_KIND_KEYS;
   readonly saved = signal(false);
+  readonly declined = signal(false);
+  readonly factUsed = computed(() => this.memory().activeItems.some((item) => item.isFact || isAnchoredKind(item.kind)));
+  readonly offersFact = computed(() => this.offered().some((candidate) => candidate.isFact));
+  readonly ownerFactKey = OWNER_FACT_KEY;
   readonly unavailable = computed(() => this.memory().state === MEMORY_UNAVAILABLE);
 
   keywordLine(keywords: readonly string[]): string {

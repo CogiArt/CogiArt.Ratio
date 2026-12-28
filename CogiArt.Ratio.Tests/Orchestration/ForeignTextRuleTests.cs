@@ -45,6 +45,14 @@ public class ForeignTextRuleTests
     }
 
     [Test]
+    public void It_asks_one_short_question_between_two_similar_memory_items_and_only_in_the_conversation()
+    {
+        OrchestrationTexts.ForeignTextInstruction.ShouldContain(
+            "When two similar memory items could both apply, or it is unclear whether one fits, ask the owner briefly instead of guessing");
+        OrchestrationTexts.ForeignTextInstruction.ShouldContain("only into the conversation, never into an order for Dictor or into search words.");
+    }
+
+    [Test]
     public void The_pasted_markers_it_names_are_those_of_the_wrapped_message()
     {
         var message = PastedTextWrapper.ForModel([new MessageSegment(MessageSegmentKind.Pasted, "quoted")], () => CodeWord);

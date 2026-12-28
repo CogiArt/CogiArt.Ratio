@@ -72,10 +72,10 @@ describe('Ratio language files', () => {
   });
 
   it.each([
-    ['de', 'Dein Befehl konnte nicht vermerkt werden.'],
-    ['en', 'Your command could not be noted.'],
-    ['fr', 'Votre commande n’a pas pu être notée.'],
-    ['it', 'Il tuo comando non ha potuto essere annotato.'],
+    ['de', 'Deinen Befehl konnte ich nicht vermerken.'],
+    ['en', 'I could not note your command.'],
+    ['fr', 'Je n’ai pas pu noter votre commande.'],
+    ['it', 'Non ho potuto annotare il tuo comando.'],
   ])('%s tells the owner that a command could not be noted', (language, text) => {
     expect(CATALOGUES[language]['ratio.memory.command-discarded']).toBe(text);
   });

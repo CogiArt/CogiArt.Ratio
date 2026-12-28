@@ -731,6 +731,16 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 
 ## Memory, stage 2: projects and decisions (2026-12-20)
 
+- **Since 2026-12-28 (owner), over what this section and the memory sections before it say:** while there are at most 20 active
+  entries (`SendAllMaxItems`) and the memory blocks together stay within `SendAllMaxChars` (9,600), every active item goes into every
+  run (`MemorySendAll`); a project or decision of pasted origin still only by keyword. Above that the selection below applies
+  unchanged (6 items, 3,600 characters, meaning search). Sending along is no use of an item: `last_used_utc` counts keyword or
+  meaning hits (preferences and rules as before). The heading of the selected block lets a newer entry replace an older one only
+  when it clearly does. Facts about the owner are preferences flagged `is_owner_fact`: always only a suggestion, at most 20 in a
+  run, not bound by the pass's 3 entries or the 2 offers per conversation, hidden while "About me" holds the same field
+  (`about_field`). The pass answers with up to 2,000 output tokens and no longer gets the rejected proposals: the store drops a
+  proposal whose text or whose owner sentence was rejected.
+
 Design: `docs/specs/2026-12-20-memory-projects-and-decisions-design.md` (its section 3 is not negotiable; every "Night decision N" below is
 a decision the PC 1 session took for the sleeping owner, listed in design section 15); plan:
 `docs/plans/2026-12-20-memory-projects-and-decisions.md`; hand-off: `docs/handoffs/2026-12-20-pc2-memory-stage-2.md`. Written from the
