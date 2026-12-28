@@ -1,7 +1,10 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { By } from '@angular/platform-browser';
-import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
+import { KC_FRAME_OUTSIDE, KcFrameAction, KcFramePanelState } from '@cogiart/common/frame/outside';
+import { TranslateService } from '@ngx-translate/core';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { PanelPageComponent } from './panel-page.component';
 import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { CARD_HOLD_MS, READINESS_RECHECK_MS } from '../../domain/constants/run.constants';
@@ -188,13 +191,13 @@ describe('the chat panel', () => {
     read({ ...answered(FIRST, 'thinking'), status: 'Working' });
     expect(find('#ratio-panel-activity')?.textContent).toContain('ratio.chat.working');
 
-    click('#ratio-panel-cancel');
+    click('.kc-panel-action[data-key="cancel"]');
     http().expectOne('/api/runs/' + FIRST + '/cancel').flush({ ...answered(FIRST, 'thinking'), status: 'Stopped', stopReason: 'Cancelled' });
     refresh();
     await vi.advanceTimersByTimeAsync(1000);
     read({ ...answered(FIRST, 'thinking'), status: 'Stopped', stopReason: 'Cancelled', messages: [] });
 
-    expect(find('#ratio-panel-cancel')).toBeNull();
+    expect(find('.kc-panel-action[data-key="cancel"]')).toBeNull();
     expect(text()).toContain('ratio.stop.cancelled');
   });
 
@@ -434,6 +437,125 @@ describe('the chat panel', () => {
     });
   });
 
+  it('takes the whole window on its own and tells a frame that it can draw card and head', async () => {
+    await mount();
+
+    expect(find('kc-panel-frame')!.classList).toContain('kc-panel-fill');
+    expect(readFileSync(join(process.cwd(), 'src', 'main.ts'), 'utf8')).toContain('kcStartApp(AppComponent, appConfig, { panelOutside: true })');
+  });
+
+  describe('in a chat window that draws card and head', () => {
+    const chat = { close: vi.fn(), open: vi.fn(), panel: vi.fn<(state: KcFramePanelState | null) => void>() };
+    const handlers = new Set<(action: KcFrameAction) => void>();
+    const onAction = (handler: (action: KcFrameAction) => void) => (handlers.add(handler), () => handlers.delete(handler));
+    beforeEach(async () => {
+      chat.close.mockClear();
+      chat.open.mockClear();
+      chat.panel.mockClear();
+      handlers.clear();
+      TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { chat, report: () => undefined, onAction, othersUnsaved: () => false } });
+      await mount('/panel', false);
+      refresh();
+    });
+
+    const state = () => chat.panel.mock.calls.at(-1)![0]!;
+    const act = (action: KcFrameAction): void => {
+      handlers.forEach((handler) => handler(action));
+      refresh();
+    };
+    const command = (key: string): void => act({ type: 'panel', command: 'action', key });
+
+    it('draws neither card nor head and reports what the head shows', () => {
+      expect(find('.kc-panel-head')).toBeNull();
+      expect(find('kc-panel-frame')!.className).not.toContain('kc-panel-fill');
+      expect(state()).toEqual({ showNew: true, newDisabled: false, newLabel: undefined, actions: [] });
+    });
+
+    it('closes once for the cross of the head and for Escape inside and outside the panel', () => {
+      act({ type: 'panel', command: 'close' });
+      expect(chat.close).toHaveBeenCalledTimes(1);
+
+      find('#ratio-panel-conversation')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(chat.close).toHaveBeenCalledTimes(2);
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(chat.close).toHaveBeenCalledTimes(3);
+    });
+
+    it('starts a new conversation when the head asks for it', () => {
+      accept(FIRST);
+      read(answered(FIRST, 'first answer'));
+
+      act({ type: 'panel', command: 'new' });
+      closeConversation();
+
+      expect(text()).not.toContain('first answer');
+      expect(channel.announceCleared).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers cancel as a command of the head only while a run works, written in the language shown', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      command('cancel');
+      http().expectNone(() => true);
+      accept(FIRST);
+      read({ ...answered(FIRST, 'thinking'), status: 'Working' });
+      expect(state().actions).toEqual([{ key: 'cancel', label: 'ratio.panel.cancel', icon: 'cancel', disabled: false }]);
+
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', { 'ratio.panel.cancel': 'Abbrechen' });
+      translate.use('de');
+      refresh();
+      expect(state().actions[0].label).toBe('Abbrechen');
+
+      command('cancel');
+      expect(state().actions[0].disabled).toBe(true);
+      command('cancel');
+      http().expectOne('/api/runs/' + FIRST + '/cancel').flush({ ...answered(FIRST, 'thinking'), status: 'Stopped', stopReason: 'Cancelled' });
+      refresh();
+      await vi.advanceTimersByTimeAsync(1000);
+      read({ ...answered(FIRST, 'thinking'), status: 'Stopped', stopReason: 'Cancelled', messages: [] });
+
+      expect(state().actions).toEqual([]);
+    });
+
+    it('leaves a waiting card where it is while the head changes', () => {
+      accept(FIRST);
+      read(waiting(FIRST));
+      const card = find('.ratio-confirm-approve');
+      const scroll = find('.kc-panel-scroll');
+      expect(state().actions.map((action) => action.key)).toEqual(['cancel']);
+
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', { 'ratio.panel.cancel': 'Abbrechen' });
+      translate.use('de');
+      refresh();
+
+      expect(find('.ratio-confirm-approve')).toBe(card);
+      expect(find('.kc-panel-scroll')).toBe(scroll);
+    });
+
+    it('offers only the way back while one conversation is looked at', async () => {
+      const past = '00000000-0000-4000-8000-0000000000aa';
+      await app.router.navigateByUrl(`/panel?look=${past}`);
+      refresh();
+      for (const request of http().match('/api/conversations')) {
+        request.flush({ conversations: [{ id: past, runIds: [FIRST], current: false, status: 'Answered', title: 'x' }], keptMinutes: 30 });
+      }
+      refresh();
+      read(answered(FIRST, 'an earlier answer'));
+
+      expect(state()).toEqual({ showNew: false, newDisabled: false, newLabel: undefined, actions: [{ key: 'back', label: 'ratio.panel.back-to-current', icon: 'back' }] });
+      expect(find('.ratio-panel-past button.btn')).toBeNull();
+      command('back');
+      await app.fixture.whenStable();
+      refresh();
+
+      expect(app.router.url).toBe('/panel');
+      expect(state().actions).toEqual([]);
+      expect(state().showNew).toBe(true);
+    });
+  });
+
   describe('in the chat window of a frame', () => {
     const chat = { close: vi.fn(), open: vi.fn() };
     beforeEach(async () => {
@@ -473,7 +595,7 @@ describe('the chat panel', () => {
         expect(find<HTMLElement>('#ratio-panel-conversation')!.hidden).toBe(true);
         expect(find('.kc-panel-new')).toBeNull();
         expect(find('.ratio-past-title')).toBeNull();
-        click('#ratio-panel-back');
+        click('.kc-panel-action[data-key="back"]');
         await app.fixture.whenStable();
         refresh();
 
