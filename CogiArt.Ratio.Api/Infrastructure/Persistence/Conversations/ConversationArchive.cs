@@ -111,12 +111,15 @@ public sealed class ConversationArchive(
             var read = conversation.Select(row => (Row: row, Record: Read(row))).ToList();
             var damaged = read.Any(entry => entry.Record is null);
             var history = new List<RunHistoryEntry>();
+            var cut = false;
             foreach (var (row, record) in read)
             {
                 if (record is not null)
                 {
-                    store.Restore(OrchestrationRunState.Restore(row.Id, row.OwnerId, row.ConversationId, row.Sequence, row.LastMessageUtc, row.Closed,
-                        damaged ? record with { ForeignContent = true } : record, history));
+                    var state = OrchestrationRunState.Restore(row.Id, row.OwnerId, row.ConversationId, row.Sequence, row.LastMessageUtc, row.Closed,
+                        damaged ? record with { ForeignContent = true } : record, history, cut);
+                    cut = state.HistoryCut;
+                    store.Restore(state);
                 }
             }
         }
