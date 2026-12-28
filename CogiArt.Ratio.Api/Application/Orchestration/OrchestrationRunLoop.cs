@@ -81,9 +81,7 @@ public sealed class OrchestrationRunLoop(
             state.ReadRemembered(selected.IncludesPastedItem);
             var skills = await SkillsAsync(state, llm, token);
             var toolset = OrchestrationToolset.From(catalog, apps);
-            var details = await aboutMe.ReadAsync(fresh: false, token);
-            var ownerDetails = OwnerDetailsBlock.Build(details, RatioAboutMe.Requested);
-            state.OwnerValues = OwnerDetailValues.Of(details);
+            var ownerDetails = OwnerDetailsBlock.Build(await aboutMe.ReadAsync(fresh: false, token), RatioAboutMe.Requested);
             state.Prepare(
                 toolset,
                 OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails), notices, selected.ActiveItems,
@@ -393,18 +391,15 @@ public sealed class OrchestrationRunLoop(
     }
 
     /// <summary>
-    /// Without the owner's click a Visus tool is called only when it takes no input and the call brings none, and a tool of an app that is
-    /// none of Ratio's own is not called with one of the owner's details (<see cref="OwnerDetailValues"/>) in its input. Every other such
-    /// call goes to the library only when the library stores it as a card: the tool is set to ask, or the run carries foreign text and the
+    /// Without the owner's click a tool of Visus, or of a connection no setup made as one of Ratio's apps, is called only when it takes no
+    /// input and the call brings none. Every other such call goes to the library only when the library stores it as a card: the tool is set to ask, or the run carries foreign text and the
     /// connection reaches outside. The stored state is read now, in a scope of its own, not as this run read it at its start.
     /// </summary>
     private async Task<CallLineKind?> RefusalAsync(
         OrchestrationRunState state, McpClientRun run, LLMFunctionCall call, CancellationToken cancellationToken)
     {
         var functionName = call.FunctionName;
-        var ofVisus = state.Toolset.OfVisus(functionName);
-        var carriesDetail = !state.Toolset.OfOwnApp(functionName) && OwnerDetailValues.StandIn(call.Parameters, state.OwnerValues);
-        if (!ofVisus && !carriesDetail)
+        if (!state.Toolset.OfVisus(functionName) && state.Toolset.OfOwnApp(functionName))
         {
             return null;
         }
@@ -417,7 +412,7 @@ public sealed class OrchestrationRunLoop(
             return CallLineKind.NotAsked;
         }
 
-        if (tool.Policy == McpClientToolPolicy.Confirm || (ofVisus && !carriesDetail && call.Parameters.Count == 0 && ToolInput.TakesNone(tool.InputSchema)))
+        if (tool.Policy == McpClientToolPolicy.Confirm || (call.Parameters.Count == 0 && ToolInput.TakesNone(tool.InputSchema)))
         {
             return null;
         }
@@ -455,7 +450,8 @@ public sealed class OrchestrationRunLoop(
         if (await RefusalAsync(state, run, call, cancellationToken) is { } refusal)
         {
             state.AddCallLine(refusal, state.Toolset.TargetOf(name).App);
-            return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.NeedsClick));
+            return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome,
+                refusal == CallLineKind.NeedsAsk ? OrchestrationTexts.NeedsClick : OrchestrationTexts.ToolGone));
         }
 
         state.ToolCalls++;

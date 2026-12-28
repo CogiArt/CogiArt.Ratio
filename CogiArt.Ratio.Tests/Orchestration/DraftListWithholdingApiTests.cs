@@ -62,15 +62,17 @@ public class DraftListWithholdingApiTests
     public async Task The_same_list_of_another_app_is_withheld_as_a_whole()
     {
         using var logs = new CapturingLoggerProvider();
-        await using var bed = await StartAsync(logs, serverName: "another-app");
-
-        var run = await ListAsync(bed, DraftListSample.OneMarkedBetweenTwo());
+        await using var bed = await StartAsync(logs, serverName: "another-app", reachesOutside: true);
+        Script(bed, DraftListSample.OneMarkedBetweenTwo());
+        var waiting = await bed.RunSegmentsAsync([OrchestrationTestBed.Speech("Which drafts are there?"), OrchestrationTestBed.Pasted("A mail")]);
+        var pendingId = waiting.GetProperty("pending").EnumerateArray().Single().GetProperty("id").GetGuid();
+        var run = await bed.DecideAndSettleAsync(waiting.GetProperty("id").GetGuid(), pendingId, "Approve");
 
         var message = bed.Llm.Requests[1].Message;
         message.ShouldContain(OrchestrationTexts.InsertedValuesWithheld);
         message.ShouldNotContain(DraftListSample.FirstOrder);
         run.GetProperty("calls").EnumerateArray().Single().GetProperty("kind").GetString().ShouldBe(nameof(CallLineKind.Withheld));
-        await ShouldBeNowhereAsync(bed, run, logs);
+        await ShouldBeNowhereAsync(bed, await bed.MemorySettledAsync(run.GetProperty("id").GetGuid()), logs);
     }
 
     [TestCase(FakeAppPeer.ServerName, true)]

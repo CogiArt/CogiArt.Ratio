@@ -108,7 +108,7 @@ public class ReadableNamesApiTests
     [Test]
     public async Task A_connection_the_owner_typed_in_cannot_give_names()
     {
-        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: true, peerServerName: RatioKnownApps.AuditusServerName);
+        await using var bed = await OrchestrationTestBed.StartAsync(peerServerName: RatioKnownApps.AuditusServerName, setupMade: false);
         bed.Peer!.OnCall = _ => Notes(Name);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.ListTool)));
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Answer));

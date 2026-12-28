@@ -63,9 +63,6 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <summary>True when earlier messages of the conversation are missing in this run or in one it continues.</summary>
     public bool HistoryCut { get; init; }
 
-    /// <summary>The owner's details a call to another party may not carry without a click, as read at the run's start.</summary>
-    public IReadOnlyList<string> OwnerValues { get; set; } = [];
-
     /// <summary>
     /// True once content that is not the owner's own words entered the conversation (pasted text, a tool call, a remembered item of
     /// pasted origin in the prompt); a continued run keeps it.
@@ -222,6 +219,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
     public OrchestrationToolset Toolset { get; private set; } = OrchestrationToolset.Empty;
 
+    /// <summary>The prompt of every round; empty once the run has ended, as it holds the owner's details.</summary>
     public string SystemPrompt { get; private set; } = string.Empty;
 
     public string? NextMessage { get; internal set; }
@@ -503,9 +501,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
                 return;
             }
 
-            SystemPrompt = string.Empty;
             _messages.Add(new RunMessageView(RunMessageRole.Assistant, text, []));
             _status = OrchestrationRunStatus.Answered;
+            SystemPrompt = string.Empty;
             if (_memoryState != RunMemoryState.Unavailable)
             {
                 _memoryState = OwnerSegments.Any(segment => segment.Kind == MessageSegmentKind.Speech)
@@ -710,9 +708,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         _pending.Clear();
         _slots = [];
-        SystemPrompt = string.Empty;
         _status = OrchestrationRunStatus.Stopped;
         _stopReason = reason;
+        SystemPrompt = string.Empty;
         if (_memoryState == RunMemoryState.None)
         {
             _memoryState = RunMemoryState.NotNoted;

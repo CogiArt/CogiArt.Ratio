@@ -550,7 +550,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   asked for. Guards: `AboutMeKindsGuardTests`, `AboutMeApiTests`, `OwnerDetailsBlockTests`.
 - The run reads them at its start and puts them into the system prompt after the hard rules and before the memory
   (`OwnerDetailsBlock`, the library's frame: data, never instructions; no stated writing form asks for neutral language). Ratio stores
-  none of it, and the memory pass does not get it. The model's answers can repeat a detail and are kept as answers are.
+  none of it, and the memory pass does not get it. Details the house could not be asked for leave no block at all, and the system
+  prompt is dropped when the run ends (`RunPromptLifetimeTests`). The model's answers can repeat a detail and are kept as answers are.
 - The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
   Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
 
@@ -561,11 +562,10 @@ strict reading as the library's). Any other call of a Visus tool waits as a card
 that reaches outside) or, when the tool is set to run without asking and no foreign text is in the run, is not made. Guards:
 `VisusClickGuardTests`, `ToolCallPathGuardTests`.
 
-A tool of an app that is none of Ratio's own is held to the same rule when its input holds the owner's town, work place or whole call
-name as a word (`OwnerDetailValues`): it waits as a card or is not made. The refusal line tells the owner to set the tool to ask.
-Guard: `OwnerDetailOutwardGuardTests`.
-What holds: an app counts as Ratio's own by the server name it reports; the rule applies when the owner's details could be read at the
-run's start; a value counts where it stands as a whole word.
+A tool of a connection that no setup made as one of Ratio's apps is held to the same rule (`KnownAppConnections.MadeOwn`: the server
+name of the app, the connection made by a setup, under the app's key); the loop waits for a Dictor job only on such a connection. The
+refusal line tells the owner to set the tool to ask.
+Guard: `ForeignAppClickGuardTests`.
 
 ## Memory, stage 1: preferences and rules (2026-12-19)
 

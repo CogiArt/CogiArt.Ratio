@@ -61,7 +61,7 @@ public sealed class OrchestrationToolset
     public static OrchestrationToolset From(McpClientCatalog catalog, KnownAppConnections apps)
     {
         var waitKeys = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var tool in catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
+        foreach (var tool in catalog.Tools.Where(tool => apps.MadeOwn(tool.ConnectionId) && apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                      && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal)))
         {
             var wait = catalog.Tools.FirstOrDefault(candidate => candidate.ConnectionId == tool.ConnectionId
@@ -92,7 +92,7 @@ public sealed class OrchestrationToolset
         var visusKeys = catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Visus)
             .Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
-        var ownKeys = catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) is not null).Select(tool => tool.ToolKey)
+        var ownKeys = catalog.Tools.Where(tool => apps.MadeOwn(tool.ConnectionId)).Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
         var draftTargets = catalog.Tools
             .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
@@ -115,7 +115,7 @@ public sealed class OrchestrationToolset
     /// <summary>True when the offered tool belongs to a Visus connection (by the server name, never the owner's label).</summary>
     public bool OfVisus(string functionName) => _visusKeys.Contains(functionName);
 
-    /// <summary>True when the offered tool belongs to one of Ratio's own apps (by the server name).</summary>
+    /// <summary>True when the offered tool's connection was made by a setup as one of Ratio's apps.</summary>
     public bool OfOwnApp(string functionName) => _ownKeys.Contains(functionName);
 
     /// <summary>True when names beside an answer of the offered tool are taken (<see cref="KnownAppConnections.GivesNames"/>).</summary>

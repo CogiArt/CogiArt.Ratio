@@ -22,7 +22,6 @@ public class RequiredInsertedMarkApiTests
 
     [TestCase(FakeAppPeer.ServerName, false, true)]
     [TestCase(FakeAppPeer.ServerName, true, true)]
-    [TestCase(OtherServer, false, false)]
     [TestCase(OtherServer, true, false)]
     public async Task An_answer_without_a_boolean_mark_is_withheld_for_dictor_only(string serverName, bool withClick, bool withheld)
     {

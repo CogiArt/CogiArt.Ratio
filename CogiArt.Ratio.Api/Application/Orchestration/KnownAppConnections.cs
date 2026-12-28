@@ -8,22 +8,25 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Which stored connection is which known app (<see cref="RatioKnownApps"/>), by the MCP server name from the library's connection
 /// list: the accepted server name, or before the first acceptance the server name seen at the last check. Key and display name never
-/// count. Names beside an answer are taken only from the Auditus connection a setup made (<see cref="GivesNames"/>).
+/// count. A connection is one of Ratio's own (<see cref="MadeOwn"/>) only when a setup made it under that app's key; names beside an
+/// answer are taken only from the Auditus one (<see cref="GivesNames"/>).
 /// </summary>
 public sealed class KnownAppConnections
 {
     private readonly Dictionary<Guid, string> _apps;
     private readonly Dictionary<Guid, DictorTarget> _dictorTargets;
     private readonly HashSet<Guid> _namesFrom;
+    private readonly HashSet<Guid> _own;
 
-    private KnownAppConnections(Dictionary<Guid, string> apps, Dictionary<Guid, DictorTarget> dictorTargets, HashSet<Guid> namesFrom)
+    private KnownAppConnections(Dictionary<Guid, string> apps, Dictionary<Guid, DictorTarget> dictorTargets, HashSet<Guid> namesFrom, HashSet<Guid> own)
     {
+        _own = own;
         _namesFrom = namesFrom;
         _apps = apps;
         _dictorTargets = dictorTargets;
     }
 
-    public static KnownAppConnections None { get; } = new([], [], []);
+    public static KnownAppConnections None { get; } = new([], [], [], []);
 
     /// <param name="connections">The library's connection list of this owner</param>
     public static KnownAppConnections From(IEnumerable<McpClientConnectionSummary> connections)
@@ -31,6 +34,7 @@ public sealed class KnownAppConnections
         var apps = new Dictionary<Guid, string>();
         var dictorTargets = new Dictionary<Guid, DictorTarget>();
         var namesFrom = new HashSet<Guid>();
+        var own = new HashSet<Guid>();
         foreach (var connection in connections)
         {
             var serverName = connection.AcceptedServerName ?? connection.ServerName;
@@ -40,10 +44,14 @@ public sealed class KnownAppConnections
                 apps[connection.Id] = app.Name;
             }
 
-            if (app.Name == RatioKnownApps.Auditus && connection.MadeBySetup
-                && string.Equals(connection.Key, AuditusConnection.App, StringComparison.Ordinal))
+            if (app.Name is not null && connection.MadeBySetup
+                && string.Equals(connection.Key, SetupKeyOf(app.Name), StringComparison.Ordinal))
             {
-                namesFrom.Add(connection.Id);
+                own.Add(connection.Id);
+                if (app.Name == RatioKnownApps.Auditus)
+                {
+                    namesFrom.Add(connection.Id);
+                }
             }
 
             if (app.Name == RatioKnownApps.Dictor && DictorWebBase.Of(connection.BaseUrl) is { } webBase)
@@ -52,7 +60,7 @@ public sealed class KnownAppConnections
             }
         }
 
-        return new KnownAppConnections(apps, dictorTargets, namesFrom);
+        return new KnownAppConnections(apps, dictorTargets, namesFrom, own);
     }
 
     /// <summary>The known app of the connection, or null.</summary>
@@ -61,9 +69,19 @@ public sealed class KnownAppConnections
     /// <summary>A Dictor connection with a web address (<see cref="DictorWebBase"/>), or null.</summary>
     public DictorTarget? DictorTargetOf(Guid connectionId) => _dictorTargets.GetValueOrDefault(connectionId);
 
+    /// <summary>True for a connection a setup made as one of Ratio's apps, whatever the other side reports otherwise.</summary>
+    public bool MadeOwn(Guid connectionId) => _own.Contains(connectionId);
+
     /// <summary>True for the Auditus connection a setup made: the only one whose names beside an answer are taken.</summary>
     public bool GivesNames(Guid connectionId) => _namesFrom.Contains(connectionId);
 
     /// <summary>True when any connection is the app.</summary>
     public bool Has(string app) => _apps.ContainsValue(app);
+
+    private static string SetupKeyOf(string app) => app switch
+    {
+        RatioKnownApps.Dictor => DictorConnection.App,
+        RatioKnownApps.Auditus => AuditusConnection.App,
+        _ => VisusConnection.App,
+    };
 }
