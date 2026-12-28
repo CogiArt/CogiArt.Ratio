@@ -106,7 +106,11 @@ export class RunConversationService {
   private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
   private readonly asking = signal(false);
 
-  readonly waiting = computed(() => this.runs().some((run) => run.pending.length > 0));
+  /** A card to decide on. Not one whose decision is being carried out: from here, or (with the run at work) from the own window. */
+  readonly waiting = computed(() => {
+    const decidedHere = this.deciding() && !this.asking();
+    return this.runs().some((run) => run.status === AWAITING_CONFIRMATION && run.pending.length > 0 && !(decidedHere && run.id === this.decidingRunId));
+  });
   readonly working = computed(() => this.deciding() || this.runs().some((run) => run.status === WORKING));
   readonly activityKey = computed(() => {
     if (this.asking()) {

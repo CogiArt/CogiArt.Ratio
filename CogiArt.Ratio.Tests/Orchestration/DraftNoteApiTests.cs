@@ -53,9 +53,40 @@ public class DraftNoteApiTests
     }
 
     [Test]
-    public async Task A_question_back_is_named_without_an_address()
+    public async Task A_question_back_is_named_with_the_address_and_without_the_question()
     {
         await using var bed = await StartAsync(Done(OrderId, draft: false, question: "To whom?"));
+
+        var run = await ConfirmAsync(bed);
+
+        var note = run.GetProperty("drafts").EnumerateArray().Single();
+        note.GetProperty("kind").GetString().ShouldBe(AskedBack);
+        note.GetProperty("url").GetString()!.ShouldEndWith("/orders/" + OrderId);
+        run.GetProperty("drafts").GetRawText().ShouldNotContain("To whom");
+    }
+
+    [TestCase(true, Ready)]
+    [TestCase(false, AskedBack)]
+    public async Task A_confirmed_revision_is_named_too(bool draft, string kind)
+    {
+        await using var bed = await StartAsync(Done(OrderId, draft, question: draft ? null : "To whom?"));
+
+        var run = await ConfirmAsync(bed, OrchestrationTestBed.Key(FakeAppPeer.ReviseDraftTool));
+
+        var note = run.GetProperty("drafts").EnumerateArray().Single();
+        note.GetProperty("kind").GetString().ShouldBe(kind);
+        note.GetProperty("url").GetString()!.ShouldEndWith("/orders/" + OrderId);
+    }
+
+    [Test]
+    public async Task A_question_back_without_a_web_address_is_still_told_as_a_question()
+    {
+        await using var bed = await StartAsync(Done(OrderId, draft: false, question: "To whom?"));
+        using (var context = TestDatabase.CreateContext())
+        {
+            context.Set<McpClientConnection>()
+                .ExecuteUpdate(set => set.SetProperty(connection => connection.BaseUrl, connection => connection.BaseUrl + "/"));
+        }
 
         var run = await ConfirmAsync(bed);
 
@@ -252,15 +283,15 @@ public class DraftNoteApiTests
             .ExecuteUpdate(set => set.SetProperty(tool => tool.Policy, policy));
     }
 
-    private static void ScriptCall(OrchestrationTestBed bed)
+    private static void ScriptCall(OrchestrationTestBed bed, string? key = null)
     {
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(CreateKey, new { text = "about " + OtherId, orderId = OtherId }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(key ?? CreateKey, new { text = "about " + OtherId, orderId = OtherId }));
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done, see order " + OtherId));
     }
 
-    private static async Task<JsonElement> ConfirmAsync(OrchestrationTestBed bed)
+    private static async Task<JsonElement> ConfirmAsync(OrchestrationTestBed bed, string? key = null)
     {
-        ScriptCall(bed);
+        ScriptCall(bed, key);
         var waiting = await bed.RunAsync("Write it.");
         return await bed.DecideAndSettleAsync(
             waiting.GetProperty("id").GetGuid(), waiting.GetProperty("pending")[0].GetProperty("id").GetGuid(), "Approve");

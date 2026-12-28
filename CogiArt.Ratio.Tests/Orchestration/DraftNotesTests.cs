@@ -50,6 +50,15 @@ public class DraftNotesTests
     }
 
     [Test]
+    public void A_question_back_that_loses_its_link_stays_a_question_back()
+    {
+        var asked = Ready with { Kind = DraftNoteKind.AskedBack };
+
+        DraftNotes.Current([asked], [Connection()]).ShouldBe([asked]);
+        DraftNotes.Current([asked], []).ShouldBe([new DraftNoteView(DraftNoteKind.AskedBack, null)]);
+    }
+
+    [Test]
     public void Notes_without_a_link_stay()
     {
         DraftNoteView[] notes = [new(DraftNoteKind.AskedBack, null)];

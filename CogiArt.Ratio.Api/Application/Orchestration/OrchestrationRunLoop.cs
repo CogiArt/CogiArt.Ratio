@@ -496,15 +496,15 @@ public sealed class OrchestrationRunLoop(
     }
 
     /// <summary>
-    /// After a confirmed <c>create_draft</c> of Dictor: notes the draft with the address of its order, or that Dictor asked back
+    /// After a confirmed <c>create_draft</c> or <c>revise_draft</c> of Dictor: notes the draft, or that Dictor asked back, with the address of its order
     /// (<see cref="DictorDraftAnswer"/>). An Ok answer that still says "working", or a cut "done" one, only says where to look: the
-    /// caller comes here only when no job notice is given. The library never allows <c>create_draft</c> without a click. The other job
+    /// caller comes here only when no job notice is given. The library never allows these two without a click. The other job
     /// tools get the note only when their answer was withheld: the owner then still learns where the finished draft is, or, when the
     /// answer names no order Ratio can read, to look in Dictor.
     /// </summary>
     private static void AddDraftNote(OrchestrationRunState state, string functionName, McpClientCallResult result, bool withheld)
     {
-        if (!state.Toolset.CreatesDictorDraft(functionName) && !(withheld && state.Toolset.AnswersDictorJob(functionName)))
+        if (!state.Toolset.WritesDictorDraft(functionName) && !(withheld && state.Toolset.AnswersDictorJob(functionName)))
         {
             return;
         }
@@ -526,18 +526,14 @@ public sealed class OrchestrationRunLoop(
             return;
         }
 
-        if (draft.Kind != DraftNoteKind.Ready)
+        if (state.Toolset.DraftTargetOf(functionName) is { } target)
         {
-            state.AddDraftNote(new DraftNoteView(draft.Kind, null));
-        }
-        else if (state.Toolset.DraftTargetOf(functionName) is { } target)
-        {
-            state.AddDraftNote(new DraftNoteView(DraftNoteKind.Ready, target.WebBase + DictorWeb.OrderPath + draft.OrderId, target));
+            state.AddDraftNote(new DraftNoteView(draft.Kind, target.WebBase + DictorWeb.OrderPath + draft.OrderId, target));
         }
         else
         {
-            // The stored address gives no web address: still say where the draft is.
-            state.AddDraftNote(new DraftNoteView(DraftNoteKind.LookInDictor, null));
+            // The stored address gives no web address: still say what happened and where.
+            state.AddDraftNote(new DraftNoteView(draft.Kind == DraftNoteKind.AskedBack ? draft.Kind : DraftNoteKind.LookInDictor, null));
         }
     }
 

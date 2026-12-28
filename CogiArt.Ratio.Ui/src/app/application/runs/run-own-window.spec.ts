@@ -70,6 +70,27 @@ describe('a decision while Ratio is shown inside another page', () => {
     expect(conversation.canDecide(conversation.runs()[0])).toBe(true);
   });
 
+  it('keeps asking to decide first while the own window is open, and not once the yes is being carried out', async () => {
+    decide(APPROVE);
+
+    expect(conversation.waiting()).toBe(true);
+
+    closeWindow();
+    await vi.advanceTimersByTimeAsync(0);
+    http.expectOne((request) => request.method === 'GET' && request.url === path).flush({ ...waitingRun(RUN_A, 1, CARD_A), status: 'Working' });
+
+    expect(conversation.waiting()).toBe(false);
+  });
+
+  it('no longer asks to decide first while the decision made here is on its way', () => {
+    expect(conversation.waiting()).toBe(true);
+
+    decide(DECLINE);
+
+    expect(conversation.waiting()).toBe(false);
+    http.expectOne({ method: 'POST', url: `${path}/confirmations/${CARD_A}` }).flush(answeredRun(RUN_A, 1));
+  });
+
   it('declines right here', () => {
     decide(DECLINE);
 
