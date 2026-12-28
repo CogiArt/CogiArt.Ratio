@@ -28,6 +28,7 @@ public sealed class OrchestrationToolset
     private readonly HashSet<string> _dictorKeys;
     private readonly HashSet<string> _nameKeys;
     private readonly HashSet<string> _weatherKeys;
+    private readonly HashSet<string> _visusKeys;
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
     private readonly Dictionary<string, DictorTarget?> _draftTargets;
@@ -35,8 +36,9 @@ public sealed class OrchestrationToolset
     private OrchestrationToolset(
         IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, HashSet<string> dictorKeys, HashSet<string> weatherKeys,
         Dictionary<string, string> jobWaitKeys,
-        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys)
+        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys, HashSet<string> visusKeys)
     {
+        _visusKeys = visusKeys;
         _nameKeys = nameKeys;
         _draftTargets = draftTargets;
         _readKeys = readKeys;
@@ -48,7 +50,7 @@ public sealed class OrchestrationToolset
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -85,13 +87,16 @@ public sealed class OrchestrationToolset
                 && string.Equals(tool.ToolName, VisusConnection.GetWeather, StringComparison.Ordinal))
             .Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
+        var visusKeys = catalog.Tools.Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Visus)
+            .Select(tool => tool.ToolKey)
+            .ToHashSet(StringComparer.Ordinal);
         var draftTargets = catalog.Tools
             .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                 && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal))
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
         var nameKeys = catalog.Tools.Where(tool => apps.GivesNames(tool.ConnectionId)).Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
-        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys);
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -102,6 +107,9 @@ public sealed class OrchestrationToolset
 
     /// <summary>True when the offered tool belongs to a Dictor connection (by the server name, never the owner's label).</summary>
     public bool OfDictor(string functionName) => _dictorKeys.Contains(functionName);
+
+    /// <summary>True when the offered tool belongs to a Visus connection (by the server name, never the owner's label).</summary>
+    public bool OfVisus(string functionName) => _visusKeys.Contains(functionName);
 
     /// <summary>True when names beside an answer of the offered tool are taken (<see cref="KnownAppConnections.GivesNames"/>).</summary>
     public bool GivesNames(string functionName) => _nameKeys.Contains(functionName);

@@ -103,6 +103,9 @@ public static class OrchestrationTexts
         "in the list without its title and text. Tell the owner that the list is incomplete and do not try to read these entries another way.";
     public const string DoneTooLong = "The job is done. Its text is too long to show you: the owner reads it in the app.";
     public const string DeclinedByOwner = "The owner declined this call; it did not run.";
+    public const string VisusNeedsClick =
+        "This tool of Visus was not called: with an input it runs only after the owner's click, and the owner has not set it to ask.";
+    public const string NeverAskForDetails = "Never ask the user for anything that already stands between those marks.";
     public const string UnknownFunction = "There is no such tool.";
     public const string ToolBudgetReached = "This request has used all of its tool calls; answer with what you have.";
 }

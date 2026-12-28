@@ -5,11 +5,13 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Service;
+using CogiArt.Common.Api.McpClient.Store;
 using CogiArt.Common.Api.Preferences;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -42,11 +44,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="preferences">The UI language the owner chose, for the conversation skills</param>
 /// <param name="options">The caps and the switch of the conversation skills</param>
 /// <param name="clock">The time source</param>
+/// <param name="aboutMe">The owner's details at the house, only the kinds Ratio asks for</param>
+/// <param name="scopes">A scope of its own for reading a tool's stored state as it is now</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
     MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
-    ILogger<OrchestrationRunLoop> logger)
+    IAboutMeReader aboutMe, IServiceScopeFactory scopes, ILogger<OrchestrationRunLoop> logger)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -77,9 +81,10 @@ public sealed class OrchestrationRunLoop(
             state.ReadRemembered(selected.IncludesPastedItem);
             var skills = await SkillsAsync(state, llm, token);
             var toolset = OrchestrationToolset.From(catalog, apps);
+            var ownerDetails = OwnerDetailsBlock.Build(await aboutMe.ReadAsync(fresh: false, token), RatioAboutMe.Requested);
             state.Prepare(
                 toolset,
-                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather), notices, selected.ActiveItems,
+                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped);
             if (llm is null)
             {
@@ -385,6 +390,37 @@ public sealed class OrchestrationRunLoop(
         return true;
     }
 
+    /// <summary>
+    /// Without the owner's click a Visus tool is called only when it takes no input and the call brings none. Every other call of a Visus
+    /// tool goes to the library only when the library stores it as a card: the tool is set to ask, or the run carries foreign text and the
+    /// connection reaches outside. The stored state is read now, in a scope of its own, not as this run read it at its start.
+    /// </summary>
+    private async Task<bool> MayGoToVisusAsync(
+        OrchestrationRunState state, McpClientRun run, string functionName, bool hasArguments, CancellationToken cancellationToken)
+    {
+        if (!state.Toolset.OfVisus(functionName))
+        {
+            return true;
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var catalog = await scope.ServiceProvider.GetRequiredService<IKcMcpClientService>()
+            .GetCatalogAsync(McpClientCatalogMode.Stored, cancellationToken);
+        if (catalog.Tools.FirstOrDefault(candidate => string.Equals(candidate.ToolKey, functionName, StringComparison.Ordinal)) is not { } tool)
+        {
+            return false;
+        }
+
+        if (tool.Policy == McpClientToolPolicy.Confirm || (!hasArguments && ToolInput.TakesNone(tool.InputSchema)))
+        {
+            return true;
+        }
+
+        var stored = await scope.ServiceProvider.GetRequiredService<McpClientConnectionService>().ListAsync(cancellationToken);
+        var connection = stored.FirstOrDefault(candidate => candidate.Id == tool.ConnectionId);
+        return run.ForeignContent && connection is { ReachesOutside: true };
+    }
+
     /// <summary>Keeps the names beside an answer for the owner; the model never gets them.</summary>
     private static void NoteNames(OrchestrationRunState state, string functionName, McpClientCallResult result)
     {
@@ -408,6 +444,12 @@ public sealed class OrchestrationRunLoop(
         {
             state.AddCallLine(CallLineKind.NotAsked, state.Toolset.TargetOf(name).App);
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.ToolBudgetReached));
+        }
+
+        if (!await MayGoToVisusAsync(state, run, name, call.Parameters.Count > 0, cancellationToken))
+        {
+            state.AddCallLine(CallLineKind.NotAsked, state.Toolset.TargetOf(name).App);
+            return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.VisusNeedsClick));
         }
 
         state.ToolCalls++;

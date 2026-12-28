@@ -542,6 +542,24 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   version is PostgreSQL's `xmin` (snapshot only, `AppLinkMigrationGuardTests`). **Ratio migrates its database on every start**
   (`Program.cs`, also as the Windows service; not for the owner command line): **back up the owner database before upgrading.**
 
+## The owner's details from the house ("About me")
+
+- `Domain/Constants/RatioAboutMe` is the one list of what Ratio asks the house for (the library's `IAboutMeReader`): call name, form
+  of address, writing form, occupation, hobbies, interests, other, home town, country, work place. Birth year, marital status and
+  children only with `FamilyDetailsToAi`, which is off: while it is off they are not asked for. Street, postal code and phone are never
+  asked for. Guards: `AboutMeKindsGuardTests`, `AboutMeApiTests`, `OwnerDetailsBlockTests`.
+- The run reads them at its start and puts them into the system prompt after the hard rules and before the memory
+  (`OwnerDetailsBlock`, the library's frame: data, never instructions; no stated writing form asks for neutral language). Ratio stores
+  none of it, and the memory pass does not get it. The model's answers can repeat a detail and are kept as answers are.
+- The house hands the details only to a connection it noted as Ratio's (docs/server.md).
+
+## Visus: nothing with an input without the click
+
+Without the owner's click the run loop calls a Visus tool only when it takes no input and the call brings none (`ToolInput`, the same
+strict reading as the library's). Any other call of a Visus tool waits as a card (the tool is set to ask, or foreign text on a connection
+that reaches outside) or, when the tool is set to run without asking and no foreign text is in the run, is not made. Guards:
+`VisusClickGuardTests`, `ToolCallPathGuardTests`.
+
 ## Memory, stage 1: preferences and rules (2026-12-19)
 
 Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `docs/plans/2026-12-19-memory-preferences-and-rules.md`.

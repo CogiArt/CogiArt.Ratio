@@ -51,6 +51,26 @@ the setup link.
 A restore of Ratio or of the house ends the pairing; run `ratio-join-house` again. An upgrade alone changes nothing: an install with a
 password of its own keeps it.
 
+### Connecting Ratio again, marked as Ratio
+
+The house notes which app a connection was made for when the pairing is offered, from the app name in the command. A connection
+without that note gets of the owner's "About me" details only the form of address. `ratio-join-house` leaves a working connection as
+it is and so adds no note. To pair anew, as root, in one line, once the house has a release whose list of apps names Ratio:
+
+```
+set -o pipefail; cogiart_home-owner --pair-offer "CogiArt Ratio" --return-origin https://<host of Ratio> | ratio-owner --link-to-house
+```
+
+The name is exactly `CogiArt Ratio`: the house refuses the code under another name. The earlier link ends and Ratio's sessions from the
+house with it. On one PC the library's pairing tool runs both sides:
+
+```
+cogiart-pair --name "CogiArt Ratio" --return-origin http://127.0.0.1:5100 --house <the house's program> --app <Ratio's program>
+```
+
+Against an installed Windows service both programs need the environment of their service (see AGENTS.md, the owner command line).
+Neither command has been executed for Ratio; both are read from the code and the library's README.
+
 ### Taking an upgrade back after joining
 
 `ratio-install-release --rollback` to a release from before the house is refused. It switches the program and leaves the database,
