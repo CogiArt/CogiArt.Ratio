@@ -255,7 +255,7 @@ public sealed class OrchestrationRunLoop(
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
             var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => MemoryOrigins.IsPasted(item.Origin));
-            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted, facts.Text);
+            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted, facts.Text, facts.Included.Select(item => item.Id).ToList());
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -269,7 +269,7 @@ public sealed class OrchestrationRunLoop(
     {
         try
         {
-            await use.NoteAsync(state.OwnerId, selected.ActiveItems?.Select(item => item.Id).ToList() ?? [], cancellationToken);
+            await use.NoteAsync(state.OwnerId, selected.ActiveItems?.Select(item => item.Id).Except(selected.SentAlong ?? []).ToList() ?? [], cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

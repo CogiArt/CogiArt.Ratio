@@ -107,6 +107,21 @@ public class MemoryOwnerFactApiTests
     }
 
     [Test]
+    public async Task Sending_a_fact_along_does_not_count_as_use()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedFactAsync(bed, "The owner likes hiking.", null);
+
+        var run = await bed.RunAsync("Something unrelated");
+        await bed.MemorySettledAsync(Id(run));
+
+        await using var context = TestDatabase.CreateContext();
+        var item = context.Set<MemoryItem>().Single();
+        item.UseCount.ShouldBe(0);
+        item.LastUsedUtc.ShouldBeNull();
+    }
+
+    [Test]
     public void The_facts_block_holds_the_newest_facts_within_count_and_length()
     {
         var many = Enumerable.Range(0, MemoryLimits.OwnerFactsMaxItems + 5)

@@ -14,9 +14,11 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="SelectionCapped">More project or decision items matched than fit</param>
 /// <param name="PastedKeywordsSkipped">Pasted text named a keyword of an item that was not selected</param>
 /// <param name="FactsBlock">The ready block of the confirmed facts about the owner (empty without one)</param>
+/// <param name="SentAlong">Items that are in the prompt only because they are sent with every run: that is no use of them</param>
 /// <param name="IncludesPastedItem">An item remembered from pasted text is in the prompt, so the answer is not the owner's words alone</param>
 internal sealed record SelectedMemory(
-    IReadOnlyList<string> AlwaysOnTexts, string SelectedBlock, IReadOnlyList<ActiveItemView>? ActiveItems, bool SelectionCapped, bool PastedKeywordsSkipped, bool IncludesPastedItem, string FactsBlock = "")
+    IReadOnlyList<string> AlwaysOnTexts, string SelectedBlock, IReadOnlyList<ActiveItemView>? ActiveItems, bool SelectionCapped, bool PastedKeywordsSkipped, bool IncludesPastedItem, string FactsBlock = "",
+    IReadOnlyList<Guid>? SentAlong = null)
 {
     public static SelectedMemory Unavailable { get; } = new([], string.Empty, null, false, false, false);
 }
