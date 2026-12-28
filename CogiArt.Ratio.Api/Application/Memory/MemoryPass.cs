@@ -37,6 +37,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         var rejections = await memory.RecentRejectionsAsync(request.OwnerId, MemoryLimits.PassMaxRejections, cancellationToken);
         var input = MemoryPassInputBuilder.Build(request.OwnerMessages, active, rejections);
         var activeTexts = active.ToDictionary(item => item.Id, item => item.Text);
+        var activeQuotes = active.ToDictionary(item => item.Id, item => item.OriginQuote);
         var state = RunMemoryState.Done;
         var stored = new List<MemoryItemView>();
         var mayContradict = new List<MemoryContradictionView>();
@@ -86,7 +87,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             }
 
             var offered = await memory.OfferAsync(request.OwnerId, request.ConversationId, cancellationToken);
-            return new MemoryPassResult(state, cards.Concat(offered.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded);
+            return new MemoryPassResult(state, cards.Concat(offered.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded);
         }
         catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Count > 0)
         {
@@ -176,7 +177,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 var card = await AddCandidateAsync(
                     request, readUtc, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry with { ReplacesItemId = null },
                     [], MemoryCandidateOrigin.PastedByCommand, cancellationToken);
-                cards.Add(MemoryCandidateView.Of(card!, active.ToDictionary(item => item.Id, item => item.Text)));
+                cards.Add(MemoryCandidateView.Of(card!, active.ToDictionary(item => item.Id, item => item.Text), active.ToDictionary(item => item.Id, item => item.OriginQuote)));
                 return EntryOutcome.Noted;
             }
 
@@ -219,7 +220,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             stored.Add(MemoryItemView.Of(item));
             if (entry.ReplacesItemId is { } named && active.FirstOrDefault(row => row.Id == named) is { } old)
             {
-                mayContradict.Add(new MemoryContradictionView(item.Id, old.Id, old.Text));
+                mayContradict.Add(new MemoryContradictionView(item.Id, old.Id, old.Text, old.OriginQuote));
             }
 
             return EntryOutcome.Noted;

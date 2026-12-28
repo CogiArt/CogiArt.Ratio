@@ -73,6 +73,9 @@
         {{ replaced }}
       } @else {
         {{ 'ratio.memory.replaces-earlier' | translate }}
+        @if (candidate().replacesQuote; as earlier) {
+          <q>{{ earlier }}</q>
+        }
       }
     </p>
   }

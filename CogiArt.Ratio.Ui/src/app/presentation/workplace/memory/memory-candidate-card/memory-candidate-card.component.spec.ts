@@ -47,7 +47,8 @@ describe('MemoryCandidateCardComponent', () => {
   });
 
   it('shows under a run only the owner sentence with yes and no, without the model version', () => {
-    const { element } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Address customers formally.', keywords: ['Atlas'] }), false);
+    const { element } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Address customers formally.', replacesQuote: 'Kunden per Sie.', keywords: ['Atlas'] }), false);
+    expect(element.querySelector('.ratio-memory-replaces')?.textContent).toContain('Kunden per Sie.');
 
     expect(element.querySelector('.ratio-memory-original')?.textContent?.trim()).toBe('Antworte immer kurz.');
     expect(element.textContent).not.toContain('Keep answers short.');

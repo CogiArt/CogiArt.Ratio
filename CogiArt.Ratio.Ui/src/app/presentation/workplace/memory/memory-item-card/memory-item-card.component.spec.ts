@@ -16,7 +16,7 @@ describe('MemoryItemCardComponent', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function render(item = memoryItem(), undo = false, onPage = true) {
+  function render(item = memoryItem(), undo = false, onPage = !undo) {
     const fixture = TestBed.createComponent(MemoryItemCardComponent);
     fixture.componentRef.setInput('item', item);
     fixture.componentRef.setInput('undo', undo);
@@ -25,10 +25,18 @@ describe('MemoryItemCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
+  it('shows under a run only the owner sentence, also as the name of the card', () => {
+    const { element } = render(memoryItem({ keywords: ['Atlas'] }), true);
+
+    expect(element.querySelector('.ratio-memory-original')?.textContent?.trim()).toBe('Kunden immer per Sie.');
+    expect(element.textContent).not.toContain('Address customers formally.');
+    expect(element.querySelector('.ratio-memory-kind, .ratio-memory-version, .ratio-memory-hint')).toBeNull();
+    expect(element.querySelector('.ratio-memory-card')?.getAttribute('aria-label')).toBe('Kunden immer per Sie.');
+  });
+
   it('shows the stored text with the original sentence and withdraws it, labelled Undo under a run', () => {
     const { element } = render(memoryItem(), true);
 
-    expect(element.querySelector('.ratio-memory-text')?.textContent).toContain('Address customers formally.');
     expect(element.querySelector('.ratio-memory-original')?.textContent).toContain('Kunden immer per Sie.');
     const withdraw = element.querySelector('.ratio-memory-withdraw') as HTMLButtonElement;
     expect(withdraw.textContent).toContain('ratio.memory.undo');
@@ -62,7 +70,7 @@ describe('MemoryItemCardComponent', () => {
     (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(labels()).toEqual(['Save: Address customers formally.', 'Cancel: Address customers formally.']);
-    expect(render(memoryItem(), true).element.querySelector('.ratio-memory-withdraw')?.getAttribute('aria-label')).toBe('Undo: Address customers formally.');
+    expect(render(memoryItem(), true).element.querySelector('.ratio-memory-withdraw')?.getAttribute('aria-label')).toBe('Undo: Kunden immer per Sie.');
     expect(render(memoryItem({ status: 'Withdrawn' })).element.querySelector('.ratio-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Address customers formally.');
   });
 

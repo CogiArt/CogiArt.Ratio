@@ -371,9 +371,10 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         var counts = new MemoryCounts(byKind.Sum(row => row.Proposed), byKind.Sum(row => row.Kept), byKind.Sum(row => row.Rejected), byKind.Sum(row => row.Expired));
         var activeTexts = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.Text);
         var texts = items.ToDictionary(item => item.Id, item => item.Text);
+        var activeQuotes = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.OriginQuote);
         var itemViews = items.Select(item => MemoryItemView.Of(item, item.SupersededById is { } successor ? texts.GetValueOrDefault(successor) : null)).ToList();
-        return new MemoryOverview(itemViews, candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), counts,
-            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts)).ToList(), byKind);
+        return new MemoryOverview(itemViews, candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes)).ToList(), counts,
+            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes)).ToList(), byKind);
     }
 
     public async Task<MemoryCurrent> CurrentAsync(

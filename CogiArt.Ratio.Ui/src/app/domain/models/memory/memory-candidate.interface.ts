@@ -12,6 +12,7 @@ export interface MemoryCandidate {
   status: MemoryCandidateStatus;
   replacesItemId: string | null;
   replacesText: string | null;
+  replacesQuote?: string | null;
   createdUtc: string;
   expiresUtc: string;
 }

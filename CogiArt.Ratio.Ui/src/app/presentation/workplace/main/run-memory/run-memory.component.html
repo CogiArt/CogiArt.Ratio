@@ -24,6 +24,9 @@
       @if (contradiction(item.id); as old) {
         <p class="ratio-run-memory-contradiction" role="status">
           {{ 'ratio.memory.contradicts-earlier' | translate }}
+          @if (old.oldQuote) {
+            <q>{{ old.oldQuote }}</q>
+          }
         </p>
       }
     }

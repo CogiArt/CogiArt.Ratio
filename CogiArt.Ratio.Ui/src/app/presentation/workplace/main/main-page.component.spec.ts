@@ -1428,13 +1428,14 @@ describe('MainPageComponent', () => {
         answeredRun({
           state: 'Done',
           stored: [memoryItem()],
-          mayContradict: [{ storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.' }],
+          mayContradict: [{ storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.', oldQuote: 'Kunden duzen.' }],
         }),
       ]);
       fixture.detectChanges();
 
       const notice = element.querySelector('.ratio-run-memory-contradiction') as HTMLElement;
       expect(notice.textContent).toContain('ratio.memory.contradicts-earlier');
+      expect(notice.textContent).toContain('Kunden duzen.');
       expect(notice.textContent).not.toContain('Address customers informally.');
     });
   });

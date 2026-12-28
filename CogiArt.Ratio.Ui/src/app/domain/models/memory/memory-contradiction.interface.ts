@@ -4,4 +4,5 @@ export interface MemoryContradiction {
   storedItemId: string;
   oldItemId: string;
   oldText: string;
+  oldQuote?: string;
 }
