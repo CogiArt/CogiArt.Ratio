@@ -11,7 +11,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// Reads the pre-fill for «About me» by code from the owner's own words of one conversation: speech segments only, never pasted text
 /// and never a word of Ratio. A field comes from the answer to the fixed question Ratio asked just before, and from the whole sentence
 /// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
-/// nothing; two different values leave the field empty.
+/// nothing; two different values leave the field empty, and so does an assigned sentence that gives no value (a correction that
+/// cannot be read), for the town with postal code and country.
 /// </summary>
 public static partial class AboutMePrefillReader
 {
@@ -33,7 +34,7 @@ public static partial class AboutMePrefillReader
     {
         "Ja", "Nein", "Gern", "Gerne", "Klar", "Okay", "Ok", "Gut", "Du", "Sie", "Weiter", "Genug", "Hallo", "Danke", "Passt", "Egal", "Später",
         "Frau", "Herr", "Stopp", "Stop", "Halt", "Abbrechen", "Abbruch", "Warum", "Wozu", "Wieso", "Weshalb", "Was", "Wie", "Wer", "Wo",
-        "Nichts", "Niemand", "Privat", "Geheim", "Kein", "Keine", "Keinen", "Moment", "Nee",
+        "Nichts", "Niemand", "Privat", "Geheim", "Kein", "Keine", "Keinen", "Moment", "Nee", "Herrn", "Überspringen",
     };
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
@@ -68,19 +69,19 @@ public static partial class AboutMePrefillReader
         }
 
         // Two towns: the postal code and the country may belong to either.
-        var oneTown = found.HomeTown.Count <= 1;
-        var gender = Only(found.Gender, AboutMeKind.Gender);
+        var oneTown = found.HomeTown.Count <= 1 && !found.Disputed.Contains(AboutMeKind.HomeTown);
+        var gender = Only(found, found.Gender, AboutMeKind.Gender);
         return new AboutMePrefill(
-            Only(found.CallName, AboutMeKind.CallName),
-            Only(found.AddressForm, AboutMeKind.AddressForm),
+            Only(found, found.CallName, AboutMeKind.CallName),
+            Only(found, found.AddressForm, AboutMeKind.AddressForm),
             gender == Neutral ? null : gender,
             oneTown && found.PostalCode.Count == 1 ? found.PostalCode.First() : null,
-            Only(found.HomeTown, AboutMeKind.HomeTown),
-            oneTown ? Only(found.Country, AboutMeKind.Country) : null);
+            Only(found, found.HomeTown, AboutMeKind.HomeTown),
+            oneTown ? Only(found, found.Country, AboutMeKind.Country) : null);
     }
 
-    private static string? Only(HashSet<string> values, AboutMeKind kind) =>
-        values.Count == 1 && values.First().Length <= AboutMeKinds.MaxLength(kind) ? values.First() : null;
+    private static string? Only(AboutMeValues found, HashSet<string> values, AboutMeKind kind) =>
+        !found.Disputed.Contains(kind) && values.Count == 1 && values.First().Length <= AboutMeKinds.MaxLength(kind) ? values.First() : null;
 
     private static OnboardingQuestion? Asked(RunMessageView previous)
     {
@@ -150,6 +151,12 @@ public static partial class AboutMePrefillReader
     {
         var informal = InformalVerb().IsMatch(clear);
         var formal = FormalVerb().IsMatch(clear);
+        // «Hör auf mich zu siezen» names the form that is not wanted.
+        if ((informal || formal) && Stopping().IsMatch(clear))
+        {
+            return;
+        }
+
         if (informal)
         {
             found.AddressForm.Add(Informal);
@@ -184,10 +191,15 @@ public static partial class AboutMePrefillReader
             AboutOwnerField.Gender => AboutMeKind.Gender,
             _ => AboutMeKind.HomeTown,
         };
-        var quote = new Regex(@"(?<![\p{L}\p{N}])" + Regex.Escape(Normalized(fact.Quote)) + @"(?![\p{L}\p{N}])");
-        foreach (var sentence in sentences.Where(sentence => quote.IsMatch(Normalized(sentence))))
+        foreach (var part in SentenceEnd().Split(fact.Quote))
         {
-            Answer(kind, null, sentence, found);
+            var quote = new Regex(@"(?<![\p{L}\p{N}])" + Regex.Escape(Normalized(part)) + @"(?![\p{L}\p{N}])");
+            foreach (var sentence in sentences.Where(sentence => quote.IsMatch(Normalized(sentence))))
+            {
+                var read = new AboutMeValues();
+                Answer(kind, null, sentence, read);
+                found.Take(kind, read);
+            }
         }
     }
 
@@ -232,6 +244,12 @@ public static partial class AboutMePrefillReader
             }
 
             var isCountry = Countries.Contains(name);
+            // «Burgdorf BE», «Kopenhagen Dänemark»: of several words only a known compound is one town.
+            if (!isCountry && name.Contains(' ') && !CompoundTown().IsMatch(name))
+            {
+                return;
+            }
+
             var said = isCountry ? name : match.Groups["country"].Value;
             if ((said.Length > 0 && (country is not null || !Countries.Contains(said))) || (name.Length > 0 && !isCountry && town is not null))
             {
@@ -273,7 +291,7 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"(?i:\b(?:nenn(?:t|en Sie)? mich|genannt|call me))\s+(?<name>" + NameWord + ")")]
     private static partial Regex NickName();
 
-    [GeneratedRegex(@"^(?i:ich heisse|ich heiße|ich bin|my name is|i am)\s+(?<name>" + NameWord + ")$")]
+    [GeneratedRegex(@"^(?i:ich heisse|ich heiße|my name is)\s+(?<name>" + NameWord + ")$")]
     private static partial Regex OwnName();
 
     [GeneratedRegex("^" + NameWord + "$")]
@@ -288,6 +306,12 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"^(?:(?i:PLZ|Postleitzahl)\s*)?(?<code>\d{4,5})?\s*(?:(?i:in der|in the|in|im|en|au)\s+)?(?<town>" + TownWords + @")?(?:\s+(?i:in der|in|en)\s+(?<country>" + NameWord + @"))?(?<=\S)$")]
     private static partial Regex PlacePart();
 
+    [GeneratedRegex(@"^(?:Bad|St\.?|Sankt|San|Santa|Saint|Sainte|La|Le|Les|Los|New|Neu|Alt|Ober|Unter|Nieder|Gross|Klein|Port)\s|\s(?:am|an|bei|sur|im|ob|de|di|la|le)\s")]
+    private static partial Regex CompoundTown();
+
+    [GeneratedRegex(@"\blassen\b|\blasst? das\b|\baufhör|\baufzuhören|\bhör\w*\b.*\bauf\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Stopping();
+
     [GeneratedRegex(@"\bduz\w*", RegexOptions.IgnoreCase)]
     private static partial Regex InformalVerb();
 
@@ -297,7 +321,7 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"^(?:(?:ja|gern|gerne|lieber|bitte)\b[\s,]*)*(?<form>du|sie)(?:\s+ist\s+(?:recht|gut|ok|okay))?$", RegexOptions.IgnoreCase)]
     private static partial Regex ShortAddress();
 
-    [GeneratedRegex(@"^(?:(?:ja|gern|gerne|passt)\b[\s,.!]*)+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?:(?:ja|gern|gerne|passt|klar|okay|ok|das ist recht)\b[\s,.!]*)+$", RegexOptions.IgnoreCase)]
     private static partial Regex BareYes();
 
     [GeneratedRegex(@"\bneutral", RegexOptions.IgnoreCase)]

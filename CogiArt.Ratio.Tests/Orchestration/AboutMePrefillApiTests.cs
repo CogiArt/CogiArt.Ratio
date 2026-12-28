@@ -187,6 +187,28 @@ public class AboutMePrefillApiTests
         body.GetProperty("homeTown").GetString().ShouldBe(town);
     }
 
+    [Test]
+    public async Task The_card_is_not_offered_when_a_kept_sentence_disputes_the_answer()
+    {
+        const string said = "Nein, ich wohne in Zzanderswil";
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        var answered = (await bed.RunAsync("Zzbeispielwil", conversation)).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        var corrected = (await bed.RunAsync(said, answered)).GetProperty("id").GetGuid();
+        (await bed.ReadAsync(corrected)).GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+
+        await KeepTownAsync(bed, said, conversation);
+
+        var view = await bed.ReadAsync(corrected);
+        view.GetProperty("memory").GetRawText().ShouldNotContain("pending", Case.Insensitive);
+        view.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
+        body.GetProperty("homeTown").GetString().ShouldBeNull();
+    }
+
     private static async Task KeepTownAsync(OrchestrationTestBed bed, string quote, Guid from)
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();

@@ -338,7 +338,7 @@ public sealed class OrchestrationService(
     }
 
     // At the end of the getting to know: not while Ratio's last message still asks one of the fixed questions.
-    // The pass's sentences are only looked at once it has finished, and only where the answers say nothing.
+    // Once the memory pass has finished, its sentences count too, as they do for what the card opens with.
     private async Task<bool> OffersAboutMeAsync(
         IReadOnlyList<OrchestrationRunState> runs, Guid conversationId, RunView view, CancellationToken cancellationToken)
     {
@@ -351,11 +351,9 @@ public sealed class OrchestrationService(
 
         try
         {
-            var prefill = AboutMePrefillReader.Read(messages, []);
-            if (prefill == AboutMePrefill.Empty && view.Memory.State != RunMemoryState.Pending)
-            {
-                prefill = await AboutMePrefillAsync(conversationId, cancellationToken) ?? prefill;
-            }
+            var prefill = view.Memory.State == RunMemoryState.Pending
+                ? AboutMePrefillReader.Read(messages, [])
+                : await AboutMePrefillAsync(conversationId, cancellationToken) ?? AboutMePrefill.Empty;
 
             return prefill != AboutMePrefill.Empty && AboutMeOffer.Adds(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
         }

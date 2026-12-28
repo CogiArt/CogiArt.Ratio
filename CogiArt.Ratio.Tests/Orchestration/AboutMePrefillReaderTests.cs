@@ -23,7 +23,11 @@ public class AboutMePrefillReaderTests
         Read(Owner("Ich heisse Mira, wohne in Beispielwil und bin eine Frau. Du ist recht.")).ShouldBe(AboutMePrefill.Empty);
     }
 
-    [TestCase("Ich bin Mira", "Mira")]
+    [TestCase("Ich bin Mira", null)]
+    [TestCase("I am Mira", null)]
+    [TestCase("Herrn", null)]
+    [TestCase("Überspringen", null)]
+    [TestCase("Nenn mich Herrn", null)]
     [TestCase("Nenn mich Mimi", "Mimi")]
     [TestCase("Ich heisse Mira", "Mira")]
     [TestCase("Ich bin Mira, und du ist recht.", null)]
@@ -78,6 +82,13 @@ public class AboutMePrefillReaderTests
     [TestCase("Ich lebe jetzt in Beispielwil", null, "Beispielwil", null)]
     [TestCase("Ich arbeite in Beispielwil", null, null, null)]
     [TestCase("Geboren in Beispielwil", null, null, null)]
+    [TestCase("Herrn", null, null, null)]
+    [TestCase("Überspringen", null, null, null)]
+    [TestCase("1234 Überspringen", null, null, null)]
+    [TestCase("Beispielwil BE", null, null, null)]
+    [TestCase("Burgdorf BE", null, null, null)]
+    [TestCase("Kopenhagen Dänemark", null, null, null)]
+    [TestCase("Frankfurt am Main", null, "Frankfurt am Main", null)]
     [TestCase("privat", null, null, null)]
     [TestCase("Privat", null, null, null)]
     public void A_short_answer_to_the_town_question_gives_town_country_and_postal_code(string answer, string? postalCode, string? town, string? country)
@@ -97,6 +108,13 @@ public class AboutMePrefillReaderTests
     [TestCase("duzen oder siezen, egal", null)]
     [TestCase("Wie du willst", null)]
     [TestCase("Ja", "informal")]
+    [TestCase("Ja klar", "informal")]
+    [TestCase("Okay", "informal")]
+    [TestCase("Ja, das ist recht", "informal")]
+    [TestCase("Hör auf mich zu siezen", null)]
+    [TestCase("Das Siezen können wir lassen", null)]
+    [TestCase("Lass das Duzen", null)]
+    [TestCase("Bitte mit dem Siezen aufhören", null)]
     [TestCase("Gern", "informal")]
     [TestCase("Passt", "informal")]
     [TestCase("Du ist nicht recht", null)]
@@ -147,6 +165,38 @@ public class AboutMePrefillReaderTests
         AboutMePrefillReader.Read([Owner(said)], [new(AboutOwnerField.Town, quote)]).HomeTown.ShouldBeNull();
     }
 
+    [TestCase("Nein, ich wohne in Thun.", "ich wohne in Thun")]
+    [TestCase("Das stimmt nicht, ich wohne in Thun.", "ich wohne in Thun")]
+    [TestCase("Nicht Burgdorf, sondern Thun.", "sondern Thun")]
+    [TestCase("Ich bin nach Thun gezogen.", "Ich bin nach Thun gezogen")]
+    [TestCase("Ich wohne nicht mehr in Burgdorf.", "in Burgdorf")]
+    [TestCase("Das stimmt nicht. Ich bin umgezogen.", "Das stimmt nicht. Ich bin umgezogen")]
+    public void A_correction_that_gives_no_value_empties_the_whole_place(string said, string quote)
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("3400 Burgdorf, Schweiz"), Owner(said)], [new(AboutOwnerField.Town, quote)]);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, null, null));
+    }
+
+    [Test]
+    public void A_country_sentence_that_gives_no_value_empties_the_whole_place()
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("3400 Burgdorf, Schweiz"), Owner("Nicht in der Schweiz.")],
+            [new(AboutOwnerField.Country, "in der Schweiz")]);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, null, null));
+    }
+
+    [TestCase("Nein, ich heisse Mira.", "ich heisse Mira")]
+    [TestCase("Ich bin Eva.", "Ich bin Eva")]
+    public void A_name_sentence_that_gives_no_value_empties_the_call_name(string said, string quote)
+    {
+        AboutMePrefillReader.Read([Assistant(NameQuestion), Owner("Eva"), Owner(said)], [new(AboutOwnerField.Name, quote)])
+            .CallName.ShouldBeNull();
+    }
+
     [Test]
     public void Every_fixed_question_of_the_guide_counts_as_still_asking()
     {
@@ -185,11 +235,11 @@ public class AboutMePrefillReaderTests
         OwnerFactQuote[] facts =
         [
             new(AboutOwnerField.Town, "Ich wohne in Beispielwil, Schweiz"),
-            new(AboutOwnerField.Name, "Ich bin Mira"),
+            new(AboutOwnerField.Name, "Ich heisse Mira"),
             new(AboutOwnerField.Gender, "Ich bin eine Frau"),
         ];
 
-        var prefill = AboutMePrefillReader.Read([Owner("Ich bin Mira. Ich bin eine Frau. Ich wohne in Beispielwil, Schweiz.")], facts);
+        var prefill = AboutMePrefillReader.Read([Owner("Ich heisse Mira. Ich bin eine Frau. Ich wohne in Beispielwil, Schweiz.")], facts);
 
         prefill.ShouldBe(new AboutMePrefill("Mira", null, "female", null, "Beispielwil", "Schweiz"));
     }
