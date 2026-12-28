@@ -362,12 +362,18 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   inside the client shell, in the main window (current and earlier conversations) and in `/panel`, in the local and the server mode, the button "Entwurf in Dictor öffnen", which switches to Dictor and
   shows the order (`KcItemJumpService.jump` with the role `write` and only the order id taken from the checked address; no
   `window.open`, no link) when the shell offers that (`offered()`); else, and after a jump that answered false, the sentence
-  `ratio.draft.look-in-dictor`. In a browser the link (new tab, `noopener noreferrer`, address checked again) only when the session
+  `ratio.draft.look-in-dictor`. **Inside the page that shows several apps** (Ratio mounted there, not in the client shell, not in its
+  chat window) the same button moves that page to `/dictor/orders/<id>` (`FrameOrderJumpService`: `history.pushState` and a
+  `popstate`, nothing is loaded anew), in the local and the server mode, with nothing but the checked order id from the address.
+  While another app of that page holds unsaved input it stays and says so (`ratio.draft.not-opened-unsaved`). Its chat window asks
+  the main window instead (`chat.open('order', id)`; CogiArt.Home has to know the page, an older one ignores it). A note is written
+  only for a Dictor connection a setup made (`MadeOwn`), never for one typed in by hand, whatever it calls itself. In a browser the link (new tab, `noopener noreferrer`, address checked again) only when the session
   state positively says local mode (`serverMode === false`) **and** the host of the address is exactly `127.0.0.1`, `localhost` or
   `[::1]` (not for the jump); else the sentence, also while the mode is unknown. **If a link ever returns in the server mode
   browser, it needs the check again: https and a host in `McpClient.AllowedHttpsHosts`** (a loopback address would there be the
   owner's own PC). A change of the display (session state arriving, refused jump) holds the card buttons. `AskedBack`
-  keeps its sentence. `offered()` is a plain read of the shell's marker, not a signal, so it is read once when the log is created. A refusal the shell reports later
+  carries the same address and offers the same ways ("Rückfrage in Dictor beantworten"); the question itself is never shown, and
+  without a way or an address its sentence stands. A button or link stands below a heading that says what happened. `offered()` is a plain read of the shell's marker, not a signal, so it is read once when the log is created. A refusal the shell reports later
   is said by CogiArt.Common as the toast `frame.item-jump-failed` (Ratio's `RatioNotifier`); the button stays. **In `/panel`** the
   library's `offered()` asks for the marker property `openItemFromPanel` (`openItem` alone gives the sentence there, so an older shell
   stays with it). The panel has no toast and no `kc-panel-frame`: it shows `KcShellNoticeService.text` itself as an alert with a
@@ -375,8 +381,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   The library sends `listen` from the panel at a jump and never an appearance. Ratio does not use `/panel/__open`. The jump was not
   tried in Ianus.
   Limits: a cut done answer is told by the job notice `DoneReadInApp` where the loop may ask Dictor's result tool, else by
-  `LookInDictor`; a question back inside a cut answer cannot be told apart and gets the same; a job the model asks about itself later
-  adds no note and `revise_draft` gets none, unless the answer was withheld from the model (hard rule 3): then all three job tools give it, without a readable order as `LookInDictor`; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
+  `LookInDictor`; a question back inside a cut answer cannot be told apart and gets the same; `revise_draft` is noted like
+  `create_draft` (its answer was not tried against a real Dictor); a job the model asks about itself later adds no note, unless the answer was withheld from the model (hard rule 3): then all three job tools give it, without a readable order as `LookInDictor`; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
   (not a development server on another port). Never tried against a real Dictor or in a real browser.
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 

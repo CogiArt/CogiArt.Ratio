@@ -100,14 +100,17 @@
     @for (note of run.drafts ?? []; track $index) {
       @if (draftNoteKey(note); as key) {
         <p class="ratio-draft-note">{{ key | translate }}</p>
-      } @else if (draftOrder(note); as order) {
-        <p>
-          <button type="button" class="btn btn-secondary ratio-draft-jump" (click)="openInDictor(order)">{{ 'ratio.draft.switch' | translate }}</button>
-        </p>
-      } @else if (draftUrl(note); as url) {
-        <p>
-          <a class="btn btn-secondary ratio-draft-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ 'ratio.draft.open' | translate: { address: linkAddress(url) } }}</a>
-        </p>
+      } @else {
+        <p class="ratio-draft-title">{{ draftWords(note).title | translate }}</p>
+        @if (draftOrder(note); as order) {
+          <p>
+            <button type="button" class="btn btn-secondary ratio-draft-jump" (click)="openInDictor(order)">{{ draftWords(note).button | translate }}</button>
+          </p>
+        } @else if (draftUrl(note); as url) {
+          <p>
+            <a class="btn btn-secondary ratio-draft-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ draftWords(note).link | translate: { address: linkAddress(url) } }}</a>
+          </p>
+        }
       }
     }
 

@@ -95,7 +95,7 @@ public sealed class OrchestrationToolset
         var ownKeys = catalog.Tools.Where(tool => apps.MadeOwn(tool.ConnectionId)).Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
         var draftTargets = catalog.Tools
-            .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
+            .Where(tool => apps.MadeOwn(tool.ConnectionId) && apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                 && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal))
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
         var nameKeys = catalog.Tools.Where(tool => apps.GivesNames(tool.ConnectionId)).Select(tool => tool.ToolKey)
@@ -127,9 +127,9 @@ public sealed class OrchestrationToolset
     /// <summary>True when the offered tool is the weather of a Visus connection (by the server name, never the owner's label).</summary>
     public bool ReadsWeather(string functionName) => _weatherKeys.Contains(functionName);
 
-    /// <summary>True when the offered tool is <c>create_draft</c> of a Dictor connection.</summary>
-    public bool CreatesDictorDraft(string functionName) =>
-        AnswersDictorJob(functionName) && string.Equals(TargetOf(functionName).Tool, DictorJobProtocol.CreateDraft, StringComparison.Ordinal);
+    /// <summary>True when the offered tool is <c>create_draft</c> or <c>revise_draft</c> of a Dictor connection.</summary>
+    public bool WritesDictorDraft(string functionName) =>
+        AnswersDictorJob(functionName) && DictorJobProtocol.WriteTools.Contains(TargetOf(functionName).Tool, StringComparer.Ordinal);
 
     /// <summary>True when the offered tool is a job tool (<see cref="DictorJobProtocol.JobTools"/>) of a Dictor connection.</summary>
     public bool AnswersDictorJob(string functionName) => _draftTargets.ContainsKey(functionName);

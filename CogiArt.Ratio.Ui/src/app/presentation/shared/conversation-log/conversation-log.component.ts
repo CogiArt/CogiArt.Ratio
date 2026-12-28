@@ -47,7 +47,9 @@ import {
   DRAFT_AS_SENTENCE,
   DRAFT_AS_SWITCH,
   DRAFT_LOOK_IN_DICTOR_KEY,
-  DRAFT_NOTE_KEYS,
+  DRAFT_KEYS,
+  DRAFT_ASKED_BACK,
+  DRAFT_LOOK_IN,
   DRAFT_READY,
   EXPIRY_TIME_FORMAT,
   FOLLOW_END_THRESHOLD_PX,
@@ -70,6 +72,7 @@ import { withoutAllowedButNotRun } from '../../../domain/helpers/said-at-the-ans
 import { conversationNames, placeholderNumbers, shownText } from '../../../domain/helpers/readable-names.helper';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { FrameOrderJumpService } from '../../../application/shell/frame-order-jump.service';
 import { CardSourcesComponent } from '../card-sources/card-sources.component';
 import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-arguments.component';
 import { ConfirmPlainComponent } from '../confirm-plain/confirm-plain.component';
@@ -110,6 +113,7 @@ export class ConversationLogComponent {
   private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly jumps = this.hosted() ? inject(KcItemJumpService) : null;
   private readonly shellJumps = this.jumps?.offered() === true;
+  private readonly frameJump = inject(FrameOrderJumpService);
   private readonly session = inject(SessionStateService);
   readonly restricted = inject(KcSessionRestrictionService).restricted;
   private shownRestricted = this.restricted();
@@ -219,20 +223,25 @@ export class ConversationLogComponent {
   }
 
   draftNoteKey(note: DraftNote): string | null {
-    if (note.kind !== DRAFT_READY) {
-      return DRAFT_NOTE_KEYS[note.kind];
+    if (note.kind === DRAFT_LOOK_IN) {
+      return DRAFT_LOOK_IN_DICTOR_KEY;
     }
 
-    return this.draftOrder(note) === null && this.draftUrl(note) === null ? DRAFT_LOOK_IN_DICTOR_KEY : null;
+    return this.draftOrder(note) === null && this.draftUrl(note) === null ? DRAFT_KEYS[note.kind].alone : null;
+  }
+
+  draftWords(note: DraftNote) {
+    return DRAFT_KEYS[note.kind === DRAFT_ASKED_BACK ? DRAFT_ASKED_BACK : DRAFT_READY];
   }
 
   draftOrder(note: DraftNote): string | null {
-    const order = note.kind === DRAFT_READY && this.shellJumps ? dictorOrderId(note.url) : null;
+    const goes = note.kind !== DRAFT_LOOK_IN && (this.shellJumps || this.frameJump.offered());
+    const order = goes ? dictorOrderId(note.url) : null;
     return order === null || this.refusedJumps().has(order) ? null : order;
   }
 
   draftUrl(note: DraftNote): string | null {
-    if (note.kind !== DRAFT_READY || this.hosted() || this.session.state()?.serverMode !== false) {
+    if (note.kind === DRAFT_LOOK_IN || this.hosted() || this.frameJump.offered() || this.session.state()?.serverMode !== false) {
       return null;
     }
 
@@ -241,7 +250,8 @@ export class ConversationLogComponent {
   }
 
   openInDictor(order: string): void {
-    if (!this.jumps?.jump(KcShellRoleNames.WRITE, order)) {
+    const gone = this.frameJump.offered() ? this.frameJump.open(order) : this.jumps?.jump(KcShellRoleNames.WRITE, order) === true;
+    if (!gone) {
       this.refusedJumps.update((refused) => new Set(refused).add(order));
     }
   }
