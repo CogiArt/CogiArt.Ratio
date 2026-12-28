@@ -503,6 +503,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
                 return;
             }
 
+            SystemPrompt = string.Empty;
             _messages.Add(new RunMessageView(RunMessageRole.Assistant, text, []));
             _status = OrchestrationRunStatus.Answered;
             if (_memoryState != RunMemoryState.Unavailable)
@@ -709,6 +710,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         _pending.Clear();
         _slots = [];
+        SystemPrompt = string.Empty;
         _status = OrchestrationRunStatus.Stopped;
         _stopReason = reason;
         if (_memoryState == RunMemoryState.None)
