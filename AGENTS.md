@@ -564,6 +564,8 @@ that reaches outside) or, when the tool is set to run without asking and no fore
 A tool of an app that is none of Ratio's own is held to the same rule when its input holds the owner's town, work place or whole call
 name as a word (`OwnerDetailValues`): it waits as a card or is not made. The refusal line tells the owner to set the tool to ask.
 Guard: `OwnerDetailOutwardGuardTests`.
+What holds: an app counts as Ratio's own by the server name it reports; the rule applies when the owner's details could be read at the
+run's start; a value counts where it stands as a whole word.
 
 ## Memory, stage 1: preferences and rules (2026-12-19)
 
