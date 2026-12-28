@@ -6,29 +6,63 @@ using CogiArt.Ratio.Api.Domain.Memory;
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
-/// Adds the meaning hits to the keyword selection. The keyword matches stay as they are and come first, so none is ever pushed out;
-/// meaning only fills the places left, closest first, at most <see cref="MemoryMeaningLimits.MaxItems"/>, from the cut-off up, and only
-/// with active project or decision items (preferences and rules are always in the prompt anyway), never one of pasted text: that one
-/// comes only by keyword. Pure.
+/// Joins the keyword matches with two ranked lists of meaning hits into the offer of a run. Only active projects and decisions not
+/// of pasted text can be offered; preferences and rules are always in the prompt anyway. The closest are taken without a cut-off:
+/// the first places from the first list, a few more from the second, the rest again from the first. The result is the keyword
+/// matches in the offer, then a few keyword matches outside it, then the rest of the offer by similarity, so that a full block
+/// drops the farthest first. Without a hit, or while too many items that could be offered have no vector, the result is the
+/// keyword selection alone. Pure.
 /// </summary>
 public static class MemorySelectionMerge
 {
-    /// <param name="byKeyword">The keyword selection</param>
-    /// <param name="hits">The hits of the meaning search</param>
+    /// <param name="allKeywordMatches">Every keyword match, ranked</param>
+    /// <param name="first">The hits of the first search; an item missing here has no vector</param>
+    /// <param name="second">The hits of the second search, empty without one</param>
     /// <param name="activeItems">The owner's active items</param>
-    /// <param name="maxItems">The most items in all</param>
+    /// <param name="keywordOnlyMaxItems">The most items when only the keywords select</param>
     public static MemorySelectionResult WithMeaning(
-        MemorySelectionResult byKeyword, IReadOnlyList<MemoryVectorHit> hits, IReadOnlyList<MemoryItem> activeItems, int maxItems)
+        MemorySelectionResult allKeywordMatches, IReadOnlyList<MemoryVectorHit> first, IReadOnlyList<MemoryVectorHit> second,
+        IReadOnlyList<MemoryItem> activeItems, int keywordOnlyMaxItems)
     {
-        var chosen = byKeyword.Matches.Select(match => match.Item.Id).ToHashSet();
-        var candidates = activeItems.Where(item => MemoryKinds.IsAnchored(item.Kind) && !MemoryOrigins.IsPasted(item.Origin) && !chosen.Contains(item.Id))
+        var offerable = activeItems.Where(item => MemoryKinds.IsAnchored(item.Kind) && !MemoryOrigins.IsPasted(item.Origin))
             .ToDictionary(item => item.Id);
-        var free = Math.Max(0, Math.Min(MemoryMeaningLimits.MaxItems, maxItems - byKeyword.Matches.Count));
-        var byMeaning = hits
-            .Where(hit => hit.Similarity >= MemoryMeaningLimits.MinSimilarity && candidates.ContainsKey(hit.ItemId))
+        var nearest = Ranked(first, offerable);
+        var keywords = allKeywordMatches.Matches;
+        if (nearest.Count == 0 || offerable.Count - nearest.Count > MemoryMeaningLimits.OfferMaxItems)
+        {
+            return new MemorySelectionResult(keywords.Take(keywordOnlyMaxItems).ToList(), keywords.Count > keywordOnlyMaxItems);
+        }
+
+        var offer = Offer(nearest, Ranked(second, offerable));
+        var offered = offer.Select(hit => hit.ItemId).ToHashSet();
+        var named = keywords.Where(match => offered.Contains(match.Item.Id)).ToList();
+        var outside = keywords.Where(match => !offered.Contains(match.Item.Id)).ToList();
+        var chosen = named.Select(match => match.Item.Id).ToHashSet();
+        var byMeaning = offer
+            .Where(hit => !chosen.Contains(hit.ItemId))
             .OrderByDescending(hit => hit.Similarity).ThenBy(hit => hit.ItemId)
-            .Take(free)
-            .Select(hit => new MemorySelectionMatch(candidates[hit.ItemId], false, hit.Similarity, [], ByMeaning: true));
-        return byKeyword with { Matches = byKeyword.Matches.Concat(byMeaning).ToList() };
+            .Select(hit => new MemorySelectionMatch(offerable[hit.ItemId], false, hit.Similarity, [], ByMeaning: true));
+        var matches = named.Concat(outside.Take(MemoryMeaningLimits.KeywordExtraMaxItems)).Concat(byMeaning).ToList();
+        return new MemorySelectionResult(matches, outside.Count > MemoryMeaningLimits.KeywordExtraMaxItems);
+    }
+
+    private static List<MemoryVectorHit> Ranked(IReadOnlyList<MemoryVectorHit> hits, IReadOnlyDictionary<Guid, MemoryItem> offerable) =>
+        hits.Where(hit => offerable.ContainsKey(hit.ItemId))
+            .OrderByDescending(hit => hit.Similarity).ThenBy(hit => hit.ItemId)
+            .DistinctBy(hit => hit.ItemId)
+            .ToList();
+
+    private static List<MemoryVectorHit> Offer(IReadOnlyList<MemoryVectorHit> first, IReadOnlyList<MemoryVectorHit> second)
+    {
+        var ofFirst = first.ToDictionary(hit => hit.ItemId);
+        var fromFirst = first.Take(MemoryMeaningLimits.OfferFromNewestAlone).ToList();
+        var taken = fromFirst.Select(hit => hit.ItemId).ToHashSet();
+        var fromSecond = second.Where(hit => !taken.Contains(hit.ItemId))
+            .Take(MemoryMeaningLimits.OfferMaxItems - MemoryMeaningLimits.OfferFromNewestAlone)
+            .Select(hit => ofFirst.GetValueOrDefault(hit.ItemId, hit));
+        return fromFirst.Concat(fromSecond).Concat(first.Skip(MemoryMeaningLimits.OfferFromNewestAlone))
+            .DistinctBy(hit => hit.ItemId)
+            .Take(MemoryMeaningLimits.OfferMaxItems)
+            .ToList();
     }
 }

@@ -3,7 +3,7 @@
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
-/// Notes that items went into a prompt (when last, how often). It changes nothing else of an item.
+/// Notes that items went into a prompt (when last, how often). It changes nothing else of an item. An item that is only sent along or only offered by meaning is not noted.
 /// </summary>
 public interface IMemoryUse
 {

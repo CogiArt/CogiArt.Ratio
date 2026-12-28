@@ -19,7 +19,7 @@ public static class MemorySelection
 
     /// <param name="activeItems">The owner's active items (any kind; only anchored ones are considered)</param>
     /// <param name="ownerMessages">The segments of the owner's messages of the conversation, oldest first; the last is the newest</param>
-    /// <param name="maxItems">The most items returned (6 in a run, 10 in the pass)</param>
+    /// <param name="maxItems">The most items returned (every anchored item in a run, 10 in the pass)</param>
     public static MemorySelectionResult Select(
         IReadOnlyList<MemoryItem> activeItems, IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, int maxItems)
     {

@@ -30,8 +30,9 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// (<see cref="RatioOrchestrationOptions"/>). A failure of the model or of a call stops the run (never left working). Logs only run
 /// ids, counts, outcomes and exception types, never a message or tool content. At run start the owner's active items are read: the
 /// always-on ones (preference, rule) go into the system prompt, the project and decision items only when the selection chose them
-/// from the owner's speech of the conversation: by keyword (<see cref="MemorySelection"/>), then by meaning in the places left
-/// (<see cref="MemoryMeaningRecall"/>, <see cref="MemorySelectionMerge"/>; second block). The use of every item in the prompt is noted; when the memory cannot be read or the
+/// from the owner's speech of the conversation: by keyword (<see cref="MemorySelection"/>) and, when not all are sent, offered by
+/// meaning (<see cref="MemoryMeaningRecall"/>, <see cref="MemorySelectionMerge"/>; second block). The use of every item in the
+/// prompt is noted except of those that are only sent along or only offered; when the memory cannot be read or the
 /// selection fails, the run works without both blocks.
 /// </summary>
 /// <param name="mcp">The library's McpClient area of the current owner</param>
@@ -255,7 +256,7 @@ public sealed class OrchestrationRunLoop(
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
             var pasted = always.Concat(facts.Included).Concat(block.Included.Select(match => match.Item)).Any(item => MemoryOrigins.IsPasted(item.Origin));
-            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, capped, skipped, pasted, facts.Text, SentAlong(facts.Included, everything));
+            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, capped, skipped, pasted, facts.Text, SentAlong(facts.Included, block.Included));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -267,18 +268,18 @@ public sealed class OrchestrationRunLoop(
     private async Task<(MemorySelectedBlockResult Block, bool Capped)> SelectAsync(
         OrchestrationRunState state, IReadOnlyList<MemoryItem> items, CancellationToken cancellationToken)
     {
-        var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SelectedMaxItems);
-        IReadOnlyList<MemoryVectorHit> hits = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
+        var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.AnchoredMaxActive);
+        var (first, second) = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
             ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), cancellationToken)
-            : [];
-        var selection = MemorySelectionMerge.WithMeaning(byKeyword, hits, items, MemoryLimits.SelectedMaxItems);
-        var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.SelectedBlockMaxChars);
+            : ([], []);
+        var selection = MemorySelectionMerge.WithMeaning(byKeyword, first, second, items, MemoryLimits.SelectedMaxItems);
+        var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.OfferBlockMaxChars);
         return (block, selection.Capped || block.Capped);
     }
 
-    private static List<Guid> SentAlong(IReadOnlyList<MemoryItem> facts, MemorySelectedBlockResult? everything) =>
+    private static List<Guid> SentAlong(IReadOnlyList<MemoryItem> facts, IReadOnlyList<MemorySelectionMatch> selected) =>
         facts.Select(item => item.Id)
-            .Concat(everything?.Included.Where(match => match.MatchedKeywords.Count == 0).Select(match => match.Item.Id) ?? [])
+            .Concat(selected.Where(match => match.MatchedKeywords.Count == 0).Select(match => match.Item.Id))
             .ToList();
 
     /// <summary>Notes which items went into the prompt; a failure is only logged.</summary>

@@ -6,16 +6,13 @@ namespace CogiArt.Ratio.Tests.Memory.Measure;
 
 /// <summary>
 /// The report of a measurement. Projects, decisions and insights (what meaning selects) are told apart from preferences and rules
-/// (always in the prompt). Per language: hits in the first 3 (what the product takes, goal 85 %) and in the first 6 (goal 90 %)
-/// without a cut-off, hits and foreign questions that got an entry at today's threshold, and the best threshold; then the same
-/// overall, by tag, by kind of near-duplicate (with how often the right one ranks above its twin) and homonyms. Only meaning is
-/// measured: the collection has no keywords.
+/// (always in the prompt). Per language, overall, by tag and by kind of near-duplicate: hits in the first 1, 5 and as many as the
+/// product offers, and how often the right one ranks above its twin. Only meaning is measured: the collection has no keywords.
 /// </summary>
 internal static class MeasureReport
 {
-    private const double FirstPlacesGoal = 0.85;
-    private const double SixPlacesGoal = 0.90;
-    private const int SecondPlaces = 6;
+    private const int ClosestPlace = 1;
+    private const int FewPlaces = 5;
 
     private static readonly string[] AlwaysOnKinds = ["Preference", "Rule"];
 
@@ -42,34 +39,25 @@ internal static class MeasureReport
             yield return $"tag {tag}: {Places(tagged)}";
         }
 
-        var homonyms = scores.Where(score => score.Question.Homonym).ToList();
-        yield return $"homonyms with an entry at today's threshold: {MeaningMeasure.At("all", homonyms, MemoryMeaningLimits.MinSimilarity).FalseHits} of {homonyms.Count}";
         foreach (var line in Twins(set, scores))
         {
             yield return line;
         }
     }
 
-    private static string Summary(string name, IReadOnlyList<MeasureScore> scores)
-    {
-        var today = MeaningMeasure.At(name, scores, MemoryMeaningLimits.MinSimilarity);
-        var best = MeaningMeasure.Best(name, scores);
-        var bestText = best is null ? "none" : $"{best.Threshold:F3} (found {best.Found}, foreign with an entry {best.FalseHits})";
-        return $"{name}: {Places(scores)}; "
-            + $"today found {today.Found}, foreign with an entry {today.FalseHits} of {today.Foreign}; best threshold {bestText}";
-    }
+    private static string Summary(string name, IReadOnlyList<MeasureScore> scores) => $"{name}: {Places(scores)}";
 
     private static string Places(IReadOnlyList<MeasureScore> scores)
     {
         var asked = scores.Count(score => score.Question.Expected.Count > 0);
-        return $"{Share(scores, MemoryMeaningLimits.MaxItems, asked, FirstPlacesGoal)}, {Share(scores, SecondPlaces, asked, SixPlacesGoal)}";
+        return string.Join(", ", new[] { ClosestPlace, FewPlaces, MemoryMeaningLimits.OfferMaxItems }.Select(places => Share(scores, places, asked)));
     }
 
-    private static string Share(IReadOnlyList<MeasureScore> scores, int places, int asked, double goal)
+    private static string Share(IReadOnlyList<MeasureScore> scores, int places, int asked)
     {
         var hits = MeaningMeasure.InFirst(scores, places);
         var share = asked == 0 ? 0 : (double)hits / asked;
-        return $"first {places} {hits}/{asked} = {share:P0} ({(share >= goal ? "goal met" : $"below {goal:P0}")})";
+        return $"first {places} {hits}/{asked} = {share:P0}";
     }
 
     private static IEnumerable<string> Twins(MeasureSet set, IReadOnlyList<MeasureScore> scores)

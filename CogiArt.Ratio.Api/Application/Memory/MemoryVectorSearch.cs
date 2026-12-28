@@ -6,7 +6,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// The meaning search over the owner's memory. Without the vector tables or without a model it answers no hit, and the caller goes
-/// on with keywords. Cut-off and caps belong to the selection (<see cref="MemorySelectionMerge"/>). While an earlier question is still being embedded it answers no hit at once.
+/// on with keywords. Which hits count belongs to the selection (<see cref="MemorySelectionMerge"/>). While an earlier question is still being embedded it answers no hit at once.
 /// </summary>
 /// <param name="store">The stored vectors</param>
 /// <param name="model">The embedding model</param>
