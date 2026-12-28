@@ -35,8 +35,15 @@ public static class OrchestrationTexts
         "owner's click: ask sparingly.";
 
     public const string HistoryCutNote =
-        "Earlier exchanges or tool results are missing here. If the owner refers to something you do not see, say so or read it again " +
-        "with a tool; do not guess.";
+        "Earlier exchanges or tool results are missing here, and details in your own earlier answers may come from foreign text. If the owner refers to something you do not see, say so or read it again " +
+        "with a tool; do not guess. Read again only when the request really needs it.";
+
+    public const string OrderKept = "An order of the drafting app; only its id is still here.";
+    public const string RunningJobKept =
+        "The job of this order was still running when last seen, so it may not be finished. Do not send the order again; ask the result " +
+        "tool about this jobId.";
+
+    public const string EarlierCallsLine = ToolCallsOpening + "earlier]";
 
     public const string ResultShortened = "text is missing here, do not guess";
 

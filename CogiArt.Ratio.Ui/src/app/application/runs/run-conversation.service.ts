@@ -498,7 +498,7 @@ export class RunConversationService {
             return;
           }
 
-          const merged: RunView = { ...current, memory: fresh.memory };
+          const merged: RunView = { ...current, memory: fresh.memory, aboutMeOffered: fresh.aboutMeOffered };
           this.replace(merged);
           this.pollMemory(merged, remaining - 1);
         },
@@ -519,7 +519,7 @@ export class RunConversationService {
         next: (fresh) => {
           const current = this.runs().find((existing) => existing.id === runId);
           if (current) {
-            this.replace({ ...current, memory: fresh.memory });
+            this.replace({ ...current, memory: fresh.memory, aboutMeOffered: fresh.aboutMeOffered });
           }
         },
         error: () => undefined,

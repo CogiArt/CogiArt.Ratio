@@ -18,6 +18,8 @@
   "mcp-client.app.data-flow-short": "Was eine verbundene App liefert, geht an das Sprachmodell, das du für Ratio eingerichtet hast.",
   "mcp-client.app.intro": "Hier verbindest du Ratio mit deinen anderen Apps auf diesem Rechner (Dictor, Auditus). Ratio darf dann die Werkzeuge nutzen, die du erlaubst; alles, was schreibt, wartet auf deinen Klick. Eine Verbindung, die du hier selbst anlegst, bekommt Eingaben erst nach deinem Klick.",
   "profile.settings.language-hint": "Die Sprache gilt für alle Texte von Ratio.",
+  "ratio.about-me.note": "Gespeichert wird erst, wenn du dort auf Speichern klickst.",
+  "ratio.about-me.offer": "In «Über mich» eintragen",
   "ratio.app.name": "Ratio",
   "ratio.attention.check": "Bitte in {{app}} nachsehen",
   "ratio.attention.none": "Nichts wartet auf dich.",

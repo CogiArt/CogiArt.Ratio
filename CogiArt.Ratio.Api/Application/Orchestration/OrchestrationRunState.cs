@@ -655,7 +655,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// survives. <paramref name="history"/> holds the earlier messages of the conversation and gets this run's.
     /// </summary>
     internal static OrchestrationRunState Restore(
-        Guid id, int ownerId, Guid conversationId, long sequence, DateTime lastMessageUtc, bool closed, RunRecord record, List<RunHistoryEntry> history)
+        Guid id, int ownerId, Guid conversationId, long sequence, DateTime lastMessageUtc, bool closed, RunRecord record, List<RunHistoryEntry> history,
+        bool earlierCut = false)
     {
         var answers = record.Messages.Where(message => message.Role == RunMessageRole.Assistant).Select(message => message.Text).ToList();
         if (answers.Count > 0 && record.OwnerSegments.Count > 0)
@@ -667,7 +668,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         var state = new OrchestrationRunState(
             id, ownerId, conversationId, history.Select(entry => new LLMMessage { Role = entry.Role, Content = entry.Content }).ToList(), record.StartedUtc)
         {
-            HistoryCut = record.HistoryCut,
+            HistoryCut = earlierCut || record.HistoryCut || HadToolCalls(record),
         };
         var finished = record.Status is OrchestrationRunStatus.Answered or OrchestrationRunStatus.Stopped;
         state.Sequence = sequence;
@@ -692,6 +693,14 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         return state;
     }
 
+    /// <summary>
+    /// Whether what is stored of a run shows a tool call, whose results are never stored: a line or notice about a call, a note about a
+    /// draft, a write that was asked for, or a connection that was read. A call that left none of these cannot be told.
+    /// </summary>
+    private static bool HadToolCalls(RunRecord record) =>
+        record.Calls.Count > 0 || record.CallNotices.Count > 0 || record.Drafts.Count > 0 || record.AskedToWrite
+        || record.Sources?.Connections is { Count: > 0 };
+
     /// <param name="after">The cursor: how many messages the reader already has</param>
     public RunView View(int after = 0)
     {
@@ -700,7 +709,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var from = Math.Clamp(after, 0, _messages.Count);
             var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped);
             return new RunView(
-                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList());
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId);
         }
     }
 

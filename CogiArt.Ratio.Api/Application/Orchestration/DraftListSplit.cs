@@ -134,8 +134,12 @@ public static class DraftListSplit
 
     private static bool IsBoolean(JsonNode? node) => Is(node, JsonValueKind.True) || Is(node, JsonValueKind.False);
 
-    private static string? OrderId(JsonObject entry) =>
-        Text(entry[DictorJobProtocol.OrderIdKey]) is { } text
+    private static string? OrderId(JsonObject entry) => CanonicalId(entry[DictorJobProtocol.OrderIdKey]);
+
+    /// <summary>The id a node holds when it is a GUID in canonical lower-case form, else null.</summary>
+    /// <param name="node">A node of another app's answer</param>
+    internal static string? CanonicalId(JsonNode? node) =>
+        Text(node) is { } text
         && Guid.TryParseExact(text, DictorJobProtocol.OrderIdFormat, out var parsed)
         && string.Equals(parsed.ToString(DictorJobProtocol.OrderIdFormat), text, StringComparison.Ordinal)
             ? text

@@ -1,9 +1,11 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Service;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Memory;
 using Microsoft.Extensions.Options;
 
@@ -27,7 +29,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="logger">Ids only</param>
 public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
-    McpClientConnectionService connections, IConversationArchive archive, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
+    McpClientConnectionService connections, IConversationArchive archive, IAboutMeReader aboutMe, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
 {
     private RatioOrchestrationOptions Settings => options.Value;
 
@@ -132,6 +134,30 @@ public sealed class OrchestrationService(
     /// <param name="currentOnly">True for a session that may only see the current conversation</param>
     public IReadOnlyList<ConversationOverview> Conversations(bool currentOnly) =>
         ConversationOverviews.Of(store.AllConversations(owner.Value), store.CurrentRunIds(owner.Value), currentOnly);
+
+    /// <summary>What the conversation suggests for «About me», read from the owner's own words; null when the owner holds no such
+    /// conversation (any more).</summary>
+    /// <param name="conversationId">The conversation</param>
+    /// <param name="cancellationToken">The request's end</param>
+    public async Task<AboutMePrefill?> AboutMePrefillAsync(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var runs = store.Conversation(owner.Value, conversationId);
+        if (runs.Count == 0)
+        {
+            return null;
+        }
+
+        var waiting = await memory.WaitingCandidatesAsync(owner.Value, cancellationToken);
+        var active = await memory.ActiveItemsAsync(owner.Value, cancellationToken);
+        var own = await memory.ConversationCandidateIdsAsync(owner.Value, conversationId, cancellationToken);
+        var facts = waiting.Where(candidate => candidate.ConversationId == conversationId && candidate.AboutField is not null)
+            .Select(candidate => new OwnerFactQuote(candidate.AboutField!.Value, candidate.OriginQuote))
+            .Concat(active.Where(item => item.IsOwnerFact && item.AboutField is not null && item.CandidateId is { } id && own.Contains(id))
+                .Select(item => new OwnerFactQuote(item.AboutField!.Value, item.OriginQuote)))
+            .ToList();
+        var prefill = AboutMePrefillReader.Read(runs.SelectMany(run => run.View().Messages).ToList(), facts);
+        return prefill.PostalCode is null ? prefill : AboutMeOffer.Fitting(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
+    }
 
     /// <summary>
     /// The owner started a new conversation: closes the conversations of the named runs up to those runs, so the current conversation no
@@ -288,14 +314,51 @@ public sealed class OrchestrationService(
     private async Task<RunView> ViewAsync(RunView view, bool withMemory, CancellationToken cancellationToken)
     {
         var linked = await WithCurrentDraftsAsync(view, cancellationToken);
-        return withMemory ? await CurrentAsync(WithNames(linked), cancellationToken) : linked.WithoutMemory();
+        return withMemory ? await CurrentAsync(await WithConversationAsync(linked, cancellationToken), cancellationToken) : linked.WithoutMemory();
     }
 
-    /// <summary>The names of the whole conversation, since a later answer may name a placeholder of an earlier one.</summary>
-    private RunView WithNames(RunView view) =>
-        store.Find(view.Id, owner.Value) is { } state
-            ? view with { Names = ConversationNames.Of(store.Conversation(owner.Value, state.ConversationId)) }
-            : view;
+    /// <summary>What only the whole conversation tells: the names, since a later answer may name a placeholder of an earlier one, and
+    /// whether the card for «About me» is offered (a yes or no alone, the values are read on the owner's click).</summary>
+    private async Task<RunView> WithConversationAsync(RunView view, CancellationToken cancellationToken)
+    {
+        if (store.Find(view.Id, owner.Value) is not { } state)
+        {
+            return view;
+        }
+
+        var runs = store.Conversation(owner.Value, state.ConversationId);
+        // Only the newest run answers yes, so there is one card.
+        var offered = runs[^1].View().Id == view.Id && view.Status is not (OrchestrationRunStatus.Working or OrchestrationRunStatus.AwaitingConfirmation)
+            && await OffersAboutMeAsync(runs, state.ConversationId, view, cancellationToken);
+        return view with { Names = ConversationNames.Of(runs), AboutMeOffered = offered };
+    }
+
+    // At the end of the getting to know: not while Ratio's last message still asks one of the fixed questions.
+    // Once the memory pass has finished, its sentences count too, as they do for what the card opens with.
+    private async Task<bool> OffersAboutMeAsync(
+        IReadOnlyList<OrchestrationRunState> runs, Guid conversationId, RunView view, CancellationToken cancellationToken)
+    {
+        var messages = runs.SelectMany(run => run.View().Messages).ToList();
+        var last = messages.LastOrDefault(message => message.Role == RunMessageRole.Assistant);
+        if (last is null || OnboardingQuestions.StillAsks(last.Text))
+        {
+            return false;
+        }
+
+        try
+        {
+            var prefill = view.Memory.State == RunMemoryState.Pending
+                ? AboutMePrefillReader.Read(messages, [])
+                : await AboutMePrefillAsync(conversationId, cancellationToken) ?? AboutMePrefill.Empty;
+
+            return prefill != AboutMePrefill.Empty && AboutMeOffer.Adds(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning("Orchestration run {RunId}: the offer for «About me» could not be decided ({ExceptionType})", view.Id, exception.GetType().Name);
+            return false;
+        }
+    }
 
     private async Task<RunView> WithCurrentDraftsAsync(RunView view, CancellationToken cancellationToken)
     {

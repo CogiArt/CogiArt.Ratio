@@ -116,6 +116,22 @@ public static class ToolResultForModel
     /// <param name="node">The node to write</param>
     internal static string Compact(JsonNode node) => node.ToJsonString(Serializer);
 
+    /// <summary>The results of a message built by <see cref="Message"/>, or null when it cannot be read.</summary>
+    /// <param name="message">A message that starts with the results header</param>
+    internal static List<JsonObject>? Read(string message)
+    {
+        try
+        {
+            return JsonNode.Parse(message[OrchestrationTexts.ToolResultsHeader.Length..]) is JsonArray items && items.All(item => item is JsonObject)
+                ? items.Select(item => item!.AsObject()).ToList()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <param name="results">The results of one round, in call order</param>
     public static string Message(IEnumerable<JsonObject> results) =>
         OrchestrationTexts.ToolResultsHeader + Environment.NewLine

@@ -7,8 +7,9 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// Decides what a continued run carries of the conversation. An exchange starts with a message of the owner and holds everything up to
-/// the next one. The newest exchange is kept whole; older ones keep the owner's message and Ratio's texts without any tool traffic and
-/// are added newest first while the caps allow. Only when the whole still needs too much are the newest tool results shortened
+/// the next one. The newest exchange is kept whole; older ones keep the owner's message, Ratio's texts and of the tool results only
+/// Ratio's own lines and ids (<see cref="OlderToolResults"/>), and are added newest first while the caps allow. Calls at the very end
+/// without their results (the run stopped before the model got them) count as something missing. Only when the whole still needs too much are the newest tool results shortened
 /// (<see cref="ToolResultShortening"/>). The conversation's mark for foreign content is not part of the history and stays.
 /// </summary>
 public static class HistoryTrim
@@ -34,8 +35,8 @@ public static class HistoryTrim
             return new CarriedHistory([], history.Count > 0);
         }
 
-        var cut = starts[0] > 0;
         var newest = history.Skip(starts[^1]).ToList();
+        var cut = starts[0] > 0 || EndsWithUnansweredCalls(newest[^1]);
         var results = newest.Where(IsToolResults).Sum(message => (long)message.Content.Length);
         var reserve = (long)(maxTokens / HistoryLimits.NewestToolResultsShare) * CharsPerToken;
         var chars = Length(newest) - results + Math.Min(results, reserve);
@@ -44,7 +45,8 @@ public static class HistoryTrim
         for (var index = starts.Count - 2; index >= 0; index--)
         {
             var exchange = history.Skip(starts[index]).Take(starts[index + 1] - starts[index]).ToList();
-            if (WithoutToolTraffic(exchange) is not { } reduced)
+            var (reduced, missing) = Reduced(exchange);
+            if (reduced.Count == 0)
             {
                 cut = true;
                 continue;
@@ -59,7 +61,7 @@ public static class HistoryTrim
             }
 
             older.InsertRange(0, reduced);
-            cut |= exchange.Any(IsToolResults);
+            cut |= missing;
         }
 
         List<LLMMessage> messages = [.. older, .. newest];
@@ -79,20 +81,32 @@ public static class HistoryTrim
 
     private static bool IsOwnerMessage(LLMMessage message) => message.Role == HistoryRoles.User && !IsToolResults(message);
 
-    private static List<LLMMessage>? WithoutToolTraffic(List<LLMMessage> exchange)
+    private static (List<LLMMessage> Messages, bool Missing) Reduced(List<LLMMessage> exchange)
     {
+        var (kept, missing) = OlderToolResults.Of(exchange.Where(IsToolResults));
         var texts = exchange.Where(message => message.Role == HistoryRoles.Assistant)
             .Select(message => WithoutCallsLine(message.Content))
             .Where(text => text.Length > 0)
             .ToList();
-        return texts.Count == 0
-            ? null
-            :
-            [
-                new LLMMessage { Role = HistoryRoles.User, Content = exchange[0].Content },
-                new LLMMessage { Role = HistoryRoles.Assistant, Content = string.Join(TextSeparator, texts) },
-            ];
+        if (texts.Count == 0 && kept.Count == 0)
+        {
+            return ([], missing);
+        }
+
+        List<LLMMessage> messages = [new() { Role = HistoryRoles.User, Content = exchange[0].Content }];
+        if (kept.Count > 0)
+        {
+            messages.Add(new() { Role = HistoryRoles.Assistant, Content = OrchestrationTexts.EarlierCallsLine });
+            messages.Add(new() { Role = HistoryRoles.User, Content = ToolResultForModel.Message(kept) });
+        }
+
+        var said = texts.Count > 0 ? string.Join(TextSeparator, texts) : OrchestrationTexts.EarlierCallsLine;
+        messages.Add(new() { Role = HistoryRoles.Assistant, Content = said });
+        return (messages, missing);
     }
+
+    private static bool EndsWithUnansweredCalls(LLMMessage last) =>
+        last.Role == HistoryRoles.Assistant && WithoutCallsLine(last.Content) != last.Content;
 
     private static string WithoutCallsLine(string content)
     {

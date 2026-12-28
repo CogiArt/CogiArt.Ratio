@@ -43,6 +43,12 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Guid>> ConversationCandidateIdsAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
+        await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.ConversationId == conversationId)
+            .Select(candidate => candidate.Id)
+            .ToListAsync(cancellationToken);
+
     public async Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken)
     {
         await ExpireUnderLockAsync(ownerId, cancellationToken);

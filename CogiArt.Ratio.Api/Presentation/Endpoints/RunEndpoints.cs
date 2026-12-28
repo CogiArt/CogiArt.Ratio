@@ -16,7 +16,8 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// view (status Working); <c>GET api/runs/{runId}?after=n</c> reads it again with the messages from the cursor <c>n</c> on, which the UI
 /// polls while the run works (also with a recovery session); <c>POST api/runs/{runId}/cancel</c> is the owner's cancel. <c>GET api/runs/current</c> names the runs of the current conversation (204 when none; also with a recovery session) and
 /// <c>POST api/runs/current/close</c> <c>{runIds}</c> records that the owner started a new conversation. <c>GET api/conversations</c>
-/// lists the conversations in memory, closed ones included (a recovery session only the current one). Deciding on a
+/// lists the conversations in memory, closed ones included (a recovery session only the current one).
+/// <c>GET api/conversations/{id}/about-me</c> reads what that conversation suggests for «About me»; nothing of it is kept. Deciding on a
 /// waiting call is <see cref="OwnerConfirmationEndpoint"/>, nowhere else.
 /// </summary>
 public static class RunEndpoints
@@ -30,6 +31,7 @@ public static class RunEndpoints
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Current, Current)).AllowRecoveryRestrictedSession();
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.CloseCurrent, CloseAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Conversations, Conversations)).AllowRecoveryRestrictedSession();
+        RunEndpointConventions.Owner(app.MapGet(RunRoutes.ConversationAboutMe, AboutMeAsync));
         RunEndpointConventions.Owner(app.MapDelete(RunRoutes.Conversation, DeleteAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
@@ -40,6 +42,9 @@ public static class RunEndpoints
     private static IResult Conversations(HttpContext http, OrchestrationService orchestration) =>
         Results.Ok(new ConversationList(
             orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), KcConversationRetention.Days));
+
+    private static async Task<IResult> AboutMeAsync(Guid conversationId, OrchestrationService orchestration, CancellationToken cancellationToken) =>
+        await orchestration.AboutMePrefillAsync(conversationId, cancellationToken) is { } prefill ? Results.Ok(prefill) : Results.NotFound();
 
     private static async Task<IResult> DeleteAsync(Guid conversationId, OrchestrationService orchestration)
     {

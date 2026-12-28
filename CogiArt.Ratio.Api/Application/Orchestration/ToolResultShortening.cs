@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.Mcp.Tools;
@@ -26,7 +25,7 @@ internal static class ToolResultShortening
     {
         var entries = Enumerable.Range(first, messages.Count - first)
             .Where(index => HistoryTrim.IsToolResults(messages[index]))
-            .Select(index => (Index: index, Results: Read(messages[index].Content)))
+            .Select(index => (Index: index, Results: ToolResultForModel.Read(messages[index].Content)))
             .ToList();
         var fixedChars = HistoryTrim.Length(messages) - entries.Sum(entry => (long)messages[entry.Index].Content.Length);
         bool Fits(int length) =>
@@ -88,20 +87,6 @@ internal static class ToolResultShortening
         }
 
         return 0;
-    }
-
-    private static List<JsonObject>? Read(string content)
-    {
-        try
-        {
-            return JsonNode.Parse(content[OrchestrationTexts.ToolResultsHeader.Length..]) is JsonArray items && items.All(item => item is JsonObject)
-                ? items.Select(item => item!.AsObject()).ToList()
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private static string Write(List<JsonObject>? results, int length) => results is null

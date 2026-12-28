@@ -18,6 +18,8 @@
   "mcp-client.app.data-flow-short": "Ce qu’une application connectée fournit est transmis au modèle de langage que vous avez configuré pour Ratio.",
   "mcp-client.app.intro": "Ici, vous connectez Ratio à vos autres applications sur cet ordinateur (Dictor, Auditus). Ratio peut alors utiliser les outils que vous autorisez ; tout ce qui écrit attend votre clic. Une connexion que vous ajoutez ici vous-même ne reçoit une saisie qu’après votre clic.",
   "profile.settings.language-hint": "La langue s’applique à tous les textes de Ratio.",
+  "ratio.about-me.note": "Rien n’est enregistré tant que vous n’y cliquez pas sur Enregistrer.",
+  "ratio.about-me.offer": "Reporter dans « À propos de moi »",
   "ratio.app.name": "Ratio",
   "ratio.attention.check": "Vérifiez dans {{app}}",
   "ratio.attention.none": "Rien ne vous attend.",

@@ -12,6 +12,8 @@ import { RunStatus, RunStopReason } from '../../constants/run.constants';
 
 export interface RunView {
   id: string;
+  conversationId?: string;
+  aboutMeOffered?: boolean;
   status: RunStatus;
   stopReason: RunStopReason;
   messages: RunMessage[];
