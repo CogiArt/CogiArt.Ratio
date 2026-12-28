@@ -1,0 +1,55 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
+import { AboutMeHandoverComponent } from './about-me-handover.component';
+
+const ID = '11111111-1111-1111-1111-111111111111';
+const URL = '/api/conversations/' + ID + '/about-me';
+
+describe('the handover page of About me', () => {
+  function render(framed: boolean) {
+    const suggestAboutMe = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [AboutMeHandoverComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['conversationId', ID]]) } } },
+        { provide: KC_FRAME_OUTSIDE, useValue: framed ? { suggestAboutMe } : null },
+      ],
+    });
+    const back = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    TestBed.createComponent(AboutMeHandoverComponent);
+    return { suggestAboutMe, back, http: TestBed.inject(HttpTestingController) };
+  }
+
+  it('hands the pre-fill to the frame', () => {
+    const { suggestAboutMe, http } = render(true);
+    http.expectOne(URL).flush({ callName: 'Mira' });
+    expect(suggestAboutMe).toHaveBeenCalledWith({ callName: 'Mira' });
+  });
+
+  it('hands on that a conversation is gone', () => {
+    const { suggestAboutMe, http } = render(true);
+    http.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
+    expect(suggestAboutMe).toHaveBeenCalledWith({ gone: true });
+  });
+
+  it('leads back after another failure and hands on nothing', () => {
+    const { suggestAboutMe, back, http } = render(true);
+    http.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
+    expect(suggestAboutMe).not.toHaveBeenCalled();
+    expect(back).toHaveBeenCalled();
+  });
+
+  it('reads nothing without a frame', () => {
+    const { back, http } = render(false);
+    http.expectNone(URL);
+    expect(back).toHaveBeenCalled();
+  });
+});

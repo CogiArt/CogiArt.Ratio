@@ -1,0 +1,13 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+.ratio-about-me-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spaceSm);
+  padding: var(--spaceLg);
+
+  p {
+    margin: 0;
+  }
+}

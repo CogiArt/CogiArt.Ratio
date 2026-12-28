@@ -73,6 +73,7 @@ import { conversationNames, placeholderNumbers, shownText } from '../../../domai
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { FrameOrderJumpService } from '../../../application/shell/frame-order-jump.service';
+import { AboutMeOfferComponent } from '../about-me-offer/about-me-offer.component';
 import { CardSourcesComponent } from '../card-sources/card-sources.component';
 import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-arguments.component';
 import { ConfirmPlainComponent } from '../confirm-plain/confirm-plain.component';
@@ -80,7 +81,7 @@ import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.c
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent],
+  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -144,6 +145,13 @@ export class ConversationLogComponent {
       0,
     ),
   );
+
+  /** The conversation the offer for «About me» is for: the server says it has something, and nothing works or waits in it. */
+  readonly aboutMe = computed(() => {
+    const last = this.conversation.runs().at(-1);
+    if (!last?.aboutMeOffered || this.conversation.working() || this.conversation.waiting()) return null;
+    return last.conversationId ?? null;
+  });
 
   constructor() {
     afterRenderEffect(() => {

@@ -127,6 +127,9 @@
   } @empty {
     <p id="ratio-chat-empty" class="ratio-chat-empty">{{ emptyKey() | translate }}</p>
   }
+  @if (aboutMe(); as id) {
+    <ratio-about-me-offer [conversationId]="id" />
+  }
 </div>
 
 <ng-template #technical let-pending="pending">
