@@ -170,7 +170,8 @@ beside them. `/etc/ratio/ratio.env` names the folder (`Memory__Embedding__ModelD
 existing file is never rewritten, so add it by hand and run setup of the new release once more (it raises the unit's memory limit).
 While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords only and
 Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and released
-after ten idle minutes; while loaded it takes several hundred MB (not yet measured on Linux). The telemetry that ONNX Runtime
+after ten idle minutes. In CI on Linux the test process took 110 MB before the first load, up to 911 MB with the model loaded
+and 280 to 420 MB after release (six rounds; not measured in Ratio on a server). The unit's limit is `MEMORY_MAX=1536M`. The telemetry that ONNX Runtime
 sends to Microsoft by default is switched off by Ratio.
 
 ## Owner commands

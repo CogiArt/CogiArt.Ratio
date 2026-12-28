@@ -206,7 +206,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `NoEmbeddingModel` or an unavailable model: the meaning search answers no hit and the start never fails. Model
   `granite-embedding-97m-multilingual-r2` (Apache-2.0), 384 values, first token, normalised, no prefix, at most 512 tokens, 2 threads,
   one computation at a time, loaded at first use, released after 10 idle minutes (never during a computation; a caller that gives up
-  does not stop the load, so the first question after a pause usually goes by keywords alone). A failed load makes it unavailable until
+  does not stop the load, so the first question after a pause usually goes by keywords alone). After a release on Linux the freed
+  memory is given back (`NativeHeap`, else it grew with each load: 404 to 917 MB after release over six rounds in CI). A failed load makes it unavailable until
   the restart, logged once. **Ratio never downloads it** (`deploy/fetch-embedding-model.sh`, build or administrator only; `ORT_DISABLE_TELEMETRY`
   is set before the runtime initialises because its official builds send telemetry). `IEmbeddingModel` asks for a question and for a
   stored entry separately (some models need two prefixes). Tests with the model need `RATIO_EMBEDDING_MODEL_DIR`, else they are ignored
