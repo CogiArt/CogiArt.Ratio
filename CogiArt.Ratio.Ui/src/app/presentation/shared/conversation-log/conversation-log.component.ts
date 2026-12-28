@@ -35,7 +35,7 @@ import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
   APPROVE,
   CALL_LINE_KEYS,
-  CALL_LOOKED,
+  SUCCESSFUL_CALL_LINES,
   CALL_NOTICE_KEYS,
   UNKNOWN_JOB_KEY,
   CHAT_EMPTY_KEY,
@@ -102,7 +102,7 @@ export class ConversationLogComponent {
   readonly decline = DECLINE;
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
   readonly outcomeUnknown = OUTCOME_UNKNOWN;
-  readonly looked = CALL_LOOKED;
+  readonly successful = SUCCESSFUL_CALL_LINES;
   readonly linkAddress = linkAddress;
   private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly jumps = this.hosted() ? inject(KcItemJumpService) : null;

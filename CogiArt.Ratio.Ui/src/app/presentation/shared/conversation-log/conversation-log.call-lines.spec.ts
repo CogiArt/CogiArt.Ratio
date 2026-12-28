@@ -47,6 +47,20 @@ describe('the lines about calls in the conversation', () => {
     expect(element.querySelectorAll('.ratio-call-line-failed').length).toBe(1);
   });
 
+  it('names the source of the weather and does not mark the line as failed', () => {
+    const { conversation, element, show } = render();
+    conversation.append({
+      ...answeredRun(RUN_A, 1),
+      messages: [{ role: 'Owner', text: 'question', segments: [] }],
+      messageCount: 1,
+      calls: [{ kind: 'WeatherLooked', app: 'Visus', afterMessage: 1 }],
+    });
+    show();
+
+    expect(element.querySelector('.ratio-call-line')?.textContent?.trim()).toBe('ratio.call-line.weather-looked');
+    expect(element.querySelector('.ratio-call-line-failed')).toBeNull();
+  });
+
   it('says when entries of a list are missing and leaves out a kind it does not know', () => {
     const { conversation, element, show } = render();
     conversation.append({

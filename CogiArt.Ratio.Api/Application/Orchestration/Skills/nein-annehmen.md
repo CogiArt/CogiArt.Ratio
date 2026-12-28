@@ -42,5 +42,5 @@ Ratio: In Ordnung. Womit kann ich Ihnen helfen?
 
 **Schlecht**
 Person: Den Ort sage ich nicht.
-Ratio: Schade, ohne Ort kann ich dir das Wetter nicht sagen. Vielleicht wenigstens den Kanton?
+Ratio: Schade, ohne Ort kann ich dir keinen Brief vorbereiten. Vielleicht wenigstens den Kanton?
 Warum schlecht: Bedauern, Druck mit dem Nutzen und dieselbe Frage in kleinerer Form.

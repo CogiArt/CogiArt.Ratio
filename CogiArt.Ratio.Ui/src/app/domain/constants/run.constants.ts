@@ -31,7 +31,7 @@ export type CallNoticeKind =
   | 'JobEmptyText';
 export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
-  | 'PartlyWithheld' | 'NotReached';
+  | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -139,7 +139,7 @@ export const LINK_DEFAULT_PORTS: Readonly<Record<string, string>> = { 'http:': '
 
 export const DICTOR_ORDER_PATH_PATTERN = /^\/orders\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export const CALL_LOOKED: CallLineKind = 'Looked';
+export const SUCCESSFUL_CALL_LINES: ReadonlySet<CallLineKind> = new Set<CallLineKind>(['Looked', 'WeatherLooked']);
 
 export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   Looked: 'ratio.call-line.looked',
@@ -153,6 +153,7 @@ export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   WriteFailed: 'ratio.call-line.write-failed',
   PartlyWithheld: 'ratio.call-line.partly-withheld',
   NotReached: 'ratio.call-line.not-reached',
+  WeatherLooked: 'ratio.call-line.weather-looked',
 };
 
 export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {

@@ -323,9 +323,15 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `?conversation=current` and stays there. A past conversation says "gone" only on `404` or when the list no longer names it, else it
   offers to read again. `ConversationsStore` is emptied when the session ends (`SessionRouteService`).
   An app that did not answer the last check is `NotReachable` (not `NeedsAttention`).
-- Dictor and Auditus count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
-  before the first acceptance the name seen): `cogiart-dictor` and `cogiart-auditus` (`RatioKnownApps`, read from the apps'
+- Dictor, Auditus and Visus count as connected only by the MCP server name of a connection in the library's connection list (accepted name,
+  before the first acceptance the name seen): `cogiart-dictor`, `cogiart-auditus` and `cogiart-visus` (`RatioKnownApps`, read from the apps'
   `McpDefaults.ServerName`). Key and display name never count.
+- **Weather** (2026-12-27): a Visus connection offers `get_weather`, which takes no input, so the library runs it without a click also after
+  foreign text. `OrchestrationTexts.WeatherInstruction` is in the prompt only while the tool is offered. An answer with
+  `status: "ready"` gets the line `WeatherLooked`, whose sentence names the source MeteoSwiss (required by its licence, so never left to
+  the model); every other status is an ordinary `Looked`. Visus is never declared `StaysInside`.
+  Without the tool the role text says that Ratio knows no forecast. A missing Visus gives no `NotConnected` notice: it is connected with
+  `ratio-connect visus` on the server, not in the settings.
 - Dictor jobs: when `create_draft`, `revise_draft` or `get_writing_result` of a Dictor connection answers `{"status": "working",
   "jobId": ...}`, the loop itself calls that connection's `get_writing_result` with `{jobId}` (built by Ratio; only a GUID is taken from
   the result) until the job ended, without asking the model; only the final result goes through `ToolResultForModel` to the model. Only
