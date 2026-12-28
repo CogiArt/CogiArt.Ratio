@@ -29,6 +29,18 @@ describe('MemoryCandidateCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, changed, reloaded };
   }
 
+  it('says on the card of a command about pasted text that it can go to the AI provider with every message', () => {
+    const pasted = render(memoryCandidate({ origin: 'PastedByCommand' }), false);
+    expect(pasted.element.querySelector('.ratio-memory-goes-along')?.textContent).toContain('ratio.memory.goes-along');
+    expect(render(memoryCandidate(), false).element.querySelector('.ratio-memory-goes-along')).toBeNull();
+  });
+
+  it('shows under a run, small, what a fact about the owner is stored as', () => {
+    const fact = render(memoryCandidate({ isFact: true }), false);
+    expect(fact.element.querySelector('.ratio-memory-stored-as')?.textContent).toContain('ratio.memory.stored-as');
+    expect(render(memoryCandidate(), false).element.querySelector('.ratio-memory-stored-as')).toBeNull();
+  });
+
   it('shows the English text and the owner original sentence beside it', () => {
     const { element } = render();
 

@@ -25,12 +25,17 @@ describe('MemoryItemCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
+  it('says on the card after a command that the entry can go to the AI provider with every message, not on the page', () => {
+    expect(render(memoryItem(), true).element.querySelector('.ratio-memory-goes-along')?.textContent).toContain('ratio.memory.goes-along');
+    expect(render(memoryItem()).element.querySelector('.ratio-memory-goes-along')).toBeNull();
+  });
+
   it('shows under a run only the owner sentence, also as the name of the card', () => {
     const { element } = render(memoryItem({ keywords: ['Atlas'] }), true);
 
     expect(element.querySelector('.ratio-memory-original')?.textContent?.trim()).toBe('Kunden immer per Sie.');
     expect(element.textContent).not.toContain('Address customers formally.');
-    expect(element.querySelector('.ratio-memory-kind, .ratio-memory-version, .ratio-memory-hint')).toBeNull();
+    expect(element.querySelector('.ratio-memory-kind, .ratio-memory-version, .ratio-memory-hint:not(.ratio-memory-goes-along)')).toBeNull();
     expect(element.querySelector('.ratio-memory-card')?.getAttribute('aria-label')).toBe('Kunden immer per Sie.');
   });
 

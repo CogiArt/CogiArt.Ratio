@@ -1340,7 +1340,7 @@ describe('MainPageComponent', () => {
     it('shows a directly stored item with Undo, the active items of the run and the notices', () => {
       const { fixture, element } = render();
       fixture.componentInstance.runs.set([
-        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [activeItem({ kind: 'Project' })], capReached: true }),
+        answeredRun({ state: 'NotNoted', stored: [memoryItem()], activeItems: [activeItem({ kind: 'Project', matchedKeywords: ['Atlas'] })], capReached: true }),
         { ...answeredRun({ state: 'Unavailable' }), id: 'second' },
       ]);
       fixture.detectChanges();
@@ -1372,13 +1372,11 @@ describe('MainPageComponent', () => {
       fixture.detectChanges();
 
       const rows = Array.from(element.querySelectorAll('.ratio-run-memory-active li'));
-      expect(rows.length).toBe(2);
-      expect(rows[0].querySelector('.ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.preference');
-      expect(rows[0].querySelector('.ratio-memory-hint')).toBeNull();
-      expect(rows[1].querySelector('.ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.project');
-      expect(rows[1].querySelector('.ratio-memory-hint')?.textContent).toContain('ratio.memory.keywords.matched');
-      expect(rows[1].querySelector('.ratio-memory-hint')?.textContent).toContain('Atlas, Ende März');
-      const order = Array.from(rows[1].children).map((child) => child.className.split(' ')[0]);
+      expect(rows.length).toBe(1);
+      expect(rows[0].querySelector('.ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.project');
+      expect(rows[0].querySelector('.ratio-memory-hint')?.textContent).toContain('ratio.memory.keywords.matched');
+      expect(rows[0].querySelector('.ratio-memory-hint')?.textContent).toContain('Atlas, Ende März');
+      const order = Array.from(rows[0].children).map((child) => child.className.split(' ')[0]);
       expect(order.indexOf('ratio-memory-kind')).toBeLessThan(order.indexOf('ratio-memory-version'));
       expect(order.indexOf('ratio-memory-original')).toBeLessThan(order.indexOf('ratio-memory-version'));
       expect(order.indexOf('ratio-memory-hint')).toBeGreaterThan(order.indexOf('ratio-memory-version'));

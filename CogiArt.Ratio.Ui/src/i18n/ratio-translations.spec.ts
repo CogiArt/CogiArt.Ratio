@@ -170,4 +170,12 @@ describe('Ratio language files', () => {
     expect(short.length).toBeLessThan(160);
     expect(short.length).toBeLessThan(catalogue['mcp-client.app.data-flow'].length);
   });
+
+  it('says on the memory page and in the privacy text that the oldest part of a very long conversation is left out', () => {
+    const sentence = 'Deine Sätze im laufenden Gespräch gehen ebenfalls mit; bei sehr langen Gesprächen fällt der älteste Teil weg.';
+    for (const key of ['ratio.memory.page.send-all', 'ai-settings.provider.privacy']) {
+      expect(CATALOGUES['de'][key], key).toContain(sentence);
+      expect(CATALOGUES['de'][key], key).not.toContain('gehen immer mit');
+    }
+  });
 });

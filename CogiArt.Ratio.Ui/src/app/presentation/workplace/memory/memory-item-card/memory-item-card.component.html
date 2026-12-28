@@ -62,6 +62,9 @@
   @if (onPage() && !editing() && item().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
+  @if (undo() && active()) {
+    <p class="ratio-memory-hint ratio-memory-goes-along">{{ 'ratio.memory.goes-along' | translate }}</p>
+  }
   @if (item().supersededByText; as successor) {
     <p class="ratio-memory-hint ratio-memory-successor">{{ 'ratio.memory.superseded-by' | translate: { text: successor } }}</p>
   }

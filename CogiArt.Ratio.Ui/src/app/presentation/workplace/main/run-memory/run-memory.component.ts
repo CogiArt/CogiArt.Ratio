@@ -18,9 +18,9 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, outp
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
-import { MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE, OWNER_FACT_KEY } from '../../../../domain/constants/memory.constants';
+import { MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
-import { isAnchoredKind, joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
+import { joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { RunMemory } from '../../../../domain/models/memory/run-memory.interface';
 
@@ -42,9 +42,8 @@ export class RunMemoryComponent {
   readonly kindKeys = MEMORY_KIND_KEYS;
   readonly saved = signal(false);
   readonly declined = signal(false);
-  readonly factUsed = computed(() => this.memory().activeItems.some((item) => item.isFact || isAnchoredKind(item.kind)));
+  readonly usedItems = computed(() => this.memory().activeItems.filter((item) => item.matchedKeywords.length > 0 || item.byMeaning));
   readonly offersFact = computed(() => this.offered().some((candidate) => candidate.isFact));
-  readonly ownerFactKey = OWNER_FACT_KEY;
   readonly unavailable = computed(() => this.memory().state === MEMORY_UNAVAILABLE);
 
   keywordLine(keywords: readonly string[]): string {

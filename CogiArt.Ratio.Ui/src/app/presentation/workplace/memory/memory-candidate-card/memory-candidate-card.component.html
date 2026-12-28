@@ -63,6 +63,12 @@
   } @else if (!hasText()) {
     <p class="ratio-memory-write-yourself">{{ 'ratio.memory.write-yourself' | translate }}</p>
   }
+  @if (!onPage() && !editing() && candidate().isFact && hasText()) {
+    <p class="ratio-memory-hint ratio-memory-stored-as">{{ 'ratio.memory.stored-as' | translate: { text: candidate().proposedText } }}</p>
+  }
+  @if (!onPage() && pasted()) {
+    <p class="ratio-memory-hint ratio-memory-goes-along">{{ 'ratio.memory.goes-along' | translate }}</p>
+  }
   @if (onPage() && !editing() && candidate().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
