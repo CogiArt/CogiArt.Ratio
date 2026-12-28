@@ -56,7 +56,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
 
     private async Task<MemoryCandidate?> AddCandidateCoreAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
     {
-        if (candidate.Origin == MemoryCandidateOrigin.Proposed && await IsKnownTextAsync(candidate.OwnerId, candidate.ProposedText, cancellationToken))
+        if (candidate.Origin == MemoryCandidateOrigin.Proposed && (await IsKnownTextAsync(candidate.OwnerId, candidate.ProposedText, cancellationToken)
+            || await IsRejectedSentenceAsync(candidate.OwnerId, candidate.OriginQuote, cancellationToken)))
         {
             return null;
         }
@@ -64,6 +65,16 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         db.Add(candidate);
         await db.SaveChangesAsync(cancellationToken);
         return candidate;
+    }
+
+    private async Task<bool> IsRejectedSentenceAsync(int ownerId, string quote, CancellationToken cancellationToken)
+    {
+        var rejected = await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Rejected
+                && candidate.Origin == MemoryCandidateOrigin.Proposed)
+            .Select(candidate => candidate.OriginQuote)
+            .ToListAsync(cancellationToken);
+        return rejected.Any(known => SameText(known, quote));
     }
 
     private async Task<bool> IsKnownTextAsync(int ownerId, string text, CancellationToken cancellationToken)

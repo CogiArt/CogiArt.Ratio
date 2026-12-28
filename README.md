@@ -125,7 +125,7 @@ Einstellung). Fehlt als Dienst etwas davon, startet Ratio nicht und sagt, welche
 ## Gedächtnis (Stufe 1: Vorlieben und Regeln)
 
 Was du tippst oder diktierst, ist deine Rede (auch ein diktierter Text, den die KI geglättet hat, denn du siehst und korrigierst ihn vor dem Senden); was du einfügst, hineinziehst oder was ein Programm einsetzt, steht als markierter Block im Eingabefeld und wird nie zu deiner Rede. Nach einer
-Antwort schlägt Ratio höchstens zwei Vorgaben pro Gespräch vor („Darf ich mir das merken?“): „Ja, gern“ oder „Lieber nicht“ (ändern geht auf der Seite Gedächtnis).
+Antwort schlägt Ratio höchstens zwei Vorgaben pro Gespräch vor („Darf ich mir das merken?“): „Ja, gern“ oder „Lieber nicht“ (ändern geht auf der Seite Gedächtnis). Die Liste abgelehnter Vorschläge geht nicht an den KI-Anbieter: Ratio prüft selbst, ob derselbe Satz schon abgelehnt wurde, und schlägt ihn dann nicht wieder vor.
 Angaben über dich (Beruf, Alltag, wichtige Menschen und Dinge, Gewohnheiten, Pläne, Interessen) sind immer nur ein Vorschlag, ohne diese Höchstzahl; bestätigt gehen höchstens 20 davon bei jeder Nachricht mit. Steht dieselbe Angabe unter „Über mich“, gilt die dortige.
 Mit „merk dir: …“ speicherst du eine Vorgabe sofort; Ratio zeigt dir den gespeicherten Satz mit „Rückgängig“. Ein solcher Befehl ersetzt nie eine bestehende Vorgabe; widerspricht er einer, zeigt Ratio darauf hin und du entscheidest auf der Seite „Gedächtnis“. Jede Vorgabe steht auf
 Englisch, dein Originalsatz daneben; was du selbst schreibst, bleibt, wie du es schreibst. Auf der Seite „Gedächtnis“ siehst, änderst

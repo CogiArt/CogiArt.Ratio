@@ -11,7 +11,7 @@ namespace CogiArt.Ratio.Tests.Memory;
 /// <summary>
 /// The pass input holds only the owner's own words: pasted text is replaced by numbered markers across the conversation (its text never
 /// reaches the pass), only the newest message is the source, earlier messages are context and the oldest go first beyond the cap; the
-/// active items (with ids) and the recent rejections are listed (never a rejected card of pasted text).
+/// active items (with ids) are listed and no rejected card.
 /// </summary>
 [TestFixture]
 public class MemoryPassInputBuilderTests
@@ -79,7 +79,7 @@ public class MemoryPassInputBuilderTests
     }
 
     [Test]
-    public void Active_items_with_ids_and_recent_rejections_are_listed()
+    public void Active_items_with_ids_are_listed_and_rejections_are_not()
     {
         var item = new MemoryItem { Id = Guid.NewGuid(), Text = "Keep answers short." };
         var rejected = new MemoryCandidate { Id = Guid.NewGuid(), ProposedText = "Sign with full name." };
@@ -87,7 +87,7 @@ public class MemoryPassInputBuilderTests
         var input = MemoryPassInputBuilder.Build([[Speech("Hi")]], [item], [rejected]);
 
         input.Text.ShouldContain($"{item.Id} (Preference): Keep answers short.");
-        input.Text.ShouldContain("Sign with full name.");
+        input.Text.ShouldNotContain("Sign with full name.");
         input.ActiveItemIds.ShouldBe(new HashSet<Guid> { item.Id });
     }
 

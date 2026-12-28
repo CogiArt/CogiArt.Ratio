@@ -33,7 +33,6 @@ public static class MemoryTexts
     public const string PassEarlierHeading = "Earlier messages of the owner in this conversation (context only, never a source):";
     public const string PassCurrentHeading = "The owner's newest message (the only source):";
     public const string PassActiveHeading = "Items you may refer to (id (kind): text):";
-    public const string PassRejectedHeading = "Recently rejected by the owner (never propose these again):";
     public const string PassNone = "(none)";
     public const string PassItemLine = "{0} ({1}): {2}";
 
@@ -61,7 +60,7 @@ public static class MemoryTexts
         "exactly that, otherwise null. Never give a postal code, a street or a phone number, and never a fact about health, faith, " +
         "politics, love life, origin or money troubles. When you do not understand a short answer, give no entry for it. " +
         "All other entries have aboutOwner = false.\n" +
-        "Never repeat an active item and never propose a rejected one again.\n" +
+        "Never repeat an active item.\n" +
         "Answer with JSON only, no other text: {\"entries\":[{\"kind\":\"OneOff|Preference|Rule|Project|Decision\",\"text\":\"...\",\"quote\":\"...\"," +
         "\"replacesItemId\":null,\"command\":false,\"pastedMarker\":null,\"keywords\":[],\"aboutOwner\":false,\"aboutField\":null}]}, at most 3 entries " +
         "that are not facts about the owner, and every fact about the owner; {\"entries\":[]} when there is nothing.";

@@ -438,6 +438,25 @@ public class MemoryPassTests
     }
 
     [Test]
+    public async Task A_rejected_sentence_is_not_proposed_again_in_other_words_and_the_model_never_sees_the_rejection()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedCandidateAsync("Sign with full name.", MemoryCandidateStatus.Rejected);
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Set<MemoryCandidate>().ExecuteUpdateAsync(set => set.SetProperty(candidate => candidate.OriginQuote, "Ich nehme immer den vollen Namen"));
+        }
+
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", "Always write out the full name.", "Ich nehme immer  den vollen Namen", false))));
+
+        var result = await PassAsync(bed, [[Speech("Ich nehme immer den vollen Namen.")]]);
+
+        result.Offered.ShouldBeEmpty();
+        await CountsAsync(items: 0, candidates: 1);
+        bed.PassLlm.Requests[0].Message.ShouldNotContain("Sign with full name.");
+    }
+
+    [Test]
     public async Task A_command_that_duplicates_a_rejected_candidate_activates_it_and_keeps_the_rejection()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
