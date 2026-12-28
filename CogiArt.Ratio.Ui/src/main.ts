@@ -7,4 +7,4 @@ import { kcStartApp } from '@cogiart/common/frame/outside';
 import { AppComponent } from './app/app.component';
 import { appConfig } from './app/app.config';
 
-kcStartApp(AppComponent, appConfig).catch((error: unknown) => console.error(error));
+kcStartApp(AppComponent, appConfig, { panelOutside: true }).catch((error: unknown) => console.error(error));
