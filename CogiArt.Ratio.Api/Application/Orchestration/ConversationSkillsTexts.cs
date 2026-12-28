@@ -34,7 +34,7 @@ public static class ConversationSkillsTexts
         CultureInfo.InvariantCulture,
         $"- Merken: Dieses Gespräch wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
         $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird.\n" +
-        $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf einer Karte «Soll Ratio sich das merken?» " +
-        $"übernommen oder ausdrücklich zum Merken verlangt wird; " +
+        $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» " +
+        $"mit «Ja, gern» erlaubt oder ausdrücklich zum Merken verlangt wird; " +
         $"auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.");
 }

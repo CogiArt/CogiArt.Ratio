@@ -1,13 +1,15 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * A memory candidate as a card, used under a run and on the memory page: the kind, the English text Ratio would store (or, for a
+ * A memory candidate as a card. Under a run it shows only the owner's sentence with the buttons yes and no (a pasted command also its
+ * pasted text; Change only when the entry cannot be kept as it is). On the memory page it shows the kind, the English text for the model, folded (or, for a
  * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
  * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
  * @param changed - Emits the overview the server answered with after a decision
  * @param kept - Emits before changed when the decision kept the text (Keep or the owner's own text)
+ * @param declined - Emits before changed when the owner said no
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
  * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
  * @param refused - Emits after any other refusal (HTTP 409), so a card under a run can read its run's memory part again
@@ -27,7 +29,7 @@
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
  */
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, OutputEmitterRef, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
@@ -67,6 +69,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly kept = output<void>();
   readonly reloaded = output<MemoryOverview>();
   readonly refused = output<void>();
+  readonly declined = output<void>();
   readonly lapsed = output<void>();
   readonly started = output<void>();
   readonly editing = signal(false);
@@ -93,7 +96,10 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly canSave = computed(
     () => this.draft().trim().length > 0 && (!this.anchoredDraft() || (splitKeywords(this.keywordsDraft()).length > 0 && this.keywordsProblem() === null)),
   );
-  readonly cardLabel = computed(() => this.candidate().proposedText.trim() || this.candidate().originQuote);
+  readonly pasted = computed(() => this.candidate().origin === ORIGIN_PASTED);
+  readonly cardLabel = computed(() => (this.onPage() && this.candidate().proposedText.trim()) || this.candidate().originQuote);
+  readonly acceptKey = computed(() => (this.onPage() ? 'ratio.memory.accept' : 'ratio.memory.yes'));
+  readonly rejectKey = computed(() => (this.onPage() ? 'ratio.memory.reject' : 'ratio.memory.no'));
 
   ngOnInit(): void {
     if (!this.rejected() && this.needsKeywords() && this.candidate().origin === ORIGIN_PASTED) {
@@ -159,14 +165,14 @@ export class MemoryCandidateCardComponent implements OnInit {
   }
 
   reject(): void {
-    this.send(this.service.decide(this.candidate().id, REJECT, null));
+    this.send(this.service.decide(this.candidate().id, REJECT, null), false, this.declined);
   }
 
   remove(): void {
     this.send(this.service.deleteCandidate(this.candidate().id));
   }
 
-  private send(request: Observable<MemoryOverview>, keeps = false): void {
+  private send(request: Observable<MemoryOverview>, keeps = false, then?: OutputEmitterRef<void>): void {
     this.started.emit();
     this.busy.set(true);
     this.errorKey.set(null);
@@ -175,6 +181,7 @@ export class MemoryCandidateCardComponent implements OnInit {
         this.busy.set(false);
         this.editing.set(false);
         if (keeps) this.kept.emit();
+        then?.emit();
         this.changed.emit(overview);
       },
       error: (error: unknown) => {

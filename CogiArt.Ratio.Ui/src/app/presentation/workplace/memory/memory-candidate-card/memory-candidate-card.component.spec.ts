@@ -17,9 +17,10 @@ describe('MemoryCandidateCardComponent', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function render(candidate = memoryCandidate()) {
+  function render(candidate = memoryCandidate(), onPage = true) {
     const fixture = TestBed.createComponent(MemoryCandidateCardComponent);
     fixture.componentRef.setInput('candidate', candidate);
+    fixture.componentRef.setInput('onPage', onPage);
     const changed: MemoryOverview[] = [];
     fixture.componentInstance.changed.subscribe((overview) => changed.push(overview));
     fixture.detectChanges();
@@ -33,7 +34,7 @@ describe('MemoryCandidateCardComponent', () => {
 
     expect(element.querySelector('.ratio-memory-text')?.textContent).toContain('Keep answers short.');
     expect(element.querySelector('.ratio-memory-original')?.textContent).toContain('Antworte immer kurz.');
-    expect(element.querySelector('.ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.preference');
+    expect(element.textContent).toContain('ratio.memory.kind.preference');
   });
 
   it('shows the text of the item a change proposal replaces and no line otherwise', () => {
@@ -43,6 +44,53 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.querySelector('.ratio-memory-replaces')?.textContent).toContain('Address customers formally.');
     expect(render().element.querySelector('.ratio-memory-replaces')).toBeNull();
     expect(render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: null })).element.querySelector('.ratio-memory-replaces')).toBeNull();
+  });
+
+  it('shows under a run only the owner sentence with yes and no, without the model version', () => {
+    const { element } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Address customers formally.', keywords: ['Atlas'] }), false);
+
+    expect(element.querySelector('.ratio-memory-original')?.textContent?.trim()).toBe('Antworte immer kurz.');
+    expect(element.textContent).not.toContain('Keep answers short.');
+    expect(element.textContent).not.toContain('Address customers formally.');
+    expect(element.textContent).toContain('ratio.memory.replaces-earlier');
+    expect(element.querySelector('.ratio-memory-kind, .ratio-memory-version, .ratio-memory-hint')).toBeNull();
+    expect(Array.from(element.querySelectorAll('button')).map((button) => button.textContent?.trim())).toEqual(['ratio.memory.yes', 'ratio.memory.no']);
+  });
+
+  it('shows under a run the pasted text a pasted command would store', () => {
+    const { element } = render(memoryCandidate({ origin: 'PastedByCommand' }), false);
+
+    expect(element.querySelector('.ratio-memory-text')?.textContent).toContain('Keep answers short.');
+  });
+
+  it('keeps the model version folded away on the memory page', () => {
+    const { element } = render();
+
+    expect(element.querySelector('details.ratio-memory-more .ratio-memory-version')).not.toBeNull();
+    expect(element.querySelector('details.ratio-memory-more')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('says it was declined only after the server took the no', () => {
+    const { fixture, element } = render(memoryCandidate(), false);
+    let declined = 0;
+    fixture.componentInstance.declined.subscribe(() => declined++);
+    (element.querySelector('.ratio-memory-reject') as HTMLButtonElement).click();
+    expect(declined).toBe(0);
+    TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview());
+
+    expect(declined).toBe(1);
+  });
+
+  it('does not say it was remembered when the server refused the yes', () => {
+    const { fixture, element } = render(memoryCandidate(), false);
+    let kept = 0;
+    fixture.componentInstance.kept.subscribe(() => kept++);
+    (element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController)
+      .expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`)
+      .flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+
+    expect(kept).toBe(0);
   });
 
   it('accepts the candidate text', () => {
@@ -282,7 +330,7 @@ describe('MemoryCandidateCardComponent', () => {
     it('shows the kind label and the keywords of an anchored candidate as one line', () => {
       const { element } = render(anchoredCandidate());
 
-      expect(element.querySelector('.ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.project');
+      expect(element.textContent).toContain('ratio.memory.kind.project');
       const line = element.querySelector('.ratio-memory-hint');
       expect(line?.textContent).toContain('ratio.memory.keywords.label');
       expect(line?.textContent).toContain('Atlas, Ende März, end of March');

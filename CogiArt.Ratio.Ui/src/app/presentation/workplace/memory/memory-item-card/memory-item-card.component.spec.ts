@@ -16,10 +16,11 @@ describe('MemoryItemCardComponent', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function render(item = memoryItem(), undo = false) {
+  function render(item = memoryItem(), undo = false, onPage = true) {
     const fixture = TestBed.createComponent(MemoryItemCardComponent);
     fixture.componentRef.setInput('item', item);
     fixture.componentRef.setInput('undo', undo);
+    fixture.componentRef.setInput('onPage', onPage);
     fixture.detectChanges();
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
@@ -271,7 +272,7 @@ describe('MemoryItemCardComponent', () => {
     it('shows the kind label and the keywords of an anchored item as one line, and no line for a rule', () => {
       const { element } = render(anchoredItem());
 
-      expect(element.querySelector('.ratio-memory-kind')?.textContent).toContain('ratio.memory.kind.decision');
+      expect(element.textContent).toContain('ratio.memory.kind.decision');
       expect(element.querySelector('.ratio-memory-hint')?.textContent).toContain('Hosting, Hetzner');
       expect(render().element.querySelector('.ratio-memory-hint')).toBeNull();
     });

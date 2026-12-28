@@ -10,6 +10,19 @@ import { activeItem } from '../../../../testing/memory-fixtures.testing';
 import { RunMemoryComponent } from './run-memory.component';
 
 describe('RunMemoryComponent', () => {
+  it('mentions the memory use only when a project or decision may have gone along', async () => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()] }).compileComponents();
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    const shown = (...kinds: ('Preference' | 'Rule' | 'Project')[]) => {
+      fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, activeItems: kinds.map((kind, index) => activeItem({ id: `${index}`, kind })) });
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('.ratio-run-memory-active') !== null;
+    };
+
+    expect(shown('Preference', 'Rule')).toBe(false);
+    expect(shown('Preference', 'Project')).toBe(true);
+  });
+
   it('names the word or the meaning that chose an item', async () => {
     await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()] }).compileComponents();
     const fixture = TestBed.createComponent(RunMemoryComponent);

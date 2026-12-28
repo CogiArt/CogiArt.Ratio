@@ -21,7 +21,7 @@
  * @param canSave - True when the text is not empty and an anchored kind has one to eight valid keywords
  * @param busy - True while a change is on its way
  * @param errorKey - The i18n key of the last refusal, or null
- * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text
+ * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the stored text on the memory page, the owner's sentence under a run
  */
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, output, signal } from '@angular/core';
@@ -89,7 +89,7 @@ export class MemoryItemCardComponent {
   readonly canSave = computed(
     () => this.draft().trim().length > 0 && (!this.anchoredDraft() || (splitKeywords(this.keywordsDraft()).length > 0 && this.keywordsProblem() === null)),
   );
-  readonly cardLabel = computed(() => this.item().text);
+  readonly cardLabel = computed(() => (this.onPage() ? this.item().text : this.item().originQuote));
 
   startEdit(): void {
     this.draft.set(this.item().text);
