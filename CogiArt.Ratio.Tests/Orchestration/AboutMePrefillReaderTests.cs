@@ -197,6 +197,34 @@ public class AboutMePrefillReaderTests
             .CallName.ShouldBeNull();
     }
 
+    [TestCase("Ich heisse Eva Muster. Nenn mich Eva.", "Ich heisse Eva Muster")]
+    [TestCase("Eva Muster, aber alle sagen Eva. Nenn mich Eva.", "Eva Muster, aber alle sagen Eva")]
+    public void A_sentence_of_the_answer_itself_never_disputes_the_field(string answer, string quote)
+    {
+        AboutMePrefillReader.Read([Assistant(NameQuestion), Owner(answer)], [new(AboutOwnerField.Name, quote)])
+            .CallName.ShouldBe("Eva");
+    }
+
+    [Test]
+    public void A_later_correction_still_disputes_beside_a_sentence_of_the_answer()
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Ich heisse Eva Muster. Nenn mich Eva."), Owner("Nein, ich heisse Mira.")],
+            [new(AboutOwnerField.Name, "Ich heisse Eva Muster"), new(AboutOwnerField.Name, "ich heisse Mira")]);
+
+        prefill.CallName.ShouldBeNull();
+    }
+
+    [Test]
+    public void A_second_sentence_of_a_town_answer_leaves_the_town()
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("3400 Burgdorf. Das ist in der Schweiz.")],
+            [new(AboutOwnerField.Country, "Das ist in der Schweiz")]);
+
+        (prefill.PostalCode, prefill.HomeTown).ShouldBe(("3400", "Burgdorf"));
+    }
+
     [Test]
     public void Every_fixed_question_of_the_guide_counts_as_still_asking()
     {

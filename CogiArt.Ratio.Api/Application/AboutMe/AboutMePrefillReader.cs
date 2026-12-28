@@ -11,8 +11,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// Reads the pre-fill for «About me» by code from the owner's own words of one conversation: speech segments only, never pasted text
 /// and never a word of Ratio. A field comes from the answer to the fixed question Ratio asked just before, and from the whole sentence
 /// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
-/// nothing; two different values leave the field empty, and so does an assigned sentence that gives no value (a correction that
-/// cannot be read), for the town with postal code and country.
+/// nothing; two different values leave the field empty. So does an assigned sentence that gives no value in a message after the one
+/// that gave the value (a correction that cannot be read), for the town with postal code and country.
 /// </summary>
 public static partial class AboutMePrefillReader
 {
@@ -42,7 +42,7 @@ public static partial class AboutMePrefillReader
     public static AboutMePrefill Read(IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts)
     {
         var found = new AboutMeValues();
-        var sentences = new List<string>();
+        var sentences = new List<(int Message, string Text)>();
         for (var index = 0; index < messages.Count; index++)
         {
             if (messages[index].Role != RunMessageRole.Owner)
@@ -56,16 +56,19 @@ public static partial class AboutMePrefillReader
                 continue;
             }
 
-            sentences.AddRange(SentenceEnd().Split(speech));
+            sentences.AddRange(SentenceEnd().Split(speech).Select(sentence => (index, sentence)));
             if (index > 0 && Asked(messages[index - 1]) is { } asked)
             {
-                Answer(asked.Kind, asked.BareYesMeans, speech, found);
+                var read = new AboutMeValues();
+                Answer(asked.Kind, asked.BareYesMeans, speech, read);
+                found.Add(asked.Kind, index, read);
             }
         }
 
-        foreach (var fact in facts)
+        // All values first: whether a sentence without one is a later correction depends on where the values came from.
+        foreach (var (kind, message) in facts.SelectMany(fact => Assigned(fact, sentences, found)).ToList())
         {
-            Assigned(fact, sentences, found);
+            found.Dispute(kind, message);
         }
 
         // Two towns: the postal code and the country may belong to either.
@@ -183,8 +186,10 @@ public static partial class AboutMePrefillReader
     }
 
     // The whole sentence the quote stands in is read, as the answer to that field's question: the quote alone may drop a «not».
-    private static void Assigned(OwnerFactQuote fact, IReadOnlyList<string> sentences, AboutMeValues found)
+    private static List<(AboutMeKind Kind, int Message)> Assigned(
+        OwnerFactQuote fact, IReadOnlyList<(int Message, string Text)> sentences, AboutMeValues found)
     {
+        var unread = new List<(AboutMeKind, int)>();
         var kind = fact.Field switch
         {
             AboutOwnerField.Name => AboutMeKind.CallName,
@@ -194,13 +199,18 @@ public static partial class AboutMePrefillReader
         foreach (var part in SentenceEnd().Split(fact.Quote))
         {
             var quote = new Regex(@"(?<![\p{L}\p{N}])" + Regex.Escape(Normalized(part)) + @"(?![\p{L}\p{N}])");
-            foreach (var sentence in sentences.Where(sentence => quote.IsMatch(Normalized(sentence))))
+            foreach (var (message, sentence) in sentences.Where(sentence => quote.IsMatch(Normalized(sentence.Text))))
             {
                 var read = new AboutMeValues();
                 Answer(kind, null, sentence, read);
-                found.Take(kind, read);
+                if (!found.Add(kind, message, read))
+                {
+                    unread.Add((kind, message));
+                }
             }
         }
+
+        return unread;
     }
 
     private static void Name(string name, AboutMeValues found)
