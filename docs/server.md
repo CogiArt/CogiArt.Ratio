@@ -70,7 +70,15 @@ cogiart-pair --name "Ratio" --return-origin http://127.0.0.1:5100 --house <the h
 ```
 
 Against an installed Windows service both programs need the environment of their service (see AGENTS.md, the owner command line).
-Neither command has been executed for Ratio; both are read from the code and the library's README.
+Pairing Ratio anew has been carried out on a server installation. The command for one PC above is read from the code and the
+library's README.
+
+### "About me" and a rollback
+
+A release from before the call line `NeedsAsk` cannot read a run that holds one: after a rollback that run is missing from its
+conversation, and the rest of that conversation counts as holding foreign content. The rows stay in the database until they expire,
+and the newer release shows the run again. What a rollback of the house does with the details stored there is said in the house's
+own server notes.
 
 ### Taking an upgrade back after joining
 
