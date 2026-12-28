@@ -243,19 +243,19 @@ public sealed class OrchestrationRunLoop(
         {
             var always = items.Where(item => !MemoryKinds.IsAnchored(item.Kind) && !item.IsOwnerFact).ToList();
             var facts = MemoryFactsBlock.Build(items.Where(item => item.IsOwnerFact && !AboutOwnerFields.AtHouse(details, item.AboutField)).ToList());
-            var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SelectedMaxItems);
-            IReadOnlyList<MemoryVectorHit> hits = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
-                ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), cancellationToken)
-                : [];
-            var selection = MemorySelectionMerge.WithMeaning(byKeyword, hits, items, MemoryLimits.SelectedMaxItems);
-            var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.SelectedBlockMaxChars);
+            var everything = items.Count <= MemoryLimits.SendAllMaxItems
+                ? MemorySendAll.Build(
+                    items, MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SendAllMaxItems).Matches,
+                    always.Sum(item => MemoryPromptBlock.Entry(item).Length) + facts.Text.Length)
+                : null;
+            var (block, capped) = everything is null ? await SelectAsync(state, items, cancellationToken) : (everything, false);
             var views = always.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote, item.Kind, []))
                 .Concat(facts.Included.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote, item.Kind, [], IsFact: true)))
                 .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords, match.ByMeaning)))
                 .ToList();
             var skipped = MemoryPastedHint.AnySkipped(items, state.OwnerSegments, block.Included.Select(match => match.Item.Id).ToHashSet());
             var pasted = always.Concat(block.Included.Select(match => match.Item)).Any(item => MemoryOrigins.IsPasted(item.Origin));
-            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, selection.Capped || block.Capped, skipped, pasted, facts.Text, facts.Included.Select(item => item.Id).ToList());
+            return new SelectedMemory(always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, capped, skipped, pasted, facts.Text, SentAlong(facts.Included, everything));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -263,6 +263,23 @@ public sealed class OrchestrationRunLoop(
             return SelectedMemory.Unavailable;
         }
     }
+
+    private async Task<(MemorySelectedBlockResult Block, bool Capped)> SelectAsync(
+        OrchestrationRunState state, IReadOnlyList<MemoryItem> items, CancellationToken cancellationToken)
+    {
+        var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SelectedMaxItems);
+        IReadOnlyList<MemoryVectorHit> hits = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
+            ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), cancellationToken)
+            : [];
+        var selection = MemorySelectionMerge.WithMeaning(byKeyword, hits, items, MemoryLimits.SelectedMaxItems);
+        var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.SelectedBlockMaxChars);
+        return (block, selection.Capped || block.Capped);
+    }
+
+    private static List<Guid> SentAlong(IReadOnlyList<MemoryItem> facts, MemorySelectedBlockResult? everything) =>
+        facts.Select(item => item.Id)
+            .Concat(everything?.Included.Where(match => match.MatchedKeywords.Count == 0).Select(match => match.Item.Id) ?? [])
+            .ToList();
 
     /// <summary>Notes which items went into the prompt; a failure is only logged.</summary>
     private async Task NoteUseAsync(OrchestrationRunState state, SelectedMemory selected, CancellationToken cancellationToken)

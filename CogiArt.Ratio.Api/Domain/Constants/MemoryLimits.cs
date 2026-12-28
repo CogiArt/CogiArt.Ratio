@@ -30,6 +30,8 @@ public static class MemoryLimits
     public const int OwnerFactsMaxItems = 20;
     public const int OwnerFactsBlockMaxChars = 6_000;
     public const int OwnerFactsLineOverhead = 3;
+    public const int SendAllMaxItems = 20;
+    public const int SendAllMaxChars = BlockMaxChars + SelectedBlockMaxChars;
     public const int SelectedMaxItems = 6;
     public const int SelectedBlockMaxChars = 3_600;
     public const int SourceQuoteMaxChars = 200;

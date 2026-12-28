@@ -156,6 +156,7 @@ public class MemoryMeaningRunApiTests
                 services.AddSingleton<IMemoryVectorStore>(_store);
             });
         bed.Factory.Services.GetRequiredService<MemoryVectorStatus>().Set(MemoryVectorState.Ready, null);
+        await MemoryFillers.SeedAsync();
         return bed;
     }
 
