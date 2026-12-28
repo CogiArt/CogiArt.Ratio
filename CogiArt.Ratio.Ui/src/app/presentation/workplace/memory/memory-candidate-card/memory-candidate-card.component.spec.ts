@@ -41,6 +41,11 @@ describe('MemoryCandidateCardComponent', () => {
     expect(render(memoryCandidate(), false).element.querySelector('.ratio-memory-stored-as')).toBeNull();
   });
 
+  it('says on the card of a fact about the owner, which may come from a command, that it can go along with every message', () => {
+    const fact = render(memoryCandidate({ isFact: true }), false);
+    expect(fact.element.querySelector('.ratio-memory-goes-along')?.textContent).toContain('ratio.memory.goes-along');
+  });
+
   it('shows the English text and the owner original sentence beside it', () => {
     const { element } = render();
 

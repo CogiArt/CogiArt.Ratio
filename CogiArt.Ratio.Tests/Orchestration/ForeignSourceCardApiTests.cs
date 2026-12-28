@@ -154,6 +154,18 @@ public class ForeignSourceCardApiTests
     }
 
     [Test]
+    public async Task A_fact_about_the_owner_remembered_from_pasted_text_is_named_too()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        await RememberAsync(MemoryItemOrigin.PastedByCommand, fact: true);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(WriteKey, new { text = "Hello" }));
+
+        var sources = Sources(await bed.RunAsync("Write a note."));
+
+        sources.GetProperty("rememberedPastedText").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
     public async Task A_continued_run_still_names_remembered_pasted_text_after_the_item_is_gone()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();
@@ -211,13 +223,14 @@ public class ForeignSourceCardApiTests
         sources.GetProperty("connections").EnumerateArray().Single().GetProperty("date").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
-    private static async Task RememberAsync(MemoryItemOrigin origin)
+    private static async Task RememberAsync(MemoryItemOrigin origin, bool fact = false)
     {
         var now = DateTime.UtcNow;
         await using var context = TestDatabase.CreateContext();
         context.Add(new MemoryItem
         {
-            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Rule, Text = "Atlas is for the Spitex.",
+            Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = fact ? MemoryKind.Preference : MemoryKind.Rule, IsOwnerFact = fact,
+            Text = "Atlas is for the Spitex.",
             OriginQuote = "Original", Keywords = [], Origin = origin, Status = MemoryItemStatus.Active, CreatedUtc = now, ChangedUtc = now,
             ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
         });
