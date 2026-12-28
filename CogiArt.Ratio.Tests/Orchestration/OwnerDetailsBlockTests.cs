@@ -21,6 +21,15 @@ public class OwnerDetailsBlockTests
     ];
 
     [Test]
+    public void Details_that_could_not_be_read_leave_no_word_about_them()
+    {
+        var details = new AboutMeDetails(
+            new Dictionary<AboutMeKind, IReadOnlyList<string>> { [AboutMeKind.CallName] = ["Sample"] }, unreachable: true);
+
+        OwnerDetailsBlock.Build(details, RatioAboutMe.Requested).ShouldBeEmpty();
+    }
+
+    [Test]
     public void The_switch_for_family_details_is_off()
     {
         RatioAboutMe.FamilyDetailsToAi.ShouldBeFalse();
