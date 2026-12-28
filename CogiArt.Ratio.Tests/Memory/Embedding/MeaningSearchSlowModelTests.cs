@@ -26,7 +26,7 @@ public class MeaningSearchSlowModelTests
         using var loaded = new ManualResetEventSlim(false);
         var loads = 0;
         using var model = new OnnxEmbeddingModel(
-            problem: null,
+            check: () => null,
             () =>
             {
                 loads++;

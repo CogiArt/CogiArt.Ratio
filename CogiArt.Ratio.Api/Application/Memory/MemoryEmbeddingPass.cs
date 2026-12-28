@@ -7,6 +7,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <summary>
 /// One run of the background job: computes at most one batch of missing vectors. A vector is missing when the item has none, one
 /// of another model or one of another text. A failed item is counted and stays missing, so a later run repeats it, after the others.
+/// The run stops once the model is unavailable.
 /// </summary>
 /// <param name="store">The stored vectors</param>
 /// <param name="model">The embedding model</param>
@@ -28,6 +29,11 @@ public sealed class MemoryEmbeddingPass(
         var failed = 0;
         foreach (var (source, text) in missing.Take(MemoryEmbeddingLimits.BatchSize))
         {
+            if (!model.IsAvailable)
+            {
+                break;
+            }
+
             try
             {
                 var embedding = await model.EmbedItemAsync(text, cancellationToken);

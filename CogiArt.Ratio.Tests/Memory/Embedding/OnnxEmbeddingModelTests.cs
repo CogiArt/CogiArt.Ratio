@@ -37,7 +37,7 @@ public class OnnxEmbeddingModelTests
         using var model = Model();
 
         model.IsAvailable.ShouldBeTrue();
-        model.ModelId.ShouldBe("granite-embedding-97m-multilingual-r2:fp32:384:cls");
+        model.ModelId.ShouldBe("granite-embedding-97m-multilingual-r2:d0638e6c:fp32:384:cls:t512");
         _loads.ShouldBe(0);
     }
 
@@ -137,7 +137,7 @@ public class OnnxEmbeddingModelTests
     [Test]
     public async Task Files_that_cannot_be_used_load_nothing_and_are_logged_once()
     {
-        using var model = new OnnxEmbeddingModel("the model folder does not exist", Load(() => _session), _clock, _logger);
+        using var model = new OnnxEmbeddingModel(() => "the model folder does not exist", Load(() => _session), _clock, _logger);
 
         model.IsAvailable.ShouldBeFalse();
         await Should.ThrowAsync<InvalidOperationException>(async () => await model.EmbedQueryAsync("a", CancellationToken.None));
@@ -145,8 +145,70 @@ public class OnnxEmbeddingModelTests
         _logger.Entries.Count.ShouldBe(1);
     }
 
+    [Test]
+    public async Task A_question_keeps_the_end_and_a_stored_entry_the_start_of_a_long_text()
+    {
+        using var model = Model();
+
+        await model.EmbedQueryAsync("a", CancellationToken.None);
+        await model.EmbedItemAsync("a", CancellationToken.None);
+
+        _session.Cuts.ShouldBe([EmbeddingCut.KeepEnd, EmbeddingCut.KeepStart]);
+    }
+
+    [Test]
+    public async Task Files_that_no_longer_pass_at_a_reload_make_it_unavailable_and_are_logged_once()
+    {
+        string? problem = null;
+        using var model = new OnnxEmbeddingModel(() => problem, Load(() => _session), _clock, _logger);
+        await model.EmbedItemAsync("a", CancellationToken.None);
+        _clock.Advance(EmbeddingModelPins.IdleUnload);
+        problem = "the file onnx/model.onnx does not have the pinned SHA-256";
+
+        await Should.ThrowAsync<InvalidOperationException>(async () => await model.EmbedQueryAsync("b", CancellationToken.None));
+        await Should.ThrowAsync<InvalidOperationException>(async () => await model.EmbedQueryAsync("c", CancellationToken.None));
+
+        model.IsAvailable.ShouldBeFalse();
+        _loads.ShouldBe(1);
+        _logger.Entries.Count(entry => entry.Level == LogLevel.Warning).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task A_release_that_throws_does_not_reach_the_timer()
+    {
+        using var model = Model();
+        await model.EmbedItemAsync("a", CancellationToken.None);
+        _session.DisposeFails = true;
+
+        Should.NotThrow(() => _clock.Advance(EmbeddingModelPins.IdleUnload));
+
+        model.IsLoaded.ShouldBeFalse();
+        _logger.Entries.Count(entry => entry.Level == LogLevel.Warning).ShouldBe(1);
+        _session.DisposeFails = false;
+    }
+
+    [Test]
+    public async Task Disposing_during_a_computation_waits_for_it_before_the_release()
+    {
+        var model = Model();
+        _session.Finish.Reset();
+        var running = model.EmbedQueryAsync("ab", CancellationToken.None);
+        _session.Running.Wait();
+
+        var disposing = Task.Run(model.Dispose);
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        disposing.IsCompleted.ShouldBeFalse();
+        _session.Disposed.ShouldBeFalse();
+        _session.Finish.Set();
+
+        (await running).ShouldBe([2f]);
+        await disposing;
+        _session.Disposed.ShouldBeTrue();
+        _session.DisposedWhileRunning.ShouldBeFalse();
+    }
+
     private OnnxEmbeddingModel Model(Func<IEmbeddingSession>? load = null) =>
-        new(problem: null, Load(load ?? (() => _session)), _clock, _logger);
+        new(check: () => null, Load(load ?? (() => _session)), _clock, _logger);
 
     private Func<IEmbeddingSession> Load(Func<IEmbeddingSession> load) => () =>
     {

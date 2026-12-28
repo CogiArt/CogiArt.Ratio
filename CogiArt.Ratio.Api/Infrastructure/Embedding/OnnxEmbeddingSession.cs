@@ -42,9 +42,9 @@ public sealed class OnnxEmbeddingSession : IEmbeddingSession
         }
     }
 
-    public float[] Embed(string text)
+    public float[] Embed(string text, EmbeddingCut cut)
     {
-        var ids = TokenIds(text);
+        var ids = TokenIds(text, cut);
         var mask = new long[ids.Length];
         Array.Fill(mask, Attend);
         long[] shape = [1, ids.Length];
@@ -55,16 +55,23 @@ public sealed class OnnxEmbeddingSession : IEmbeddingSession
         return Normalised(outputs[0].GetTensorDataAsSpan<float>()[..MemoryEmbeddingLimits.Dimension].ToArray());
     }
 
-    /// <summary>The token ids the model gets: at most <see cref="EmbeddingModelPins.MaxTokens"/>, the last one still the end token.</summary>
-    internal long[] TokenIds(string text)
+    /// <summary>The token ids the model gets: at most <see cref="EmbeddingModelPins.MaxTokens"/>.</summary>
+    internal long[] TokenIds(string text, EmbeddingCut cut) => Cut(_tokenizer.Encode(text), cut);
+
+    /// <summary>
+    /// The first and the last token of the whole text (start and end token; the first one is what the pooling reads) and between
+    /// them as many tokens as fit, from the start or from the end of the text.
+    /// </summary>
+    internal static long[] Cut(IReadOnlyList<uint> all, EmbeddingCut cut)
     {
-        var all = _tokenizer.Encode(text);
-        var ids = new long[Math.Min(all.Length, EmbeddingModelPins.MaxTokens)];
-        for (var index = 0; index < ids.Length; index++)
+        var ids = new long[Math.Min(all.Count, EmbeddingModelPins.MaxTokens)];
+        var skipped = cut == EmbeddingCut.KeepEnd ? all.Count - ids.Length : 0;
+        for (var index = 1; index < ids.Length - 1; index++)
         {
-            ids[index] = all[index];
+            ids[index] = all[skipped + index];
         }
 
+        ids[0] = all[0];
         ids[^1] = all[^1];
         return ids;
     }

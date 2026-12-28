@@ -37,7 +37,7 @@ public class RealEmbeddingModelTests
     }
 
     [Test]
-    public void The_folder_passes_the_check() => EmbeddingModelFiles.Problem(_folder).ShouldBeNull();
+    public void The_folder_passes_the_check() => new EmbeddingModelFiles(_folder).Problem().ShouldBeNull();
 
     [Test]
     public void Token_ids_and_vectors_are_those_of_python()
@@ -48,29 +48,45 @@ public class RealEmbeddingModelTests
         references.Count.ShouldBeGreaterThan(5);
         foreach (var reference in references)
         {
-            session.TokenIds(reference.Text).ShouldBe(reference.Ids, reference.Text);
-            var vector = session.Embed(reference.Text);
+            session.TokenIds(reference.Text, EmbeddingCut.KeepStart).ShouldBe(reference.Ids, reference.Text);
+            var vector = session.Embed(reference.Text, EmbeddingCut.KeepStart);
             vector.Length.ShouldBe(MemoryEmbeddingLimits.Dimension);
             Dot(vector, vector).ShouldBe(1f, UnitTolerance);
             Dot(vector, reference.Vector).ShouldBeGreaterThanOrEqualTo(SameVector, reference.Text);
         }
     }
 
-    [Test]
-    public void A_long_text_is_cut_at_the_token_limit_and_keeps_its_end_token()
+    [TestCase(EmbeddingCut.KeepStart)]
+    [TestCase(EmbeddingCut.KeepEnd)]
+    public void A_long_text_is_cut_at_the_token_limit_and_keeps_its_start_and_end_token(EmbeddingCut cut)
     {
         using var session = new OnnxEmbeddingSession(_folder);
         var text = string.Join(' ', Enumerable.Repeat("Der Vertrag mit dem Lieferanten läuft aus.", 500));
-        var shortIds = session.TokenIds("Vertrag");
+        var shortIds = session.TokenIds("Vertrag", cut);
 
-        var ids = session.TokenIds(text);
+        var ids = session.TokenIds(text, cut);
 
         ids.Length.ShouldBe(EmbeddingModelPins.MaxTokens);
         ids[0].ShouldBe(shortIds[0]);
         ids[^1].ShouldBe(shortIds[^1]);
         var watch = Stopwatch.StartNew();
-        session.Embed(text).Length.ShouldBe(MemoryEmbeddingLimits.Dimension);
+        session.Embed(text, cut).Length.ShouldBe(MemoryEmbeddingLimits.Dimension);
         TestContext.Out.WriteLine($"{EmbeddingModelPins.MaxTokens} tokens: {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Test]
+    public void A_question_keeps_the_newest_words_and_an_entry_the_first_ones()
+    {
+        using var session = new OnnxEmbeddingSession(_folder);
+        var middle = string.Join(' ', Enumerable.Repeat("Der Vertrag mit dem Lieferanten läuft aus.", 500));
+        var one = $"Rechnungen am Freitag. {middle} Wann beginnt der Urlaub?";
+        var otherEnd = $"Rechnungen am Freitag. {middle} Wer liefert das Papier?";
+        var otherStart = $"Die Miete ist fällig. {middle} Wann beginnt der Urlaub?";
+
+        session.TokenIds(one, EmbeddingCut.KeepEnd).ShouldBe(session.TokenIds(otherStart, EmbeddingCut.KeepEnd));
+        session.TokenIds(one, EmbeddingCut.KeepEnd).ShouldNotBe(session.TokenIds(otherEnd, EmbeddingCut.KeepEnd));
+        session.TokenIds(one, EmbeddingCut.KeepStart).ShouldBe(session.TokenIds(otherEnd, EmbeddingCut.KeepStart));
+        session.TokenIds(one, EmbeddingCut.KeepStart).ShouldNotBe(session.TokenIds(otherStart, EmbeddingCut.KeepStart));
     }
 
     [Test]

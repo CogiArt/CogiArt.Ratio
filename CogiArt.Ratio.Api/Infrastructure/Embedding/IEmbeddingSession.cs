@@ -8,5 +8,6 @@ namespace CogiArt.Ratio.Api.Infrastructure.Embedding;
 public interface IEmbeddingSession : IDisposable
 {
     /// <param name="text">What is turned into a vector of length one</param>
-    float[] Embed(string text);
+    /// <param name="cut">Which part of a too long text is kept</param>
+    float[] Embed(string text, EmbeddingCut cut);
 }

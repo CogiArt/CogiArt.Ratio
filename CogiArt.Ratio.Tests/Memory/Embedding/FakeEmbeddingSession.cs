@@ -22,13 +22,18 @@ internal sealed class FakeEmbeddingSession : IEmbeddingSession
 
     internal int MostAtOnce => Volatile.Read(ref _mostAtOnce);
 
+    internal System.Collections.Concurrent.ConcurrentQueue<EmbeddingCut> Cuts { get; } = new();
+
+    internal bool DisposeFails { get; set; }
+
     private int _calls;
     private int _now;
     private int _mostAtOnce;
     private volatile bool _inside;
 
-    public float[] Embed(string text)
+    public float[] Embed(string text, EmbeddingCut cut)
     {
+        Cuts.Enqueue(cut);
         _inside = true;
         Interlocked.Increment(ref _calls);
         var now = Interlocked.Increment(ref _now);
@@ -44,6 +49,10 @@ internal sealed class FakeEmbeddingSession : IEmbeddingSession
     {
         DisposedWhileRunning |= _inside;
         Disposed = true;
+        if (DisposeFails)
+        {
+            throw new InvalidOperationException("The fake session fails to be released.");
+        }
     }
 
     private static void InterlockedMax(ref int target, int value)

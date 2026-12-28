@@ -6,13 +6,18 @@ using CogiArt.Ratio.Api.Domain.Constants;
 namespace CogiArt.Ratio.Api.Infrastructure.Embedding;
 
 /// <summary>
-/// The embedding model of this computer. The files are checked once, when the object is made; the model is loaded at first use and
+/// The embedding model of this computer. The files are checked when the object is made and again before every load
+/// (<see cref="EmbeddingModelFiles"/>); the model is loaded at first use and
 /// released after <see cref="EmbeddingModelPins.IdleUnload"/> without use. One computation at a time, on its own task: a caller that
-/// gives up stops waiting, while the load and the computation go on and only then release the model. A folder that does not pass
+/// gives up stops waiting, while the load and the computation go on and only then release the model. A question keeps the end of a too
+/// long text, a stored entry its start. A folder that does not pass
 /// the check or a load that fails makes the model unavailable for the life of the process, logged once, without any text of the owner.
 /// </summary>
 public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 {
+    private const string NotAvailable = "The embedding model is not available.";
+
+    private readonly Func<string?> _check;
     private readonly Func<IEmbeddingSession> _load;
     private readonly TimeProvider _clock;
     private readonly ILogger<OnnxEmbeddingModel> _logger;
@@ -26,25 +31,26 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
     /// <param name="clock">The time source of the idle limit</param>
     /// <param name="logger">Why the model is unavailable</param>
     public OnnxEmbeddingModel(string directory, TimeProvider clock, ILogger<OnnxEmbeddingModel> logger)
-        : this(EmbeddingModelFiles.Problem(directory), () => new OnnxEmbeddingSession(directory), clock, logger)
+        : this(new EmbeddingModelFiles(directory).Problem, () => new OnnxEmbeddingSession(directory), clock, logger)
     {
     }
 
-    /// <param name="problem">Why the files cannot be used, or null</param>
+    /// <param name="check">Why the files cannot be used, or null; asked now and before every load</param>
     /// <param name="load">Loads the model</param>
     /// <param name="clock">The time source of the idle limit</param>
     /// <param name="logger">Why the model is unavailable</param>
     internal OnnxEmbeddingModel(
-        string? problem, Func<IEmbeddingSession> load, TimeProvider clock, ILogger<OnnxEmbeddingModel> logger)
+        Func<string?> check, Func<IEmbeddingSession> load, TimeProvider clock, ILogger<OnnxEmbeddingModel> logger)
     {
+        _check = check;
         _load = load;
         _clock = clock;
         _logger = logger;
         _idleTimer = clock.CreateTimer(_ => UnloadIfIdle(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _available = problem is null;
-        if (problem is not null)
+        _available = true;
+        if (check() is { } problem)
         {
-            logger.LogWarning("The embedding model is not used: {Reason}. Memories are found by keywords only.", problem);
+            Refuse(problem);
         }
     }
 
@@ -54,9 +60,11 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 
     internal bool IsLoaded => _session is not null;
 
-    public Task<float[]> EmbedQueryAsync(string text, CancellationToken cancellationToken) => EmbedAsync(text, cancellationToken);
+    public Task<float[]> EmbedQueryAsync(string text, CancellationToken cancellationToken) =>
+        EmbedAsync(text, EmbeddingCut.KeepEnd, cancellationToken);
 
-    public Task<float[]> EmbedItemAsync(string text, CancellationToken cancellationToken) => EmbedAsync(text, cancellationToken);
+    public Task<float[]> EmbedItemAsync(string text, CancellationToken cancellationToken) =>
+        EmbedAsync(text, EmbeddingCut.KeepStart, cancellationToken);
 
     public void Dispose()
     {
@@ -98,23 +106,23 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
         }
     }
 
-    private Task<float[]> EmbedAsync(string text, CancellationToken cancellationToken) =>
-        Task.Run(() => ComputeAsync(text, cancellationToken), CancellationToken.None).WaitAsync(cancellationToken);
+    private Task<float[]> EmbedAsync(string text, EmbeddingCut cut, CancellationToken cancellationToken) =>
+        Task.Run(() => ComputeAsync(text, cut, cancellationToken), CancellationToken.None).WaitAsync(cancellationToken);
 
-    private async Task<float[]> ComputeAsync(string text, CancellationToken cancellationToken)
+    private async Task<float[]> ComputeAsync(string text, EmbeddingCut cut, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
             if (!_available)
             {
-                throw new InvalidOperationException("The embedding model is not available.");
+                throw new InvalidOperationException(NotAvailable);
             }
 
             var session = _session ??= Load();
             try
             {
-                return session.Embed(text);
+                return session.Embed(text, cut);
             }
             finally
             {
@@ -130,6 +138,12 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
 
     private IEmbeddingSession Load()
     {
+        if (_check() is { } problem)
+        {
+            Refuse(problem);
+            throw new InvalidOperationException(NotAvailable);
+        }
+
         try
         {
             return _load();
@@ -138,21 +152,35 @@ public sealed class OnnxEmbeddingModel : IEmbeddingModel, IDisposable
         {
             _available = false;
             _logger.LogWarning(
-                "The embedding model could not be loaded ({ExceptionType}: {Reason}). Memories are found by keywords only.",
-                exception.GetType().Name, exception.Message);
+                "The embedding model could not be loaded ({ExceptionType}). Memories are found by keywords only.",
+                exception.GetType().Name);
             throw;
         }
     }
 
+    private void Refuse(string problem)
+    {
+        _available = false;
+        _logger.LogWarning("The embedding model is not used: {Reason}. Memories are found by keywords only.", problem);
+    }
+
+    /// <summary>Also runs on the timer thread, where an exception would end the process.</summary>
     private void Unload()
     {
-        if (_session is null)
+        if (_session is not { } session)
         {
             return;
         }
 
-        _session.Dispose();
         _session = null;
-        NativeHeap.Trim();
+        try
+        {
+            session.Dispose();
+            NativeHeap.Trim();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning("Releasing the embedding model failed ({ExceptionType}).", exception.GetType().Name);
+        }
     }
 }

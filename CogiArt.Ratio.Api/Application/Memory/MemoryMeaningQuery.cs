@@ -27,7 +27,13 @@ public static class MemoryMeaningQuery
             query = $"{Speech(ownerMessages[^2])}{Separator}{query}".Trim();
         }
 
-        return query.Length > MemoryMeaningLimits.QueryMaxChars ? query[^MemoryMeaningLimits.QueryMaxChars..] : query;
+        return query.Length > MemoryMeaningLimits.QueryMaxChars ? End(query, MemoryMeaningLimits.QueryMaxChars) : query;
+    }
+
+    private static string End(string text, int maxChars)
+    {
+        var start = text.Length - maxChars;
+        return char.IsLowSurrogate(text[start]) ? text[(start + 1)..] : text[start..];
     }
 
     private static string Speech(IEnumerable<MessageSegment> message) =>

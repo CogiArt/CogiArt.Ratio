@@ -28,6 +28,8 @@ public class MemoryEmbeddingPassTests
         _model.FailuresLeft = 0;
         _model.AlwaysFailsOn = null;
         _model.ModelId = "fake-a";
+        _model.IsAvailable = true;
+        _model.UnavailableAfterFailure = false;
         _model.Embedded.Clear();
     }
 
@@ -99,6 +101,34 @@ public class MemoryEmbeddingPassTests
         await Pass().RunAsync(CancellationToken.None);
 
         _store.Sources[^1].StoredModelId.ShouldBe("fake-a");
+    }
+
+    [Test]
+    public async Task A_run_stops_once_the_model_is_unavailable()
+    {
+        _store.Sources.Add(Source("First.", "Erstens."));
+        _store.Sources.Add(Source("Second.", "Zweitens."));
+        _model.FailuresLeft = 1;
+        _model.UnavailableAfterFailure = true;
+
+        var result = await Pass().RunAsync(CancellationToken.None);
+
+        result.ShouldBe(new MemoryEmbeddingPassResult(Saved: 0, Failed: 1, More: false));
+        _model.Embedded.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task The_worker_ends_once_the_model_is_unavailable()
+    {
+        _store.Sources.Add(Source("Keep it short.", "Kurz halten."));
+        _model.FailuresLeft = 1;
+        _model.UnavailableAfterFailure = true;
+        using var worker = Worker(MemoryVectorState.Ready, _model, new ImmediateTimeProvider());
+
+        await worker.StartAsync(CancellationToken.None);
+        await worker.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10));
+
+        _store.Sources[0].StoredModelId.ShouldBeNull();
     }
 
     [Test]

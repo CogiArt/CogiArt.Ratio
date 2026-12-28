@@ -16,7 +16,8 @@ namespace CogiArt.Ratio.Tests.Memory.Embedding;
 
 /// <summary>
 /// Which model is registered, what a folder that cannot be used does (never an error at start), that the fetch script pins what the
-/// code checks, and that the telemetry of ONNX Runtime is switched off. No model file is needed.
+/// code checks, and that the telemetry variable of ONNX Runtime is set before the runtime is used (it has an effect on Linux only).
+/// No model file is needed.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -46,16 +47,16 @@ public class EmbeddingModelSetupTests
     [Test]
     public void A_folder_that_does_not_exist_or_is_relative_cannot_be_used()
     {
-        EmbeddingModelFiles.Problem(Path.Combine(_folder, "nowhere")).ShouldBe("the model folder does not exist");
-        EmbeddingModelFiles.Problem("models").ShouldBe("the model folder is not an absolute path");
+        new EmbeddingModelFiles(Path.Combine(_folder, "nowhere")).Problem().ShouldBe("the model folder does not exist");
+        new EmbeddingModelFiles("models").Problem().ShouldBe("the model folder is not an absolute path");
     }
 
     [Test]
     public void A_missing_file_and_a_wrong_sum_are_named()
     {
-        EmbeddingModelFiles.Problem(_folder).ShouldBe("the file tokenizer.json is missing");
+        new EmbeddingModelFiles(_folder).Problem().ShouldBe("the file tokenizer.json is missing");
         File.WriteAllText(Path.Combine(_folder, EmbeddingModelPins.TokenizerFile), "not the tokenizer");
-        EmbeddingModelFiles.Problem(_folder).ShouldBe("the file tokenizer.json does not have the pinned SHA-256");
+        new EmbeddingModelFiles(_folder).Problem().ShouldBe("the file tokenizer.json does not have the pinned SHA-256");
     }
 
     [Test]
@@ -74,20 +75,34 @@ public class EmbeddingModelSetupTests
     [Test]
     public void The_fetch_script_pins_what_the_code_checks()
     {
-        var script = File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot(), "deploy", "fetch-embedding-model.sh"));
+        var script = RepositoryFile("deploy", "fetch-embedding-model.sh");
 
-        foreach (var pin in new[]
+        foreach (var line in new[]
         {
-            EmbeddingModelPins.Name, EmbeddingModelPins.Revision, EmbeddingModelPins.ModelFile, EmbeddingModelPins.ModelSha256,
-            EmbeddingModelPins.TokenizerFile, EmbeddingModelPins.TokenizerSha256,
+            $"readonly name={EmbeddingModelPins.Name}",
+            $"readonly revision={EmbeddingModelPins.Revision}",
+            $"  \"{EmbeddingModelPins.ModelFile} {EmbeddingModelPins.ModelSha256}\"",
+            $"  \"{EmbeddingModelPins.TokenizerFile} {EmbeddingModelPins.TokenizerSha256}\"",
         })
         {
-            script.ShouldContain(pin);
+            script.ReplaceLineEndings("\n").Split('\n').ShouldContain(line);
         }
     }
 
     [Test]
-    public void The_telemetry_of_the_runtime_is_switched_off_for_native_code_too()
+    public void The_model_id_carries_the_revision_and_the_token_limit()
+    {
+        var parts = EmbeddingModelPins.ModelId.Split(':');
+
+        parts[0].ShouldBe(EmbeddingModelPins.Name);
+        parts[1].Length.ShouldBeGreaterThanOrEqualTo(8);
+        EmbeddingModelPins.Revision.ShouldStartWith(parts[1]);
+        parts[^1].ShouldBe($"t{EmbeddingModelPins.MaxTokens}");
+    }
+
+    /// <summary>What this pins: the variable is set in the process and, on Unix, in the C library. On Windows nothing reads it.</summary>
+    [Test]
+    public void The_telemetry_variable_of_the_runtime_is_set_for_native_code_too()
     {
         OnnxRuntimeTelemetry.Disable();
 
@@ -97,6 +112,34 @@ public class EmbeddingModelSetupTests
             Marshal.PtrToStringUTF8(GetUnixVariable(OnnxRuntimeTelemetry.Variable)).ShouldBe(OnnxRuntimeTelemetry.Disabled);
         }
     }
+
+    [Test]
+    public void The_environment_file_of_a_server_sets_the_telemetry_variable() =>
+        RepositoryFile("deploy", "ratio.env.example").ReplaceLineEndings("\n").Split('\n')
+            .ShouldContain($"{OnnxRuntimeTelemetry.Variable}={OnnxRuntimeTelemetry.Disabled}");
+
+    [Test]
+    public void Only_the_session_uses_the_runtime_and_it_sets_the_variable_before_its_first_call()
+    {
+        var users = RepositoryPaths.OwnApiSourceFiles()
+            .Where(path => File.ReadAllText(path).Contains("Microsoft.ML.OnnxRuntime", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+        users.ShouldBe(["OnnxEmbeddingSession.cs"]);
+
+        var source = RepositoryFile("CogiArt.Ratio.Api", "Infrastructure", "Embedding", "OnnxEmbeddingSession.cs");
+        var constructor = source[source.IndexOf("public OnnxEmbeddingSession(", StringComparison.Ordinal)..];
+        var disabled = constructor.IndexOf("OnnxRuntimeTelemetry.Disable()", StringComparison.Ordinal);
+
+        disabled.ShouldBeGreaterThan(0);
+        foreach (var call in new[] { "OrtEnv.", "SessionOptions", "new InferenceSession" })
+        {
+            constructor.IndexOf(call, StringComparison.Ordinal).ShouldBeGreaterThan(disabled, call);
+        }
+    }
+
+    private static string RepositoryFile(params string[] parts) =>
+        File.ReadAllText(Path.Combine([RepositoryPaths.RepositoryRoot(), .. parts]));
 
     private static IEmbeddingModel Registered(string? folder)
     {

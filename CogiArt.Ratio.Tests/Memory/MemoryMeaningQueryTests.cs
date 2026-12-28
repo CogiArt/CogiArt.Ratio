@@ -38,5 +38,23 @@ public class MemoryMeaningQueryTests
         MemoryMeaningQuery.Of([[Speech(new string('a', MemoryMeaningLimits.QueryMaxChars + 50))]]).Length
             .ShouldBe(MemoryMeaningLimits.QueryMaxChars);
 
+    [Test]
+    public void The_cap_keeps_the_newest_words()
+    {
+        var text = new string('a', MemoryMeaningLimits.QueryMaxChars) + " newest";
+
+        MemoryMeaningQuery.Of([[Speech(text)]]).ShouldEndWith("a newest");
+    }
+
+    [Test]
+    public void The_cap_never_leaves_half_a_surrogate_pair()
+    {
+        var text = "\U0001F600" + new string('a', MemoryMeaningLimits.QueryMaxChars - 1);
+
+        var query = MemoryMeaningQuery.Of([[Speech(text)]]);
+
+        query.ShouldBe(new string('a', MemoryMeaningLimits.QueryMaxChars - 1));
+    }
+
     private static MessageSegment Speech(string text) => new(MessageSegmentKind.Speech, text);
 }
