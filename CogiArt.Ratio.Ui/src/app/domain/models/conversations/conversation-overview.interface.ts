@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { RunStatus, RunStopReason } from '../../constants/run.constants';
+import { ReadableNames } from '../runs/readable-names.type';
 
 export interface ConversationOverview {
   readonly id: string;
@@ -18,4 +19,5 @@ export interface ConversationOverview {
   readonly answer: string;
   readonly searchText: string;
   readonly closed: boolean;
+  readonly names?: ReadableNames;
 }

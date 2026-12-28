@@ -30,6 +30,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private readonly List<CallNoticeView> _callNotices = [];
     private readonly List<CallLineView> _calls = [];
     private readonly List<DraftNoteView> _drafts = [];
+    private Dictionary<string, string?>? _names;
     private readonly CancellationTokenSource _cancellation = new();
     private IReadOnlyList<ConnectionNotice> _notices = [];
     private List<RoundSlot> _slots = [];
@@ -608,6 +609,27 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>Takes the names another app gave beside an answer this run got; an empty list still marks the run as one with names.</summary>
+    /// <param name="given">The entries as given</param>
+    internal void AddNames(IReadOnlyDictionary<string, string> given)
+    {
+        var clean = ReadableNames.Clean(given);
+        lock (_sync)
+        {
+            _names ??= new Dictionary<string, string?>(StringComparer.Ordinal);
+            ReadableNames.Add(_names, clean.Select(entry => new KeyValuePair<string, string?>(entry.Key, entry.Value)));
+        }
+    }
+
+    /// <summary>The names of this run, null for unknown; null when it was given none.</summary>
+    internal Dictionary<string, string?>? Names()
+    {
+        lock (_sync)
+        {
+            return _names is null ? null : new Dictionary<string, string?>(_names, StringComparer.Ordinal);
+        }
+    }
+
     /// <summary>The run as it is stored now; a new message moves <see cref="LastMessageUtc"/>.</summary>
     internal RunRecord Record(DateTime now)
     {
@@ -621,7 +643,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             }
 
             return new RunRecord(_status, _stopReason, StartedUtc, _foreignContent, HistoryCut, _askedToWrite, _messages.ToList(), OwnerSegments,
-                sources, _callNotices.ToList(), _calls.ToList(), _drafts.ToList());
+                sources, _callNotices.ToList(), _calls.ToList(), _drafts.ToList(),
+                _names is null ? null : new Dictionary<string, string?>(_names, StringComparer.Ordinal));
         }
     }
 
@@ -654,6 +677,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         state._callNotices.AddRange(record.CallNotices);
         state._calls.AddRange(record.Calls);
         state._drafts.AddRange(record.Drafts);
+        state._names = record.Names is null ? null : new Dictionary<string, string?>(record.Names, StringComparer.Ordinal);
         state._askedToWrite = record.AskedToWrite;
         state._foreignContent = record.ForeignContent ?? true;
         state._pastedText = record.Sources?.PastedText == true;

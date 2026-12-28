@@ -122,6 +122,11 @@ public sealed class OrchestrationRunLoop(
             var pendingId = pending.Id;
             var run = mcp.FindRun(state.Id);
             var result = decision.Result;
+            if (result is not null && state.FunctionOf(pendingId) is { } decided)
+            {
+                NoteNames(state, decided, result);
+            }
+
             JobWaitResult? job = null;
             string? functionName = null;
             if (decision.Approved && run is not null && result is not null && (functionName = state.FunctionOf(pendingId)) is not null)
@@ -379,6 +384,15 @@ public sealed class OrchestrationRunLoop(
         return true;
     }
 
+    /// <summary>Keeps the names beside an answer for the owner; the model never gets them.</summary>
+    private static void NoteNames(OrchestrationRunState state, string functionName, McpClientCallResult result)
+    {
+        if (result.ReadableNames is { } names && state.Toolset.GivesNames(functionName))
+        {
+            state.AddNames(names.Values);
+        }
+    }
+
     private async Task<RoundSlot> CallAsync(OrchestrationRunState state, McpClientRun run, LLMFunctionCall call, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -398,6 +412,7 @@ public sealed class OrchestrationRunLoop(
         state.ToolCalls++;
         var arguments = JsonSerializer.SerializeToNode(call.Parameters);
         var result = await run.CallToolAsync(name, arguments, cancellationToken);
+        NoteNames(state, name, result);
         if (result is { Outcome: McpClientCallOutcome.RequiresConfirmation, Pending: { } pending })
         {
             state.AddPending(PendingConfirmationView.Of(pending) with

@@ -26,14 +26,16 @@ public sealed class OrchestrationToolset
     private readonly HashSet<string> _keys;
     private readonly HashSet<string> _readKeys;
     private readonly HashSet<string> _dictorKeys;
+    private readonly HashSet<string> _nameKeys;
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
     private readonly Dictionary<string, DictorTarget?> _draftTargets;
 
     private OrchestrationToolset(
         IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, HashSet<string> dictorKeys, Dictionary<string, string> jobWaitKeys,
-        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets)
+        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys)
     {
+        _nameKeys = nameKeys;
         _draftTargets = draftTargets;
         _readKeys = readKeys;
         _dictorKeys = dictorKeys;
@@ -43,7 +45,7 @@ public sealed class OrchestrationToolset
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -79,7 +81,9 @@ public sealed class OrchestrationToolset
             .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                 && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal))
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
-        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, waitKeys, targets, draftTargets);
+        var nameKeys = catalog.Tools.Where(tool => apps.GivesNames(tool.ConnectionId)).Select(tool => tool.ToolKey)
+            .ToHashSet(StringComparer.Ordinal);
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, waitKeys, targets, draftTargets, nameKeys);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -90,6 +94,9 @@ public sealed class OrchestrationToolset
 
     /// <summary>True when the offered tool belongs to a Dictor connection (by the server name, never the owner's label).</summary>
     public bool OfDictor(string functionName) => _dictorKeys.Contains(functionName);
+
+    /// <summary>True when names beside an answer of the offered tool are taken (<see cref="KnownAppConnections.GivesNames"/>).</summary>
+    public bool GivesNames(string functionName) => _nameKeys.Contains(functionName);
 
     /// <summary>True when the offered tool is <c>create_draft</c> of a Dictor connection.</summary>
     public bool CreatesDictorDraft(string functionName) =>

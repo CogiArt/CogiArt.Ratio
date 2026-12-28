@@ -19,13 +19,15 @@
  * owner's click). A waiting card is brought into view when it appears, when something put above it pushes it away while the owner follows the end, and when the log comes into sight (it was
  * hidden, had no size yet, or the window becomes visible again). Whatever moves a waiting card that way, and every new width or height of
  * the log, holds its buttons for a moment. Model text is shown by interpolation only. An answer of Ratio is shown with its Markdown formatting (kc-markdown: nothing in it
- * becomes a link, an image or markup); the owner's text and pasted segments stay as written.
+ * becomes a link, an image or markup); the owner's text and pasted segments stay as written. In an answer of Ratio a placeholder of
+ * another app is shown as the name Ratio was given for it, else as a numbered word (readable-names.helper); the stored and spoken
+ * text keeps the placeholder.
  * @param emptyKey - The i18n key of the text shown while there is no run
  * @param logId - Id of the log element; a second log on the same page gets its own
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole, KcChatLineComponent } from '@cogiart/common/bar';
 import { KcRefuseHeldKeyDirective, KcSessionRestrictionService, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
@@ -65,6 +67,7 @@ import { PendingConfirmation } from '../../../domain/models/runs/pending-confirm
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { dictorOrderId, dictorOrderUrl, isLoopbackAddress, linkAddress } from '../../../domain/helpers/dictor-order-url.helper';
 import { withoutAllowedButNotRun } from '../../../domain/helpers/said-at-the-answer.helper';
+import { conversationNames, placeholderNumbers, shownText } from '../../../domain/helpers/readable-names.helper';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { CardSourcesComponent } from '../card-sources/card-sources.component';
@@ -116,6 +119,11 @@ export class ConversationLogComponent {
     (): ReadonlyMap<string, string> =>
       new Map(this.conversation.runs().flatMap((run) => (run.drafts ?? []).map((note, index) => [`${run.id}:${index}`, this.draftForm(note)] as const))),
   );
+  private readonly translate = inject(TranslateService);
+  private readonly names = computed(() => conversationNames(this.conversation.runs()));
+  private readonly placeholders = computed(() =>
+    placeholderNumbers(this.conversation.runs().flatMap((run) => run.messages.map((message) => message.text))),
+  );
   private readonly itemCount = computed(() =>
     this.conversation.runs().reduce(
       (count, run) =>
@@ -161,6 +169,10 @@ export class ConversationLogComponent {
     });
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => this.watchSize(destroyRef));
+  }
+
+  shown(text: string): string {
+    return shownText(text, this.names(), this.placeholders(), (key, params) => this.translate.instant(key, params), true);
   }
 
   onVisibilityChange(): void {

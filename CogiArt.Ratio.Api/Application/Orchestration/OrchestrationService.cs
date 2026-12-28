@@ -292,8 +292,14 @@ public sealed class OrchestrationService(
     private async Task<RunView> ViewAsync(RunView view, bool withMemory, CancellationToken cancellationToken)
     {
         var linked = await WithCurrentDraftsAsync(view, cancellationToken);
-        return withMemory ? await CurrentAsync(linked, cancellationToken) : linked.WithoutMemory();
+        return withMemory ? await CurrentAsync(WithNames(linked), cancellationToken) : linked.WithoutMemory();
     }
+
+    /// <summary>The names of the whole conversation, since a later answer may name a placeholder of an earlier one.</summary>
+    private RunView WithNames(RunView view) =>
+        store.Find(view.Id, owner.Value) is { } state
+            ? view with { Names = ConversationNames.Of(store.Conversation(owner.Value, state.ConversationId)) }
+            : view;
 
     private async Task<RunView> WithCurrentDraftsAsync(RunView view, CancellationToken cancellationToken)
     {

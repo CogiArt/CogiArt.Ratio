@@ -115,6 +115,10 @@ made by hand is left alone; delete it in the settings first. After `ratio-restor
 with `ratio-connect auditus --again`. After `auditus-restore` too, and there external AI tools are off as well: the owner first switches them on in
 the settings of Auditus. Way back: `ratio-connect auditus --answer no`, before a rollback of either app.
 
+On such a connection the setup made, Auditus gives beside each answer the names behind the `NAME` placeholders in it. Ratio shows
+them to the owner in place of the placeholders and keeps them with the conversation, so server backups contain them until the
+backups are deleted; they never go to a language model, to another app or into a log.
+
 ## What Ratio brings
 
 `deploy/app.conf` (name, program, limits) and `deploy/ratio.env.example` (the settings). `deploy/build-release.sh <out>` builds

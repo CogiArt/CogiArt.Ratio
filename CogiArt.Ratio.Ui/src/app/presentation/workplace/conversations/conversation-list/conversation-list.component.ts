@@ -10,10 +10,11 @@
 import { ChangeDetectionStrategy, Component, inject, Injector, input, output, signal } from '@angular/core';
 import { KcIconChatComponent, KcNoteCardComponent, KcPageTitleComponent } from '@cogiart/common/frame';
 import { KcTimestampPipe } from '@cogiart/common/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ConversationsStore } from '../../../../application/conversations/conversations.store';
 import { CHAT_EMPTY_KEY, WORKING } from '../../../../domain/constants/run.constants';
 import { chipsOf, sentenceOf, todoOf } from '../../../../domain/helpers/conversation-card.helper';
+import { placeholderNumbers, shownText } from '../../../../domain/helpers/readable-names.helper';
 import { ConversationOverview } from '../../../../domain/models/conversations/conversation-overview.interface';
 import { NewConversationQuestionService } from '../../../shared/new-conversation-question.service';
 import { uiLanguage } from '../../../shared/ui-language.helper';
@@ -28,6 +29,7 @@ import { ConversationText } from '../../../../domain/models/conversations/conver
 })
 export class ConversationListComponent {
   protected readonly store = inject(ConversationsStore);
+  private readonly translate = inject(TranslateService);
 
   readonly emptyKey = input(CHAT_EMPTY_KEY);
   readonly opened = output<ConversationOverview>();
@@ -44,7 +46,10 @@ export class ConversationListComponent {
 
   protected sentenceText(conversation: ConversationOverview): string {
     const sentence = sentenceOf(conversation);
-    return typeof sentence === 'string' ? sentence : '';
+    if (typeof sentence !== 'string') return '';
+
+    const numbers = placeholderNumbers([conversation.searchText]);
+    return shownText(sentence, conversation.names, numbers, (key, params) => this.translate.instant(key, params), false);
   }
 
   protected sentenceKey(conversation: ConversationOverview): ConversationText | null {
