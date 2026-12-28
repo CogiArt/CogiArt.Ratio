@@ -182,6 +182,13 @@ public sealed class OrchestrationRunLoop(
             }
         });
 
+    /// <summary>A call's result as the model gets it; a Dictor job tool's one also names its order or running job.</summary>
+    private static JsonObject ForModel(string functionName, McpClientCallResult result, OrchestrationToolset toolset)
+    {
+        var forModel = ToolResultForModel.Of(functionName, result, toolset.OfDictor(functionName));
+        return toolset.AnswersDictorJob(functionName) ? DictorOrderReference.Add(forModel, result) : forModel;
+    }
+
     /// <summary>
     /// The model's result of the owner's decision on one waiting call: declined, approved but interrupted after which it may have run
     /// (the library's fixed notice only), approved with the library's result (filtered like every result), or no result (the library's
@@ -192,7 +199,7 @@ public sealed class OrchestrationRunLoop(
         {
             { Approved: false } => ToolResultForModel.Plain(name, ToolResultForModel.DeclinedOutcome, OrchestrationTexts.DeclinedByOwner),
             { Interruption: ConfirmationInterruption.MayHaveRun } => ToolResultForModel.OutcomeUnknown(name, app),
-            { Result: { } result } => ToolResultForModel.Of(name, result, toolset.OfDictor(name)),
+            { Result: { } result } => ForModel(name, result, toolset),
             _ => ToolResultForModel.Plain(name, McpClientCallOutcome.PendingNotFound.ToString(), McpClientCallTexts.PendingNotFound),
         };
 
@@ -511,7 +518,7 @@ public sealed class OrchestrationRunLoop(
 
         var forModel = job.Notice == CallNoticeKind.DoneReadInApp
             ? ToolResultForModel.DoneTooLong(name)
-            : ToolResultForModel.Of(name, job.Result, state.Toolset.OfDictor(name));
+            : ForModel(name, job.Result, state.Toolset);
         return new RoundSlot(name, null, forModel);
     }
 
