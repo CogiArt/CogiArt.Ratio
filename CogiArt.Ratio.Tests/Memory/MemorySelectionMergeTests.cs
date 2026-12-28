@@ -56,6 +56,15 @@ public class MemorySelectionMergeTests
     }
 
     [Test]
+    public void Meaning_never_picks_an_item_of_pasted_text()
+    {
+        var pasted = Item();
+        pasted.Origin = MemoryItemOrigin.PastedByCommand;
+
+        Merge([], [new(pasted.Id, Close)], [pasted]).Matches.ShouldBeEmpty();
+    }
+
+    [Test]
     public void A_hit_at_the_cut_off_counts()
     {
         var item = Item();

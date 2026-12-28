@@ -8,7 +8,8 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <summary>
 /// Adds the meaning hits to the keyword selection. The keyword matches stay as they are and come first, so none is ever pushed out;
 /// meaning only fills the places left, closest first, at most <see cref="MemoryMeaningLimits.MaxItems"/>, from the cut-off up, and only
-/// with active project or decision items (preferences and rules are always in the prompt anyway). Pure.
+/// with active project or decision items (preferences and rules are always in the prompt anyway), never one of pasted text: that one
+/// comes only by keyword. Pure.
 /// </summary>
 public static class MemorySelectionMerge
 {
@@ -20,7 +21,7 @@ public static class MemorySelectionMerge
         MemorySelectionResult byKeyword, IReadOnlyList<MemoryVectorHit> hits, IReadOnlyList<MemoryItem> activeItems, int maxItems)
     {
         var chosen = byKeyword.Matches.Select(match => match.Item.Id).ToHashSet();
-        var candidates = activeItems.Where(item => MemoryKinds.IsAnchored(item.Kind) && !chosen.Contains(item.Id))
+        var candidates = activeItems.Where(item => MemoryKinds.IsAnchored(item.Kind) && !MemoryOrigins.IsPasted(item.Origin) && !chosen.Contains(item.Id))
             .ToDictionary(item => item.Id);
         var free = Math.Max(0, Math.Min(MemoryMeaningLimits.MaxItems, maxItems - byKeyword.Matches.Count));
         var byMeaning = hits
