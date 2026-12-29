@@ -74,7 +74,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
-   **One exception, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
+   **First of two further readers, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
    default, only the owner turns it on), a background reading sends the owner's own speech of answered runs from several
    conversations to the model of the memory pass, at most one reading in seven days (how often one message can go: "Weekly reading"). A message with any segment
    that is not `Speech` stays out whole; answers, tool results and drafts never enter; the second question, asked only when there is a candidate,
@@ -83,7 +83,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    passes a second question on forbidden subjects (health, faith, politics, love life, origin, money troubles); an unclear answer
    counts as forbidden. Guards: `ReadingIsolationGuardTests`, `ReadingFilterTests`, `ReadingWordingTests`, `ReadingCallTests`, `LongTurnDueTests`,
    `ReadingApiTests`, `ReadingReviewTests`, `ReadingMigrationGuardTests`, `MemoryActivationGuardTests`.
-   **One more reader, by the owner's click only (2026-12-29):** the button that carries details from a conversation to the card «Über mich»
+   **Second further reader, by the owner's click only (2026-12-29):** the button that carries details from a conversation to the card «Über mich»
    sends the owner's own speech segments of that one conversation to the model once more (`AboutMeModelReader`), to fill what the code
    cannot read itself. Pasted text, answers and tool results stay out; a value read by the code wins; street and phone have no field;
    nothing is logged and nothing is stored: the values only fill empty fields of the card, and the owner saves there. The page says
@@ -381,7 +381,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   no tool role).
 - **The day** (`PromptDay`, `OrchestrationTexts.TodayLine`): the last line of the system prompt, with or without connections, names
   weekday, date and time zone of the run's start (the owner's newest message; exact to the day, no clock time). It says that earlier
-  messages can be older, that "tomorrow" in pasted text or tool results is not counted from today, and that the zone is the machine's,
+  messages can be older, that "tomorrow" in pasted text or tool results is not counted from today unless a date stands with it (the weather gives one), and that the zone is the machine's,
   not a place the owner is in. The zone is `TimeProvider.LocalTimeZone`, that of the computer Ratio runs on, not of the owner's browser.
   It is written as an IANA id where the platform gives one; from a Windows zone that is the representative city (a Swiss PC on
   "W. Europe Standard Time" reads `Europe/Berlin`). A server uses its system zone unless `TZ` is set; one of the two has to be the
@@ -767,7 +767,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   that decides what counts as typed. `TypedEditTracker` and `isTypedEdit` read the input events (the inserted part must be what the
   event reports; a composition must keep the words around it; a delete must insert nothing; all else is pasted), a mirror of the
   library's rules, which it does not export (wish: CogiArt.Common does). `TYPED_EDIT_KIND` takes the kind of the origin `Typed`
-  from the mapping table; `rule6-speech-origin.guard.spec.ts` keeps that in the typed-edit helper and the two editors. A text that
+  from the mapping table; `rule6-speech-origin.guard.spec.ts` keeps that in the typed-edit helper and the three editors. A text that
   was not typed makes the item's origin pasted (only a changed text; typing never turns it back).
 - **System prompt:** the active items as a block after the hard rules (`MemoryPromptBlock`, heading in `MemoryTexts`), each item at
   most 300 characters, the block at most 6,000 (an item of pasted origin ends with "(source: pasted by the owner)", as in the selected
