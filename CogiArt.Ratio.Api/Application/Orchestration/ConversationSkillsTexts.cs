@@ -26,7 +26,7 @@ public static class ConversationSkillsTexts
     public const string Deleting =
         "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
         "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht, " +
-        "außer offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.";
+        "ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
     public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Darf ich fragen?"];
@@ -42,7 +42,7 @@ public static class ConversationSkillsTexts
         CultureInfo.InvariantCulture,
         $"{(keptDays is { } days ? string.Format(CultureInfo.InvariantCulture, RetentionKnown, days) : RetentionUnknown)}" +
         $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
-        $"Anders die Vermutungen aus dem wöchentlichen Nachlesen: Eine offene verschwindet auch mit ihrem Gespräch; " +
+        $"Anders die Vermutungen aus der wöchentlichen Lesung: Eine offene verschwindet auch mit ihrem Gespräch; " +
         $"abgelehnte sind dort nicht einzeln aufgeführt und werden nach {ReadingLimits.DeclinedMinDays} Tagen gelöscht, " +
         $"oder nach der Aufbewahrungszeit der Gespräche, wenn diese länger ist. " +
         $"Ein Protokoll der Aktionen ohne Inhalte bleibt {ActionRecordLimits.RetentionDays} Tage; " +

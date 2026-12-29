@@ -104,7 +104,7 @@ export class MemoryPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (overview) => {
-          if (epoch === this.overviewEpoch) this.overview.set(overview);
+          if (epoch === this.overviewEpoch) this.take(overview);
         },
         error: (error: unknown) => {
           if (epoch === this.overviewEpoch) this.errorKey.set(memoryErrorKey(error));
@@ -114,6 +114,7 @@ export class MemoryPageComponent implements OnInit {
 
   take(overview: MemoryOverview): void {
     this.overviewEpoch++;
+    this.errorKey.set(null);
     this.overview.set(overview);
   }
 

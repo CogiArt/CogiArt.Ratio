@@ -76,8 +76,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
    **One exception, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
    default, only the owner turns it on), a background reading sends the owner's own speech of answered runs from several
-   conversations to the model of the memory pass once more, at most once in seven days. A message with any segment that is not
-   `Speech` stays out whole; answers, tool results and drafts never enter; the second question, asked only when there is a candidate,
+   conversations to the model of the memory pass, at most one reading in seven days (how often one message can go: "Weekly reading"). A message with any segment
+   that is not `Speech` stays out whole; answers, tool results and drafts never enter; the second question, asked only when there is a candidate,
    also gets the active project entries and the earlier guesses, never an entry made from pasted text. It creates only guesses
    without effect: no prompt, selection or pass reads them. Only the owner's click on the memory page makes an item. Every guess
    passes a second question on forbidden subjects (health, faith, politics, love life, origin, money troubles); an unclear answer

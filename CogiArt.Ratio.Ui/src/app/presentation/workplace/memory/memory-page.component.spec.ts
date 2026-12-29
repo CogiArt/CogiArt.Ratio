@@ -417,4 +417,19 @@ describe('MemoryPageComponent', () => {
 
     expect(active()).toEqual(['Kept before.']);
   });
+
+  it('takes the error of a failed first load away when a later read arrives', () => {
+    const { fixture, controller, active } = yesOnAGuess();
+    controller.expectOne('/api/memory').flush(null, { status: 500, statusText: 'Server Error' });
+    expect(fixture.componentInstance.errorKey()).not.toBeNull();
+
+    controller.expectOne(`${GUESSES_URL}/${GUESS_ID}/yes`).flush(null, { status: 404, statusText: 'Not Found' });
+    controller.expectOne(GUESSES_URL).flush({ guesses: [] });
+    controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem({ text: 'Kept before.' })]));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.errorKey()).toBeNull();
+    expect(active()).toEqual(['Kept before.']);
+  });
 });
