@@ -33,6 +33,46 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task Counting_the_waiting_ones_leaves_an_overdue_row_as_it_is_and_takes_the_boundary_as_the_expiry_does()
+    {
+        var now = Start.UtcDateTime;
+        var atBoundary = await SeedWaitingAsync(now);
+        var overdue = await SeedWaitingAsync(now.AddMilliseconds(-1));
+        await SeedWaitingAsync(now.AddDays(1));
+
+        (await Store().CountWaitingAsync(Owner, CancellationToken.None)).ShouldBe(2);
+
+        await using (var context = TestDatabase.CreateContext())
+        {
+            var row = await context.Set<MemoryCandidate>().SingleAsync(candidate => candidate.Id == overdue);
+            row.Status.ShouldBe(MemoryCandidateStatus.Waiting);
+            row.DecidedUtc.ShouldBeNull();
+            row.CreatedUtc.ShouldBe(now);
+            row.ExpiresUtc.ShouldBe(now.AddMilliseconds(-1));
+        }
+
+        var listed = (await Store().OverviewAsync(Owner, CancellationToken.None)).Candidates
+            .Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting).ToList();
+        listed.Count.ShouldBe(2);
+        listed.Select(candidate => candidate.Id).ShouldContain(atBoundary);
+        (await Store().CountWaitingAsync(Owner, CancellationToken.None)).ShouldBe(listed.Count);
+    }
+
+    private static async Task<Guid> SeedWaitingAsync(DateTime expiresUtc)
+    {
+        var candidate = new MemoryCandidate
+        {
+            Id = Guid.NewGuid(), OwnerId = Owner, Kind = MemoryKind.Preference, ProposedText = "Text " + Guid.NewGuid(), OriginQuote = "Original",
+            Origin = MemoryCandidateOrigin.Proposed, ConversationId = Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting,
+            CreatedUtc = Start.UtcDateTime, ExpiresUtc = expiresUtc,
+        };
+        await using var context = TestDatabase.CreateContext();
+        context.Add(candidate);
+        await context.SaveChangesAsync();
+        return candidate.Id;
+    }
+
+    [Test]
     public async Task A_command_item_is_stored_active_with_its_dates()
     {
         var result = await Store().ActivateItemAsync(Command("Address customers formally."), CancellationToken.None);

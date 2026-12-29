@@ -19,6 +19,9 @@ internal sealed class FailingMemoryStore : IMemoryStore
     public Task<IReadOnlyList<MemoryCandidate>> RecentRejectionsAsync(int ownerId, int limit, CancellationToken cancellationToken) =>
         Fail<IReadOnlyList<MemoryCandidate>>();
 
+    public Task<int> CountWaitingAsync(int ownerId, CancellationToken cancellationToken) =>
+        Fail<int>();
+
     public Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken) =>
         Fail<IReadOnlyList<MemoryCandidate>>();
 

@@ -737,8 +737,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   itself is down the run stops as it does today.
 - **Number at the navigation:** the memory's icon carries the number of suggestions that wait (what the page lists as waiting, 0 shows
   nothing), from every overview the UI gets and else from `GET api/memory/waiting` (`{count}` only; a restricted session asks nothing
-  and is refused). It is read again on the events the shell already has (other windows, visibility, a settled memory pass, a frame's
-  looks), never by an own timer; a failed read keeps the last number.
+  and is refused). It is read again at once on the events the shell already has (start, other windows, visibility, a settled
+  memory pass) and on a frame's looks at most every 30 s, never by an own timer; a failed read keeps the last number. The route only
+  counts (`CountWaitingAsync`): it leaves overdue cards out and writes and locks nothing.
 - **Owner routes** (cookie scheme, recovery gate, no-store, writes with the guard header): `GET api/memory` (items, candidates,
   counts); `POST api/memory/candidates/{id}/decision` `{decision: Accept|Change|Reject, text?}` (an undefined `decision` value is
   refused with 400); `DELETE api/memory/candidates/{id}` (rejected or expired only); `PUT api/memory/items/{id}` `{text}`;

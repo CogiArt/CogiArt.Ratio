@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <summary>
 /// The memory's storage, per owner. Activation is the only way an item becomes active; it is called only by the owner's memory route
 /// (the owner's click) and by the pass for an explicit command in the owner's speech (<c>MemoryActivationGuardTests</c>). Every method
-/// that lists, finds or offers candidates first sets candidates past their expiry to Expired (no background job); <c>CurrentAsync</c>, the read of a run view, writes nothing and only leaves overdue cards out.
+/// that lists, finds or offers candidates first sets candidates past their expiry to Expired (no background job); <c>CurrentAsync</c>, the read of a run view, and <c>CountWaitingAsync</c> write nothing and only leave overdue cards out.
 /// </summary>
 public interface IMemoryStore
 {
@@ -17,6 +17,9 @@ public interface IMemoryStore
     Task<IReadOnlyList<MemoryCandidate>> RecentRejectionsAsync(int ownerId, int limit, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken);
+
+    /// <summary>How many <see cref="WaitingCandidatesAsync"/> would list; a pure count that expires and locks nothing.</summary>
+    Task<int> CountWaitingAsync(int ownerId, CancellationToken cancellationToken);
 
     /// <summary>The ids of every candidate that came from the conversation, decided ones included.</summary>
     Task<IReadOnlyList<Guid>> ConversationCandidateIdsAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken);

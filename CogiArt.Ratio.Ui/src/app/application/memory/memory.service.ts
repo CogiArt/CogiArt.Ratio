@@ -6,14 +6,15 @@
  * request guard header is added by the app's interceptor.
  * It also holds the number of suggestions that wait for the owner, for the memory's place in the navigation: every overview that passes
  * here sets it, recountOpen() reads the number alone (a background request; a restricted session asks nothing; a failed or overtaken
- * read changes nothing) and forgetOpen() empties it when the session ends.
+ * read changes nothing) and forgetOpen() empties it when the session ends. recountOnLook() is the same read for the looks of a
+ * surrounding frame, which come every few seconds: only when the last read is LOOK_RECOUNT_INTERVAL_MS old and none is on its way.
  * @param openSuggestions - The waiting suggestions as last heard, 0 before and without a session
  */
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { kcBackgroundContext, KcSessionRestrictionService } from '@cogiart/common/core';
-import { MonoTypeOperatorFunction, Observable, tap } from 'rxjs';
-import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WAITING_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
+import { finalize, MonoTypeOperatorFunction, Observable, tap } from 'rxjs';
+import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, LOOK_RECOUNT_INTERVAL_MS, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WAITING_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
 import { waitingSuggestions } from '../../domain/helpers/overview.helper';
 import { MemoryChange } from '../../domain/models/memory/memory-change.interface';
 import { MemoryOverview } from '../../domain/models/memory/memory-overview.interface';
@@ -26,8 +27,15 @@ export class MemoryService {
   private readonly restriction = inject(KcSessionRestrictionService);
   private readonly open = signal(0);
   private openEpoch = 0;
+  private lastReadAt = 0;
+  private readsOnTheWay = 0;
 
   readonly openSuggestions = this.open.asReadonly();
+
+  recountOnLook(): void {
+    if (this.readsOnTheWay > 0 || Date.now() - this.lastReadAt < LOOK_RECOUNT_INTERVAL_MS) return;
+    this.recountOpen();
+  }
 
   recountOpen(): void {
     if (this.restriction.restricted()) {
@@ -36,7 +44,10 @@ export class MemoryService {
     }
 
     const epoch = ++this.openEpoch;
-    this.http.get<MemoryWaitingCount>(`${MEMORY_PATH}/${WAITING_SEGMENT}`, { context: kcBackgroundContext(true) }).subscribe({
+    this.lastReadAt = Date.now();
+    this.readsOnTheWay++;
+    const read = this.http.get<MemoryWaitingCount>(`${MEMORY_PATH}/${WAITING_SEGMENT}`, { context: kcBackgroundContext(true) });
+    read.pipe(finalize(() => this.readsOnTheWay--)).subscribe({
       next: ({ count }) => {
         if (epoch === this.openEpoch) this.open.set(count);
       },

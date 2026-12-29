@@ -18,6 +18,9 @@ internal sealed class KeywordsInvalidMemoryStore(IMemoryStore inner) : IMemorySt
     public Task<IReadOnlyList<MemoryCandidate>> RecentRejectionsAsync(int ownerId, int limit, CancellationToken cancellationToken) =>
         inner.RecentRejectionsAsync(ownerId, limit, cancellationToken);
 
+    public Task<int> CountWaitingAsync(int ownerId, CancellationToken cancellationToken) =>
+        inner.CountWaitingAsync(ownerId, cancellationToken);
+
     public Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken) =>
         inner.WaitingCandidatesAsync(ownerId, cancellationToken);
 

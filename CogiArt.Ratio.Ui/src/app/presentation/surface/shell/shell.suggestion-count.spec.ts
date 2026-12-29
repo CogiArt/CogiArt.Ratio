@@ -8,7 +8,7 @@ import { KC_BACKGROUND_REQUEST, KcSessionRestrictionService } from '@cogiart/com
 import { KcElsewhereService } from '@cogiart/common/frame';
 import { Subject } from 'rxjs';
 import { MemoryService } from '../../../application/memory/memory.service';
-import { EMPTY_RUN_MEMORY, MEMORY_PENDING } from '../../../domain/constants/memory.constants';
+import { EMPTY_RUN_MEMORY, LOOK_RECOUNT_INTERVAL_MS, MEMORY_PENDING } from '../../../domain/constants/memory.constants';
 import { POLL_INTERVAL_MS } from '../../../domain/constants/run.constants';
 import { RunMemory } from '../../../domain/models/memory/run-memory.interface';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
@@ -64,7 +64,7 @@ describe('ShellComponent, the number of waiting suggestions at the memory', () =
     expect(shown(app)).toBeNull();
   });
 
-  it('reads it again when another window says something, the window is looked at and the main page says so', async () => {
+  it('reads it again at once when another window says something, the window becomes visible and the main page says so', async () => {
     const app = await mount();
     await answer(app, 1);
     const events: (() => void)[] = [
@@ -72,7 +72,6 @@ describe('ShellComponent, the number of waiting suggestions at the memory', () =
       () => channel.cardWaiting.next(),
       () => channel.cardSettled.next(),
       () => channel.cleared.next(),
-      () => looks.next(),
       () => document.dispatchEvent(new Event('visibilitychange')),
       () => (app.fixture.debugElement.query(By.directive(MainPageComponent)).componentInstance as MainPageComponent).suggested.emit(),
     ];
@@ -98,6 +97,40 @@ describe('ShellComponent, the number of waiting suggestions at the memory', () =
     await answer(app, 2);
 
     expect(shown(app)).toBe('2');
+  });
+
+  it('reads by the looks of a frame at most every half minute, and never over a read on its way', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const app = await mount();
+      await answer(app, 1);
+
+      vi.advanceTimersByTime(LOOK_RECOUNT_INTERVAL_MS - 1);
+      looks.next();
+      expect(counted()).toEqual([]);
+
+      channel.cardSettled.next();
+      await answer(app, 2);
+      vi.advanceTimersByTime(LOOK_RECOUNT_INTERVAL_MS - 1);
+      looks.next();
+      expect(counted()).toEqual([]);
+
+      vi.advanceTimersByTime(1);
+      looks.next();
+      const [slow] = counted();
+      vi.advanceTimersByTime(LOOK_RECOUNT_INTERVAL_MS * 3);
+      looks.next();
+      expect(counted()).toEqual([]);
+      slow.flush({ count: 3 });
+      await settle(app);
+      expect(shown(app)).toBe('3');
+
+      looks.next();
+      await answer(app, 4);
+      expect(shown(app)).toBe('4');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('follows every overview the memory answers with: read, decision and deletion', async () => {

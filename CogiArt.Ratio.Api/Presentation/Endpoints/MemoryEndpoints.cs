@@ -40,7 +40,7 @@ public static class MemoryEndpoints
         Results.Ok(await memory.OverviewAsync(owner.Value, cancellationToken));
 
     private static async Task<IResult> WaitingCountAsync(IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
-        Results.Ok(new MemoryWaitingCount((await memory.WaitingCandidatesAsync(owner.Value, cancellationToken)).Count));
+        Results.Ok(new MemoryWaitingCount(await memory.CountWaitingAsync(owner.Value, cancellationToken)));
 
     private static IResult VectorStatus(MemoryVectorStatus status, IEmbeddingModel model) =>
         Results.Ok(new MemoryVectorStatusView(status.State, model.IsAvailable, status.ExtensionVersion));

@@ -10,7 +10,7 @@
  * (waiting cards, apps to check, what is missing before the next request).
  * The memory's place in the rail carries the number of suggestions that wait for the owner (MemoryService): read when the frame starts,
  * when the window becomes visible, on every signal of the other windows about the conversation, when the main page says the memory may
- * hold new ones and, inside a frame around several apps, with each of its looks; emptied at sign-out.
+ * hold new ones and, inside a frame around several apps, with its looks, though by them at most every 30 seconds; emptied at sign-out.
  * As the main window it listens to the client shell, so that a jump from another app's settings or profile reaches Ratio's page. The main page "Ratio" is part of the frame, not a routed page: it stays
  * mounted and only its content is hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a
  * running run survive a visit to another page. Its input bar stays on every page, with room below the content (barSpace), not in the
@@ -174,7 +174,7 @@ export class ShellComponent {
       .looks.pipe(takeUntilDestroyed())
       .subscribe(() => {
         this.store.load(true);
-        this.memory.recountOpen();
+        this.memory.recountOnLook();
       });
     effect(() => {
       const main = this.onMainPage();

@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Linq.Expressions;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -12,7 +13,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 /// The memory tables of Ratio's database (scoped, one database context) and the only code that sets an item active: text 1-300
 /// characters, no duplicate of an active text (over every kind), the always-on items (preference, rule) within the items block cap and the anchored items (project, decision) within their own count cap, keywords that fit the kind, a changed text that was not typed or dictated making the item's origin pasted (never back), a waiting candidate marked Accepted or Changed, a
 /// replaced item withdrawn with the id of its successor, all in one save. A proposal is dropped when the owner has decided on its text before, whenever that was: an active or withdrawn item, a waiting, kept, changed or rejected card. Only a replaced item (and its card) and a lapsed card do not count, because the owner may go back to them. A change proposal whose replaced item was edited or withdrawn after the card was made is
-/// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired (under the owner lock) whenever candidates are listed, found, offered or the overview is read;
+/// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired (under the owner lock) whenever candidates are listed, found, offered or the overview is read (<c>CountWaitingAsync</c> only counts: it leaves overdue ones out and writes and locks nothing);
 /// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
 /// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. Only proposals of the conversation itself are offered, at most <see cref="MemoryLimits.OffersPerConversation"/> as cards, each once, earlier unshown ones first and then in the order the pass named them; how many proposals the conversation has decides its dose (<see cref="MemoryDose"/>, never lower than one stored on a candidate that still exists), and from the collecting card on no further proposal is a card. Unoffered facts about the owner are all offered, from whatever conversation.
 /// </summary>
@@ -41,6 +42,15 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting)
             .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
             .ToListAsync(cancellationToken);
+    }
+
+    public Task<int> CountWaitingAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        var overdue = Overdue(Now());
+        return db.Set<MemoryCandidate>()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting)
+            .Where(Expression.Lambda<Func<MemoryCandidate, bool>>(Expression.Not(overdue.Body), overdue.Parameters))
+            .CountAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Guid>> ConversationCandidateIdsAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
@@ -493,12 +503,15 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
     {
         var now = Now();
         await db.Set<MemoryCandidate>()
-            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting && candidate.ExpiresUtc < now)
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting)
+            .Where(Overdue(now))
             .ExecuteUpdateAsync(
                 set => set.SetProperty(candidate => candidate.Status, MemoryCandidateStatus.Expired)
                     .SetProperty(candidate => candidate.DecidedUtc, (DateTime?)now),
                 cancellationToken);
     }
+
+    private static Expression<Func<MemoryCandidate, bool>> Overdue(DateTime now) => candidate => candidate.ExpiresUtc < now;
 
     private static MemoryKindCounts KindCounts(MemoryKind kind, IReadOnlyDictionary<MemoryCandidateStatus, int> byStatus)
     {
