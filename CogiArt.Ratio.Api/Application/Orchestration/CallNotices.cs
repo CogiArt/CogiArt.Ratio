@@ -33,6 +33,11 @@ public static class CallNotices
         McpClientCallOutcome.TooManyPendingCalls, McpClientCallOutcome.ServerChanged,
     ];
 
+    /// <summary>True for an outcome the library gives a call only when it did not run.</summary>
+    public static bool DidNotRun(McpClientCallOutcome outcome) =>
+        Refused.Contains(outcome) || NotReached.Contains(outcome) || NotSent.Contains(outcome)
+        || outcome is McpClientCallOutcome.PendingNotFound or McpClientCallOutcome.PollNotAllowed or McpClientCallOutcome.NoRunningJob;
+
     /// <param name="pending">The confirmation card the owner decided on</param>
     /// <param name="decision">The decision and what it came to</param>
     public static CallNoticeView? OfDecision(PendingConfirmationView pending, OwnerDecisionOutcome decision) =>

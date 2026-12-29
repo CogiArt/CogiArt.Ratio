@@ -4,6 +4,7 @@ using System.Text.Json;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Store;
+using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -14,7 +15,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// the parameters are the accepted input schema's <c>properties</c> and <c>required</c> (the library's provider clients build the
 /// object schema around them). For a job tool of a Dictor connection (<see cref="DictorJobProtocol.JobTools"/>) it also knows the key of
 /// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself;
-/// the app and tool behind every key, for the owner's notices about a call,
+/// the app and tool behind every key, for the owner's notices about a call, its connection, known app and accepted argument names for the
+/// record of actions,
 /// which tool is the weather of a Visus connection, and Dictor's web address behind a <c>create_draft</c> tool, for the owner's note about the draft.
 /// </summary>
 public sealed class OrchestrationToolset
@@ -33,12 +35,15 @@ public sealed class OrchestrationToolset
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
     private readonly Dictionary<string, DictorTarget?> _draftTargets;
+    private readonly Dictionary<string, (Guid Connection, ActionKnownApp? App)> _connections;
 
     private OrchestrationToolset(
         IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, HashSet<string> dictorKeys, HashSet<string> weatherKeys,
         Dictionary<string, string> jobWaitKeys,
-        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys, HashSet<string> visusKeys, HashSet<string> ownKeys)
+        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys, HashSet<string> visusKeys, HashSet<string> ownKeys,
+        Dictionary<string, (Guid Connection, ActionKnownApp? App)> connections)
     {
+        _connections = connections;
         _ownKeys = ownKeys;
         _visusKeys = visusKeys;
         _nameKeys = nameKeys;
@@ -52,7 +57,7 @@ public sealed class OrchestrationToolset
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -100,7 +105,13 @@ public sealed class OrchestrationToolset
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
         var nameKeys = catalog.Tools.Where(tool => apps.GivesNames(tool.ConnectionId)).Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
-        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys, ownKeys);
+        var connections = new Dictionary<string, (Guid Connection, ActionKnownApp? App)>(StringComparer.Ordinal);
+        foreach (var tool in catalog.Tools)
+        {
+            connections[tool.ToolKey] = (tool.ConnectionId, RecordedApp(apps.AppOf(tool.ConnectionId)));
+        }
+
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys, ownKeys, connections);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -143,6 +154,26 @@ public sealed class OrchestrationToolset
     /// <summary>The connection (app) name and the tool's name behind an offered function name.</summary>
     public (string App, string Tool) TargetOf(string functionName) =>
         _targets.TryGetValue(functionName, out var target) ? target : (string.Empty, functionName);
+
+    /// <summary>The connection behind an offered function name, or null.</summary>
+    public Guid? ConnectionOf(string functionName) => _connections.TryGetValue(functionName, out var found) ? found.Connection : null;
+
+    /// <summary>The known app behind an offered function name (by the server name), or null.</summary>
+    public ActionKnownApp? KnownAppOf(string functionName) => _connections.GetValueOrDefault(functionName).App;
+
+    /// <summary>The properties of the accepted input schema of an offered tool.</summary>
+    public IReadOnlySet<string> ArgumentNamesOf(string functionName) =>
+        Functions.Where(function => string.Equals(function.Name, functionName, StringComparison.Ordinal))
+            .SelectMany(function => function.Parameters.Keys)
+            .ToHashSet(StringComparer.Ordinal);
+
+    private static ActionKnownApp? RecordedApp(string? app) => app switch
+    {
+        RatioKnownApps.Auditus => ActionKnownApp.Auditus,
+        RatioKnownApps.Dictor => ActionKnownApp.Dictor,
+        RatioKnownApps.Visus => ActionKnownApp.Visus,
+        _ => null,
+    };
 
     private static LLMFunction Function(McpClientToolDescriptor tool)
     {

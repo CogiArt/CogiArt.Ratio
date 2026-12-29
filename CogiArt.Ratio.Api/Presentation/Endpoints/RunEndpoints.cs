@@ -5,6 +5,7 @@ using CogiArt.Common.Api.Auth.Web;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using Microsoft.Extensions.Options;
 using JsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
@@ -41,7 +42,8 @@ public static class RunEndpoints
 
     private static IResult Conversations(HttpContext http, OrchestrationService orchestration) =>
         Results.Ok(new ConversationList(
-            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), KcConversationRetention.Days));
+            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), KcConversationRetention.Days,
+            ActionRecordLimits.RetentionDays));
 
     private static async Task<IResult> AboutMeAsync(Guid conversationId, OrchestrationService orchestration, CancellationToken cancellationToken) =>
         await orchestration.AboutMePrefillAsync(conversationId, cancellationToken) is { } prefill ? Results.Ok(prefill) : Results.NotFound();

@@ -6,6 +6,7 @@
  * and once after the first waiting card ran out. reset() empties everything after a sign-out or when the session ends.
  * @param conversations - The list, newest and unfinished first
  * @param keptDays - How many days after its last message a conversation is deleted
+ * @param recordDays - How many days an entry of the record of actions stays
  * @param loaded - True once a list arrived
  * @param failed - True when the last read failed
  * @param query - The search text of the header
@@ -33,6 +34,7 @@ export class ConversationsStore {
 
   readonly conversations = signal<readonly ConversationOverview[]>([]);
   readonly keptDays = signal<number | null>(null);
+  readonly recordDays = signal<number | null>(null);
   readonly loaded = signal(false);
   readonly failed = signal(false);
   readonly query = signal('');
@@ -70,6 +72,7 @@ export class ConversationsStore {
     clearTimeout(this.timer);
     this.conversations.set([]);
     this.keptDays.set(null);
+    this.recordDays.set(null);
     this.loaded.set(false);
     this.failed.set(false);
     this.query.set('');
@@ -79,6 +82,7 @@ export class ConversationsStore {
   private take(list: ConversationList): void {
     this.conversations.set(list.conversations);
     this.keptDays.set(list.keptDays);
+    this.recordDays.set(list.recordDays);
     this.loaded.set(true);
     this.failed.set(false);
     this.schedule(list.conversations);

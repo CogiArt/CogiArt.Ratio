@@ -445,8 +445,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `Orchestration:EmergencyNumbers` (default empty: line left out) is the text of the line "Notruf". The skills are text for the
   model, no limit is enforced by them. Change storing, remembering or deleting, and the state lines must follow. Tests:
   `ConversationSkillsTests`, `ConversationSkillsApiTests`.
-- Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
-  carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
+- Runs live in memory (`OrchestrationRunStore`) and are stored with their conversation (`ConversationArchive`): a restart brings them back,
+  an unfinished one as interrupted; the library's own runs and waiting cards are lost. A working run is never pruned. Logs
+  carry run ids, counts and outcomes only; the library audits every tool call, job waits included. Ratio also keeps its own content-free
+  record of the model's tool calls (see "Record of actions").
 
 - **Check of foreign text (2026-12-23): an instruction to the model, nothing more.** `OrchestrationTexts.ForeignTextInstruction` stands in every
   system prompt after the hard rules and before the memory blocks (always, because tool results arrive later in the run). It asks the
@@ -726,7 +728,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   Any other `409` refusal on a card in the run view makes the page re-read that run's memory part; the re-read gives current data
   because the server filters it (see "Run view"; not for a run still `None` or `Pending`). Hiding the main page may lose the
   scroll position of the conversation (not measured). The memory page shows the share of kept proposals (kept ÷
-  proposed over proposals only, "no proposals yet" at zero) and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
+  proposed over proposals only, "no proposals yet" at zero), the section "record of actions" (`ratio-action-record`, see "Record of
+  actions") and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
   the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Cards are `role="group"` with accessible
   names and every button has an aria-label including the card text. The request segment type `RequestSegmentKind` allows only
   `Speech` and `Pasted` (the view type may keep `Unclassified`). The memory page has its own "memory full" text without the pointer to
@@ -1249,10 +1252,11 @@ taking or giving text.**
   `/ratio?conversation=current` is the current conversation, `?conversation=<conversationId>` a finished other one (read only, its own
   `RunConversationService` and log `ratio-past-log`; the input bar stays). The main page stays mounted: the current conversation is only
   `[hidden]` while the list shows, so runs, cards, traces and the unsent text survive, and showing it holds a waiting card's buttons.
-- `GET api/conversations` (owner cookie, no-store): every conversation still held, working or waiting first, plus `keptDays`. Reading it
+- `GET api/conversations` (owner cookie, no-store): every conversation still held, working or waiting first, plus `keptDays` and `recordDays`
+  (see "Record of actions"). Reading it
   never counts as activity (`ConversationListApiTests`). A recovery session gets only the current conversation. No model call.
   **What is stored is seen and can be deleted:** a conversation closed by "New conversation" stays listed (`closed: true`) until it
-  expires, can be read and deleted, but not continued (`POST api/runs` with one of its closed runs answers `404`). The current one
+  expires, can be read and deleted (with its rows in the record of actions), but not continued (`POST api/runs` with one of its closed runs answers `404`). The current one
   carries the chip "Current".
 - **Only real states.** Chips: waiting for your yes, working, task (Ratio asked to confirm a write), please check (unknown outcome),
   not carried out, cancelled, done. There is no "question" chip: nothing classifies a request that way. Filter: all, waiting, tasks,
@@ -1266,6 +1270,35 @@ taking or giving text.**
 - `cookie-only-session.guard.spec.ts` allows `sessionStorage` in exactly one library file, the reload after an update
   (`reload/kc-reload-after-update.service.ts`), and only with its reload marks key.
 - Screens: `docs/screens/conversations-*.png` (invented data). The older `ratio-shell-*.png` still show the previous header.
+
+## Record of actions (content-free, 2026-12-29)
+
+- Three tables (`action_runs`, `action_calls`, `action_call_arguments`; migration `ActionRecord`, only adds) with **no value**: ids,
+  times in UTC, enums (stored as numbers; those of `OrchestrationRunStatus` and `OrchestrationStopReason` are pinned), flags and
+  three capped strings: the tool name from the accepted catalogue (128), an argument name from the accepted input schema (64; any
+  other key is only counted, an unknown function has no tool name) and the name of the library's outcome (32). Never values,
+  results, answers, sentences, connection names, error messages or job and order ids, in the tables or in the log.
+- One row per tool call the model asks for, refused ones included; a run without a call leaves none; a poll of a job is no row, it
+  settles the row of its call. The row is stored at the attempt and updated when the call, the owner's click (Allow, Decline) or a
+  Dictor job ended; a card that runs out, a cancel and a restart leave "not run" (an expired card is stored at the next access of its
+  run, the next new request or the daily housekeeping; after a restart it says "not run" without "expired"). Two identical calls share
+  one card: the second row says so. "May have run" stands wherever Ratio does not know.
+- Per text argument, where the value stood at the moment of the call (flags, none = unknown): the owner's speech, pasted or
+  unclassified text, the data of earlier results as the model got them (never a withheld answer), remembered items of the prompt
+  (pasted origin apart), the owner's details, or a whole pseudonym placeholder. Exact match after collapsing blanks; values under 4 or
+  over 4000 characters, numbers, truth values, lists and objects are not compared; each place is searched up to 200 000 characters,
+  newest first (`ActionRecordLimits`). Summaries the history no longer carries are not searched (`history_cut` says so).
+- Kept 400 days from the run's start (`ActionRecordLimits.RetentionDays`, not a shared setting; daily housekeeping). Deleting a
+  conversation by hand removes its rows in the same transaction; a conversation that expires does not. "Delete the record" on the memory
+  page removes all (`DELETE api/memory/record`, `409` while a run works); `GET api/memory/record` gives `{count, keptDays}`. An owner
+  reset of the library deletes only its sign-in tables, so the record stays, like memory and conversations. A backup of the database
+  includes it.
+- **Nothing reads it** except that count and the deletion: no prompt, no memory pass, no selection, no view of rows
+  (`ActionRecordGuardTests`, the forbidden tokens of the two memory input guards). Evaluating it needs the owner's decision first.
+- A failure while building or storing a row never stops or changes a run and is logged by the exception type only
+  (`ActionRecorder`, `ActionRecordArchive`); storing is apart from the conversation's own write and gives up after 2 s. A row lost this
+  way stays lost or keeps its earlier state. Tests: `ActionRecordApiTests`, `ActionRecordOriginApiTests`, `ActionRecordContentApiTests`
+  (markers in neither table nor log).
 
 ## Main page layout
 

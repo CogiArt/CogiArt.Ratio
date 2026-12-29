@@ -6,6 +6,8 @@ using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Service;
 using CogiArt.Ratio.Api.Application.AboutMe;
+using CogiArt.Ratio.Api.Application.Actions;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Application.Memory;
 using Microsoft.Extensions.Options;
 
@@ -26,10 +28,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="connections">The library's connection list: a link to a draft is checked against it at every view</param>
 /// <param name="options">The caps</param>
 /// <param name="clock">The time source</param>
+/// <param name="record">The stored record of actions</param>
+/// <param name="actions">Collects the record of a run</param>
 /// <param name="logger">Ids only</param>
 public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
-    McpClientConnectionService connections, IConversationArchive archive, IAboutMeReader aboutMe, IOptions<RatioOrchestrationOptions> options, TimeProvider clock, ILogger<OrchestrationService> logger)
+    McpClientConnectionService connections, IConversationArchive archive, IAboutMeReader aboutMe, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
+    IActionRecordArchive record, ActionRecorder actions, ILogger<OrchestrationService> logger)
 {
     private RatioOrchestrationOptions Settings => options.Value;
 
@@ -60,6 +65,7 @@ public sealed class OrchestrationService(
         var launched = false;
         try
         {
+            await record.SaveChangedAsync();
             if (store.WaitingRunId(owner.Value) is { } waiting)
             {
                 return new OrchestrationStart(null, OrchestrationRefusal.ConfirmationWaiting, waiting);
@@ -119,9 +125,15 @@ public sealed class OrchestrationService(
     /// <param name="cancellationToken">Cancels the store read</param>
     public async Task<RunView?> FindAsync(Guid runId, int after, bool withMemory, CancellationToken cancellationToken)
     {
-        if (store.Find(runId, owner.Value)?.View(after) is not { } view)
+        if (store.Find(runId, owner.Value) is not { } state)
         {
             return null;
+        }
+
+        var view = state.View(after);
+        if (view.Status == OrchestrationRunStatus.Stopped)
+        {
+            await record.SaveAsync(state);
         }
 
         return await ViewAsync(view, withMemory, cancellationToken);
@@ -273,6 +285,29 @@ public sealed class OrchestrationService(
         }
     }
 
+    /// <summary>Records what the owner decided on a waiting call, before the library is asked to run or drop it.</summary>
+    /// <param name="lease">The decision started by <see cref="BeginDecisionAsync"/></param>
+    /// <param name="approved">True when the owner approved</param>
+    public Task NoteOwnerActAsync(OrchestrationDecisionLease lease, bool approved) =>
+        actions.OwnerActedAsync(lease.State, lease.PendingId, approved);
+
+    /// <summary>How many calls the record of actions holds and how long one stays.</summary>
+    public async Task<ActionRecordSummary> ActionRecordAsync(CancellationToken cancellationToken) =>
+        new(await record.CountAsync(owner.Value, cancellationToken), ActionRecordLimits.RetentionDays);
+
+    /// <summary>Deletes the owner's record of actions. Refused as busy while any run of the owner works.</summary>
+    public async Task<OrchestrationRefusal> DeleteActionRecordAsync()
+    {
+        using var lease = await store.TryEnterAsync(owner.Value);
+        if (lease is null)
+        {
+            return OrchestrationRefusal.Busy;
+        }
+
+        await record.DeleteAllAsync(owner.Value);
+        return OrchestrationRefusal.None;
+    }
+
     /// <summary>
     /// Continues the run in the background after the owner's decision: first records the owner's notice about the call (unknown outcome,
     /// not run with its confirmation used up, or refused; see <see cref="CallNotices.OfDecision"/>), so it is in the view this route
@@ -292,6 +327,8 @@ public sealed class OrchestrationService(
             state.AddCallNotice(notice);
         }
 
+        actions.Decided(state, pending.Id, decision);
+        await actions.StoreAsync(state);
         runner.Launch(state, lease.HandOver(), (loop, cancellation) => loop.DecidedAsync(state, pending, decision, cancellation));
         return await ViewAsync(state.View(), true, cancellationToken);
     }

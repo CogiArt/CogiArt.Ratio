@@ -7,6 +7,7 @@ using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Service;
+using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -236,7 +237,8 @@ public class MemoryRunViewCurrentTests
             services.GetRequiredService<OrchestrationRunStore>(), services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
             services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
             services.GetRequiredService<IAboutMeReader>(),
-            services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
+            services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(),
+            services.GetRequiredService<IActionRecordArchive>(), services.GetRequiredService<ActionRecorder>(), logger);
 
         var view = await service.FindAsync(run, 0, true, CancellationToken.None);
 
@@ -269,7 +271,8 @@ public class MemoryRunViewCurrentTests
             services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
             services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
             services.GetRequiredService<IAboutMeReader>(),
-            services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(), logger);
+            services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(),
+            services.GetRequiredService<IActionRecordArchive>(), services.GetRequiredService<ActionRecorder>(), logger);
 
         var view = await service.FindAsync(runId, 0, true, CancellationToken.None);
 

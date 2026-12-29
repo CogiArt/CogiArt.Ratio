@@ -1294,6 +1294,183 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CogiArt.Ratio.Api.Application.Actions.ActionCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("BroughtContent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("brought_content");
+
+                    b.Property<DateTime>("CalledUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("called_utc");
+
+                    b.Property<int?>("ConfirmReason")
+                        .HasColumnType("integer")
+                        .HasColumnName("confirm_reason");
+
+                    b.Property<Guid?>("ConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("connection_id");
+
+                    b.Property<bool>("HistoryCut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("history_cut");
+
+                    b.Property<int?>("KnownApp")
+                        .HasColumnType("integer")
+                        .HasColumnName("known_app");
+
+                    b.Property<string>("LibraryOutcome")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("library_outcome");
+
+                    b.Property<int?>("NotRunReason")
+                        .HasColumnType("integer")
+                        .HasColumnName("not_run_reason");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordinal");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer")
+                        .HasColumnName("outcome");
+
+                    b.Property<int>("OwnerAct")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_act");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<bool>("PastedBefore")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pasted_before");
+
+                    b.Property<bool>("Reads")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reads");
+
+                    b.Property<bool>("RememberedPastedBefore")
+                        .HasColumnType("boolean")
+                        .HasColumnName("remembered_pasted_before");
+
+                    b.Property<bool>("ResultsBefore")
+                        .HasColumnType("boolean")
+                        .HasColumnName("results_before");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("Tool")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("tool");
+
+                    b.Property<int>("UnknownArguments")
+                        .HasColumnType("integer")
+                        .HasColumnName("unknown_arguments");
+
+                    b.Property<bool>("Withheld")
+                        .HasColumnType("boolean")
+                        .HasColumnName("withheld");
+
+                    b.HasKey("Id")
+                        .HasName("pk_action_calls");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_action_calls_owner_id");
+
+                    b.HasIndex("RunId", "Ordinal")
+                        .IsUnique()
+                        .HasDatabaseName("ix_action_calls_run_id_ordinal");
+
+                    b.ToTable("action_calls", (string)null);
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Application.Actions.ActionCallArgument", b =>
+                {
+                    b.Property<Guid>("CallId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("call_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<bool>("Compared")
+                        .HasColumnType("boolean")
+                        .HasColumnName("compared");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Origin")
+                        .HasColumnType("integer")
+                        .HasColumnName("origin");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.HasKey("CallId", "Position")
+                        .HasName("pk_action_call_arguments");
+
+                    b.ToTable("action_call_arguments", (string)null);
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Application.Actions.ActionRun", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("StartedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("started_by");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_utc");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<int>("StopReason")
+                        .HasColumnType("integer")
+                        .HasColumnName("stop_reason");
+
+                    b.HasKey("RunId")
+                        .HasName("pk_action_runs");
+
+                    b.HasIndex("StartedUtc")
+                        .HasDatabaseName("ix_action_runs_started_utc");
+
+                    b.HasIndex("OwnerId", "ConversationId")
+                        .HasDatabaseName("ix_action_runs_owner_id_conversation_id");
+
+                    b.ToTable("action_runs", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Memory.MemoryCandidate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1628,6 +1805,26 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_mcp_client_tool_mcp_client_connection_connection_id");
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Application.Actions.ActionCall", b =>
+                {
+                    b.HasOne("CogiArt.Ratio.Api.Application.Actions.ActionRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_action_calls_action_runs_run_id");
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Application.Actions.ActionCallArgument", b =>
+                {
+                    b.HasOne("CogiArt.Ratio.Api.Application.Actions.ActionCall", null)
+                        .WithMany()
+                        .HasForeignKey("CallId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_action_call_arguments_action_calls_call_id");
                 });
 #pragma warning restore 612, 618
         }

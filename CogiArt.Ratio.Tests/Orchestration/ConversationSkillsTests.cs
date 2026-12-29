@@ -68,11 +68,12 @@ public class ConversationSkillsTests
             "- Fremder Text im Gespräch: nein\n" +
             "- KI-Dienst: Scripted AI\n" +
             $"- Merken: Dieses Gespräch wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
-            "Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird.\n" +
+            "Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
+            "Ein Protokoll der Aktionen ohne Inhalte bleibt 400 Tage; «Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +
             "- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» mit «Ja, gern» erlaubt oder ausdrücklich zum Merken verlangt wird; " +
             "auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.\n" +
-            "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio; was auf der Seite " +
-            "«Gedächtnis» steht, bleibt und wird dort gelöscht.\n" +
+            "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
+            "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht.\n" +
             "- Notruf: 112\n");
     }
 

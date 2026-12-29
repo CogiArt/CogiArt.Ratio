@@ -29,6 +29,7 @@ public class MemoryPassInputGuardTests
     [
         "HistorySnapshot", "HistoryForRequest", "AddHistory", "ConversationHistory", "ToolResultForModel", "NextMessage", "Slots",
         "LLMMessage", "RunMessageRole.Assistant",
+        "ActionRecord", "ActionCall", "ActionRun", "ActionEntry",
     ];
 
     [Test]

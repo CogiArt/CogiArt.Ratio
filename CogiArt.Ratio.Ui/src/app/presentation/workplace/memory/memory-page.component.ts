@@ -6,6 +6,7 @@
  * sentence beside it, plus the counts (proposed, kept, rejected, expired) and the share of kept proposals (kept divided by proposed, the
  * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so; none of these lines while the whole memory has no proposals). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
+ * At its end stands the record of actions (<ratio-action-record>), whatever the overview's state.
  * @param overview - The last overview, or null before it loaded
  * @param keywordsOnly - True while the search by meaning cannot be used; a quiet line says that keywords are used for now
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed
@@ -19,6 +20,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnIni
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
+import { ActionRecordComponent } from './action-record/action-record.component';
 import { MemoryCandidateCardComponent } from './memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from './memory-item-card/memory-item-card.component';
 import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT, VECTORS_READY } from '../../../domain/constants/memory.constants';
@@ -28,7 +30,7 @@ import { MemoryService } from '../../../application/memory/memory.service';
 
 @Component({
   selector: 'ratio-memory-page',
-  imports: [TranslateModule, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent],
+  imports: [TranslateModule, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent, ActionRecordComponent],
   templateUrl: './memory-page.component.html',
   styleUrl: './memory-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -2,6 +2,7 @@
 
 using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -56,6 +57,12 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _selectionCapped;
     private bool _pastedKeywordsSkipped;
     private int _stampedMessages;
+
+    /// <summary>The content-free record of the run's tool calls.</summary>
+    public RunActionRecord Actions { get; } = new();
+
+    /// <summary>The texts of the prompt the record compares values with; dropped with the prompt.</summary>
+    internal ActionPromptTexts ActionTexts { get; private set; } = ActionPromptTexts.None;
 
     /// <summary>When the newest message of the run was stored; a conversation expires from this.</summary>
     public DateTime LastMessageUtc { get; private set; } = nowUtc;
@@ -288,10 +295,12 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <param name="activeItems">The owner's items in the system prompt, or null when the memory was not available</param>
     /// <param name="selectionCapped">More project or decision items matched than fit the run</param>
     /// <param name="pastedKeywordsSkipped">Pasted text named a keyword of an item that was not selected</param>
+    /// <param name="actionTexts">The remembered texts and owner details of the prompt</param>
     internal void Prepare(
         OrchestrationToolset toolset, string systemPrompt, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<ActiveItemView>? activeItems,
-        bool selectionCapped = false, bool pastedKeywordsSkipped = false)
+        bool selectionCapped = false, bool pastedKeywordsSkipped = false, ActionPromptTexts? actionTexts = null)
     {
+        ActionTexts = actionTexts ?? ActionPromptTexts.None;
         Toolset = toolset;
         SystemPrompt = systemPrompt;
         lock (_sync)
@@ -504,6 +513,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             _messages.Add(new RunMessageView(RunMessageRole.Assistant, text, []));
             _status = OrchestrationRunStatus.Answered;
             SystemPrompt = string.Empty;
+            ActionTexts = ActionPromptTexts.None;
             if (_memoryState != RunMemoryState.Unavailable)
             {
                 _memoryState = OwnerSegments.Any(segment => segment.Kind == MessageSegmentKind.Speech)
@@ -720,6 +730,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         _status = OrchestrationRunStatus.Stopped;
         _stopReason = reason;
         SystemPrompt = string.Empty;
+        ActionTexts = ActionPromptTexts.None;
+        Actions.SettleWaiting(reason == OrchestrationStopReason.RunExpired);
         if (_memoryState == RunMemoryState.None)
         {
             _memoryState = RunMemoryState.NotNoted;

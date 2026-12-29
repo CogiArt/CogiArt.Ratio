@@ -25,6 +25,7 @@ describe('MemoryPageComponent', () => {
     } else {
       asked.flush(null, { status: 500, statusText: 'Server Error' });
     }
+    controller.expectOne('/api/memory/record').flush({ count: 0, keptDays: 400 });
     return { fixture, element: fixture.nativeElement as HTMLElement, controller };
   }
 

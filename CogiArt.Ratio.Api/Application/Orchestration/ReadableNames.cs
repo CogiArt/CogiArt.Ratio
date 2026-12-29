@@ -20,6 +20,9 @@ public static partial class ReadableNames
     private const string NamePattern = AcceptedKind + "-[0-9]{4}(?:-[0-9])?";
     private const string PlaceholderPattern = "[A-Z]{2,8}-[0-9]{4}(?:-[0-9])?";
 
+    /// <summary>True when the whole text is one placeholder of the pseudonymisation, of any kind.</summary>
+    public static bool IsPlaceholder(string text) => WholePlaceholder().IsMatch(text);
+
     /// <summary>
     /// The name placeholders, cleaned; null for one without a usable value and for every name beyond <see cref="MaxEntries"/>.
     /// </summary>
@@ -110,6 +113,9 @@ public static partial class ReadableNames
 
     [GeneratedRegex("^" + NamePattern + "$", RegexOptions.CultureInvariant)]
     private static partial Regex Placeholder();
+
+    [GeneratedRegex(@"\A" + PlaceholderPattern + @"\z", RegexOptions.CultureInvariant)]
+    private static partial Regex WholePlaceholder();
 
     [GeneratedRegex(PlaceholderPattern, RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderInText();
