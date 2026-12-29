@@ -286,6 +286,7 @@
   "ratio.memory.stored.title": "Me lo sono ricordato, come hai chiesto",
   "ratio.memory.superseded-by": "Sostituita da: {{text}}",
   "ratio.memory.text-hint": "Propongo la versione per il modello in inglese; ciò che scrivi tu resta come lo scrivi. Sopra c’è la tua frase.",
+  "ratio.memory.text-hint-fact": "Le informazioni su di te le propongo nella lingua della tua frase; ciò che scrivi tu resta come lo scrivi. Sopra c’è la tua frase.",
   "ratio.memory.unavailable": "Non ho raggiunto la mia memoria; per questa risposta non conoscevo le tue indicazioni.",
   "ratio.memory.undo": "Annulla",
   "ratio.memory.version": "Versione per il modello:",

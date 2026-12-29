@@ -100,6 +100,27 @@ public class MemoryFactCheckTests
         MemoryTexts.PassInstructions.ShouldContain("From a single proper name alone, guess nothing.");
     }
 
+    [Test]
+    public async Task A_fact_in_German_loses_postal_code_and_phone_number_too()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+
+        var offered = await OfferedAsync(bed, "Ich wohne in Burgdorf, ruf mich an",
+            Fact("Wohnt in 3400 Burgdorf", "Ich wohne in Burgdorf", "Town"),
+            Fact("Hat die Nummer 079 123 45 67", "ruf mich an", null));
+
+        offered.ShouldBe(["Wohnt in Burgdorf"]);
+    }
+
+    [Test]
+    public void The_pass_writes_facts_in_the_owners_language_and_everything_else_in_English()
+    {
+        MemoryTexts.PassInstructions.ShouldContain(
+            "For a fact about the owner (aboutOwner = true) the text is in the language of the owner's sentence, short and without a subject");
+        MemoryTexts.PassInstructions.ShouldContain("For every other entry the text is one short sentence in English");
+        MemoryTexts.PassInstructions.ShouldNotContain("text one short English sentence");
+    }
+
     private static async Task<List<string>> OfferedAsync(OrchestrationTestBed bed, string message, params string[] entries)
     {
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text("{\"entries\":[" + string.Join(",", entries) + "]}"));

@@ -8,7 +8,8 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// One entry of the pass output, after the strict parse.
 /// </summary>
 /// <param name="Kind">One-off, preference, rule, project or decision</param>
-/// <param name="Text">The sentence to store, in English (empty for a one-off or a pasted marker)</param>
+/// <param name="Text">The sentence to store: a fact about the owner in the owner's language, every other entry in
+/// English (empty for a one-off or a pasted marker)</param>
 /// <param name="Quote">The owner's words it comes from, verbatim and untranslated</param>
 /// <param name="ReplacesItemId">The active item it contradicts, or null</param>
 /// <param name="Command">True when the owner explicitly asked to remember it</param>

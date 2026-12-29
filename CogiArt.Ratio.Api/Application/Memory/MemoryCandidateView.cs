@@ -5,9 +5,10 @@ using CogiArt.Ratio.Api.Domain.Memory;
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
-/// A candidate as the UI shows it: the English text that would be stored (empty when the owner must write it), the owner's original
-/// sentence, its keywords, origin, state, the item it would replace (with that item's current text and the owner's sentence it came from, so the owner sees what accepting withdraws), and
-/// its dates, and, for the waiting candidates of the memory page only, the conversation it came from.
+/// A candidate as the UI shows it: the text that would be stored (a fact about the owner in the owner's language, else English;
+/// empty when the owner must write it), the owner's original sentence, its keywords, origin, state, the item it would replace
+/// (with that item's current text and the owner's sentence it came from, so the owner sees what accepting withdraws), and its dates, and,
+/// for the waiting candidates of the memory page only, the conversation it came from.
 /// </summary>
 public sealed record MemoryCandidateView(
     Guid Id, MemoryKind Kind, string ProposedText, string OriginQuote, IReadOnlyList<string> Keywords, MemoryCandidateOrigin Origin, MemoryCandidateStatus Status,

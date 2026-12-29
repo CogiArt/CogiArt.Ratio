@@ -30,6 +30,14 @@ describe('MemoryItemCardComponent', () => {
     expect(render(memoryItem()).element.querySelector('.ratio-memory-goes-along')).toBeNull();
   });
 
+  it('says in the editor of a fact that it is proposed in the language of the owner, not in English', () => {
+    const rendered = render(memoryItem({ isFact: true }));
+    (rendered.element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    rendered.fixture.detectChanges();
+
+    expect(rendered.element.textContent).toContain('ratio.memory.text-hint-fact');
+  });
+
   it('shows under a run only the owner sentence, also as the name of the card', () => {
     const { element } = render(memoryItem({ keywords: ['Atlas'] }), true);
 

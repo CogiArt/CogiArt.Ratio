@@ -286,6 +286,7 @@
   "ratio.memory.stored.title": "Je l’ai retenu, comme vous l’avez demandé",
   "ratio.memory.superseded-by": "Remplacée par : {{text}}",
   "ratio.memory.text-hint": "Je propose la version pour le modèle en anglais ; ce que vous écrivez vous-même reste tel quel. Votre propre phrase figure au-dessus.",
+  "ratio.memory.text-hint-fact": "Je propose les indications sur vous dans la langue de votre phrase ; ce que vous écrivez vous-même reste tel quel. Votre propre phrase figure au-dessus.",
   "ratio.memory.unavailable": "Je n’ai pas pu atteindre ma mémoire ; pour cette réponse, je ne connaissais pas vos consignes.",
   "ratio.memory.undo": "Défaire",
   "ratio.memory.version": "Version pour le modèle :",

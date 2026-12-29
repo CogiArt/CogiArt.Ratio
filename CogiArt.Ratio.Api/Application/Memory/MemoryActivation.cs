@@ -10,7 +10,8 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// </summary>
 /// <param name="OwnerId">The owner</param>
 /// <param name="Kind">Preference, rule, project or decision</param>
-/// <param name="Text">The sentence to store (English from the pass, or exactly as the owner wrote it)</param>
+/// <param name="Text">The sentence to store: from the pass (a fact about the owner in the owner's language, else English) or
+/// exactly as the owner wrote it</param>
 /// <param name="OriginQuote">The owner's original sentence</param>
 /// <param name="Origin">How the item came to be</param>
 /// <param name="CandidateId">The candidate the owner answered or the waiting candidate a command repeats, or null</param>
