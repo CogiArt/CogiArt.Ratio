@@ -250,7 +250,7 @@ public class ReadingApiTests
     [TestCase("cut")]
     [TestCase("failed")]
     [TestCase("thrown")]
-    public async Task A_broken_first_answer_fails_the_reading_and_is_tried_again_only_the_next_day(string broken)
+    public async Task A_broken_first_answer_fails_the_reading_and_its_messages_come_along_after_seven_days(string broken)
     {
         await using var bed = await ReadingBed.StartAsync();
         await bed.SayAsync(Sentence);
@@ -260,10 +260,10 @@ public class ReadingApiTests
 
         (await ReadingBed.CountAsync("memory_readings", "outcome = 'Failed' AND stored = 0")).ShouldBe(1);
         (await ReadingBed.CountAsync("memory_guesses")).ShouldBe(0);
-        (await bed.ServiceAsync(0)).ShouldBe(ReadingAttempt.NotDue);
+        (await bed.ServiceAsync(2)).ShouldBe(ReadingAttempt.NotDue);
         bed.Script(ReadingBed.NoMatter);
         bed.Requests.Clear();
-        (await bed.ServiceAsync(2)).ShouldBe(ReadingAttempt.Completed);
+        (await bed.ServiceAsync(8)).ShouldBe(ReadingAttempt.Completed);
         bed.Requests.ShouldHaveSingleItem().Message.ShouldContain(Sentence);
     }
 
@@ -498,7 +498,7 @@ public class ReadingApiTests
     }
 
     [Test]
-    public async Task A_reading_cut_off_by_a_restart_is_interrupted_and_tried_the_next_day()
+    public async Task A_reading_cut_off_by_a_restart_is_interrupted_and_counts_for_the_seven_days()
     {
         await using var bed = await ReadingBed.StartAsync();
         await bed.SayAsync(Sentence);
@@ -510,8 +510,8 @@ public class ReadingApiTests
         await bed.Bed.RestartAsync();
 
         (await ReadingBed.CountAsync("memory_readings", "outcome = 'Interrupted'")).ShouldBe(1);
-        (await bed.ServiceAsync(0)).ShouldBe(ReadingAttempt.NotDue);
-        (await bed.ServiceAsync(2)).ShouldBe(ReadingAttempt.Completed);
+        (await bed.ServiceAsync(2)).ShouldBe(ReadingAttempt.NotDue);
+        (await bed.ServiceAsync(8)).ShouldBe(ReadingAttempt.Completed);
     }
 
     [Test]

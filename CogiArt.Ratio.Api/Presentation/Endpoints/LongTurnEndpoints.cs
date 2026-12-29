@@ -38,8 +38,15 @@ public static class LongTurnEndpoints
     private static async Task<IResult> OffAsync(
         IReadingStore store, LongTurnReadingRunner runner, LongTurnStateReader state, ICurrentOwnerId owner, CancellationToken cancellationToken)
     {
-        await store.SetLongTurnSwitchAsync(owner.Value, false, cancellationToken);
-        runner.Cancel(owner.Value);
+        try
+        {
+            await store.SetLongTurnSwitchAsync(owner.Value, false, CancellationToken.None);
+        }
+        finally
+        {
+            runner.Cancel(owner.Value);
+        }
+
         return Results.Ok(await state.ReadAsync(owner.Value, cancellationToken));
     }
 
@@ -56,7 +63,15 @@ public static class LongTurnEndpoints
         IReadingStore store, LongTurnReadingRunner runner, LongTurnStateReader state, ICurrentOwnerId owner, CancellationToken cancellationToken)
     {
         runner.Cancel(owner.Value);
-        await store.DeleteAllAsync(owner.Value, cancellationToken);
+        try
+        {
+            await store.DeleteAllAsync(owner.Value, CancellationToken.None);
+        }
+        finally
+        {
+            runner.Cancel(owner.Value);
+        }
+
         return Results.Ok(await state.ReadAsync(owner.Value, cancellationToken));
     }
 }

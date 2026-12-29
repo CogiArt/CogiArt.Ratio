@@ -28,9 +28,9 @@ public static class LongTurnCall
         string.Join('\n', messages.Select((message, index) => string.Format(CultureInfo.InvariantCulture, LineFormat, Id(index), message.Text)));
 
     /// <param name="answer">The model's answer</param>
-    /// <param name="messageCount">How many messages the call held</param>
+    /// <param name="messages">The texts of the messages of the call, in its order</param>
     /// <returns>Null when the answer is malformed</returns>
-    public static LongTurnAnswer? Read(string? answer, int messageCount)
+    public static LongTurnAnswer? Read(string? answer, IReadOnlyList<string> messages)
     {
         if (ReadingJson.Object(answer) is not { } root || root.EnumerateObject().Count() != 1
             || !root.TryGetProperty(MattersKey, out var matters) || matters.ValueKind != JsonValueKind.Array)
@@ -38,12 +38,12 @@ public static class LongTurnCall
             return null;
         }
 
-        var ids = Enumerable.Range(0, messageCount).ToDictionary(Id, index => index, StringComparer.Ordinal);
-        var parsed = matters.EnumerateArray().Select(element => Entry(element, ids)).OfType<LongTurnMatter>().ToList();
+        var ids = Enumerable.Range(0, messages.Count).ToDictionary(Id, index => index, StringComparer.Ordinal);
+        var parsed = matters.EnumerateArray().Select(element => Entry(element, ids, messages)).OfType<LongTurnMatter>().ToList();
         return new LongTurnAnswer(parsed, matters.GetArrayLength());
     }
 
-    private static LongTurnMatter? Entry(JsonElement element, IReadOnlyDictionary<string, int> ids)
+    private static LongTurnMatter? Entry(JsonElement element, IReadOnlyDictionary<string, int> ids, IReadOnlyList<string> messages)
     {
         if (element.ValueKind != JsonValueKind.Object || !ReadingJson.UniqueKeys(element) || element.EnumerateObject().Count() != EntryKeys
             || Text(element, MessageKey) is not { } id || !ids.TryGetValue(id, out var index)
@@ -54,11 +54,15 @@ public static class LongTurnCall
         }
 
         var line = MemoryQuote.Normalize(matter);
-        return line.Length is 0 or > ReadingLimits.MatterMaxChars ? null : new LongTurnMatter(index, line, Enum.Parse<GuessTurn>(turn));
+        return line.Length is 0 or > ReadingLimits.MatterMaxChars
+            || line.Split(' ').Length > ReadingLimits.MatterMaxWords
+            || MemoryQuote.DuplicateKey(line) == MemoryQuote.DuplicateKey(messages[index])
+                ? null
+                : new LongTurnMatter(index, line, Enum.Parse<GuessTurn>(turn));
     }
 
     private static string? Text(JsonElement element, string key) =>
-        element.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        element.TryGetProperty(key, out var value) ? ReadingJson.Text(value) : null;
 
     private static string Id(int index) => string.Format(CultureInfo.InvariantCulture, IdFormat, index + 1);
 }

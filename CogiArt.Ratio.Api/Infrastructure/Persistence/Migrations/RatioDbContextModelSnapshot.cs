@@ -1752,6 +1752,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("long_turns_since_utc");
 
+                    b.Property<DateTime?>("OwnerCreatedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owner_created_utc");
+
                     b.PrimitiveCollection<List<DateTime>>("ReleasedUtc")
                         .IsRequired()
                         .HasColumnType("timestamp with time zone[]")

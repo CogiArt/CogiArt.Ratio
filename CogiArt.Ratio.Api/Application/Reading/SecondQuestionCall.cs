@@ -67,7 +67,7 @@ public static class SecondQuestionCall
         };
     }
 
-    private static string? Word(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static string? Word(JsonElement value) => ReadingJson.Text(value);
 
     private static string Id(int index) => string.Format(CultureInfo.InvariantCulture, IdFormat, index + 1);
 }

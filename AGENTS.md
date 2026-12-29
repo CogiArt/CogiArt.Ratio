@@ -82,7 +82,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    without effect: no prompt, selection or pass reads them. Only the owner's click on the memory page makes an item. Every guess
    passes a second question on forbidden subjects (health, faith, politics, love life, origin, money troubles); an unclear answer
    counts as forbidden. Guards: `ReadingIsolationGuardTests`, `ReadingFilterTests`, `ReadingWordingTests`, `ReadingCallTests`, `LongTurnDueTests`,
-   `ReadingApiTests`, `ReadingMigrationGuardTests`, `MemoryActivationGuardTests`.
+   `ReadingApiTests`, `ReadingReviewTests`, `ReadingMigrationGuardTests`, `MemoryActivationGuardTests`.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
@@ -748,7 +748,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   **Under a run the owner sees memory lines only when there is something to tell** (2026-12-23): no line while the pass runs, for
   `None`, `NotNoted` (also after a cancel or failure) or `Late`; cards, stored items, the full-memory, discarded-command,
   unavailable and selection notices and the folded list of applied items stay.
-- **Origin of an edited text** (`textKind`, 2026-12-23): no bar stands behind the two memory editors, so they are a second place
+- **Origin of an edited text** (`textKind`, 2026-12-23): no bar stands behind the three memory editors (candidate, item, guess), so they are a second place
   that decides what counts as typed. `TypedEditTracker` and `isTypedEdit` read the input events (the inserted part must be what the
   event reports; a composition must keep the words around it; a delete must insert nothing; all else is pasted), a mirror of the
   library's rules, which it does not export (wish: CogiArt.Common does). `TYPED_EDIT_KIND` takes the kind of the origin `Typed`
@@ -1018,25 +1018,40 @@ Hard rule 6 names it. Only the API is built here; habits (step 2) and the trial 
 from Ratio**, and nothing of it has been seen in a browser; the measurements were made with scripts on invented sentences.
 
 - **When and what are two classes.** `LongTurnDue` (pure) says whether the reading may start, `LongTurnReadingRunner` reads,
-  `LongTurnReadingWorker` only connects them. It looks 5 minutes after the start and then hourly. Due: something unread, at least
-  a day since the last try (a busy owner counts as a try) and seven days since the last completed reading. A due reading starts
+  `LongTurnReadingWorker` only connects them. It looks 5 minutes after the start and then hourly. Due: something unread, seven
+  days since the last reading that sent at least one call, whatever its outcome, and no try that sent nothing on the same
+  local day (a busy owner, no model, cancelled before the first call; kept in memory only, so after a restart such a try can repeat
+  the same day). A due reading starts
   from 00:00 and before 01:45 (it can take about 35 minutes and is over before 02:30), never from 01:45 until 06:00 (backups),
-  and at another time of day only when due for more than 24 hours, because Ratio also runs on a PC. The zone is the local zone of
+  and at another time of day only when due for more than 24 hours, because Ratio also runs on a PC. So on a PC off at night a try
+  that sent nothing is repeated two days later rather than the next day, and after a daytime reading the next one comes about
+  eight days later. The zone is the local zone of
   the machine (`TimeProvider.LocalTimeZone`): Ratio has no owner time zone, so a server runs in the zone of its process (`TZ`,
   docs/server.md). At UTC the night window lies one or two hours later by Swiss time. The state answer names the zone
   (`timeZone`), and the service logs it once at its start.
   Not while a run works or waits for a card. No button starts it. It holds no lock and not the owner's work gate while it waits.
 - **A switch of its own:** `memory_long_turn_switches.long_turns_since_utc` and `api/memory/long-turns` are the consent to this
   reading alone. A later kind of reading gets its own switch, off by default, and never runs on this one. Nothing is built for it.
+  The owner id is always 1, so the consent is bound to the owner row (`owner_created_utc` = `owner_account.created_utc`): with no
+  row or another one the switch is off, and the guesses of an earlier owner are not listed, sent or counted and are deleted at the
+  next tidying or turning on. `--reset-owner` and the way back from the house replace the row, so both turn it off; a password
+  change, a sign-in, a restart and pairing with a house keep it. Every reader of the switch goes through
+  `ReadingStore.LongTurnSwitchAsync`.
 - **What goes in** (`ReadingMessages`): the owner's message of a run that was answered (status `Answered` with a text of Ratio; a
   stopped run that had written a text before a tool call stays out), sent after the switch was turned on and after the start of
-  the last completed reading, every segment `Speech`, at most 1,500 characters, one line each. Newest first, 40 per call, 3 calls;
+  the last completed reading (messages of a failed or cancelled one stay unread and come along next time), every segment `Speech`, at most 1,500 characters, one line each. Newest first, 40 per call, 3 calls;
   the rest is only counted and is not read later. No usable message: no call. Messages of conversations that expired or were
   deleted are gone.
 - **Calls** (`ReadingModel`): the model of the task `memory-pass`, the fixed instructions of `ReadingInstructions`, no tools, no
   history. 300 s and 8,000 tokens for the first call, 120 s and 3,000 for the second question. A failed, late, cut or malformed
-  first answer fails the whole reading (tried again the next day, the same messages are sent again); such a second answer throws
-  away that candidate alone. Directly before every call, messages of runs that no longer exist are dropped. At most 10 candidates per reading get the second question, with at most 100 entries (guesses of this
+  first answer fails the whole reading (its messages come along with the next one, seven days later); such a second answer throws
+  away that candidate alone. A matter that repeats its message or has more than six words is thrown away, as is an entry or
+  candidate whose strings hold half a surrogate pair or a control character. Directly before every call the switch, its beginning
+  and the model are read anew: off, set again, or another provider or model than at the start cancels the reading. A chosen
+  memory-pass model that is not usable falls back to the default model, as in the pass per message; the page names the real
+  receiver.
+  Messages of runs that no longer exist are dropped there too. At most
+  10 candidates per reading get the second question, with at most 100 entries (guesses of this
   reading, stored guesses newest first, then active projects not pasted and no fact about the owner, newest first). A candidate
   whose matter equals a waiting or declined guess is dropped without a call.
 - **Stored** (`memory_guesses`, `memory_guess_evidence`, `memory_readings`, `memory_long_turn_switches`; migration `LongTurnQuestion`):
@@ -1044,7 +1059,9 @@ from Ratio**, and nothing of it has been seen in a browser; the measurements wer
   and locks each evidence run. Evidence goes by cascade with its run, however the run is deleted; a trigger then drops the waiting
   guess. Declined guesses carry no evidence and are removed after the retention or 92 days, whichever is longer. Records (counts,
   tokens, outcome, no content) are kept 400 days. Logs hold counts and exception types.
-- **Shown:** at most two new guesses in seven days. A guess whose conversation is not readable is not listed and not counted.
+- **Shown:** at most two new guesses in seven days. A waiting guess whose conversation is gone or hidden by
+  expiry is not listed, not counted and not an entry of the second question. The icon (`guesses`) counts the shown ones; the state
+  counts shown, waiting (not yet shown) and declined. Delete all removes the declined ones at once too.
 - **Routes** (memory page conventions, writes with the guard header): `GET api/memory/long-turns` (switch, beginning, last reading,
   receiver, counts); `POST .../on`, `POST .../off` (cancels a reading at work); `GET .../guesses`; `POST .../guesses/{id}/yes`
   `{matter?, month?, textKind?}`; `POST .../guesses/{id}/no`; `DELETE .../guesses` (all, declined too; cancels a reading at work).
@@ -1056,7 +1073,15 @@ from Ratio**, and nothing of it has been seen in a browser; the measurements wer
 - **Known limits:** forbidden subjects are kept out of what is stored, not out of what is sent. The second question with one
   message, as used here, was only explored, not measured with marks (section 16 of the design measured exactly three messages). The second question was measured
   with English entries and these state words only for `active` and `declined`; the matter stays in the owner's language. A reading
-  that keeps failing sends the same messages once a day.
+  that keeps failing sends the same messages once in seven days. Yes, no and delete all lock the runs behind the evidence first,
+  in the order of their ids, and storing takes them in that order, as a deletion locks the run before the evidence. The bulk
+  deletion by expiry locks its runs in an order Ratio does not set: a deadlock with an answer or a storing that spans several
+  conversations stays possible; PostgreSQL then ends one of the two, which fails and can be repeated.
+- **On the memory page:** `ratio-memory-guesses` (the shown guesses, nothing while there is none) and `ratio-weekly-reading` (the switch,
+  off by default, moved only by the server's answer; no switch while the state is unknown) share `LongTurnStore`, provided by the page.
+  `guess-card` is the third memory editor under rule 6 (`textKind`, `rule6-speech-origin.guard.spec.ts`). The number at the navigation
+  and on the start page is waiting candidates plus shown guesses. An untouched guess is no unsaved input; an edited matter or a chosen
+  month is.
 
 ## Styling (the rule of Auditus and Dictor, owner 2026-12-13)
 

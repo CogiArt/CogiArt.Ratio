@@ -43,11 +43,12 @@ public class LongTurnDueTests
     public void Nothing_unread_is_never_due() =>
         LongTurnDue.MayStart(Utc("2026-12-10T00:30:00"), TimeZoneInfo.Utc, new LongTurnHistory(null, null, null)).ShouldBeFalse();
 
-    [TestCase("2026-12-09T00:30:00", null, "2026-12-10T00:29:59", false)]
+    [TestCase("2026-12-09T00:30:00", null, "2026-12-09T01:40:00", false)]
+    [TestCase("2026-12-09T00:30:00", null, "2026-12-10T00:29:59", true)]
     [TestCase("2026-12-09T00:30:00", null, "2026-12-10T00:30:00", true)]
     [TestCase("2026-12-03T00:30:00", "2026-12-03T00:30:00", "2026-12-10T00:29:59", false)]
     [TestCase("2026-12-03T00:30:00", "2026-12-03T00:30:00", "2026-12-10T00:30:00", true)]
-    public void At_most_one_try_a_day_and_one_completed_reading_in_seven(
+    public void The_next_local_day_after_a_try_that_sent_nothing_and_seven_days_after_a_reading_that_sent(
         string attempt, string? completed, string now, bool starts) =>
         LongTurnDue.MayStart(
                 Utc(now), TimeZoneInfo.Utc,

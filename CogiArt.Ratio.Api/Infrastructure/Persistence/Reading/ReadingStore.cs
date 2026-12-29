@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.Auth.Accounts;
 using CogiArt.Ratio.Api.Application.Reading;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Reading;
@@ -17,29 +18,66 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Reading;
 /// <param name="locks">Serialises the writing operations of one owner</param>
 public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOwnerLocks locks) : IReadingStore
 {
-    public Task<MemoryLongTurnSwitch?> LongTurnSwitchAsync(int ownerId, CancellationToken cancellationToken) =>
-        db.Set<MemoryLongTurnSwitch>().AsNoTracking().SingleOrDefaultAsync(row => row.OwnerId == ownerId, cancellationToken);
+    public async Task<MemoryLongTurnSwitch?> LongTurnSwitchAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        var row = await db.Set<MemoryLongTurnSwitch>().AsNoTracking().SingleOrDefaultAsync(entry => entry.OwnerId == ownerId, cancellationToken);
+        return row is not null && IsOfOwner(row, await OwnerCreatedAsync(ownerId, cancellationToken)) ? row : null;
+    }
 
-    public async Task<IReadOnlyList<int>> LongTurnOwnersAsync(CancellationToken cancellationToken) =>
-        await db.Set<MemoryLongTurnSwitch>().Where(row => row.LongTurnsSinceUtc != null).Select(row => row.OwnerId).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<int>> LongTurnOwnersAsync(CancellationToken cancellationToken)
+    {
+        var switched = await db.Set<MemoryLongTurnSwitch>().Where(row => row.LongTurnsSinceUtc != null).Select(row => row.OwnerId)
+            .ToListAsync(cancellationToken);
+        var owners = new List<int>();
+        foreach (var ownerId in switched)
+        {
+            if (await LongTurnSwitchAsync(ownerId, cancellationToken) is not null)
+            {
+                owners.Add(ownerId);
+            }
+        }
+
+        return owners;
+    }
 
     public Task SetLongTurnSwitchAsync(int ownerId, bool enabled, CancellationToken cancellationToken) =>
         LockedAsync(ownerId, async () =>
         {
+            await DeleteGuessesOfEarlierOwnerAsync(ownerId, cancellationToken);
+            var created = await OwnerCreatedAsync(ownerId, cancellationToken);
             var row = await db.Set<MemoryLongTurnSwitch>().SingleOrDefaultAsync(entry => entry.OwnerId == ownerId, cancellationToken);
             if (row is null)
             {
                 row = new MemoryLongTurnSwitch { OwnerId = ownerId };
                 db.Add(row);
             }
+            else
+            {
+                await db.Entry(row).ReloadAsync(cancellationToken);
+            }
 
-            row.LongTurnsSinceUtc = enabled ? row.LongTurnsSinceUtc ?? Now() : null;
+            if (enabled)
+            {
+                row.LongTurnsSinceUtc = IsOfOwner(row, created) ? row.LongTurnsSinceUtc ?? Now() : Now();
+                row.OwnerCreatedUtc = created;
+            }
+            else
+            {
+                row.LongTurnsSinceUtc = null;
+            }
+
             await db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
 
     public Task<MemoryReading?> LastReadingAsync(int ownerId, CancellationToken cancellationToken) =>
         db.Set<MemoryReading>().AsNoTracking()
             .Where(reading => reading.OwnerId == ownerId)
+            .OrderByDescending(reading => reading.StartedUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<MemoryReading?> LastSentReadingAsync(int ownerId, CancellationToken cancellationToken) =>
+        db.Set<MemoryReading>().AsNoTracking()
+            .Where(reading => reading.OwnerId == ownerId && reading.Calls > 0)
             .OrderByDescending(reading => reading.StartedUtc)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -58,13 +96,23 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
             .ExecuteUpdateAsync(set => set.SetProperty(reading => reading.Outcome, ReadingOutcome.Interrupted), cancellationToken);
 
     public async Task<IReadOnlyList<MemoryGuess>> GuessesAsync(int ownerId, CancellationToken cancellationToken) =>
-        await db.Set<MemoryGuess>().AsNoTracking()
+        await OfEarlierOwnerAsync(ownerId, cancellationToken) ? [] : await db.Set<MemoryGuess>().AsNoTracking()
             .Where(guess => guess.OwnerId == ownerId)
             .OrderByDescending(guess => guess.FoundUtc).ThenBy(guess => guess.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<MemoryGuessEvidence>> EvidenceAsync(int ownerId, CancellationToken cancellationToken) =>
+        await db.Set<MemoryGuessEvidence>().AsNoTracking()
+            .Where(evidence => db.Set<MemoryGuess>().Any(guess => guess.Id == evidence.GuessId && guess.OwnerId == ownerId))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<GuessWithEvidence>> ShownAsync(int ownerId, CancellationToken cancellationToken)
     {
+        if (await OfEarlierOwnerAsync(ownerId, cancellationToken))
+        {
+            return [];
+        }
+
         var rows = await db.Set<MemoryGuess>().AsNoTracking()
             .Where(guess => guess.OwnerId == ownerId && guess.State == GuessState.Waiting && guess.ShownUtc != null)
             .Join(db.Set<MemoryGuessEvidence>().AsNoTracking(), guess => guess.Id, evidence => evidence.GuessId,
@@ -89,7 +137,7 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
             }
 
             var now = Now();
-            foreach (var proposal in proposals)
+            foreach (var proposal in proposals.OrderBy(entry => entry.RunId.ToString(), StringComparer.Ordinal))
             {
                 var held = await db.Database
                     .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM conversation_runs WHERE id = {proposal.RunId} FOR KEY SHARE")
@@ -129,6 +177,7 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
         locks.RunAsync(ownerId, async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            await EvidenceRunLock.TakeAsync(db, ownerId, guessId, cancellationToken);
             var now = Now();
             var declined = await db.Set<MemoryGuess>()
                 .Where(guess => guess.Id == guessId && guess.OwnerId == ownerId && guess.State == GuessState.Waiting && guess.ShownUtc != null)
@@ -148,7 +197,13 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
     public Task DeleteAllAsync(int ownerId, CancellationToken cancellationToken) =>
         LockedAsync(
             ownerId,
-            () => db.Set<MemoryGuess>().Where(guess => guess.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken),
+            async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                await EvidenceRunLock.TakeAsync(db, ownerId, null, cancellationToken);
+                await db.Set<MemoryGuess>().Where(guess => guess.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            },
             cancellationToken);
 
     public async Task PurgeAsync(DateTime? declinedCutoff, DateTime recordCutoff, CancellationToken cancellationToken)
@@ -161,12 +216,16 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
         }
 
         await db.Set<MemoryReading>().Where(reading => reading.StartedUtc <= recordCutoff).ExecuteDeleteAsync(cancellationToken);
+        foreach (var ownerId in await db.Set<MemoryLongTurnSwitch>().Select(row => row.OwnerId).ToListAsync(cancellationToken))
+        {
+            await LockedAsync(ownerId, () => DeleteGuessesOfEarlierOwnerAsync(ownerId, cancellationToken), cancellationToken);
+        }
     }
 
     private async Task ShowWaitingAsync(int ownerId, CancellationToken cancellationToken)
     {
         var row = await db.Set<MemoryLongTurnSwitch>().SingleOrDefaultAsync(entry => entry.OwnerId == ownerId, cancellationToken);
-        if (row?.LongTurnsSinceUtc is null)
+        if (row?.LongTurnsSinceUtc is null || await LongTurnSwitchAsync(ownerId, cancellationToken) is null)
         {
             return;
         }
@@ -192,6 +251,27 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
 
         row.ReleasedUtc = recent;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool IsOfOwner(MemoryLongTurnSwitch row, DateTime? ownerCreated) =>
+        ownerCreated is not null && row.OwnerCreatedUtc == ownerCreated;
+
+    private Task<DateTime?> OwnerCreatedAsync(int ownerId, CancellationToken cancellationToken) =>
+        db.Set<OwnerAccount>().Where(owner => owner.Id == ownerId).Select(owner => (DateTime?)owner.CreatedUtc)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private async Task<bool> OfEarlierOwnerAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        var row = await db.Set<MemoryLongTurnSwitch>().AsNoTracking().SingleOrDefaultAsync(entry => entry.OwnerId == ownerId, cancellationToken);
+        return row is not null && !IsOfOwner(row, await OwnerCreatedAsync(ownerId, cancellationToken));
+    }
+
+    private async Task DeleteGuessesOfEarlierOwnerAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        if (await OfEarlierOwnerAsync(ownerId, cancellationToken))
+        {
+            await db.Set<MemoryGuess>().Where(guess => guess.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
+        }
     }
 
     private async Task WriteReadingAsync(MemoryReading reading, CancellationToken cancellationToken)

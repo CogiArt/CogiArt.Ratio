@@ -16,6 +16,7 @@ namespace CogiArt.Ratio.Tests.Memory;
 [TestFixture]
 public class MemoryOfferTextNumbersTests
 {
+    private const string PrivacyKey = "ai-settings.provider.privacy";
     private const string WholeNumberPattern = @"\d+";
 
     private static readonly int[] Expected =
@@ -33,9 +34,11 @@ public class MemoryOfferTextNumbersTests
     [Test]
     public void Every_number_is_the_constant_it_stands_for(
         [Values("de", "en", "fr", "it")] string language,
-        [Values("ratio.memory.page.send-all", "ai-settings.provider.privacy")] string key)
+        [Values("ratio.memory.page.send-all", PrivacyKey)] string key)
     {
-        Numbers(language, key).ShouldBe(Expected);
+        var expected = key == PrivacyKey ? [.. Expected, ReadingLimits.DeclinedMinDays] : Expected;
+
+        Numbers(language, key).ShouldBe(expected);
     }
 
     [Test]

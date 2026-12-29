@@ -15,7 +15,7 @@ public sealed class LongTurnStateReader(IReadingStore store, GuessReader guesses
     {
         var switched = await store.LongTurnSwitchAsync(ownerId, cancellationToken);
         var last = await store.LastReadingAsync(ownerId, cancellationToken);
-        var all = await store.GuessesAsync(ownerId, cancellationToken);
+        var all = await guesses.StoredAsync(ownerId, cancellationToken);
         var shown = await guesses.ShownAsync(ownerId, cancellationToken);
         var llm = await model.ResolveAsync(cancellationToken);
         return new LongTurnStateView(

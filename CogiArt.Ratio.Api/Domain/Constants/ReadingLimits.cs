@@ -18,11 +18,11 @@ public static class ReadingLimits
     public const int SecondMaxOutputTokens = 3_000;
     public const int CandidatesPerReading = 10;
     public const int EntriesMax = 100;
+    public const int MatterMaxWords = 6;
     public const int MatterMaxChars = 200;
     public const int ShownPerPeriod = 2;
     public const int ShownPeriodDays = 7;
     public const int DaysBetweenReadings = 7;
-    public const int DaysBetweenAttempts = 1;
     public const int DeclinedMinDays = 92;
     public const int RecordKeptDays = 400;
     public const int NightStartsBeforeMinute = 105;

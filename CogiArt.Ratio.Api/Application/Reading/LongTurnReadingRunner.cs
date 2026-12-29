@@ -67,14 +67,14 @@ public sealed class LongTurnReadingRunner(
     /// <param name="ownerId">The owner</param>
     public async Task<LongTurnHistory?> HistoryAsync(int ownerId, CancellationToken cancellationToken)
     {
-        var (since, last, completed) = await StateAsync(ownerId, cancellationToken);
+        var (since, sent, completed) = await StateAsync(ownerId, cancellationToken);
         if (since is not { } beginning)
         {
             return null;
         }
 
         var unread = Unread(runs.AllConversations(ownerId), beginning, completed);
-        return new LongTurnHistory(unread.Count == 0 ? null : unread[^1].SentUtc, last?.StartedUtc, completed?.StartedUtc);
+        return new LongTurnHistory(unread.Count == 0 ? null : unread[^1].SentUtc, null, sent?.StartedUtc);
     }
 
     /// <summary>Reads for the owner when the switch is on and no run is at work; whether it is due is not asked here.</summary>
@@ -140,13 +140,13 @@ public sealed class LongTurnReadingRunner(
         await WithStoreAsync(store => store.SaveReadingAsync(reading, cancellationToken));
         try
         {
-            var candidates = await NameAsync(reading, llm, sent, cancellationToken);
+            var candidates = await NameAsync(reading, since, llm, sent, cancellationToken);
             if (candidates is null)
             {
                 return await EndAsync(reading, ReadingOutcome.Failed, ReadingAttempt.Failed);
             }
 
-            var proposals = await CheckAsync(reading, llm, candidates, cancellationToken);
+            var proposals = await CheckAsync(reading, since, llm, candidates, cancellationToken);
             Finish(reading, ReadingOutcome.Completed);
             var stored = await WithStoreAsync(store => store.StoreAsync(reading, since, proposals, cancellationToken));
             if (!stored)
@@ -169,11 +169,11 @@ public sealed class LongTurnReadingRunner(
         }
     }
 
-    private Task<(DateTime? Since, MemoryReading? Last, MemoryReading? Completed)> StateAsync(
+    private Task<(DateTime? Since, MemoryReading? Sent, MemoryReading? Completed)> StateAsync(
         int ownerId, CancellationToken cancellationToken) =>
         WithStoreAsync(async store => (
             (await store.LongTurnSwitchAsync(ownerId, cancellationToken))?.LongTurnsSinceUtc,
-            await store.LastReadingAsync(ownerId, cancellationToken),
+            await store.LastSentReadingAsync(ownerId, cancellationToken),
             await store.LastCompletedReadingAsync(ownerId, cancellationToken)));
 
     /// <summary>The usable messages sent after the beginning and after the last completed reading, newest first.</summary>
@@ -182,25 +182,28 @@ public sealed class LongTurnReadingRunner(
         ReadingMessages.Usable(conversations, completed?.StartedUtc > since ? completed.StartedUtc : since);
 
     private async Task<List<(ReadingMessage Message, LongTurnMatter Matter)>?> NameAsync(
-        MemoryReading reading, ConfiguredLlm llm, IReadOnlyList<ReadingMessage> sent, CancellationToken cancellationToken)
+        MemoryReading reading, DateTime since, ConfiguredLlm llm, IReadOnlyList<ReadingMessage> sent, CancellationToken cancellationToken)
     {
         var candidates = new List<(ReadingMessage, LongTurnMatter)>();
         foreach (var chunk in sent.Chunk(ReadingLimits.MessagesPerCall))
         {
+            reading.Calls++;
+            await WithStoreAsync(store => store.SaveReadingAsync(reading, cancellationToken));
+            var receiver = await GateAsync(reading, since, llm, cancellationToken);
             var present = PresentRunIds(reading.OwnerId);
             var batch = chunk.Where(message => present.Contains(message.RunId)).ToArray();
             if (batch.Length == 0)
             {
+                reading.Calls--;
                 continue;
             }
 
-            reading.Calls++;
             reading.Messages += batch.Length;
             reading.Characters += batch.Sum(message => message.Text.Length);
             var answer = await AskAsync(
-                reading, llm, ReadingInstructions.LongTurns, LongTurnCall.Question(batch), ReadingLimits.LongTurnMaxOutputTokens,
+                reading, receiver, ReadingInstructions.LongTurns, LongTurnCall.Question(batch), ReadingLimits.LongTurnMaxOutputTokens,
                 ReadingLimits.LongTurnTimeoutSeconds, cancellationToken);
-            if (answer is null || LongTurnCall.Read(answer, batch.Length) is not { } named)
+            if (answer is null || LongTurnCall.Read(answer, batch.Select(message => message.Text).ToList()) is not { } named)
             {
                 return null;
             }
@@ -214,14 +217,14 @@ public sealed class LongTurnReadingRunner(
     }
 
     private async Task<List<GuessProposal>> CheckAsync(
-        MemoryReading reading, ConfiguredLlm llm, IReadOnlyList<(ReadingMessage Message, LongTurnMatter Matter)> candidates,
+        MemoryReading reading, DateTime since, ConfiguredLlm llm, IReadOnlyList<(ReadingMessage Message, LongTurnMatter Matter)> candidates,
         CancellationToken cancellationToken)
     {
         var proposals = new List<GuessProposal>();
         reading.OverCandidateLimit = Math.Max(0, candidates.Count - ReadingLimits.CandidatesPerReading);
         foreach (var (message, matter) in candidates.Take(ReadingLimits.CandidatesPerReading))
         {
-            var guesses = await WithStoreAsync(store => store.GuessesAsync(reading.OwnerId, cancellationToken));
+            var guesses = await StoredGuessesAsync(reading.OwnerId, cancellationToken);
             var key = MemoryQuote.DuplicateKey(matter.Matter);
             if (proposals.Select(proposal => proposal.Matter).Concat(guesses.Select(guess => guess.Matter))
                 .Any(known => MemoryQuote.DuplicateKey(known) == key))
@@ -230,16 +233,21 @@ public sealed class LongTurnReadingRunner(
                 continue;
             }
 
-            var entries = await EntriesAsync(reading.OwnerId, proposals, guesses, cancellationToken);
-            if (!PresentRunIds(reading.OwnerId).Contains(message.RunId))
+            var active = await ActiveItemsAsync(reading.OwnerId, cancellationToken);
+            reading.Calls++;
+            await WithStoreAsync(store => store.SaveReadingAsync(reading, cancellationToken));
+            var receiver = await GateAsync(reading, since, llm, cancellationToken);
+            var present = PresentRunIds(reading.OwnerId);
+            if (!present.Contains(message.RunId))
             {
+                reading.Calls--;
                 reading.EvidenceGone++;
                 continue;
             }
 
-            reading.Calls++;
+            var entries = Entries(proposals.Where(proposal => present.Contains(proposal.RunId)), guesses, active);
             var answer = await AskAsync(
-                reading, llm, ReadingInstructions.SecondQuestion,
+                reading, receiver, ReadingInstructions.SecondQuestion,
                 SecondQuestionCall.Question(GuessSentence.Of(matter.Turn, matter.Matter), message.Text, entries),
                 ReadingLimits.SecondMaxOutputTokens, ReadingLimits.SecondTimeoutSeconds, cancellationToken);
             switch (SecondQuestionCall.Read(answer, entries.Count))
@@ -266,17 +274,45 @@ public sealed class LongTurnReadingRunner(
     }
 
     /// <summary>
+    /// Asked directly before every call: the switch with its beginning and the receiving model, both read anew. When the switch is off
+    /// or was set again, or another provider or model would answer than at the start, the reading is cancelled. The call already
+    /// counted on the reading is taken off again when nothing is sent.
+    /// </summary>
+    private async Task<ConfiguredLlm> GateAsync(MemoryReading reading, DateTime since, ConfiguredLlm first, CancellationToken cancellationToken)
+    {
+        var sent = false;
+        try
+        {
+            var switched = await WithStoreAsync(store => store.LongTurnSwitchAsync(reading.OwnerId, cancellationToken));
+            var now = await model.ResolveAsync(cancellationToken);
+            if (switched?.LongTurnsSinceUtc != since || now is null || Receiver(now) != Receiver(first))
+            {
+                Cancel(reading.OwnerId);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            sent = true;
+            return now!;
+        }
+        finally
+        {
+            if (!sent)
+            {
+                reading.Calls--;
+            }
+        }
+    }
+
+    private static (string, string?, string?, string?, string) Receiver(ConfiguredLlm llm) =>
+        (llm.Provider.ProviderName, llm.ProviderName, llm.ProviderAddress, llm.LocalCandidateBaseUrl, llm.ApiModelId);
+
+    /// <summary>
     /// The entries of the second question, at most <see cref="ReadingLimits.EntriesMax"/>: the guesses of this reading, the stored
     /// guesses newest first, then the active projects the owner did not paste, newest first. Never another kind, never a fact.
     /// </summary>
-    private async Task<IReadOnlyList<SecondQuestionEntry>> EntriesAsync(
-        int ownerId, IReadOnlyList<GuessProposal> proposals, IReadOnlyList<MemoryGuess> guesses, CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var active = await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActiveItemsAsync(ownerId, cancellationToken);
-        var present = PresentRunIds(ownerId);
-        return proposals
-            .Where(proposal => present.Contains(proposal.RunId))
+    private static IReadOnlyList<SecondQuestionEntry> Entries(
+        IEnumerable<GuessProposal> proposals, IReadOnlyList<MemoryGuess> guesses, IReadOnlyList<MemoryItem> active) =>
+        proposals
             .Select(proposal => new SecondQuestionEntry(SecondQuestionStates.Waiting, GuessSentence.Of(proposal.Turn, proposal.Matter)))
             .Concat(guesses.Select(guess => new SecondQuestionEntry(
                 guess.State == GuessState.Declined ? SecondQuestionStates.Declined : SecondQuestionStates.Waiting,
@@ -287,6 +323,17 @@ public sealed class LongTurnReadingRunner(
                 .Select(item => new SecondQuestionEntry(SecondQuestionStates.Active, MemoryQuote.Normalize(item.Text))))
             .Take(ReadingLimits.EntriesMax)
             .ToList();
+
+    private async Task<IReadOnlyList<MemoryItem>> ActiveItemsAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IMemoryStore>().ActiveItemsAsync(ownerId, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<MemoryGuess>> StoredGuessesAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<GuessReader>().StoredAsync(ownerId, cancellationToken);
     }
 
     /// <summary>The runs that still exist, asked directly before a call: nothing of a deleted conversation is sent any more.</summary>

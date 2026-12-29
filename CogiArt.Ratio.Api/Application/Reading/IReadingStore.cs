@@ -16,6 +16,9 @@ public interface IReadingStore
 
     Task<MemoryReading?> LastReadingAsync(int ownerId, CancellationToken cancellationToken);
 
+    /// <summary>The last reading that sent at least one call, whatever its outcome.</summary>
+    Task<MemoryReading?> LastSentReadingAsync(int ownerId, CancellationToken cancellationToken);
+
     Task<MemoryReading?> LastCompletedReadingAsync(int ownerId, CancellationToken cancellationToken);
 
     /// <summary>Stores the record row or its new state.</summary>
@@ -28,6 +31,9 @@ public interface IReadingStore
     Task<IReadOnlyList<MemoryGuess>> GuessesAsync(int ownerId, CancellationToken cancellationToken);
 
     /// <summary>The shown guesses that wait, oldest first.</summary>
+    /// <summary>The evidence of the owner's guesses.</summary>
+    Task<IReadOnlyList<MemoryGuessEvidence>> EvidenceAsync(int ownerId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<GuessWithEvidence>> ShownAsync(int ownerId, CancellationToken cancellationToken);
 
     /// <summary>

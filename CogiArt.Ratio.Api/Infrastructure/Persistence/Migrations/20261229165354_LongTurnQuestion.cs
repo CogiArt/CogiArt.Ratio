@@ -37,6 +37,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                 {
                     owner_id = table.Column<int>(type: "integer", nullable: false),
                     long_turns_since_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    owner_created_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     released_utc = table.Column<List<DateTime>>(type: "timestamp with time zone[]", nullable: false)
                 },
                 constraints: table =>

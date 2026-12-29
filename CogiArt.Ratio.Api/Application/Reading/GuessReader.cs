@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Domain.Reading;
 
 namespace CogiArt.Ratio.Api.Application.Reading;
 
@@ -13,6 +14,18 @@ namespace CogiArt.Ratio.Api.Application.Reading;
 public sealed class GuessReader(IReadingStore store, OrchestrationRunStore runs)
 {
     private const string SegmentSeparator = "\n\n";
+
+    /// <summary>
+    /// The stored guesses that still count: every declined one, and a waiting one while the run of its evidence is readable.
+    /// </summary>
+    public async Task<IReadOnlyList<MemoryGuess>> StoredAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        var all = await store.GuessesAsync(ownerId, cancellationToken);
+        var evidence = await store.EvidenceAsync(ownerId, cancellationToken);
+        var readable = runs.AllConversations(ownerId).SelectMany(conversation => conversation).Select(run => run.Id).ToHashSet();
+        var live = evidence.Where(entry => readable.Contains(entry.RunId)).Select(entry => entry.GuessId).ToHashSet();
+        return all.Where(guess => guess.State == GuessState.Declined || live.Contains(guess.Id)).ToList();
+    }
 
     public async Task<IReadOnlyList<GuessView>> ShownAsync(int ownerId, CancellationToken cancellationToken)
     {

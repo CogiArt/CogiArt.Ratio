@@ -13,5 +13,8 @@ public sealed class MemoryLongTurnSwitch
 
     public DateTime? LongTurnsSinceUtc { get; set; }
 
+    /// <summary>The creation time of the owner row that gave the consent; with another or no owner row the switch is off.</summary>
+    public DateTime? OwnerCreatedUtc { get; set; }
+
     public List<DateTime> ReleasedUtc { get; set; } = [];
 }

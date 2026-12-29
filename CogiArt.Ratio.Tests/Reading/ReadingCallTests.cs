@@ -19,7 +19,7 @@ public class ReadingCallTests
     [TestCase("""{"matters":[],"note":"x"}""")]
     [TestCase("""{"matters":[],"matters":[]}""")]
     [TestCase("Here: {\"matters\":[]}")]
-    public void A_malformed_first_answer_is_refused_whole(string answer) => LongTurnCall.Read(answer, 1).ShouldBeNull();
+    public void A_malformed_first_answer_is_refused_whole(string answer) => LongTurnCall.Read(answer, ["x y"]).ShouldBeNull();
 
     [Test]
     public void A_bad_entry_is_thrown_away_alone_and_counted()
@@ -30,7 +30,7 @@ public class ReadingCallTests
             + "{\"message\":\"m001\",\"matter\":\"" + new string('a', ReadingLimits.MatterMaxChars + 1) + "\",\"turn\":\"Year\"},"
             + "{\"message\":\"m001\",\"matter\":\"x\",\"turn\":\"Year\",\"extra\":1},\"m001\"]}```";
 
-        var read = LongTurnCall.Read(answer, 2).ShouldNotBeNull();
+        var read = LongTurnCall.Read(answer, ["a b", "c d"]).ShouldNotBeNull();
 
         read.Named.ShouldBe(8);
         read.Matters.ShouldBe([new LongTurnMatter(1, "Tax return", GuessTurn.Year)]);

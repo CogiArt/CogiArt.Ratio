@@ -7,7 +7,7 @@ namespace CogiArt.Ratio.Api.Application.Reading;
 /// <summary>
 /// The background service of the weekly reading. At the start it marks a reading a restart cut off as interrupted. Then, shortly
 /// after the start and every hour, it tidies and, for every owner whose switch is on, connects <see cref="LongTurnDue"/> (when)
-/// with the runner (what). An owner found busy counts as tried.
+/// with the runner (what). A try that sent nothing is repeated the next day.
 /// </summary>
 /// <param name="scopes">Creates the scope of each database step</param>
 /// <param name="runner">Reads</param>
@@ -16,7 +16,7 @@ namespace CogiArt.Ratio.Api.Application.Reading;
 public sealed class LongTurnReadingWorker(IServiceScopeFactory scopes, LongTurnReadingRunner runner, TimeProvider clock, ILogger<LongTurnReadingWorker> logger)
     : BackgroundService
 {
-    private readonly Dictionary<int, DateTime> _busyAt = [];
+    private readonly Dictionary<int, DateTime> _unsentAt = [];
 
     /// <summary>Reads for the owner if a reading is due at this time.</summary>
     /// <param name="ownerId">The owner</param>
@@ -28,9 +28,9 @@ public sealed class LongTurnReadingWorker(IServiceScopeFactory scopes, LongTurnR
             return ReadingAttempt.SwitchedOff;
         }
 
-        if (_busyAt.TryGetValue(ownerId, out var busy) && !(history.LastAttemptUtc >= busy))
+        if (_unsentAt.TryGetValue(ownerId, out var unsent))
         {
-            history = history with { LastAttemptUtc = busy };
+            history = history with { LastUnsentUtc = unsent };
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -40,9 +40,9 @@ public sealed class LongTurnReadingWorker(IServiceScopeFactory scopes, LongTurnR
         }
 
         var attempt = await runner.RunAsync(ownerId, stoppingToken);
-        if (attempt == ReadingAttempt.Busy)
+        if (attempt is ReadingAttempt.Busy or ReadingAttempt.NoModel or ReadingAttempt.Failed or ReadingAttempt.Cancelled)
         {
-            _busyAt[ownerId] = now;
+            _unsentAt[ownerId] = now;
         }
 
         return attempt;
