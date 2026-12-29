@@ -280,7 +280,7 @@
   "ratio.memory.replaces-earlier": "Das ersetzt, was du früher gesagt hast:",
   "ratio.memory.review": "Überprüfen am {{date}}",
   "ratio.memory.save": "Speichern",
-  "ratio.memory.saved": "Das merke ich mir.",
+  "ratio.memory.saved": "Das merke ich mir: {{text}}",
   "ratio.memory.search-sentence": "Für die Suche in meinem Gedächtnis hat dein KI-Modell aus deinen letzten Nachrichten einen Suchsatz gemacht.",
   "ratio.memory.selection-capped": "Es passten mehr Projekte und Entscheide, als ich Platz hatte. Frag genauer, wenn etwas fehlt.",
   "ratio.memory.stored-as": "So merke ich es mir: {{text}}",

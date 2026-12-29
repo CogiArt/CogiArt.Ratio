@@ -62,6 +62,7 @@ describe('RunMemoryComponent', () => {
 
     expect(cards().length).toBe(1);
     expect(cards()[0].textContent).toContain('Etwas anderes.');
+    expect(element.querySelectorAll('.ratio-run-memory-saved').length).toBe(2);
     http.verify();
   });
 

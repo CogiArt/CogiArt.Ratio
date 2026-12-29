@@ -284,9 +284,42 @@ public class AboutMePrefillReaderTests
         var guide = File.ReadAllText(Path.Combine(
             Architecture.RepositoryPaths.ApiRoot(), "Application", "Orchestration", "Skills", "kennenlernen.md"));
 
-        OnboardingQuestions.All.ShouldNotBeEmpty();
-        OnboardingQuestions.All.ShouldAllBe(question => guide.Contains(question.Fragment, StringComparison.Ordinal));
+        OnboardingQuestions.Current.ShouldNotBeEmpty();
+        OnboardingQuestions.Current.ShouldAllBe(question => guide.Contains(question.Fragment, StringComparison.Ordinal));
+        OnboardingQuestions.Earlier.ShouldAllBe(question => !guide.Contains(question.Fragment, StringComparison.Ordinal));
+        var numbered = System.Text.RegularExpressions.Regex.Matches(guide, @"^   (\d)\. «(.+)»\r?$", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(match => match.Groups[2].Value).ToList();
+        numbered.ShouldBe(
+        [
+            "Wie soll ich dich nennen?", "Wie soll ich in Texten über dich schreiben: männlich, weiblich oder neutral?",
+            "Wo wohnst du? Postleitzahl, Ort und Land genügen.", "Was machst du beruflich, oder was hast du früher gemacht?",
+            "Und womit verbringst du deine Zeit am liebsten?",
+        ]);
+        numbered.ShouldAllBe(question => OnboardingQuestions.StillAsks(question));
+        string[] formal =
+        [
+            "Wie darf ich Sie nennen?", "Wie soll ich in Texten über Sie schreiben: männlich, weiblich oder neutral?",
+            "Wo wohnen Sie? Postleitzahl, Ort und Land genügen.", "Was machen Sie beruflich, oder was haben Sie früher gemacht?",
+            "Und womit verbringen Sie Ihre Zeit am liebsten?",
+        ];
+        formal.ShouldAllBe(question => guide.Contains(question, StringComparison.Ordinal) && OnboardingQuestions.StillAsks(question));
     }
+
+    [Test]
+    public void The_opening_asks_only_for_the_name_and_says_no_address_form_by_itself()
+    {
+        const string opening = "Hallo, ich bin Ratio, eine KI. Ich sage du; wenn dir Sie lieber ist, sag es. Wie soll ich dich nennen?";
+
+        Read(Assistant(opening), Owner("Mira")).ShouldBe(AboutMePrefill.Empty with { CallName = "Mira" });
+        Read(Assistant(opening), Owner("Ja")).ShouldBe(AboutMePrefill.Empty);
+    }
+
+    [TestCase("Was machst du beruflich, oder was hast du früher gemacht?")]
+    [TestCase("Worauf soll ich achten, wenn ich dir antworte? Zum Beispiel: kurz halten.")]
+    [TestCase("Ich sage du. Ist das recht?")]
+    [TestCase("Wie heisst du mit Vor- und Nachnamen, und wie soll ich dich nennen?")]
+    public void A_question_of_today_or_of_an_earlier_guide_is_still_known(string question) =>
+        OnboardingQuestions.StillAsks(question).ShouldBeTrue();
 
     [TestCase("nenn mich bitte Mira")]
     [TestCase("Ich heisse Mira Muster, nenn mich doch einfach Mira.")]

@@ -15,7 +15,8 @@ public static class AboutMeModelTexts
         "\n" +
         "Fields:\n" +
         "- callName: what the owner wants to be called, written as the owner wrote it.\n" +
-        "- addressForm: \"informal\" when the owner wants to be addressed informally (du, tu), \"formal\" when formally (Sie, vous, Lei).\n" +
+        "- addressForm: \"informal\" when the owner wants to be addressed informally (du, tu), \"formal\" when formally (Sie, vous, Lei); " +
+        "null unless the owner says so in words. How the owner addresses you says nothing.\n" +
         "- gender: how to write about the owner: \"female\", \"male\" or \"diverse\"; null when the owner wants neutral wording.\n" +
         "- postalCode: the postal code of the owner's home in digits; turn a number said in words into digits.\n" +
         "- homeTown: the town the owner lives in, the name alone, written as the owner wrote it.\n" +

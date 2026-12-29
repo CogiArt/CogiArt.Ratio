@@ -15,15 +15,15 @@
   @if (from()) {
     <p class="ratio-memory-counts"><a id="ratio-memory-show-all" [routerLink]="memoryUrl">{{ 'ratio.memory.page.show-all' | translate }}</a></p>
     @if (overview()) {
-      @if (saved()) {
-        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ 'ratio.memory.saved' | translate }}</p>
+      @if (saved(); as text) {
+        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ 'ratio.memory.saved' | translate: { text } }}</p>
       }
       @if (ofConversation().length > 0) {
         <section id="ratio-memory-conversation">
           <kc-section-header [heading]="'ratio.memory.page.conversation-title' | translate" />
           <div class="card-grid ratio-memory-cards">
             @for (candidate of ofConversation(); track candidate.id) {
-              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set(true)" />
+              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set($event[0])" />
             }
           </div>
         </section>
@@ -37,8 +37,8 @@
         <p id="ratio-memory-empty" class="ratio-memory-empty">{{ 'ratio.memory.page.empty' | translate }}</p>
       }
 
-      @if (saved()) {
-        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ 'ratio.memory.saved' | translate }}</p>
+      @if (saved(); as text) {
+        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ 'ratio.memory.saved' | translate: { text } }}</p>
       }
 
       @if (waiting().length > 0) {
@@ -46,7 +46,7 @@
           <kc-section-header [heading]="'ratio.memory.page.waiting' | translate" />
           <div class="card-grid ratio-memory-cards">
             @for (candidate of waiting(); track candidate.id) {
-              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set(true)" />
+              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set($event[0])" />
             }
           </div>
         </section>

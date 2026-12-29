@@ -3,7 +3,7 @@
 /**
  * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel or a failure) or when it is late; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
- * under the run, those of one sentence on one card (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones; a line when the model made a search sentence from the owner's last messages. Decided cards and
+ * under the run, those of one sentence on one card (Keep, Change, Reject; a decided card leaves, and after a kept one a line with what is remembered stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones; a line when the model made a search sentence from the owner's last messages. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
  * overview the card reads again. When the conversation has too many proposals for cards, one line with the number of the others (Normal) or
  * one collecting card (Many) leads to its list on the memory page; only the run the conversation log chooses shows it, and at 0 it is gone.
@@ -71,7 +71,7 @@ export class RunMemoryComponent {
   readonly offeredCards = computed(() => groupBySentence(this.offered()));
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly kindKeys = MEMORY_KIND_KEYS;
-  readonly saved = signal(false);
+  readonly saved = signal<string[]>([]);
   readonly declined = signal(false);
   readonly itemGroups = computed(() => {
     const items = this.memory().activeItems;
@@ -89,6 +89,10 @@ export class RunMemoryComponent {
 
   contradiction(itemId: string): MemoryContradiction | undefined {
     return this.memory().mayContradict.find((entry) => entry.storedItemId === itemId);
+  }
+
+  remember(texts: readonly string[]): void {
+    this.saved.update((saved) => [...saved, ...texts]);
   }
 
   dropCandidates(decided: readonly MemoryCandidate[]): void {

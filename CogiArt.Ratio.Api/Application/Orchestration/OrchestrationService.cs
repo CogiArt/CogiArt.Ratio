@@ -161,8 +161,8 @@ public sealed class OrchestrationService(
             return null;
         }
 
-        var messages = Messages(runs);
-        var facts = await OwnerFactsAsync(runs, conversationId, cancellationToken);
+        var messages = ConversationWords.Messages(runs);
+        var facts = await ConversationWords.FactsAsync(runs, memory, owner.Value, conversationId, cancellationToken);
         var prefill = AboutMePrefillReader.Read(messages, facts);
         if (!prefill.IsComplete)
         {
@@ -172,25 +172,8 @@ public sealed class OrchestrationService(
         return await FittingAsync(prefill, cancellationToken);
     }
 
-    private static List<RunMessageView> Messages(IReadOnlyList<OrchestrationRunState> runs) => runs.SelectMany(run => run.View().Messages).ToList();
-
     private async Task<AboutMePrefill> FittingAsync(AboutMePrefill prefill, CancellationToken cancellationToken) =>
         prefill.PostalCode is null ? prefill : AboutMeOffer.Fitting(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
-
-    /// <summary>The sentences of the conversation the memory pass assigned to a field: waiting, kept, or left to «About me».</summary>
-    private async Task<List<OwnerFactQuote>> OwnerFactsAsync(
-        IReadOnlyList<OrchestrationRunState> runs, Guid conversationId, CancellationToken cancellationToken)
-    {
-        var waiting = await memory.WaitingCandidatesAsync(owner.Value, cancellationToken);
-        var active = await memory.ActiveItemsAsync(owner.Value, cancellationToken);
-        var own = await memory.ConversationCandidateIdsAsync(owner.Value, conversationId, cancellationToken);
-        return waiting.Where(candidate => candidate.ConversationId == conversationId && candidate.AboutField is not null)
-            .Select(candidate => new OwnerFactQuote(candidate.AboutField!.Value, candidate.OriginQuote))
-            .Concat(active.Where(item => item.IsOwnerFact && item.AboutField is not null && item.CandidateId is { } id && own.Contains(id))
-                .Select(item => new OwnerFactQuote(item.AboutField!.Value, item.OriginQuote)))
-            .Concat(runs.SelectMany(run => run.LeftToAboutMe()))
-            .ToList();
-    }
 
     /// <summary>
     /// The owner started a new conversation: closes the conversations of the named runs up to those runs, so the current conversation no
@@ -397,7 +380,7 @@ public sealed class OrchestrationService(
     private async Task<bool> OffersAboutMeAsync(
         IReadOnlyList<OrchestrationRunState> runs, Guid conversationId, RunView view, CancellationToken cancellationToken)
     {
-        var messages = Messages(runs);
+        var messages = ConversationWords.Messages(runs);
         var last = messages.LastOrDefault(message => message.Role == RunMessageRole.Assistant);
         if (last is null || OnboardingQuestions.StillAsks(last.Text))
         {
@@ -406,16 +389,10 @@ public sealed class OrchestrationService(
 
         try
         {
-            var facts = view.Memory.State == RunMemoryState.Pending ? [] : await OwnerFactsAsync(runs, conversationId, cancellationToken);
-            var prefill = AboutMePrefillReader.Read(messages, facts);
-            var left = runs.SelectMany(run => run.LeftToAboutMe()).ToList();
-            if (prefill == AboutMePrefill.Empty && left.Count == 0)
-            {
-                return false;
-            }
-
-            var details = await aboutMe.ReadAsync(fresh: false, cancellationToken);
-            return AboutMeOffer.Adds(prefill, details) || (!details.Unreachable && left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)));
+            var facts = view.Memory.State == RunMemoryState.Pending ? [] : await ConversationWords.FactsAsync(runs, memory, owner.Value, conversationId, cancellationToken);
+            var left = ConversationWords.LeftToAboutMe(runs);
+            return (left.Count > 0 || AboutMePrefillReader.Read(messages, facts) != AboutMePrefill.Empty)
+                && AboutMeOffer.Adds(messages, facts, left, await aboutMe.ReadAsync(fresh: false, cancellationToken));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

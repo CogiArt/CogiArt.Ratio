@@ -280,7 +280,7 @@
   "ratio.memory.replaces-earlier": "Questo sostituisce ciò che mi hai detto prima:",
   "ratio.memory.review": "Da rivedere il {{date}}",
   "ratio.memory.save": "Salva",
-  "ratio.memory.saved": "Me lo ricordo.",
+  "ratio.memory.saved": "Lo ricordo: {{text}}",
   "ratio.memory.search-sentence": "Per cercare nella mia memoria, il tuo modello di IA ha ricavato una frase di ricerca dai tuoi ultimi messaggi.",
   "ratio.memory.selection-capped": "Corrispondevano più progetti e decisioni di quanti ne potessi considerare. Chiedi in modo più preciso se manca qualcosa.",
   "ratio.memory.stored-as": "Lo ricordo così: {{text}}",

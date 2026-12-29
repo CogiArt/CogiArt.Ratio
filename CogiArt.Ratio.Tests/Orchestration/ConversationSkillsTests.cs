@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.McpClient.Run;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using Shouldly;
@@ -37,7 +38,7 @@ public class ConversationSkillsTests
     [Test]
     public void The_block_stands_after_the_foreign_text_rule_and_before_the_memory()
     {
-        var block = ConversationSkills.Build(false, "Scripted", string.Empty, KeptDays);
+        var block = ConversationSkills.Build(false, "Scripted", string.Empty, KeptDays, true, true);
 
         var prompt = OrchestrationSystemPrompt.Build(NoApps, [], ["Keep answers short."], string.Empty, true, block);
 
@@ -58,9 +59,9 @@ public class ConversationSkillsTests
     [Test]
     public void The_state_holds_exactly_the_lines_the_program_knows()
     {
-        var state = StateOf(ConversationSkills.Build(false, "Scripted\nAI", Numbers, KeptDays));
+        var state = StateOf(ConversationSkills.Build(false, "Scripted\nAI", Numbers, KeptDays, true, true));
         TestContext.Out.WriteLine(state);
-        TestContext.Out.WriteLine("Block: " + ConversationSkills.Build(false, "Scripted AI", Numbers, KeptDays).Length + " characters");
+        TestContext.Out.WriteLine("Block: " + ConversationSkills.Build(false, "Scripted AI", Numbers, KeptDays, true, true).Length + " characters");
 
         state.ShouldBe(
             "Stand (vom Programm):\n" +
@@ -68,6 +69,8 @@ public class ConversationSkillsTests
             "- Frage frei: nein\n" +
             "- Fremder Text im Gespräch: nein\n" +
             "- KI-Dienst: Scripted AI\n" +
+            "- Seite «Datenschutz»: ja\n" +
+            "- Knopf zu «Über mich»: ja\n" +
             $"- Merken: Dieses Gespräch wird {KeptDays} Tage nach der letzten Nachricht gelöscht. " +
             "Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
             "Ein Protokoll der Aktionen ohne Inhalte bleibt 400 Tage; «Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +
@@ -81,7 +84,7 @@ public class ConversationSkillsTests
     [Test]
     public void Without_a_known_time_the_state_names_no_number_for_conversations()
     {
-        var state = StateOf(ConversationSkills.Build(false, "Scripted", Numbers, null));
+        var state = StateOf(ConversationSkills.Build(false, "Scripted", Numbers, null, true, true));
 
         var line = state.Split('\n').Single(text => text.StartsWith("- Merken: Dieses Gespräch", StringComparison.Ordinal));
         line.ShouldContain("nicht bekannt");
@@ -93,12 +96,41 @@ public class ConversationSkillsTests
     [TestCase("  ")]
     public void A_missing_value_leaves_its_line_out(string? missing)
     {
-        var state = StateOf(ConversationSkills.Build(true, missing, missing ?? string.Empty, KeptDays));
+        var state = StateOf(ConversationSkills.Build(true, missing, missing ?? string.Empty, KeptDays, true, true));
 
         state.ShouldNotContain(ConversationSkillsTexts.Provider.Trim());
         state.ShouldNotContain(ConversationSkillsTexts.Emergency.Trim());
         state.ShouldContain(ConversationSkillsTexts.OfferSeen);
         state.ShouldNotContain(ConversationSkillsTexts.OfferOpen);
+    }
+
+    [Test]
+    public void Without_the_house_the_state_names_neither_its_page_nor_the_button()
+    {
+        var state = StateOf(ConversationSkills.Build(false, "Scripted", Numbers, KeptDays, false, false));
+
+        state.ShouldContain("- Seite «Datenschutz»: nein\n");
+        state.ShouldContain("- Knopf zu «Über mich»: nein\n");
+    }
+
+    [Test]
+    public void The_first_skill_holds_the_wording_of_the_opening_and_the_end()
+    {
+        var skill = ConversationSkills.Texts[0];
+
+        skill.ShouldContain(
+            "> Hallo, ich bin Ratio, eine KI. Ich möchte dich kennenlernen, damit ich dir wirklich nützen kann. Dazu habe ich höchstens fünf " +
+            "kurze Fragen. Alles ist freiwillig: «weiter» überspringt, «genug» beendet. Was du schreibst, geht an den KI-Dienst, über den ich " +
+            "laufe, das ist <Name aus «Stand»>. Wie lange was gespeichert bleibt, steht unten unter «Datenschutz». Ich sage du; wenn dir Sie " +
+            "lieber ist, sag es.\n");
+        skill.ShouldContain(
+            "> Danke, <Rufname>. Mit dem Knopf unten kommst du zu «Über mich» und siehst, was ich verstanden habe. Ändere dort, was nicht " +
+            "stimmt; gespeichert ist es erst, wenn du auf Speichern klickst. Wenn dich an meiner Art etwas stört, sag es einfach. Du kannst " +
+            "mich jetzt alles fragen, zum Beispiel nach dem Wetter.\n");
+        skill.ShouldContain(ConversationSkillsTexts.AboutMeButton[2..]);
+        skill.ShouldContain(ConversationSkillsTexts.PrivacyPage[2..]);
+        OnboardingQuestions.StillAsks(skill[skill.IndexOf("> Danke", StringComparison.Ordinal)..skill.IndexOf("nach dem Wetter.", StringComparison.Ordinal)])
+            .ShouldBeFalse();
     }
 
     [Test]
@@ -127,6 +159,7 @@ public class ConversationSkillsTests
     public void Every_mark_of_the_offer_stands_in_the_first_skill()
     {
         ConversationSkillsTexts.OfferMarks.ShouldAllBe(mark => ConversationSkills.Texts[0].Contains(mark, StringComparison.Ordinal));
+        ConversationSkills.HoldsOffer("Ich habe höchstens fünf kurze Fragen.").ShouldBeTrue();
         ConversationSkills.HoldsOffer("Ein paar kurze Fragen, Höchstens fünf, helfen mir.").ShouldBeTrue();
         ConversationSkills.HoldsOffer("Guten Tag. Womit kann ich helfen?").ShouldBeFalse();
     }

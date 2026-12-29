@@ -2,7 +2,6 @@
 
 using System.Text.Json;
 using CogiArt.Common.Api.AboutMe;
-using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -98,7 +97,7 @@ public class MemoryOwnerFactApiTests
             collection.RemoveAll<IAboutMeReader>();
             collection.AddScoped<IAboutMeReader>(_ => new EmptyHouseReader(unreachable));
         });
-        await LinkAsync(paired);
+        await HouseLink.AddAsync(paired);
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
         [
             Fact("The owner lives in Zzmusterfeld.", "Dreitausendsiebennundneunzig Zzmusterfeld", false, "Town"),
@@ -112,18 +111,6 @@ public class MemoryOwnerFactApiTests
         view.GetProperty("memory").GetProperty("state").GetString().ShouldBe("Done");
         view.GetProperty("aboutMeOffered").GetBoolean().ShouldBe(paired && !unreachable);
         bed.PassLlm.PrefillRequests.ShouldBeEmpty();
-    }
-
-    // An active link alone is no house: only the pairing on one server is.
-    private static async Task LinkAsync(bool paired)
-    {
-        var link = Guid.NewGuid();
-        await using var context = TestDatabase.CreateContext();
-        context.Add(new AppLinkSource
-        {
-            Id = AppLinkSource.SingleId, SourceName = "Test source", State = AppLinkLinkState.Active, LinkId = link, SameServerLinkId = paired ? link : null,
-        });
-        await context.SaveChangesAsync();
     }
 
     [Test]

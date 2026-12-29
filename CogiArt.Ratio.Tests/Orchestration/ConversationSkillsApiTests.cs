@@ -2,12 +2,16 @@
 
 using System.Net;
 using System.Net.Http.Json;
+using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Preferences;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Tests.Integration;
+using CogiArt.Ratio.Tests.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
@@ -59,6 +63,30 @@ public class ConversationSkillsApiTests
         HasSkills(bed, 0).ShouldBeTrue();
         Prompt(bed, 0).Contains(ConversationSkillsTexts.Provider + name + "\n", StringComparison.Ordinal).ShouldBe(named);
         Prompt(bed, 0).Contains(ConversationSkillsTexts.Provider, StringComparison.Ordinal).ShouldBe(named);
+    }
+
+    [TestCase(true, false, true)]
+    [TestCase(true, true, false)]
+    [TestCase(false, false, false)]
+    public async Task The_button_to_about_me_is_named_only_when_the_card_will_stand_there(bool paired, bool unreachable, bool named)
+    {
+        await using var bed = await StartAsync(On, services: services =>
+        {
+            services.RemoveAll<IAboutMeReader>();
+            services.AddScoped<IAboutMeReader>(_ => new EmptyHouseReader(unreachable));
+        });
+        await HouseLink.AddAsync(paired);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Wo wohnst du? Postleitzahl, Ort und Land genügen."));
+        var asked = (await bed.RunAsync("Hallo.")).GetProperty("id").GetGuid();
+        var answered = await bed.RunAsync("Zzbeispielwil", asked);
+
+        Prompt(bed, 0).ShouldContain(ConversationSkillsTexts.NoAboutMeButton);
+        Prompt(bed, 1).Contains(ConversationSkillsTexts.AboutMeButton, StringComparison.Ordinal).ShouldBe(named);
+        Prompt(bed, 1).Contains(ConversationSkillsTexts.PrivacyPage + "\n", StringComparison.Ordinal).ShouldBe(paired);
+        if (named)
+        {
+            answered.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+        }
     }
 
     [Test]
@@ -122,9 +150,10 @@ public class ConversationSkillsApiTests
     }
 
     private static async Task<OrchestrationTestBed> StartAsync(
-        IReadOnlyDictionary<string, string?>? settings, string? language = UiLanguages.De, bool connectPeer = false)
+        IReadOnlyDictionary<string, string?>? settings, string? language = UiLanguages.De, bool connectPeer = false,
+        Action<IServiceCollection>? services = null)
     {
-        var bed = await OrchestrationTestBed.StartAsync(settings, connectPeer);
+        var bed = await OrchestrationTestBed.StartAsync(settings, connectPeer, services: services);
         if (language is not null)
         {
             (await bed.Client.PutAsJsonAsync("/" + PreferenceRoutes.Language, new { language })).StatusCode.ShouldBe(HttpStatusCode.NoContent);

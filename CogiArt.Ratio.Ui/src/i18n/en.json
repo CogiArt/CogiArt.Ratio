@@ -280,7 +280,7 @@
   "ratio.memory.replaces-earlier": "This replaces what you told me earlier:",
   "ratio.memory.review": "Review on {{date}}",
   "ratio.memory.save": "Save",
-  "ratio.memory.saved": "I will remember that.",
+  "ratio.memory.saved": "I will remember this: {{text}}",
   "ratio.memory.search-sentence": "To search my memory, your AI model made a search sentence from your last messages.",
   "ratio.memory.selection-capped": "More projects and decisions matched than I had room for. Ask more precisely if something is missing.",
   "ratio.memory.stored-as": "This is how I remember it: {{text}}",
