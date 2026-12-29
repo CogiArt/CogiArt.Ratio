@@ -405,6 +405,19 @@ describe('MemoryPageComponent', () => {
     expect(active()).toEqual(['Kept now.']);
   });
 
+  it('says what a yes to a guess made, the newest item', () => {
+    const { fixture, element, controller } = yesOnAGuess();
+    TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.saved': 'Kept: {{text}}' });
+    TestBed.inject(TranslateService).use('en');
+    controller.expectOne('/api/memory').flush(memoryOverview());
+
+    controller.expectOne(`${GUESSES_URL}/${GUESS_ID}/yes`).flush(memoryOverview([memoryItem({ id: 'old', text: 'Older.' }), memoryItem({ text: 'Every year: taxes' })]));
+    controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-saved')?.textContent?.trim()).toBe('Kept: Every year: taxes');
+  });
+
   it('reads the overview again when the yes meets a 404, for the answer may only have been lost', () => {
     const { fixture, controller, active } = yesOnAGuess();
     controller.expectOne('/api/memory').flush(memoryOverview());

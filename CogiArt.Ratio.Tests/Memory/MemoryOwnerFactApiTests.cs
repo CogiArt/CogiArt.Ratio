@@ -87,6 +87,32 @@ public class MemoryOwnerFactApiTests
         prompt.ShouldNotContain("Burgdorf");
     }
 
+    [TestCase(true, false, 1)]
+    [TestCase(false, false, 2)]
+    [TestCase(true, true, 2)]
+    public async Task Paired_with_a_house_within_reach_a_field_of_about_me_gets_no_card_but_the_button(bool paired, bool unreachable, int cards)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+        {
+            collection.RemoveAll<IAboutMeReader>();
+            collection.AddScoped<IAboutMeReader>(_ => new EmptyHouseReader(unreachable));
+        });
+        await HouseLink.AddAsync(paired);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+        [
+            Fact("The owner lives in Zzmusterfeld.", "Dreitausendsiebennundneunzig Zzmusterfeld", false, "Town"),
+            Fact("The owner has a dog.", "Ich habe einen Hund", false),
+        ])));
+
+        var run = await bed.RunAsync("Dreitausendsiebennundneunzig Zzmusterfeld. Ich habe einen Hund.");
+        var view = await bed.MemorySettledAsync(Id(run));
+
+        view.GetProperty("memory").GetProperty("offered").GetArrayLength().ShouldBe(cards);
+        view.GetProperty("memory").GetProperty("state").GetString().ShouldBe("Done");
+        view.GetProperty("aboutMeOffered").GetBoolean().ShouldBe(paired && !unreachable);
+        bed.PassLlm.PrefillRequests.ShouldBeEmpty();
+    }
+
     [Test]
     public async Task Confirmed_facts_reach_every_run_and_never_more_than_twenty()
     {

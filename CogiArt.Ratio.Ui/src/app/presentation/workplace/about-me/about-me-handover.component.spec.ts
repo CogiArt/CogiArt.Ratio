@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { AboutMeHandoverComponent } from './about-me-handover.component';
 
@@ -14,7 +15,7 @@ describe('the handover page of About me', () => {
   function render(framed: boolean, accepted = true) {
     const suggestAboutMe = vi.fn(() => accepted);
     TestBed.configureTestingModule({
-      imports: [AboutMeHandoverComponent],
+      imports: [AboutMeHandoverComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         provideHttpClient(),
@@ -24,14 +25,25 @@ describe('the handover page of About me', () => {
       ],
     });
     const back = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    TestBed.createComponent(AboutMeHandoverComponent);
-    return { suggestAboutMe, back, http: TestBed.inject(HttpTestingController) };
+    const fixture = TestBed.createComponent(AboutMeHandoverComponent);
+    fixture.detectChanges();
+    return { fixture, suggestAboutMe, back, http: TestBed.inject(HttpTestingController) };
   }
 
   it('hands the pre-fill to the frame', () => {
     const { suggestAboutMe, http } = render(true);
-    http.expectOne(URL).flush({ callName: 'Mira' });
+    const request = http.expectOne(URL);
+    expect(request.request.method).toBe('POST');
+    request.flush({ callName: 'Mira' });
     expect(suggestAboutMe).toHaveBeenCalledWith({ callName: 'Mira' });
+  });
+
+  it('says that it loads while it reads, and gives the read up when the owner leaves', () => {
+    const { fixture, http } = render(true);
+    const request = http.expectOne(URL);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="status"]')?.textContent).toContain('ratio.bar.loading');
+    fixture.destroy();
+    expect(request.cancelled).toBe(true);
   });
 
   it('goes back into the conversation when the frame does not take it', () => {

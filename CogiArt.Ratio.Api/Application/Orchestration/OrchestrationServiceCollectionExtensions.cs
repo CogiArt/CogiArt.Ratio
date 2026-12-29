@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Actions;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
@@ -30,6 +31,7 @@ public static class OrchestrationServiceCollectionExtensions
         services.AddHostedService<ConversationKeeper>();
         services.AddSingleton<OrchestrationRunner>();
         services.AddHostedService(provider => provider.GetRequiredService<OrchestrationRunner>());
+        services.AddScoped<AboutMeModelReader>();
         services.AddScoped<OrchestrationService>();
         services.AddScoped<OrchestrationRunLoop>();
         services.AddScoped<ReadinessReader>();

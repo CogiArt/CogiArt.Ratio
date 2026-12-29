@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Memory;
@@ -300,7 +301,8 @@ public class MemoryPassTests
         var services = scope.ServiceProvider;
         var pass = new MemoryPass(
             new ActivateSecondFailsMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
-            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<ILogger<MemoryPass>>());
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AppLinkPairingService>(),
+            services.GetRequiredService<ILogger<MemoryPass>>());
 
         var result = await pass.RunAsync(
             new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, [[Speech("Merk dir: Kunden immer per Sie. Und metrische Einheiten.")]]),
@@ -531,7 +533,8 @@ public class MemoryPassTests
         var services = scope.ServiceProvider;
         var pass = new MemoryPass(
             new ActivateFailsMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
-            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<ILogger<MemoryPass>>());
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AppLinkPairingService>(),
+            services.GetRequiredService<ILogger<MemoryPass>>());
         var result = await pass.RunAsync(
             new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, [[Speech("Antworte mir bitte kurz. Merk dir: Kunden immer per Sie.")]]),
             CancellationToken.None);
@@ -610,7 +613,8 @@ public class MemoryPassTests
         var services = scope.ServiceProvider;
         var pass = new MemoryPass(
             new ActivateThenFailMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
-            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<ILogger<MemoryPass>>());
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AppLinkPairingService>(),
+            services.GetRequiredService<ILogger<MemoryPass>>());
         return await pass.RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
     }
 
@@ -622,7 +626,8 @@ public class MemoryPassTests
         var pass = new MemoryPass(
             new ChangeBeforeActivateMemoryStore(services.GetRequiredService<IMemoryStore>(), beforeActivate),
             services.GetRequiredService<ILlmProviderFactory>(), services.GetRequiredService<TimeProvider>(),
-            services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<ILogger<MemoryPass>>());
+            services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AppLinkPairingService>(),
+            services.GetRequiredService<ILogger<MemoryPass>>());
         return await pass.RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
     }
 
@@ -744,7 +749,8 @@ public class MemoryPassTests
         var services = scope.ServiceProvider;
         var pass = new MemoryPass(
             new KeywordsInvalidMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
-            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<ILogger<MemoryPass>>());
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AppLinkPairingService>(),
+            services.GetRequiredService<ILogger<MemoryPass>>());
         var result = await pass.RunAsync(
             new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, [[Speech("Merk dir: Atlas ist fuer die Spitex")]]), CancellationToken.None);
 

@@ -1,6 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.AboutMe;
+using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Orchestration;
 
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
@@ -19,6 +21,17 @@ public static class AboutMeOffer
         var fits = !details.Unreachable && (town is null || string.Equals(town, prefill.HomeTown, StringComparison.OrdinalIgnoreCase));
         return fits ? prefill : prefill with { PostalCode = null };
     }
+
+    /// <summary>Whether the conversation says something for a field the house holds nothing in: a value the code reads, or a sentence the
+    /// memory pass left to «About me», which the model reads on the click.</summary>
+    /// <param name="messages">The messages of the conversation, oldest first</param>
+    /// <param name="facts">The sentences the memory pass assigned to a field</param>
+    /// <param name="left">Those of them left to «About me»</param>
+    /// <param name="details">What the house holds</param>
+    public static bool Adds(
+        IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts, IReadOnlyList<OwnerFactQuote> left, AboutMeDetails details) =>
+        Adds(AboutMePrefillReader.Read(messages, facts), details)
+        || (!details.Unreachable && left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)));
 
     /// <param name="prefill">What the conversation says</param>
     /// <param name="details">What the house holds</param>

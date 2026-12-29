@@ -83,6 +83,11 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    passes a second question on forbidden subjects (health, faith, politics, love life, origin, money troubles); an unclear answer
    counts as forbidden. Guards: `ReadingIsolationGuardTests`, `ReadingFilterTests`, `ReadingWordingTests`, `ReadingCallTests`, `LongTurnDueTests`,
    `ReadingApiTests`, `ReadingReviewTests`, `ReadingMigrationGuardTests`, `MemoryActivationGuardTests`.
+   **One more reader, by the owner's click only (2026-12-29):** the button that carries details from a conversation to the card «Über mich»
+   sends the owner's own speech segments of that one conversation to the model once more (`AboutMeModelReader`), to fill what the code
+   cannot read itself. Pasted text, answers and tool results stay out; a value read by the code wins; street and phone have no field;
+   nothing is logged and nothing is stored: the values only fill empty fields of the card, and the owner saves there. The page says
+   nothing is saved yet. Guard: `AboutMeModelReaderTests`.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
@@ -477,7 +482,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   skills until that run ends; every later run of the conversation goes without them. "Kennenlernen offen" turns to `nein` once a stored
   message of Ratio in the conversation holds a mark of the offer (`OfferMarks`), however short the carried history is.
   `Orchestration:EmergencyNumbers` (default empty: line left out) is the text of the line "Notruf". The skills are text for the
-  model, no limit is enforced by them. Change storing, remembering or deleting, and the state lines must follow. Tests:
+  model, no limit is enforced by them. Change storing, remembering or deleting, and the state lines must follow. The line that what is saved on the card «Über mich»
+  stays until deleted there is said only while Ratio is paired with the house. Tests:
   `ConversationSkillsTests`, `ConversationSkillsApiTests`.
 - Runs live in memory (`OrchestrationRunStore`) and are stored with their conversation (`ConversationArchive`): a restart brings them back,
   an unfinished one as interrupted; the library's own runs and waiting cards are lost. How long a conversation lives comes from the library's `IConversationRetention` (the owner's

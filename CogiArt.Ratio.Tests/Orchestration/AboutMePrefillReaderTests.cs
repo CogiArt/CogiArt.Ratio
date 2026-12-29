@@ -231,12 +231,12 @@ public class AboutMePrefillReaderTests
         var guide = File.ReadAllText(Path.Combine(
             Architecture.RepositoryPaths.ApiRoot(), "Application", "Orchestration", "Skills", "kennenlernen.md"));
         var questions = System.Text.RegularExpressions.Regex.Matches(
-                guide, @"^ {3}\d\. «(?<q>[^»]+)»|die Person schon: «(?<q>[^»]+)»|«(?<q>Welche[rn] [^»]+\?)»",
+                guide, @"^ {3}\d\. «(?<q>[^»]+)»|«(?<q>(?:W|Und w)[^»]* Sie\b[^»]*)»|«(?<q>Welche[rn] [^»]+\?)»",
                 System.Text.RegularExpressions.RegexOptions.Multiline)
             .Select(match => match.Groups["q"].Value)
             .ToList();
 
-        questions.Count.ShouldBeGreaterThanOrEqualTo(8);
+        questions.Count.ShouldBe(12);
         questions.ShouldAllBe(question => OnboardingQuestions.StillAsks(question));
     }
 
@@ -284,8 +284,73 @@ public class AboutMePrefillReaderTests
         var guide = File.ReadAllText(Path.Combine(
             Architecture.RepositoryPaths.ApiRoot(), "Application", "Orchestration", "Skills", "kennenlernen.md"));
 
-        OnboardingQuestions.All.ShouldNotBeEmpty();
-        OnboardingQuestions.All.ShouldAllBe(question => guide.Contains(question.Fragment, StringComparison.Ordinal));
+        OnboardingQuestions.Current.ShouldNotBeEmpty();
+        OnboardingQuestions.Current.ShouldAllBe(question => guide.Contains(question.Fragment, StringComparison.Ordinal));
+        OnboardingQuestions.Earlier.ShouldAllBe(question => !guide.Contains(question.Fragment, StringComparison.Ordinal));
+        var numbered = System.Text.RegularExpressions.Regex.Matches(guide, @"^   (\d)\. «(.+)»\r?$", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(match => match.Groups[2].Value).ToList();
+        numbered.ShouldBe(
+        [
+            "Wie soll ich dich nennen?", "Wie soll ich in Texten über dich schreiben: männlich, weiblich oder neutral?",
+            "Wo wohnst du? Postleitzahl, Ort und Land genügen.", "Was machst du beruflich, oder was hast du früher gemacht?",
+            "Und womit verbringst du deine Zeit am liebsten?",
+        ]);
+        numbered.ShouldAllBe(question => OnboardingQuestions.StillAsks(question));
+        string[] formal =
+        [
+            "Wie darf ich Sie nennen?", "Wie soll ich in Texten über Sie schreiben: männlich, weiblich oder neutral?",
+            "Wo wohnen Sie? Postleitzahl, Ort und Land genügen.", "Was machen Sie beruflich, oder was haben Sie früher gemacht?",
+            "Und womit verbringen Sie Ihre Zeit am liebsten?",
+        ];
+        formal.ShouldAllBe(question => guide.Contains(question, StringComparison.Ordinal) && OnboardingQuestions.StillAsks(question));
+    }
+
+    [Test]
+    public void The_opening_asks_only_for_the_name_and_says_no_address_form_by_itself()
+    {
+        const string opening = "Hallo, ich bin Ratio, eine KI. Ich sage du; wenn dir Sie lieber ist, sag es. Wie soll ich dich nennen?";
+
+        Read(Assistant(opening), Owner("Mira")).ShouldBe(AboutMePrefill.Empty with { CallName = "Mira" });
+        Read(Assistant(opening), Owner("Ja")).ShouldBe(AboutMePrefill.Empty);
+    }
+
+    [TestCase("Was machst du beruflich, oder was hast du früher gemacht?")]
+    [TestCase("Worauf soll ich achten, wenn ich dir antworte? Zum Beispiel: kurz halten.")]
+    [TestCase("Ich sage du. Ist das recht?")]
+    [TestCase("Wie heisst du mit Vor- und Nachnamen, und wie soll ich dich nennen?")]
+    public void A_question_of_today_or_of_an_earlier_guide_is_still_known(string question) =>
+        OnboardingQuestions.StillAsks(question).ShouldBeTrue();
+
+    [TestCase("nenn mich bitte Mira")]
+    [TestCase("Ich heisse Mira Muster, nenn mich doch einfach Mira.")]
+    [TestCase("Nennen Sie mich lieber Mira")]
+    [TestCase("Please call me just Mira")]
+    public void The_nickname_is_read_over_a_filler_word(string answer)
+    {
+        Read(Assistant(NameQuestion), Owner(answer)).CallName.ShouldBe("Mira");
+    }
+
+    [Test]
+    public void The_model_fills_only_what_the_code_found_nothing_for()
+    {
+        var model = new AboutMePrefill("Lea", "informal", "male", "4321", "Beispielwil", "Schweiz");
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(GenderQuestion), Owner("neutral"), Assistant(TownQuestion), Owner("1234 Beispielwil")], [], model);
+
+        prefill.ShouldBe(new AboutMePrefill("Mira", "informal", null, "1234", "Beispielwil", null));
+    }
+
+    [Test]
+    public void The_model_does_not_settle_a_contradiction()
+    {
+        var model = new AboutMePrefill("Lea", null, null, "1234", "Musterdorf", "Schweiz");
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(NameQuestion), Owner("Lea"),
+             Assistant(TownQuestion), Owner("Beispielwil"), Assistant(TownQuestion), Owner("Musterdorf")], [], model);
+
+        prefill.ShouldBe(AboutMePrefill.Empty);
     }
 
     private static AboutMePrefill Read(params RunMessageView[] messages) => AboutMePrefillReader.Read(messages, []);

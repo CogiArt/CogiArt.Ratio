@@ -1,7 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The HTTP call for what a conversation suggests for «About me». The answer is handed on, never kept.
+ * The HTTP call for what a conversation suggests for «About me»: a POST, because it may cost a call of the AI model. The answer is handed on, never kept.
  * @param id - The conversation
  */
 import { HttpClient } from '@angular/common/http';
@@ -17,6 +17,6 @@ export class AboutMePrefillService {
 
   read(id: string): Observable<KcAboutMeSuggestion> {
     const url = `${CONVERSATIONS_PATH}/${encodeURIComponent(id)}/${ABOUT_ME_PAGE}`;
-    return this.http.get<KcAboutMeSuggestion>(url);
+    return this.http.post<KcAboutMeSuggestion>(url, {});
   }
 }

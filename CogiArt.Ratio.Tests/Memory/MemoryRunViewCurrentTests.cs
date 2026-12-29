@@ -7,6 +7,7 @@ using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Service;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
@@ -236,7 +237,7 @@ public class MemoryRunViewCurrentTests
             services.GetRequiredService<IKcMcpClientService>(), services.GetRequiredService<ICurrentOwnerId>(),
             services.GetRequiredService<OrchestrationRunStore>(), services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
             services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
-            services.GetRequiredService<IAboutMeReader>(),
+            services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AboutMeModelReader>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(),
             services.GetRequiredService<IActionRecordArchive>(), services.GetRequiredService<ActionRecorder>(), logger);
 
@@ -270,7 +271,7 @@ public class MemoryRunViewCurrentTests
             services.GetRequiredService<IKcMcpClientService>(), owner, services.GetRequiredService<OrchestrationRunStore>(),
             services.GetRequiredService<OrchestrationRunner>(), new FailingMemoryStore(),
             services.GetRequiredService<McpClientConnectionService>(), services.GetRequiredService<IConversationArchive>(),
-            services.GetRequiredService<IAboutMeReader>(),
+            services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AboutMeModelReader>(),
             services.GetRequiredService<IOptions<RatioOrchestrationOptions>>(), services.GetRequiredService<TimeProvider>(),
             services.GetRequiredService<IActionRecordArchive>(), services.GetRequiredService<ActionRecorder>(), logger);
 

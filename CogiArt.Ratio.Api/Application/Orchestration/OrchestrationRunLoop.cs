@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient;
@@ -13,6 +14,7 @@ using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Common.Api.McpClient.Service;
 using CogiArt.Common.Api.McpClient.Store;
 using CogiArt.Common.Api.Preferences;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -52,10 +54,12 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="actions">The record of actions</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
 /// <param name="retention">How long conversations live, as the skills say it</param>
+/// <param name="pairing">Whether Ratio is paired with the house, which holds «About me»</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
     MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
-    IAboutMeReader aboutMe, IServiceScopeFactory scopes, ActionRecorder actions, ILogger<OrchestrationRunLoop> logger, IConversationRetention retention)
+    IAboutMeReader aboutMe, IServiceScopeFactory scopes, ActionRecorder actions, ILogger<OrchestrationRunLoop> logger, IConversationRetention retention,
+    AppLinkPairingService pairing)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -85,7 +89,7 @@ public sealed class OrchestrationRunLoop(
             var details = await aboutMe.ReadAsync(fresh: false, token);
             var selected = await SelectMemoryAsync(state, memoryItems, details, llm, token);
             state.ReadRemembered(selected.IncludesPastedItem);
-            var skills = await SkillsAsync(state, llm, token);
+            var skills = await SkillsAsync(state, llm, details, token);
             var toolset = OrchestrationToolset.From(catalog, apps);
             var ownerDetails = OwnerDetailsBlock.Build(details, RatioAboutMe.Requested);
             state.Prepare(
@@ -220,7 +224,8 @@ public sealed class OrchestrationRunLoop(
     /// the owner's stored UI language is German. The prompt of a run is never rebuilt, so foreign text that arrives later in the run
     /// takes them away only from the next run on.
     /// </summary>
-    private async Task<string> SkillsAsync(OrchestrationRunState state, ConfiguredLlm? llm, CancellationToken cancellationToken)
+    private async Task<string> SkillsAsync(
+        OrchestrationRunState state, ConfiguredLlm? llm, AboutMeDetails details, CancellationToken cancellationToken)
     {
         if (!Settings.ConversationSkills || state.ForeignContent
             || (await preferences.FindAsync(state.OwnerId, cancellationToken))?.UiLanguage != UiLanguages.De)
@@ -228,8 +233,27 @@ public sealed class OrchestrationRunLoop(
             return string.Empty;
         }
 
-        var offerSeen = runs.Conversation(state.OwnerId, state.ConversationId).SelectMany(run => run.Answers()).Any(ConversationSkills.HoldsOffer);
-        return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers, retention.Days);
+        var conversation = runs.Conversation(state.OwnerId, state.ConversationId);
+        var offerSeen = conversation.SelectMany(run => run.Answers()).Any(ConversationSkills.HoldsOffer);
+        var paired = await pairing.IsPairedAsync(cancellationToken);
+        var button = paired && await OffersAboutMeAsync(state, conversation, details, cancellationToken);
+        return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers, retention.Days, paired, button);
+    }
+
+    // As the card below the conversation will be offered once Ratio asks no more; without the memory the skills promise none.
+    private async Task<bool> OffersAboutMeAsync(
+        OrchestrationRunState state, IReadOnlyList<OrchestrationRunState> conversation, AboutMeDetails details, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var facts = await ConversationWords.FactsAsync(conversation, memory, state.OwnerId, state.ConversationId, cancellationToken);
+            return AboutMeOffer.Adds(ConversationWords.Messages(conversation), facts, ConversationWords.LeftToAboutMe(conversation), details);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning("Run {RunId}: the memory could not be read for About me ({ExceptionType})", state.Id, exception.GetType().Name);
+            return false;
+        }
     }
 
     /// <summary>The owner's active items, or null when the memory cannot be read (the run works on without them; never fails because of it).</summary>

@@ -12,15 +12,16 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// and never a word of Ratio. A field comes from the answer to the fixed question Ratio asked just before, and from the whole sentence
 /// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
 /// nothing; two different values leave the field empty. So does an assigned sentence that gives no value in a message after the one
-/// that gave the value (a correction that cannot be read), for the town with postal code and country.
+/// that gave the value (a correction that cannot be read), for the town with postal code and country. What a model read from the same
+/// words only fills a field the code found nothing for.
 /// </summary>
 public static partial class AboutMePrefillReader
 {
-    private const string Informal = "informal";
-    private const string Formal = "formal";
-    private const string Female = "female";
-    private const string Male = "male";
-    private const string Diverse = "diverse";
+    internal const string Informal = "informal";
+    internal const string Formal = "formal";
+    internal const string Female = "female";
+    internal const string Male = "male";
+    internal const string Diverse = "diverse";
     private const string Neutral = "neutral";
 
     private static readonly HashSet<string> Countries = new(StringComparer.OrdinalIgnoreCase)
@@ -39,25 +40,21 @@ public static partial class AboutMePrefillReader
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
     /// <param name="facts">Sentences the memory pass assigned to a field; one counts only when it stands in the owner's speech here</param>
-    public static AboutMePrefill Read(IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts)
+    /// <param name="model">What a model read from the same words, checked; null without one</param>
+    public static AboutMePrefill Read(IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts, AboutMePrefill? model = null)
     {
         var found = new AboutMeValues();
         var sentences = new List<(int Message, string Text)>();
         for (var index = 0; index < messages.Count; index++)
         {
-            if (messages[index].Role != RunMessageRole.Owner)
-            {
-                continue;
-            }
-
-            var speech = string.Join('\n', messages[index].Segments.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => segment.Text));
+            var speech = Speech(messages[index]);
             if (speech.Length == 0)
             {
                 continue;
             }
 
             sentences.AddRange(SentenceEnd().Split(speech).Select(sentence => (index, sentence)));
-            if (index > 0 && Asked(messages[index - 1]) is { } asked)
+            if (AskedBefore(messages, index) is { } asked)
             {
                 var read = new AboutMeValues();
                 Answer(asked.Kind, asked.BareYesMeans, speech, read);
@@ -74,14 +71,41 @@ public static partial class AboutMePrefillReader
         // Two towns: the postal code and the country may belong to either.
         var oneTown = found.HomeTown.Count <= 1 && !found.Disputed.Contains(AboutMeKind.HomeTown);
         var gender = Only(found, found.Gender, AboutMeKind.Gender);
-        return new AboutMePrefill(
+        var byCode = new AboutMePrefill(
             Only(found, found.CallName, AboutMeKind.CallName),
             Only(found, found.AddressForm, AboutMeKind.AddressForm),
             gender == Neutral ? null : gender,
             oneTown && found.PostalCode.Count == 1 ? found.PostalCode.First() : null,
             Only(found, found.HomeTown, AboutMeKind.HomeTown),
             oneTown ? Only(found, found.Country, AboutMeKind.Country) : null);
+        return model is null ? byCode : Filled(byCode, model, found, oneTown);
     }
+
+    /// <summary>The owner's own words of a message: speech segments alone, empty for a message of Ratio.</summary>
+    internal static string Speech(RunMessageView message) => message.Role != RunMessageRole.Owner
+        ? string.Empty
+        : string.Join('\n', message.Segments.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => segment.Text));
+
+    /// <summary>The fixed question the message at the index answers, or null.</summary>
+    internal static OnboardingQuestion? AskedBefore(IReadOnlyList<RunMessageView> messages, int index) => index > 0 ? Asked(messages[index - 1]) : null;
+
+    // The three parts of a place belong together: two towns, or a part that differs, and the model's place is left out whole.
+    private static AboutMePrefill Filled(AboutMePrefill read, AboutMePrefill model, AboutMeValues found, bool oneTown)
+    {
+        var place = oneTown && Agree(read.PostalCode, model.PostalCode) && Agree(read.HomeTown, model.HomeTown) && Agree(read.Country, model.Country);
+        return new AboutMePrefill(
+            read.CallName ?? Gap(found.CallName, model.CallName),
+            read.AddressForm ?? Gap(found.AddressForm, model.AddressForm),
+            read.Gender ?? Gap(found.Gender, model.Gender),
+            read.PostalCode ?? (place ? Gap(found.PostalCode, model.PostalCode) : null),
+            read.HomeTown ?? (place ? Gap(found.HomeTown, model.HomeTown) : null),
+            read.Country ?? (place ? Gap(found.Country, model.Country) : null));
+    }
+
+    private static string? Gap(HashSet<string> values, string? model) => values.Count == 0 ? model : null;
+
+    private static bool Agree(string? read, string? model) =>
+        read is null || model is null || string.Equals(read, model, StringComparison.OrdinalIgnoreCase);
 
     private static string? Only(AboutMeValues found, HashSet<string> values, AboutMeKind kind) =>
         !found.Disputed.Contains(kind) && values.Count == 1 && values.First().Length <= AboutMeKinds.MaxLength(kind) ? values.First() : null;
@@ -298,7 +322,7 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
-    [GeneratedRegex(@"(?i:\b(?:nenn(?:t|en Sie)? mich|genannt|call me))\s+(?<name>" + NameWord + ")")]
+    [GeneratedRegex(@"(?i:\b(?:nenn(?:t|en Sie)? mich|genannt|call me)(?:\s+(?:bitte|einfach|doch|gern|gerne|lieber|please|just|simply))*)\s+(?<name>" + NameWord + ")")]
     private static partial Regex NickName();
 
     [GeneratedRegex(@"^(?i:ich heisse|ich heiße|my name is)\s+(?<name>" + NameWord + ")$")]

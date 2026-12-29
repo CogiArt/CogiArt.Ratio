@@ -6,21 +6,33 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
 /// The fixed questions of <c>kennenlernen.md</c>: those whose answer belongs to a detail of «About me», and all by which Ratio is
-/// seen to be still asking. A test holds both against the guide.
+/// seen to be still asking. A test holds both against the guide. The questions of earlier guides stay: a stored conversation still
+/// holds them.
 /// </summary>
 public static class OnboardingQuestions
 {
-    public static IReadOnlyList<OnboardingQuestion> All { get; } =
+    /// <summary>Those of today's guide.</summary>
+    public static IReadOnlyList<OnboardingQuestion> Current { get; } =
     [
-        new(AboutMeKind.AddressForm, "Ich sage du. Ist das recht?", "informal"),
-        new(AboutMeKind.AddressForm, "Bleiben wir beim Sie, oder ist Du recht?"),
-        new(AboutMeKind.CallName, "mit Vor- und Nachnamen"),
+        new(AboutMeKind.CallName, "ie soll ich dich nennen?"),
+        new(AboutMeKind.CallName, "ie darf ich Sie nennen?"),
         new(AboutMeKind.Gender, "männlich, weiblich oder neutral"),
         new(AboutMeKind.HomeTown, "Postleitzahl, Ort und Land genügen"),
     ];
 
+    /// <summary>Those only earlier guides asked.</summary>
+    public static IReadOnlyList<OnboardingQuestion> Earlier { get; } =
+    [
+        new(AboutMeKind.AddressForm, "Ich sage du. Ist das recht?", "informal"),
+        new(AboutMeKind.AddressForm, "Bleiben wir beim Sie, oder ist Du recht?"),
+        new(AboutMeKind.CallName, "mit Vor- und Nachnamen"),
+    ];
+
+    public static IReadOnlyList<OnboardingQuestion> All { get; } = [.. Current, .. Earlier];
+
     // Asked after those or as a follow-up: their answers belong to no field, but the getting to know is not over.
-    private static readonly string[] Further = ["Worauf soll ich achten", "Welcher Kanton?", "Welcher Bundesstaat?"];
+    private static readonly string[] Further =
+        ["beruflich, oder was ha", "Zeit am liebsten?", "Welcher Kanton?", "Welcher Bundesstaat?", "Worauf soll ich achten"];
 
     public static bool StillAsks(string message) =>
         All.Select(question => question.Fragment).Concat(Further).Any(fragment => message.Contains(fragment, StringComparison.Ordinal));

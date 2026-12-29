@@ -15,7 +15,8 @@
  * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
  * @param from - The conversation whose waiting candidates alone are shown, or none for the whole page
  * @param errorKey - The i18n key of a failed load, or null
- * @param saved - True after a proposal was kept, so the page says it is remembered
+ * @param saved - What the proposal kept last says, or the newest item after a yes to a guess (the overview lists items oldest first), so
+ * the page shows what is remembered now; null before
  * @param withdrawnOpen - Whether the withdrawn items are unfolded (closed when the page opens)
  * @param rejectedOpen - Whether the rejected and expired proposals are unfolded (closed when the page opens)
  */
@@ -55,7 +56,7 @@ export class MemoryPageComponent implements OnInit {
   readonly overview = signal<MemoryOverview | null>(null);
   readonly errorKey = signal<string | null>(null);
   readonly keywordsOnly = signal(false);
-  readonly saved = signal(false);
+  readonly saved = signal<string | null>(null);
   readonly withdrawnOpen = signal(false);
   readonly rejectedOpen = signal(false);
   readonly waiting = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_WAITING) ?? []);
@@ -119,7 +120,7 @@ export class MemoryPageComponent implements OnInit {
   }
 
   takeKept(overview: MemoryOverview): void {
-    this.saved.set(true);
+    this.saved.set(overview.items.at(-1)?.text ?? null);
     this.take(overview);
   }
 }

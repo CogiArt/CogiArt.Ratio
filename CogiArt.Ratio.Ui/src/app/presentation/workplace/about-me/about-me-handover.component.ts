@@ -2,13 +2,14 @@
 
 /**
  * The page <c>/conversations/:id/about-me</c>: reads the pre-fill of the conversation and hands it to the frame, which goes on to the
- * «Über mich» card. A conversation that is gone hands on just that. Nothing is shown and nothing is saved; without a frame that takes
+ * «Über mich» card. A conversation that is gone hands on just that. Only a loading line is shown while it reads, and nothing is saved; without a frame that takes
  * it, where the frame does not take it, and where the read fails otherwise, the page leads back into the conversation.
  */
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
 import { KC_FRAME_OUTSIDE, KcAboutMeSuggestion } from '@cogiart/common/frame/outside';
 import { AboutMePrefillService } from '../../../application/about-me/about-me-prefill.service';
 import { CONVERSATION_ID_PARAMETER } from '../../../domain/constants/about-me.constants';
@@ -17,7 +18,8 @@ import { CONVERSATION_PARAMETER } from '../../../domain/constants/conversation.c
 
 @Component({
   selector: 'ratio-about-me-handover',
-  template: '',
+  imports: [TranslateModule],
+  template: `<p class="card-body" role="status">{{ 'ratio.bar.loading' | translate }}</p>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AboutMeHandoverComponent {

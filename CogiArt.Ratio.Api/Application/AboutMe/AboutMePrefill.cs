@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Text.Json.Serialization;
+
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
@@ -9,4 +11,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 public sealed record AboutMePrefill(string? CallName, string? AddressForm, string? Gender, string? PostalCode, string? HomeTown, string? Country)
 {
     public static AboutMePrefill Empty { get; } = new(null, null, null, null, null, null);
+
+    /// <summary>Every field has a value: nothing is left to ask a model for.</summary>
+    [JsonIgnore]
+    public bool IsComplete => CallName is not null && AddressForm is not null && Gender is not null && PostalCode is not null && HomeTown is not null && Country is not null;
 }

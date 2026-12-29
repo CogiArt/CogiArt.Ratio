@@ -18,7 +18,8 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// polls while the run works (also with a recovery session); <c>POST api/runs/{runId}/cancel</c> is the owner's cancel. <c>GET api/runs/current</c> names the runs of the current conversation (204 when none; also with a recovery session) and
 /// <c>POST api/runs/current/close</c> <c>{runIds}</c> records that the owner started a new conversation. <c>GET api/conversations</c>
 /// lists the conversations in memory, closed ones included (a recovery session only the current one).
-/// <c>GET api/conversations/{id}/about-me</c> reads what that conversation suggests for «About me»; nothing of it is kept. Deciding on a
+/// <c>POST api/conversations/{id}/about-me</c> reads what that conversation suggests for «About me» (a POST, because it may cost a
+/// model call); nothing of it is kept. Deciding on a
 /// waiting call is <see cref="OwnerConfirmationEndpoint"/>, nowhere else.
 /// </summary>
 public static class RunEndpoints
@@ -32,7 +33,7 @@ public static class RunEndpoints
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Current, Current)).AllowRecoveryRestrictedSession();
         RunEndpointConventions.Owner(app.MapPost(RunRoutes.CloseCurrent, CloseAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapGet(RunRoutes.Conversations, Conversations)).AllowRecoveryRestrictedSession();
-        RunEndpointConventions.Owner(app.MapGet(RunRoutes.ConversationAboutMe, AboutMeAsync));
+        RunEndpointConventions.Owner(app.MapPost(RunRoutes.ConversationAboutMe, AboutMeAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapDelete(RunRoutes.Conversation, DeleteAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }

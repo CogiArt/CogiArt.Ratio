@@ -21,7 +21,10 @@ public static class ConversationSkillsTexts
     public const string NoFreeQuestion = "- Frage frei: nein";
     public const string NoForeignText = "- Fremder Text im Gespräch: nein";
     public const string Provider = "- KI-Dienst: ";
+    public const string AboutMeButton = "- Knopf zu «Über mich»: ja";
+    public const string NoAboutMeButton = "- Knopf zu «Über mich»: nein";
     public const string Emergency = "- Notruf: ";
+    public const string AboutMeKept = "Was auf der Karte «Über mich» gespeichert ist, bleibt, bis es dort gelöscht wird.";
 
     public const string Deleting =
         "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
@@ -29,7 +32,7 @@ public static class ConversationSkillsTexts
         "ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
-    public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Darf ich fragen?"];
+    public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Ich möchte dich kennenlernen"];
 
     private const string RetentionKnown = "- Merken: Dieses Gespräch wird {0} Tage nach der letzten Nachricht gelöscht. ";
 
@@ -38,7 +41,8 @@ public static class ConversationSkillsTexts
         "nicht bekannt; solange wird kein Gespräch wegen seines Alters gelöscht. ";
 
     /// <param name="keptDays">How long conversations live, or null while that is not known</param>
-    public static string Remembering(int? keptDays) => string.Create(
+    /// <param name="houseConnected">True while the house with the card «About me» is connected; only then its line is said</param>
+    public static string Remembering(int? keptDays, bool houseConnected) => string.Create(
         CultureInfo.InvariantCulture,
         $"{(keptDays is { } days ? string.Format(CultureInfo.InvariantCulture, RetentionKnown, days) : RetentionUnknown)}" +
         $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
@@ -46,7 +50,7 @@ public static class ConversationSkillsTexts
         $"abgelehnte sind dort nicht einzeln aufgeführt und werden nach {ReadingLimits.DeclinedMinDays} Tagen gelöscht, " +
         $"oder nach der Aufbewahrungszeit der Gespräche, wenn diese länger ist. " +
         $"Ein Protokoll der Aktionen ohne Inhalte bleibt {ActionRecordLimits.RetentionDays} Tage; " +
-        $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +
+        $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.{(houseConnected ? " " + AboutMeKept : string.Empty)}\n" +
         $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» " +
         $"mit «Ja, gern» erlaubt, auf der Karte einer Vermutung " +
         $"mit «Ja, merken» bestätigt oder ausdrücklich zum Merken verlangt wird; " +

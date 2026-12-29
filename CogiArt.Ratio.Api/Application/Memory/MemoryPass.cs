@@ -1,7 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -21,7 +23,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// proposals of the conversation are offered at the end, also when nothing was noted, in the order the pass named them and by the dose of the conversation. A card the pass writes is dated at the moment the pass read the
 /// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made. The five pass kinds are mapped
 /// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid only for a listed item of the same group (always-on or anchored); a fact about the owner is always only a proposal (also when the model calls it a command), is never proposed when "About me" already
-/// holds its field, and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
+/// holds its field, gets no card at all while Ratio is paired with the house and reaches it (its sentence is then left to the card for "About me"), and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
 /// their content; the keywords of a
 /// project or decision are cleaned with <see cref="MemoryKeywords"/>, an anchored entry without a pasted marker whose keywords clean to nothing is dropped alone, and a card made from pasted text has none.
 /// </summary>
@@ -29,8 +31,10 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <param name="llms">Resolves the model of the pass</param>
 /// <param name="clock">The time source</param>
 /// <param name="aboutMe">The details of the house: a fact they already hold is not proposed</param>
+/// <param name="pairing">Whether Ratio is paired with the house</param>
 /// <param name="logger">Exception types only, never the owner's words</param>
-public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, TimeProvider clock, IAboutMeReader aboutMe, ILogger<MemoryPass> logger)
+public sealed class MemoryPass(
+    IMemoryStore memory, ILlmProviderFactory llms, TimeProvider clock, IAboutMeReader aboutMe, AppLinkPairingService pairing, ILogger<MemoryPass> logger)
 {
     /// <param name="request">The owner, the conversation and the owner's messages</param>
     /// <param name="cancellationToken">Ends the pass on shutdown</param>
@@ -47,6 +51,7 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         var mayContradict = new List<MemoryContradictionView>();
         var cards = new List<MemoryCandidateView>();
         var proposals = new List<Guid>();
+        var leftToAboutMe = new List<OwnerFactQuote>();
         var capReached = false;
         var commandDiscarded = false;
         try
@@ -75,12 +80,13 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
 
                     var seen = activeKeys.Concat(known.Keys).ToHashSet();
                     var details = entries.Any(entry => entry.AboutOwner) ? await aboutMe.ReadAsync(fresh: false, cancellationToken) : AboutMeDetails.Empty;
+                    var houseTakes = entries.Any(entry => entry.AboutField is not null) && !details.Unreachable && await pairing.IsPairedAsync(cancellationToken);
                     var discarded = 0;
                     var noted = false;
                     foreach (var entry in entries)
                     {
                         var outcome = entry.AboutOwner
-                            ? await ProposeFactAsync(request, input, entry, readUtc, details, seen, proposals, cancellationToken)
+                            ? await ProposeFactAsync(request, input, entry, readUtc, details, seen, proposals, houseTakes ? leftToAboutMe : null, cancellationToken)
                             : await ApplyAsync(request, input, entry, readUtc, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
                         discarded += outcome is EntryOutcome.Ignored or EntryOutcome.DiscardedCommand ? 1 : 0;
                         capReached |= outcome == EntryOutcome.CapReached;
@@ -101,12 +107,12 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             }
 
             var offer = await memory.OfferAsync(request.OwnerId, request.ConversationId, proposals, cancellationToken);
-            return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose);
+            return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose, LeftToAboutMe: leftToAboutMe);
         }
-        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Count > 0)
+        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Count > 0 || leftToAboutMe.Count > 0)
         {
             logger.LogWarning("Memory pass: failed after storing ({ExceptionType})", exception.GetType().Name);
-            return new MemoryPassResult(RunMemoryState.Done, cards, stored, capReached, mayContradict, Incomplete: true, CommandDiscarded: commandDiscarded);
+            return new MemoryPassResult(RunMemoryState.Done, cards, stored, capReached, mayContradict, Incomplete: true, CommandDiscarded: commandDiscarded, LeftToAboutMe: leftToAboutMe);
         }
     }
 
@@ -257,15 +263,22 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
         };
     }
 
+    /// <param name="leftToAboutMe">Takes the sentences that say a field of «About me» in place of a card; null while the house does not</param>
     private async Task<EntryOutcome> ProposeFactAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, AboutMeDetails details, HashSet<string> seen,
-        List<Guid> proposals, CancellationToken cancellationToken)
+        List<Guid> proposals, List<OwnerFactQuote>? leftToAboutMe, CancellationToken cancellationToken)
     {
         var text = entry.AboutField is null ? entry.Text : MemoryFactText.WithoutDigits(entry.Text);
         if (!MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech, MemoryLimits.FactQuoteMinChars) || AboutOwnerFields.AtHouse(details, entry.AboutField)
             || MemoryFactText.HasPhoneNumber(entry.Text) || text.Length == 0 || !seen.Add(MemoryQuote.DuplicateKey(text)))
         {
             return Dropped(entry);
+        }
+
+        if (leftToAboutMe is not null && entry.AboutField is { } field)
+        {
+            leftToAboutMe.Add(new OwnerFactQuote(field, entry.Quote));
+            return EntryOutcome.Noted;
         }
 
         var replaces = entry.ReplacesItemId is { } named && input.ListedKinds.TryGetValue(named, out var kind) && !MemoryKinds.IsAnchored(kind)

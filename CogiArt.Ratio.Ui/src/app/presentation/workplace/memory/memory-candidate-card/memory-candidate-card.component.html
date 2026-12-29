@@ -63,10 +63,12 @@
   } @else if (!hasText()) {
     <p class="ratio-memory-write-yourself">{{ 'ratio.memory.write-yourself' | translate }}</p>
   }
-  @if (!onPage() && !editing() && candidate().isFact && hasText()) {
-    <p class="ratio-memory-hint ratio-memory-stored-as">{{ 'ratio.memory.stored-as' | translate: { text: candidate().proposedText } }}</p>
+  @if (!onPage() && !editing()) {
+    @for (stored of storedAs(); track stored.id) {
+      <p class="ratio-memory-hint ratio-memory-stored-as">{{ 'ratio.memory.stored-as' | translate: { text: stored.proposedText } }}</p>
+    }
   }
-  @if (!onPage() && (pasted() || candidate().isFact)) {
+  @if (!onPage() && (pasted() || holdsFact())) {
     <p class="ratio-memory-hint ratio-memory-goes-along">{{ 'ratio.memory.goes-along' | translate }}</p>
   }
   @if (onPage() && !editing() && candidate().keywords.length > 0) {
