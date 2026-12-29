@@ -258,7 +258,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   unchanged. Called only when the merge takes the hits of the first search (`MemorySelectionMerge.UsesMeaning`: an item that can be
   offered was hit and at most 10 of those lack a hit), with more than 20 active items and more than 10 that could be offered, and
   only when the newest message and an earlier one of those 3 are speech in every part (else the message stays out whole). An earlier message
-  whose run got no answer of the model is not in its history and stays out too. Thinking is switched off where the library's
+  whose run ended without a text of the model stays out too, because a model may never have had it.
+  After a change of the model, the new one can get a message for the first time this way (when going on from an older run or when the history was cut). Thinking is switched off where the library's
   provider supports it (Qwen addresses, DeepSeek, most Gemini models; elsewhere the 2 s and the pause are the net), temperature 0.2, 200 output tokens, no tools or history, its own limit of 2 s that cancels the call and does not count as
   search time. Failed, too slow or unusable (not one line, truncated, longer than a question): the search asks as before. After 3
   calls in a row without a sentence (any of these; a made sentence ends the row, a cancelled run counts as nothing) a model id gets
@@ -851,6 +852,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   keyword rules and the caps of the NEW group apply. Anchored to always-on clears the keywords (non-empty keywords are refused, absent or empty keywords clear them);
   always-on to anchored needs keywords in the same request; an item that stays anchored needs no free slot. The pass maps its five
   kinds completely (OneOff stores nothing, there is no default branch, a project never becomes a preference; Night decision 19).
+  An entry that names a listed one of the other group as replaced comes without the replacement, so after the owner's yes both hold until
+  he takes the old one back. **Known limit:** a proposed project or decision without a usable keyword is dropped, and the owner sees nothing of it.
   The pass instructions say a standing instruction is a `Rule`, not a `Decision`, and a question is never an entry.
 - **Keywords, shape:** one to eight (`KeywordsMaxPerItem`) per anchored item, none for an always-on item. Stored as given (case and
   spelling kept) in the `text[]` column `keywords` of `memory_items` and `memory_candidates` (migration `MemoryStage2`: not null,
@@ -916,8 +919,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   conversation (the same `MemorySelection`, at most 10), each line `{id} ({kind}): {text}`. **No item of origin `PastedByCommand`,
   of any kind, is listed**: they are filtered before the selection runs, so pasted words cannot steer the pass and such an id is
   no valid replacement (Night decisions 10, 16); a project named only in pasted text is not listed. A `replacesItemId` is valid
-  only for a listed item of the same group (always-on replaces always-on, anchored replaces anchored): a proposal with another
-  one is ignored, a command is stored without the replacement. The output cap is 1,200 tokens (`PassMaxOutputTokens`, 800 in stage 1;
+  only for a listed item of the same group (always-on replaces always-on, anchored replaces anchored): a proposal or
+  command naming a listed item of the other group comes without the replacement; one naming an item that is not listed is ignored as a
+  proposal and stored without the replacement as a command. The output cap is 1,200 tokens (`PassMaxOutputTokens`, 800 in stage 1;
   Night decision 13). The strict parser (`MemoryPassParser`) fails the whole output only for a wrong keyword SHAPE: `keywords` present
   but not an array (JSON null counts as absent) or an element that is not a string (a null element too); missing, empty, too many,
   too long or too short keywords are no parser error. For a project or decision the keywords are cleaned with `MemoryKeywords.Clean`;

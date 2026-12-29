@@ -141,6 +141,19 @@ public class MemorySearchSentenceRunApiTests
     }
 
     [Test]
+    public async Task Going_on_from_an_older_run_also_takes_the_later_answered_message()
+    {
+        await using var bed = await StartAsync();
+        var first = await RunAnsweredAsync(bed, "About the Spitex.");
+        await RunAnsweredAsync(bed, "And the choir?", first);
+
+        await bed.RunAsync("And their bills?", first);
+
+        bed.Llm.SentenceRequests[^1].Message
+            .ShouldBe("Earlier messages:\n1. About the Spitex.\n2. And the choir?\nNewest message:\nAnd their bills?");
+    }
+
+    [Test]
     public async Task After_a_restart_answered_messages_still_go_in_and_pasted_ones_still_stay_out()
     {
         await using var bed = await StartAsync();

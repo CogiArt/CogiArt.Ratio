@@ -178,15 +178,18 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
             return Dropped(entry);
         }
 
-        if (entry.ReplacesItemId is { } replaces
-            && !(input.ListedKinds.TryGetValue(replaces, out var listedKind) && MemoryKinds.IsAnchored(listedKind) == MemoryKinds.IsAnchored(kind)))
+        if (entry.ReplacesItemId is { } replaces)
         {
-            if (!entry.Command)
+            var listed = input.ListedKinds.TryGetValue(replaces, out var listedKind);
+            if (!listed && !entry.Command)
             {
                 return EntryOutcome.Ignored;
             }
 
-            entry = entry with { ReplacesItemId = null };
+            if (!listed || MemoryKinds.IsAnchored(listedKind) != MemoryKinds.IsAnchored(kind))
+            {
+                entry = entry with { ReplacesItemId = null };
+            }
         }
 
         if (entry.PastedMarker is { } marker)

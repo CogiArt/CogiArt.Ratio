@@ -737,18 +737,36 @@ public class MemoryPassTests
     }
 
     [Test]
-    public async Task A_replacement_across_groups_is_discarded()
+    public async Task New_terms_filed_as_a_project_are_offered_although_the_old_ones_are_a_rule()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Meier pays within 30 days.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Meier pays within 45 days.", "Meier zahlt neu in 45 Tagen", false, ["Meier"], old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Meier zahlt neu in 45 Tagen")]]);
+
+        await OfferedPlainAsync(result, "Meier pays within 45 days.", old.Id);
+    }
+
+    [Test]
+    public async Task New_terms_filed_as_a_preference_are_offered_although_the_old_ones_are_a_project()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await ProjectAsync(bed, "Meier pays within 30 days.", "Meier");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            Entry("Preference", "Meier pays within 45 days.", "Meier zahlt neu in 45 Tagen", false, old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Meier zahlt neu in 45 Tagen")]]);
+
+        await OfferedPlainAsync(result, "Meier pays within 45 days.", old.Id);
+    }
+
+    [Test]
+    public async Task A_command_naming_an_item_of_the_other_group_is_stored_without_the_replacement()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var rule = (await CommandAsync(bed, "Address customers formally.")).Item!;
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
-            AnchoredEntry("Decision", "Hosting is at Hetzner.", "Hosting bei Hetzner", false, ["Hetzner"], rule.Id))));
-
-        var proposal = await PassAsync(bed, [[Speech("Hosting bei Hetzner")]]);
-
-        proposal.Offered.ShouldBeEmpty();
-        await CountsAsync(items: 1, candidates: 0);
-
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
             AnchoredEntry("Decision", "Hosting is at Hetzner.", "Hosting bei Hetzner", true, ["Hetzner"], rule.Id))));
 
@@ -760,17 +778,10 @@ public class MemoryPassTests
     }
 
     [Test]
-    public async Task An_always_on_entry_naming_a_listed_anchored_item_is_discarded_for_a_proposal_and_stored_plain_for_a_command()
+    public async Task An_always_on_command_naming_a_listed_anchored_item_is_stored_without_the_replacement()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var atlas = await ProjectAsync(bed, "Atlas is for Spitex Zurich.", "Atlas");
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Answer Atlas questions briefly.", "Atlas bitte kurz", false, atlas.Id))));
-
-        var proposal = await PassAsync(bed, [[Speech("Atlas bitte kurz")]]);
-
-        proposal.Offered.ShouldBeEmpty();
-        await CountsAsync(items: 1, candidates: 0);
-
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Answer Atlas questions briefly.", "Atlas bitte kurz", true, atlas.Id))));
 
         var command = await PassAsync(bed, [[Speech("Merk dir: Atlas bitte kurz")]]);
@@ -817,6 +828,14 @@ public class MemoryPassTests
             new MemoryActivation(SingleOwnerId.OwnerId, MemoryKind.Project, text, "q", MemoryItemOrigin.OwnerCommand, null, null, null, keywords),
             CancellationToken.None);
         return result.Item!;
+    }
+
+    private static async Task OfferedPlainAsync(MemoryPassResult result, string text, Guid oldId)
+    {
+        var card = result.Offered.ShouldHaveSingleItem();
+        card.ProposedText.ShouldBe(text);
+        (await CandidateAsync(card.Id)).ReplacesItemId.ShouldBeNull();
+        (await ItemAsync(oldId)).Status.ShouldBe(MemoryItemStatus.Active);
     }
 
     private static string AnchoredEntry(string kind, string text, string quote, bool command, string[] keywords, Guid? replaces = null) =>

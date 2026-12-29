@@ -168,8 +168,8 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IConversationReten
             .ToList();
 
     /// <summary>
-    /// <see cref="ConversationOwnerMessages"/> with the message of every earlier run without an answer of the model left empty: it
-    /// is not in the model's history.
+    /// <see cref="ConversationOwnerMessages"/> with the message of every earlier run without a text of the model left empty: a
+    /// model may never have had it. A run that ended with nothing but tool calls is left empty too, although a model had its message.
     /// </summary>
     /// <param name="state">The run; its own message stays</param>
     public IReadOnlyList<IReadOnlyList<MessageSegment>> ConversationAnsweredOwnerMessages(OrchestrationRunState state) =>
