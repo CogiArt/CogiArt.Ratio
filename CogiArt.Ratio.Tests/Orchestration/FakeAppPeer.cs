@@ -47,6 +47,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     private const string MethodKey = "method";
     private const string BearerPrefix = "Bearer ";
     private const string SearchTool = "search_web";
+    private const string VisusServer = "cogiart-visus";
     internal const string NoInputSchema = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
     internal const string ObjectSchema = "{\"type\":\"object\",\"properties\":{\"filter\":{\"type\":\"string\"}}}";
     private const string JobSchema = "{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\"}},\"required\":[\"jobId\"]}";
@@ -98,7 +99,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         FakeAppPeer? self = null;
         builder.Services.AddMcpServer(options => options.ServerInfo = new Implementation { Name = serverName, Version = ServerVersion })
             .WithHttpTransport(transport => transport.Stateless = true)
-            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = readTools is null ? Tools() : ReadTools(readTools, readSchema) }))
+            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = readTools is null ? Tools() : ReadTools(readTools, readSchema, serverName == VisusServer) }))
             .WithCallToolHandler((request, _) =>
             {
                 self!.CalledTools.Enqueue(request.Params!.Name);
@@ -207,8 +208,8 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         return true;
     }
 
-    private static List<Tool> ReadTools(IReadOnlyList<string> names, string schema) =>
-        [.. names.Select(name => name == SearchTool ? Searching(schema) : Tool(name, "Reads.", schema, readOnly: true))];
+    private static List<Tool> ReadTools(IReadOnlyList<string> names, string schema, bool visus) =>
+        [.. names.Select(name => visus && name == SearchTool ? Searching(schema) : Tool(name, "Reads.", schema, readOnly: true))];
 
     private static Tool Searching(string schema)
     {
