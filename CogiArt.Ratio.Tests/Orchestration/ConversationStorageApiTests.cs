@@ -135,7 +135,7 @@ public class ConversationStorageApiTests
         var run = (await bed.RunAsync("Closed")).GetProperty("id").GetGuid();
         (await bed.Client.PostAsJsonAsync("/api/runs/current/close", new { runIds = new[] { run } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await StoredRunsAsync(bed);
-        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '92 days'");
+        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '2208 hours'");
 
         await bed.RestartAsync();
 
@@ -143,8 +143,8 @@ public class ConversationStorageApiTests
         (await StoredAsync()).ShouldBe(0);
     }
 
-    [TestCase("91 days 23 hours", 1)]
-    [TestCase("92 days", 0)]
+    [TestCase("2207 hours", 1)]
+    [TestCase("2208 hours", 0)]
     public async Task A_conversation_is_gone_92_days_after_its_last_message(string age, int left)
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
