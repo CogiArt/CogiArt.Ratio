@@ -60,6 +60,11 @@ public static partial class ReadableNames
     public static IReadOnlyDictionary<string, string> ForOwner(IReadOnlyDictionary<string, string?> names) =>
         names.ToDictionary(entry => entry.Key, entry => entry.Value ?? string.Empty, StringComparer.Ordinal);
 
+    /// <summary>The name placeholders a text holds.</summary>
+    /// <param name="text">The text, or null</param>
+    public static IEnumerable<string> In(string? text) =>
+        PlaceholderInText().Matches(text ?? string.Empty).Select(match => match.Value).Where(found => Placeholder().IsMatch(found));
+
     /// <summary>Where a text may be cut at <paramref name="length"/>: before a placeholder the cut would go through.</summary>
     /// <param name="text">The text</param>
     /// <param name="length">The wished length</param>

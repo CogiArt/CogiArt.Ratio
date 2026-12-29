@@ -23,7 +23,7 @@ public sealed record SourceRead(
 
     /// <summary>
     /// This read with the entries of an earlier one that it does not hold itself, for showing their texts only: they lose their kind, so the
-    /// page says that they were not read this time. Of the earlier names only those in these texts come along. Nothing is kept when
+    /// page says that they were not read this time, and their link, because the app may have moved. Of the earlier names only those in these texts come along. Nothing is kept when
     /// the reads came over different connections or only one gave names, because the placeholders may then stand for other people.
     /// </summary>
     /// <param name="before">The earlier read, or null</param>
@@ -37,7 +37,7 @@ public sealed record SourceRead(
 
         var own = Entries.Select(entry => entry.ExternalId).ToHashSet();
         var kept = before.Entries.Where(entry => followed.Contains(entry.ExternalId) && !own.Contains(entry.ExternalId))
-            .Select(entry => entry with { Kind = null })
+            .Select(entry => entry with { Kind = null, Link = null })
             .ToList();
         if (kept.Count == 0)
         {
@@ -56,7 +56,7 @@ public sealed record SourceRead(
     }
 
     private static bool Holds(SourceEntry entry, string placeholder) =>
-        entry.Title?.Contains(placeholder, StringComparison.Ordinal) == true || entry.Detail?.Contains(placeholder, StringComparison.Ordinal) == true;
+        ReadableNames.In(entry.Title).Concat(ReadableNames.In(entry.Detail)).Contains(placeholder);
 
     public override string ToString() => $"{nameof(SourceRead)} ({Source}, {State}, {Entries.Count})";
 }

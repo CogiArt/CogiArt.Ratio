@@ -128,7 +128,7 @@ public sealed class OpenItemReader(
                 }
 
                 read = AuditusNotes.ReadList(result, take);
-                TakeNames(result);
+                TakeNames(result, read?.Entries ?? []);
                 break;
             }
 
@@ -162,7 +162,7 @@ public sealed class OpenItemReader(
 
                 if (AuditusNotes.ReadOne(result, id) is { } entry)
                 {
-                    TakeNames(result);
+                    TakeNames(result, [entry]);
                     entries[id] = entry;
                 }
             }
@@ -172,13 +172,20 @@ public sealed class OpenItemReader(
             OpenItemSource.Auditus, OpenItemReadState.Read, Now(), [.. entries.Values], hasMore, named ? ReadableNames.ForOwner(names) : null,
             list.ConnectionId);
 
-        void TakeNames(McpClientCallResult result)
+        // A placeholder an answer uses without naming it may stand for someone else than in another answer, so it becomes unknown.
+        void TakeNames(McpClientCallResult result, IReadOnlyList<SourceEntry> used)
         {
-            if (result.ReadableNames is { } given && apps.GivesNames(list.ConnectionId))
+            if (!apps.GivesNames(list.ConnectionId))
             {
-                named = true;
-                ReadableNames.Add(names, ReadableNames.Clean(given.Values));
+                return;
             }
+
+            var given = result.ReadableNames is { } answer ? ReadableNames.Clean(answer.Values) : new Dictionary<string, string?>();
+            named |= result.ReadableNames is not null;
+            ReadableNames.Add(names, given);
+            ReadableNames.Add(names, used.SelectMany(entry => ReadableNames.In(entry.Title).Concat(ReadableNames.In(entry.Detail)))
+                .Where(placeholder => !given.ContainsKey(placeholder))
+                .Select(placeholder => KeyValuePair.Create(placeholder, (string?)null)));
         }
     }
 

@@ -1384,7 +1384,9 @@ taking or giving text.**
 - `open_items` (migration `OpenItems`, only adds) holds **no text**: ids, times, the deadline, the end. Titles come fresh with each read and stay in memory
   (`OpenItemReadCache`, a singleton): one read at a time and at most one a minute, also because the library holds 32 runs per owner
   and a waiting confirmation card must not be pushed out. A click answers from the last read. A
-  followed line that was not read this time keeps the text of the read before and says "not read this time".
+  followed line that was not read this time keeps the text of the read before, without its link, and says "not read this time".
+- A name placeholder belongs to its connection, not to its number alone: nothing is kept over another connection, nor when only one of
+  the two reads gave names. A placeholder with two values, or used in an answer that does not name it, is unknown.
 - Auditus cuts an answer at 12 000 characters and the JSON is then broken, so Ratio asks for 10 notes per list and, when the answer
   was cut, for 5, 2 and 1. If even one note is too long, the app counts as read and the page says "only a part". An answer with an entry twice or with more than was asked for counts as not read.
 - **Dictor shows Ratio only what its token may see.** The token of the setup carries `own-orders`: only orders Ratio began. A draft made in

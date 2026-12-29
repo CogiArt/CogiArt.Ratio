@@ -20,6 +20,7 @@ public class SourceReadTests
     public void A_followed_line_keeps_its_text_and_name_but_not_its_kind()
     {
         var before = Read(Earlier, new() { ["NAME-0001"] = "Vera Example", ["NAME-0003"] = "Otto Example" });
+        before = before with { Entries = [Earlier with { Link = "https://old.example/orders/1" }] };
 
         var read = Read(Fresh, new() { ["NAME-0002"] = "Ida Example" }).WithTextsOf(before, new HashSet<Guid> { Earlier.ExternalId });
 

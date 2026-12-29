@@ -156,6 +156,21 @@ public class OpenItemsApiTests
     }
 
     [Test]
+    public async Task A_name_is_unknown_when_another_answer_uses_its_placeholder_without_naming_it()
+    {
+        await using var bed = await StartAsync();
+        await using var auditus = await PairedAuditus.PairAsync(bed, request =>
+            _calls.Count(call => call.Name == "list_notes") == 0
+                ? Auditus(request)
+                : OpenItemSamples.Answer(OpenItemSamples.Notes(false, OpenItemSamples.Note(Guid.NewGuid(), topic: Token + " wrote"))));
+
+        var list = await ReadAsync(bed);
+
+        list.GetProperty("open").EnumerateArray().Count(item => item.GetProperty("source").GetString() == "Auditus").ShouldBe(2);
+        list.GetProperty("names").GetProperty(Token).GetString().ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task An_answer_that_is_no_list_is_asked_for_once_and_counts_as_not_read()
     {
         await using var bed = await StartAsync();
