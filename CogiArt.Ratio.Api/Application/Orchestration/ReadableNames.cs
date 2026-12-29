@@ -60,6 +60,11 @@ public static partial class ReadableNames
     public static IReadOnlyDictionary<string, string> ForOwner(IReadOnlyDictionary<string, string?> names) =>
         names.ToDictionary(entry => entry.Key, entry => entry.Value ?? string.Empty, StringComparer.Ordinal);
 
+    /// <summary>The name placeholders a text holds, read as the page reads them: a further part counts only when no letter or digit follows.</summary>
+    /// <param name="text">The text, or null</param>
+    public static IEnumerable<string> In(string? text) =>
+        NameInText().Matches(text ?? string.Empty).Select(match => match.Value);
+
     /// <summary>Where a text may be cut at <paramref name="length"/>: before a placeholder the cut would go through.</summary>
     /// <param name="text">The text</param>
     /// <param name="length">The wished length</param>
@@ -116,6 +121,9 @@ public static partial class ReadableNames
 
     [GeneratedRegex(@"\A" + PlaceholderPattern + @"\z", RegexOptions.CultureInvariant)]
     private static partial Regex WholePlaceholder();
+
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])" + NamePattern + @"(?=s?(?![\p{L}\p{N}]))", RegexOptions.CultureInvariant)]
+    private static partial Regex NameInText();
 
     [GeneratedRegex(PlaceholderPattern, RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderInText();

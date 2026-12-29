@@ -1664,6 +1664,58 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("memory_items", (string)null);
                 });
 
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.OpenItems.OpenItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_utc");
+
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<int?>("End")
+                        .HasColumnType("integer")
+                        .HasColumnName("end");
+
+                    b.Property<DateTime?>("EndedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_utc");
+
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_utc");
+
+                    b.Property<Guid>("ExternalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("external_id");
+
+                    b.Property<DateTime>("LastOpenUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_open_utc");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id")
+                        .HasName("pk_open_items");
+
+                    b.HasIndex("OwnerId", "Source", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_open_items_owner_id_source_external_id");
+
+                    b.ToTable("open_items", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryGuess", b =>
                 {
                     b.Property<Guid>("Id")

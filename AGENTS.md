@@ -400,7 +400,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   so they count in `card-positions.helper` (a new one holds the buttons).
 - **Foreign content and connections that can pass things on** (CogiArt.Common 57077e4, 2026-12-24): `StartAsync` passes the real
   value to `BeginRun` (marked conversation, or a segment that is not the owner's speech); the loop calls `MarkForeignContent` for a
-  remembered item of pasted origin. No call passes a fixed false (`ForeignContentOutwardApiTests`). The card names the reason
+  remembered item of pasted origin. No call passes a fixed false (`ForeignContentOutwardApiTests`), with one exception:
+  the list "Still open" asks Dictor for its orders in a run of its own, outside any conversation, with one call and constants only. The card names the reason
   (`PendingConfirmationView.Reason`). The loop's job questions go through `PollJobAsync` (no click); a job is finished only when the
   answer says so. Job ends (`DictorJobStatus.Read`): done; done but cut (Dictor's server cuts at 60 000, Ratio takes up to
   64 000): read it in Dictor, nothing of it reaches the model; `noModel`, `modelFailed`, `roundConflict`, `notFound`, `orderReleased`, `foreignOrder`, `insertedValues`, `emptyText`:
@@ -1453,6 +1454,38 @@ taking or giving text.**
   way stays lost or keeps its earlier state. Tests: `ActionRecordApiTests`, `ActionRecordOriginApiTests`, `ActionRecordContentApiTests`
   (markers in neither table nor log), `ActionRecordFailureApiTests` (unreadable data, a refusing or hanging database, racing
   deletions).
+
+## The list "Still open" (2026-12-29)
+
+- The start page lists what waits in Dictor (a draft for the release, a question) and in Auditus (open notes with a deadline, open
+  requests of importance 4 or more, received within 92 days), above them Ratio's own conversations that wait or have to be checked. The
+  owner ticks off ("done"), puts away ("not needed any more") and undoes both. **No model is involved, nothing in the other apps changes,
+  and the list reaches no prompt, run or memory** (`OpenItemIsolationGuardTests`, `OpenItemsApiTests`).
+- `Application/OpenItems/OpenItemReader.cs` is the only place beside the run loop that calls tools of another app: exactly
+  `list_drafts`, `list_notes` and `get_note`, only when the tool is Allowed and only reads, and it never confirms (`ToolCallPathGuardTests`). Its calls
+  leave a content-free line each in the library's audit, like every call, but none in the record of actions, which holds what the
+  model asked for. Each app has a run of its own. Dictor passes things on, so its run makes **one** call with fixed arguments; it is
+  the only run in Ratio that begins as not foreign, because a foreign one would wait for a click (`ToolCallPathGuardTests` pins it). The run of Auditus is
+  foreign from its start, and Auditus is read only over a connection with `ReachesOutside == false`, because ids from its answer go back to it.
+- **Only an end the app stated itself ends a line** (`Released`, `Discarded`; `Done`, `SteppedBack`). An entry that is missing, an app that is away,
+  an answer that failed, was cut or cannot be read as a whole, and an unknown state change nothing. Followed notes the lists no longer hold are asked for
+  one by one (10 per read). The page says per app when it was last read.
+- `open_items` (migration `OpenItems`, only adds) holds **no text**: ids, times, the deadline, the end. Titles come fresh with each read and stay in memory
+  (`OpenItemReadCache`, a singleton): one read at a time and at most one in two minutes, also because a read takes two of the 32 runs the library holds per owner for 30 minutes
+  and a waiting confirmation card must not be pushed out. A click answers from the last read. A
+  followed line that was not read this time keeps the text of the read before, without its link, and says "not read this time".
+- A name placeholder belongs to its connection, not to its number alone: nothing is kept over another connection, nor when only one of
+  the two reads gave names. A placeholder with two values, or used in an answer that does not name it, is unknown.
+- Auditus cuts an answer at 12 000 characters and the JSON is then broken, so Ratio asks for 10 notes per list and, when the answer
+  was cut, for 5, 2 and 1. If even one note is too long, the app counts as read and the page says "only a part". An answer with an entry twice or with more than was asked for counts as not read.
+- **Dictor shows Ratio only what its token may see.** The token of the setup carries `own-orders`: only orders Ratio began. A draft made in
+  Dictor itself is missing, and the page says so.
+- A line runs out 14 days after its deadline, without one after 30 days, and then says that Ratio does not know whether it is done. The owner's click
+  holds even while the app still says "open". Ended lines are shown and counted for 30 days, then deleted after a read of their app that
+  no longer lists them as open and only when their entry is older than 122 days, so a note the owner put away does not come back (the lists of Auditus reach 92 days back; Dictor's list has no such limit). An end the app stated cannot be undone (`409`).
+- The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
+- Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
+  session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.
 
 ## Main page layout
 

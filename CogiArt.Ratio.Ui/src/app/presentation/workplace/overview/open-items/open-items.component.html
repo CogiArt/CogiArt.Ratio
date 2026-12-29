@@ -1,0 +1,118 @@
+<section class="open-items" aria-labelledby="ratio-open-items-title">
+  <h2 class="open-items-title" id="ratio-open-items-title" tabindex="-1" #heading>{{ 'ratio.open-items.title' | translate }}</h2>
+  <p class="open-items-hint">{{ 'ratio.open-items.hint' | translate }}</p>
+
+  @if (failed()) {
+    <p class="open-items-error" role="status">
+      {{ failedKey | translate }}
+      <button type="button" class="btn btn-secondary btn-sm" id="ratio-open-items-retry" (click)="reload()">{{ 'ratio.overview.reload' | translate }}</button>
+    </p>
+  }
+
+  @if (ownRows(); as own) {
+    @if (own.length > 0) {
+      <kc-overview-list class="open-items-own" [rows]="own" />
+    }
+  }
+
+  @if (list(); as items) {
+    @if (nothingOpen()) {
+      <p class="open-items-empty">{{ 'ratio.open-items.empty' | translate }}</p>
+    }
+
+    <ul class="open-items-rows" id="ratio-open-items-rows">
+      @for (item of rows(); track item.id) {
+        <li class="open-items-row">
+          <div class="open-items-text">
+            @if (item.link; as link) {
+              <a class="open-items-name" [href]="link" target="_blank" rel="noopener noreferrer">{{ title(item) }}</a>
+            } @else {
+              <span class="open-items-name">{{ title(item) }}</span>
+            }
+            @if (detail(item); as text) {
+              <span class="open-items-detail">{{ text }}</span>
+            }
+            <span class="open-items-meta">
+              {{ item.source }}:
+              @if (item.kind; as kind) {
+                {{ kindKeys[kind] | translate: { date: day(item.createdUtc) } }}
+              } @else {
+                {{ 'ratio.open-items.kind.unread' | translate: { date: day(item.createdUtc) } }}
+              }
+              @if (item.dueOn; as due) {
+                <span [class.open-items-overdue]="overdue(item)">
+                  {{ (overdue(item) ? 'ratio.open-items.overdue' : 'ratio.open-items.due') | translate: { date: day(due) } }}
+                </span>
+              }
+            </span>
+          </div>
+          <div class="open-items-commands">
+            <button type="button" class="btn btn-secondary btn-sm open-items-done" [disabled]="busy()"
+                    [attr.aria-label]="('ratio.open-items.done' | translate) + ': ' + title(item)" (click)="decide(item, 'Done')">
+              {{ 'ratio.open-items.done' | translate }}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm open-items-not-needed" [disabled]="busy()"
+                    [attr.aria-label]="('ratio.open-items.not-needed' | translate) + ': ' + title(item)" (click)="decide(item, 'NotNeeded')">
+              {{ 'ratio.open-items.not-needed' | translate }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (hiddenCount() > 0 || showAll()) {
+      <button type="button" class="btn btn-secondary btn-sm open-items-more" id="ratio-open-items-more" aria-controls="ratio-open-items-rows"
+              [attr.aria-expanded]="showAll()" (click)="showAll.set(!showAll())">
+        {{ (showAll() ? 'ratio.open-items.show-fewer' : 'ratio.open-items.show-all') | translate: { count: hiddenCount() } }}
+      </button>
+    }
+
+    @if (items.ended.length > 0) {
+      <details class="open-items-ended">
+        <summary>{{ 'ratio.open-items.ended' | translate: { count: items.ended.length } }}</summary>
+        <p class="open-items-hint">{{ 'ratio.open-items.ended-hint' | translate: { days: items.shownDays } }}</p>
+        <ul class="open-items-rows">
+          @for (item of items.ended; track item.id) {
+            <li class="open-items-row">
+              <div class="open-items-text">
+                <span class="open-items-name">{{ title(item) }}</span>
+                <span class="open-items-meta">
+                  {{ item.source }}:
+                  @if (item.end; as end) {
+                    {{ endKeys[end] | translate: { date: day(item.endedUtc ?? item.createdUtc) } }}
+                  }
+                </span>
+              </div>
+              @if (item.end !== readDone) {
+                <div class="open-items-commands">
+                  <button type="button" class="btn btn-secondary btn-sm open-items-undo" [disabled]="busy()"
+                          [attr.aria-label]="('ratio.open-items.undo' | translate) + ': ' + title(item)" (click)="decide(item, 'Undo')">
+                    {{ 'ratio.open-items.undo' | translate }}
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+        @if (items.finishedCount > 0) {
+          <p class="open-items-hint open-items-figure">
+            {{ 'ratio.open-items.figure' | translate: { days: items.shownDays, finished: items.finishedCount, own: items.finishedByOwnerCount } }}
+          </p>
+        }
+      </details>
+    }
+
+    <ul class="open-items-sources">
+      @for (source of items.sources; track source.source) {
+        <li>
+          {{ sourceKey(source) | translate: { app: source.source, time: sourceTime(source) } }}
+          @if (source.hasMore) {
+            {{ 'ratio.open-items.source.more' | translate }}
+          }
+        </li>
+      }
+    </ul>
+  } @else if (!failed()) {
+    <p class="open-items-hint" role="status">{{ 'common.loading' | translate }}</p>
+  }
+</section>

@@ -61,6 +61,8 @@
   </kc-overview-tile>
 </kc-overview-grid>
 
+<ratio-open-items [ownRows]="openConversationRows()" />
+
 <kc-overview-grid wide>
   <kc-overview-tile class="tile-recent" [heading]="'ratio.overview.recent.title' | translate" [headingLink]="ratioUrl" [headingIcon]="icons.recent"
                     [loading]="conversations() === null" loadingKey="common.loading" [errorKey]="conversationsErrorKey()"

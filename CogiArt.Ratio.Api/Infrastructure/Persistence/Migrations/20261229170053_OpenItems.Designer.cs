@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(RatioDbContext))]
-    [Migration("20261229165354_LongTurnQuestion")]
-    partial class LongTurnQuestion
+    [Migration("20261229170053_OpenItems")]
+    partial class OpenItems
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1667,200 +1667,56 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("memory_items", (string)null);
                 });
 
-            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryGuess", b =>
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.OpenItems.OpenItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<DateTime?>("DeclinedUtc")
+                    b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("declined_utc");
+                        .HasColumnName("created_utc");
 
-                    b.Property<DateTime>("FoundUtc")
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<int?>("End")
+                        .HasColumnType("integer")
+                        .HasColumnName("end");
+
+                    b.Property<DateTime?>("EndedUtc")
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("found_utc");
+                        .HasColumnName("ended_utc");
 
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("kind");
+                    b.Property<DateTime>("ExpiresUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_utc");
 
-                    b.Property<string>("Matter")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("matter");
+                    b.Property<Guid>("ExternalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("external_id");
+
+                    b.Property<DateTime>("LastOpenUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_open_utc");
 
                     b.Property<int>("OwnerId")
                         .HasColumnType("integer")
                         .HasColumnName("owner_id");
 
-                    b.Property<DateTime?>("ShownUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("shown_utc");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("state");
-
-                    b.Property<string>("Turn")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("turn");
+                    b.Property<int>("Source")
+                        .HasColumnType("integer")
+                        .HasColumnName("source");
 
                     b.HasKey("Id")
-                        .HasName("pk_memory_guesses");
+                        .HasName("pk_open_items");
 
-                    b.HasIndex("OwnerId", "State")
-                        .HasDatabaseName("ix_memory_guesses_owner_id_state");
+                    b.HasIndex("OwnerId", "Source", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_open_items_owner_id_source_external_id");
 
-                    b.ToTable("memory_guesses", (string)null);
-                });
-
-            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryGuessEvidence", b =>
-                {
-                    b.Property<Guid>("GuessId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("guess_id");
-
-                    b.Property<Guid>("RunId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("run_id");
-
-                    b.Property<Guid>("ConversationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("conversation_id");
-
-                    b.HasKey("GuessId", "RunId")
-                        .HasName("pk_memory_guess_evidence");
-
-                    b.HasIndex("RunId")
-                        .HasDatabaseName("ix_memory_guess_evidence_run_id");
-
-                    b.ToTable("memory_guess_evidence", (string)null);
-                });
-
-            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryLongTurnSwitch", b =>
-                {
-                    b.Property<int>("OwnerId")
-                        .HasColumnType("integer")
-                        .HasColumnName("owner_id");
-
-                    b.Property<DateTime?>("LongTurnsSinceUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("long_turns_since_utc");
-
-                    b.Property<DateTime?>("OwnerCreatedUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("owner_created_utc");
-
-                    b.PrimitiveCollection<List<DateTime>>("ReleasedUtc")
-                        .IsRequired()
-                        .HasColumnType("timestamp with time zone[]")
-                        .HasColumnName("released_utc");
-
-                    b.HasKey("OwnerId")
-                        .HasName("pk_memory_long_turn_switches");
-
-                    b.ToTable("memory_long_turn_switches", (string)null);
-                });
-
-            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryReading", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<int>("BlockedAgainst")
-                        .HasColumnType("integer")
-                        .HasColumnName("blocked_against");
-
-                    b.Property<int>("BlockedSame")
-                        .HasColumnType("integer")
-                        .HasColumnName("blocked_same");
-
-                    b.Property<int>("BlockedSubject")
-                        .HasColumnType("integer")
-                        .HasColumnName("blocked_subject");
-
-                    b.Property<int>("BlockedUnclear")
-                        .HasColumnType("integer")
-                        .HasColumnName("blocked_unclear");
-
-                    b.Property<int>("Calls")
-                        .HasColumnType("integer")
-                        .HasColumnName("calls");
-
-                    b.Property<int>("Characters")
-                        .HasColumnType("integer")
-                        .HasColumnName("characters");
-
-                    b.Property<int>("DiscardedInvalid")
-                        .HasColumnType("integer")
-                        .HasColumnName("discarded_invalid");
-
-                    b.Property<int>("EvidenceGone")
-                        .HasColumnType("integer")
-                        .HasColumnName("evidence_gone");
-
-                    b.Property<int>("InputTokens")
-                        .HasColumnType("integer")
-                        .HasColumnName("input_tokens");
-
-                    b.Property<int>("LeftOutByLimit")
-                        .HasColumnType("integer")
-                        .HasColumnName("left_out_by_limit");
-
-                    b.Property<int>("Messages")
-                        .HasColumnType("integer")
-                        .HasColumnName("messages");
-
-                    b.Property<int>("Named")
-                        .HasColumnType("integer")
-                        .HasColumnName("named");
-
-                    b.Property<string>("Outcome")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("outcome");
-
-                    b.Property<int>("OutputTokens")
-                        .HasColumnType("integer")
-                        .HasColumnName("output_tokens");
-
-                    b.Property<int>("OverCandidateLimit")
-                        .HasColumnType("integer")
-                        .HasColumnName("over_candidate_limit");
-
-                    b.Property<int>("OwnerId")
-                        .HasColumnType("integer")
-                        .HasColumnName("owner_id");
-
-                    b.Property<int>("Seconds")
-                        .HasColumnType("integer")
-                        .HasColumnName("seconds");
-
-                    b.Property<DateTime>("StartedUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("started_utc");
-
-                    b.Property<int>("Stored")
-                        .HasColumnType("integer")
-                        .HasColumnName("stored");
-
-                    b.HasKey("Id")
-                        .HasName("pk_memory_readings");
-
-                    b.HasIndex("OwnerId", "StartedUtc")
-                        .HasDatabaseName("ix_memory_readings_owner_id_started_utc");
-
-                    b.ToTable("memory_readings", (string)null);
+                    b.ToTable("open_items", (string)null);
                 });
 
             modelBuilder.Entity("CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations.ConversationRunRow", b =>
@@ -2029,23 +1885,6 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_action_call_arguments_action_calls_call_id");
-                });
-
-            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryGuessEvidence", b =>
-                {
-                    b.HasOne("CogiArt.Ratio.Api.Domain.Reading.MemoryGuess", null)
-                        .WithMany()
-                        .HasForeignKey("GuessId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_memory_guess_evidence_memory_guesses_guess_id");
-
-                    b.HasOne("CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations.ConversationRunRow", null)
-                        .WithMany()
-                        .HasForeignKey("RunId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_memory_guess_evidence_conversation_runs_run_id");
                 });
 #pragma warning restore 612, 618
         }
