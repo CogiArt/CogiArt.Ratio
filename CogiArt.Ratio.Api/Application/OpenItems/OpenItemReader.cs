@@ -101,7 +101,7 @@ public sealed class OpenItemReader(
         };
         var result = await run.CallToolAsync(list.ToolKey, arguments, cancellationToken);
         return DictorOrders.Read(result, apps.DictorTargetOf(list.ConnectionId)?.WebBase) is { } entries
-            ? new SourceRead(OpenItemSource.Dictor, OpenItemReadState.Read, Now(), entries, entries.Count >= OpenItemLimits.DictorOrders)
+            ? new SourceRead(OpenItemSource.Dictor, OpenItemReadState.Read, Now(), entries, entries.Count >= OpenItemLimits.DictorOrders, ConnectionId: list.ConnectionId)
             : null;
     }
 
@@ -169,7 +169,8 @@ public sealed class OpenItemReader(
         }
 
         return new SourceRead(
-            OpenItemSource.Auditus, OpenItemReadState.Read, Now(), [.. entries.Values], hasMore, named ? ReadableNames.ForOwner(names) : null);
+            OpenItemSource.Auditus, OpenItemReadState.Read, Now(), [.. entries.Values], hasMore, named ? ReadableNames.ForOwner(names) : null,
+            list.ConnectionId);
 
         void TakeNames(McpClientCallResult result)
         {

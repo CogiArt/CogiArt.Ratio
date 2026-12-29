@@ -12,7 +12,7 @@ namespace CogiArt.Ratio.Api.Application.OpenItems;
 
 /// <summary>
 /// Opens the frames around an app's answer for Ratio's own code: the data of an answer that is Ok, no error and not cut; anything else is null,
-/// so it counts as not read. Texts are cut to one visible line, never through a placeholder.
+/// so it counts as not read. Texts are cut to one visible line, never through a placeholder or a character.
 /// </summary>
 internal static class UntrustedAnswer
 {
@@ -25,9 +25,9 @@ internal static class UntrustedAnswer
     internal static bool WasCut(McpClientCallResult result) =>
         result is { Outcome: McpClientCallOutcome.Ok, Content: { } frame }
         && IsFalse(frame[McpClientResultFrame.IsErrorKey])
-        && (!IsFalse(frame[McpClientResultFrame.TruncatedKey])
-            || (frame[McpUntrustedFrame.DataKey] is JsonArray { Count: 1 } blocks
-                && Text(blocks[0])?.EndsWith(McpToolTexts.Truncated.Trim(), StringComparison.Ordinal) == true));
+        && frame[McpUntrustedFrame.DataKey] is JsonArray { Count: 1 } blocks
+        && Text(blocks[0]) is { } text
+        && (!IsFalse(frame[McpClientResultFrame.TruncatedKey]) || text.EndsWith(McpToolTexts.Truncated.Trim(), StringComparison.Ordinal));
 
     /// <param name="result">The end of the call</param>
     internal static JsonNode? DataOf(McpClientCallResult result)
@@ -66,7 +66,8 @@ internal static class UntrustedAnswer
             TextSanitizer.RemoveFormatCharacters(Text(node)), OpenItemLimits.TextMaxChars * 2, allowLineBreaks: false).Trim();
         if (line.Length > OpenItemLimits.TextMaxChars)
         {
-            line = line[..ReadableNames.CutBefore(line, OpenItemLimits.TextMaxChars - 1)].TrimEnd() + Ellipsis;
+            var end = ReadableNames.CutBefore(line, OpenItemLimits.TextMaxChars - 1);
+            line = line[..(end > 0 && char.IsHighSurrogate(line[end - 1]) ? end - 1 : end)].TrimEnd() + Ellipsis;
         }
 
         return line.Length == 0 ? null : line;

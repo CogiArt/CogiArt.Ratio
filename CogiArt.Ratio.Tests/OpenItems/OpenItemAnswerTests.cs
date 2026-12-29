@@ -78,6 +78,11 @@ public class OpenItemAnswerTests
     }
 
     [Test]
+    public void A_long_text_is_never_cut_through_a_character() =>
+        AuditusNotes.ReadOne(OpenItemSamples.Result(OpenItemSamples.Note(Id, topic: new string('x', 198) + "😀😀😀")), Id)!
+            .Title.ShouldBe(new string('x', 198) + "…");
+
+    [Test]
     public void A_cut_failed_or_unwrapped_answer_counts_as_not_read()
     {
         var orders = new JsonArray(OpenItemSamples.Order(Id, "Released", "Released"));

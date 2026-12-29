@@ -119,6 +119,7 @@ public class OpenItemsApiTests
         var unread = await LaterAsync(bed);
         var kept = unread.GetProperty("open").EnumerateArray().Single(item => item.GetProperty("source").GetString() == "Auditus");
         kept.GetProperty("title").GetString().ShouldBe(Token + " " + Sentinel);
+        kept.GetProperty("kind").ValueKind.ShouldBe(JsonValueKind.Null);
         unread.GetProperty("names").GetProperty(Token).GetString().ShouldBe(Name);
         _noteGone = false;
         _noteState = "Done";

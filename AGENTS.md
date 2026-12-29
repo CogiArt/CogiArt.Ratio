@@ -1384,14 +1384,14 @@ taking or giving text.**
 - `open_items` (migration `OpenItems`, only adds) holds **no text**: ids, times, the deadline, the end. Titles come fresh with each read and stay in memory
   (`OpenItemReadCache`, a singleton): one read at a time and at most one a minute, also because the library holds 32 runs per owner
   and a waiting confirmation card must not be pushed out. A click answers from the last read. A
-  followed line that was not read this time keeps the text of the read before.
+  followed line that was not read this time keeps the text of the read before and says "not read this time".
 - Auditus cuts an answer at 12 000 characters and the JSON is then broken, so Ratio asks for 10 notes per list and, when the answer
   was cut, for 5, 2 and 1. If even one note is too long, the app counts as read and the page says "only a part". An answer with an entry twice or with more than was asked for counts as not read.
 - **Dictor shows Ratio only what its token may see.** The token of the setup carries `own-orders`: only orders Ratio began. A draft made in
   Dictor itself is missing, and the page says so.
 - A line runs out 14 days after its deadline, without one after 30 days, and then says that Ratio does not know whether it is done. The owner's click
   holds even while the app still says "open". Ended lines are shown and counted for 30 days, then deleted after a read of their app that
-  no longer lists them as open and only when their entry is older than 122 days, so what the owner put away does not come back (the lists of Auditus reach 92 days back). An end the app stated cannot be undone (`409`).
+  no longer lists them as open and only when their entry is older than 122 days, so a note the owner put away does not come back (the lists of Auditus reach 92 days back; Dictor's list has no such limit). An end the app stated cannot be undone (`409`).
 - The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
 - Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
   session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.
