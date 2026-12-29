@@ -852,8 +852,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   keyword rules and the caps of the NEW group apply. Anchored to always-on clears the keywords (non-empty keywords are refused, absent or empty keywords clear them);
   always-on to anchored needs keywords in the same request; an item that stays anchored needs no free slot. The pass maps its five
   kinds completely (OneOff stores nothing, there is no default branch, a project never becomes a preference; Night decision 19).
-  An entry that names a listed one of the other group as replaced comes without the replacement, so after the owner's yes both hold until
-  he takes the old one back. **Known limit:** a proposed project or decision without a usable keyword is dropped, and the owner sees nothing of it.
+  An entry that names a listed one of the other group as replaced comes without the replacement (the design drops such a
+  proposal), so once the new one is active both hold until the owner takes the old one back. **Known limits:** nothing tells him of the old
+  one, neither on the card nor after a command; and a proposed project or decision without a usable keyword is dropped, and the owner sees nothing of it.
   The pass instructions say a standing instruction is a `Rule`, not a `Decision`, and a question is never an entry.
 - **Keywords, shape:** one to eight (`KeywordsMaxPerItem`) per anchored item, none for an always-on item. Stored as given (case and
   spelling kept) in the `text[]` column `keywords` of `memory_items` and `memory_candidates` (migration `MemoryStage2`: not null,
@@ -921,7 +922,7 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   no valid replacement (Night decisions 10, 16); a project named only in pasted text is not listed. A `replacesItemId` is valid
   only for a listed item of the same group (always-on replaces always-on, anchored replaces anchored): a proposal or
   command naming a listed item of the other group comes without the replacement; one naming an item that is not listed is ignored as a
-  proposal and stored without the replacement as a command. The output cap is 1,200 tokens (`PassMaxOutputTokens`, 800 in stage 1;
+  proposal (a fact about the owner is offered without the replacement) and stored without the replacement as a command. The output cap is 1,200 tokens (`PassMaxOutputTokens`, 800 in stage 1;
   Night decision 13). The strict parser (`MemoryPassParser`) fails the whole output only for a wrong keyword SHAPE: `keywords` present
   but not an array (JSON null counts as absent) or an element that is not a string (a null element too); missing, empty, too many,
   too long or too short keywords are no parser error. For a project or decision the keywords are cleaned with `MemoryKeywords.Clean`;
