@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Reading;
 using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
@@ -40,6 +41,11 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
     internal ScriptedLlm? PassModel { get; init; }
 
     internal ConcurrentQueue<Func<LLMProviderRequest, LLMProviderResponse>> Steps { get; } = new();
+
+    /// <summary>The answers to the calls of the weekly reading; null names no matter. Such a call takes no step.</summary>
+    internal Func<LLMProviderRequest, CancellationToken, Task<LLMProviderResponse>>? ReadingStep { get; set; }
+
+    internal List<LLMProviderRequest> ReadingRequests { get; } = [];
 
     /// <summary>The answer to the call for a search sentence; null answers it without success. Such a call takes no step.</summary>
     internal Func<LLMProviderRequest, LLMProviderResponse>? SentenceStep { get; set; }
@@ -86,6 +92,16 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
             }
 
             return Task.FromResult(SentenceStep?.Invoke(request) ?? new LLMProviderResponse { Success = false });
+        }
+
+        if (request.SystemPrompt is ReadingInstructions.LongTurns or ReadingInstructions.SecondQuestion)
+        {
+            lock (ReadingRequests)
+            {
+                ReadingRequests.Add(request);
+            }
+
+            return ReadingStep?.Invoke(request, cancellationToken) ?? Task.FromResult(Text("{\"matters\":[]}"));
         }
 
         lock (Requests)

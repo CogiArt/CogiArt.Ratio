@@ -6,4 +6,5 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// How many suggestions wait for the owner's decision: the number alone, no text of the memory.
 /// </summary>
 /// <param name="Count">The waiting candidates of the owner, the ones the memory page lists as waiting</param>
-public sealed record MemoryWaitingCount(int Count);
+/// <param name="Guesses">The guesses of the weekly reading that are shown</param>
+public sealed record MemoryWaitingCount(int Count, int Guesses = 0);

@@ -215,6 +215,10 @@ the archive's SHA-256.
 4. As root: `deploy/server/setup.sh deploy/app.conf <public-host> --check`, then without `--check`.
 5. Check `/etc/ratio/ratio.env`. Keep a copy of `/etc/ratio/keyring-certificate.pfx`, its password and the backup key
    `/root/ratio-backup-identity.txt` outside the server, then remove the key from the server.
+   Set the time zone there too, for example `TZ=Europe/Zurich`: the weekly reading (off until the owner turns it on) starts at
+   night by the clock of the service. Without the line the service runs in the server's zone, mostly UTC, and that night window
+   lies one to two hours later by Swiss time (from 01:00 in winter, from 02:00 in summer). An existing `ratio.env` is never
+   rewritten: add the line by hand and restart the service.
 6. `ratio-install-release <archive> <sha256>`, then put your address into `/etc/caddy/ratio-allowlist.caddy` and reload Caddy.
 7. `ratio-join-house` (above). Only an install without a house has a setup of its own: `ratio-owner --setup-link` shows its link.
 

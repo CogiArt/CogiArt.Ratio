@@ -74,6 +74,15 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
+   **One exception, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
+   default, only the owner turns it on), a background reading sends the owner's own speech of answered runs from several
+   conversations to the model of the memory pass once more, at most once in seven days. A message with any segment that is not
+   `Speech` stays out whole; answers, tool results and drafts never enter; the second question, asked only when there is a candidate,
+   also gets the active project entries and the earlier guesses, never an entry made from pasted text. It creates only guesses
+   without effect: no prompt, selection or pass reads them. Only the owner's click on the memory page makes an item. Every guess
+   passes a second question on forbidden subjects (health, faith, politics, love life, origin, money troubles); an unclear answer
+   counts as forbidden. Guards: `ReadingIsolationGuardTests`, `ReadingFilterTests`, `ReadingWordingTests`, `ReadingCallTests`, `LongTurnDueTests`,
+   `ReadingApiTests`, `ReadingMigrationGuardTests`, `MemoryActivationGuardTests`.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
@@ -751,7 +760,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   dropped; every item is one line (whitespace runs, including U+2028 and U+2029, become one space). The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database
   itself is down the run stops as it does today.
 - **Number at the navigation:** the memory's icon carries the number of suggestions that wait (what the page lists as waiting, 0 shows
-  nothing), from every overview the UI gets and else from `GET api/memory/waiting` (`{count}` only; a restricted session asks nothing
+  nothing), from every overview the UI gets and else from `GET api/memory/waiting` (`{count, guesses}`, the second the shown
+  guesses of the weekly reading; a restricted session asks nothing
   and is refused). It is read again at once on the events the shell already has (start, other windows, visibility, a settled
   memory pass) and on a frame's looks at most every 30 s, never by an own timer; a failed read keeps the last number. The route only
   counts (`CountWaitingAsync`): it leaves overdue cards out and writes and locks nothing.
@@ -1001,6 +1011,52 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   cards, the kind and "found by" line in the folded list under a run, both notices (`selectionCapped`, `pastedKeywordsSkipped`), the
   per-kind share on the memory page, the error text of `KeywordsInvalid`, the four languages; the keyword limit hint and message and the
   `aria-invalid`/`aria-describedby` of the keyword field with a screen reader (never heard).
+
+## Weekly reading: the question for yearly matters (step 1, 2026-12-29)
+
+Hard rule 6 names it. Only the API is built here; habits (step 2) and the trial (step 3) are not. **Never run against a real model
+from Ratio**, and nothing of it has been seen in a browser; the measurements were made with scripts on invented sentences.
+
+- **When and what are two classes.** `LongTurnDue` (pure) says whether the reading may start, `LongTurnReadingRunner` reads,
+  `LongTurnReadingWorker` only connects them. It looks 5 minutes after the start and then hourly. Due: something unread, at least
+  a day since the last try (a busy owner counts as a try) and seven days since the last completed reading. A due reading starts
+  from 00:00 and before 01:45 (it can take about 35 minutes and is over before 02:30), never from 01:45 until 06:00 (backups),
+  and at another time of day only when due for more than 24 hours, because Ratio also runs on a PC. The zone is the local zone of
+  the machine (`TimeProvider.LocalTimeZone`): Ratio has no owner time zone, so a server runs in the zone of its process (`TZ`,
+  docs/server.md). At UTC the night window lies one or two hours later by Swiss time. The state answer names the zone
+  (`timeZone`), and the service logs it once at its start.
+  Not while a run works or waits for a card. No button starts it. It holds no lock and not the owner's work gate while it waits.
+- **A switch of its own:** `memory_long_turn_switches.long_turns_since_utc` and `api/memory/long-turns` are the consent to this
+  reading alone. A later kind of reading gets its own switch, off by default, and never runs on this one. Nothing is built for it.
+- **What goes in** (`ReadingMessages`): the owner's message of a run that was answered (status `Answered` with a text of Ratio; a
+  stopped run that had written a text before a tool call stays out), sent after the switch was turned on and after the start of
+  the last completed reading, every segment `Speech`, at most 1,500 characters, one line each. Newest first, 40 per call, 3 calls;
+  the rest is only counted and is not read later. No usable message: no call. Messages of conversations that expired or were
+  deleted are gone.
+- **Calls** (`ReadingModel`): the model of the task `memory-pass`, the fixed instructions of `ReadingInstructions`, no tools, no
+  history. 300 s and 8,000 tokens for the first call, 120 s and 3,000 for the second question. A failed, late, cut or malformed
+  first answer fails the whole reading (tried again the next day, the same messages are sent again); such a second answer throws
+  away that candidate alone. Directly before every call, messages of runs that no longer exist are dropped. At most 10 candidates per reading get the second question, with at most 100 entries (guesses of this
+  reading, stored guesses newest first, then active projects not pasted and no fact about the owner, newest first). A candidate
+  whose matter equals a waiting or declined guess is dropped without a call.
+- **Stored** (`memory_guesses`, `memory_guess_evidence`, `memory_readings`, `memory_long_turn_switches`; migration `LongTurnQuestion`):
+  matter, turn and run id, never a message. Storing is one transaction under the owner lock that checks the switch and its beginning
+  and locks each evidence run. Evidence goes by cascade with its run, however the run is deleted; a trigger then drops the waiting
+  guess. Declined guesses carry no evidence and are removed after the retention or 92 days, whichever is longer. Records (counts,
+  tokens, outcome, no content) are kept 400 days. Logs hold counts and exception types.
+- **Shown:** at most two new guesses in seven days. A guess whose conversation is not readable is not listed and not counted.
+- **Routes** (memory page conventions, writes with the guard header): `GET api/memory/long-turns` (switch, beginning, last reading,
+  receiver, counts); `POST .../on`, `POST .../off` (cancels a reading at work); `GET .../guesses`; `POST .../guesses/{id}/yes`
+  `{matter?, month?, textKind?}`; `POST .../guesses/{id}/no`; `DELETE .../guesses` (all, declined too; cancels a reading at work).
+  `GET api/memory/waiting` answers `{count, guesses}`. The yes stands in `MemoryEndpoints` (an item becomes active in two places
+  only): a `Project` `Every year: X` (`Every half year`, `Every quarter`, `Every few years` for the turn `Longer`;
+  the second question keeps the measured `Every longer: X`), with `, in March` for a chosen month,
+  keywords the matter and its words of four or more characters, quote the message cut at 1,000 characters. An edited matter that
+  was not typed or dictated makes the item's origin pasted.
+- **Known limits:** forbidden subjects are kept out of what is stored, not out of what is sent. The second question with one
+  message, as used here, was only explored, not measured with marks (section 16 of the design measured exactly three messages). The second question was measured
+  with English entries and these state words only for `active` and `declined`; the matter stays in the owner's language. A reading
+  that keeps failing sends the same messages once a day.
 
 ## Styling (the rule of Auditus and Dictor, owner 2026-12-13)
 

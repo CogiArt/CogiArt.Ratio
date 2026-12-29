@@ -5,6 +5,7 @@ using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Api.Domain.Reading;
 using Microsoft.EntityFrameworkCore;
 
 namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
@@ -198,6 +199,19 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             }
         }
 
+        MemoryGuess? guess = null;
+        if (activation.GuessId is { } guessId)
+        {
+            ForgetUnchanged<MemoryGuess>();
+            guess = await db.Set<MemoryGuess>().SingleOrDefaultAsync(
+                row => row.Id == guessId && row.OwnerId == activation.OwnerId && row.State == GuessState.Waiting && row.ShownUtc != null,
+                cancellationToken);
+            if (guess is null)
+            {
+                return new MemoryActivationResult(MemoryOutcome.NotFound, null);
+            }
+        }
+
         var active = await ActiveTrackedAsync(activation.OwnerId, cancellationToken);
         var replaced = active.FirstOrDefault(item => item.Id == activation.ReplacesItemId);
         if (activation.ReplacesItemId is not null && (replaced is null || (candidate is not null && replaced.ChangedUtc > candidate.CreatedUtc)))
@@ -256,7 +270,21 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             replaced.SupersededById = stored.Id;
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (guess is not null)
+        {
+            db.Remove(guess);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException) when (guess is not null)
+        {
+            db.ChangeTracker.Clear();
+            return new MemoryActivationResult(MemoryOutcome.NotFound, null);
+        }
+
         return new MemoryActivationResult(MemoryOutcome.Done, stored);
     }
 

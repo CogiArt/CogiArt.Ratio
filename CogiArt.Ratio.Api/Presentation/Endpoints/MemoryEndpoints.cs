@@ -4,6 +4,7 @@ using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Application.Reading;
 using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using Microsoft.Extensions.Options;
@@ -18,7 +19,9 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <c>GET .../vectors</c> the state of the meaning search; <c>GET .../waiting</c> only the number of waiting candidates;
 /// <c>PUT .../items/{id}</c> change an active item's text; <c>POST .../items/{id}/withdraw</c> withdraw (also the undo of a direct
 /// command); <c>DELETE .../items/{id}</c> a withdrawn item. Every change answers with the new overview. No route calls a model and no
-/// route translates. This route is one of the two places that activate an item (<c>MemoryActivationGuardTests</c>).
+/// route translates. This route is one of the two places that activate an item (<c>MemoryActivationGuardTests</c>); the owner's yes to a
+/// guess of the weekly reading (<c>POST .../long-turns/guesses/{id}/yes</c>) stands here for that reason. The waiting number also names
+/// the shown guesses, apart from the candidates.
 /// </summary>
 public static class MemoryEndpoints
 {
@@ -33,14 +36,57 @@ public static class MemoryEndpoints
         RunEndpointConventions.Owner(app.MapPut(MemoryRoutes.Item, ChangeItemAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.ItemWithdraw, WithdrawItemAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Item, DeleteItemAsync).WithWriteKind(KcWriteKind.Ordinary));
+        RunEndpointConventions.Owner(app.MapPost(LongTurnRoutes.Yes, YesAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
 
     private static async Task<IResult> OverviewAsync(IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
         Results.Ok(await memory.OverviewAsync(owner.Value, cancellationToken));
 
-    private static async Task<IResult> WaitingCountAsync(IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
-        Results.Ok(new MemoryWaitingCount(await memory.CountWaitingAsync(owner.Value, cancellationToken)));
+    private static async Task<IResult> WaitingCountAsync(
+        IMemoryStore memory, GuessReader guesses, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
+        Results.Ok(new MemoryWaitingCount(
+            await memory.CountWaitingAsync(owner.Value, cancellationToken),
+            (await guesses.ShownAsync(owner.Value, cancellationToken)).Count));
+
+    private static async Task<IResult> YesAsync(
+        Guid guessId, HttpContext http, IMemoryStore memory, GuessReader guesses, ICurrentOwnerId owner, IOptions<JsonOptions> json,
+        CancellationToken cancellationToken)
+    {
+        var input = await BoundedJsonBody.ReadAsync<GuessYesInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
+        if (input is null || input.Month is < LongTurnRoutes.FirstMonth or > LongTurnRoutes.LastMonth)
+        {
+            return RunEndpointConventions.BodyInvalid();
+        }
+
+        var guess = (await guesses.ShownAsync(owner.Value, cancellationToken)).FirstOrDefault(row => row.Id == guessId);
+        if (guess is null)
+        {
+            return Results.NotFound();
+        }
+
+        var matter = MemoryQuote.Normalize(input.Matter ?? guess.Matter);
+        if (matter.Length == 0)
+        {
+            return Problem(StatusCodes.Status400BadRequest, MemoryRoutes.TextInvalidTitle, MemoryRoutes.TextInvalidCode);
+        }
+
+        var pasted = KindOf(input.TextKind) != MessageSegmentKind.Speech && !string.Equals(matter, guess.Matter, StringComparison.Ordinal);
+        var result = await memory.ActivateItemAsync(
+            new MemoryActivation(
+                owner.Value,
+                MemoryKind.Project,
+                GuessItemText.Of(guess.Turn, matter, input.Month),
+                ReadingQuote.Of(guess.Message),
+                pasted ? MemoryItemOrigin.PastedByCommand : MemoryItemOrigin.Proposed,
+                null,
+                null,
+                null,
+                GuessKeywords.Of(matter),
+                guessId),
+            cancellationToken);
+        return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);
+    }
 
     private static IResult VectorStatus(MemoryVectorStatus status, IEmbeddingModel model) =>
         Results.Ok(new MemoryVectorStatusView(status.State, model.IsAvailable, status.ExtensionVersion));

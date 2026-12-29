@@ -415,7 +415,7 @@ public class MemoryApiTests
     public async Task The_waiting_count_is_the_number_of_suggestions_that_wait_and_nothing_else()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
-        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":0}");
+        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":0,\"guesses\":0}");
         var first = await SeedCandidateAsync("Keep answers short.", "Antworte immer kurz.");
         var second = await SeedCandidateAsync("Sign with full name.", "voller Name");
         var overdue = await SeedCandidateAsync("Write on Mondays.", "montags");
@@ -429,12 +429,12 @@ public class MemoryApiTests
 
         var response = await bed.Client.GetAsync($"{Overview}/waiting");
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
-        (await response.Content.ReadAsStringAsync()).ShouldBe("{\"count\":2}");
+        (await response.Content.ReadAsStringAsync()).ShouldBe("{\"count\":2,\"guesses\":0}");
 
         await OkAsync(await DecideAsync(bed, first, new { decision = "Accept" }));
-        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":1}");
+        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":1,\"guesses\":0}");
         await OkAsync(await DecideAsync(bed, second, new { decision = "Reject" }));
-        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":0}");
+        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":0,\"guesses\":0}");
     }
 
     [Test]

@@ -4,13 +4,14 @@ using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Actions;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Reading;
 using Microsoft.EntityFrameworkCore;
 
 namespace CogiArt.Ratio.Api.Infrastructure.Persistence;
 
 /// <summary>
 /// Ratio's database context: the library tables of the areas Ratio switches on (<see cref="Areas"/>: preferences, speech, LLM, Auth,
-/// McpClient, the linked side of AppLink and of the shared sign-in; the MCP server, Devices and the AppLink source stay off) and Ratio's own tables: memory (<see cref="MemoryModelConfiguration"/>), conversations and the record of actions.
+/// McpClient, the linked side of AppLink and of the shared sign-in; the MCP server, Devices and the AppLink source stay off) and Ratio's own tables: memory (<see cref="MemoryModelConfiguration"/>), conversations, the record of actions and the weekly reading.
 /// </summary>
 /// <param name="options">Npgsql with snake_case names (<see cref="RatioDatabaseSetup"/> and <see cref="RatioDbContextFactory"/>)</param>
 public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : DbContext(options)
@@ -25,5 +26,6 @@ public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : D
         MemoryModelConfiguration.Apply(modelBuilder);
         ConversationModelConfiguration.Apply(modelBuilder);
         ActionRecordModelConfiguration.Apply(modelBuilder);
+        ReadingModelConfiguration.Apply(modelBuilder);
     }
 }
