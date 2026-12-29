@@ -61,20 +61,24 @@ public sealed class OpenItemService(ICurrentOwnerId owner, IOpenItemReader reade
 
     /// <summary>
     /// Runs to its own time limit even when the page is left, so leaving and coming back cannot start read after read. The followed notes
-    /// come in random order, so notes Auditus no longer has cannot take the single reads from the others for good.
+    /// come in random order, so notes Auditus no longer has cannot take the single reads from the others for good. A followed line that was not read this
+    /// time keeps the text of the last read, for the page only: the store has already noted what was really read.
     /// </summary>
     private async Task<IReadOnlyList<SourceRead>> AskAsync()
     {
         var shown = ShownSince();
-        var notes = (await store.ListAsync(owner.Value, CancellationToken.None))
-            .Where(item => item.Source == OpenItemSource.Auditus && (item.End is null || item.EndedUtc >= shown))
+        var followed = (await store.ListAsync(owner.Value, CancellationToken.None)).Where(item => item.End is null || item.EndedUtc >= shown).ToList();
+        var notes = followed.Where(item => item.Source == OpenItemSource.Auditus)
             .OrderBy(item => item.End is not null)
             .ThenBy(_ => Random.Shared.Next())
             .Select(item => item.ExternalId)
             .ToList();
         var reads = await reader.ReadAsync(notes, CancellationToken.None);
         await store.NoteAsync(owner.Value, reads, CancellationToken.None);
-        return reads;
+        var earlier = cache.Last(owner.Value) ?? [];
+        return [.. reads.Select(read => read.WithTextsOf(
+            earlier.FirstOrDefault(before => before.Source == read.Source),
+            followed.Where(item => item.Source == read.Source).Select(item => item.ExternalId).ToHashSet()))];
     }
 
     private DateTime ShownSince() => clock.GetUtcNow().UtcDateTime.AddDays(-OpenItemLimits.EndedShownDays);

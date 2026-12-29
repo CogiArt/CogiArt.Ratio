@@ -42,6 +42,7 @@ export class OpenItemsComponent {
   private readonly service = inject(OpenItemsService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly ownRows = input<readonly KcOverviewRow[] | null>([]);
 
@@ -65,7 +66,7 @@ export class OpenItemsComponent {
   protected readonly hiddenCount = computed(() => (this.list()?.open.length ?? 0) - this.rows().length);
   protected readonly nothingOpen = computed(() => {
     const list = this.list();
-    return list !== null && list.open.length === 0 && this.ownRows()?.length === 0 && list.sources.some((source) => source.state === OPEN_ITEM_READ);
+    return list !== null && list.open.length === 0 && this.ownRows()?.length === 0 && list.sources.some((source) => source.state === OPEN_ITEM_READ) && !list.sources.some((source) => source.hasMore);
   });
 
   private readonly numbers = computed(() => {
@@ -95,7 +96,7 @@ export class OpenItemsComponent {
       });
   }
 
-  /** The buttons of the line go away with it, so the focus moves to the heading. */
+  /** The buttons of the line go away with it, so the focus moves to the heading, unless the owner is elsewhere by now. */
   protected decide(item: OpenItem, decision: OpenItemDecision): void {
     if (this.busy()) return;
 
@@ -108,7 +109,7 @@ export class OpenItemsComponent {
         next: (list) => {
           this.busy.set(false);
           this.show(list);
-          this.heading().nativeElement.focus({ preventScroll: true });
+          if (this.focusIsLost()) this.heading().nativeElement.focus({ preventScroll: true });
         },
         error: () => {
           this.busy.set(false);
@@ -144,6 +145,11 @@ export class OpenItemsComponent {
     const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
     const today = read.toDateString() === new Date().toDateString();
     return new Intl.DateTimeFormat(this.language(), today ? time : { day: '2-digit', month: '2-digit', ...time }).format(read);
+  }
+
+  private focusIsLost(): boolean {
+    const active = this.host.nativeElement.ownerDocument.activeElement;
+    return active === null || active === this.host.nativeElement.ownerDocument.body || this.host.nativeElement.contains(active);
   }
 
   private shown(item: OpenItem, text: string): string {

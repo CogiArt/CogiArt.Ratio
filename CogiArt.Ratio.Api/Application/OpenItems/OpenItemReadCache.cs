@@ -7,7 +7,8 @@ namespace CogiArt.Ratio.Api.Application.OpenItems;
 
 /// <summary>
 /// The last read of the apps, in memory only (a singleton): opening the page twice within <see cref="OpenItemLimits.MinReadIntervalSeconds"/>
-/// asks no app again, two pages at once share one read, and when an app cannot be reached its last entries stay with their time.
+/// asks no app again, two pages at once share one read, and when an app cannot be reached its last entries stay with their time. A read that ends in an exception
+/// (Ratio's own database) is not kept, so the next page asks again.
 /// </summary>
 /// <param name="clock">The time source</param>
 public sealed class OpenItemReadCache(TimeProvider clock)

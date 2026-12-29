@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.OpenItems;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
@@ -18,6 +19,32 @@ public sealed record SourceRead(
     IReadOnlyDictionary<string, string>? Names = null)
 {
     public static SourceRead Without(OpenItemSource source, OpenItemReadState state) => new(source, state, null, []);
+
+    /// <summary>This read with the entries of an earlier one that it does not hold itself, for showing their texts only.</summary>
+    /// <param name="before">The earlier read, or null</param>
+    /// <param name="followed">The entries worth a text</param>
+    public SourceRead WithTextsOf(SourceRead? before, IReadOnlySet<Guid> followed)
+    {
+        if (State != OpenItemReadState.Read || before is null)
+        {
+            return this;
+        }
+
+        var own = Entries.Select(entry => entry.ExternalId).ToHashSet();
+        var kept = before.Entries.Where(entry => followed.Contains(entry.ExternalId) && !own.Contains(entry.ExternalId)).ToList();
+        if (kept.Count == 0)
+        {
+            return this;
+        }
+
+        var names = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var given in new[] { before.Names, Names }.OfType<IReadOnlyDictionary<string, string>>())
+        {
+            ReadableNames.Add(names, ReadableNames.Clean(given));
+        }
+
+        return this with { Entries = [.. Entries, .. kept], Names = names.Count == 0 ? Names : ReadableNames.ForOwner(names) };
+    }
 
     public override string ToString() => $"{nameof(SourceRead)} ({Source}, {State}, {Entries.Count})";
 }

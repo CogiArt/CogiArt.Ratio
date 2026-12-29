@@ -37,6 +37,7 @@ public class OpenItemsApiTests
     private string _orderDraft = null!;
     private string _noteState = null!;
     private bool _noteListed;
+    private bool _noteGone;
 
     [SetUp]
     public void Reset()
@@ -46,6 +47,7 @@ public class OpenItemsApiTests
         _orderDraft = "AwaitingRelease";
         _noteState = "Open";
         _noteListed = true;
+        _noteGone = false;
     }
 
     [Test]
@@ -113,14 +115,21 @@ public class OpenItemsApiTests
         still.GetProperty("open").GetArrayLength().ShouldBe(2);
         _calls[^1].Name.ShouldBe("get_note");
 
+        _noteGone = true;
+        var unread = await LaterAsync(bed);
+        var kept = unread.GetProperty("open").EnumerateArray().Single(item => item.GetProperty("source").GetString() == "Auditus");
+        kept.GetProperty("title").GetString().ShouldBe(Token + " " + Sentinel);
+        unread.GetProperty("names").GetProperty(Token).GetString().ShouldBe(Name);
+        _noteGone = false;
         _noteState = "Done";
         var ended = (await LaterAsync(bed)).GetProperty("ended").EnumerateArray().ToList().ShouldHaveSingleItem();
         ended.GetProperty("end").GetString().ShouldBe("ReadDone");
         ended.GetProperty("title").GetString().ShouldBe(Token + " " + Sentinel);
     }
 
-    [Test]
-    public async Task A_list_too_long_for_one_answer_is_asked_for_again_and_shorter()
+    [TestCase(2_000, new[] { 10, 5, 2 }, 4)]
+    [TestCase(9_000, new[] { 10, 5, 2, 1 }, 0)]
+    public async Task A_list_too_long_for_one_answer_is_asked_for_again_and_shorter(int gistChars, int[] asked, int shown)
     {
         await using var bed = await StartAsync();
         await using var auditus = await PairedAuditus.PairAsync(bed, request =>
@@ -130,7 +139,7 @@ public class OpenItemsApiTests
             var notes = Enumerable.Range(0, take).Select(_ =>
             {
                 var note = OpenItemSamples.Note(Guid.NewGuid());
-                note["gist"] = new string('x', 2000);
+                note["gist"] = new string('x', gistChars);
                 return (JsonNode?)note;
             });
             var text = McpUntrustedFrame.Wrap(OpenItemSamples.Notes(true, [.. notes])).ToJsonString();
@@ -139,10 +148,25 @@ public class OpenItemsApiTests
 
         var list = await ReadAsync(bed);
 
-        _calls.Where(call => call.Name == "list_notes").Select(call => call.Arguments!["take"].GetInt32()).ShouldBe([10, 5, 2, 10, 5, 2]);
-        list.GetProperty("open").EnumerateArray().Count(item => item.GetProperty("source").GetString() == "Auditus").ShouldBe(4);
+        _calls.Where(call => call.Name == "list_notes").Select(call => call.Arguments!["take"].GetInt32()).ShouldBe([.. asked, .. asked]);
+        list.GetProperty("open").EnumerateArray().Count(item => item.GetProperty("source").GetString() == "Auditus").ShouldBe(shown);
         var source = list.GetProperty("sources")[1];
         (source.GetProperty("state").GetString(), source.GetProperty("hasMore").GetBoolean()).ShouldBe(("Read", true));
+    }
+
+    [Test]
+    public async Task An_answer_that_is_no_list_is_asked_for_once_and_counts_as_not_read()
+    {
+        await using var bed = await StartAsync();
+        await using var auditus = await PairedAuditus.PairAsync(bed, request =>
+        {
+            _calls.Add(request);
+            return FakeAppPeer.Text("no list");
+        });
+
+        (await ReadAsync(bed)).GetProperty("sources")[1].GetProperty("state").GetString().ShouldBe("NotReached");
+
+        _calls.Count(call => call.Name == "list_notes").ShouldBe(1);
     }
 
     [Test]
@@ -185,23 +209,27 @@ public class OpenItemsApiTests
         (await DecideAsync(bed, id, "7")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    [TestCase("Confirm")]
-    [TestCase("Off")]
-    public async Task A_list_that_may_not_run_without_asking_is_not_called(string policy)
+    [TestCase("Confirm", "list_drafts", 0)]
+    [TestCase("Off", "list_drafts", 0)]
+    [TestCase("Confirm", "list_notes", 1)]
+    [TestCase("Off", "list_notes", 1)]
+    public async Task A_list_that_may_not_run_without_asking_is_not_called(string policy, string listTool, int source)
     {
         await using var bed = await StartAsync();
+        await using var auditus = await PairedAuditus.PairAsync(bed, Auditus);
         var connections = JsonDocument.Parse(await bed.Client.GetStringAsync("/api/mcp-client/connections")).RootElement;
-        var connectionId = connections.EnumerateArray().Single().GetProperty("id").GetGuid();
+        var connectionId = connections.EnumerateArray()
+            .Single(connection => (connection.GetProperty("key").GetString() == OrchestrationTestBed.ConnectionKey) == (source == 0)).GetProperty("id").GetGuid();
         var tool = JsonDocument.Parse(await bed.Client.GetStringAsync($"/api/mcp-client/connections/{connectionId}/tools")).RootElement
-            .EnumerateArray().Single(candidate => candidate.GetProperty("name").GetString() == "list_drafts");
+            .EnumerateArray().Single(candidate => candidate.GetProperty("name").GetString() == listTool);
         (await bed.Client.PutAsJsonAsync(
             $"/api/mcp-client/tools/{tool.GetProperty("id").GetGuid()}/policy",
             new { policy, fingerprint = tool.GetProperty("seenFingerprint").GetString() })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var list = await ReadAsync(bed);
 
-        list.GetProperty("sources")[0].GetProperty("state").GetString().ShouldBe("NotAllowed");
-        _calls.ShouldBeEmpty();
+        list.GetProperty("sources")[source].GetProperty("state").GetString().ShouldBe("NotAllowed");
+        _calls.ShouldNotContain(call => call.Name == listTool);
     }
 
     [Test]
@@ -272,6 +300,11 @@ public class OpenItemsApiTests
     private CallToolResult Auditus(CallToolRequestParams request)
     {
         _calls.Add(request);
+        if (_noteGone && request.Name == "get_note")
+        {
+            return FakeAppPeer.Text("not found");
+        }
+
         var note = OpenItemSamples.Note(
             _note, _noteState, Token + " " + Sentinel, DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         var answer = OpenItemSamples.Answer(

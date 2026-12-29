@@ -120,16 +120,16 @@ public sealed class OpenItemReader(
             {
                 arguments[AuditusNoteProtocol.TakeArgument] = take;
                 var result = await run.CallToolAsync(list.ToolKey, arguments, cancellationToken);
-                read = AuditusNotes.ReadList(result, take);
-                if (read is not null)
+                if (UntrustedAnswer.WasCut(result))
                 {
-                    TakeNames(result);
+                    // There are notes, only too long for one answer; when even one is, the page says that Ratio read only a part.
+                    read = ([], true);
+                    continue;
                 }
 
-                if (read is not null || result.Outcome != McpClientCallOutcome.Ok)
-                {
-                    break;
-                }
+                read = AuditusNotes.ReadList(result, take);
+                TakeNames(result);
+                break;
             }
 
             if (read is not { } page)

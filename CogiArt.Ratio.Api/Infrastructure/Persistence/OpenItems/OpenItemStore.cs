@@ -9,8 +9,8 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.OpenItems;
 
 /// <summary>
 /// The followed lines in the database. The owner's click always wins over a read under way: every end and every return to open is written
-/// only where the line still stands as it was read. An ended line is deleted only after a read of its app that no longer lists it as open, a note
-/// also only when it is too old for the lists, so what the owner put away does not come back.
+/// only where the line still stands as it was read. An ended line is deleted only after a read of its app that no longer lists it as open, and only
+/// when its entry is older than the lists of Auditus reach, so what the owner put away does not come back.
 /// </summary>
 /// <param name="context">Ratio's database</param>
 /// <param name="clock">The time source</param>
@@ -47,8 +47,7 @@ public sealed class OpenItemStore(RatioDbContext context, TimeProvider clock) : 
         foreach (var source in reads.Where(read => read.State == OpenItemReadState.Read).Select(read => read.Source))
         {
             await Of(ownerId)
-                .Where(row => row.Source == source && row.End != null && row.EndedUtc < gone && row.LastOpenUtc < gone
-                    && (row.Source != OpenItemSource.Auditus || row.CreatedUtc < unlisted))
+                .Where(row => row.Source == source && row.End != null && row.EndedUtc < gone && row.LastOpenUtc < gone && row.CreatedUtc < unlisted)
                 .ExecuteDeleteAsync(cancellationToken);
         }
 

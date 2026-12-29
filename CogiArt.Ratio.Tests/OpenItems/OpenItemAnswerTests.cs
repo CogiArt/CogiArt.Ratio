@@ -70,11 +70,11 @@ public class OpenItemAnswerTests
     }
 
     [Test]
-    public void A_long_text_is_cut_between_two_words()
+    public void A_long_text_is_never_cut_through_a_placeholder()
     {
-        var note = OpenItemSamples.Note(Id, topic: string.Concat(Enumerable.Repeat("NAME-0412 ", 30)));
+        var note = OpenItemSamples.Note(Id, topic: new string('x', 192) + " NAME-0412 wrote");
 
-        AuditusNotes.ReadOne(OpenItemSamples.Result(note), Id)!.Title!.ShouldEndWith("NAME-0412…");
+        AuditusNotes.ReadOne(OpenItemSamples.Result(note), Id)!.Title.ShouldBe(new string('x', 192) + "…");
     }
 
     [Test]

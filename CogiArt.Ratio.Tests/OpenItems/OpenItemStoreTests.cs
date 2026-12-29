@@ -165,7 +165,7 @@ public class OpenItemStoreTests
     }
 
     [Test]
-    public async Task An_ended_line_is_deleted_after_thirty_days_unless_the_app_still_lists_it_as_open()
+    public async Task An_ended_line_is_deleted_once_it_is_old_and_no_longer_listed_as_open()
     {
         await NoteAsync(SourceEntryState.Open);
         await DecideAsync(OpenItemDecision.NotNeeded);
@@ -173,7 +173,7 @@ public class OpenItemStoreTests
         await NoteAsync(SourceEntryState.Open);
         (await SingleAsync()).End.ShouldBe(OpenItemEnd.NotNeeded);
 
-        _clock.Now = Start.AddDays(62);
+        _clock.Now = Start.AddDays(123);
         await NoteAsync(new SourceRead(OpenItemSource.Dictor, OpenItemReadState.Read, Start.UtcDateTime, []));
         (await ListAsync()).ShouldBeEmpty();
     }

@@ -103,6 +103,13 @@ describe('OpenItemsComponent', () => {
     expect(texts('.open-items-sources li')).toEqual(['ratio.open-items.source.not-reached']);
   });
 
+  it('says that only a part was read, not that nothing is open, when an app has more', () => {
+    render(openItems({ sources: [{ source: 'Auditus', state: 'Read', readUtc: '2026-12-29T08:00:00Z', hasMore: true }] }));
+
+    expect(element().querySelector('.open-items-empty')).toBeNull();
+    expect(texts('.open-items-sources li')[0]).toContain('ratio.open-items.source.more');
+  });
+
   it('does not say that nothing is open while the conversations are not known', () => {
     render(openItems());
     fixture.componentRef.setInput('ownRows', null);
