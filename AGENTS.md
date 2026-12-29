@@ -76,7 +76,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
-   and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
+   (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
+   without a subject; preferences, rules, projects and decisions stay English) and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
    route). Only the opt-in measurements (`Memory/Golden`,
    `Orchestration/ForeignText`) measure language behaviour.
 
