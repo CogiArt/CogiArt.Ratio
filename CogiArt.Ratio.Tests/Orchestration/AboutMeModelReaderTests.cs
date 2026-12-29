@@ -140,7 +140,7 @@ public class AboutMeModelReaderTests
     [Test]
     public async Task A_model_that_is_too_slow_gives_nothing_and_does_not_hold_the_owner()
     {
-        _model.Answer = _ =>
+        _model.Answer = token =>
         {
             var never = new TaskCompletionSource<LLMProviderResponse>();
             _ = Task.Run(() => _clock.Advance(AboutMeModelLimits.Timeout));
