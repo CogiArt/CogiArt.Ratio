@@ -3,6 +3,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
 
@@ -46,6 +47,11 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 
     internal List<LLMProviderRequest> SentenceRequests { get; } = [];
 
+    /// <summary>The answer to the call that reads the pre-fill for «About me»; null answers it without success. Such a call takes no step.</summary>
+    internal Func<LLMProviderRequest, LLMProviderResponse>? PrefillStep { get; set; }
+
+    internal List<LLMProviderRequest> PrefillRequests { get; } = [];
+
     internal List<LLMProviderRequest> Requests { get; } = [];
 
     internal string AllText => string.Join("\n", Requests.Select(Describe));
@@ -86,6 +92,16 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
             }
 
             return Task.FromResult(SentenceStep?.Invoke(request) ?? new LLMProviderResponse { Success = false });
+        }
+
+        if (request.SystemPrompt == AboutMeModelTexts.Instructions)
+        {
+            lock (PrefillRequests)
+            {
+                PrefillRequests.Add(request);
+            }
+
+            return Task.FromResult(PrefillStep?.Invoke(request) ?? new LLMProviderResponse { Success = false });
         }
 
         lock (Requests)

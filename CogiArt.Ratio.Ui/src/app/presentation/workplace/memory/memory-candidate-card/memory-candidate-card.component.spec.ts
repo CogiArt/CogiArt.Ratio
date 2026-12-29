@@ -41,6 +41,26 @@ describe('MemoryCandidateCardComponent', () => {
     expect(render(memoryCandidate(), false).element.querySelector('.ratio-memory-stored-as')).toBeNull();
   });
 
+  it('says no to every part of the sentence, and after a lost connection only to what the server has not taken', () => {
+    const rendered = render(memoryCandidate(), false);
+    rendered.fixture.componentRef.setInput('alongside', [memoryCandidate({ id: 'two', isFact: true })]);
+    rendered.fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const no = () => (rendered.element.querySelector('.ratio-memory-reject') as HTMLButtonElement).click();
+
+    no();
+    http.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview());
+    http.expectOne('/api/memory/candidates/two/decision').error(new ProgressEvent('error'));
+    rendered.fixture.detectChanges();
+    expect(rendered.changed.length).toBe(0);
+
+    no();
+    const again = http.expectOne('/api/memory/candidates/two/decision');
+    expect(again.request.body).toEqual({ decision: 'Reject', text: null });
+    again.flush(memoryOverview());
+    expect(rendered.changed.length).toBe(1);
+  });
+
   it('says on the card of a fact about the owner, which may come from a command, that it can go along with every message', () => {
     const fact = render(memoryCandidate({ isFact: true }), false);
     expect(fact.element.querySelector('.ratio-memory-goes-along')?.textContent).toContain('ratio.memory.goes-along');

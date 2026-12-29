@@ -3,12 +3,13 @@
 /**
  * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel or a failure) or when it is late; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
- * under the run (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones; a line when the model made a search sentence from the owner's last messages. Decided cards and
+ * under the run, those of one sentence on one card (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones; a line when the model made a search sentence from the owner's last messages. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
  * overview the card reads again. When the conversation has too many proposals for cards, one line with the number of the others (Normal) or
  * one collecting card (Many) leads to its list on the memory page; only the run the conversation log chooses shows it, and at 0 it is gone.
  * @param memory - The run's memory part from the run API
  * @param offered - The offered candidates still undecided
+ * @param offeredCards - The same candidates by card
  * @param stored - The items stored by command, as the last overview showed them
  * @param refresh - Emits when a card was refused (HTTP 409), so the page reads this run's memory part again
  * @param lapsedNotice - True while the notice stays that a change card lapsed because its item changed; the page owns it per run
@@ -27,7 +28,9 @@ import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-it
 import { DOSE_MANY, DOSE_NORMAL, MEMORY_CONVERSATION_PARAMETER, MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
 import { MEMORY_URL } from '../../../../domain/constants/app-paths.constants';
+import { groupBySentence } from '../../../../domain/helpers/memory-candidate-groups.helper';
 import { joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
+import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { RunMemory } from '../../../../domain/models/memory/run-memory.interface';
 
@@ -65,6 +68,7 @@ export class RunMemoryComponent {
   });
   readonly doseQuery = computed(() => ({ [MEMORY_CONVERSATION_PARAMETER]: this.conversationId() }));
   readonly offered = linkedSignal(() => this.memory().offered);
+  readonly offeredCards = computed(() => groupBySentence(this.offered()));
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly kindKeys = MEMORY_KIND_KEYS;
   readonly saved = signal(false);
@@ -87,8 +91,8 @@ export class RunMemoryComponent {
     return this.memory().mayContradict.find((entry) => entry.storedItemId === itemId);
   }
 
-  dropCandidate(candidateId: string): void {
-    this.offered.update((candidates) => candidates.filter((candidate) => candidate.id !== candidateId));
+  dropCandidates(decided: readonly MemoryCandidate[]): void {
+    this.offered.update((candidates) => candidates.filter((candidate) => !decided.includes(candidate)));
   }
 
   refreshOffered(overview: MemoryOverview): void {

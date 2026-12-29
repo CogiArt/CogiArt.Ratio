@@ -38,10 +38,10 @@
 @if (declined()) {
   <p class="ratio-run-memory-notice ratio-run-memory-declined" role="status">{{ 'ratio.memory.declined' | translate }}</p>
 }
-@for (candidate of offered(); track candidate.id) {
+@for (card of offeredCards(); track card[0].id) {
   <section class="ratio-run-memory-section">
     <h3 class="ratio-run-memory-title">{{ 'ratio.memory.candidate.title' | translate }}</h3>
-    <ratio-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id); decided.emit()" (kept)="saved.set(true)" (declined)="declined.set(true)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
+    <ratio-memory-candidate-card [candidate]="card[0]" [alongside]="card.slice(1)" (changed)="dropCandidates(card); decided.emit()" (kept)="saved.set(true)" (declined)="declined.set(true)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
   </section>
 }
 @if (dose(); as dose) {

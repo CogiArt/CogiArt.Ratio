@@ -2,6 +2,7 @@
 
 using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -59,6 +60,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _selectionCapped;
     private bool _pastedKeywordsSkipped;
     private bool _searchSentenceUsed;
+    private IReadOnlyList<OwnerFactQuote> _leftToAboutMe = [];
     private int _stampedMessages;
 
     /// <summary>The content-free record of the run's tool calls.</summary>
@@ -603,6 +605,16 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             _capReached = result.CapReached;
             _incomplete = result.Incomplete;
             _commandDiscarded = result.CommandDiscarded;
+            _leftToAboutMe = result.LeftToAboutMe ?? [];
+        }
+    }
+
+    /// <summary>The owner's sentences the memory pass left to «About me» instead of asking; in memory only, like the cards.</summary>
+    internal IReadOnlyList<OwnerFactQuote> LeftToAboutMe()
+    {
+        lock (_sync)
+        {
+            return _leftToAboutMe;
         }
     }
 

@@ -26,6 +26,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="runner">Works runs in the background</param>
 /// <param name="memory">The memory store: a read of a run brings its memory part up to date</param>
 /// <param name="connections">The library's connection list: a link to a draft is checked against it at every view</param>
+/// <param name="aboutMe">The details of the house</param>
+/// <param name="aboutMeModel">Reads what the code cannot for «About me», on the owner's click alone</param>
 /// <param name="options">The caps</param>
 /// <param name="clock">The time source</param>
 /// <param name="record">The stored record of actions</param>
@@ -33,7 +35,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="logger">Ids only</param>
 public sealed class OrchestrationService(
     IKcMcpClientService mcp, ICurrentOwnerId owner, OrchestrationRunStore store, OrchestrationRunner runner, IMemoryStore memory,
-    McpClientConnectionService connections, IConversationArchive archive, IAboutMeReader aboutMe, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
+    McpClientConnectionService connections, IConversationArchive archive, IAboutMeReader aboutMe, AboutMeModelReader aboutMeModel, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
     IActionRecordArchive record, ActionRecorder actions, ILogger<OrchestrationService> logger)
 {
     private RatioOrchestrationOptions Settings => options.Value;
@@ -147,8 +149,8 @@ public sealed class OrchestrationService(
     public IReadOnlyList<ConversationOverview> Conversations(bool currentOnly) =>
         ConversationOverviews.Of(store.AllConversations(owner.Value), store.CurrentRunIds(owner.Value), currentOnly);
 
-    /// <summary>What the conversation suggests for «About me», read from the owner's own words; null when the owner holds no such
-    /// conversation (any more).</summary>
+    /// <summary>What the conversation suggests for «About me», read from the owner's own words, by code and, for what the code found
+    /// nothing for, by one model call: only on the owner's click. Null when the owner holds no such conversation (any more).</summary>
     /// <param name="conversationId">The conversation</param>
     /// <param name="cancellationToken">The request's end</param>
     public async Task<AboutMePrefill?> AboutMePrefillAsync(Guid conversationId, CancellationToken cancellationToken)
@@ -159,16 +161,35 @@ public sealed class OrchestrationService(
             return null;
         }
 
+        var messages = Messages(runs);
+        var facts = await OwnerFactsAsync(runs, conversationId, cancellationToken);
+        var prefill = AboutMePrefillReader.Read(messages, facts);
+        if (!prefill.IsComplete)
+        {
+            prefill = AboutMePrefillReader.Read(messages, facts, await aboutMeModel.ReadAsync(messages, cancellationToken));
+        }
+
+        return await FittingAsync(prefill, cancellationToken);
+    }
+
+    private static List<RunMessageView> Messages(IReadOnlyList<OrchestrationRunState> runs) => runs.SelectMany(run => run.View().Messages).ToList();
+
+    private async Task<AboutMePrefill> FittingAsync(AboutMePrefill prefill, CancellationToken cancellationToken) =>
+        prefill.PostalCode is null ? prefill : AboutMeOffer.Fitting(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
+
+    /// <summary>The sentences of the conversation the memory pass assigned to a field: waiting, kept, or left to «About me».</summary>
+    private async Task<List<OwnerFactQuote>> OwnerFactsAsync(
+        IReadOnlyList<OrchestrationRunState> runs, Guid conversationId, CancellationToken cancellationToken)
+    {
         var waiting = await memory.WaitingCandidatesAsync(owner.Value, cancellationToken);
         var active = await memory.ActiveItemsAsync(owner.Value, cancellationToken);
         var own = await memory.ConversationCandidateIdsAsync(owner.Value, conversationId, cancellationToken);
-        var facts = waiting.Where(candidate => candidate.ConversationId == conversationId && candidate.AboutField is not null)
+        return waiting.Where(candidate => candidate.ConversationId == conversationId && candidate.AboutField is not null)
             .Select(candidate => new OwnerFactQuote(candidate.AboutField!.Value, candidate.OriginQuote))
             .Concat(active.Where(item => item.IsOwnerFact && item.AboutField is not null && item.CandidateId is { } id && own.Contains(id))
                 .Select(item => new OwnerFactQuote(item.AboutField!.Value, item.OriginQuote)))
+            .Concat(runs.SelectMany(run => run.LeftToAboutMe()))
             .ToList();
-        var prefill = AboutMePrefillReader.Read(runs.SelectMany(run => run.View().Messages).ToList(), facts);
-        return prefill.PostalCode is null ? prefill : AboutMeOffer.Fitting(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
     }
 
     /// <summary>
@@ -371,11 +392,12 @@ public sealed class OrchestrationService(
     }
 
     // At the end of the getting to know: not while Ratio's last message still asks one of the fixed questions.
-    // Once the memory pass has finished, its sentences count too, as they do for what the card opens with.
+    // Once the memory pass has finished, its sentences count too, as they do for what the card opens with. A sentence it left to
+    // «About me» offers the card also when the code reads no value in it: the model reads it on the click.
     private async Task<bool> OffersAboutMeAsync(
         IReadOnlyList<OrchestrationRunState> runs, Guid conversationId, RunView view, CancellationToken cancellationToken)
     {
-        var messages = runs.SelectMany(run => run.View().Messages).ToList();
+        var messages = Messages(runs);
         var last = messages.LastOrDefault(message => message.Role == RunMessageRole.Assistant);
         if (last is null || OnboardingQuestions.StillAsks(last.Text))
         {
@@ -384,11 +406,16 @@ public sealed class OrchestrationService(
 
         try
         {
-            var prefill = view.Memory.State == RunMemoryState.Pending
-                ? AboutMePrefillReader.Read(messages, [])
-                : await AboutMePrefillAsync(conversationId, cancellationToken) ?? AboutMePrefill.Empty;
+            var facts = view.Memory.State == RunMemoryState.Pending ? [] : await OwnerFactsAsync(runs, conversationId, cancellationToken);
+            var prefill = AboutMePrefillReader.Read(messages, facts);
+            var left = runs.SelectMany(run => run.LeftToAboutMe()).ToList();
+            if (prefill == AboutMePrefill.Empty && left.Count == 0)
+            {
+                return false;
+            }
 
-            return prefill != AboutMePrefill.Empty && AboutMeOffer.Adds(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
+            var details = await aboutMe.ReadAsync(fresh: false, cancellationToken);
+            return AboutMeOffer.Adds(prefill, details) || (!details.Unreachable && left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

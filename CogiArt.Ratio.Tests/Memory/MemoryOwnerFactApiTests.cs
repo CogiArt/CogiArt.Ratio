@@ -2,6 +2,7 @@
 
 using System.Text.Json;
 using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -85,6 +86,44 @@ public class MemoryOwnerFactApiTests
         var prompt = bed.Llm.Requests[0].SystemPrompt;
         prompt.ShouldContain("- The owner likes hiking.");
         prompt.ShouldNotContain("Burgdorf");
+    }
+
+    [TestCase(true, false, 1)]
+    [TestCase(false, false, 2)]
+    [TestCase(true, true, 2)]
+    public async Task Paired_with_a_house_within_reach_a_field_of_about_me_gets_no_card_but_the_button(bool paired, bool unreachable, int cards)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+        {
+            collection.RemoveAll<IAboutMeReader>();
+            collection.AddScoped<IAboutMeReader>(_ => new EmptyHouseReader(unreachable));
+        });
+        await LinkAsync(paired);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+        [
+            Fact("The owner lives in Zzmusterfeld.", "Dreitausendsiebennundneunzig Zzmusterfeld", false, "Town"),
+            Fact("The owner has a dog.", "Ich habe einen Hund", false),
+        ])));
+
+        var run = await bed.RunAsync("Dreitausendsiebennundneunzig Zzmusterfeld. Ich habe einen Hund.");
+        var view = await bed.MemorySettledAsync(Id(run));
+
+        view.GetProperty("memory").GetProperty("offered").GetArrayLength().ShouldBe(cards);
+        view.GetProperty("memory").GetProperty("state").GetString().ShouldBe("Done");
+        view.GetProperty("aboutMeOffered").GetBoolean().ShouldBe(paired && !unreachable);
+        bed.PassLlm.PrefillRequests.ShouldBeEmpty();
+    }
+
+    // An active link alone is no house: only the pairing on one server is.
+    private static async Task LinkAsync(bool paired)
+    {
+        var link = Guid.NewGuid();
+        await using var context = TestDatabase.CreateContext();
+        context.Add(new AppLinkSource
+        {
+            Id = AppLinkSource.SingleId, SourceName = "Test source", State = AppLinkLinkState.Active, LinkId = link, SameServerLinkId = paired ? link : null,
+        });
+        await context.SaveChangesAsync();
     }
 
     [Test]

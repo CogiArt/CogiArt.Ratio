@@ -21,7 +21,7 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// <c>GET api/conversations/{id}/about-me</c>: the owner's session alone reads it, nothing of it is kept, cached or logged, a
+/// <c>POST api/conversations/{id}/about-me</c>: the owner's session alone reads it, nothing of it is kept, cached or logged, a
 /// conversation that is gone answers 404, and a conversation read back after a restart gives the same.
 /// </summary>
 [TestFixture]
@@ -39,7 +39,7 @@ public class AboutMePrefillApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var run = await GettingToKnowAsync(bed);
 
-        var response = await bed.Client.GetAsync(PathOf(run));
+        var response = await bed.Client.PostAsync(PathOf(run), null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
@@ -70,7 +70,7 @@ public class AboutMePrefillApiTests
 
         await bed.RestartAsync();
 
-        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(run))).RootElement;
+        var body = await PrefillAsync(bed, run);
         body.GetProperty("callName").GetString().ShouldBe("Zzmira");
         body.GetProperty("homeTown").GetString().ShouldBe("Zzbeispielwil");
     }
@@ -81,9 +81,9 @@ public class AboutMePrefillApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var run = await GettingToKnowAsync(bed);
 
-        (await bed.Client.GetAsync(PathOf(Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await bed.Client.PostAsync(PathOf(Guid.NewGuid()), null)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await bed.Client.DeleteAsync($"/api/conversations/{run}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await bed.Client.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await bed.Client.PostAsync(PathOf(run), null)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Test]
@@ -94,7 +94,7 @@ public class AboutMePrefillApiTests
         using var partner = bed.Factory.CreateGuardedClient();
         partner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAppPeer.Token);
 
-        (await partner.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await partner.PostAsync(PathOf(run), null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Test]
@@ -103,7 +103,7 @@ public class AboutMePrefillApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var endpoints = bed.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
 
-        var read = Rules(endpoints, "GET", RunRoutes.ConversationAboutMe);
+        var read = Rules(endpoints, "POST", RunRoutes.ConversationAboutMe);
 
         read.ShouldContain(rule => rule.Contains(KcAuthOptions.DefaultSchemeName, StringComparison.Ordinal));
         read.ShouldBe(Rules(endpoints, "DELETE", RunRoutes.Conversation));
@@ -168,7 +168,7 @@ public class AboutMePrefillApiTests
         var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
         await bed.RunAsync("1234 Zzbeispielwil", conversation);
 
-        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
+        var body = await PrefillAsync(bed, conversation);
 
         (body.GetProperty("postalCode").GetString() == "1234").ShouldBe(suggested);
     }
@@ -182,7 +182,7 @@ public class AboutMePrefillApiTests
         var conversation = (await bed.RunAsync(said)).GetProperty("id").GetGuid();
         await KeepTownAsync(bed, said, fromThisOne ? conversation : Guid.NewGuid());
 
-        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
+        var body = await PrefillAsync(bed, conversation);
 
         body.GetProperty("homeTown").GetString().ShouldBe(town);
     }
@@ -205,8 +205,68 @@ public class AboutMePrefillApiTests
         var view = await bed.MemorySettledAsync(corrected);
         view.GetProperty("memory").GetRawText().ShouldNotContain("pending", Case.Insensitive);
         view.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
-        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
+        var body = await PrefillAsync(bed, conversation);
         body.GetProperty("homeTown").GetString().ShouldBeNull();
+    }
+
+    [Test]
+    public async Task On_the_click_the_model_reads_what_the_code_cannot_from_the_owners_words_alone()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
+        var conversation = Id(await bed.RunAsync("Hallo"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var named = Id(await bed.RunAsync("Ich heisse Zzmira Zzmuster, nenn mich bitte Zzmira.", conversation));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("ZZANSWER"));
+        var last = await bed.RunSegmentsAsync(
+            [OrchestrationTestBed.Speech("Dreitausendsiebennundneunzig Zzmusterfeld, Schweiz."), OrchestrationTestBed.Pasted("ZZPASTED")], named);
+        await bed.ReadAsync(Id(last));
+        bed.PassLlm.PrefillRequests.ShouldBeEmpty();
+        bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text(
+            "{\"callName\":\"Zzmuster\",\"addressForm\":null,\"gender\":null,\"postalCode\":\"3097\",\"homeTown\":\"Zzmusterfeld\",\"country\":\"Schweiz\"}");
+
+        var body = await PrefillAsync(bed, conversation);
+
+        Values(body).ShouldBe(["callName=Zzmira", "country=Schweiz", "homeTown=Zzmusterfeld", "postalCode=3097"], ignoreOrder: true);
+        var request = bed.PassLlm.PrefillRequests.ShouldHaveSingleItem();
+        request.Message.ShouldBe(
+            "[said] Hallo\n[answer to the question about CallName] Ich heisse Zzmira Zzmuster, nenn mich bitte Zzmira.\n" +
+            "[answer to the question about HomeTown] Dreitausendsiebennundneunzig Zzmusterfeld, Schweiz.");
+        request.ConversationHistory.ShouldBeEmpty();
+        request.AvailableFunctions.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task With_every_field_read_by_code_no_model_is_asked()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var conversation = Guid.Empty;
+        var answers = new[]
+        {
+            ("Hallo", "Ich sage du. Ist das recht?"), ("Ja", NameQuestion), ("Zzmira", "Soll ich männlich, weiblich oder neutral über dich schreiben?"),
+            ("weiblich", TownQuestion), ("1234 Zzbeispielwil, Schweiz", "Gut."),
+        };
+        foreach (var (said, answer) in answers)
+        {
+            bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(answer));
+            conversation = Id(await bed.RunAsync(said, conversation == Guid.Empty ? null : conversation));
+        }
+
+        Values(await PrefillAsync(bed, (await bed.ReadAsync(conversation)).GetProperty("conversationId").GetGuid())).Count.ShouldBe(6);
+
+        bed.PassLlm.PrefillRequests.ShouldBeEmpty();
+    }
+
+    private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();
+
+    private static List<string> Values(JsonElement body) => body.EnumerateObject().Where(property => property.Value.ValueKind != JsonValueKind.Null)
+        .Select(property => property.Name + "=" + property.Value.GetString()).ToList();
+
+    private static async Task<JsonElement> PrefillAsync(OrchestrationTestBed bed, Guid conversation)
+    {
+        var response = await bed.Client.PostAsync(PathOf(conversation), null);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
     }
 
     private static async Task KeepTownAsync(OrchestrationTestBed bed, string quote, Guid from)
@@ -270,7 +330,7 @@ public class AboutMePrefillApiTests
             await context.Database.ExecuteSqlRawAsync("UPDATE owner_session SET recovery_restricted = TRUE");
         }
 
-        (await bed.Client.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await bed.Client.PostAsync(PathOf(run), null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Test]
@@ -280,9 +340,11 @@ public class AboutMePrefillApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(
             connectPeer: false, services: services => services.AddSingleton<ILoggerProvider>(logs));
         var run = await GettingToKnowAsync(bed);
+        bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text("Zzbeispielwil");
 
-        (await bed.Client.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await bed.Client.PostAsync(PathOf(run), null)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
+        bed.PassLlm.PrefillRequests.ShouldHaveSingleItem();
         logs.AllText.ShouldNotContain("Zzbeispielwil");
         logs.AllText.ShouldNotContain("Zzmira");
     }

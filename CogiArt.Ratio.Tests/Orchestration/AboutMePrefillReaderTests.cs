@@ -288,6 +288,38 @@ public class AboutMePrefillReaderTests
         OnboardingQuestions.All.ShouldAllBe(question => guide.Contains(question.Fragment, StringComparison.Ordinal));
     }
 
+    [TestCase("nenn mich bitte Mira")]
+    [TestCase("Ich heisse Mira Muster, nenn mich doch einfach Mira.")]
+    [TestCase("Nennen Sie mich lieber Mira")]
+    [TestCase("Please call me just Mira")]
+    public void The_nickname_is_read_over_a_filler_word(string answer)
+    {
+        Read(Assistant(NameQuestion), Owner(answer)).CallName.ShouldBe("Mira");
+    }
+
+    [Test]
+    public void The_model_fills_only_what_the_code_found_nothing_for()
+    {
+        var model = new AboutMePrefill("Lea", "informal", "male", "4321", "Beispielwil", "Schweiz");
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(GenderQuestion), Owner("neutral"), Assistant(TownQuestion), Owner("1234 Beispielwil")], [], model);
+
+        prefill.ShouldBe(new AboutMePrefill("Mira", "informal", null, "1234", "Beispielwil", null));
+    }
+
+    [Test]
+    public void The_model_does_not_settle_a_contradiction()
+    {
+        var model = new AboutMePrefill("Lea", null, null, "1234", "Musterdorf", "Schweiz");
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(NameQuestion), Owner("Lea"),
+             Assistant(TownQuestion), Owner("Beispielwil"), Assistant(TownQuestion), Owner("Musterdorf")], [], model);
+
+        prefill.ShouldBe(AboutMePrefill.Empty);
+    }
+
     private static AboutMePrefill Read(params RunMessageView[] messages) => AboutMePrefillReader.Read(messages, []);
 
     private static RunMessageView Owner(string text) =>
