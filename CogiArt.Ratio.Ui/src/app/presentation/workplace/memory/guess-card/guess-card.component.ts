@@ -2,10 +2,11 @@
 
 /**
  * One guess of the weekly reading as a card: the question, the owner's own message with its date and a link to the conversation, the
- * matter (editable), an optional month and the answers yes and no. An edited matter counts as typed only as long as every change was
+ * matter (editable), an optional month and the answers yes and no. A new list with the same guess keeps what the owner changed. An edited matter counts as typed only as long as every change was
  * typed or dictated (rule 6). The card sends the answer itself.
  * @param guess - The guess shown
  * @param kept - Emits the memory overview the server answered the yes with
+ * @param missed - Emits when an answer met a guess that is not there any more
  * @param draft - The matter in the field
  * @param month - The chosen month, 1 to 12, or null
  * @param busy - True while an answer is on its way
@@ -53,7 +54,9 @@ export class GuessCardComponent {
 
   readonly guess = input.required<MemoryGuess>();
   readonly kept = output<MemoryOverview>();
-  readonly draft = linkedSignal({ source: () => this.guess().matter, computation: (matter) => matter });
+  readonly missed = output();
+  private readonly matter = computed(() => this.guess().matter);
+  readonly draft = linkedSignal(() => this.matter());
   private readonly draftKind = signal<RequestSegmentKind>(TYPED_EDIT_KIND);
   readonly edits = new TypedEditTracker();
   readonly month = signal<number | null>(null);
@@ -102,7 +105,7 @@ export class GuessCardComponent {
   }
 
   no(): void {
-    this.send(this.service.no(this.guess().id), (list) => this.store.takeAnswer(list));
+    this.send(this.store.no(this.guess().id), () => undefined);
   }
 
   private send<T>(request: Observable<T>, then: (answer: T) => void): void {
@@ -118,6 +121,7 @@ export class GuessCardComponent {
         const key = memoryCardErrorKey(error, true);
         if (key === MEMORY_ERROR_NOT_FOUND_KEY) {
           this.store.missing();
+          this.missed.emit();
         } else {
           this.errorKey.set(this.ownKey(key));
         }

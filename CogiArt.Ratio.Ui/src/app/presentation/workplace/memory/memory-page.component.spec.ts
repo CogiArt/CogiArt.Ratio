@@ -5,24 +5,24 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
-import { GUESSES_URL, LONG_TURNS_URL, longTurnState } from '../../../testing/long-turn-fixtures.testing';
+import { GUESS_ID, GUESSES_URL, LONG_TURNS_URL, longTurnState, memoryGuess } from '../../../testing/long-turn-fixtures.testing';
 import { anchoredCandidate, anchoredItem, CANDIDATE_ID, ITEM_ID, kindCounts, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { MemoryPageComponent } from './memory-page.component';
 
 describe('MemoryPageComponent', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [MemoryPageComponent], providers: ratioTestProviders() });
+    TestBed.configureTestingModule({ imports: [MemoryPageComponent], providers: [...ratioTestProviders(), provideRouter([])] });
   });
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function flushLongTurns(controller: HttpTestingController): void {
+  function flushLongTurns(controller: HttpTestingController, guesses = [] as ReturnType<typeof memoryGuess>[]): void {
     controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
-    controller.expectOne(GUESSES_URL).flush({ guesses: [] });
+    controller.expectOne(GUESSES_URL).flush({ guesses });
   }
 
-  function render(search: { state: string; modelAvailable: boolean } | null = { state: 'Ready', modelAvailable: true }) {
+  function render(search: { state: string; modelAvailable: boolean } | null = { state: 'Ready', modelAvailable: true }, guesses = [] as ReturnType<typeof memoryGuess>[]) {
     const fixture = TestBed.createComponent(MemoryPageComponent);
     fixture.detectChanges();
     const controller = TestBed.inject(HttpTestingController);
@@ -33,7 +33,7 @@ describe('MemoryPageComponent', () => {
       asked.flush(null, { status: 500, statusText: 'Server Error' });
     }
     controller.expectOne('/api/memory/record').flush({ count: 0, keptDays: 400 });
-    flushLongTurns(controller);
+    flushLongTurns(controller, guesses);
     return { fixture, element: fixture.nativeElement as HTMLElement, controller };
   }
 
@@ -383,5 +383,38 @@ describe('MemoryPageComponent', () => {
     expect(folded.open).toBe(false);
     expect(folded.querySelector('summary')?.textContent).toContain('ratio.memory.page.send-all-more');
     expect(full.textContent?.trim()).toBe('ratio.memory.page.send-all');
+  });
+
+  function yesOnAGuess() {
+    const rendered = render(undefined, [memoryGuess()]);
+    rendered.fixture.detectChanges();
+    rendered.element.querySelector<HTMLButtonElement>('.ratio-guess-yes')!.click();
+    const active = () => Array.from(rendered.element.querySelectorAll('#ratio-memory-active .ratio-memory-text')).map((node) => node.textContent?.trim());
+    return { ...rendered, active };
+  }
+
+  it('keeps the overview that came with a yes when the first one arrives late', () => {
+    const { fixture, controller, active } = yesOnAGuess();
+    const first = controller.expectOne('/api/memory');
+
+    controller.expectOne(`${GUESSES_URL}/${GUESS_ID}/yes`).flush(memoryOverview([memoryItem({ text: 'Kept now.' })]));
+    controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
+    first.flush(memoryOverview());
+    fixture.detectChanges();
+
+    expect(active()).toEqual(['Kept now.']);
+  });
+
+  it('reads the overview again when the yes meets a 404, for the answer may only have been lost', () => {
+    const { fixture, controller, active } = yesOnAGuess();
+    controller.expectOne('/api/memory').flush(memoryOverview());
+
+    controller.expectOne(`${GUESSES_URL}/${GUESS_ID}/yes`).flush(null, { status: 404, statusText: 'Not Found' });
+    controller.expectOne(GUESSES_URL).flush({ guesses: [] });
+    controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem({ text: 'Kept before.' })]));
+    fixture.detectChanges();
+
+    expect(active()).toEqual(['Kept before.']);
   });
 });

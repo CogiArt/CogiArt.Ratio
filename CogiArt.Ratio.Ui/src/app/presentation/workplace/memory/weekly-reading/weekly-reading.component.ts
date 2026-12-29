@@ -14,7 +14,7 @@ import { KcSectionHeaderComponent } from '@cogiart/common/frame';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { LongTurnStore } from '../../../../application/memory/long-turn.store';
-import { FAILED_OUTCOMES, READING_OUTCOME_KEYS } from '../../../../domain/constants/long-turn.constants';
+import { FAILED_OUTCOMES, READING_OUTCOME_KEYS, ReadingOutcome } from '../../../../domain/constants/long-turn.constants';
 import { LongTurnState } from '../../../../domain/models/memory/long-turn-state.interface';
 import { NewConversationQuestionService } from '../../../shared/new-conversation-question.service';
 
@@ -37,15 +37,17 @@ export class WeeklyReadingComponent implements OnInit {
   readonly failed = signal(false);
   readonly since = computed(() => this.moment(this.store.state()?.sinceUtc ?? null));
   readonly last = computed(() => {
-    const reading = this.store.state()?.lastReading;
-    return reading
-      ? {
-          date: this.moment(reading.startedUtc),
-          outcomeKey: READING_OUTCOME_KEYS[reading.outcome],
-          failed: FAILED_OUTCOMES.includes(reading.outcome),
-          leftOut: reading.leftOutByLimit,
-        }
-      : null;
+    const state = this.store.state();
+    const reading = state?.lastReading;
+    if (!reading) return null;
+    // Switching off cancels a running reading, the record may still say it runs.
+    const outcome: ReadingOutcome = !state.enabled && reading.outcome === 'Running' ? 'Cancelled' : reading.outcome;
+    return {
+      date: this.moment(reading.startedUtc),
+      outcomeKey: READING_OUTCOME_KEYS[outcome],
+      failed: FAILED_OUTCOMES.includes(outcome),
+      leftOut: reading.leftOutByLimit,
+    };
   });
   readonly hasGuesses = computed(() => this.total(this.store.state()) > 0);
 

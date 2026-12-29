@@ -2,7 +2,8 @@
 
 /**
  * The weekly reading as one memory page shows it, shared by the guesses and the switch (provided by the page, gone with it). A failed
- * read leaves the state unknown, so no switch position is claimed, and a read that a later answer overtook changes nothing. Every list of guesses that arrives also sets the number at the
+ * read leaves the state unknown, so no switch position is claimed, and a read or a no that a later request or answer overtook does not
+ * replace what is shown (a late no only takes its own guess away). Every list of guesses that arrives also sets the number at the
  * navigation.
  * @param state - The last state, or null before it loaded
  * @param stateFailed - True when the state could not be read
@@ -25,6 +26,7 @@ export class LongTurnStore {
   private readonly memory = inject(MemoryService);
   private readonly destroyRef = inject(DestroyRef);
   private stateEpoch = 0;
+  private listEpoch = 0;
 
   private readonly current = signal<LongTurnState | null>(null);
   private readonly listed = signal<readonly MemoryGuess[]>([]);
@@ -52,10 +54,18 @@ export class LongTurnStore {
   }
 
   loadGuesses(): void {
+    const epoch = ++this.listEpoch;
     this.service
       .guesses()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (list) => this.takeGuesses(list), error: () => this.guessesFailed.set(true) });
+      .subscribe({
+        next: (list) => {
+          if (epoch === this.listEpoch) this.takeGuesses(list);
+        },
+        error: () => {
+          if (epoch === this.listEpoch) this.guessesFailed.set(true);
+        },
+      });
   }
 
   switchTo(on: boolean): Observable<LongTurnState> {
@@ -78,10 +88,20 @@ export class LongTurnStore {
     this.loadState();
   }
 
-  takeAnswer(list: GuessList): void {
-    this.gone.set(false);
-    this.takeGuesses(list);
-    this.loadState();
+  no(guessId: string): Observable<GuessList> {
+    const epoch = ++this.listEpoch;
+    return this.service.no(guessId).pipe(
+      tap((list) => {
+        if (epoch !== this.listEpoch) {
+          this.answered(guessId);
+          return;
+        }
+
+        this.gone.set(false);
+        this.takeGuesses(list);
+        this.loadState();
+      }),
+    );
   }
 
   missing(): void {
@@ -97,6 +117,7 @@ export class LongTurnStore {
   }
 
   private takeGuesses(list: GuessList): void {
+    this.listEpoch++;
     this.listed.set(list.guesses);
     this.guessesFailed.set(false);
     this.memory.heardGuesses(list.guesses.length);

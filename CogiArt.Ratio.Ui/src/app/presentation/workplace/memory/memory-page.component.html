@@ -36,7 +36,7 @@
       }
     }
   } @else {
-    <ratio-memory-guesses (kept)="takeKept($event)" />
+    <ratio-memory-guesses (kept)="takeKept($event)" (missed)="loadOverview()" />
 
     @if (overview(); as loaded) {
       @if (empty()) {

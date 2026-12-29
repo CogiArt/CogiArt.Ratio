@@ -4,6 +4,7 @@
  * The part of the memory page with what Ratio guesses comes back after a longer time: one card per shown guess, nothing while there is
  * none. It loads the guesses when it appears.
  * @param kept - Emits the memory overview after the owner said yes to a guess
+ * @param missed - Emits when an answer met a guess that is not there any more
  */
 import { ChangeDetectionStrategy, Component, inject, OnInit, output } from '@angular/core';
 import { KcSectionHeaderComponent } from '@cogiart/common/frame';
@@ -22,6 +23,7 @@ import { GuessCardComponent } from '../guess-card/guess-card.component';
 export class MemoryGuessesComponent implements OnInit {
   readonly store = inject(LongTurnStore);
   readonly kept = output<MemoryOverview>();
+  readonly missed = output();
 
   ngOnInit(): void {
     this.store.loadGuesses();

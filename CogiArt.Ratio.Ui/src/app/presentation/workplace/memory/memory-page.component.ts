@@ -48,6 +48,8 @@ export class MemoryPageComponent implements OnInit {
   private readonly service = inject(MemoryService);
   private readonly destroyRef = inject(DestroyRef);
 
+  private overviewEpoch = 0;
+
   readonly from = input<string | undefined>(undefined);
   readonly memoryUrl = MEMORY_URL;
   readonly overview = signal<MemoryOverview | null>(null);
@@ -84,13 +86,7 @@ export class MemoryPageComponent implements OnInit {
   readonly empty = computed(() => this.waiting().length + this.rejected().length + this.expired().length + this.active().length + this.withdrawn().length === 0);
 
   ngOnInit(): void {
-    this.service
-      .overview()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (overview) => this.overview.set(overview),
-        error: (error: unknown) => this.errorKey.set(memoryErrorKey(error)),
-      });
+    this.loadOverview();
     this.service
       .search()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -101,7 +97,23 @@ export class MemoryPageComponent implements OnInit {
       });
   }
 
+  loadOverview(): void {
+    const epoch = ++this.overviewEpoch;
+    this.service
+      .overview()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (overview) => {
+          if (epoch === this.overviewEpoch) this.overview.set(overview);
+        },
+        error: (error: unknown) => {
+          if (epoch === this.overviewEpoch) this.errorKey.set(memoryErrorKey(error));
+        },
+      });
+  }
+
   take(overview: MemoryOverview): void {
+    this.overviewEpoch++;
     this.overview.set(overview);
   }
 

@@ -74,7 +74,12 @@ export class MemoryService {
   }
 
   overview(): Observable<MemoryOverview> {
-    return this.http.get<MemoryOverview>(MEMORY_PATH).pipe(this.asCounted());
+    const epoch = this.openEpoch;
+    return this.http.get<MemoryOverview>(MEMORY_PATH).pipe(
+      tap((overview) => {
+        if (epoch === this.openEpoch) this.counted(overview);
+      }),
+    );
   }
 
   search(): Observable<MemorySearch> {

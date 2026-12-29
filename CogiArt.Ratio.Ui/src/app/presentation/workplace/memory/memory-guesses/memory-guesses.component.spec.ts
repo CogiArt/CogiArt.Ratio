@@ -16,6 +16,8 @@ import { MemoryGuessesComponent } from './memory-guesses.component';
 
 const YES_URL = `${GUESSES_URL}/${GUESS_ID}/yes`;
 const NO_URL = `${GUESSES_URL}/${GUESS_ID}/no`;
+const OTHER_ID = '88888888-8888-8888-8888-888888888888';
+const OTHER_NO_URL = `${GUESSES_URL}/${OTHER_ID}/no`;
 
 describe('MemoryGuessesComponent', () => {
   beforeEach(() => {
@@ -177,5 +179,72 @@ describe('MemoryGuessesComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#ratio-memory-guesses-error')).not.toBeNull();
+  });
+
+  const two = () => [memoryGuess(), memoryGuess({ id: OTHER_ID, matter: 'Autoservice' })];
+
+  function renderTwo() {
+    const rendered = render(two());
+    const pressOn = (id: string, button: 'yes' | 'no') => rendered.press(`#ratio-guess-${id} .ratio-guess-${button}`);
+    const flushStates = () => rendered.http.match(LONG_TURNS_URL).forEach((request) => request.flush(longTurnState()));
+    return { ...rendered, pressOn, flushStates };
+  }
+
+  it.each([
+    ['answers the list', false],
+    ['meets a 404', true],
+  ])('keeps the unsaved edit, its month and its origin when the no on another card %s', (_, gone) => {
+    const { fixture, http, element, field, pressOn, flushStates } = renderTwo();
+    paste(field(), 'Die Steuern');
+    const month = element.querySelector<HTMLSelectElement>('.ratio-guess-month')!;
+    month.value = '3';
+    month.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    pressOn(OTHER_ID, 'no');
+    if (gone) {
+      http.expectOne(OTHER_NO_URL).flush(null, { status: 404, statusText: 'Not Found' });
+      http.expectOne(GUESSES_URL).flush({ guesses: [memoryGuess()] });
+    } else {
+      http.expectOne(OTHER_NO_URL).flush({ guesses: [memoryGuess()] });
+    }
+    flushStates();
+    fixture.detectChanges();
+
+    expect(field().value).toBe('Die Steuern');
+    pressOn(GUESS_ID, 'yes');
+    const request = http.expectOne(YES_URL);
+    expect(request.request.body).toEqual({ matter: 'Die Steuern', month: 3, textKind: 'Pasted' });
+    request.flush(memoryOverview());
+    flushStates();
+  });
+
+  it('keeps the newer list when the answer to an earlier no arrives late', () => {
+    const { fixture, http, element, pressOn, flushStates } = renderTwo();
+
+    pressOn(GUESS_ID, 'no');
+    pressOn(OTHER_ID, 'no');
+    const first = http.expectOne(NO_URL);
+    http.expectOne(OTHER_NO_URL).flush({ guesses: [] });
+    first.flush({ guesses: [two()[1]] });
+    flushStates();
+    fixture.detectChanges();
+
+    expect(element.querySelector('ratio-guess-card')).toBeNull();
+  });
+
+  it('keeps the newer list when an earlier read of the list arrives late', () => {
+    const { fixture, http, element, pressOn, flushStates } = renderTwo();
+
+    pressOn(GUESS_ID, 'no');
+    http.expectOne(NO_URL).flush(null, { status: 404, statusText: 'Not Found' });
+    const late = http.expectOne(GUESSES_URL);
+    pressOn(OTHER_ID, 'no');
+    http.expectOne(OTHER_NO_URL).flush({ guesses: [] });
+    late.flush({ guesses: two() });
+    flushStates();
+    fixture.detectChanges();
+
+    expect(element.querySelector('ratio-guess-card')).toBeNull();
   });
 });

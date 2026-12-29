@@ -178,4 +178,13 @@ describe('WeeklyReadingComponent', () => {
     expect(element.querySelector('#ratio-weekly-last')?.className).toBe(look);
     expect(text('#ratio-weekly-left-out')).toBe('Left out: 7');
   });
+
+  it('calls a reading that still says running cancelled once the switch is off', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'ratio.memory.weekly.last': 'Last: {{outcome}}', 'ratio.memory.weekly.outcome.cancelled': 'cancelled' });
+    await firstValueFrom(translate.use('en'));
+    const { text } = render(longTurnState({ lastReading: longTurnReading({ outcome: 'Running' }) }));
+
+    expect(text('#ratio-weekly-last')).toBe('Last: cancelled');
+  });
 });

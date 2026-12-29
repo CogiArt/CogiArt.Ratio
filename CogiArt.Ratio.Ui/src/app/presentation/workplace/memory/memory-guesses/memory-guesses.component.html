@@ -9,7 +9,7 @@
     <kc-section-header [heading]="'ratio.memory.guesses.title' | translate" />
     <div class="card-grid">
       @for (guess of store.guesses(); track guess.id) {
-        <ratio-guess-card [guess]="guess" (kept)="kept.emit($event)" />
+        <ratio-guess-card [guess]="guess" (kept)="kept.emit($event)" (missed)="missed.emit()" />
       }
     </div>
   </section>
