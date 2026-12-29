@@ -74,6 +74,11 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
+   **One more reader, by the owner's click only (2026-12-29):** the button that carries details from a conversation to the card «Über mich»
+   sends the owner's own speech segments of that one conversation to the model once more (`AboutMeModelReader`), to fill what the code
+   cannot read itself. Pasted text, answers and tool results stay out; a value read by the code wins; street and phone have no field;
+   nothing is logged and nothing is stored: the values only fill empty fields of the card, and the owner saves there. The page says
+   nothing is saved yet. Guard: `AboutMeModelReaderTests`.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
