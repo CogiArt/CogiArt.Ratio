@@ -1384,7 +1384,7 @@ taking or giving text.**
   an answer that failed, was cut or cannot be read as a whole, and an unknown state change nothing. Followed notes the lists no longer hold are asked for
   one by one (10 per read). The page says per app when it was last read.
 - `open_items` (migration `OpenItems`, only adds) holds **no text**: ids, times, the deadline, the end. Titles come fresh with each read and stay in memory
-  (`OpenItemReadCache`, a singleton): one read at a time and at most one a minute, also because a read takes two of the 32 runs the library holds per owner
+  (`OpenItemReadCache`, a singleton): one read at a time and at most one in two minutes, also because a read takes two of the 32 runs the library holds per owner for 30 minutes
   and a waiting confirmation card must not be pushed out. A click answers from the last read. A
   followed line that was not read this time keeps the text of the read before, without its link, and says "not read this time".
 - A name placeholder belongs to its connection, not to its number alone: nothing is kept over another connection, nor when only one of

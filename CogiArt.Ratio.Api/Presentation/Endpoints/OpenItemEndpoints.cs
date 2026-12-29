@@ -10,7 +10,7 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 
 /// <summary>
 /// The owner's routes of the list "Still open", with the owner conventions of the runs: <c>GET api/open-items</c> the list (asks the
-/// connected apps at most once a minute, never a model), <c>POST .../{id}/decision</c> done, not needed or undo; it answers with the new list. Nothing here
+/// connected apps at most once in two minutes, never a model), <c>POST .../{id}/decision</c> done, not needed or undo; it answers with the new list. Nothing here
 /// changes anything in another app.
 /// </summary>
 public static class OpenItemEndpoints

@@ -15,17 +15,17 @@ public class OpenItemReadCacheTests
         new(Guid.NewGuid(), SourceEntryState.Open, OpenItemKind.DraftWaiting, "Offer", null, Start.UtcDateTime, null);
 
     [Test]
-    public async Task A_second_read_within_a_minute_asks_no_app()
+    public async Task A_second_read_within_two_minutes_asks_no_app()
     {
         var clock = new SteppedClock(Start);
         var cache = new OpenItemReadCache(clock);
         var asked = 0;
 
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => cache.GetAsync(1, Ask, CancellationToken.None)));
-        clock.Now = Start.AddSeconds(59);
+        clock.Now = Start.AddSeconds(119);
         await cache.GetAsync(1, Ask, CancellationToken.None);
         asked.ShouldBe(1);
-        clock.Now = Start.AddSeconds(60);
+        clock.Now = Start.AddSeconds(120);
         await cache.GetAsync(1, Ask, CancellationToken.None);
         asked.ShouldBe(2);
         await cache.GetAsync(2, Ask, CancellationToken.None);

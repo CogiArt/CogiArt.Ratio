@@ -20,6 +20,10 @@ public class ToolCallPathGuardTests
         SourceTokenScan.ScanApi(["CallToolAsync", "PollJobAsync"], ["../common/", "Application/Orchestration/OrchestrationRunLoop.cs", OpenListReader]).ShouldBeEmpty();
 
     [Test]
+    public void Only_the_service_of_the_conversations_and_the_reader_of_the_open_list_begin_a_run() =>
+        SourceTokenScan.ScanApi(["BeginRun"], ["../common/", "Application/Orchestration/OrchestrationService.cs", OpenListReader]).ShouldBeEmpty();
+
+    [Test]
     public void The_reader_of_the_open_list_names_exactly_its_three_reading_tools()
     {
         var source = File.ReadAllText(Path.Combine(RepositoryPaths.ApiRoot(), OpenListReader));
@@ -59,6 +63,7 @@ public class ToolCallPathGuardTests
         Regex.Count(body, @"\barguments\b").ShouldBe(2);
         Regex.Count(body, "CallToolAsync|BeginRun").ShouldBe(2);
         Regex.Count(source, @"DictorAsync\(dictor\.Tool!").ShouldBe(1);
+        Regex.Count(source, "BeginRun").ShouldBe(2);
         Regex.Matches(source, @"BeginRun\(([^)]*)\)").Select(match => match.Groups[1].Value).ShouldBe(["foreignContent: false", "foreignContent: true"]);
     }
 }

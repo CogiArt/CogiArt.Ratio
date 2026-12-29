@@ -7,7 +7,7 @@ using CogiArt.Ratio.Api.Domain.OpenItems;
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
 /// <summary>
-/// The list "Still open" for the owner's page: asks the apps (<see cref="OpenItemReadCache"/> at most once a minute), notes what they said
+/// The list "Still open" for the owner's page: asks the apps (<see cref="OpenItemReadCache"/> at most once in two minutes), notes what they said
 /// and joins the followed lines with the texts just read. No model is involved, and the list reaches no prompt (<c>OpenItemIsolationGuardTests</c>).
 /// </summary>
 /// <param name="owner">The current owner</param>
