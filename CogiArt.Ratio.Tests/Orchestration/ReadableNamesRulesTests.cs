@@ -78,4 +78,12 @@ public class ReadableNamesRulesTests
         ReadableNames.CutBefore(text, ConversationOverviews.MaxLineChars).ShouldBe(ConversationOverviews.MaxLineChars - 4);
         ReadableNames.CutBefore(text, ConversationOverviews.MaxLineChars - 10).ShouldBe(ConversationOverviews.MaxLineChars - 10);
     }
+
+    [TestCase("NAME-0412 wrote", "NAME-0412")]
+    [TestCase("NAME-0412-1, NAME-0413s offer", "NAME-0412-1,NAME-0413")]
+    [TestCase("NAME-0412-2026", "NAME-0412")]
+    [TestCase("NAME-04125 XNAME-0412 MAIL-0412", "")]
+    [TestCase(null, "")]
+    public void The_names_in_a_text_are_read_as_the_page_reads_them(string? text, string expected) =>
+        string.Join(',', ReadableNames.In(text)).ShouldBe(expected);
 }
