@@ -32,6 +32,36 @@ describe('the conversation of a page', () => {
   const current = () => http.expectOne(CURRENT_URL);
   const gone = { status: 404, statusText: 'Not Found' };
 
+  describe('the line or collecting card of the conversation', () => {
+    const withMemory = (id: string, sequence: number, memory: Partial<RunMemory>) => ({
+      ...answeredRun(id, sequence),
+      memory: { ...EMPTY_RUN_MEMORY, ...memory },
+    });
+    const holding = () => withMemory(RUN_A, 1, { state: 'Done', dose: 'Many', doseCount: 6 });
+
+    it('reads the holding run once when a later memory pass is over', () => {
+      vi.useFakeTimers();
+      conversation.append(holding());
+      conversation.append(withMemory(RUN_B, 2, { state: MEMORY_PENDING }));
+
+      vi.advanceTimersByTime(POLL_INTERVAL_MS);
+      read(RUN_B).flush({ ...withMemory(RUN_B, 2, { state: 'Done' }), messages: [] });
+      read(RUN_A).flush({ ...holding(), messages: [], memory: { ...holding().memory, doseCount: 5 } });
+      vi.advanceTimersByTime(POLL_INTERVAL_MS);
+
+      expect(conversation.runs()[0].memory.doseCount).toBe(5);
+    });
+
+    it('reads a run that has only this part again when the page returns', () => {
+      conversation.append(holding());
+      conversation.append(withMemory(RUN_B, 2, { state: 'Done' }));
+
+      conversation.reloadShownMemory();
+
+      read(RUN_A).flush({ ...holding(), messages: [] });
+    });
+  });
+
   describe('a memory line above a shown card', () => {
     const live = () => conversation.canDecide(conversation.runs().at(-1)!);
     const show = (memory: Partial<RunMemory> = {}) => {

@@ -2,7 +2,7 @@
 
 /**
  * The values of Ratio's memory API as the UI uses them: kinds, origins and states of items and candidates, the memory state of a run,
- * the owner's three decisions on a candidate, the problem codes of a refusal with their texts, the routes, how often the page reads a
+ * the owner's three decisions on a candidate, the problem codes of a refusal with their texts, the routes, the dose of a conversation's proposals (cards only, a line, one collecting card) with the query parameter that names the conversation on the memory page, how often the page reads a
  * run again while its memory pass runs, the longest text an item may have, the percent base, the four kinds (the two anchored ones are
  * selected by keywords), how the keyword field is split and joined, the keyword limits with their two message keys, and the empty memory part of a run.
  */
@@ -13,10 +13,14 @@ export type MemoryItemOrigin = 'Proposed' | 'OwnerCommand' | 'PastedByCommand';
 export type MemoryItemStatus = 'Active' | 'Withdrawn';
 export type MemoryCandidateOrigin = 'Proposed' | 'PastedByCommand';
 export type MemoryCandidateStatus = 'Waiting' | 'Accepted' | 'Changed' | 'Rejected' | 'Expired';
+export type MemoryDose = 'Few' | 'Normal' | 'Many';
 export type RunMemoryState = 'None' | 'Pending' | 'Done' | 'NotNoted' | 'Unavailable' | 'Late';
 export type MemoryDecision = 'Accept' | 'Change' | 'Reject';
 export type MemoryProblemCode = 'TextInvalid' | 'MemoryFull' | 'NotAllowed' | 'Duplicate' | 'ReplacedItemChanged' | 'KeywordsInvalid';
 
+export const DOSE_NORMAL: MemoryDose = 'Normal';
+export const DOSE_MANY: MemoryDose = 'Many';
+export const MEMORY_CONVERSATION_PARAMETER = 'from';
 export const ACCEPT: MemoryDecision = 'Accept';
 export const CHANGE: MemoryDecision = 'Change';
 export const REJECT: MemoryDecision = 'Reject';
@@ -26,6 +30,7 @@ export const ORIGIN_PASTED: MemoryCandidateOrigin = 'PastedByCommand';
 export const CANDIDATE_WAITING: MemoryCandidateStatus = 'Waiting';
 export const CANDIDATE_REJECTED: MemoryCandidateStatus = 'Rejected';
 export const CANDIDATE_EXPIRED: MemoryCandidateStatus = 'Expired';
+export const MEMORY_NONE: RunMemoryState = 'None';
 export const MEMORY_PENDING: RunMemoryState = 'Pending';
 export const MEMORY_NOT_NOTED: RunMemoryState = 'NotNoted';
 export const MEMORY_UNAVAILABLE: RunMemoryState = 'Unavailable';

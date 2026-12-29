@@ -4,7 +4,7 @@ namespace CogiArt.Ratio.Api.Domain.Constants;
 
 /// <summary>
 /// The caps and durations of the memory: an item's text, a quote (with its minimum length), the items block of the system prompt, the expiry of an unanswered
-/// candidate, the review date of an item, the offers per conversation, and the pass's own caps (entries, rejections shown, input,
+/// candidate, the review date of an item, the offers per conversation, the most proposals of one conversation that still count as few (all cards) and as normal (cards and a line; above it one collecting card), and the pass's own caps (entries, rejections shown, input,
 /// output, time), and the stage-2 caps of keywords (count, length, prefix match), of the selected anchored items in a run and in the pass, of the selected block (of the keyword selection, and of a run with an offer by meaning) and
 /// of the source quote shown in it, and of active anchored items. A pasted text is taken over word for word as a card's text up to <see cref="PastedVerbatimMaxChars"/>.
 /// </summary>
@@ -19,6 +19,8 @@ public static class MemoryLimits
     public const int CandidateExpiryDays = 90;
     public const int ReviewAfterDays = 180;
     public const int OffersPerConversation = 2;
+    public const int DoseFewMax = 2;
+    public const int DoseNormalMax = 5;
     public const int PassMaxEntries = 3;
     public const int PassMaxRejections = 20;
     public const int PassMaxInputChars = 12_000;

@@ -30,8 +30,8 @@ internal sealed class FailingMemoryStore : IMemoryStore
 
     public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) => Fail<MemoryCandidate?>();
 
-    public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
-        Fail<IReadOnlyList<MemoryCandidate>>();
+    public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken) =>
+        Fail<MemoryOffer>();
 
     public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>
         Fail<MemoryActivationResult>();
@@ -49,7 +49,7 @@ internal sealed class FailingMemoryStore : IMemoryStore
     public Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken) => Fail<MemoryOverview>();
 
     public Task<MemoryCurrent> CurrentAsync(
-        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken) =>
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, Guid? doseConversationId, CancellationToken cancellationToken) =>
         Fail<MemoryCurrent>();
 
     private static Task<T> Fail<T>() => Task.FromException<T>(new InvalidOperationException(Unreachable));

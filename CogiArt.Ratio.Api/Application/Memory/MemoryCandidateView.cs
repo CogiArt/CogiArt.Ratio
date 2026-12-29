@@ -7,11 +7,12 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <summary>
 /// A candidate as the UI shows it: the English text that would be stored (empty when the owner must write it), the owner's original
 /// sentence, its keywords, origin, state, the item it would replace (with that item's current text and the owner's sentence it came from, so the owner sees what accepting withdraws), and
-/// its dates.
+/// its dates, and, for the waiting candidates of the memory page only, the conversation it came from.
 /// </summary>
 public sealed record MemoryCandidateView(
     Guid Id, MemoryKind Kind, string ProposedText, string OriginQuote, IReadOnlyList<string> Keywords, MemoryCandidateOrigin Origin, MemoryCandidateStatus Status,
-    Guid? ReplacesItemId, DateTime CreatedUtc, DateTime ExpiresUtc, string? ReplacesText = null, string? ReplacesQuote = null, bool IsFact = false)
+    Guid? ReplacesItemId, DateTime CreatedUtc, DateTime ExpiresUtc, string? ReplacesText = null, string? ReplacesQuote = null, bool IsFact = false,
+    Guid? ConversationId = null)
 {
     /// <param name="candidate">The stored row</param>
     /// <param name="activeTexts">The texts of the owner's active items by id; the item the candidate names gives the text it replaces, else null</param>

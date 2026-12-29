@@ -652,8 +652,17 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the always-on items and the anchored items selected by the owner's speech (see "Memory, stage 2"), never one of origin `PastedByCommand`; a proposal
   whose `replacesItemId` points at an unlisted item is discarded. A command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
-  300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. At most two proposals are
-  offered per conversation (the oldest unoffered); pasted-command cards do not count. Rejected pasted-command cards are never listed
+  300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. **Dose of the cards (2026-12-29,
+  owner):** the offer step (`OfferAsync`, inside the owner lock) counts the conversation's proposals (origin `Proposed`, no owner fact, any
+  status): up to `MemoryLimits.DoseFewMax` (2) all get cards (`Few`), up to `DoseNormalMax` (5) at most two get cards and one line gives the
+  number of the others (`Normal`), from six on one collecting card and no further proposal card (`Many`). A card once shown stays while its
+  candidate waits; the highest state stored on the conversation's remaining candidates counts, so deleting one answered proposal usually
+  does not lower it, but it can go back when the owner deletes answered proposals for good (five `Normal`, the sixth alone `Many`: with that
+  one and another deleted it is `Normal` again). Deleting a shown card for good also gives its place as a card again. Only the
+  conversation's own proposals are offered, at most `OffersPerConversation` (2) cards, earlier unshown ones first, then in the order the pass
+  named them; no score. The state is stored in `memory_candidates.dose` (nullable text, migration `MemoryCandidateDose`, older rows null) on
+  every proposal at that step, shown or not. Pasted-command cards and facts about the owner do not count and behave as before (unoffered facts
+  of any conversation are offered). Rejected pasted-command cards are never listed
   in the pass input. `PassMaxInputChars` (12,000) only drops EARLIER messages of the conversation; the newest message (at most
   4,000 characters), the active items block (at most 6,000) and up to 20 recent rejections can still exceed it, so the input is
   bounded by those other caps. Duplicates are compared with `MemoryQuote.DuplicateKey` in the store and in the pass.
@@ -688,7 +697,12 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (about 60 s).
   `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
   names).
-- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded}`. A stopped run
+- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded, dose, doseCount}`. `dose` is `Normal`, `Many` or null;
+  `doseCount` is read anew by the same `CurrentAsync` read: for `Normal` the conversation's waiting proposals never shown as a card, for `Many`
+  all its waiting candidates (the length of the list on the memory page); 0 shows nothing, an unavailable store keeps `dose` and sets `doseCount` to 0 (an older run's line stays hidden, and the run is read again). The conversation log
+  shows the line or collecting card only under the newest run that has a `dose`, and reads that run again, once each, after an answered, lapsed or refused (409) card and when a later run's memory pass settles. Like the
+  cards, they live in the run in memory: a run restored after a restart has neither. A run gets a `dose` only when its pass handed out a
+  proposal that got no card, so a later run without a new one does not take the line along. A stopped run
   says `NotNoted` (it gets no pass). `commandDiscarded` is true when the owner's command could not be noted although the pass noted
   something else (state `Done`, also a partial result: the flag is set the moment a command is discarded, not at the end of the pass);
   it is also true in the `NotNoted` state (the UI says nothing for that state itself); the run view then shows
@@ -741,11 +755,13 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (library; Ctrl+Enter does nothing special). The provenance cases run in the library (`src/bar/field`, `src/bar/provenance`); Ratio's
   `main-page.rule6-contract.spec.ts` drives the real page with the same events. Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
   (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
-  it (runs, cards and the draft survive), the memory, profile and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
+  it (runs, cards and the draft survive), the memory, profile and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards, items or a dose has
   its memory part read once (no polling). Requests of the main page and of the cards end with the component (no polling after logout).
   Any other `409` refusal on a card in the run view makes the page re-read that run's memory part; the re-read gives current data
   because the server filters it (see "Run view"; not for a run still `None` or `Pending`). Hiding the main page may lose the
-  scroll position of the conversation (not measured). The memory page shows the share of kept proposals (kept ÷
+  scroll position of the conversation (not measured). Opened by the line or the collecting card
+  (`/memory?from=<conversation id>`) it shows only that conversation's waiting candidates and a link back to everything. A frame's chat window
+  and the panel inside the client show the sentence without that link, worded to name the page instead of asking. A change of the conversation on the page (also back to all) drops its cards, so the memory route runs its leave guard on a query change too (`runGuardsAndResolvers: 'paramsOrQueryParamsChange'`; spec `memory-page.leave.spec.ts`). The memory page shows the share of kept proposals (kept ÷
   proposed over proposals only, "no proposals yet" at zero), the section "record of actions" (`ratio-action-record`, see "Record of
   actions") and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
   the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Cards are `role="group"` with accessible
@@ -903,6 +919,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   candidates whose item came from a direct command are left out, as in stage 1). A candidate counts under the kind the pass
   PROPOSED (`MemoryCandidate.Kind`), also when the owner kept it under another kind, because the share measures the pass. The total
   counts are the sums of the rows. The stage-1 limit that deleting an item lowers the counts holds unchanged.
+- **Counts per dose:** `countsByDose` has one row per state (`Few`, `Normal`, `Many`, with `min`, `max` from `MemoryLimits`, proposed, kept) over the
+  same proposals that carry a stored `dose`; rows handed out before it are left out. The numbers area of the page shows the kept share per row.
 - **UI** (thin, on the style rework's tokens, global classes and icon vocabulary; style guards unchanged): kind labels for all four
   kinds in de, en, fr, it (also under a run); candidate and item cards show the keywords of an anchored kind as one line; the
   Change form has a kind choice (four kinds) and one keyword field (comma or line separated; `splitKeywords` splits, the API
@@ -934,8 +952,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   misses compounds ending with a keyword, spelling variants and scripts without spaces; pasted text selects nothing (a stated cost,
   made visible by the flag); earlier speech is matched only while its runs are in memory (the library's `RunLifetimeMinutes`), so a follow-up in a
   new conversation or after a prune must name the project again; an outdated fact stays active until the owner changes or withdraws
-  it (the newer-wins sentence helps only when a newer item exists); the quota of two offered proposals per conversation is shared by
-  all four kinds; agreement alone ("yes, exactly") notes nothing; the memory's share of the run budget (under a fifth) is not
+  it (the newer-wins sentence helps only when a newer item exists); the two proposal cards per conversation are shared by
+  all four kinds (the others wait, see "Dose of the cards"); agreement alone ("yes, exactly") notes nothing; the memory's share of the run budget (under a fifth) is not
   measured; keywords from a weak model may be poor (the owner sees and edits them); vector search is not designed. Two decided by
   the PC 1 session, deliberately not changed: (a) the `df` of the weight is counted in the pass over the items it was shown (without
   `PastedByCommand` items) and in the run over all active anchored items, so a pasted-origin item can change the weights of the run

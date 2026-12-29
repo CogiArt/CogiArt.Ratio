@@ -13,7 +13,7 @@ namespace CogiArt.Ratio.Tests.Memory;
 
 /// <summary>
 /// The memory store against <c>ratio_test</c>: activation (text cap, duplicate, block cap, from a candidate with accept or change,
-/// replacing an item), rejection, lazy expiry of candidates older than 90 days, at most two proposals offered per conversation (the
+/// replacing an item), rejection, lazy expiry of candidates older than 90 days, at most two proposal cards per conversation (the
 /// card of a pasted command does not count), the counts of the memory page, withdraw and the two deletes.
 /// </summary>
 [TestFixture]
@@ -223,7 +223,7 @@ public class MemoryStoreTests
         var candidate = await AddCandidateAsync("Prefer bullet points.");
         _clock.Now = Start.AddDays(MemoryLimits.CandidateExpiryDays + 1);
 
-        var current = await Store().CurrentAsync(Owner, [candidate.Id], [], CancellationToken.None);
+        var current = await Store().CurrentAsync(Owner, [candidate.Id], [], null, CancellationToken.None);
 
         current.WaitingCandidateIds.ShouldBeEmpty();
         await AssertCandidateStatusAsync(candidate.Id, MemoryCandidateStatus.Waiting);
@@ -279,26 +279,26 @@ public class MemoryStoreTests
     public async Task A_conversation_is_offered_at_most_two_proposals_and_a_pasted_command_card_does_not_count()
     {
         var conversation = Guid.NewGuid();
-        await AddCandidateAsync("One.");
+        await AddCandidateAsync("One.", from: conversation);
         _clock.Now = Start.AddMinutes(1);
-        await AddCandidateAsync("Two.");
+        await AddCandidateAsync("Two.", from: conversation);
         _clock.Now = Start.AddMinutes(2);
-        await AddCandidateAsync("Three.");
+        await AddCandidateAsync("Three.", from: conversation);
         await AddCandidateAsync("Pasted card.", origin: MemoryCandidateOrigin.PastedByCommand, offeredIn: conversation);
 
-        (await Store().OfferAsync(Owner, conversation, CancellationToken.None)).Select(row => row.ProposedText).ShouldBe(["One.", "Two."]);
-        (await Store().OfferAsync(Owner, conversation, CancellationToken.None)).ShouldBeEmpty();
-        (await Store().OfferAsync(Owner, Guid.NewGuid(), CancellationToken.None)).Select(row => row.ProposedText).ShouldBe(["Three."]);
+        (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards.Select(row => row.ProposedText).ShouldBe(["One.", "Two."]);
+        (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards.ShouldBeEmpty();
+        (await Store().OfferAsync(Owner, Guid.NewGuid(), [], CancellationToken.None)).Cards.ShouldBeEmpty();
     }
 
     [Test]
     public async Task Deciding_the_offered_proposals_does_not_free_the_conversation_for_more()
     {
         var conversation = Guid.NewGuid();
-        await AddCandidateAsync("One.");
-        await AddCandidateAsync("Two.");
-        await AddCandidateAsync("Three.");
-        var offered = await Store().OfferAsync(Owner, conversation, CancellationToken.None);
+        await AddCandidateAsync("One.", from: conversation);
+        await AddCandidateAsync("Two.", from: conversation);
+        await AddCandidateAsync("Three.", from: conversation);
+        var offered = (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards;
         offered.Count.ShouldBe(2);
         await using (var db = TestDatabase.CreateContext())
         {
@@ -306,7 +306,7 @@ public class MemoryStoreTests
                 .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.Status, MemoryCandidateStatus.Rejected));
         }
 
-        (await Store().OfferAsync(Owner, conversation, CancellationToken.None)).ShouldBeEmpty();
+        (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards.ShouldBeEmpty();
     }
 
     [Test]
@@ -816,13 +816,13 @@ public class MemoryStoreTests
     }
 
     private async Task<MemoryCandidate> AddCandidateAsync(
-        string text, Guid? replaces = null, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? offeredIn = null,
+        string text, Guid? replaces = null, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? offeredIn = null, Guid? from = null,
         MemoryKind kind = MemoryKind.Preference, params string[] keywords) =>
         (await Store().AddCandidateAsync(
             new MemoryCandidate
             {
                 Id = Guid.NewGuid(), OwnerId = Owner, Kind = kind, ProposedText = text, OriginQuote = "original " + text,
-                Origin = origin, ConversationId = Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting, ReplacesItemId = replaces,
+                Origin = origin, ConversationId = from ?? Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting, ReplacesItemId = replaces,
                 OfferedInConversation = offeredIn, CreatedUtc = _clock.Now.UtcDateTime,
                 ExpiresUtc = _clock.Now.UtcDateTime.AddDays(MemoryLimits.CandidateExpiryDays), Keywords = keywords.ToList(),
             },

@@ -5,7 +5,8 @@
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active); the candidates offered
  * under the run (Keep, Change, Reject; a decided card leaves, and after a kept one the line "remembered" stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
- * overview the card reads again.
+ * overview the card reads again. When the conversation has too many proposals for cards, one line with the number of the others (Normal) or
+ * one collecting card (Many) leads to its list on the memory page; only the run the conversation log chooses shows it, and at 0 it is gone.
  * @param memory - The run's memory part from the run API
  * @param offered - The offered candidates still undecided
  * @param stored - The items stored by command, as the last overview showed them
@@ -13,20 +14,26 @@
  * @param lapsedNotice - True while the notice stays that a change card lapsed because its item changed; the page owns it per run
  * @param lapse - Emits when a card lapsed because its replaced item changed
  * @param activity - Emits when the owner starts any action on a card or item of this run
+ * @param showDose - False for a run whose line or collecting card a newer run of the conversation shows
+ * @param conversationId - The conversation the list on the memory page is for
+ * @param linkable - False where the memory page cannot be opened from here; the sentence then names the page instead of asking
+ * @param decided - Emits after the owner answered a card, so the number is read again
  */
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
-import { MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
+import { DOSE_MANY, DOSE_NORMAL, MEMORY_CONVERSATION_PARAMETER, MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
+import { MEMORY_URL } from '../../../../domain/constants/app-paths.constants';
 import { joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { RunMemory } from '../../../../domain/models/memory/run-memory.interface';
 
 @Component({
   selector: 'ratio-run-memory',
-  imports: [TranslateModule, MemoryCandidateCardComponent, MemoryItemCardComponent],
+  imports: [TranslateModule, RouterLink, MemoryCandidateCardComponent, MemoryItemCardComponent],
   templateUrl: './run-memory.component.html',
   styleUrl: './run-memory.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +44,26 @@ export class RunMemoryComponent {
   readonly refresh = output<void>();
   readonly lapse = output<void>();
   readonly activity = output<void>();
+  readonly showDose = input(true);
+  readonly conversationId = input<string | undefined>(undefined);
+  readonly linkable = input(true);
+  readonly decided = output<void>();
+  readonly memoryUrl = MEMORY_URL;
+  readonly dose = computed(() => {
+    const { dose, doseCount = 0 } = this.memory();
+    if (!this.showDose() || doseCount === 0 || (dose !== DOSE_NORMAL && dose !== DOSE_MANY)) return null;
+    const key = dose === DOSE_MANY ? 'collect' : 'more';
+    const conversationId = this.conversationId();
+    const linked = this.linkable() && conversationId !== undefined;
+    return {
+      linked,
+      collecting: dose === DOSE_MANY,
+      textKey: `ratio.memory.dose.${key}${linked ? '' : '-place'}${doseCount === 1 ? '-one' : ''}`,
+      linkKey: `ratio.memory.dose.${key}-open`,
+      count: doseCount,
+    };
+  });
+  readonly doseQuery = computed(() => ({ [MEMORY_CONVERSATION_PARAMETER]: this.conversationId() }));
   readonly offered = linkedSignal(() => this.memory().offered);
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly kindKeys = MEMORY_KIND_KEYS;
