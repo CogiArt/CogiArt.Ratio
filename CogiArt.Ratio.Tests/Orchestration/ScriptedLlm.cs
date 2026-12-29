@@ -45,6 +45,9 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
     /// <summary>The model of the memory pass, or null to answer that task with this model too.</summary>
     internal ScriptedLlm? PassModel { get; init; }
 
+    /// <summary>Called when the model of a run is resolved, which the run does before it builds its system prompt.</summary>
+    internal Action? ResolvingRunModel { get; set; }
+
     internal ConcurrentQueue<Func<LLMProviderRequest, LLMProviderResponse>> Steps { get; } = new();
 
     /// <summary>The answers to the calls of the weekly reading; null names no matter. Such a call takes no step.</summary>
@@ -121,8 +124,17 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 
     public Task<ConfiguredLlm?> ResolveDefaultAsync(CancellationToken cancellationToken) => Resolve();
 
-    public Task<ConfiguredLlm?> ResolveForTaskAsync(string taskKey, CancellationToken cancellationToken) =>
-        PassModel is not null && string.Equals(taskKey, RatioLlmTaskKeys.MemoryPass, StringComparison.Ordinal) ? PassModel.Resolve() : Resolve();
+    public Task<ConfiguredLlm?> ResolveForTaskAsync(string taskKey, CancellationToken cancellationToken)
+    {
+        if (string.Equals(taskKey, RatioLlmTaskKeys.Orchestration, StringComparison.Ordinal))
+        {
+            ResolvingRunModel?.Invoke();
+        }
+
+        return PassModel is not null && string.Equals(taskKey, RatioLlmTaskKeys.MemoryPass, StringComparison.Ordinal)
+            ? PassModel.Resolve()
+            : Resolve();
+    }
 
     internal Task<ConfiguredLlm?> Resolve()
     {

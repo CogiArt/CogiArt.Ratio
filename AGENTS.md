@@ -374,6 +374,14 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Ratio's system prompt (role, hard
   rules, untrusted data, state of the connections) and the tool results as the next user message (the library's provider clients have
   no tool role).
+- **The day** (`PromptDay`, `OrchestrationTexts.TodayLine`): the last line of the system prompt, with or without connections, names
+  weekday, date and time zone of the run's start (the owner's newest message; exact to the day, no clock time). It says that earlier
+  messages can be older, that "tomorrow" in pasted text or tool results is not counted from today, and that the zone is the machine's,
+  not a place the owner is in. The zone is `TimeProvider.LocalTimeZone`, that of the computer Ratio runs on, not of the owner's browser.
+  It is written as an IANA id where the platform gives one; from a Windows zone that is the representative city (a Swiss PC on
+  "W. Europe Standard Time" reads `Europe/Berlin`). A server uses its system zone unless `TZ` is set; one of the two has to be the
+  owner's, else the day is wrong around midnight. A card decided after midnight keeps the prompt of the run's start. The memory pass, the search
+  sentence and every other model call do not get the date. Tests: `PromptDayTests`.
 - Outcome unknown (library `McpClientCallOutcome.OutcomeUnknown`, README section 13 of CogiArt.Common at `46753af`): a write that left
   Ratio and then broke off without a refusal (stall, 500, an answer too large, a JSON-RPC error other than the refusal codes
   -32600/-32601/-32602/-32020/-32022, or the owner's cancel after it went out) may have run. The model gets only the library's fixed

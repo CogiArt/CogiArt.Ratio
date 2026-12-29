@@ -16,7 +16,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// block of <see cref="ConversationSkills"/>, then the owner's confirmed items as their
 /// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), the items the keyword selection chose for the
 /// run as a second block (see <see cref="MemorySelectedBlock"/>), and the state of the owner's apps, so the
-/// model can say plainly which app is not connected or not ready.
+/// model can say plainly which app is not connected or not ready; last, always with or without connections, the day of the owner's
+/// newest message (<see cref="OrchestrationTexts.TodayLine"/>).
 /// </summary>
 public static class OrchestrationSystemPrompt
 {
@@ -30,10 +31,11 @@ public static class OrchestrationSystemPrompt
     /// <param name="offersSearch">True when the run may ask to search the internet with Visus</param>
     /// <param name="factsBlock">The ready block of <see cref="MemoryFactsBlock"/> (empty: no such block)</param>
     /// <param name="ownerDetails">The ready block of <see cref="OwnerDetailsBlock"/> (empty: no such block)</param>
+    /// <param name="today">The day of the owner's newest message as <see cref="PromptDay"/> writes it (empty: no line)</param>
     public static string Build(
         McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock,
         bool historyCut = false, string skillsBlock = "", bool offersWeather = false, string ownerDetails = "",
-        string factsBlock = "", bool offersSearch = false)
+        string factsBlock = "", bool offersSearch = false, string today = "")
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -86,9 +88,23 @@ public static class OrchestrationSystemPrompt
         text.AppendLine(OrchestrationTexts.ConnectionsHeader);
         if (catalog.Connections.Count == 0)
         {
-            return text.AppendLine(OrchestrationTexts.NoConnections).ToString();
+            text.AppendLine(OrchestrationTexts.NoConnections);
+        }
+        else
+        {
+            AppendConnections(text, catalog, notices);
         }
 
+        if (today.Length > 0)
+        {
+            text.AppendLine().AppendLine(string.Format(CultureInfo.InvariantCulture, OrchestrationTexts.TodayLine, today));
+        }
+
+        return text.ToString();
+    }
+
+    private static void AppendConnections(StringBuilder text, McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices)
+    {
         foreach (var notice in notices.Where(notice => notice.Kind == ConnectionNoticeKind.NotConnected))
         {
             text.AppendLine(string.Format(CultureInfo.InvariantCulture, OrchestrationTexts.NotConnectedLine, notice.App));
@@ -103,7 +119,5 @@ public static class OrchestrationSystemPrompt
             text.AppendLine(string.Format(
                 CultureInfo.InvariantCulture, OrchestrationTexts.ConnectionLine, connection.Name, state, usable, connection.PendingReviewTools));
         }
-
-        return text.ToString();
     }
 }
