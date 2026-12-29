@@ -25,6 +25,12 @@ public sealed class ActionRecordArchive(
 
     public async Task SaveAsync(OrchestrationRunState state)
     {
+        using var limit = new CancellationTokenSource(ActionRecordLimits.StoreTimeoutMilliseconds);
+        await SaveAsync(state, limit.Token);
+    }
+
+    private async Task SaveAsync(OrchestrationRunState state, CancellationToken limit)
+    {
         try
         {
             if (state.Actions.Unsaved(state.Status, state.StopReason) is null)
@@ -32,13 +38,12 @@ public sealed class ActionRecordArchive(
                 return;
             }
 
-            using var limit = new CancellationTokenSource(ActionRecordLimits.StoreTimeoutMilliseconds);
-            await _writer.WaitAsync(limit.Token);
+            await _writer.WaitAsync(limit);
             try
             {
                 if (runs.Holds(state) && state.Actions.Unsaved(state.Status, state.StopReason) is { } snapshot)
                 {
-                    await WriteAsync(state, snapshot, limit.Token);
+                    await WriteAsync(state, snapshot, limit);
                     state.Actions.Saved(snapshot);
                 }
             }
@@ -55,9 +60,15 @@ public sealed class ActionRecordArchive(
 
     public async Task SaveChangedAsync()
     {
+        using var limit = new CancellationTokenSource(ActionRecordLimits.StoreTimeoutMilliseconds);
         foreach (var state in runs.Held())
         {
-            await SaveAsync(state);
+            if (limit.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await SaveAsync(state, limit.Token);
         }
     }
 

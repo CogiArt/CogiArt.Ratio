@@ -80,6 +80,11 @@ conversation, and the rest of that conversation counts as holding foreign conten
 and the newer release shows the run again. What a rollback of the house does with the details stored there is said in the house's
 own server notes.
 
+### The record of actions and a rollback
+
+The release before the record of actions does not know it: a conversation deleted there leaves its rows in the record until they
+expire (400 days from the run's start) or the owner deletes the record, which needs the newer release again.
+
 ### Taking an upgrade back after joining
 
 `ratio-install-release --rollback` to a release from before the house is refused. It switches the program and leaves the database,

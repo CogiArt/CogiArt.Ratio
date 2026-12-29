@@ -12,7 +12,8 @@ namespace CogiArt.Ratio.Api.Application.Actions;
 /// <summary>
 /// The texts of earlier results exactly as the model got them: the values in the data of the framed results of the history's result
 /// messages (so never a withheld one), JSON carried as text read too, and the order and job numbers that older exchanges keep.
-/// Ratio's own sentences and the frame around the data are left out.
+/// Ratio's own sentences and the frame around the data are left out. The data is another app's: a value or a JSON text that parses but
+/// cannot be read (a doubled key, a lone surrogate) costs only what is inside it.
 /// </summary>
 internal static class EarlierResultTexts
 {
@@ -27,9 +28,12 @@ internal static class EarlierResultTexts
         {
             foreach (var result in ToolResultForModel.Read(message.Content) ?? [])
             {
-                Collect(result[DictorJobProtocol.OrderIdKey], texts, 0);
-                Collect(result[DictorJobProtocol.JobIdKey], texts, 0);
-                Collect((result[ToolResultForModel.ResultKey] as JsonObject)?[McpUntrustedFrame.DataKey], texts, 0);
+                Readable(() =>
+                {
+                    Collect(result[DictorJobProtocol.OrderIdKey], texts, 0);
+                    Collect(result[DictorJobProtocol.JobIdKey], texts, 0);
+                    Collect((result[ToolResultForModel.ResultKey] as JsonObject)?[McpUntrustedFrame.DataKey], texts, 0);
+                });
             }
         }
 
@@ -38,11 +42,20 @@ internal static class EarlierResultTexts
 
     private static void Collect(JsonNode? node, List<string> texts, int depth)
     {
-        if (depth > MaxDepth)
+        if (depth <= MaxDepth)
         {
-            return;
+            Readable(() => Walk(node, texts, depth));
         }
+    }
 
+    private static void Readable(Action read) => DictorJobStatus.Safely<object>(() =>
+    {
+        read();
+        return null;
+    });
+
+    private static void Walk(JsonNode? node, List<string> texts, int depth)
+    {
         switch (node)
         {
             case JsonObject value:

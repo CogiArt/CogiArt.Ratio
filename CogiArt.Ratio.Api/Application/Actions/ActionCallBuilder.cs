@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Actions;
 /// <summary>
 /// The one place that builds rows of the record. A call that goes to the library may have run until the library answers. A tool name comes only from the stored catalogue and only for an offered function,
 /// an argument name only from the accepted input schema (any other key is counted, not named); a value is looked at to say where it
-/// was found and then dropped.
+/// was found and then dropped. Whatever fails in that comparison, the argument is named and counts as not compared.
 /// </summary>
 public sealed class ActionCallBuilder : IActionCallBuilder
 {
@@ -45,7 +45,7 @@ public sealed class ActionCallBuilder : IActionCallBuilder
         call.KnownApp = attempt.Toolset.KnownAppOf(name);
 
         var accepted = attempt.Toolset.ArgumentNamesOf(name);
-        var places = new ArgumentPlaces(attempt.Texts);
+        var places = new ArgumentPlaces(attempt.Texts, attempt.LookupFailed);
         var arguments = new List<ActionCallArgument>();
         foreach (var (key, value) in attempt.Call.Parameters)
         {
@@ -55,7 +55,7 @@ public sealed class ActionCallBuilder : IActionCallBuilder
                 continue;
             }
 
-            var (origin, compared) = places.Find(TextOf(value));
+            var (origin, compared) = places.Find(() => TextOf(value));
             arguments.Add(new ActionCallArgument
             {
                 CallId = call.Id, OwnerId = attempt.OwnerId, Position = arguments.Count, Name = key, Origin = origin, Compared = compared,

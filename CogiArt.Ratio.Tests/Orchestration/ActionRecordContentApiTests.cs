@@ -37,7 +37,11 @@ public class ActionRecordContentApiTests
         [Speech, Pasted, Argument, Result, Answer, Function, Key, Connection, Failure, ToolFailure, JobId, FakeAppPeer.ServerErrorBody];
 
     private const int StatusCodeServerError = 500;
-    private static readonly Dictionary<string, string?> LogEverything = new() { ["Logging:LogLevel:Default"] = nameof(LogLevel.Trace) };
+    private static readonly Dictionary<string, string?> LogEverything = new()
+    {
+        ["Logging:LogLevel:Default"] = nameof(LogLevel.Trace),
+        ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = nameof(LogLevel.Trace),
+    };
     private static readonly string ListKey = OrchestrationTestBed.Key(FakeAppPeer.ListTool);
 
     [Test]
@@ -54,6 +58,7 @@ public class ActionRecordContentApiTests
         ShouldHoldNoMarker(rows);
         ShouldHoldNoMarker(logs.AllText);
         logs.AllText.ShouldContain("Orchestration run");
+        logs.AllText.ShouldContain("INSERT INTO action_calls", Case.Insensitive, "the database's commands are logged too");
         foreach (var planted in new[] { Speech, Pasted, Argument, Result, Function, Key, ToolFailure })
         {
             bed.Llm.AllText.ShouldContain(planted, Case.Insensitive);

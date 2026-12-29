@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Reflection;
 using System.Text.RegularExpressions;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Orchestration;
@@ -25,6 +26,10 @@ public class ActionRecordGuardTests
     private const string OperationPattern = @"migrationBuilder\.(\w+)";
     private const string ColumnPattern = @"(\w+) = table\.Column<[^>]+>\(type: ""([^""]+)""";
     private const string Builder = "Application/Actions/ActionCallBuilder.cs";
+
+    private const byte NewObject = 0x73;
+    private const BindingFlags Declared =
+        BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
     private static readonly Type[] RowTypes = [typeof(ActionRun), typeof(ActionCall), typeof(ActionCallArgument)];
 
@@ -97,12 +102,50 @@ public class ActionRecordGuardTests
     [Test]
     public void Only_the_builder_builds_rows()
     {
-        var building = new Regex(@"new\s+(ActionCall|ActionCallArgument|ActionRun)\b");
+        // The compiled code, so that target-typed new() and collection expressions are caught too.
+        var building = typeof(ActionCallBuilder).Assembly.GetTypes()
+            .Where(type => !RowTypes.Contains(Outermost(type)))
+            .SelectMany(type => type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
+            .Where(Builds)
+            .Select(method => Outermost(method.DeclaringType!))
+            .Distinct();
 
-        RepositoryPaths.ApiSourceFiles()
-            .Where(path => building.IsMatch(File.ReadAllText(path)))
-            .Select(RepositoryPaths.Relative)
-            .ShouldBe([Builder]);
+        building.ShouldBe([typeof(ActionCallBuilder)]);
+    }
+
+    [Test]
+    public void Nothing_switches_on_the_logging_of_database_values()
+    {
+        SourceTokenScan.ScanApi(["EnableSensitiveDataLogging"], []).ShouldBeEmpty();
+    }
+
+    private static Type Outermost(Type type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
+
+    private static bool Builds(MethodBase method)
+    {
+        var code = method.GetMethodBody()?.GetILAsByteArray() ?? [];
+        for (var index = 0; index + sizeof(int) < code.Length; index++)
+        {
+            if (code[index] == NewObject && Constructed(method.Module, BitConverter.ToInt32(code, index + 1)) is { } type && RowTypes.Contains(type))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Type? Constructed(Module module, int token)
+    {
+        try
+        {
+            return module.ResolveMethod(token)?.DeclaringType;
+        }
+        catch (Exception exception) when (exception is ArgumentException or BadImageFormatException)
+        {
+            // The byte was not the instruction but part of another one's operand.
+            return null;
+        }
     }
 
     [Test]

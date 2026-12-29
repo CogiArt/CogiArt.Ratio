@@ -1287,18 +1287,22 @@ taking or giving text.**
   unclassified text, the data of earlier results as the model got them (never a withheld answer), remembered items of the prompt
   (pasted origin apart), the owner's details, or a whole pseudonym placeholder. Exact match after collapsing blanks; values under 4 or
   over 4000 characters, numbers, truth values, lists and objects are not compared; each place is searched up to 200 000 characters,
-  newest first (`ActionRecordLimits`). Summaries the history no longer carries are not searched (`history_cut` says so).
+  newest first (`ActionRecordLimits`). Summaries the history no longer carries are not searched (`history_cut` says so). The data of
+  results is another app's: a value or JSON text that cannot be read costs only what is inside it, and whatever fails while comparing
+  leaves the row with its arguments named and "not compared".
 - Kept 400 days from the run's start (`ActionRecordLimits.RetentionDays`, not a shared setting; daily housekeeping). Deleting a
   conversation by hand removes its rows in the same transaction; a conversation that expires does not. "Delete the record" on the memory
   page removes all (`DELETE api/memory/record`, `409` while a run works); `GET api/memory/record` gives `{count, keptDays}`. An owner
   reset of the library deletes only its sign-in tables, so the record stays, like memory and conversations. A backup of the database
-  includes it.
+  includes it, so backups still hold deleted rows until they are replaced; the privacy text on the memory page says so.
 - **Nothing reads it** except that count and the deletion: no prompt, no memory pass, no selection, no view of rows
   (`ActionRecordGuardTests`, the forbidden tokens of the two memory input guards). Evaluating it needs the owner's decision first.
 - A failure while building or storing a row never stops or changes a run and is logged by the exception type only
-  (`ActionRecorder`, `ActionRecordArchive`); storing is apart from the conversation's own write and gives up after 2 s. A row lost this
+  (`ActionRecorder`, `ActionRecordArchive`); storing is apart from the conversation's own write and gives up after 2 s (one limit for
+  the whole sweep over held runs; what it does not reach stays to be stored). A row lost this
   way stays lost or keeps its earlier state. Tests: `ActionRecordApiTests`, `ActionRecordOriginApiTests`, `ActionRecordContentApiTests`
-  (markers in neither table nor log).
+  (markers in neither table nor log), `ActionRecordFailureApiTests` (unreadable data, a refusing or hanging database, racing
+  deletions).
 
 ## Main page layout
 

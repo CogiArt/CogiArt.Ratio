@@ -13,14 +13,29 @@ namespace CogiArt.Ratio.Api.Application.Actions;
 /// <see cref="ActionRecordLimits.SearchedMaxCharsPerPlace"/> characters, the newest texts first, so one value costs at most
 /// (value length x searched characters) per place.
 /// </summary>
-/// <param name="texts">The places of this call</param>
-internal sealed class ArgumentPlaces(ActionSearchTexts texts)
+/// <param name="collect">Collects the places of this call</param>
+/// <param name="failed">Told what failed; the value then counts as not compared</param>
+internal sealed class ArgumentPlaces(Func<ActionSearchTexts> collect, Action<Exception> failed)
 {
     private const string TextSeparator = "\n";
 
     private (ActionOrigins Origin, string Text)[]? _places;
 
-    public (ActionOrigins Origin, bool Compared) Find(string? value)
+    /// <param name="read">Reads the argument's text, or null for a value that is no text</param>
+    public (ActionOrigins Origin, bool Compared) Find(Func<string?> read)
+    {
+        try
+        {
+            return Compare(read());
+        }
+        catch (Exception exception)
+        {
+            failed(exception);
+            return (ActionOrigins.None, false);
+        }
+    }
+
+    private (ActionOrigins Origin, bool Compared) Compare(string? value)
     {
         if (value is null || value.Length > ActionRecordLimits.ComparedValueMaxChars)
         {
@@ -45,15 +60,19 @@ internal sealed class ArgumentPlaces(ActionSearchTexts texts)
         return (origin, true);
     }
 
-    private (ActionOrigins, string)[] Prepare() =>
-    [
-        (ActionOrigins.OwnerSpeech, Join(texts.Speech)),
-        (ActionOrigins.PastedText, Join(texts.Pasted)),
-        (ActionOrigins.EarlierResult, Join(texts.EarlierResults)),
-        (ActionOrigins.Remembered, Join(texts.Prompt.Remembered)),
-        (ActionOrigins.RememberedPasted, Join(texts.Prompt.RememberedPasted)),
-        (ActionOrigins.OwnerDetails, Join(texts.Prompt.OwnerDetails)),
-    ];
+    private (ActionOrigins, string)[] Prepare()
+    {
+        var texts = collect();
+        return
+        [
+            (ActionOrigins.OwnerSpeech, Join(texts.Speech)),
+            (ActionOrigins.PastedText, Join(texts.Pasted)),
+            (ActionOrigins.EarlierResult, Join(texts.EarlierResults)),
+            (ActionOrigins.Remembered, Join(texts.Prompt.Remembered)),
+            (ActionOrigins.RememberedPasted, Join(texts.Prompt.RememberedPasted)),
+            (ActionOrigins.OwnerDetails, Join(texts.Prompt.OwnerDetails)),
+        ];
+    }
 
     private static string Join(IReadOnlyList<string> places)
     {

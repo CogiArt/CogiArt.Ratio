@@ -28,19 +28,26 @@ public sealed class ActionRecorder(
         ActionEntry? entry = null;
         Note(state, () =>
         {
-            var segments = runs.ConversationOwnerMessages(state).SelectMany(message => message).ToList();
             entry = builder.Build(new ActionAttempt(
                 state.OwnerId, state.Id, state.Actions.NextOrdinal(), clock.GetUtcNow().UtcDateTime, state.Toolset, call, notRun,
-                state.HistoryCut, state.Sources(),
-                new ActionSearchTexts(
-                    segments.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => segment.Text).ToList(),
-                    segments.Where(segment => segment.Kind != MessageSegmentKind.Speech).Select(segment => segment.Text).ToList(),
-                    EarlierResultTexts.Of(state.HistoryForRequest()),
-                    state.ActionTexts)));
+                state.HistoryCut, state.Sources(), () => SearchTexts(state),
+                exception => logger.LogWarning(
+                    "Orchestration run {RunId}: an argument could not be compared ({ExceptionType})", state.Id, exception.GetType().Name)));
             state.Actions.Add(entry);
         });
         await StoreAsync(state);
         return entry;
+    }
+
+    /// <summary>Everything the values of a call are looked up in, as it is now.</summary>
+    private ActionSearchTexts SearchTexts(OrchestrationRunState state)
+    {
+        var segments = runs.ConversationOwnerMessages(state).SelectMany(message => message).ToList();
+        return new ActionSearchTexts(
+            segments.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => segment.Text).ToList(),
+            segments.Where(segment => segment.Kind != MessageSegmentKind.Speech).Select(segment => segment.Text).ToList(),
+            EarlierResultTexts.Of(state.HistoryForRequest()),
+            state.ActionTexts);
     }
 
     /// <summary>The library threw: a write it did not send did not run; anything else may have.</summary>

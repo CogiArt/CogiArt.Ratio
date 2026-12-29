@@ -11,7 +11,8 @@ public interface IActionRecordArchive
     /// <summary>Stores what of the run's record is not stored yet. A failure is logged and never thrown.</summary>
     Task SaveAsync(OrchestrationRunState state);
 
-    /// <summary>Stores what changed in any held run without its work, such as an expired card. Never throws for a run.</summary>
+    /// <summary>Stores what changed in any held run without its work, such as an expired card. Never throws for a run. One time limit
+    /// holds for all of them; what is not stored within it stays to be stored.</summary>
     Task SaveChangedAsync();
 
     /// <summary>Deletes the owner's whole record, stored and held.</summary>
