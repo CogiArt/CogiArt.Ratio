@@ -4,7 +4,8 @@ import { MemoryKind } from '../../constants/memory.constants';
 import { RequestSegmentKind } from '../../constants/run.constants';
 
 export interface MemoryChange {
-  kind: MemoryKind;
+  kind?: MemoryKind;
   keywords?: string[];
   textKind?: RequestSegmentKind;
+  keepBoth?: boolean;
 }

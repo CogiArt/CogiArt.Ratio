@@ -119,23 +119,98 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.textContent).toContain('ratio.memory.kind.preference');
   });
 
-  it('shows the text of the item a change proposal replaces and no line otherwise', () => {
-    const { element } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Address customers formally.' }));
+  const replacing = (changes = {}) =>
+    memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Address customers formally.', replacesQuote: 'Kunden per Sie.', ...changes });
+  const labels = (element: HTMLElement) => Array.from(element.querySelectorAll('button')).map((button) => button.textContent?.trim());
+  const tap = (element: HTMLElement, selector: string) => (element.querySelector(selector) as HTMLButtonElement).click();
+  const decisionUrl = `/api/memory/candidates/${CANDIDATE_ID}/decision`;
 
-    expect(element.querySelector('.ratio-memory-replaces')?.textContent).toContain('ratio.memory.replaces');
-    expect(element.querySelector('.ratio-memory-replaces')?.textContent).toContain('Address customers formally.');
+  it('asks on the page whether only the new one holds and shows the text of the earlier entry, and nothing without one', () => {
+    const { element } = render(replacing());
+    const question = element.querySelector('.ratio-memory-replaces') as HTMLElement;
+
+    expect(question.textContent).toContain('ratio.memory.replace.entry');
+    expect(question.textContent).toContain('Address customers formally.');
+    expect(question.textContent).toContain('ratio.memory.replace.question-short');
+    expect(labels(element)).toEqual(['ratio.memory.replace.only-new', 'ratio.memory.replace.keep-both', 'ratio.memory.change', 'ratio.memory.replace.not-new']);
     expect(render().element.querySelector('.ratio-memory-replaces')).toBeNull();
-    expect(render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: null })).element.querySelector('.ratio-memory-replaces')).toBeNull();
+    const gone = render(replacing({ replacesText: null, replacesQuote: null })).element;
+    expect(gone.querySelector('.ratio-memory-replaces')).toBeNull();
+    expect(labels(gone)).toEqual(['ratio.memory.accept', 'ratio.memory.change', 'ratio.memory.reject']);
+  });
+
+  it('asks under a run with the earlier sentence and three buttons, without the model version', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'ratio.memory.replace.question': 'You said: «{{earlier}}» Only the new one?' }, true);
+    translate.use('en');
+    const { element } = render(replacing({ keywords: ['Atlas'] }), false);
+
+    expect(element.querySelector('.ratio-memory-replaces')?.textContent?.trim()).toBe('You said: «Kunden per Sie.» Only the new one?');
+    expect(element.textContent).not.toContain('Keep answers short.');
+    expect(element.textContent).not.toContain('Address customers formally.');
+    expect(labels(element)).toEqual(['ratio.memory.replace.only-new', 'ratio.memory.replace.keep-both', 'ratio.memory.replace.not-new']);
+  });
+
+  it('leaves a card without a replacement as it was', () => {
+    const { element, fixture } = render(memoryCandidate(), false);
+
+    expect(labels(element)).toEqual(['ratio.memory.yes', 'ratio.memory.no']);
+    expect(element.querySelector('.ratio-memory-replaces, .ratio-memory-keep-both')).toBeNull();
+    tap(element, '.ratio-memory-accept');
+    const request = TestBed.inject(HttpTestingController).expectOne(decisionUrl);
+    expect(request.request.body).toEqual({ decision: 'Accept', text: null });
+    request.flush(memoryOverview());
+    fixture.detectChanges();
+  });
+
+  it.each([
+    ['.ratio-memory-accept', { decision: 'Accept', text: null }, 1, 0],
+    ['.ratio-memory-keep-both', { decision: 'Accept', text: null, keepBoth: true }, 1, 0],
+    ['.ratio-memory-reject', { decision: 'Reject', text: null }, 0, 1],
+  ])('sends what %s says, locks the buttons meanwhile and hands on the outcome', (selector, body, keptCount, declinedCount) => {
+    const { element, fixture, changed } = render(replacing(), false);
+    let kept = 0;
+    let declined = 0;
+    fixture.componentInstance.kept.subscribe(() => kept++);
+    fixture.componentInstance.declined.subscribe(() => declined++);
+
+    tap(element, selector);
+    fixture.detectChanges();
+    expect(Array.from(element.querySelectorAll('button')).every((button) => button.disabled)).toBe(true);
+    const request = TestBed.inject(HttpTestingController).expectOne(decisionUrl);
+    expect(request.request.body).toEqual(body);
+    request.flush(memoryOverview());
+
+    expect([kept, declined, changed.length]).toEqual([keptCount, declinedCount, 1]);
+  });
+
+  it('shows the refusal of keeping both on the card and keeps the three buttons', () => {
+    const { element, fixture, changed } = render(replacing(), false);
+
+    tap(element, '.ratio-memory-keep-both');
+    TestBed.inject(HttpTestingController).expectOne(decisionUrl).flush({ code: 'MemoryFull' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(element.querySelector('.ratio-memory-error')?.textContent).toContain('ratio.memory.error.full');
+    expect(element.querySelectorAll('button')).toHaveLength(3);
+    expect(changed).toEqual([]);
+  });
+
+  it('does not press keep both with a held key', () => {
+    const { element } = render(replacing(), false);
+    const button = element.querySelector('.ratio-memory-keep-both') as HTMLButtonElement;
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+
+    button.dispatchEvent(held);
+
+    expect(held.defaultPrevented).toBe(true);
   });
 
   it('shows under a run only the owner sentence with yes and no, without the model version', () => {
-    const { element } = render(memoryCandidate({ replacesItemId: ITEM_ID, replacesText: 'Address customers formally.', replacesQuote: 'Kunden per Sie.', keywords: ['Atlas'] }), false);
-    expect(element.querySelector('.ratio-memory-replaces')?.textContent).toContain('Kunden per Sie.');
+    const { element } = render(memoryCandidate({ keywords: ['Atlas'] }), false);
 
     expect(element.querySelector('.ratio-memory-original')?.textContent?.trim()).toBe('Antworte immer kurz.');
     expect(element.textContent).not.toContain('Keep answers short.');
-    expect(element.textContent).not.toContain('Address customers formally.');
-    expect(element.textContent).toContain('ratio.memory.replaces-earlier');
     expect(element.querySelector('.ratio-memory-kind, .ratio-memory-version, .ratio-memory-hint:not(.ratio-memory-goes-along)')).toBeNull();
     expect(Array.from(element.querySelectorAll('button')).map((button) => button.textContent?.trim())).toEqual(['ratio.memory.yes', 'ratio.memory.no']);
   });

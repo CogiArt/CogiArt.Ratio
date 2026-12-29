@@ -119,6 +119,23 @@ public class MemoryRunViewCurrentTests
     }
 
     [Test]
+    public async Task A_contradiction_hint_shows_the_old_item_as_it_reads_now()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await ActivateAsync(bed, "Address customers formally.");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            "{\"kind\":\"Preference\",\"text\":\"Address customers informally.\",\"quote\":\"Kunden per Du\",\"replacesItemId\":\"" + old + "\",\"command\":true}")));
+        var run = Id(await bed.RunAsync("Merk dir: Kunden per Du."));
+        await bed.MemorySettledAsync(run);
+
+        (await bed.Client.PutAsJsonAsync($"{Overview}/items/{old}", new { text = "Address new customers formally.", textKind = "Speech" }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var hint = (await bed.ReadAsync(run)).GetProperty("memory").GetProperty("mayContradict").EnumerateArray().Single();
+        hint.GetProperty("oldText").GetString().ShouldBe("Address new customers formally.");
+    }
+
+    [Test]
     public async Task The_store_reads_only_the_named_owners_rows()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);

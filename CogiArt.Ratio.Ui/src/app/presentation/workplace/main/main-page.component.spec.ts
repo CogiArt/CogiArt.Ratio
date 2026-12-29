@@ -1420,21 +1420,64 @@ describe('MainPageComponent', () => {
       expect(notices()).toEqual([]);
     });
 
-    it('names the old item a directly stored item may contradict and points to the Memory page', () => {
-      const { fixture, element } = render();
-      fixture.componentInstance.runs.set([
-        answeredRun({
-          state: 'Done',
-          stored: [memoryItem()],
-          mayContradict: [{ storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.', oldQuote: 'Kunden duzen.' }],
-        }),
-      ]);
-      fixture.detectChanges();
+    const HINT = { storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.', oldQuote: 'Kunden duzen.' };
+    const OTHER_ID = '55555555-5555-5555-5555-555555555555';
+
+    function renderHint(mayContradict = [HINT], stored = [memoryItem()]) {
+      const rendered = render();
+      rendered.fixture.componentInstance.runs.set([answeredRun({ state: 'Done', stored, mayContradict })]);
+      rendered.fixture.detectChanges();
+      return rendered;
+    }
+
+    const takeBack = (element: HTMLElement) => element.querySelector('.ratio-memory-contradiction-withdraw') as HTMLButtonElement;
+
+    it('names the earlier sentence and the earlier entry, and only after them offers to take it back', () => {
+      const { element } = renderHint();
 
       const notice = element.querySelector('.ratio-run-memory-contradiction') as HTMLElement;
       expect(notice.textContent).toContain('ratio.memory.contradicts-earlier');
       expect(notice.textContent).toContain('Kunden duzen.');
-      expect(notice.textContent).not.toContain('Address customers informally.');
+      expect(notice.textContent).toContain('Address customers informally.');
+      const text = notice.textContent ?? '';
+      expect(text.indexOf('ratio.memory.withdraw')).toBeGreaterThan(text.indexOf('Address customers informally.'));
+    });
+
+    it('takes the earlier entry back with one click, says so and keeps saying it when the run is read again', () => {
+      const { fixture, element } = renderHint([HINT, { ...HINT, storedItemId: OTHER_ID }], [memoryItem(), memoryItem({ id: OTHER_ID })]);
+
+      takeBack(element).click();
+      fixture.detectChanges();
+      expect(takeBack(element).disabled).toBe(true);
+      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(memoryOverview([memoryItem(), memoryItem({ id: OTHER_ID })]));
+      fixture.detectChanges();
+
+      expect(takeBack(element)).toBeNull();
+      expect(element.querySelectorAll('.ratio-run-memory-contradiction-withdrawn')).toHaveLength(2);
+      fixture.componentInstance.runs.set([answeredRun({ state: 'Done', stored: [memoryItem(), memoryItem({ id: OTHER_ID })] })]);
+      fixture.detectChanges();
+      expect(element.querySelector('.ratio-run-memory-contradiction-withdrawn')?.textContent).toContain('ratio.memory.contradiction-withdrawn');
+    });
+
+    it('shows the error text when taking it back is refused and keeps the button', () => {
+      const { fixture, element } = renderHint();
+
+      takeBack(element).click();
+      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(null, { status: 404, statusText: 'Not Found' });
+      fixture.detectChanges();
+
+      expect(element.querySelector('.ratio-run-memory-contradiction .ratio-memory-error')?.textContent).toContain('ratio.memory.error.not-found');
+      expect(takeBack(element).disabled).toBe(false);
+      expect(element.querySelector('.ratio-run-memory-contradiction-withdrawn')).toBeNull();
+    });
+
+    it('does not take it back with a held key', () => {
+      const { element } = renderHint();
+      const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+
+      takeBack(element).dispatchEvent(held);
+
+      expect(held.defaultPrevented).toBe(true);
     });
   });
 });

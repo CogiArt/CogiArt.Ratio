@@ -21,13 +21,10 @@
     <h3 class="ratio-run-memory-title">{{ 'ratio.memory.stored.title' | translate }}</h3>
     @for (item of stored(); track item.id) {
       <ratio-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" (refused)="refresh.emit()" (started)="activity.emit()" />
-      @if (contradiction(item.id); as old) {
-        <p class="ratio-run-memory-contradiction" role="status">
-          {{ 'ratio.memory.contradicts-earlier' | translate }}
-          @if (old.oldQuote) {
-            <q>{{ old.oldQuote }}</q>
-          }
-        </p>
+      @if (settled().includes(item.id)) {
+        <p class="ratio-run-memory-notice ratio-run-memory-contradiction-withdrawn" role="status">{{ 'ratio.memory.contradiction-withdrawn' | translate }}</p>
+      } @else if (contradiction(item.id); as old) {
+        <ratio-memory-contradiction [hint]="old" (withdrawn)="settle(old, $event)" (refused)="refresh.emit()" (started)="activity.emit()" />
       }
     }
   </section>

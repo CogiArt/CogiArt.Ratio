@@ -22,7 +22,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// only names it as a possible contradiction (an unknown or foreign one is ignored); anything else that repeats a known text is dropped or becomes a waiting candidate. The
 /// proposals of the conversation are offered at the end, also when nothing was noted, in the order the pass named them and by the dose of the conversation. A card the pass writes is dated at the moment the pass read the
 /// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made. The five pass kinds are mapped
-/// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid only for a listed item of the same group (always-on or anchored); a fact about the owner is always only a proposal (also when the model calls it a command), is never proposed when "About me" already
+/// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid for a listed item of the same group (always-on or anchored), and for one of the other group only when a keyword connects the two (<see cref="MemoryCrossGroupHint"/>); a fact about the owner is always only a proposal (also when the model calls it a command), is never proposed when "About me" already
 /// holds its field, gets no card at all while Ratio is paired with the house and reaches it (its sentence is then left to the card for "About me"), and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
 /// their content; the keywords of a
 /// project or decision are cleaned with <see cref="MemoryKeywords"/>, an anchored entry without a pasted marker whose keywords clean to nothing is dropped alone, and a card made from pasted text has none.
@@ -184,6 +184,7 @@ public sealed class MemoryPass(
             return Dropped(entry);
         }
 
+        var keywords = MemoryKinds.IsAnchored(kind) ? MemoryKeywords.Clean(entry.Keywords) : [];
         if (entry.ReplacesItemId is { } replaces)
         {
             var listed = input.ListedKinds.TryGetValue(replaces, out var listedKind);
@@ -192,7 +193,8 @@ public sealed class MemoryPass(
                 return EntryOutcome.Ignored;
             }
 
-            if (!listed || MemoryKinds.IsAnchored(listedKind) != MemoryKinds.IsAnchored(kind))
+            if (!listed || (MemoryKinds.IsAnchored(listedKind) != MemoryKinds.IsAnchored(kind)
+                && !MemoryCrossGroupHint.Holds(kind, keywords, entry.Text, entry.Quote, active.First(item => item.Id == replaces))))
             {
                 entry = entry with { ReplacesItemId = null };
             }
@@ -213,7 +215,6 @@ public sealed class MemoryPass(
             return Dropped(entry);
         }
 
-        var keywords = MemoryKinds.IsAnchored(kind) ? MemoryKeywords.Clean(entry.Keywords) : [];
         if (MemoryKinds.IsAnchored(kind) && keywords.Count == 0)
         {
             return Dropped(entry);

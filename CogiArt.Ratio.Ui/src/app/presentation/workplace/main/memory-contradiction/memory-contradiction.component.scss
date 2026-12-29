@@ -1,0 +1,21 @@
+.ratio-run-memory-contradiction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spaceXs);
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-run-memory-contradiction p {
+  margin: 0;
+}
+
+.ratio-run-memory-earlier {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ratio-memory-error {
+  color: var(--colorInvalid);
+}

@@ -760,7 +760,7 @@ public class MemoryPassTests
     }
 
     [Test]
-    public async Task New_terms_filed_as_a_project_are_offered_although_the_old_ones_are_a_rule()
+    public async Task New_terms_filed_as_a_project_ask_about_the_old_rule_that_shares_the_name()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var old = (await CommandAsync(bed, "Meier pays within 30 days.")).Item!;
@@ -769,11 +769,11 @@ public class MemoryPassTests
 
         var result = await PassAsync(bed, [[Speech("Meier zahlt neu in 45 Tagen")]]);
 
-        await OfferedPlainAsync(result, "Meier pays within 45 days.", old.Id);
+        await OfferedAskingAsync(result, "Meier pays within 45 days.", old.Id);
     }
 
     [Test]
-    public async Task New_terms_filed_as_a_preference_are_offered_although_the_old_ones_are_a_project()
+    public async Task New_terms_filed_as_a_preference_ask_about_the_old_project_that_shares_the_name()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var old = await ProjectAsync(bed, "Meier pays within 30 days.", "Meier");
@@ -782,7 +782,100 @@ public class MemoryPassTests
 
         var result = await PassAsync(bed, [[Speech("Meier zahlt neu in 45 Tagen")]]);
 
-        await OfferedPlainAsync(result, "Meier pays within 45 days.", old.Id);
+        await OfferedAskingAsync(result, "Meier pays within 45 days.", old.Id);
+    }
+
+    [TestCase("Project", "Meier gets 12 percent.")]
+    [TestCase("Decision", "Meier gets 12 percent.")]
+    public async Task A_proposal_across_the_groups_without_a_shared_keyword_comes_without_the_replacement(string kind, string text)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Huber pays within 30 days.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(AnchoredEntry(kind, text, "Meier bekommt neu 12", false, ["Meier"], old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Meier bekommt neu 12")]]);
+
+        await OfferedPlainAsync(result, text, old.Id);
+    }
+
+    [Test]
+    public async Task A_short_shared_keyword_is_not_enough_across_the_groups()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "The EU office pays within 30 days.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "The EU office pays within 45 days.", "EU zahlt neu in 45 Tagen", false, ["EU"], old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("EU zahlt neu in 45 Tagen")]]);
+
+        await OfferedPlainAsync(result, "The EU office pays within 45 days.", old.Id);
+    }
+
+    [Test]
+    public async Task A_new_rule_asks_about_the_old_project_whose_keyword_it_holds()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await ProjectAsync(bed, "Meier gets 10 percent.", "Meier");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Rule", "Give Meier 12 percent.", "Meier bekommt 12", false, old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Meier bekommt 12")]]);
+
+        await OfferedAskingAsync(result, "Give Meier 12 percent.", old.Id);
+        result.Offered.Single().ReplacesText.ShouldBe("Meier gets 10 percent.");
+    }
+
+    [Test]
+    public async Task Two_entries_naming_the_same_old_item_both_ask()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Meier gets 10 percent.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Meier gets 12 percent.", "Meier bekommt 12", false, ["Meier"], old.Id),
+            AnchoredEntry("Decision", "Meier pays within 45 days.", "in 45 Tagen", false, ["Meier"], old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Meier bekommt 12 und zahlt in 45 Tagen")]]);
+
+        result.Offered.Select(card => card.ReplacesItemId).ShouldBe([old.Id, old.Id]);
+    }
+
+    [Test]
+    public async Task A_command_across_the_groups_with_a_shared_keyword_is_stored_at_once_and_names_the_contradiction()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = (await CommandAsync(bed, "Meier gets 10 percent.")).Item!;
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            AnchoredEntry("Project", "Meier gets 12 percent.", "Meier bekommt 12", true, ["Meier"], old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("Merk dir: Meier bekommt 12")]]);
+
+        var stored = result.Stored.ShouldHaveSingleItem();
+        var notice = result.MayContradict.ShouldHaveSingleItem();
+        notice.StoredItemId.ShouldBe(stored.Id);
+        notice.OldItemId.ShouldBe(old.Id);
+        notice.OldText.ShouldBe("Meier gets 10 percent.");
+        (await ItemAsync(old.Id)).Status.ShouldBe(MemoryItemStatus.Active);
+    }
+
+    [Test]
+    public async Task A_command_about_pasted_text_never_carries_a_replacement_across_the_groups()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await ProjectAsync(bed, "Meier gets 10 percent.", "Meier");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(MarkerReplacing("merk dir das", 1, old.Id))));
+
+        var result = await PassAsync(bed, [[Speech("merk dir das Meier"), Pasted("Meier gets 12 percent.")]]);
+
+        var card = result.Offered.ShouldHaveSingleItem();
+        (await CandidateAsync(card.Id)).ReplacesItemId.ShouldBeNull();
+        result.MayContradict.ShouldBeEmpty();
+    }
+
+    private static async Task OfferedAskingAsync(MemoryPassResult result, string text, Guid oldId)
+    {
+        var card = result.Offered.ShouldHaveSingleItem();
+        card.ProposedText.ShouldBe(text);
+        (await CandidateAsync(card.Id)).ReplacesItemId.ShouldBe(oldId);
+        (await ItemAsync(oldId)).Status.ShouldBe(MemoryItemStatus.Active);
     }
 
     [Test]
@@ -801,7 +894,7 @@ public class MemoryPassTests
     }
 
     [Test]
-    public async Task An_always_on_command_naming_a_listed_anchored_item_is_stored_without_the_replacement()
+    public async Task An_always_on_command_naming_a_project_whose_keyword_it_holds_names_the_contradiction()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var atlas = await ProjectAsync(bed, "Atlas is for Spitex Zurich.", "Atlas");
@@ -810,7 +903,7 @@ public class MemoryPassTests
         var command = await PassAsync(bed, [[Speech("Merk dir: Atlas bitte kurz")]]);
 
         command.Stored.ShouldHaveSingleItem().Text.ShouldBe("Answer Atlas questions briefly.");
-        command.MayContradict.ShouldBeEmpty();
+        command.MayContradict.ShouldHaveSingleItem().OldItemId.ShouldBe(atlas.Id);
         (await ItemAsync(atlas.Id)).Status.ShouldBe(MemoryItemStatus.Active);
     }
 

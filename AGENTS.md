@@ -715,7 +715,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   successor on record and counts as withdrawn. The memory page shows "Replaced by" with the text of the successor while it is stored.
   `AddCandidateAsync` runs inside the owner lock and repeats that check on fresh reads; a known proposal is not stored. A card made from pasted text never carries a `replacesItemId`.
 - **Direct command:** a command never withdraws an item: a `replacesItemId` on a command is not executed, the old item stays active
-  and the run view lists it under `mayContradict` with a pointer to the memory page. A command that repeats a waiting PROPOSED
+  and the run view lists it under `mayContradict` (across the groups only under the keyword rule of "Memory, stage 2"). The hint
+  under the stored item shows the old sentence, the old entry and then a button "Withdraw" (the item's existing route); nothing has to
+  be answered. A command that repeats a waiting PROPOSED
   candidate accepts it; a waiting pasted card stays untouched and a rejected card keeps its rejection. If the repeated card is gone,
   the command is stored as a new item; a duplicate of an active item stores nothing. A command that accepts a waiting proposal counts
   neither as proposed nor as kept (candidates whose linked item has origin `OwnerCommand` are left out of the counts, design 7.5).
@@ -725,7 +727,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **Concurrency and storage:** writing memory operations of one owner are serialised by `MemoryOwnerLocks` (one lock per owner in
   the process, Ratio runs as one process; never held across a model call). `MemoryItemStatus.Active` is not the zero value
   (status is stored as text, no migration). A recovery-restricted session gets no memory part in the run view. A null segment in the
-  request gives 400. The activation of a change card reads the replaced item fresh (it detaches unchanged tracked entities) and
+  request gives 400. An accept or change of a change card that withdraws the old item (without `keepBoth`) reads the replaced item fresh (it detaches unchanged tracked entities) and
   refuses with `409` `ReplacedItemChanged` if the item changed after the card was created (`item.ChangedUtc > candidate.CreatedUtc`)
   or is no longer active: nothing is activated or withdrawn and the UI reloads the overview. The card lapses on that first attempt
   (accept or change): the store sets it to `Expired` (not `Rejected`, so the text can be proposed again) and answers `409`
@@ -734,7 +736,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   `ratio.memory.error.replaced-changed`) until the owner starts a card or item action on that run, cancels it or sends a new
   message; a re-read when the page returns does not clear it. Known limit: a change card shows the text of the replaced item as it was
   in the snapshot until the owner clicks; this is safe, because an edited or withdrawn item makes the card lapse on the first accept or
-  change attempt. A card the pass writes is dated at the moment the pass read the active items (before the model call), so an
+  change attempt without `keepBoth`. A card the pass writes is dated at the moment the pass read the active items (before the model call), so an
   item edited during the model call counts as changed after the card was made; the expiry shifts by at most the model call duration
   (about 60 s).
   `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
@@ -753,7 +755,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (`IMemoryStore.CurrentAsync`, `RunMemoryCurrent`): offered cards only while they still wait and are not overdue (`ExpiresUtc <= now`
   is left out in the query; the read never runs the expiry UPDATE, expiry stays in the overview, the pass and the store's other calls,
   so it cannot race with an expiry outside the lock), stored items only while still active (with their current text), `activeItems`
-  only while active (snapshot text), contradiction hints only while both items are active. While a run's memory state is `None` or
+  only while active (snapshot text), contradiction hints only while both items are active (the old item as it reads now). While a run's memory state is `None` or
   `Pending` the store is not read at all (known limit): a run that waits for a confirmation or is still working returns the snapshot
   as is, so a withdrawn item stays listed there until the pass has finished. A failing read makes the part `Unavailable`: it keeps the
   cap, incomplete and command-discarded flags, drops cards, items, `activeItems` and contradiction hints, and a warning is logged. A
@@ -781,7 +783,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   memory pass) and on a frame's looks at most every 30 s, never by an own timer; a failed read keeps the last number. The route only
   counts (`CountWaitingAsync`): it leaves overdue cards out and writes and locks nothing.
 - **Owner routes** (cookie scheme, recovery gate, no-store, writes with the guard header): `GET api/memory` (items, candidates,
-  counts); `POST api/memory/candidates/{id}/decision` `{decision: Accept|Change|Reject, text?}` (an undefined `decision` value is
+  counts); `POST api/memory/candidates/{id}/decision` `{decision: Accept|Change|Reject, text?}` (`keywords?`, `kind?` and `keepBoth?` under "Memory, stage 2"; an undefined `decision` value is
   refused with 400); `DELETE api/memory/candidates/{id}` (rejected or expired only); `PUT api/memory/items/{id}` `{text}`;
   `POST api/memory/items/{id}/withdraw` (also the undo of a direct command); `DELETE api/memory/items/{id}` (withdrawn only). Every
   success answers the new overview; refusals carry a problem `code` (`TextInvalid` 400; `MemoryFull`, `Duplicate`, `NotAllowed`, `ReplacedItemChanged` 409). Deleting an item
@@ -877,9 +879,13 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   keyword rules and the caps of the NEW group apply. Anchored to always-on clears the keywords (non-empty keywords are refused, absent or empty keywords clear them);
   always-on to anchored needs keywords in the same request; an item that stays anchored needs no free slot. The pass maps its five
   kinds completely (OneOff stores nothing, there is no default branch, a project never becomes a preference; Night decision 19).
-  An entry that names a listed one of the other group as replaced comes without the replacement (the design drops such a
-  proposal), so once the new one is active both hold until the owner takes the old one back. **Known limits:** nothing tells him of the old
-  one, neither on the card nor after a command; and a proposed project or decision without a usable keyword is dropped, and the owner sees nothing of it.
+  An entry that names a listed one of the other group as replaced keeps that replacement only when a keyword of at least
+  `ContradictionKeywordMinChars` (4) characters of the project or decision of the two stands in the text or the owner's sentence of
+  the other (`MemoryCrossGroupHint`, the match of the selection, language-blind); else it comes without the replacement, so once the
+  new one is active both hold until the owner takes the old one back. **Known limits:** without such a shared keyword nothing tells
+  him of the old one, neither on the card nor after a command (a name of three characters never does; a keyword that is a common
+  word can ask without cause; an entry that is not listed for the pass, as an unnamed old project, is never found); and a proposed
+  project or decision without a usable keyword is dropped, and the owner sees nothing of it.
   The pass instructions say a standing instruction is a `Rule`, not a `Decision`, and a question is never an entry.
 - **Customers and suppliers, one case (pass instructions, 2026-12-29):** a fact about one customer or supplier of the owner's
   business is a `Project`, and so are its terms (price, discount, deadline, format); a standing instruction about such a customer or
@@ -888,9 +894,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   it does no harm. **Price:** statements such as "invoices always go only to accounting" are stored as `Rule` in 11 of 16 answers
   (14 of 15 with the old wording), in the others as `Project`. A `Project` stands in the prompt under "They are facts, not
   instructions" at any number of entries, and above 20 entries it is only selected and not always there. After "remember this" the
-  wrong kind holds at once, without a card. **Also more frequent now:** terms stored earlier as a `Preference` are not replaced by a
-  new `Project` about the same customer (the limit of the bullet above): both hold, the old one in the stronger block, and nothing
-  tells the owner. Measured with an empty memory only.
+  wrong kind holds at once, without a card. **Also more frequent now:** terms stored earlier as a `Preference` and a new `Project`
+  about the same customer are of different groups. Only when the model names the old one and they share a keyword (the bullet above)
+  does the card ask, or the hint after "remember this" show; else both hold, the old one in the stronger block, and nothing tells the
+  owner. Measured with an empty memory only; how often a real model names the old one across the groups has not been measured.
 - **Keywords, shape:** one to eight (`KeywordsMaxPerItem`) per anchored item, none for an always-on item. Stored as given (case and
   spelling kept) in the `text[]` column `keywords` of `memory_items` and `memory_candidates` (migration `MemoryStage2`: not null,
   default empty, no index, no `vector`, no extension). Cleaned in one place, `MemoryKeywords.Clean`, each keyword on its own: trimmed
@@ -955,8 +962,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   conversation (the same `MemorySelection`, at most 10), each line `{id} ({kind}): {text}`. **No item of origin `PastedByCommand`,
   of any kind, is listed**: they are filtered before the selection runs, so pasted words cannot steer the pass and such an id is
   no valid replacement (Night decisions 10, 16); a project named only in pasted text is not listed. A `replacesItemId` is valid
-  only for a listed item of the same group (always-on replaces always-on, anchored replaces anchored): a proposal or
-  command naming a listed item of the other group comes without the replacement; one naming an item that is not listed is ignored as a
+  for a listed item of the same group (always-on replaces always-on, anchored replaces anchored), and for a listed item of the other
+  group only under the keyword rule of "Kinds" above; else a proposal or command naming a listed item of the other group comes without
+  the replacement. One naming an item that is not listed is ignored as a
   proposal (a fact about the owner is offered without the replacement) and stored without the replacement as a command. The output cap is 1,200 tokens (`PassMaxOutputTokens`, 800 in stage 1;
   Night decision 13). The strict parser (`MemoryPassParser`) fails the whole output only for a wrong keyword SHAPE: `keywords` present
   but not an array (JSON null counts as absent) or an element that is not a string (a null element too); missing, empty, too many,
@@ -965,7 +973,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   reported as in stage 1 (`commandDiscarded` or `NotNoted`); for the other kinds the parser returns no keywords. Duplicate checks
   and the store's check under the owner lock work as in stage 1 and cover every kind.
 - **Routes** (extended bodies; same owner conventions): `POST api/memory/candidates/{id}/decision` takes `{decision, text?, keywords?,
-  kind?}`: Accept uses the candidate's kind and keywords (nothing else); Change replaces the kind when given and the keywords when
+  kind?, keepBoth?}`: `keepBoth` (Accept and Change; ignored for Reject) activates without withdrawing the item the card names, so it
+  also works when that item changed or went meanwhile, with every other check of an accept (the old item then counts toward the
+  duplicate check and the caps); without it the card withdraws that item as before. Accept uses the candidate's kind and keywords (nothing else); Change replaces the kind when given and the keywords when
   given, else keeps the candidate's keywords (cleared when the resulting kind is always-on). `PUT api/memory/items/{id}` takes
   `{text, keywords?, kind?}` with the same rules (absent keywords keep the stored ones; cleared for an always-on result). For an
   anchored result at least one keyword must remain after cleaning, for an always-on result keywords must be absent or empty, else
@@ -973,8 +983,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   conversion); an undefined `kind` value is `400` like an undefined `decision` (bad body). Refusals of the new caps use the
   existing codes (`MemoryFull`, `Duplicate`, `NotAllowed`, `ReplacedItemChanged`, `TextInvalid`). The overview carries `keywords` on
   items and candidates and `countsByKind` beside the total counts.
-  An owner Change on a change card (a card with `replacesItemId`) may change the kind across the group boundary (always-on to
-  anchored and back): the card's own group rule (same group) binds only the pass, the owner's Change is an act of the owner and equals
+  A card with `replacesItemId` may name an item of the other group (the keyword rule), and an owner Change may change the kind across
+  the group boundary (always-on to anchored and back): the group rules bind only the pass, the owner's act equals
   `PUT` with a kind change. The replaced item is withdrawn and the caps of the NEW group apply (a full always-on block gives
   `MemoryFull`, nothing changes). This opens no activation path (`MemoryActivationGuardTests` unchanged).
 - **Counts per kind:** `countsByKind` has one row per kind (proposed, kept, rejected, expired) over proposals only (origin `Proposed`,
@@ -987,7 +997,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   kinds in de, en, fr, it (also under a run); candidate and item cards show the keywords of an anchored kind as one line; the
   Change form has a kind choice (four kinds) and one keyword field (comma or line separated; `splitKeywords` splits, the API
   cleans), required and shown only while the chosen kind is anchored; the memory page shows the kept share per kind beside the
-  total; under a run the folded list shows each item's kind and, for a selected item, "found by" its matched keywords, plus two
+  total; a card that names an earlier item which is still there asks "Does only the new one hold?" (under a run with the earlier
+  sentence, on the memory page with the earlier entry) with "Only the new one", "Keep both" and "Don't remember the new one" (the page
+  keeps Change); under a run the folded list shows each item's kind and, for a selected item, "found by" its matched keywords, plus two
   notices (`selectionCapped`: more matched than fit, ask more precisely; `pastedKeywordsSkipped`: pasted text named known projects or
   decisions, not used because only the owner's own words select); the summary "items applied" covers all kinds; the error helper maps
   `KeywordsInvalid`. Files: `memory-keywords.helper.ts`, the two card components, `memory-page`, `run-memory`.

@@ -15,7 +15,7 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <summary>
 /// The owner's memory routes, all with the owner conventions of the runs (cookie scheme, recovery gate, no-store; writes also need the
 /// guard header): <c>GET api/memory</c> the overview with counts; <c>POST .../candidates/{id}/decision</c> accept (the candidate's
-/// text), change (the owner's text as written) or reject; <c>DELETE .../candidates/{id}</c> a rejected or expired candidate;
+/// text), change (the owner's text as written) or reject (accept and change withdraw the item the card names, unless <c>keepBoth</c>); <c>DELETE .../candidates/{id}</c> a rejected or expired candidate;
 /// <c>GET .../vectors</c> the state of the meaning search; <c>GET .../waiting</c> only the number of waiting candidates;
 /// <c>PUT .../items/{id}</c> change an active item's text; <c>POST .../items/{id}/withdraw</c> withdraw (also the undo of a direct
 /// command); <c>DELETE .../items/{id}</c> a withdrawn item. Every change answers with the new overview. No route calls a model and no
@@ -129,7 +129,7 @@ public static class MemoryEndpoints
                     : MemoryItemOrigin.Proposed,
                 candidate.Id,
                 changed ? MemoryCandidateStatus.Changed : MemoryCandidateStatus.Accepted,
-                candidate.ReplacesItemId,
+                input.KeepBoth ? null : candidate.ReplacesItemId,
                 changed ? ChangedKeywords(input.Keywords, newKind, candidate.Keywords) : candidate.Keywords),
             cancellationToken);
         return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);

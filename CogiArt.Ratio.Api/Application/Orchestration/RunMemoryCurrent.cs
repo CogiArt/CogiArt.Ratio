@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Brings the memory part of a run's view up to date: the run keeps only the ids of what its pass offered, stored and read; on every
 /// read the offered cards stay only while they still wait, the stored and read items only while they are still active (a stored item
-/// shows its current text), and a contradiction hint only while both its items are active, and the number of the line or collecting card is counted anew. Cap, incomplete and command-discarded flags stay as the pass left them. When the store cannot be read, <see cref="Unavailable"/> keeps those flags and drops what cannot be checked.
+/// shows its current text), and a contradiction hint only while both its items are active (it shows the old one as it reads now), and the number of the line or collecting card is counted anew. Cap, incomplete and command-discarded flags stay as the pass left them. When the store cannot be read, <see cref="Unavailable"/> keeps those flags and drops what cannot be checked.
 /// </summary>
 public static class RunMemoryCurrent
 {
@@ -33,7 +33,8 @@ public static class RunMemoryCurrent
             Offered = memory.Offered.Where(card => waiting.Contains(card.Id)).ToList(),
             Stored = memory.Stored.Where(item => active.ContainsKey(item.Id)).Select(item => MemoryItemView.Of(active[item.Id])).ToList(),
             MayContradict = memory.MayContradict
-                .Where(hint => active.ContainsKey(hint.StoredItemId) && active.ContainsKey(hint.OldItemId)).ToList(),
+                .Where(hint => active.ContainsKey(hint.StoredItemId) && active.ContainsKey(hint.OldItemId))
+                .Select(hint => hint with { OldText = active[hint.OldItemId].Text, OldQuote = active[hint.OldItemId].OriginQuote }).ToList(),
             DoseCount = memory.Dose switch
             {
                 MemoryDose.Normal => current.UnshownProposals,

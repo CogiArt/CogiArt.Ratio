@@ -1,0 +1,22 @@
+<div class="ratio-run-memory-contradiction">
+  <p role="status">
+    {{ 'ratio.memory.contradicts-earlier' | translate }}
+    @if (hint().oldQuote) {
+      <q>{{ hint().oldQuote }}</q>
+    }
+  </p>
+  <p>
+    <span class="ratio-memory-original-label">{{ 'ratio.memory.replace.entry' | translate }}</span>&ngsp;
+    <span class="ratio-run-memory-earlier">{{ hint().oldText }}</span>
+  </p>
+  <div kcRefuseHeldKey>
+    <button type="button" class="btn btn-secondary btn-sm ratio-memory-contradiction-withdraw" [disabled]="busy() || openingHeld()" (click)="withdraw()"
+      [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.withdraw' | translate), text: hint().oldText }"
+    >
+      {{ 'ratio.memory.withdraw' | translate }}
+    </button>
+  </div>
+  @if (errorKey(); as key) {
+    <p class="ratio-memory-error" role="alert">{{ key | translate }}</p>
+  }
+</div>
