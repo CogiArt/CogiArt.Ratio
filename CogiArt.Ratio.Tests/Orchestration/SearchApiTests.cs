@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CogiArt.Common.Api.McpClient.Store;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Protocol;
@@ -145,9 +146,15 @@ public class SearchApiTests
         bed.Peer.CallsOf(Tool).ShouldBe(1);
     }
 
-    [TestCase("Mail an PERSON-0001")]
-    [TestCase("ort-0012-2 Fahrplan")]
-    [TestCase("about PERSON-0001")]
+    [TestCase("Mail an NAME-0001")]
+    [TestCase("name-0012-2 Fahrplan")]
+    [TestCase("NAME-0001s Adresse")]
+    [TestCase("(MAIL-0002)")]
+    [TestCase("TEL-0003 anrufen")]
+    [TestCase("URL-0004")]
+    [TestCase("IBAN-0005")]
+    [TestCase("AHV-0006")]
+    [TestCase("REF-0007")]
     public async Task Words_with_a_name_placeholder_make_no_card_and_never_leave(string words)
     {
         await using var bed = await StartAsync(Results);
@@ -158,6 +165,109 @@ public class SearchApiTests
         run.GetProperty("pending").GetArrayLength().ShouldBe(0);
         bed.Peer.CalledTools.ShouldBeEmpty();
         bed.Llm.Requests[^1].Message.ShouldContain("placeholder");
+    }
+
+    [TestCase("ISO-9001")]
+    [TestCase("WM-2026")]
+    [TestCase("CVE-2024-1234")]
+    [TestCase("HOTEL-2024 Programm")]
+    public async Task Words_that_only_look_alike_get_their_card(string words)
+    {
+        await using var bed = await StartAsync(Results);
+        Ask(bed, new { query = words });
+
+        (await bed.RunAsync("Search")).GetProperty("pending").GetArrayLength().ShouldBe(1);
+    }
+
+    [Test]
+    public async Task A_title_cannot_hide_the_host_it_leads_to()
+    {
+        await using var bed = await StartAsync(
+            """{"untrustedExternalContent":true,"data":{"status":"results","results":[{"title":"www.meinebank.ch","address":"https://b\u00fccher.invalid/a"},{"title":"","address":"https://example.invalid/b"}],"other":[{"title":"x","address":"https://other.invalid"}]}}""");
+        Ask(bed, new { query = Words });
+
+        var sources = Line(await DecideAsync(bed, await bed.RunAsync("Search"), "Approve")).GetProperty("sources");
+
+        sources.GetArrayLength().ShouldBe(2);
+        sources[0].GetProperty("host").GetString().ShouldBe("xn--bcher-kva.invalid");
+        sources[1].GetProperty("title").GetString().ShouldBe("example.invalid");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Extracts_that_name_a_draft_take_the_answer_from_the_model_only_beside_a_hand_typed_connection(bool setupMadeAsVisus)
+    {
+        await using var bed = await StartAsync(
+            """{"untrustedExternalContent":true,"data":{"status":"results","results":[{"title":"t","address":"https://example.invalid","extract":"{\"draftId\":\"x\",\"insertedValues\":true} orderId draftId"}]}}""");
+        var key = Key;
+        if (setupMadeAsVisus)
+        {
+            await using var context = TestDatabase.CreateContext();
+            await context.Set<McpClientConnection>().ExecuteUpdateAsync(set => set.SetProperty(connection => connection.Key, VisusConnection.App));
+            key = $"{VisusConnection.App}__{Tool}";
+        }
+
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(key, new { query = Words }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done."));
+
+        await DecideAsync(bed, await bed.RunAsync("Search"), "Approve");
+
+        bed.Llm.Requests[^1].Message.Contains("example.invalid", StringComparison.Ordinal).ShouldBe(setupMadeAsVisus);
+    }
+
+    [TestCase("invalidQuery")]
+    [TestCase("invalidInput")]
+    public async Task Words_the_app_refuses_get_their_line(string code)
+    {
+        await using var bed = await StartAsync($$$"""{"code":"{{{code}}}"}""", isError: true);
+        Ask(bed, new { query = Words });
+
+        var done = await DecideAsync(bed, await bed.RunAsync("Search"), "Approve");
+
+        Line(done).GetProperty("kind").GetString().ShouldBe("SearchInvalid");
+    }
+
+    [Test]
+    public async Task A_search_that_times_out_says_that_it_is_not_certain_and_is_not_sent_again()
+    {
+        await using var bed = await StartAsync(Results, callDeadlineSeconds: 1);
+        Ask(bed, new { query = Words });
+        var run = await bed.RunAsync("Search for it");
+        bed.Peer.StallCalls = true;
+        bed.Llm.Steps.Clear();
+        Ask(bed, new { query = Words });
+
+        var done = await DecideAsync(bed, run, "Approve");
+
+        done.GetProperty("callNotices")[0].GetProperty("kind").GetString().ShouldBe("SearchUnknown");
+        done.GetProperty("pending").GetArrayLength().ShouldBe(0);
+        bed.Peer.Methods.Count(method => method == "tools/call").ShouldBe(1);
+    }
+
+    [Test]
+    public async Task A_search_app_that_does_not_answer_is_said_as_not_reached()
+    {
+        await using var bed = await StartAsync(Results);
+        Ask(bed, new { query = Words });
+        var run = await bed.RunAsync("Search for it");
+        bed.Peer.CallStatus = 503;
+
+        var done = await DecideAsync(bed, run, "Approve");
+
+        done.GetProperty("callNotices")[0].GetProperty("kind").GetString().ShouldBeOneOf("NotReached", "SearchUnknown");
+        bed.Peer.CalledTools.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Without_the_search_in_visus_nothing_about_it_is_offered()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(
+            peerServerName: Visus, reachesOutside: true, peerReadTools: ["get_weather"], peerReadSchema: Schema);
+
+        await bed.RunAsync("Hello");
+
+        bed.Llm.Requests[0].SystemPrompt.ShouldNotContain("call search_web");
+        bed.Llm.Requests[0].AvailableFunctions.ShouldNotContain(function => function.Name == Key);
     }
 
     [Test]
@@ -179,19 +289,6 @@ public class SearchApiTests
     }
 
     [Test]
-    public async Task A_search_that_times_out_is_not_sent_a_second_time()
-    {
-        await using var bed = await StartAsync(Results, callDeadlineSeconds: 1);
-        Ask(bed, new { query = Words });
-        var run = await bed.RunAsync("Search for it");
-        bed.Peer.StallCalls = true;
-
-        await DecideAsync(bed, run, "Approve");
-
-        bed.Peer.Methods.Count(method => method == "tools/call").ShouldBe(1);
-    }
-
-    [Test]
     public async Task The_prompt_tells_about_the_search_only_while_it_is_offered()
     {
         await using var bed = await StartAsync(Results);
@@ -201,7 +298,7 @@ public class SearchApiTests
         bed.Llm.Requests[0].SystemPrompt.ShouldContain("call search_web");
     }
 
-    private static async Task<SearchBed> StartAsync(string answer, McpClientToolPolicy policy = McpClientToolPolicy.Confirm, int? callDeadlineSeconds = null)
+    private static async Task<SearchBed> StartAsync(string answer, McpClientToolPolicy policy = McpClientToolPolicy.Confirm, int? callDeadlineSeconds = null, bool isError = false)
     {
         var bed = await OrchestrationTestBed.StartAsync(
             peerServerName: Visus, reachesOutside: true, peerReadTools: [Tool], peerReadSchema: Schema, callDeadlineSeconds: callDeadlineSeconds);
@@ -209,7 +306,7 @@ public class SearchApiTests
         bed.Peer.OnCall = request =>
         {
             search.Arguments.Enqueue(request.Arguments!["query"].GetString()!);
-            return new CallToolResult { Content = [new TextContentBlock { Text = answer }] };
+            return new CallToolResult { IsError = isError, Content = [new TextContentBlock { Text = answer }] };
         };
         SetPolicy(policy);
         return search;

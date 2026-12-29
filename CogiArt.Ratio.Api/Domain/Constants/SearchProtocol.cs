@@ -7,6 +7,7 @@ public static class SearchProtocol
 {
     public const string QueryArgument = "query";
     public const int MaxQueryChars = 150;
+    public const string ResultsKey = "results";
     public const string TitleKey = "title";
     public const string AddressKey = "address";
     public const string CodeKey = "code";

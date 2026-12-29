@@ -39,6 +39,7 @@ describe('the internet search in the conversation', () => {
     expect(card.querySelector('.ratio-confirm-content')?.textContent).toBe(WORDS);
     expect(card.querySelector('.ratio-confirm-effect')?.textContent?.trim()).toBe('ratio.confirm.plain.visus-search.effect');
     expect(card.textContent).not.toContain('Anna Erfunden');
+    expect(card.textContent).toContain('ratio.confirm.written-by-ratio');
     expect(card.textContent).toContain('ratio.confirm.search-approve');
     expect(card.querySelector('.ratio-confirm-decline')?.textContent?.trim()).toBe('ratio.confirm.search-decline');
   });
@@ -55,8 +56,8 @@ describe('the internet search in the conversation', () => {
           app: 'Visus',
           afterMessage: 1,
           sources: [
-            { title: 'Good', address: 'https://example.invalid/a' },
-            { title: 'Bad', address: 'javascript:alert(1)' },
+            { title: 'www.meinebank.ch', address: 'https://example.invalid/a', host: 'example.invalid' },
+            { title: 'Bad', address: 'javascript:alert(1)', host: '' },
           ],
         },
       ],
@@ -65,6 +66,7 @@ describe('the internet search in the conversation', () => {
 
     const links = Array.from(element.querySelectorAll<HTMLAnchorElement>('.ratio-call-sources a'));
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['https://example.invalid/a']);
+    expect(element.querySelector('.ratio-call-source-host')?.textContent?.trim()).toBe('(example.invalid)');
     expect(links[0].target).toBe('_blank');
     expect(links[0].rel).toBe('noopener noreferrer');
     expect(element.querySelector('.ratio-call-line-failed')).toBeNull();

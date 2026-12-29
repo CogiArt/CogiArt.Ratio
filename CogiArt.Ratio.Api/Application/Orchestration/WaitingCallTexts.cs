@@ -16,8 +16,18 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="Tool">Label of the tool</param>
 /// <param name="Text">Label above the text that is passed on</param>
 /// <param name="Arguments">Label above all arguments</param>
+/// <param name="SearchTitle">The question for a search</param>
+/// <param name="SearchSends">Where the words of a search go</param>
+/// <param name="WrittenByRatio">Who wrote the words</param>
+/// <param name="EarlierSearch">An earlier search of this request may have run</param>
+/// <param name="Sources">The sentence naming what was read before; <c>{0}</c> is the list</param>
+/// <param name="SourceDated">A source with the date its answer carried</param>
+/// <param name="SourcePasted">Pasted text as a source</param>
+/// <param name="SourceRemembered">Remembered pasted text as a source</param>
 public sealed record WaitingCallTexts(
-    string Title, string Writes, string Reads, string EarlierCallMayHaveRun, string ForeignContent, string App, string Tool, string Text, string Arguments)
+    string Title, string Writes, string Reads, string EarlierCallMayHaveRun, string ForeignContent, string App, string Tool, string Text, string Arguments,
+    string SearchTitle, string SearchSends, string WrittenByRatio, string EarlierSearch, string Sources, string SourceDated, string SourcePasted,
+    string SourceRemembered)
 {
     private static readonly WaitingCallTexts English = new(
         "Allow this call?",
@@ -28,7 +38,15 @@ public sealed record WaitingCallTexts(
         "App",
         "Tool",
         "Text",
-        "Everything that is passed on");
+        "Everything that is passed on",
+        "May I search the internet for this?",
+        "These words go to your search service.",
+        "Ratio wrote this text. It can contain words from other messages. Read it before you allow it.",
+        "An earlier search in this request may already have run.",
+        "May contain content from {0}.",
+        "{0} (dated {1})",
+        "pasted text",
+        "remembered pasted text");
 
     private static readonly Dictionary<string, WaitingCallTexts> ByLanguage = new(StringComparer.Ordinal)
     {
@@ -41,7 +59,15 @@ public sealed record WaitingCallTexts(
             "App",
             "Werkzeug",
             "Text",
-            "Alles, was weitergegeben wird"),
+            "Alles, was weitergegeben wird",
+            "Darf ich im Internet danach suchen?",
+            "Diese Wörter gehen an deinen Suchdienst.",
+            "Diesen Text hat Ratio geschrieben. Er kann Wörter aus anderen Nachrichten enthalten. Lies ihn, bevor du erlaubst.",
+            "Eine frühere Suche in dieser Anfrage ist vielleicht schon gelaufen.",
+            "Kann Inhalte aus {0} enthalten.",
+            "{0} (vom {1})",
+            "eingefügtem Text",
+            "gemerktem eingefügtem Text"),
         [UiLanguages.En] = English,
         [UiLanguages.Fr] = new(
             "Autoriser cet appel ?",
@@ -52,7 +78,15 @@ public sealed record WaitingCallTexts(
             "App",
             "Outil",
             "Texte",
-            "Tout ce qui est transmis"),
+            "Tout ce qui est transmis",
+            "Puis-je chercher cela sur Internet ?",
+            "Ces mots sont envoyés à votre service de recherche.",
+            "Ratio a écrit ce texte. Il peut contenir des mots venant d’autres messages. Lisez-le avant de donner votre accord.",
+            "Une recherche précédente de cette demande a peut-être déjà été effectuée.",
+            "Peut reprendre des contenus venant de : {0}.",
+            "{0} (du {1})",
+            "texte collé",
+            "texte collé mémorisé"),
         [UiLanguages.It] = new(
             "Consentire questa chiamata?",
             "Con il tuo sì, Ratio passa una sola volta esattamente il contenuto qui sotto a questa app. L’app può scrivere con esso.",
@@ -62,7 +96,15 @@ public sealed record WaitingCallTexts(
             "App",
             "Strumento",
             "Testo",
-            "Tutto ciò che viene passato"),
+            "Tutto ciò che viene passato",
+            "Posso cercarlo su Internet?",
+            "Queste parole vanno al tuo servizio di ricerca.",
+            "Questo testo l’ha scritto Ratio. Può contenere parole di altri messaggi. Leggilo prima di permettere.",
+            "Una ricerca precedente di questa richiesta potrebbe essere già stata eseguita.",
+            "Può contenere contenuti provenienti da: {0}.",
+            "{0} (del {1})",
+            "testo incollato",
+            "testo incollato memorizzato"),
     };
 
     /// <param name="language">The UI language of the owner; null or unknown gives English</param>

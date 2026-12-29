@@ -372,7 +372,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         lock (_sync)
         {
-            _askedToWrite |= !pending.Reads;
+            _askedToWrite |= !pending.Reads && pending.Plain?.Template != ConfirmationTemplate.VisusSearch;
             if (_pending.All(waiting => waiting.Id != pending.Id))
             {
                 _pending.Add(pending);
@@ -428,7 +428,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         lock (_sync)
         {
-            return _callNotices.Any(notice => notice.Kind == CallNoticeKind.OutcomeUnknown
+            return _callNotices.Any(notice => notice.Kind is CallNoticeKind.OutcomeUnknown or CallNoticeKind.SearchUnknown
                 && string.Equals(notice.App, app, StringComparison.Ordinal) && string.Equals(notice.Tool, tool, StringComparison.Ordinal));
         }
     }

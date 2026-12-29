@@ -28,7 +28,7 @@ export type CallNoticeKind =
   | 'JobOrderReleased'
   | 'JobForeignOrder'
   | 'JobInsertedValues'
-  | 'JobEmptyText';
+  | 'JobEmptyText' | 'SearchUnknown' | 'SearchRepeatRefused';
 export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
   | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked' | 'NeedsAsk'
@@ -185,6 +185,8 @@ export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
   Refused: 'ratio.call.refused',
   NotReached: 'ratio.call.not-reached',
   NotSent: 'ratio.call.not-sent',
+  SearchUnknown: 'ratio.call.search-unknown',
+  SearchRepeatRefused: 'ratio.call.search-repeat-refused',
   RepeatedWriteRefused: 'ratio.call.repeated-write-refused',
   JobNoModel: 'ratio.call.job-no-model',
   JobModelFailed: 'ratio.call.job-model-failed',

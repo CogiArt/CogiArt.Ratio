@@ -40,6 +40,7 @@ import {
   DECLINE_KEY,
   SEARCH_APPROVE_KEY,
   SEARCH_DECLINE_KEY,
+  SEARCH_EARLIER_KEY,
   SEARCH_TEMPLATE,
 } from '../../../domain/constants/confirm.constants';
 import { SearchSource } from '../../../domain/models/runs/search-source.interface';
@@ -297,6 +298,14 @@ export class ConversationLogComponent {
 
   declineKey(pending: PendingConfirmation): string {
     return pending.plain?.template === SEARCH_TEMPLATE ? SEARCH_DECLINE_KEY : DECLINE_KEY;
+  }
+
+  earlierKey(pending: PendingConfirmation): string {
+    if (pending.plain?.template === SEARCH_TEMPLATE) {
+      return SEARCH_EARLIER_KEY;
+    }
+
+    return pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run';
   }
 
   sourcesOf(line: CallLine): readonly SearchSource[] {

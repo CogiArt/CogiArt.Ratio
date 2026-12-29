@@ -169,8 +169,16 @@ Ratio that names Visus, then run Ratio's `setup.sh` again. Way back: `ratio-conn
 runs only after the owner's click. A yes in the chat never starts it. Ratio offers the search only while Visus lists it for this
 connection; without the right for it, the weather still works and the setup reports that a tool is open.
 
-A connection made before this release has not accepted the search yet. After the upgrade, accept it on the server with the accept step of
-`ratio-connect`; it is then set to "ask". Way back: set the tool to "off" in the settings.
+A connection made before this release has not accepted the search yet. After the upgrade, make it anew on the server:
+
+```
+ratio-connect visus --answer no
+ratio-connect visus --again
+ratio-owner --app-connection tools visus
+```
+
+The last command shows the tools and their state: the weather allowed, the search set to "ask". Way back to an older release: it does not
+show runs that hold a line of a search; the data stays.
 
 ## What Ratio brings
 

@@ -139,6 +139,9 @@ public sealed class OrchestrationToolset
     /// <summary>True when the offered tool is the search of a Visus connection (by the server name, never the owner's label).</summary>
     public bool Searches(string functionName) => _searchKeys.Contains(functionName);
 
+    /// <summary>True for the search of a Visus connection a setup made.</summary>
+    public bool SearchesOwn(string functionName) => Searches(functionName) && OfOwnApp(functionName);
+
     /// <summary>True when the offered tool's connection was made by a setup as one of Ratio's apps.</summary>
     public bool OfOwnApp(string functionName) => _ownKeys.Contains(functionName);
 

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -13,9 +14,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// single plain spaces only, none at an end, no control, format or otherwise invisible character) and without a name placeholder.
 /// Words are never cut or repaired: the card shows exactly what is sent.
 /// </summary>
-public static class SearchQuery
+public static partial class SearchQuery
 {
     private const char Space = ' ';
+
+    // The seven kinds of placeholders Auditus gives out, as a word of their own.
+    private const string PlaceholderPattern =
+        @"(?<![\p{L}\p{N}])(?:NAME|MAIL|TEL|URL|IBAN|AHV|REF)\p{Pd}[0-9]{4}(?:\p{Pd}[0-9])?s?(?![\p{L}\p{N}])";
 
     /// <param name="arguments">The model's arguments</param>
     /// <returns>Null when the call may wait for the click, else what the model is told</returns>
@@ -28,8 +33,11 @@ public static class SearchQuery
             return OrchestrationTexts.SearchWordsInvalid;
         }
 
-        return ReadableNames.HoldsPlaceholder(words) ? OrchestrationTexts.SearchWordsHoldPlaceholder : null;
+        return Placeholder().IsMatch(words.Normalize(NormalizationForm.FormKC)) ? OrchestrationTexts.SearchWordsHoldPlaceholder : null;
     }
+
+    [GeneratedRegex(PlaceholderPattern, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex Placeholder();
 
     private static bool IsPlain(string words) =>
         words.Length is > 0 and <= SearchProtocol.MaxQueryChars

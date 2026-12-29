@@ -195,7 +195,7 @@ public sealed class OrchestrationRunLoop(
     /// <summary>A call's result as the model gets it; a Dictor job tool's one also names its order or running job.</summary>
     private static JsonObject ForModel(string functionName, McpClientCallResult result, OrchestrationToolset toolset)
     {
-        var forModel = ToolResultForModel.Of(functionName, result, toolset.OfDictor(functionName));
+        var forModel = ToolResultForModel.Of(functionName, result, toolset.OfDictor(functionName), toolset.SearchesOwn(functionName));
         return toolset.AnswersDictorJob(functionName) ? DictorOrderReference.Add(forModel, result) : forModel;
     }
 
@@ -510,7 +510,6 @@ public sealed class OrchestrationRunLoop(
         var arguments = JsonSerializer.SerializeToNode(call.Parameters);
         if (state.Toolset.Searches(name) && SearchQuery.Refusal(arguments) is { } invalid)
         {
-            state.AddCallLine(CallLineKind.NotAsked, state.Toolset.TargetOf(name).App);
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, invalid));
         }
 
@@ -542,7 +541,7 @@ public sealed class OrchestrationRunLoop(
         }
 
         var (app, tool) = state.Toolset.TargetOf(name);
-        if (CallNotices.OfCall(app, tool, result) is { } notice)
+        if (CallNotices.OfCall(app, tool, result, state.Toolset.Searches(name)) is { } notice)
         {
             state.AddCallNotice(notice);
         }
@@ -619,10 +618,12 @@ public sealed class OrchestrationRunLoop(
     /// <summary>Adds the call's line and says whether the answer was withheld from the model.</summary>
     private static bool AddLine(OrchestrationRunState state, string functionName, string app, McpClientCallResult result)
     {
-        var forModel = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName));
+        var forModel = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName), state.Toolset.SearchesOwn(functionName));
         var withheld = forModel[ToolResultForModel.OutcomeKey]?.GetValue<string>() == ToolResultForModel.WithheldOutcome;
-        if (state.Toolset.Searches(functionName) && SearchAnswer.Read(result) is { } search)
+        if (state.Toolset.Searches(functionName))
         {
+            var search = SearchAnswer.Read(result)
+                ?? new SearchEnd(result.Outcome == McpClientCallOutcome.ToolError ? CallLineKind.AnswerError : CallLineKind.Looked, null);
             state.AddCallLine(search.Line, app, search.Sources);
             return withheld;
         }

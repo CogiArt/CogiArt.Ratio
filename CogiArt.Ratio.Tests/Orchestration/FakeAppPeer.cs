@@ -46,6 +46,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     private const string EventStreamType = "text/event-stream";
     private const string MethodKey = "method";
     private const string BearerPrefix = "Bearer ";
+    private const string SearchTool = "search_web";
     internal const string NoInputSchema = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
     internal const string ObjectSchema = "{\"type\":\"object\",\"properties\":{\"filter\":{\"type\":\"string\"}}}";
     private const string JobSchema = "{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\"}},\"required\":[\"jobId\"]}";
@@ -207,7 +208,14 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     }
 
     private static List<Tool> ReadTools(IReadOnlyList<string> names, string schema) =>
-        [.. names.Select(name => Tool(name, "Reads.", schema, readOnly: true))];
+        [.. names.Select(name => name == SearchTool ? Searching(schema) : Tool(name, "Reads.", schema, readOnly: true))];
+
+    private static Tool Searching(string schema)
+    {
+        var tool = Tool(SearchTool, "Searches.", schema, readOnly: false);
+        tool.Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, OpenWorldHint = true };
+        return tool;
+    }
 
     private static List<Tool> Tools() =>
     [

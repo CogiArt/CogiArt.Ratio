@@ -3,4 +3,5 @@
 export interface SearchSource {
   title: string;
   address: string;
+  host: string;
 }

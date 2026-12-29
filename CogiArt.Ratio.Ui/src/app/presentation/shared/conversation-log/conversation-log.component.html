@@ -35,7 +35,12 @@
           @if (sources.length > 0) {
             <ul class="ratio-call-sources">
               @for (source of sources; track $index) {
-                <li><a [href]="source.address" target="_blank" rel="noopener noreferrer">{{ source.title }}</a></li>
+                <li>
+                  <a [href]="source.address" target="_blank" rel="noopener noreferrer"><bdi>{{ source.title }}</bdi></a>
+                  @if (source.title !== source.host) {
+                    <span class="ratio-call-source-host">({{ source.host }})</span>
+                  }
+                </li>
               }
             </ul>
           }
@@ -51,7 +56,7 @@
         }
         @if (pending.earlierCallMayHaveRun) {
           <p class="ratio-confirm-warning" role="alert">
-            {{ (pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run') | translate: { app: pending.connectionName, tool: (toolTextKey(pending.toolName) | translate) } }}
+            {{ earlierKey(pending) | translate: { app: pending.connectionName, tool: (toolTextKey(pending.toolName) | translate) } }}
           </p>
         }
         <dl class="ratio-confirm-facts">

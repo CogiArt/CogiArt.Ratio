@@ -69,8 +69,8 @@ public static class SearchAnswer
     }
 
     private static List<SearchSource> Sources(JsonObject data) =>
-        data.Select(member => member.Value).OfType<JsonArray>()
-            .SelectMany(list => list.OfType<JsonObject>())
+        (data[SearchProtocol.ResultsKey] as JsonArray ?? [])
+            .OfType<JsonObject>()
             .Select(Source)
             .OfType<SearchSource>()
             .Take(SearchProtocol.MaxSources)
@@ -88,10 +88,11 @@ public static class SearchAnswer
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
         if (title.Length > SearchProtocol.MaxTitleChars)
         {
-            title = title[..SearchProtocol.MaxTitleChars];
+            var end = SearchProtocol.MaxTitleChars;
+            title = title[..(char.IsHighSurrogate(title[end - 1]) ? end - 1 : end)];
         }
 
-        return new SearchSource(title.Length == 0 ? link.Host : title, link.AbsoluteUri);
+        return new SearchSource(title.Length == 0 ? link.IdnHost : title, link.AbsoluteUri, link.IdnHost);
     }
 
     private static string? Text(JsonObject values, string name) =>

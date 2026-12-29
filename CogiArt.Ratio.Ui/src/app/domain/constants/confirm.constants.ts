@@ -2,7 +2,7 @@
 
 export type ConfirmationTemplate = 'DictorDraft' | 'DictorSaveDraft' | 'DictorReviseDraft' | 'VisusSearch';
 
-export const CONFIRMATION_TEMPLATE_KEYS: Readonly<Record<ConfirmationTemplate, { what: string; effect: string; content: string }>> = {
+export const CONFIRMATION_TEMPLATE_KEYS: Readonly<Record<ConfirmationTemplate, { what: string; effect: string; content?: string }>> = {
   DictorDraft: {
     what: 'ratio.confirm.plain.dictor-draft.what',
     effect: 'ratio.confirm.plain.dictor-draft.effect',
@@ -21,7 +21,6 @@ export const CONFIRMATION_TEMPLATE_KEYS: Readonly<Record<ConfirmationTemplate, {
   VisusSearch: {
     what: 'ratio.confirm.plain.visus-search.what',
     effect: 'ratio.confirm.plain.visus-search.effect',
-    content: 'ratio.confirm.plain.visus-search.content',
   },
 };
 
@@ -30,6 +29,7 @@ export const APPROVE_KEY = 'ratio.confirm.approve';
 export const DECLINE_KEY = 'ratio.confirm.decline';
 export const SEARCH_APPROVE_KEY = 'ratio.confirm.search-approve';
 export const SEARCH_DECLINE_KEY = 'ratio.confirm.search-decline';
+export const SEARCH_EARLIER_KEY = 'ratio.confirm.earlier-search';
 
 export const CONFIRMATION_FORM_KEYS: Readonly<Record<string, string>> = {
   letter: 'ratio.confirm.form.letter',

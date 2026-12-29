@@ -610,6 +610,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   argument as plain text, and exactly it is sent. Nothing on that card is resolved to a name.
 - The end of a search is a line of the conversation (`SearchAnswer`), with the http and https sources of its results. Titles are foreign
   text; the results reach the model only in the untrusted frame.
+- A source shows the host of its address (`IdnHost`) beside the title. The extracts of the search of a setup-made Visus connection skip
+  `InsertedValuesGuard` (they are pages of strangers); every other tool keeps it. An unclear end of a search has its own notice
+  (`SearchUnknown`), which speaks of no change in an app. Only the seven placeholder kinds of Auditus refuse search words.
 - Tests: `SearchApiTests`, `VisusPartnerTests`, `conversation-log.search.spec.ts`.
 
 ## Visus: nothing with an input without the click
