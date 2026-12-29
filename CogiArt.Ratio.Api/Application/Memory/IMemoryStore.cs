@@ -25,7 +25,9 @@ public interface IMemoryStore
 
     Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken);
+    /// <summary>Hands out the unoffered proposals of this conversation by its dose and every unoffered fact about the owner.</summary>
+    /// <param name="passProposalIds">The proposals of this pass in the order it named them</param>
+    Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken);
 
     Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken);
 
@@ -44,5 +46,7 @@ public interface IMemoryStore
 
     Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken);
 
-    Task<MemoryCurrent> CurrentAsync(int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken);
+    /// <param name="doseConversationId">The conversation whose waiting candidates are counted, or null to count none</param>
+    Task<MemoryCurrent> CurrentAsync(
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, Guid? doseConversationId, CancellationToken cancellationToken);
 }

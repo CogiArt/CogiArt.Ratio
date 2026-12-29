@@ -44,7 +44,7 @@
  * @param errorKey - The i18n key of the last failure, or null
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param visible - False while the shell shows another page (the main page stays alive, only hidden); when it turns true again, every
- * run that is not working and has cards or items in its memory part is read once, and only its memory part is replaced (no polling)
+ * run that is not working and has cards, items or a line or collecting card in its memory part is read once, and only its memory part is replaced (no polling)
  * @param restores - True where the page takes over the current conversation of the server at start and whenever the window becomes
  * visible again (set by the shell); the unsent text of the composer is not touched
  * @param openSettings - Emits the settings section a notice's button opens

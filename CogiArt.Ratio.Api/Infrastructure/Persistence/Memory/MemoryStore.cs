@@ -14,7 +14,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 /// replaced item withdrawn with the id of its successor, all in one save. A proposal is dropped when the owner has decided on its text before, whenever that was: an active or withdrawn item, a waiting, kept, changed or rejected card. Only a replaced item (and its card) and a lapsed card do not count, because the owner may go back to them. A change proposal whose replaced item was edited or withdrawn after the card was made is
 /// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired (under the owner lock) whenever candidates are listed, found, offered or the overview is read;
 /// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
-/// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. A conversation is offered at most <see cref="MemoryLimits.OffersPerConversation"/> proposals, oldest first, each once.
+/// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. Only proposals of the conversation itself are offered, at most <see cref="MemoryLimits.OffersPerConversation"/> as cards, each once, earlier unshown ones first and then in the order the pass named them; how many proposals the conversation has decides its dose (<see cref="MemoryDose"/>, never lower than one already stored), and from the collecting card on no further proposal is a card. Unoffered facts about the owner are all offered, from whatever conversation.
 /// </summary>
 /// <param name="db">Ratio's database context</param>
 /// <param name="clock">The time source</param>
@@ -100,28 +100,61 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return texts.Any(known => string.Equals(MemoryQuote.DuplicateKey(known), key, StringComparison.Ordinal));
     }
 
-    public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
-        locks.RunAsync(ownerId, () => OfferCoreAsync(ownerId, conversationId, cancellationToken), cancellationToken);
+    public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => OfferCoreAsync(ownerId, conversationId, passProposalIds, cancellationToken), cancellationToken);
 
-    private async Task<IReadOnlyList<MemoryCandidate>> OfferCoreAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken)
+    private async Task<MemoryOffer> OfferCoreAsync(
+        int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken)
     {
         await ExpireAsync(ownerId, cancellationToken);
+        ForgetUnchanged<MemoryCandidate>();
         var proposals = db.Set<MemoryCandidate>().Where(candidate => candidate.OwnerId == ownerId
             && candidate.Origin == MemoryCandidateOrigin.Proposed);
-        var free = MemoryLimits.OffersPerConversation
-            - await proposals.CountAsync(candidate => !candidate.IsOwnerFact && candidate.OfferedInConversation == conversationId, cancellationToken);
-        var open = proposals
-            .Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)
-            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id);
-        var offered = await open.Where(candidate => !candidate.IsOwnerFact).Take(Math.Max(0, free)).ToListAsync(cancellationToken);
-        offered.AddRange(await open.Where(candidate => candidate.IsOwnerFact).ToListAsync(cancellationToken));
+        var own = await proposals.Where(candidate => !candidate.IsOwnerFact && candidate.ConversationId == conversationId)
+            .ToListAsync(cancellationToken);
+        var dose = DoseOf(own);
+        var open = proposals.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null);
+        var free = dose == MemoryDose.Many
+            ? 0
+            : MemoryLimits.OffersPerConversation
+                - await proposals.CountAsync(candidate => !candidate.IsOwnerFact && candidate.OfferedInConversation == conversationId, cancellationToken);
+        var order = passProposalIds.ToList();
+        var offered = own.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)
+            .OrderBy(candidate => order.IndexOf(candidate.Id)).ThenBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
+            .Take(Math.Max(0, free))
+            .ToList();
+        var handedOutNow = own.Where(candidate => candidate.Dose is null
+                && (order.Contains(candidate.Id) || (candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)))
+            .ToList();
+        foreach (var candidate in handedOutNow)
+        {
+            candidate.Dose = dose;
+        }
+
+        var leftWithoutCard = handedOutNow.Any(candidate => candidate.Status == MemoryCandidateStatus.Waiting && !offered.Contains(candidate));
+
+        offered.AddRange(await open.Where(candidate => candidate.IsOwnerFact)
+            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
+            .ToListAsync(cancellationToken));
         foreach (var candidate in offered)
         {
             candidate.OfferedInConversation = conversationId;
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return offered;
+        return new MemoryOffer(offered, leftWithoutCard && dose != MemoryDose.Few ? dose : null);
+    }
+
+    private static MemoryDose DoseOf(IReadOnlyList<MemoryCandidate> own)
+    {
+        var counted = own.Count switch
+        {
+            <= MemoryLimits.DoseFewMax => MemoryDose.Few,
+            <= MemoryLimits.DoseNormalMax => MemoryDose.Normal,
+            _ => MemoryDose.Many,
+        };
+        var reached = own.Max(candidate => candidate.Dose);
+        return reached > counted ? reached.Value : counted;
     }
 
     public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>
@@ -387,18 +420,26 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             .Select(group => new { group.Key.Kind, group.Key.Status, Count = group.Count() })
             .ToListAsync(cancellationToken))
             .ToLookup(row => row.Kind);
+        var dosed = (await proposals.Where(candidate => candidate.Dose != null).GroupBy(candidate => new { candidate.Dose, candidate.Status })
+            .Select(group => new { group.Key.Dose, group.Key.Status, Count = group.Count() })
+            .ToListAsync(cancellationToken))
+            .ToLookup(row => row.Dose!.Value);
         var byKind = Enum.GetValues<MemoryKind>().Select(kind => KindCounts(kind, grouped[kind].ToDictionary(row => row.Status, row => row.Count))).ToList();
         var counts = new MemoryCounts(byKind.Sum(row => row.Proposed), byKind.Sum(row => row.Kept), byKind.Sum(row => row.Rejected), byKind.Sum(row => row.Expired));
         var activeTexts = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.Text);
         var texts = items.ToDictionary(item => item.Id, item => item.Text);
         var activeQuotes = items.Where(item => item.Status == MemoryItemStatus.Active).ToDictionary(item => item.Id, item => item.OriginQuote);
         var itemViews = items.Select(item => MemoryItemView.Of(item, item.SupersededById is { } successor ? texts.GetValueOrDefault(successor) : null)).ToList();
-        return new MemoryOverview(itemViews, candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes)).ToList(), counts,
-            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes)).ToList(), byKind);
+        return new MemoryOverview(itemViews, candidates.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes) with
+            {
+                ConversationId = candidate.Status == MemoryCandidateStatus.Waiting ? candidate.ConversationId : null,
+            }).ToList(), counts,
+            expired.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes)).ToList(), byKind,
+            Enum.GetValues<MemoryDose>().Select(dose => DoseCounts(dose, dosed[dose].ToDictionary(row => row.Status, row => row.Count))).ToList());
     }
 
     public async Task<MemoryCurrent> CurrentAsync(
-        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken)
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, Guid? doseConversationId, CancellationToken cancellationToken)
     {
         var now = Now();
         var waiting = candidateIds.Count == 0
@@ -412,7 +453,17 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             : await db.Set<MemoryItem>().AsNoTracking()
                 .Where(item => item.OwnerId == ownerId && item.Status == MemoryItemStatus.Active && itemIds.Contains(item.Id))
                 .ToListAsync(cancellationToken);
-        return new MemoryCurrent(waiting, active);
+        if (doseConversationId is not { } conversationId)
+        {
+            return new MemoryCurrent(waiting, active);
+        }
+
+        var inConversation = db.Set<MemoryCandidate>().Where(candidate => candidate.OwnerId == ownerId && candidate.ConversationId == conversationId
+            && candidate.Status == MemoryCandidateStatus.Waiting && candidate.ExpiresUtc > now);
+        var unshown = await inConversation.CountAsync(
+            candidate => candidate.Origin == MemoryCandidateOrigin.Proposed && !candidate.IsOwnerFact && candidate.OfferedInConversation == null,
+            cancellationToken);
+        return new MemoryCurrent(waiting, active, unshown, await inConversation.CountAsync(cancellationToken));
     }
 
     private async Task<List<MemoryItem>> ActiveTrackedAsync(int ownerId, CancellationToken cancellationToken)
@@ -456,6 +507,19 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return new MemoryKindCounts(
             kind, byStatus.Values.Sum(), Of(MemoryCandidateStatus.Accepted) + Of(MemoryCandidateStatus.Changed), Of(MemoryCandidateStatus.Rejected),
             Of(MemoryCandidateStatus.Expired));
+    }
+
+    private static MemoryDoseCounts DoseCounts(MemoryDose dose, IReadOnlyDictionary<MemoryCandidateStatus, int> byStatus)
+    {
+        var (min, max) = dose switch
+        {
+            MemoryDose.Few => (1, (int?)MemoryLimits.DoseFewMax),
+            MemoryDose.Normal => (MemoryLimits.DoseFewMax + 1, MemoryLimits.DoseNormalMax),
+            _ => (MemoryLimits.DoseNormalMax + 1, null),
+        };
+        return new MemoryDoseCounts(
+            dose, min, max, byStatus.Values.Sum(),
+            byStatus.GetValueOrDefault(MemoryCandidateStatus.Accepted) + byStatus.GetValueOrDefault(MemoryCandidateStatus.Changed));
     }
 
     private static IReadOnlyList<string>? ValidKeywords(MemoryKind kind, IReadOnlyList<string>? given, IReadOnlyList<string> stored)

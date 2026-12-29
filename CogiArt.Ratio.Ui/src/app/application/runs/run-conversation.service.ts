@@ -528,7 +528,7 @@ export class RunConversationService {
 
   reloadShownMemory(): void {
     for (const run of this.runs()) {
-      if (run.memory.offered.length > 0 || run.memory.stored.length > 0) {
+      if (run.memory.offered.length > 0 || run.memory.stored.length > 0 || run.memory.dose) {
         this.reloadMemory(run.id);
       }
     }

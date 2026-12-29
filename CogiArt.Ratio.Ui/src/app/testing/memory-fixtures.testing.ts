@@ -52,7 +52,7 @@ export function memoryItem(changes: Partial<MemoryItem> = {}): MemoryItem {
 }
 
 export function memoryOverview(items: MemoryItem[] = [], candidates: MemoryCandidate[] = [], expired: MemoryCandidate[] = []): MemoryOverview {
-  return { items, candidates, expired, counts: { proposed: candidates.length, kept: 0, rejected: 0, expired: expired.length }, countsByKind: kindCounts() };
+  return { items, candidates, expired, counts: { proposed: candidates.length, kept: 0, rejected: 0, expired: expired.length }, countsByKind: kindCounts(), countsByDose: [] };
 }
 
 export function anchoredCandidate(changes: Partial<MemoryCandidate> = {}): MemoryCandidate {

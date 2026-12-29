@@ -889,7 +889,7 @@ public class MemoryPassTests
         context.Add(new MemoryCandidate
         {
             Id = id, OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "q",
-            Origin = origin, ConversationId = Guid.NewGuid(), Status = status, CreatedUtc = now,
+            Origin = origin, ConversationId = Conversation, Status = status, CreatedUtc = now,
             DecidedUtc = status == MemoryCandidateStatus.Waiting ? null : now, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
         });
         await context.SaveChangesAsync();

@@ -63,3 +63,22 @@
   font-size: var(--fontSizeSmall);
   color: var(--colorLabel);
 }
+
+.ratio-run-memory-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spaceSm);
+}
+
+.ratio-run-memory-collect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spaceSm);
+  padding: var(--spaceSm);
+}
+
+.ratio-run-memory-open {
+  font-size: var(--fontSizeSmall);
+}

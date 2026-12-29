@@ -1,13 +1,14 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Domain.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// Brings the memory part of a run's view up to date: the run keeps only the ids of what its pass offered, stored and read; on every
 /// read the offered cards stay only while they still wait, the stored and read items only while they are still active (a stored item
-/// shows its current text), and a contradiction hint only while both its items are active. Cap, incomplete and command-discarded flags stay as the pass left them. When the store cannot be read, <see cref="Unavailable"/> keeps those flags and drops what cannot be checked.
+/// shows its current text), and a contradiction hint only while both its items are active, and the number of the line or collecting card is counted anew. Cap, incomplete and command-discarded flags stay as the pass left them. When the store cannot be read, <see cref="Unavailable"/> keeps those flags and drops what cannot be checked.
 /// </summary>
 public static class RunMemoryCurrent
 {
@@ -33,11 +34,17 @@ public static class RunMemoryCurrent
             Stored = memory.Stored.Where(item => active.ContainsKey(item.Id)).Select(item => MemoryItemView.Of(active[item.Id])).ToList(),
             MayContradict = memory.MayContradict
                 .Where(hint => active.ContainsKey(hint.StoredItemId) && active.ContainsKey(hint.OldItemId)).ToList(),
+            DoseCount = memory.Dose switch
+            {
+                MemoryDose.Normal => current.UnshownProposals,
+                MemoryDose.Many => current.WaitingInConversation,
+                _ => 0,
+            },
         };
     }
 
     /// <summary>The part when the store could not be read: state Unavailable, the flags of the pass kept, every card, item and hint dropped (none can be verified).</summary>
     /// <param name="memory">The memory part as the run holds it</param>
     public static RunMemoryView Unavailable(RunMemoryView memory) =>
-        memory with { State = RunMemoryState.Unavailable, ActiveItems = [], Offered = [], Stored = [], MayContradict = [] };
+        memory with { State = RunMemoryState.Unavailable, ActiveItems = [], Offered = [], Stored = [], MayContradict = [], Dose = null, DoseCount = 0 };
 }

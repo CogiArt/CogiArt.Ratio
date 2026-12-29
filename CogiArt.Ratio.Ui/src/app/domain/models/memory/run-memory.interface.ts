@@ -4,7 +4,7 @@ import { ActiveItem } from './active-item.interface';
 import { MemoryContradiction } from './memory-contradiction.interface';
 import { MemoryCandidate } from './memory-candidate.interface';
 import { MemoryItem } from './memory-item.interface';
-import { RunMemoryState } from '../../constants/memory.constants';
+import { MemoryDose, RunMemoryState } from '../../constants/memory.constants';
 
 export interface RunMemory {
   state: RunMemoryState;
@@ -17,4 +17,6 @@ export interface RunMemory {
   commandDiscarded: boolean;
   selectionCapped: boolean;
   pastedKeywordsSkipped: boolean;
+  dose?: MemoryDose | null;
+  doseCount?: number;
 }

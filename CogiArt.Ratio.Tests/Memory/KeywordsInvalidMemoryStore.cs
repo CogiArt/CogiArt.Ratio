@@ -30,8 +30,8 @@ internal sealed class KeywordsInvalidMemoryStore(IMemoryStore inner) : IMemorySt
     public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
         inner.AddCandidateAsync(candidate, cancellationToken);
 
-    public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
-        inner.OfferAsync(ownerId, conversationId, cancellationToken);
+    public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken) =>
+        inner.OfferAsync(ownerId, conversationId, passProposalIds, cancellationToken);
 
     public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>
         Task.FromResult(new MemoryActivationResult(MemoryOutcome.KeywordsInvalid, null));
@@ -54,6 +54,6 @@ internal sealed class KeywordsInvalidMemoryStore(IMemoryStore inner) : IMemorySt
     public Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken) => inner.OverviewAsync(ownerId, cancellationToken);
 
     public Task<MemoryCurrent> CurrentAsync(
-        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken) =>
-        inner.CurrentAsync(ownerId, candidateIds, itemIds, cancellationToken);
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, Guid? doseConversationId, CancellationToken cancellationToken) =>
+        inner.CurrentAsync(ownerId, candidateIds, itemIds, doseConversationId, cancellationToken);
 }

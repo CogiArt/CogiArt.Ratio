@@ -9,6 +9,7 @@
  * loopback Dictor, else the sentence to look in Dictor (also while the mode is unknown, after a refused jump and without an address);
  * a change of which one is shown holds the card buttons.
  * Also that Dictor asked back, the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
+ * The line or collecting card for the conversation's further proposals shows only under the newest run that has it; after an answered card that run is read again.
  * On a card without plain words Allow rests, focusable and saying why, until its arguments are measured and nothing of them is hidden
  * or all was shown once; a click on a resting Allow does nothing. Decline never rests.
  * In a restricted session (opened with a recovery code) a card has no Allow, only Decline, and says so; a change of the restriction
@@ -27,11 +28,13 @@
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole, KcChatLineComponent } from '@cogiart/common/bar';
 import { KcRefuseHeldKeyDirective, KcSessionRestrictionService, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
 import { KcItemJumpService } from '@cogiart/common/frame';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { KcMarkdownComponent } from '@cogiart/common/markdown';
 import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
@@ -61,6 +64,7 @@ import {
 } from '../../../domain/constants/run.constants';
 import { TOOL_NAME_KEYS, UNKNOWN_TOOL_NAME_KEY } from '../../../domain/constants/tool-names.constants';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
+import { PANEL_URL } from '../../../domain/constants/app-paths.constants';
 import { CallLine } from '../../../domain/models/runs/call-line.interface';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
@@ -129,6 +133,10 @@ export class ConversationLogComponent {
   private readonly placeholders = computed(() =>
     placeholderNumbers(this.conversation.runs().flatMap((run) => run.messages.map((message) => message.text))),
   );
+  protected readonly doseRunId = computed(() => [...this.conversation.runs()].reverse().find((run) => run.memory.dose)?.id);
+  private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
+  // A frame's chat window and the panel of the client cannot open a page of this app.
+  protected readonly memoryLinkable = this.outside?.chat === undefined && !(this.hosted() && inject(Router).url.startsWith(PANEL_URL));
   private readonly itemCount = computed(() =>
     this.conversation.runs().reduce(
       (count, run) =>
@@ -141,6 +149,7 @@ export class ConversationLogComponent {
         (this.conversation.decisions()[run.id]?.length ?? 0) +
         run.memory.offered.length +
         run.memory.stored.length +
+        (run.memory.doseCount ? 1 : 0) +
         (run.status === STOPPED ? 1 : 0),
       0,
     ) + (this.aboutMe() === null ? 0 : 1),
@@ -152,6 +161,11 @@ export class ConversationLogComponent {
     if (!last?.aboutMeOffered || this.conversation.working() || this.conversation.waiting()) return null;
     return last.conversationId ?? null;
   });
+
+  protected recount(): void {
+    const runId = this.doseRunId();
+    if (runId) this.conversation.reloadMemory(runId);
+  }
 
   constructor() {
     afterRenderEffect(() => {

@@ -10,4 +10,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// </summary>
 /// <param name="WaitingCandidateIds">The named candidates that still wait</param>
 /// <param name="ActiveItems">The named items that are still active, as stored now</param>
-public sealed record MemoryCurrent(IReadOnlyCollection<Guid> WaitingCandidateIds, IReadOnlyList<MemoryItem> ActiveItems);
+/// <param name="UnshownProposals">Waiting proposals of the asked conversation that were never shown as a card (facts not counted)</param>
+/// <param name="WaitingInConversation">All waiting candidates of the asked conversation</param>
+public sealed record MemoryCurrent(
+    IReadOnlyCollection<Guid> WaitingCandidateIds, IReadOnlyList<MemoryItem> ActiveItems, int UnshownProposals = 0, int WaitingInConversation = 0);

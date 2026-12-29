@@ -125,8 +125,8 @@ public class MemoryRunViewCurrentTests
         await using var scope = bed.Factory.Services.CreateAsyncScope();
         var store = scope.ServiceProvider.GetRequiredService<IMemoryStore>();
 
-        var own = await store.CurrentAsync(SingleOwnerId.OwnerId, [], [item], CancellationToken.None);
-        var foreign = await store.CurrentAsync(OtherOwnerId, [], [item], CancellationToken.None);
+        var own = await store.CurrentAsync(SingleOwnerId.OwnerId, [], [item], null, CancellationToken.None);
+        var foreign = await store.CurrentAsync(OtherOwnerId, [], [item], null, CancellationToken.None);
 
         own.ActiveItems.Select(row => row.Id).ShouldBe([item]);
         foreign.ActiveItems.ShouldBeEmpty();
