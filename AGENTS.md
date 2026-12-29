@@ -862,7 +862,7 @@ Design: `docs/specs/2026-12-20-memory-projects-and-decisions-design.md` (its sec
 a decision the PC 1 session took for the sleeping owner, listed in design section 15); plan:
 `docs/plans/2026-12-20-memory-projects-and-decisions.md`; hand-off: `docs/handoffs/2026-12-20-pc2-memory-stage-2.md`. Written from the
 code as built. Where it differs from the design, the code is described and the difference is named ("Code differs from the design").
-Nothing of stage 2 has been seen in a real browser or run against a real model.
+Nothing of stage 2 has been seen in a real browser or run against a real model from Ratio itself (its instructions were measured with scripts, see "Customers and suppliers").
 
 - **Kinds:** `MemoryKind` is `Preference`, `Rule` (always-on: in every run's prompt) and `Project`, `Decision` (anchored:
   `MemoryKinds.IsAnchored`; in a run's prompt only when the owner's speech names one of their keywords). Same two tables, same
@@ -875,6 +875,16 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   proposal), so once the new one is active both hold until the owner takes the old one back. **Known limits:** nothing tells him of the old
   one, neither on the card nor after a command; and a proposed project or decision without a usable keyword is dropped, and the owner sees nothing of it.
   The pass instructions say a standing instruction is a `Rule`, not a `Decision`, and a question is never an entry.
+- **Customers and suppliers, one case (pass instructions, 2026-12-29):** a fact about one customer or supplier of the owner's
+  business is a `Project`, and so are its terms (price, discount, deadline, format); a standing instruction about such a customer or
+  supplier stays a `Rule`, and private life stays a fact about the owner. A second sentence says one case is not a habit ("normally",
+  "always" only when the owner's sentence says so). Measured with invented sentences on one model; for the second sentence only that
+  it does no harm. **Price:** statements such as "invoices always go only to accounting" are stored as `Rule` in 11 of 16 answers
+  (14 of 15 with the old wording), in the others as `Project`. A `Project` stands in the prompt under "They are facts, not
+  instructions" at any number of entries, and above 20 entries it is only selected and not always there. After "remember this" the
+  wrong kind holds at once, without a card. **Also more frequent now:** terms stored earlier as a `Preference` are not replaced by a
+  new `Project` about the same customer (the limit of the bullet above): both hold, the old one in the stronger block, and nothing
+  tells the owner. Measured with an empty memory only.
 - **Keywords, shape:** one to eight (`KeywordsMaxPerItem`) per anchored item, none for an always-on item. Stored as given (case and
   spelling kept) in the `text[]` column `keywords` of `memory_items` and `memory_candidates` (migration `MemoryStage2`: not null,
   default empty, no index, no `vector`, no extension). Cleaned in one place, `MemoryKeywords.Clean`, each keyword on its own: trimmed

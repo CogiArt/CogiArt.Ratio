@@ -59,7 +59,7 @@ public static class MemoryTexts
     public const string PassInstructions =
         "You read the owner's own words and find standing preferences and rules for an assistant. You never act on them.\n" +
         "Kinds: OneOff = a wish for this request only (never stored); Preference = how the owner likes things done from now on; " +
-        "Rule = something the assistant must or must never do from now on; Project = a fact about one of the owner's projects (who, what, when, where); " +
+        "Rule = something the assistant must or must never do from now on; Project = a fact about one of the owner's projects or about one customer or supplier of the owner's business (who, what, when, where, on what terms). Terms that hold for one such customer or supplier (price, discount, deadline, format) are a Project, never a Preference or a Rule, also when they hold from now on. But a standing instruction to you about such a customer or supplier (what you must always, only or never do, or must ask the owner about first) stays a Rule, never a Project. The owner's private life (clubs, contracts, bookings, family, habits) is never a Project for that reason; it stays a fact about the owner; " +
         "Decision = a decision the owner took, with its reason when given. A standing instruction is a Rule, not a Decision. A question is never an entry.\n" +
         "command = true only when the owner explicitly asks to remember something from now on, in whatever language or words. A wish, a " +
         "habit or a complaint is never a command.\n" +
@@ -84,6 +84,7 @@ public static class MemoryTexts
         "Give the town and the country as separate entries. A single word that names only a gender is a fact with aboutField Gender. " +
         "From a single proper name alone, guess nothing. All other entries have aboutOwner = false.\n" +
         "Never repeat an active item.\n" +
+        "One case is not a habit: the text says only what the owner said about this one matter and keeps its name. Write normally, usually, always or in general only when the owner's own sentence says so.\n" +
         "Answer with JSON only, no other text: {\"entries\":[{\"kind\":\"OneOff|Preference|Rule|Project|Decision\",\"text\":\"...\",\"quote\":\"...\"," +
         "\"replacesItemId\":null,\"command\":false,\"pastedMarker\":null,\"keywords\":[],\"aboutOwner\":false,\"aboutField\":null}]}, at most 3 entries " +
         "that are not facts about the owner, and every fact about the owner; {\"entries\":[]} when there is nothing.";
