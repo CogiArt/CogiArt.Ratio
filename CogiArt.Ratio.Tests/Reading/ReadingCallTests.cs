@@ -36,6 +36,20 @@ public class ReadingCallTests
         read.Matters.ShouldBe([new LongTurnMatter(1, "Tax return", GuessTurn.Year)]);
     }
 
+    [TestCase("die Steuererklärung muss ich noch machen")]
+    [TestCase("«Die Steuererklärung muss ich noch machen!»")]
+    [TestCase("... die Steuererklärung muss ich noch machen?!")]
+    public void Punctuation_at_the_edges_does_not_hide_a_repeated_message(string matter)
+    {
+        var answer = ReadingBedMatters(matter);
+
+        LongTurnCall.Read(answer, ["Die Steuererklärung muss ich noch machen."]).ShouldNotBeNull().Matters.ShouldBeEmpty();
+        LongTurnCall.Read(ReadingBedMatters("Steuererklärung."), ["Die Steuererklärung muss ich noch machen."])
+            .ShouldNotBeNull().Matters.ShouldHaveSingleItem().Matter.ShouldBe("Steuererklärung.");
+    }
+
+    private static string ReadingBedMatters(string matter) => ReadingBed.Matters((1, matter));
+
     [Test]
     public void The_first_question_numbers_one_message_per_line()
     {

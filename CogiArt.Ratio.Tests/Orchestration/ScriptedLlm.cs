@@ -36,6 +36,9 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 
     internal string ResolvedModelId { get; set; } = ModelId;
 
+    /// <summary>Runs at every resolution, so a test can act between two steps of a caller.</summary>
+    internal Action? OnResolve { get; set; }
+
     /// <summary>The answer when no scripted step is left.</summary>
     internal string DefaultText { get; init; } = DefaultAnswer;
 
@@ -121,5 +124,9 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
     public Task<ConfiguredLlm?> ResolveForTaskAsync(string taskKey, CancellationToken cancellationToken) =>
         PassModel is not null && string.Equals(taskKey, RatioLlmTaskKeys.MemoryPass, StringComparison.Ordinal) ? PassModel.Resolve() : Resolve();
 
-    internal Task<ConfiguredLlm?> Resolve() => Task.FromResult(HasModel ? new ConfiguredLlm(this, ResolvedModelId, ProviderName: ResolvedName) : null);
+    internal Task<ConfiguredLlm?> Resolve()
+    {
+        OnResolve?.Invoke();
+        return Task.FromResult(HasModel ? new ConfiguredLlm(this, ResolvedModelId, ProviderName: ResolvedName) : null);
+    }
 }

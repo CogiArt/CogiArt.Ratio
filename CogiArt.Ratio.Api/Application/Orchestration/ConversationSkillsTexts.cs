@@ -25,7 +25,8 @@ public static class ConversationSkillsTexts
 
     public const string Deleting =
         "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
-        "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht.";
+        "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht, " +
+        "außer offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
     public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Darf ich fragen?"];
@@ -41,9 +42,13 @@ public static class ConversationSkillsTexts
         CultureInfo.InvariantCulture,
         $"{(keptDays is { } days ? string.Format(CultureInfo.InvariantCulture, RetentionKnown, days) : RetentionUnknown)}" +
         $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
+        $"Anders die Vermutungen aus dem wöchentlichen Nachlesen: Eine offene verschwindet auch mit ihrem Gespräch; " +
+        $"abgelehnte sind dort nicht einzeln aufgeführt und werden nach {ReadingLimits.DeclinedMinDays} Tagen gelöscht, " +
+        $"oder nach der Aufbewahrungszeit der Gespräche, wenn diese länger ist. " +
         $"Ein Protokoll der Aktionen ohne Inhalte bleibt {ActionRecordLimits.RetentionDays} Tage; " +
         $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +
         $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» " +
-        $"mit «Ja, gern» erlaubt oder ausdrücklich zum Merken verlangt wird; " +
-        $"auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.");
+        $"mit «Ja, gern» erlaubt, auf der Karte einer Vermutung " +
+        $"mit «Ja, merken» bestätigt oder ausdrücklich zum Merken verlangt wird; " +
+        $"auch nicht übernommene Vorschläge (nicht die Vermutungen) bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.");
 }

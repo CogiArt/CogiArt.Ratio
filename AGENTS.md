@@ -1035,14 +1035,17 @@ browser with stubbed answers, never with the real API behind it.
   reading alone. A later kind of reading gets its own switch, off by default, and never runs on this one. Nothing is built for it.
   The owner id is always 1, so the consent is bound to the owner row (`owner_created_utc` = `owner_account.created_utc`): with no
   row or another one the switch is off, and the guesses of an earlier owner are not listed, sent or counted and are deleted at the
-  next tidying or turning on. `--reset-owner` and the way back from the house replace the row, so both turn it off; a password
-  change, a sign-in, a restart and pairing with a house keep it. Every reader of the switch goes through
-  `ReadingStore.LongTurnSwitchAsync`.
+  next tidying or turning on, with the runs of the evidence locked first in the order of their ids, as for delete all. Only the
+  readings since the owner row was created show and count, also for the seven days. `--reset-owner` and the way back from the
+  house replace the row, so both turn it off; a password change, a sign-in, a restart and pairing with a house keep it. Every
+  reader of the switch goes through `ReadingStore.LongTurnSwitchAsync`.
 - **What goes in** (`ReadingMessages`): the owner's message of a run that was answered (status `Answered` with a text of Ratio; a
   stopped run that had written a text before a tool call stays out), sent after the switch was turned on and after the start of
-  the last completed reading (messages of a failed or cancelled one stay unread and come along next time), every segment `Speech`, at most 1,500 characters, one line each. Newest first, 40 per call, 3 calls;
-  the rest is only counted and is not read later. No usable message: no call. Messages of conversations that expired or were
-  deleted are gone.
+  the last completed reading, every segment `Speech`, at most 1,500 characters, one line each. Newest first, 40 per call, 3 calls;
+  the rest is only counted and is not read later. No usable message: no call. Messages of a failed or cancelled reading come along
+  only while they are among the newest 120, their conversation is unexpired and the switch has the same beginning. Messages of
+  conversations that expired or were deleted are gone.
+- A message with a candidate goes to the provider a second time in the same reading, with the second question.
 - **Calls** (`ReadingModel`): the model of the task `memory-pass`, the fixed instructions of `ReadingInstructions`, no tools, no
   history. 300 s and 8,000 tokens for the first call, 120 s and 3,000 for the second question. A failed, late, cut or malformed
   first answer fails the whole reading (its messages come along with the next one, seven days later); such a second answer throws
@@ -1055,11 +1058,13 @@ browser with stubbed answers, never with the real API behind it.
   10 candidates per reading get the second question, with at most 100 entries (guesses of this
   reading, stored guesses newest first, then active projects not pasted and no fact about the owner, newest first). A candidate
   whose matter equals a waiting or declined guess is dropped without a call.
-- **Stored** (`memory_guesses`, `memory_guess_evidence`, `memory_readings`, `memory_long_turn_switches`; migration `LongTurnQuestion`):
-  matter, turn and run id, never a message. Storing is one transaction under the owner lock that checks the switch and its beginning
-  and locks each evidence run. Evidence goes by cascade with its run, however the run is deleted; a trigger then drops the waiting
-  guess. Declined guesses carry no evidence and are removed after the retention or 92 days, whichever is longer. Records (counts,
-  tokens, outcome, no content) are kept 400 days. Logs hold counts and exception types.
+- **Stored** (`memory_guesses`, `memory_guess_evidence`, `memory_readings`, `memory_long_turn_switches`; migration
+  `LongTurnQuestion`): matter, turn, run and conversation id; no column takes a message, and a matter that is the whole message
+  (punctuation at the edges aside) or over six words is thrown away, so only a short part of a message can stand in a matter.
+  Storing is one transaction under the owner lock that checks the switch and its beginning and locks each evidence run. Evidence
+  goes by cascade with its run, however the run is deleted; a trigger then drops the waiting guess. Declined guesses carry no
+  evidence and are removed after the retention or 92 days, whichever is longer. Records (counts, tokens, outcome, no content) are
+  kept 400 days. Logs hold counts and exception types.
 - **Shown:** at most two new guesses in seven days. A waiting guess whose conversation is gone or hidden by
   expiry is not listed, not counted and not an entry of the second question. The icon (`guesses`) counts the shown ones; the state
   counts shown, waiting (not yet shown) and declined. Delete all removes the declined ones at once too.
@@ -1072,17 +1077,17 @@ browser with stubbed answers, never with the real API behind it.
   keywords the matter and its words of four or more characters, quote the message cut at 1,000 characters. An edited matter that
   was not typed or dictated makes the item's origin pasted.
 - **Known limits:** forbidden subjects are kept out of what is stored, not out of what is sent. The second question with one
-  message, as used here, was only explored, not measured with marks (section 16 of the design measured exactly three messages). The second question was measured
-  with English entries and these state words only for `active` and `declined`; the matter stays in the owner's language. A reading
-  that keeps failing sends the same messages once in seven days. Yes, no and delete all lock the runs behind the evidence first,
-  in the order of their ids, and storing takes them in that order, as a deletion locks the run before the evidence. The bulk
-  deletion by expiry locks its runs in an order Ratio does not set: a deadlock with an answer or a storing that spans several
-  conversations stays possible; PostgreSQL then ends one of the two, which fails and can be repeated.
-- **On the memory page:** `ratio-memory-guesses` (the shown guesses, nothing while there is none) and `ratio-weekly-reading` (the switch,
-  off by default, moved only by the server's answer; no switch while the state is unknown) share `LongTurnStore`, provided by the page.
-  `guess-card` is the third memory editor under rule 6 (`textKind`, `rule6-speech-origin.guard.spec.ts`). The number at the navigation
-  and on the start page is waiting candidates plus shown guesses. An untouched guess is no unsaved input; an edited matter or a chosen
-  month is.
+  message, as used here, was only explored, not measured with marks (section 16 of the design measured exactly three messages).
+  The second question was measured with English entries and these state words only for `active` and `declined`; the matter stays
+  in the owner's language. A reading that keeps failing sends the same messages once in seven days. Yes, no and delete all lock
+  the runs behind the evidence first, in the order of their ids, and storing takes them in that order, as a deletion locks the run
+  before the evidence. The bulk deletion by expiry locks its runs in an order Ratio does not set: a deadlock with an answer or a
+  storing that spans several conversations stays possible; PostgreSQL then ends one of the two, which fails and can be repeated.
+- **On the memory page:** `ratio-memory-guesses` (the shown guesses, nothing while there is none) and `ratio-weekly-reading` (the
+  switch, off by default, moved only by the server's answer; no switch while the state is unknown) share `LongTurnStore`, provided
+  by the page. `guess-card` is the third memory editor under rule 6 (`textKind`, `rule6-speech-origin.guard.spec.ts`). The number
+  at the navigation and on the start page is waiting candidates plus shown guesses. An untouched guess is no unsaved input; an
+  edited matter or a chosen month is.
 
 ## Styling (the rule of Auditus and Dictor, owner 2026-12-13)
 

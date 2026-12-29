@@ -14,6 +14,7 @@ public interface IReadingStore
     /// <summary>Turns the reading on or off; turning on while it is on keeps the beginning. Only the owner's route calls it.</summary>
     Task SetLongTurnSwitchAsync(int ownerId, bool enabled, CancellationToken cancellationToken);
 
+    /// <summary>The last reading of the present owner; earlier owners' readings never count, here and in the two below.</summary>
     Task<MemoryReading?> LastReadingAsync(int ownerId, CancellationToken cancellationToken);
 
     /// <summary>The last reading that sent at least one call, whatever its outcome.</summary>
@@ -30,10 +31,10 @@ public interface IReadingStore
     /// <summary>Every guess of the owner, newest first.</summary>
     Task<IReadOnlyList<MemoryGuess>> GuessesAsync(int ownerId, CancellationToken cancellationToken);
 
-    /// <summary>The shown guesses that wait, oldest first.</summary>
     /// <summary>The evidence of the owner's guesses.</summary>
     Task<IReadOnlyList<MemoryGuessEvidence>> EvidenceAsync(int ownerId, CancellationToken cancellationToken);
 
+    /// <summary>The shown guesses that wait, oldest first.</summary>
     Task<IReadOnlyList<GuessWithEvidence>> ShownAsync(int ownerId, CancellationToken cancellationToken);
 
     /// <summary>

@@ -56,10 +56,31 @@ public static class LongTurnCall
         var line = MemoryQuote.Normalize(matter);
         return line.Length is 0 or > ReadingLimits.MatterMaxChars
             || line.Split(' ').Length > ReadingLimits.MatterMaxWords
-            || MemoryQuote.DuplicateKey(line) == MemoryQuote.DuplicateKey(messages[index])
+            || Bare(line) == Bare(messages[index])
                 ? null
                 : new LongTurnMatter(index, line, Enum.Parse<GuessTurn>(turn));
     }
+
+    /// <summary>The text as compared for a repeat: without the punctuation and spaces at its edges.</summary>
+    private static string Bare(string text)
+    {
+        var key = MemoryQuote.DuplicateKey(text);
+        var start = 0;
+        var end = key.Length;
+        while (start < end && IsEdge(key[start]))
+        {
+            start++;
+        }
+
+        while (end > start && IsEdge(key[end - 1]))
+        {
+            end--;
+        }
+
+        return key[start..end];
+    }
+
+    private static bool IsEdge(char character) => char.IsPunctuation(character) || char.IsWhiteSpace(character);
 
     private static string? Text(JsonElement element, string key) =>
         element.TryGetProperty(key, out var value) ? ReadingJson.Text(value) : null;

@@ -190,6 +190,70 @@ public class ReadingReviewTests
         bed.SecondRequests.ShouldHaveSingleItem().Message.ShouldEndWith("Stored entries:\n");
     }
 
+    [Test]
+    public async Task A_conversation_deleted_while_the_second_question_is_prepared_takes_its_guess_out_of_it()
+    {
+        await using var bed = await ReadingBed.StartAsync();
+        var conversation = await bed.SayAsync(Sentence);
+        bed.Script(ReadingBed.Matters((1, "Vignette")));
+        await bed.ReadAsync();
+        await ReadingBed.AgeReadingsAsync();
+        await bed.SayAsync("Und die Steuer.");
+        var runs = bed.Bed.Factory.Services.GetRequiredService<OrchestrationRunStore>();
+        bed.Requests.Clear();
+        bed.Script(ReadingBed.Matters((1, Matter)));
+        bed.Llm.OnResolve = () =>
+        {
+            if (bed.Requests.Count == 1)
+            {
+                runs.Remove(bed.OwnerId, conversation);
+            }
+        };
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.SecondRequests.ShouldHaveSingleItem().Message.ShouldNotContain("Vignette");
+    }
+
+    [Test]
+    public async Task Tidying_an_earlier_owner_locks_the_runs_of_the_evidence_first()
+    {
+        await using var bed = await ReadingBed.StartAsync();
+        await bed.SayAsync(Sentence);
+        bed.Script(ReadingBed.Matters((1, Matter)));
+        await bed.ReadAsync();
+        await ReadingBed.ExecuteAsync("UPDATE owner_account SET created_utc = created_utc + interval '1 second'");
+        Task tidying;
+
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync();
+            await context.Database.ExecuteSqlRawAsync("SELECT id FROM conversation_runs FOR UPDATE");
+            tidying = bed.Runner.TidyAsync(bed.OwnerId, CancellationToken.None);
+            await Task.WhenAny(tidying, Task.Delay(TimeSpan.FromSeconds(2)));
+            tidying.IsCompleted.ShouldBeFalse();
+            await transaction.RollbackAsync();
+        }
+
+        await tidying.WaitAsync(WaitLimit);
+        (await ReadingBed.CountAsync("memory_guesses")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task The_readings_of_an_earlier_owner_neither_show_nor_count_for_the_seven_days()
+    {
+        await using var bed = await ReadingBed.StartAsync();
+        await bed.SayAsync(Sentence);
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+        await ReadingBed.ExecuteAsync("UPDATE owner_account SET created_utc = now()");
+
+        (await bed.GetAsync(ReadingBed.Base)).GetProperty("lastReading").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+        (await bed.PostAsync(ReadingBed.Base + "/on")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await bed.SayAsync("Und die Vignette.");
+
+        (await bed.ServiceAsync(1)).ShouldBe(ReadingAttempt.Completed);
+    }
+
     [TestCase("no")]
     [TestCase("yes")]
     [TestCase("delete all")]

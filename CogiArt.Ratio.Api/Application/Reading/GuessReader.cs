@@ -23,7 +23,14 @@ public sealed class GuessReader(IReadingStore store, OrchestrationRunStore runs)
         var all = await store.GuessesAsync(ownerId, cancellationToken);
         var evidence = await store.EvidenceAsync(ownerId, cancellationToken);
         var readable = runs.AllConversations(ownerId).SelectMany(conversation => conversation).Select(run => run.Id).ToHashSet();
-        var live = evidence.Where(entry => readable.Contains(entry.RunId)).Select(entry => entry.GuessId).ToHashSet();
+        return Live(all, evidence, readable);
+    }
+
+    /// <summary>Of the guesses read before, those that still count with these readable runs; it asks nothing.</summary>
+    public static IReadOnlyList<MemoryGuess> Live(
+        IReadOnlyList<MemoryGuess> all, IReadOnlyList<MemoryGuessEvidence> evidence, IReadOnlySet<Guid> readableRunIds)
+    {
+        var live = evidence.Where(entry => readableRunIds.Contains(entry.RunId)).Select(entry => entry.GuessId).ToHashSet();
         return all.Where(guess => guess.State == GuessState.Declined || live.Contains(guess.Id)).ToList();
     }
 

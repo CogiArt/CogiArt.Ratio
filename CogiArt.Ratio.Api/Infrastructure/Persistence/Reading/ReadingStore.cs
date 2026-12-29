@@ -69,23 +69,17 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
             await db.SaveChangesAsync(cancellationToken);
         }, cancellationToken);
 
-    public Task<MemoryReading?> LastReadingAsync(int ownerId, CancellationToken cancellationToken) =>
-        db.Set<MemoryReading>().AsNoTracking()
-            .Where(reading => reading.OwnerId == ownerId)
-            .OrderByDescending(reading => reading.StartedUtc)
+    public async Task<MemoryReading?> LastReadingAsync(int ownerId, CancellationToken cancellationToken) =>
+        await (await ReadingsOfOwnerAsync(ownerId, cancellationToken))
             .FirstOrDefaultAsync(cancellationToken);
 
-    public Task<MemoryReading?> LastSentReadingAsync(int ownerId, CancellationToken cancellationToken) =>
-        db.Set<MemoryReading>().AsNoTracking()
-            .Where(reading => reading.OwnerId == ownerId && reading.Calls > 0)
-            .OrderByDescending(reading => reading.StartedUtc)
-            .FirstOrDefaultAsync(cancellationToken);
+    public async Task<MemoryReading?> LastSentReadingAsync(int ownerId, CancellationToken cancellationToken) =>
+        await (await ReadingsOfOwnerAsync(ownerId, cancellationToken))
+            .FirstOrDefaultAsync(reading => reading.Calls > 0, cancellationToken);
 
-    public Task<MemoryReading?> LastCompletedReadingAsync(int ownerId, CancellationToken cancellationToken) =>
-        db.Set<MemoryReading>().AsNoTracking()
-            .Where(reading => reading.OwnerId == ownerId && reading.Outcome == ReadingOutcome.Completed)
-            .OrderByDescending(reading => reading.StartedUtc)
-            .FirstOrDefaultAsync(cancellationToken);
+    public async Task<MemoryReading?> LastCompletedReadingAsync(int ownerId, CancellationToken cancellationToken) =>
+        await (await ReadingsOfOwnerAsync(ownerId, cancellationToken))
+            .FirstOrDefaultAsync(reading => reading.Outcome == ReadingOutcome.Completed, cancellationToken);
 
     public Task SaveReadingAsync(MemoryReading reading, CancellationToken cancellationToken) =>
         LockedAsync(reading.OwnerId, () => WriteReadingAsync(reading, cancellationToken), cancellationToken);
@@ -195,16 +189,7 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
         }, cancellationToken);
 
     public Task DeleteAllAsync(int ownerId, CancellationToken cancellationToken) =>
-        LockedAsync(
-            ownerId,
-            async () =>
-            {
-                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-                await EvidenceRunLock.TakeAsync(db, ownerId, null, cancellationToken);
-                await db.Set<MemoryGuess>().Where(guess => guess.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            },
-            cancellationToken);
+        LockedAsync(ownerId, () => DeleteGuessesAsync(ownerId, cancellationToken), cancellationToken);
 
     public async Task PurgeAsync(DateTime? declinedCutoff, DateTime recordCutoff, CancellationToken cancellationToken)
     {
@@ -260,6 +245,15 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
         db.Set<OwnerAccount>().Where(owner => owner.Id == ownerId).Select(owner => (DateTime?)owner.CreatedUtc)
             .SingleOrDefaultAsync(cancellationToken);
 
+    /// <summary>The readings of the present owner row, newest first; those before it neither show nor count.</summary>
+    private async Task<IQueryable<MemoryReading>> ReadingsOfOwnerAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        var created = await OwnerCreatedAsync(ownerId, cancellationToken);
+        return db.Set<MemoryReading>().AsNoTracking()
+            .Where(reading => reading.OwnerId == ownerId && reading.StartedUtc >= created)
+            .OrderByDescending(reading => reading.StartedUtc);
+    }
+
     private async Task<bool> OfEarlierOwnerAsync(int ownerId, CancellationToken cancellationToken)
     {
         var row = await db.Set<MemoryLongTurnSwitch>().AsNoTracking().SingleOrDefaultAsync(entry => entry.OwnerId == ownerId, cancellationToken);
@@ -270,8 +264,17 @@ public sealed class ReadingStore(RatioDbContext db, TimeProvider clock, MemoryOw
     {
         if (await OfEarlierOwnerAsync(ownerId, cancellationToken))
         {
-            await db.Set<MemoryGuess>().Where(guess => guess.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
+            await DeleteGuessesAsync(ownerId, cancellationToken);
         }
+    }
+
+    /// <summary>Every guess of the owner, the runs of the evidence locked first; the caller holds the owner lock.</summary>
+    private async Task DeleteGuessesAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await EvidenceRunLock.TakeAsync(db, ownerId, null, cancellationToken);
+        await db.Set<MemoryGuess>().Where(guess => guess.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task WriteReadingAsync(MemoryReading reading, CancellationToken cancellationToken)

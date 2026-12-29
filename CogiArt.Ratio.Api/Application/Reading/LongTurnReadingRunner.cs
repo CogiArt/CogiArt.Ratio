@@ -234,6 +234,8 @@ public sealed class LongTurnReadingRunner(
             }
 
             var active = await ActiveItemsAsync(reading.OwnerId, cancellationToken);
+            var (stored, evidence) = await WithStoreAsync(async store => (
+                await store.GuessesAsync(reading.OwnerId, cancellationToken), await store.EvidenceAsync(reading.OwnerId, cancellationToken)));
             reading.Calls++;
             await WithStoreAsync(store => store.SaveReadingAsync(reading, cancellationToken));
             var receiver = await GateAsync(reading, since, llm, cancellationToken);
@@ -245,7 +247,8 @@ public sealed class LongTurnReadingRunner(
                 continue;
             }
 
-            var entries = Entries(proposals.Where(proposal => present.Contains(proposal.RunId)), guesses, active);
+            var entries = Entries(
+                proposals.Where(proposal => present.Contains(proposal.RunId)), GuessReader.Live(stored, evidence, present), active);
             var answer = await AskAsync(
                 reading, receiver, ReadingInstructions.SecondQuestion,
                 SecondQuestionCall.Question(GuessSentence.Of(matter.Turn, matter.Matter), message.Text, entries),

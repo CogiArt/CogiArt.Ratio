@@ -125,8 +125,12 @@ internal sealed class ReadingBed : IAsyncDisposable
     }
 
     /// <summary>Makes the earlier readings old enough for the next one.</summary>
+    /// <remarks>The owner and the consent age with them, as readings before the owner do not count.</remarks>
     internal static Task AgeReadingsAsync(int days = 8) =>
-        ExecuteAsync($"UPDATE memory_readings SET started_utc = started_utc - interval '{days} days'");
+        ExecuteAsync(
+            $"UPDATE memory_readings SET started_utc = started_utc - interval '{days} days'; "
+            + $"UPDATE owner_account SET created_utc = created_utc - interval '{days} days'; "
+            + $"UPDATE memory_long_turn_switches SET owner_created_utc = owner_created_utc - interval '{days} days'");
 
     public ValueTask DisposeAsync() => Bed.DisposeAsync();
 }

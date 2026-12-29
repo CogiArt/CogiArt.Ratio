@@ -70,11 +70,14 @@ public class ConversationSkillsTests
             "- KI-Dienst: Scripted AI\n" +
             $"- Merken: Dieses Gespräch wird {KeptDays} Tage nach der letzten Nachricht gelöscht. " +
             "Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
+            "Anders die Vermutungen aus dem wöchentlichen Nachlesen: Eine offene verschwindet auch mit ihrem Gespräch; " +
+            "abgelehnte sind dort nicht einzeln aufgeführt und werden nach 92 Tagen gelöscht, oder nach der Aufbewahrungszeit " +
+            "der Gespräche, wenn diese länger ist. " +
             "Ein Protokoll der Aktionen ohne Inhalte bleibt 400 Tage; «Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +
-            "- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» mit «Ja, gern» erlaubt oder ausdrücklich zum Merken verlangt wird; " +
-            "auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.\n" +
+            "- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» mit «Ja, gern» erlaubt, auf der Karte einer Vermutung mit «Ja, merken» bestätigt oder ausdrücklich zum Merken verlangt wird; " +
+            "auch nicht übernommene Vorschläge (nicht die Vermutungen) bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.\n" +
             "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
-            "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht.\n" +
+            "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht, außer offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.\n" +
             "- Notruf: 112\n");
     }
 
@@ -108,6 +111,7 @@ public class ConversationSkillsTests
 
         texts.ShouldContain("\"ratio.memory.candidate.title\": \"Darf ich mir das merken?\"");
         texts.ShouldContain("\"ratio.memory.yes\": \"Ja, gern\"");
+        texts.ShouldContain("\"ratio.memory.guesses.yes\": \"Ja, merken\"");
         texts.ShouldContain("\"ratio.nav.main\": \"Gespräche\"");
         texts.ShouldContain("\"ratio.nav.memory\": \"Gedächtnis\"");
         texts.ShouldContain("\"ratio.conversations.delete\": \"Löschen\"");
