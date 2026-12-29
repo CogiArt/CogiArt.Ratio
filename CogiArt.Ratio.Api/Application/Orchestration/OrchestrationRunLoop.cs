@@ -510,6 +510,7 @@ public sealed class OrchestrationRunLoop(
         var arguments = JsonSerializer.SerializeToNode(call.Parameters);
         if (state.Toolset.Searches(name) && SearchQuery.Refusal(arguments) is { } invalid)
         {
+            await actions.AttemptAsync(state, call, ActionNotRunReason.ArgumentsRefused);
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, invalid));
         }
 
@@ -620,10 +621,8 @@ public sealed class OrchestrationRunLoop(
     {
         var forModel = ToolResultForModel.Of(functionName, result, state.Toolset.OfDictor(functionName), state.Toolset.SearchesOwn(functionName));
         var withheld = forModel[ToolResultForModel.OutcomeKey]?.GetValue<string>() == ToolResultForModel.WithheldOutcome;
-        if (state.Toolset.Searches(functionName))
+        if (state.Toolset.Searches(functionName) && SearchEndOf(result) is { } search)
         {
-            var search = SearchAnswer.Read(result)
-                ?? new SearchEnd(result.Outcome == McpClientCallOutcome.ToolError ? CallLineKind.AnswerError : CallLineKind.Looked, null);
             state.AddCallLine(search.Line, app, search.Sources);
             return withheld;
         }
@@ -635,6 +634,17 @@ public sealed class OrchestrationRunLoop(
         state.AddCallLine(line, app);
         return withheld;
     }
+
+    /// <summary>
+    /// How a search ended when Visus answered: what the answer says, else that Ratio looked there or that the answer was an error. Null
+    /// when no answer came; the call then gets its ordinary line.
+    /// </summary>
+    private static SearchEnd? SearchEndOf(McpClientCallResult result) => SearchAnswer.Read(result) ?? result.Outcome switch
+    {
+        McpClientCallOutcome.Ok => new SearchEnd(CallLineKind.Looked, null),
+        McpClientCallOutcome.ToolError => new SearchEnd(CallLineKind.AnswerError, null),
+        _ => null,
+    };
 
     /// <summary>What the owner is told about how a job ended; for an unknown end with the job's number.</summary>
     private static void NoteJob(OrchestrationRunState state, string functionName, string app, JobWaitResult job)

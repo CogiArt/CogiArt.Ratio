@@ -612,8 +612,12 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   text; the results reach the model only in the untrusted frame.
 - A source shows the host of its address (`IdnHost`) beside the title. The extracts of the search of a setup-made Visus connection skip
   `InsertedValuesGuard` (they are pages of strangers); every other tool keeps it. An unclear end of a search has its own notice
-  (`SearchUnknown`), which speaks of no change in an app. Only the seven placeholder kinds of Auditus refuse search words.
-- Tests: `SearchApiTests`, `VisusPartnerTests`, `conversation-log.search.spec.ts`.
+  (`SearchUnknown`), which speaks of no change in an app. "Looked in Visus" stands only after an answer; a search that got none has its ordinary line.
+- Only the seven placeholder kinds of Auditus refuse search words, also written with a space, an underscore, a minus sign or nothing before
+  four or more digits. "REF-2024" or "mail 2024" is therefore refused too; the model is told to put the words anew.
+- The record of actions holds a search like every call, also one `SearchQuery` refused (`ActionNotRunReason.ArgumentsRefused`, a new number;
+  nothing reads the reasons, so an older release keeps working with it).
+- Tests: `SearchApiTests`, `SearchQueryTests`, `VisusPartnerTests`, `conversation-log.search.spec.ts`.
 
 ## Visus: nothing with an input without the click
 

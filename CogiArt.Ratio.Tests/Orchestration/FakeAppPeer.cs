@@ -69,6 +69,9 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     /// <summary>When set, a tools/call request is answered with this status and a fixed body; the tool does not run.</summary>
     internal int? CallStatus { get; set; }
 
+    /// <summary>When set, every request is answered with 503, as by a proxy with no app behind it.</summary>
+    internal bool Down { get; set; }
+
     /// <summary>When set, a tools/call request gets 200 with an event-stream header, then nothing more until the client gives up.</summary>
     internal bool StallCalls { get; set; }
 
@@ -163,6 +166,12 @@ internal sealed class FakeAppPeer : IAsyncDisposable
 
     private async Task<bool> MisbehaveAsync(HttpContext context, string method)
     {
+        if (Down)
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.ServiceUnavailable;
+            return true;
+        }
+
         if (method != ToolsCallMethod)
         {
             if (!HoldBeforeCall)

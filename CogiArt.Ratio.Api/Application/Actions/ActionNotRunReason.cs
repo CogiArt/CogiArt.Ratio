@@ -10,4 +10,5 @@ public enum ActionNotRunReason
     ToolNotInCatalogue = 2,
     NeedsOwnerClick = 3,
     SameAsWaitingCall = 4,
+    ArgumentsRefused = 5,
 }

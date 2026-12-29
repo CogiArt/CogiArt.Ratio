@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CogiArt.Common.Api.McpClient.Store;
+using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
@@ -45,6 +46,7 @@ public class SearchApiTests
         public Task<JsonElement> RunSegmentsAsync(object[] segments) => bed.RunSegmentsAsync(segments);
         public Task<JsonElement> DecideAndSettleAsync(Guid runId, Guid pendingId, string decision) =>
             bed.DecideAndSettleAsync(runId, pendingId, decision);
+        public Task IdleAsync() => bed.IdleAsync();
         public ValueTask DisposeAsync() => bed.DisposeAsync();
     }
 
@@ -256,6 +258,76 @@ public class SearchApiTests
 
         done.GetProperty("callNotices")[0].GetProperty("kind").GetString().ShouldBeOneOf("NotReached", "SearchUnknown");
         bed.Peer.CalledTools.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_search_app_that_is_gone_before_the_card_is_said_as_not_answering_and_makes_no_card()
+    {
+        await using var bed = await StartAsync(Results);
+        bed.Llm.Steps.Enqueue(_ =>
+        {
+            bed.Peer.Down = true;
+            return ScriptedLlm.Call(Key, new { query = Words });
+        });
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done."));
+
+        var run = await bed.RunAsync("Search for it");
+
+        run.GetProperty("pending").GetArrayLength().ShouldBe(0);
+        run.GetProperty("calls").EnumerateArray().ShouldHaveSingleItem().GetProperty("kind").GetString().ShouldBe("NotReached");
+        bed.Peer.CalledTools.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_search_beyond_the_waiting_cards_is_not_said_as_looked()
+    {
+        const int cards = 5;
+        await using var bed = await StartAsync(Results);
+        bed.Llm.Steps.Enqueue(_ =>
+        {
+            var round = ScriptedLlm.Call(Key, new { query = $"{Words} 0" });
+            round.FunctionCalls.AddRange(Enumerable.Range(1, cards).SelectMany(number =>
+                ScriptedLlm.Call(Key, new { query = $"{Words} {number}" }).FunctionCalls));
+            return round;
+        });
+
+        var run = await bed.RunAsync("Search for it");
+
+        run.GetProperty("pending").GetArrayLength().ShouldBe(cards);
+        run.GetProperty("calls").EnumerateArray().ShouldHaveSingleItem().GetProperty("kind").GetString().ShouldBe("WriteFailed");
+        bed.Peer.CalledTools.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task The_record_of_actions_names_every_search_and_holds_no_words_titles_or_addresses()
+    {
+        const string spoken = "canarywords opening hours";
+        const string title = "Canarytitle of a page";
+        const string address = "https://canaryaddress.invalid/page";
+        await using var bed = await StartAsync(
+            $$$"""{"untrustedExternalContent":true,"data":{"status":"results","results":[{"title":"{{{title}}}","address":"{{{address}}}","extract":"canaryextract"}]}}""");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(Key, new { query = "canarywords NAME-0001" }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(Key, new { query = spoken }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(Key, new { query = title }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done."));
+
+        var second = await DecideAsync(bed, await bed.RunAsync($"Please look up {spoken}"), "Approve");
+        await DecideAsync(bed, second, "Decline");
+        await bed.IdleAsync();
+
+        var calls = await ActionRecordRows.CallsAsync();
+        calls.Select(call => (call.Tool, call.KnownApp)).ShouldAllBe(call => call.Tool == Tool && call.KnownApp == ActionKnownApp.Visus);
+        calls.Select(call => (call.Outcome, call.NotRunReason, call.OwnerAct)).ShouldBe(
+        [
+            (ActionCallOutcome.NotRun, ActionNotRunReason.ArgumentsRefused, ActionOwnerAct.None),
+            (ActionCallOutcome.Done, null, ActionOwnerAct.Approved),
+            (ActionCallOutcome.NotRun, null, ActionOwnerAct.Declined),
+        ]);
+        var arguments = (await ActionRecordRows.ArgumentsAsync()).ToDictionary(argument => argument.CallId);
+        arguments.Values.ShouldAllBe(argument => argument.Name == SearchProtocol.QueryArgument && argument.Compared);
+        arguments[calls[1].Id].Origin.ShouldBe(ActionOrigins.OwnerSpeech);
+        arguments[calls[2].Id].Origin.ShouldBe(ActionOrigins.EarlierResult);
+        (await ActionRecordRows.DumpAsync()).ShouldNotContain("canary", Case.Insensitive);
     }
 
     [Test]
