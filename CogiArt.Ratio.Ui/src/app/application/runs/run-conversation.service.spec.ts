@@ -52,6 +52,41 @@ describe('the conversation of a page', () => {
       expect(conversation.runs()[0].memory.doseCount).toBe(5);
     });
 
+    it('counts up once when a memory pass is over, not while it runs', () => {
+      vi.useFakeTimers();
+      conversation.append(withMemory(RUN_B, 2, { state: MEMORY_PENDING }));
+      expect(conversation.memoryRevision()).toBe(0);
+
+      vi.advanceTimersByTime(POLL_INTERVAL_MS);
+      read(RUN_B).flush({ ...withMemory(RUN_B, 2, { state: MEMORY_PENDING }), messages: [] });
+      expect(conversation.memoryRevision()).toBe(0);
+      vi.advanceTimersByTime(POLL_INTERVAL_MS);
+      read(RUN_B).flush({ ...withMemory(RUN_B, 2, { state: 'Done' }), messages: [] });
+
+      expect(conversation.memoryRevision()).toBe(1);
+    });
+
+    it('counts up when a restore brings runs from elsewhere, not when it brings none', () => {
+      conversation.restore();
+      current().flush({ runIds: [] });
+      expect(conversation.memoryRevision()).toBe(0);
+
+      conversation.restore();
+      current().flush({ runIds: [RUN_A] });
+      read(RUN_A).flush(answeredRun(RUN_A, 1));
+
+      expect(conversation.memoryRevision()).toBe(1);
+    });
+
+    it('counts up when a memory part is read again, as after a refused card', () => {
+      conversation.append(holding());
+
+      conversation.reloadMemory(RUN_A);
+      read(RUN_A).flush({ ...holding(), messages: [] });
+
+      expect(conversation.memoryRevision()).toBe(1);
+    });
+
     it('reads a run that has only this part again when the page returns', () => {
       conversation.append(holding());
       conversation.append(withMemory(RUN_B, 2, { state: 'Done' }));

@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
+import { MemoryService } from '../memory/memory.service';
 import { ConversationsStore } from '../conversations/conversations.store';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { BAR_URL, LOGIN_URL, PANEL_URL, RETURN_URL_PARAMETER, SETUP_URL } from '../../domain/constants/app-paths.constants';
@@ -32,6 +33,7 @@ export class SessionRouteService {
   private readonly host = inject(KcShellHostService);
   private readonly channel = inject(ConversationChannelService);
   private readonly conversations = inject(ConversationsStore);
+  private readonly memory = inject(MemoryService);
 
   private last: SessionStateName | null = null;
 
@@ -48,7 +50,10 @@ export class SessionRouteService {
   private follow(name: SessionStateName): void {
     const signedInNow = name === SIGNED_IN && this.last !== SIGNED_IN;
     this.last = name;
-    if (name !== SIGNED_IN) this.conversations.reset();
+    if (name !== SIGNED_IN) {
+      this.conversations.reset();
+      this.memory.forgetOpen();
+    }
     const url = this.pageUrl();
     if (isConfirmPageUrl(url)) return;
     if (isReturnPageUrl(url)) {

@@ -4,21 +4,53 @@
  * Application service of Ratio's memory, the HTTP calls of the memory routes: the overview, the owner's decision on a candidate (keep, keep with the owner's own text, reject),
  * changing, withdrawing and deleting an item (a change may carry the owner's kind and keywords), and deleting a rejected candidate. Every change answers with the new overview. The
  * request guard header is added by the app's interceptor.
+ * It also holds the number of suggestions that wait for the owner, for the memory's place in the navigation: every overview that passes
+ * here sets it, recountOpen() reads the number alone (a background request; a restricted session asks nothing; a failed or overtaken
+ * read changes nothing) and forgetOpen() empties it when the session ends.
+ * @param openSuggestions - The waiting suggestions as last heard, 0 before and without a session
  */
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
-import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
+import { inject, Injectable, signal } from '@angular/core';
+import { kcBackgroundContext, KcSessionRestrictionService } from '@cogiart/common/core';
+import { MonoTypeOperatorFunction, Observable, tap } from 'rxjs';
+import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WAITING_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
+import { waitingSuggestions } from '../../domain/helpers/overview.helper';
 import { MemoryChange } from '../../domain/models/memory/memory-change.interface';
 import { MemoryOverview } from '../../domain/models/memory/memory-overview.interface';
 import { MemorySearch } from '../../domain/models/memory/memory-search.interface';
+import { MemoryWaitingCount } from '../../domain/models/memory/memory-waiting-count.interface';
 
 @Injectable({ providedIn: 'root' })
 export class MemoryService {
   private readonly http = inject(HttpClient);
+  private readonly restriction = inject(KcSessionRestrictionService);
+  private readonly open = signal(0);
+  private openEpoch = 0;
+
+  readonly openSuggestions = this.open.asReadonly();
+
+  recountOpen(): void {
+    if (this.restriction.restricted()) {
+      this.forgetOpen();
+      return;
+    }
+
+    const epoch = ++this.openEpoch;
+    this.http.get<MemoryWaitingCount>(`${MEMORY_PATH}/${WAITING_SEGMENT}`, { context: kcBackgroundContext(true) }).subscribe({
+      next: ({ count }) => {
+        if (epoch === this.openEpoch) this.open.set(count);
+      },
+      error: () => undefined,
+    });
+  }
+
+  forgetOpen(): void {
+    this.openEpoch++;
+    this.open.set(0);
+  }
 
   overview(): Observable<MemoryOverview> {
-    return this.http.get<MemoryOverview>(MEMORY_PATH);
+    return this.http.get<MemoryOverview>(MEMORY_PATH).pipe(this.counted());
   }
 
   search(): Observable<MemorySearch> {
@@ -26,22 +58,29 @@ export class MemoryService {
   }
 
   decide(candidateId: string, decision: MemoryDecision, text: string | null, change: MemoryChange | null = null): Observable<MemoryOverview> {
-    return this.http.post<MemoryOverview>(`${MEMORY_PATH}/${CANDIDATES_SEGMENT}/${candidateId}/${DECISION_SEGMENT}`, { decision, text, ...change });
+    return this.http.post<MemoryOverview>(`${MEMORY_PATH}/${CANDIDATES_SEGMENT}/${candidateId}/${DECISION_SEGMENT}`, { decision, text, ...change }).pipe(this.counted());
   }
 
   deleteCandidate(candidateId: string): Observable<MemoryOverview> {
-    return this.http.delete<MemoryOverview>(`${MEMORY_PATH}/${CANDIDATES_SEGMENT}/${candidateId}`);
+    return this.http.delete<MemoryOverview>(`${MEMORY_PATH}/${CANDIDATES_SEGMENT}/${candidateId}`).pipe(this.counted());
   }
 
   changeItem(itemId: string, text: string, change: MemoryChange | null = null): Observable<MemoryOverview> {
-    return this.http.put<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}`, { text, ...change });
+    return this.http.put<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}`, { text, ...change }).pipe(this.counted());
   }
 
   withdrawItem(itemId: string): Observable<MemoryOverview> {
-    return this.http.post<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}/${WITHDRAW_SEGMENT}`, {});
+    return this.http.post<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}/${WITHDRAW_SEGMENT}`, {}).pipe(this.counted());
   }
 
   deleteItem(itemId: string): Observable<MemoryOverview> {
-    return this.http.delete<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}`);
+    return this.http.delete<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}`).pipe(this.counted());
+  }
+
+  private counted(): MonoTypeOperatorFunction<MemoryOverview> {
+    return tap((overview) => {
+      this.openEpoch++;
+      this.open.set(waitingSuggestions(overview).length);
+    });
   }
 }

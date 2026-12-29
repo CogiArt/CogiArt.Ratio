@@ -8,6 +8,7 @@ using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Tests.Integration;
 using CogiArt.Ratio.Tests.Orchestration;
+using Microsoft.EntityFrameworkCore;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Memory;
@@ -409,6 +410,51 @@ public class MemoryApiTests
         response.StatusCode.ShouldBe(status, body);
         JsonDocument.Parse(body).RootElement.GetProperty("code").GetString().ShouldBe(code);
     }
+
+    [Test]
+    public async Task The_waiting_count_is_the_number_of_suggestions_that_wait_and_nothing_else()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":0}");
+        var first = await SeedCandidateAsync("Keep answers short.", "Antworte immer kurz.");
+        var second = await SeedCandidateAsync("Sign with full name.", "voller Name");
+        var overdue = await SeedCandidateAsync("Write on Mondays.", "montags");
+        await SeedCandidateAsync("Use lists.", "Listen", status: MemoryCandidateStatus.Rejected);
+        await SeedCandidateAsync("Use tables.", "Tabellen", status: MemoryCandidateStatus.Expired);
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Set<MemoryCandidate>().Where(candidate => candidate.Id == overdue)
+                .ExecuteUpdateAsync(set => set.SetProperty(candidate => candidate.ExpiresUtc, DateTime.UtcNow.AddMinutes(-1)));
+        }
+
+        var response = await bed.Client.GetAsync($"{Overview}/waiting");
+        response.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        (await response.Content.ReadAsStringAsync()).ShouldBe("{\"count\":2}");
+
+        await OkAsync(await DecideAsync(bed, first, new { decision = "Accept" }));
+        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":1}");
+        await OkAsync(await DecideAsync(bed, second, new { decision = "Reject" }));
+        (await WaitingBodyAsync(bed)).ShouldBe("{\"count\":0}");
+    }
+
+    [Test]
+    public async Task A_restricted_session_does_not_learn_the_waiting_count()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedCandidateAsync("Keep answers short.", "Antworte immer kurz.");
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Database.ExecuteSqlRawAsync("UPDATE owner_session SET recovery_restricted = TRUE");
+        }
+
+        var refused = await bed.Client.GetAsync($"{Overview}/waiting");
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await refused.Content.ReadAsStringAsync()).ShouldNotContain("count");
+    }
+
+    private static async Task<string> WaitingBodyAsync(OrchestrationTestBed bed) =>
+        await (await bed.Client.GetAsync($"{Overview}/waiting")).Content.ReadAsStringAsync();
 
     private static async Task<Guid> SeedCandidateAsync(
         string text, string quote, MemoryCandidateOrigin origin = MemoryCandidateOrigin.Proposed, Guid? replaces = null,

@@ -1,0 +1,9 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+namespace CogiArt.Ratio.Api.Application.Memory;
+
+/// <summary>
+/// How many suggestions wait for the owner's decision: the number alone, no text of the memory.
+/// </summary>
+/// <param name="Count">The waiting candidates of the owner, the ones the memory page lists as waiting</param>
+public sealed record MemoryWaitingCount(int Count);

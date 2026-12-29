@@ -734,6 +734,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   block, and the mark counts; a full block from before this mark may pass the cap, nothing is dropped, further items are refused); a new or changed item over the cap is refused (`409`, code `MemoryFull`), never
   dropped; every item is one line (whitespace runs, including U+2028 and U+2029, become one space). The memory store fails at run start: the run works without the block and the view says `Unavailable`; when the database
   itself is down the run stops as it does today.
+- **Number at the navigation:** the memory's icon carries the number of suggestions that wait (what the page lists as waiting, 0 shows
+  nothing), from every overview the UI gets and else from `GET api/memory/waiting` (`{count}` only; a restricted session asks nothing
+  and is refused). It is read again on the events the shell already has (other windows, visibility, a settled memory pass, a frame's
+  looks), never by an own timer; a failed read keeps the last number.
 - **Owner routes** (cookie scheme, recovery gate, no-store, writes with the guard header): `GET api/memory` (items, candidates,
   counts); `POST api/memory/candidates/{id}/decision` `{decision: Accept|Change|Reject, text?}` (an undefined `decision` value is
   refused with 400); `DELETE api/memory/candidates/{id}` (rejected or expired only); `PUT api/memory/items/{id}` `{text}`;
@@ -1345,7 +1349,7 @@ taking or giving text.**
 ## Main page layout
 
 - The shell (`ShellComponent`, routed, behind `signedInGuard`) is the library's app frame (`kc-app-frame`, role `conduct`, `100vh`): header
-  (brain logo, search, filter, bell, sign-out), icon rail (conversations, memory; profile and settings at the foot), page area, footer (source
+  (brain logo, search, filter, bell, sign-out), icon rail (conversations, memory with the number of waiting suggestions, see "Memory, stage 1"; profile and settings at the foot), page area, footer (source
   code). Ratio has no header, navigation or footer of its own (see "App frame"). The main page is not a routed page: the shell keeps it mounted next to the router outlet and only hides its content on `/memory`, `/profile` and `/settings`, so the draft and a running run survive (`shell.component.spec.ts`). The page area scrolls. The main page fills it: the page title with "New
   conversation" (and hosted Cancel), notices as
   quiet hints with a button that opens the settings at the section that fixes them (`NOTICE_SECTIONS`, `SettingsPage.section`), the

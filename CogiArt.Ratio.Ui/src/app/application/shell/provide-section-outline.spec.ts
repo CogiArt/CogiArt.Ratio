@@ -120,7 +120,6 @@ async function mounted(url: string, totp: unknown = TOTP_STATUS): Promise<Jump> 
   };
   if (url === '/profile') {
     await flush('/api/session/second-factor', totp);
-    http.match('/api/session/events?page=1&pageSize=20').forEach((request) => request.flush(EMPTY_PAGE));
     await settle();
   }
   if (url === '/settings') {

@@ -8,6 +8,9 @@
  * other one). A conversation that works or waits when the app starts is opened at once (decided by the first answer of the list; a failed
  * first read opens the current conversation and stays there), and the bell counts only real states
  * (waiting cards, apps to check, what is missing before the next request).
+ * The memory's place in the rail carries the number of suggestions that wait for the owner (MemoryService): read when the frame starts,
+ * when the window becomes visible, on every signal of the other windows about the conversation, when the main page says the memory may
+ * hold new ones and, inside a frame around several apps, with each of its looks; emptied at sign-out.
  * As the main window it listens to the client shell, so that a jump from another app's settings or profile reaches Ratio's page. The main page "Ratio" is part of the frame, not a routed page: it stays
  * mounted and only its content is hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a
  * running run survive a visit to another page. Its input bar stays on every page, with room below the content (barSpace), not in the
@@ -36,6 +39,7 @@ import { ConversationsStore } from '../../../application/conversations/conversat
 import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
 import { recheckWhile } from '../../../application/runs/recheck-while.helper';
 import { ReadinessService } from '../../../application/runs/readiness.service';
+import { MemoryService } from '../../../application/memory/memory.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { SettingsRequestService } from '../../../application/speech/settings-request.service';
 import {
@@ -57,7 +61,7 @@ import { SOURCE_CODE_URL } from '../../../domain/constants/source-code.constants
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 import { AttentionPanelComponent } from './attention-panel/attention-panel.component';
 import { FRAME_SETTINGS_SECTIONS } from './settings-sections.constants';
-import { SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
+import { MEMORY_PAGE_ID, SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
 
 const PATH_END = /[?#]/;
 const SIGNED_IN: SessionStateName = 'SignedIn';
@@ -77,6 +81,7 @@ export class ShellComponent {
 
   private readonly session = inject(SessionStateService);
   private readonly channel = inject(ConversationChannelService);
+  private readonly memory = inject(MemoryService);
   private readonly texts = toSignal<Record<string, string>>(
     inject(TranslateService).stream([
       SHELL_APP_NAME_KEY,
@@ -90,7 +95,14 @@ export class ShellComponent {
 
   protected readonly logoLabel = computed(() => this.text(SHELL_APP_NAME_KEY));
   protected readonly pages = computed<readonly KcFramePage[]>(() =>
-    SHELL_PAGES.map(({ id, path, labelKey, icon, symbol }) => ({ id, path, icon, symbol, label: this.text(labelKey) })),
+    SHELL_PAGES.map(({ id, path, labelKey, icon, symbol }) => ({
+      id,
+      path,
+      icon,
+      symbol,
+      label: this.text(labelKey),
+      count: id === MEMORY_PAGE_ID ? this.memory.openSuggestions() : undefined,
+    })),
   );
   protected readonly footerLinks = computed<readonly KcFrameLink[]>(() => [
     { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
@@ -149,13 +161,21 @@ export class ShellComponent {
       untracked(() => this.linkedPicture.load());
     });
     this.store.load();
+    this.memory.forgetOpen();
+    this.memory.recountOpen();
     merge(this.channel.accepted, this.channel.cardWaiting, this.channel.cardSettled, this.channel.cleared)
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.store.load());
-    this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.store.reset());
+      .subscribe(() => {
+        this.store.load();
+        this.memory.recountOpen();
+      });
+    this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.forget());
     inject(KcElsewhereService)
       .looks.pipe(takeUntilDestroyed())
-      .subscribe(() => this.store.load(true));
+      .subscribe(() => {
+        this.store.load(true);
+        this.memory.recountOpen();
+      });
     effect(() => {
       const main = this.onMainPage();
       this.view();
@@ -184,6 +204,15 @@ export class ShellComponent {
     });
   }
 
+  protected recountSuggestions(): void {
+    this.memory.recountOpen();
+  }
+
+  private forget(): void {
+    this.store.reset();
+    this.memory.forgetOpen();
+  }
+
   protected refreshReadiness(): void {
     this.readinessService.read().subscribe((notices) => this.readiness.set(notices));
   }
@@ -198,6 +227,7 @@ export class ShellComponent {
   protected onVisibilityChange(): void {
     if (this.document.visibilityState !== PAGE_VISIBLE) return;
     this.store.load();
+    this.memory.recountOpen();
     if (this.onMainPage()) this.refreshReadiness();
   }
 
@@ -249,7 +279,7 @@ export class ShellComponent {
       .pipe(finalize(() => this.signingOut.set(false)))
       .subscribe(() => {
         if (this.session.state()?.state !== SIGNED_IN) {
-          this.store.reset();
+          this.forget();
           this.channel.announceSignedOut();
         }
         void this.router.navigateByUrl(LOGIN_URL);

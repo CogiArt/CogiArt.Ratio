@@ -29,6 +29,7 @@
  * @param decisions - The decision traces per run id
  * @param lapsedRuns - Ids of the runs whose change card lapsed because its item changed
  * @param errorKey - The i18n key of the last failure, or null
+ * @param memoryRevision - Counts up when the memory may hold new suggestions: a memory pass ended, a memory part was read again (also after a refused card) or runs from elsewhere came in
  */
 import { HttpErrorResponse } from '@angular/common/http';
 import { KcShellHostService } from '@cogiart/common/core';
@@ -107,6 +108,7 @@ export class RunConversationService {
   readonly lapsedRuns = signal<ReadonlySet<string>>(new Set());
   readonly decisions = signal<Readonly<Record<string, readonly DecisionTrace[]>>>({});
   readonly errorKey = signal<string | null>(null);
+  readonly memoryRevision = signal(0);
   readonly notices = computed<ConnectionNotice[]>(() => this.runs().at(-1)?.notices ?? []);
   private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
   private readonly asking = signal(false);
@@ -525,6 +527,7 @@ export class RunConversationService {
           const current = this.runs().find((existing) => existing.id === runId);
           if (current) {
             this.replace({ ...current, memory: fresh.memory, aboutMeOffered: fresh.aboutMeOffered });
+            this.memoryRevision.update((revision) => revision + 1);
           }
         },
         error: () => undefined,
@@ -632,6 +635,7 @@ export class RunConversationService {
       this.append(view);
     }
 
+    this.memoryRevision.update((revision) => revision + 1);
     this.errorKey.set(error);
   }
 
@@ -720,6 +724,7 @@ export class RunConversationService {
     const passEnds = isPassOver(view) && this.runs().some((run) => run.id === view.id && !isPassOver(run));
     this.holdIfChanged(() => this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing))));
     if (passEnds) {
+      this.memoryRevision.update((revision) => revision + 1);
       this.recountAfter(view.id);
     }
     if (settles && this.errorKey() === ERROR_CARD_WAITING_KEY) {

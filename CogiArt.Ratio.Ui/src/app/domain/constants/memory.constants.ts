@@ -41,6 +41,7 @@ export const PERCENT = 100;
 export const MEMORY_PATH = '/api/memory';
 export const RECORD_SEGMENT = 'record';
 export const VECTORS_SEGMENT = 'vectors';
+export const WAITING_SEGMENT = 'waiting';
 export const VECTORS_READY = 'Ready';
 export const CANDIDATES_SEGMENT = 'candidates';
 export const DECISION_SEGMENT = 'decision';

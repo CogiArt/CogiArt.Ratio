@@ -39,6 +39,7 @@
       (conversationOpened)="openConversation($event)"
       (showCurrent)="openView(currentConversation)"
       (changed)="store.load()"
+      (suggested)="recountSuggestions()"
     />
     <router-outlet />
   </div>

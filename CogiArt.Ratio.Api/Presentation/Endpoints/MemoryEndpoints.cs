@@ -15,7 +15,7 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// The owner's memory routes, all with the owner conventions of the runs (cookie scheme, recovery gate, no-store; writes also need the
 /// guard header): <c>GET api/memory</c> the overview with counts; <c>POST .../candidates/{id}/decision</c> accept (the candidate's
 /// text), change (the owner's text as written) or reject; <c>DELETE .../candidates/{id}</c> a rejected or expired candidate;
-/// <c>GET .../vectors</c> the state of the meaning search;
+/// <c>GET .../vectors</c> the state of the meaning search; <c>GET .../waiting</c> only the number of waiting candidates;
 /// <c>PUT .../items/{id}</c> change an active item's text; <c>POST .../items/{id}/withdraw</c> withdraw (also the undo of a direct
 /// command); <c>DELETE .../items/{id}</c> a withdrawn item. Every change answers with the new overview. No route calls a model and no
 /// route translates. This route is one of the two places that activate an item (<c>MemoryActivationGuardTests</c>).
@@ -27,6 +27,7 @@ public static class MemoryEndpoints
     {
         RunEndpointConventions.Owner(app.MapGet(MemoryRoutes.Overview, OverviewAsync));
         RunEndpointConventions.Owner(app.MapGet(MemoryRoutes.Vectors, VectorStatus));
+        RunEndpointConventions.Owner(app.MapGet(MemoryRoutes.Waiting, WaitingCountAsync));
         RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.CandidateDecision, DecideAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Candidate, DeleteCandidateAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapPut(MemoryRoutes.Item, ChangeItemAsync).WithWriteKind(KcWriteKind.Ordinary));
@@ -37,6 +38,9 @@ public static class MemoryEndpoints
 
     private static async Task<IResult> OverviewAsync(IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
         Results.Ok(await memory.OverviewAsync(owner.Value, cancellationToken));
+
+    private static async Task<IResult> WaitingCountAsync(IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
+        Results.Ok(new MemoryWaitingCount((await memory.WaitingCandidatesAsync(owner.Value, cancellationToken)).Count));
 
     private static IResult VectorStatus(MemoryVectorStatus status, IEmbeddingModel model) =>
         Results.Ok(new MemoryVectorStatusView(status.State, model.IsAvailable, status.ExtensionVersion));

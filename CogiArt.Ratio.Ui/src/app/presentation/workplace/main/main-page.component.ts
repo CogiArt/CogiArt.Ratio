@@ -57,6 +57,7 @@
  * @param conversationOpened - The card of a conversation the owner clicked
  * @param showCurrent - Emits after an accepted request, so the current conversation shows
  * @param changed - Emits when the runs, their status or their waiting cards change, so the list is read again
+ * @param suggested - Emits when the memory may hold new suggestions, so their number is read again
  */
 import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { DOCUMENT } from '@angular/common';
@@ -132,6 +133,7 @@ export class MainPageComponent {
   readonly conversationOpened = output<ConversationOverview>();
   readonly showCurrent = output<void>();
   readonly changed = output<void>();
+  readonly suggested = output<void>();
 
   readonly hosted = inject(KcShellHostService).isHosted;
   readonly emptyKey = CHAT_EMPTY_KEY;
@@ -187,6 +189,9 @@ export class MainPageComponent {
       if (this.working() || this.errorKey()) untracked(() => dock?.expand());
     });
     if (inject(KcElsewhereService).inFrame) this.followList();
+    effect(() => {
+      if (this.conversation.memoryRevision() > 0) untracked(() => this.suggested.emit());
+    });
     let shown = '';
     effect(() => {
       const state = this.runs()
