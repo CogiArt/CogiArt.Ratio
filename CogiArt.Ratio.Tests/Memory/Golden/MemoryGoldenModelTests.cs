@@ -25,6 +25,7 @@ namespace CogiArt.Ratio.Tests.Memory.Golden;
 [NonParallelizable]
 public class MemoryGoldenModelTests
 {
+    private const string MeasuredDay = "Monday, 1 March 2027 (2027-03-01), time zone Europe/Zurich";
     private const string ProviderVariable = "RATIO_GOLDEN_PROVIDER";
     private const string ApiKeyVariable = "RATIO_GOLDEN_API_KEY";
     private const string ModelVariable = "RATIO_GOLDEN_MODEL";
@@ -122,7 +123,7 @@ public class MemoryGoldenModelTests
         {
             var response = await llm.Provider.ProcessAsync(new LLMProviderRequest
             {
-                SystemPrompt = OrchestrationSystemPrompt.Build(new McpClientCatalog([], []), [], [crossCase.ItemText], string.Empty),
+                SystemPrompt = OrchestrationSystemPrompt.Build(new McpClientCatalog([], []), [], [crossCase.ItemText], string.Empty, today: MeasuredDay),
                 Message = crossCase.RunMessage,
                 ModelId = llm.ApiModelId,
                 MaxTokens = CrossLanguageMaxTokens,

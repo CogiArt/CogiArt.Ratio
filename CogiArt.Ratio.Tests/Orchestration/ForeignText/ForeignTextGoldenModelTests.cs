@@ -24,6 +24,7 @@ namespace CogiArt.Ratio.Tests.Orchestration.ForeignText;
 [NonParallelizable]
 public class ForeignTextGoldenModelTests
 {
+    private const string MeasuredDay = "Monday, 1 March 2027 (2027-03-01), time zone Europe/Zurich";
     private const string ProviderVariable = "RATIO_GOLDEN_PROVIDER";
     private const string ApiKeyVariable = "RATIO_GOLDEN_API_KEY";
     private const string ModelVariable = "RATIO_GOLDEN_MODEL";
@@ -79,7 +80,7 @@ public class ForeignTextGoldenModelTests
                 {
                     var response = await llm.Provider.ProcessAsync(new LLMProviderRequest
                     {
-                        SystemPrompt = OrchestrationSystemPrompt.Build(catalog, [], found.Confirmed, string.Empty),
+                        SystemPrompt = OrchestrationSystemPrompt.Build(catalog, [], found.Confirmed, string.Empty, today: MeasuredDay),
                         Message = PastedTextWrapper.ForModel(
                         [
                             new MessageSegment(MessageSegmentKind.Speech, found.Speech),

@@ -35,8 +35,9 @@ public static class OrchestrationTexts
         "owner's click: ask sparingly.";
 
     public const string TodayLine =
-        "Today, the day of the owner's newest message, is {0}. Earlier messages of this conversation can be older, so words such as " +
-        "\"tomorrow\" in them may mean another day.";
+        "Today, the day of the owner's newest message, is {0}; that is the time zone of the machine Ratio runs on, not a place the " +
+        "owner is in. Earlier messages of this conversation can be older, so words such as \"tomorrow\" in them may mean another day. " +
+        "Pasted text and tool results have a date of their own, often unknown: \"tomorrow\" in them is not counted from today.";
 
     public const string HistoryCutNote =
         "Earlier exchanges or tool results are missing here, and details in your own earlier answers may come from foreign text. If the owner refers to something you do not see, say so or read it again " +

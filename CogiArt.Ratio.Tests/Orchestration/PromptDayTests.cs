@@ -79,32 +79,45 @@ public class PromptDayTests
     }
 
     [Test]
-    public async Task A_run_sends_the_day_of_its_start_in_the_zone_of_the_clock_and_the_memory_pass_does_not()
+    public async Task A_run_sends_the_day_it_started_on_and_a_follow_up_the_new_day_but_the_memory_pass_none()
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(NewYork);
+        var local = new DateTime(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2), new TimeOnly(23, 59), DateTimeKind.Unspecified);
+        var beforeMidnight = new DateTimeOffset(local, zone.GetUtcOffset(local));
+        var clock = new SetClock(zone) { Now = beforeMidnight };
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
         {
             collection.RemoveAll<TimeProvider>();
-            collection.AddSingleton<TimeProvider>(new ZonedClock(zone));
+            collection.AddSingleton<TimeProvider>(clock);
         });
-        var before = Line(PromptDay.Of(DateTimeOffset.UtcNow, zone));
+        bed.Llm.ResolvingRunModel = () => clock.Now = beforeMidnight.AddMinutes(2);
 
-        var run = await bed.RunAsync("What is on tomorrow?");
-        await bed.MemorySettledAsync(run.GetProperty("id").GetGuid());
+        var first = await bed.RunAsync("What is on tomorrow?");
+        var firstId = first.GetProperty("id").GetGuid();
+        await bed.MemorySettledAsync(firstId);
 
-        var after = Line(PromptDay.Of(DateTimeOffset.UtcNow, zone));
-        var prompt = bed.Llm.Requests.Single().SystemPrompt;
-        new[] { before, after }.ShouldContain(line => prompt.EndsWith(line + Environment.NewLine, StringComparison.Ordinal));
-        prompt.ShouldContain("time zone " + NewYork);
+        clock.Now.ShouldBe(beforeMidnight.AddMinutes(2));
+        bed.Llm.Requests.Single().SystemPrompt.ShouldEndWith(Line(PromptDay.Of(beforeMidnight, zone)) + Environment.NewLine);
         bed.PassLlm.Requests.Single().SystemPrompt.ShouldNotContain(NewYork);
+
+        await bed.IdleAsync();
+        bed.Llm.ResolvingRunModel = null;
+        clock.Now = beforeMidnight.AddHours(12);
+        await bed.RunAsync("And the day after?", firstId);
+
+        bed.Llm.Requests[^1].SystemPrompt.ShouldEndWith(Line(PromptDay.Of(clock.Now, zone)) + Environment.NewLine);
     }
 
     private static DateTimeOffset Instant(string text) => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture);
 
     private static string Line(string day) => string.Format(CultureInfo.InvariantCulture, OrchestrationTexts.TodayLine, day);
 
-    private sealed class ZonedClock(TimeZoneInfo zone) : TimeProvider
+    private sealed class SetClock(TimeZoneInfo zone) : TimeProvider
     {
+        internal DateTimeOffset Now { get; set; }
+
         public override TimeZoneInfo LocalTimeZone => zone;
+
+        public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
     }
 }
