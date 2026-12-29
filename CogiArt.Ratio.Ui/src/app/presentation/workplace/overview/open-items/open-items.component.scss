@@ -1,0 +1,106 @@
+@use "../../../../../../../common/CogiArt.Common/CogiArt.Common.Ui/src/core/styles/page";
+
+:host {
+  display: block;
+  margin-bottom: var(--spaceXl);
+}
+
+.open-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceMd);
+  padding: var(--space2xl);
+  color: var(--standartTextColor);
+  @include page.card-surface;
+}
+
+.open-items-title {
+  margin: 0;
+  padding-bottom: var(--spaceLg);
+  border-bottom: var(--borderWidthThin) solid var(--colorLine);
+  font-size: var(--fontSizeCardHeader);
+  font-weight: 600;
+  color: var(--colorLabel);
+}
+
+.open-items-hint,
+.open-items-empty,
+.open-items-error {
+  margin: 0;
+  color: var(--colorLabel);
+}
+
+.open-items-error {
+  color: var(--colorInvalid);
+}
+
+.open-items-rows,
+.open-items-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open-items-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spaceMd);
+  padding: var(--spaceSm) var(--spaceLg);
+  border-radius: var(--radiusMd);
+  background-color: var(--backgroundColorSubCards);
+}
+
+.open-items-text {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--spaceXs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.open-items-name {
+  color: var(--standartTextColor);
+}
+
+a.open-items-name {
+  color: var(--colorInfo);
+}
+
+.open-items-detail,
+.open-items-meta,
+.open-items-sources {
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.open-items-overdue {
+  color: var(--colorInvalid);
+}
+
+.open-items-commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spaceSm);
+}
+
+.open-items-more {
+  align-self: flex-start;
+}
+
+.open-items-ended {
+  summary {
+    color: var(--colorLabel);
+    cursor: pointer;
+  }
+
+  .open-items-rows,
+  .open-items-hint {
+    margin-top: var(--spaceSm);
+  }
+}

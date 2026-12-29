@@ -4,11 +4,11 @@
  * The start page after sign-in, made to be read at a glance, built from the overview blocks of CogiArt.Common: five cards
  * (conversations that wait for the owner's yes, conversations to check in an app, proposals of the memory that wait for a yes,
  * remembered items, whether a model is set up), below them the latest conversations and the waiting proposals, each row leading to its
- * item. While nothing is there, a line above names the next step: the AI access, else a question. The conversations are the ones the
+ * item. Between them stands the list "Still open" (ratio-open-items). While nothing is there, a line above names the next step: the AI access, else a question. The conversations are the ones the
  * frame keeps loaded (the server holds them in memory only, so there is no chart over days); each card shows its own loading, error
  * and retry.
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -53,6 +53,7 @@ import {
   STATE_STOPPED_KEY,
   UNTITLED_KEY,
 } from './overview.constants';
+import { OpenItemsComponent } from './open-items/open-items.component';
 
 @Component({
   selector: 'ratio-overview-page',
@@ -64,6 +65,7 @@ import {
     KcOverviewTileComponent,
     KcOverviewFigureComponent,
     KcOverviewListComponent,
+    OpenItemsComponent,
   ],
   templateUrl: './overview-page.component.html',
   styleUrl: './overview-page.component.scss',
@@ -86,6 +88,7 @@ export class OverviewPageComponent {
   protected readonly newQuestionQuery = { [CONVERSATION_PARAMETER]: CURRENT_CONVERSATION };
   protected readonly ownSettings = kcSessionKind() === KcSessionKindValue.OWN;
 
+  private readonly openItems = viewChild(OpenItemsComponent);
   protected readonly conversations = computed(() => (this.store.loaded() ? this.store.conversations() : null));
   protected readonly conversationsErrorKey = computed(() =>
     !this.store.loaded() && this.store.failed() ? CONVERSATIONS_FAILED_KEY : null,
@@ -110,6 +113,11 @@ export class OverviewPageComponent {
   protected readonly recentRows = computed<readonly KcOverviewRow[]>(() => {
     this.languageChange();
     return latestConversations(this.conversations() ?? []).map((entry) => this.conversationRow(entry));
+  });
+  protected readonly openConversationRows = computed<readonly KcOverviewRow[]>(() => {
+    this.languageChange();
+    const conversations = this.conversations() ?? [];
+    return [...waitingConversations(conversations), ...conversationsToCheck(conversations)].map((entry) => this.conversationRow(entry));
   });
   protected readonly suggestionRows = computed<readonly KcOverviewRow[]>(() => {
     this.languageChange();
@@ -136,6 +144,7 @@ export class OverviewPageComponent {
     this.loadConversations();
     this.loadMemory();
     this.loadModel();
+    this.openItems()?.reload();
   }
 
   protected loadConversations(): void {

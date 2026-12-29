@@ -4,6 +4,7 @@ using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Actions;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.OpenItems;
 using Microsoft.EntityFrameworkCore;
 
 namespace CogiArt.Ratio.Api.Infrastructure.Persistence;
@@ -25,5 +26,6 @@ public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : D
         MemoryModelConfiguration.Apply(modelBuilder);
         ConversationModelConfiguration.Apply(modelBuilder);
         ActionRecordModelConfiguration.Apply(modelBuilder);
+        OpenItemModelConfiguration.Apply(modelBuilder);
     }
 }

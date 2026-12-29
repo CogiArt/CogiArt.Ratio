@@ -130,6 +130,16 @@ describe('OverviewPageComponent', () => {
     http().expectOne('/api/memory');
   });
 
+  it('lists what waits and what is to check among the open things, with links to the conversations', () => {
+    render([
+      conversation({ id: 'a', status: 'AwaitingConfirmation', waitingApp: 'Dictor', current: true }),
+      conversation({ id: 'b', checkApps: ['Dictor'], current: false }),
+      conversation({ id: 'c', current: false }),
+    ]);
+
+    expect(hrefs('.open-items-own li a')).toEqual(['/ratio?conversation=current', '/ratio?conversation=b']);
+  });
+
   it('reads everything again with the command beside the title', () => {
     const read = vi.fn(() => of({ configured: true, modelName: 'Example model' }));
     model = read;
@@ -139,6 +149,7 @@ describe('OverviewPageComponent', () => {
 
     http().expectOne('/api/conversations');
     http().expectOne('/api/memory');
+    expect(http().match('/api/open-items')).toHaveLength(2);
     expect(read).toHaveBeenCalledTimes(2);
   });
 });

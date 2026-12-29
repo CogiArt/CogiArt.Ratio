@@ -15,6 +15,7 @@ using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Infrastructure.Common;
 using CogiArt.Ratio.Api.Infrastructure.Persistence;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.OpenItems;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Vectors;
 using CogiArt.Ratio.Api.Infrastructure.Security;
 using CogiArt.Ratio.Api.Presentation.Endpoints;
@@ -54,6 +55,7 @@ builder.Services.AddCogiArtCommonSignInLinked<RatioDbContext>();
 builder.Services.AddEarlierSessionCookie();
 builder.Services.AddRatioOrchestration(builder.Configuration);
 builder.Services.AddRatioMemory();
+builder.Services.AddRatioOpenItems();
 builder.Services.AddCogiArtCommonAboutMeReader([.. RatioAboutMe.Requested]);
 builder.Services.AddScoped<IKcConfirmSource, OwnerConfirmationEndpoint>();
 
@@ -97,6 +99,7 @@ app.MapRatioReadiness();
 OwnerConfirmationEndpoint.MapRatioOwnerConfirmation(app);
 app.MapRatioMemory();
 app.MapRatioActionRecord();
+app.MapRatioOpenItems();
 app.MapRatioFallbacks(uiFiles);
 
 await app.RunAsync();

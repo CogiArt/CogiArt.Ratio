@@ -1367,6 +1367,30 @@ taking or giving text.**
   (markers in neither table nor log), `ActionRecordFailureApiTests` (unreadable data, a refusing or hanging database, racing
   deletions).
 
+## The list "Still open" (2026-12-29)
+
+- The start page lists what waits in Dictor (a draft for the release, a question) and in Auditus (open notes with a deadline, open
+  requests of importance 4 or more, received within 92 days), above them Ratio's own conversations that wait or have to be checked. The
+  owner ticks off ("done"), puts away ("not needed any more") and undoes both. **No model is involved, nothing in the other apps changes,
+  and the list reaches no prompt, run or memory** (`OpenItemIsolationGuardTests`, `OpenItemsApiTests`).
+- `Application/OpenItems/OpenItemReader.cs` is the only place beside the run loop that calls tools of another app: exactly
+  `list_drafts`, `list_notes` and `get_note`, only when the tool is Allowed and only reads, and it never confirms (`ToolCallPathGuardTests`). Its calls
+  leave a content-free line each in the library's audit, like every call, but none in the record of actions, which holds what the
+  model asked for. Dictor passes things on, so its call comes **first** in the run, before foreign content marks it, with fixed arguments
+  only; Auditus is read only over a connection with `ReachesOutside == false`, because ids from its answer go back to it.
+- **Only an end the app stated itself ends a line** (`Released`, `Discarded`; `Done`, `SteppedBack`). An entry that is missing, an app that is away,
+  an answer that failed, was cut or cannot be read as a whole, and an unknown state change nothing. Followed notes the lists no longer hold are asked for
+  one by one (20 per read). The page says per app when it was last read.
+- `open_items` (migration `OpenItems`, only adds) holds **no text**: ids, times, the deadline, the end. Titles come fresh with each read and stay in memory
+  (`OpenItemReadCache`, a singleton): one read at a time and at most one a minute, also because the library holds 32 runs per owner
+  and a waiting confirmation card must not be pushed out.
+- A line runs out 14 days after its deadline, without one after 30 days, and then says that Ratio does not know whether it is done. The owner's click
+  holds even while the app still says "open". Ended lines are shown and counted for 30 days, then deleted once the app no longer
+  lists them as open. An end the app stated cannot be undone (`409`).
+- The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
+- Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
+  session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.
+
 ## Main page layout
 
 - The shell (`ShellComponent`, routed, behind `signedInGuard`) is the library's app frame (`kc-app-frame`, role `conduct`, `100vh`): header

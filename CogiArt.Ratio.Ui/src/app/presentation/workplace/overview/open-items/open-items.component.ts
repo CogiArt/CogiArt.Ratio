@@ -1,0 +1,137 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The list "Still open" of the start page: what waits in Dictor and Auditus as they said themselves, with "Done" and "Not needed any
+ * more" per line, below it what is no longer followed (with undo) and how each app was read. Texts of the apps are shown as plain text;
+ * only Dictor's lines have a link, built by the server. A click here changes nothing in the other apps, and the page says so.
+ * @param ownRows - Ratio's own open things (conversations that wait or have to be checked), shown first and without buttons
+ */
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { KcOverviewListComponent, KcOverviewRow } from '@cogiart/common/overview';
+import { OpenItemsService } from '../../../../application/open-items/open-items.service';
+import {
+  OPEN_ITEM_END_KEYS,
+  OPEN_ITEM_KIND_KEYS,
+  OPEN_ITEM_NOT_REACHED,
+  OPEN_ITEM_NOT_REACHED_SINCE_KEY,
+  OPEN_ITEM_READ,
+  OPEN_ITEM_READ_DONE,
+  OPEN_ITEM_STATE_KEYS,
+  OPEN_ITEM_UNTITLED_KEYS,
+  OPEN_ITEMS_FAILED_KEY,
+  OPEN_ITEMS_FIRST_ROWS,
+  OpenItemDecision,
+} from '../../../../domain/constants/open-items.constants';
+import { isOverdue } from '../../../../domain/helpers/open-items.helper';
+import { placeholderNumbers, shownText } from '../../../../domain/helpers/readable-names.helper';
+import { OpenItemSourceState } from '../../../../domain/models/open-items/open-item-source-state.interface';
+import { OpenItem } from '../../../../domain/models/open-items/open-item.interface';
+import { OpenItems } from '../../../../domain/models/open-items/open-items.interface';
+import { uiLanguage } from '../../../shared/ui-language.helper';
+
+@Component({
+  selector: 'ratio-open-items',
+  imports: [TranslateModule, KcOverviewListComponent],
+  templateUrl: './open-items.component.html',
+  styleUrl: './open-items.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class OpenItemsComponent {
+  private readonly service = inject(OpenItemsService);
+  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly ownRows = input<readonly KcOverviewRow[]>([]);
+
+  protected readonly language = uiLanguage();
+  protected readonly list = signal<OpenItems | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly showAll = signal(false);
+  protected readonly failedKey = OPEN_ITEMS_FAILED_KEY;
+  protected readonly kindKeys = OPEN_ITEM_KIND_KEYS;
+  protected readonly endKeys = OPEN_ITEM_END_KEYS;
+  protected readonly readDone = OPEN_ITEM_READ_DONE;
+
+  protected readonly rows = computed(() => {
+    const open = this.list()?.open ?? [];
+    return this.showAll() ? open : open.slice(0, OPEN_ITEMS_FIRST_ROWS);
+  });
+  protected readonly hiddenCount = computed(() => (this.list()?.open.length ?? 0) - this.rows().length);
+  protected readonly nothingOpen = computed(() => {
+    const list = this.list();
+    return list !== null && list.open.length === 0 && this.ownRows().length === 0 && list.sources.some((source) => source.state === OPEN_ITEM_READ);
+  });
+
+  private readonly numbers = computed(() => {
+    const list = this.list();
+    const items = list === null ? [] : [...list.open, ...list.ended];
+    return placeholderNumbers(items.flatMap((item) => [item.title ?? '', item.detail ?? '']));
+  });
+
+  constructor() {
+    this.reload();
+  }
+
+  reload(): void {
+    this.service
+      .read()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (list) => this.show(list), error: () => this.failed.set(true) });
+  }
+
+  protected decide(item: OpenItem, decision: OpenItemDecision): void {
+    if (this.busy()) return;
+
+    this.busy.set(true);
+    this.service
+      .decide(item.id, decision)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (list) => this.show(list),
+        error: () => {
+          this.busy.set(false);
+          this.failed.set(true);
+        },
+      });
+  }
+
+  protected title(item: OpenItem): string {
+    return item.title === null ? this.translate.instant(OPEN_ITEM_UNTITLED_KEYS[item.source]) : this.shown(item, item.title);
+  }
+
+  protected detail(item: OpenItem): string {
+    return item.detail === null ? '' : this.shown(item, item.detail);
+  }
+
+  protected overdue(item: OpenItem): boolean {
+    return isOverdue(item.dueOn, new Date());
+  }
+
+  protected day(value: string): string {
+    const day = value.includes('T') ? new Date(value) : new Date(`${value}T00:00:00`);
+    return new Intl.DateTimeFormat(this.language(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(day);
+  }
+
+  protected sourceKey(source: OpenItemSourceState): string {
+    return source.state === OPEN_ITEM_NOT_REACHED && source.readUtc !== null ? OPEN_ITEM_NOT_REACHED_SINCE_KEY : OPEN_ITEM_STATE_KEYS[source.state];
+  }
+
+  protected sourceTime(source: OpenItemSourceState): string {
+    if (source.readUtc === null) return '';
+    return new Intl.DateTimeFormat(this.language(), { hour: '2-digit', minute: '2-digit' }).format(new Date(source.readUtc));
+  }
+
+  private shown(item: OpenItem, text: string): string {
+    const names = item.source === 'Auditus' ? (this.list()?.names ?? undefined) : {};
+    return shownText(text, names, this.numbers(), (key, params) => this.translate.instant(key, params), false);
+  }
+
+  private show(list: OpenItems): void {
+    this.list.set(list);
+    this.failed.set(false);
+    this.busy.set(false);
+  }
+}

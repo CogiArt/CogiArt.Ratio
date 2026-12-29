@@ -223,17 +223,7 @@ public class ReadableNamesApiTests
         Meta = new JsonObject { [McpClientReadableNames.MetaKey] = names },
     };
 
-    private static async Task<FakeAppPeer> PairAsync(OrchestrationTestBed bed, string name)
-    {
-        var peer = await FakeAppPeer.StartAsync(RatioKnownApps.AuditusServerName, [.. AuditusConnection.Tools]);
-        peer.OnCall = _ => Notes(name);
-        await using var scope = bed.Factory.Services.CreateAsyncScope();
-        var secret = new McpTokenRenewal(Guid.NewGuid(), FakeAppPeer.Token[^4..], DateTime.UtcNow + TokenLifetime, FakeAppPeer.Token);
-        var result = await scope.ServiceProvider.GetRequiredService<McpClientSetupService>()
-            .PairAsync(AuditusConnection.App, peer.BaseUrl, secret, again: false, CancellationToken.None);
-        result.Outcome.ShouldBe(McpClientSetupOutcome.Ready);
-        return peer;
-    }
+    private static Task<FakeAppPeer> PairAsync(OrchestrationTestBed bed, string name) => PairedAuditus.PairAsync(bed, _ => Notes(name));
 
     private static Dictionary<string, string> NamesOf(JsonElement run) =>
         run.GetProperty("names").EnumerateObject().ToDictionary(pair => pair.Name, pair => pair.Value.GetString()!);
