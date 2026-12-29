@@ -122,7 +122,7 @@ public class ForeignContentOutwardApiTests
     }
 
     [Test]
-    public void No_call_in_the_code_starts_a_run_as_not_foreign()
+    public void No_call_in_the_code_but_the_fixed_question_to_dictor_starts_a_run_as_not_foreign()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "CogiArt.Ratio.slnx")))
@@ -135,7 +135,9 @@ public class ForeignContentOutwardApiTests
             .ToList();
 
         sources.ShouldNotBeEmpty();
-        sources.ShouldAllBe(file => !System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(file), @"BeginRun\(\s*(foreignContent\s*:\s*)?false"));
+        sources.Where(file => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(file), @"BeginRun\(\s*(foreignContent\s*:\s*)?false"))
+            .Select(file => Path.GetRelativePath(folder.FullName, file).Replace('\\', '/'))
+            .ShouldBe(["CogiArt.Ratio.Api/Application/OpenItems/OpenItemReader.cs"], "ToolCallPathGuardTests pins what this one run may do");
     }
 
     private static Task<OrchestrationTestBed> StartAsync() => OrchestrationTestBed.StartAsync(reachesOutside: true);

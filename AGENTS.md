@@ -391,7 +391,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   so they count in `card-positions.helper` (a new one holds the buttons).
 - **Foreign content and connections that can pass things on** (CogiArt.Common 57077e4, 2026-12-24): `StartAsync` passes the real
   value to `BeginRun` (marked conversation, or a segment that is not the owner's speech); the loop calls `MarkForeignContent` for a
-  remembered item of pasted origin. No call passes a fixed false (`ForeignContentOutwardApiTests`). The card names the reason
+  remembered item of pasted origin. No call passes a fixed false (`ForeignContentOutwardApiTests`), with one exception:
+  the list "Still open" asks Dictor for its orders in a run of its own, outside any conversation, with one call and constants only. The card names the reason
   (`PendingConfirmationView.Reason`). The loop's job questions go through `PollJobAsync` (no click); a job is finished only when the
   answer says so. Job ends (`DictorJobStatus.Read`): done; done but cut (Dictor's server cuts at 60 000, Ratio takes up to
   64 000): read it in Dictor, nothing of it reaches the model; `noModel`, `modelFailed`, `roundConflict`, `notFound`, `orderReleased`, `foreignOrder`, `insertedValues`, `emptyText`:
@@ -1376,13 +1377,14 @@ taking or giving text.**
 - `Application/OpenItems/OpenItemReader.cs` is the only place beside the run loop that calls tools of another app: exactly
   `list_drafts`, `list_notes` and `get_note`, only when the tool is Allowed and only reads, and it never confirms (`ToolCallPathGuardTests`). Its calls
   leave a content-free line each in the library's audit, like every call, but none in the record of actions, which holds what the
-  model asked for. Dictor passes things on, so its call comes **first** in the run, before foreign content marks it, with fixed arguments
-  only; Auditus is read only over a connection with `ReachesOutside == false`, because ids from its answer go back to it.
+  model asked for. Each app has a run of its own. Dictor passes things on, so its run makes **one** call with fixed arguments; it is
+  the only run in Ratio that begins as not foreign, because a foreign one would wait for a click (`ToolCallPathGuardTests` pins it). The run of Auditus is
+  foreign from its start, and Auditus is read only over a connection with `ReachesOutside == false`, because ids from its answer go back to it.
 - **Only an end the app stated itself ends a line** (`Released`, `Discarded`; `Done`, `SteppedBack`). An entry that is missing, an app that is away,
   an answer that failed, was cut or cannot be read as a whole, and an unknown state change nothing. Followed notes the lists no longer hold are asked for
   one by one (10 per read). The page says per app when it was last read.
 - `open_items` (migration `OpenItems`, only adds) holds **no text**: ids, times, the deadline, the end. Titles come fresh with each read and stay in memory
-  (`OpenItemReadCache`, a singleton): one read at a time and at most one a minute, also because the library holds 32 runs per owner
+  (`OpenItemReadCache`, a singleton): one read at a time and at most one a minute, also because a read takes two of the 32 runs the library holds per owner
   and a waiting confirmation card must not be pushed out. A click answers from the last read. A
   followed line that was not read this time keeps the text of the read before, without its link, and says "not read this time".
 - A name placeholder belongs to its connection, not to its number alone: nothing is kept over another connection, nor when only one of

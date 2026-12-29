@@ -38,4 +38,27 @@ public class ToolCallPathGuardTests
 
         (DictorListProtocol.ListDrafts, AuditusNoteProtocol.ListNotes, AuditusNoteProtocol.GetNote).ShouldBe(("list_drafts", "list_notes", "get_note"));
     }
+
+    [Test]
+    public void The_one_run_that_begins_as_not_foreign_asks_dictor_once_with_constants_only()
+    {
+        var source = File.ReadAllText(Path.Combine(RepositoryPaths.ApiRoot(), OpenListReader)).ReplaceLineEndings("\n");
+        var start = source.IndexOf("Task<SourceRead?> DictorAsync(", StringComparison.Ordinal);
+        var body = source[start..source.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+
+        body.ShouldStartWith("Task<SourceRead?> DictorAsync(McpClientToolDescriptor list, KnownAppConnections apps, CancellationToken cancellationToken)\n");
+        body.ShouldContain(
+            """
+                    var arguments = new JsonObject
+                    {
+                        [DictorOrderStates.StateKey] = DictorOrderStates.AllValue,
+                        [DictorOrderStates.LimitArgument] = OpenItemLimits.DictorOrders,
+                    };
+                    var result = await mcp.BeginRun(foreignContent: false).CallToolAsync(list.ToolKey, arguments, cancellationToken);
+            """.ReplaceLineEndings("\n"));
+        Regex.Count(body, @"\barguments\b").ShouldBe(2);
+        Regex.Count(body, "CallToolAsync|BeginRun").ShouldBe(2);
+        Regex.Count(source, @"DictorAsync\(dictor\.Tool!").ShouldBe(1);
+        Regex.Matches(source, @"BeginRun\(([^)]*)\)").Select(match => match.Groups[1].Value).ShouldBe(["foreignContent: false", "foreignContent: true"]);
+    }
 }

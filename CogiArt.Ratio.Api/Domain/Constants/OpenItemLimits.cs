@@ -4,7 +4,7 @@ namespace CogiArt.Ratio.Api.Domain.Constants;
 
 /// <summary>
 /// The periods and caps of the list "Still open". <see cref="MinReadIntervalSeconds"/> also protects waiting confirmation cards: every
-/// read takes one run of the library, which holds 32 per owner and drops the oldest, so reads must stay rare beside the ten minutes a card waits.
+/// read takes two runs of the library, which holds 32 per owner and drops the oldest, so reads must stay rare beside the ten minutes a card waits.
 /// Auditus cuts an answer at 12 000 characters, and a cut answer cannot be read; <see cref="NotesPerList"/> are the lengths of the list
 /// Ratio asks for one after the other until one comes back whole.
 /// </summary>

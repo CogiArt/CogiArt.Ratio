@@ -171,6 +171,21 @@ public class OpenItemsApiTests
     }
 
     [Test]
+    public async Task Dictor_is_always_asked_the_same_fixed_question_whatever_was_read_before()
+    {
+        await using var bed = await StartAsync();
+        await using var auditus = await PairedAuditus.PairAsync(bed, Auditus);
+
+        await ReadAsync(bed);
+        await LaterAsync(bed);
+        await LaterAsync(bed);
+
+        var toDictor = _calls.Where(call => call.Name is not ("list_notes" or "get_note")).ToList();
+        toDictor.Select(call => call.Name).ShouldBe(["list_drafts", "list_drafts", "list_drafts"]);
+        toDictor.ShouldAllBe(call => JsonSerializer.Serialize(call.Arguments, JsonSerializerOptions.Default) == "{\"state\":\"all\",\"limit\":50}");
+    }
+
+    [Test]
     public async Task An_answer_that_is_no_list_is_asked_for_once_and_counts_as_not_read()
     {
         await using var bed = await StartAsync();

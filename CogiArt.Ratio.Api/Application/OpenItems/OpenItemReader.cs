@@ -14,9 +14,10 @@ namespace CogiArt.Ratio.Api.Application.OpenItems;
 /// <summary>
 /// The one place beside the run loop that calls a tool of another app (<c>ToolCallPathGuardTests</c>). It calls exactly <c>list_drafts</c>,
 /// <c>list_notes</c> and <c>get_note</c>, only when the owner set the tool to run without asking and it only reads, through the library's own
-/// checks and audit. Everything but a whole Ok answer counts as not read. Dictor may pass things on, so its call comes first in the
-/// run, before foreign content marks it, with fixed arguments only; Auditus is read only over a connection that passes nothing on, because an id
-/// from its answer goes back to it. No model is called and nothing is stored here.
+/// checks and audit. Everything but a whole Ok answer counts as not read. Each app has a run of its own, so
+/// nothing of one app can reach the other. Dictor may pass things on: its run is the only one in Ratio that begins as not foreign, which is
+/// true, because it belongs to no conversation and makes one call with fixed arguments. The run of Auditus is foreign from its start, and
+/// Auditus is read only over a connection that passes nothing on, because an id from its answer goes back to it. No model is called and nothing is stored here.
 /// </summary>
 /// <param name="mcp">The library's McpClient area of the current owner</param>
 /// <param name="connections">The library's connection list</param>
@@ -38,16 +39,15 @@ public sealed class OpenItemReader(
             return [SourceRead.Without(OpenItemSource.Dictor, dictor.State), SourceRead.Without(OpenItemSource.Auditus, auditusState)];
         }
 
-        var run = mcp.BeginRun(foreignContent: false);
         return
         [
             dictor.State == OpenItemReadState.Read
-                ? await GuardedAsync(OpenItemSource.Dictor, limit => DictorAsync(run, dictor.Tool!, apps, limit), cancellationToken)
+                ? await GuardedAsync(OpenItemSource.Dictor, limit => DictorAsync(dictor.Tool!, apps, limit), cancellationToken)
                 : SourceRead.Without(OpenItemSource.Dictor, dictor.State),
             auditusState == OpenItemReadState.Read
                 ? await GuardedAsync(
                     OpenItemSource.Auditus,
-                    limit => AuditusAsync(run, auditus.Tool!, Tool(catalog, auditus.Connection!.Id, AuditusNoteProtocol.GetNote), apps, notesToAsk, limit),
+                    limit => AuditusAsync(auditus.Tool!, Tool(catalog, auditus.Connection!.Id, AuditusNoteProtocol.GetNote), apps, notesToAsk, limit),
                     cancellationToken)
                 : SourceRead.Without(OpenItemSource.Auditus, auditusState),
         ];
@@ -91,24 +91,24 @@ public sealed class OpenItemReader(
         }
     }
 
-    private async Task<SourceRead?> DictorAsync(
-        McpClientRun run, McpClientToolDescriptor list, KnownAppConnections apps, CancellationToken cancellationToken)
+    private async Task<SourceRead?> DictorAsync(McpClientToolDescriptor list, KnownAppConnections apps, CancellationToken cancellationToken)
     {
         var arguments = new JsonObject
         {
             [DictorOrderStates.StateKey] = DictorOrderStates.AllValue,
             [DictorOrderStates.LimitArgument] = OpenItemLimits.DictorOrders,
         };
-        var result = await run.CallToolAsync(list.ToolKey, arguments, cancellationToken);
+        var result = await mcp.BeginRun(foreignContent: false).CallToolAsync(list.ToolKey, arguments, cancellationToken);
         return DictorOrders.Read(result, apps.DictorTargetOf(list.ConnectionId)?.WebBase) is { } entries
             ? new SourceRead(OpenItemSource.Dictor, OpenItemReadState.Read, Now(), entries, entries.Count >= OpenItemLimits.DictorOrders, ConnectionId: list.ConnectionId)
             : null;
     }
 
     private async Task<SourceRead?> AuditusAsync(
-        McpClientRun run, McpClientToolDescriptor list, McpClientToolDescriptor? single, KnownAppConnections apps, IReadOnlyList<Guid> notesToAsk,
+        McpClientToolDescriptor list, McpClientToolDescriptor? single, KnownAppConnections apps, IReadOnlyList<Guid> notesToAsk,
         CancellationToken cancellationToken)
     {
+        var run = mcp.BeginRun(foreignContent: true);
         var names = new Dictionary<string, string?>(StringComparer.Ordinal);
         var named = false;
         var entries = new Dictionary<Guid, SourceEntry>();
