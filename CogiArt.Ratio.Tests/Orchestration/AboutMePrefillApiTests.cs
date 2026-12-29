@@ -202,7 +202,7 @@ public class AboutMePrefillApiTests
 
         await KeepTownAsync(bed, said, conversation);
 
-        var view = await bed.ReadAsync(corrected);
+        var view = await bed.MemorySettledAsync(corrected);
         view.GetProperty("memory").GetRawText().ShouldNotContain("pending", Case.Insensitive);
         view.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
         var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
