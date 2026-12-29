@@ -288,8 +288,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `POST api/runs/current/close` `{runIds}` (guard header, unrestricted session) is "New conversation": each named run's conversation is
   closed up to that run, a named waiting run is cancelled (nothing runs), an unnamed unfinished run stays reachable, newer runs and other conversations stay. It holds the owner's
   work gate, so it answers `409` while any run of the owner works; `404` when none of the named runs is known. `RunView.sequence`
-  orders the runs. **Everything here is in memory: a restart of the Ratio process loses all runs, cards and closes.** A run that does not work is also
-  pruned after the library's run lifetime without a read, so a window parked longer comes back without it.
+  orders the runs. **Everything here is in memory: a restart of the Ratio process loses all runs, cards and closes.** An expired
+  conversation (`IConversationRetention`) is hidden, so a window parked longer comes back without it.
 - UI: the main page (when the shell says so, input `restores`), `/panel` and hosted `/bar` read current at start and when the document
   becomes visible; the composer is never touched. A page only adds missing runs (in sequence order) and never drops a run that works or
   waits; finished runs of another conversation leave it. Decision traces and lapse notices are not on the server, so a reload loses them.
@@ -446,7 +446,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   model, no limit is enforced by them. Change storing, remembering or deleting, and the state lines must follow. Tests:
   `ConversationSkillsTests`, `ConversationSkillsApiTests`.
 - Runs live in memory (`OrchestrationRunStore`) and are stored with their conversation (`ConversationArchive`): a restart brings them back,
-  an unfinished one as interrupted; the library's own runs and waiting cards are lost. A working run is never pruned. Logs
+  an unfinished one as interrupted; the library's own runs and waiting cards are lost. How long a conversation lives comes from the library's `IConversationRetention` (the owner's
+  setting in the house): reads only hide an expired one, the deletion run alone removes it, stored and held, by a cutoff asked fresh; while
+  the time is not known nothing is hidden or deleted. A working or waiting run is never removed for its age. Logs
   carry run ids, counts and outcomes only; the library audits every tool call, job waits included. Ratio also keeps its own content-free
   record of the model's tool calls (see "Record of actions").
 
@@ -1288,7 +1290,7 @@ taking or giving text.**
   `/ratio?conversation=current` is the current conversation, `?conversation=<conversationId>` a finished other one (read only, its own
   `RunConversationService` and log `ratio-past-log`; the input bar stays). The main page stays mounted: the current conversation is only
   `[hidden]` while the list shows, so runs, cards, traces and the unsent text survive, and showing it holds a waiting card's buttons.
-- `GET api/conversations` (owner cookie, no-store): every conversation still held, working or waiting first, plus `keptDays` and `recordDays`
+- `GET api/conversations` (owner cookie, no-store): every conversation still held, working or waiting first, plus `keptDays` (null while not known) and `recordDays`
   (see "Record of actions"). Reading it
   never counts as activity (`ConversationListApiTests`). A recovery session gets only the current conversation. No model call.
   **What is stored is seen and can be deleted:** a conversation closed by "New conversation" stays listed (`closed: true`) until it

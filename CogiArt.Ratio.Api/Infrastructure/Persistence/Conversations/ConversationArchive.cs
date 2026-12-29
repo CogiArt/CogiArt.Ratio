@@ -13,11 +13,12 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 /// The stored conversations (singleton, a database scope of its own for every call, one writer at a time). A row that cannot be read
 /// is not loaded, and every other run of its conversation is then taken as holding foreign content. Nothing of a conversation is
 /// logged. After a run was stored its record of actions is stored too, in a transaction of its own
-/// (<see cref="ActionRecordArchive"/>); a deletion by the owner takes the record's rows along, an expiry does not.
+/// (<see cref="ActionRecordArchive"/>); a deletion by the owner takes the record's rows along, an expiry does not. The expiry asks how
+/// long conversations live before it takes the writer, so no save waits for the house (an older cutoff only keeps more).
 /// </summary>
 public sealed class ConversationArchive(
     IServiceScopeFactory scopes, OrchestrationRunStore store, ActionRecordArchive record, TimeProvider clock,
-    ILogger<ConversationArchive> logger) : IConversationArchive
+    IConversationRetention retention, ILogger<ConversationArchive> logger) : IConversationArchive
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -80,13 +81,17 @@ public sealed class ConversationArchive(
         }
     }
 
-    public async Task DeleteExpiredAsync(CancellationToken cancellationToken)
+    public async Task<bool> DeleteExpiredAsync(CancellationToken cancellationToken)
     {
+        if (await retention.ExpiredAtOrBeforeFreshAsync(Now(), cancellationToken) is not { } cutoff)
+        {
+            return false;
+        }
+
         await _writer.WaitAsync(cancellationToken);
         try
         {
             // Asked while nothing is stored: a conversation that got a message meanwhile, or works, or waits, is not touched.
-            var cutoff = KcConversationRetention.ExpiredAtOrBefore(Now());
             var held = store.LiveConversationIds(cutoff);
             await using var scope = scopes.CreateAsyncScope();
             var rows = scope.ServiceProvider.GetRequiredService<RatioDbContext>().Set<ConversationRunRow>();
@@ -98,6 +103,9 @@ public sealed class ConversationArchive(
             {
                 logger.LogInformation("Deleted {Count} expired runs of stored conversations", deleted);
             }
+
+            store.RemoveExpired(cutoff);
+            return true;
         }
         finally
         {

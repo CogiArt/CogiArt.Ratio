@@ -1,7 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Globalization;
-using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -31,9 +30,16 @@ public static class ConversationSkillsTexts
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
     public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Darf ich fragen?"];
 
-    public static readonly string Remembering = string.Create(
+    private const string RetentionKnown = "- Merken: Dieses Gespräch wird {0} Tage nach der letzten Nachricht gelöscht. ";
+
+    private const string RetentionUnknown =
+        "- Merken: Dieses Gespräch wird eine eingestellte Zeit nach der letzten Nachricht gelöscht. Wie lange das ist, ist im Moment " +
+        "nicht bekannt; solange wird kein Gespräch wegen seines Alters gelöscht. ";
+
+    /// <param name="keptDays">How long conversations live, or null while that is not known</param>
+    public static string Remembering(int? keptDays) => string.Create(
         CultureInfo.InvariantCulture,
-        $"- Merken: Dieses Gespräch wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
+        $"{(keptDays is { } days ? string.Format(CultureInfo.InvariantCulture, RetentionKnown, days) : RetentionUnknown)}" +
         $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
         $"Ein Protokoll der Aktionen ohne Inhalte bleibt {ActionRecordLimits.RetentionDays} Tage; " +
         $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +

@@ -81,6 +81,18 @@ describe('ConversationListComponent, deleting', () => {
     expect(element.querySelector('.ratio-chip-current')).not.toBeNull();
   });
 
+  it('says how long conversations are kept, and names no number while that is not known', () => {
+    const { fixture, http } = render();
+    const kept = (): string | null | undefined => (fixture.nativeElement as HTMLElement).querySelector('#ratio-conversations-kept')?.textContent?.trim();
+    expect(kept()).toBe('ratio.conversations.kept');
+
+    TestBed.inject(ConversationsStore).load();
+    http.expectOne('/api/conversations').flush({ keptDays: null, conversations: [] });
+    fixture.detectChanges();
+
+    expect(kept()).toBe('ratio.conversations.kept-unknown');
+  });
+
   it('deletes nothing when the question is answered with no', async () => {
     confirmed = false;
     const { http, button } = render();

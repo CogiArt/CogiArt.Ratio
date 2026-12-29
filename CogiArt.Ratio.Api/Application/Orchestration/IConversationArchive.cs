@@ -12,7 +12,8 @@ public interface IConversationArchive
     Task DeleteAsync(int ownerId, Guid conversationId);
 
     /// <summary>Deletes every stored conversation whose last message is too old, except one that works or waits.</summary>
-    Task DeleteExpiredAsync(CancellationToken cancellationToken);
+    /// <returns>False when how long they live is not known yet; then nothing was deleted</returns>
+    Task<bool> DeleteExpiredAsync(CancellationToken cancellationToken);
 
     /// <summary>Puts the stored conversations back into the run store after a start.</summary>
     Task LoadAsync(CancellationToken cancellationToken);

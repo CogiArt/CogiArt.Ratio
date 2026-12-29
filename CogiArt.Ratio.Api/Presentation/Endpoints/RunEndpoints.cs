@@ -40,9 +40,9 @@ public static class RunEndpoints
     private static IResult Current(OrchestrationService orchestration) =>
         orchestration.CurrentRunIds() is { Count: > 0 } runIds ? Results.Ok(new CurrentRunsView(runIds)) : Results.NoContent();
 
-    private static IResult Conversations(HttpContext http, OrchestrationService orchestration) =>
+    private static IResult Conversations(HttpContext http, OrchestrationService orchestration, IConversationRetention retention) =>
         Results.Ok(new ConversationList(
-            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), KcConversationRetention.Days,
+            orchestration.Conversations(OwnerSessionFeature.Of(http) is { RecoveryRestricted: true }), retention.Days,
             ActionRecordLimits.RetentionDays));
 
     private static async Task<IResult> AboutMeAsync(Guid conversationId, OrchestrationService orchestration, CancellationToken cancellationToken) =>

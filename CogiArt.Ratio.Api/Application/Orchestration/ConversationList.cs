@@ -6,4 +6,4 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// The conversations the owner can open, how many days after its last message a conversation is deleted, and how many days an entry of
 /// the content-free record of actions stays.
 /// </summary>
-public sealed record ConversationList(IReadOnlyList<ConversationOverview> Conversations, int KeptDays, int RecordDays);
+public sealed record ConversationList(IReadOnlyList<ConversationOverview> Conversations, int? KeptDays, int RecordDays);

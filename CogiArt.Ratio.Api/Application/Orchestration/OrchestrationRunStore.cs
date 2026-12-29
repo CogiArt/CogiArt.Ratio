@@ -6,14 +6,16 @@ using CogiArt.Common.Api.Core;
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// The runs (singleton), each visible only to the owner who started it, held in memory and stored by <see cref="IConversationArchive"/>, and dropped with their conversation
-/// <see cref="KcConversationRetention.Days"/> days after its last message unless it works or waits (a waiting run whose cards all ran out is stopped on the next access); and one work gate per owner, so only one run works at a time. A run's background
+/// The runs (singleton), each visible only to the owner who started it, held in memory and stored by <see cref="IConversationArchive"/>. A conversation whose
+/// last message is as old as <see cref="IConversationRetention"/> allows, unless it works or waits (a waiting run whose cards all ran out is stopped on the next
+/// access), is hidden from reads but stays held until the archive's deletion run removes it; while the time is not known nothing is hidden. And one work gate per owner, so only one run works at a time. A run's background
 /// work releases the gate right after it published its status, so entering waits up to <see cref="GateGraceMilliseconds"/> before it
 /// answers busy (a client that saw the status never gets a stale busy). The order numbers start at the process start time in
 /// milliseconds, so a page that outlives a restart still sorts new runs after the old ones it shows.
 /// </summary>
 /// <param name="clock">The time source</param>
-public sealed class OrchestrationRunStore(TimeProvider clock)
+/// <param name="retention">How long conversations live</param>
+public sealed class OrchestrationRunStore(TimeProvider clock, IConversationRetention retention)
 {
     public const int GateGraceMilliseconds = 1_000;
     public const int MaxCurrentRuns = 20;
@@ -24,7 +26,7 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
 
     public void Add(OrchestrationRunState state)
     {
-        Prune();
+        StopOverdue();
         state.Sequence = Interlocked.Increment(ref _sequence);
         _runs[state.Id] = state;
     }
@@ -43,18 +45,17 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
     /// <summary>True while this very run is held, so a deleted one is not stored again.</summary>
     public bool Holds(OrchestrationRunState state) => _runs.TryGetValue(state.Id, out var held) && ReferenceEquals(held, state);
 
-    /// <summary>Every held run; a waiting one whose cards ran out is stopped first.</summary>
+    /// <summary>Every held run, hidden ones included; a waiting one whose cards ran out is stopped first.</summary>
     public IReadOnlyList<OrchestrationRunState> Held()
     {
-        Prune();
+        StopOverdue();
         return _runs.Values.ToList();
     }
 
     /// <summary>The runs of one conversation of the owner.</summary>
     public IReadOnlyList<OrchestrationRunState> Conversation(int ownerId, Guid conversationId)
     {
-        Prune();
-        return _runs.Values.Where(run => run.OwnerId == ownerId && run.ConversationId == conversationId).OrderBy(run => run.Sequence).ToList();
+        return Readable().Where(run => run.OwnerId == ownerId && run.ConversationId == conversationId).OrderBy(run => run.Sequence).ToList();
     }
 
     public void Remove(int ownerId, Guid conversationId)
@@ -68,6 +69,22 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
         }
     }
 
+    /// <summary>
+    /// Removes the finished conversations whose last message is at or before <paramref name="cutoff"/>; only the deletion run calls it,
+    /// with the cutoff it deleted the stored ones by.
+    /// </summary>
+    public void RemoveExpired(DateTime cutoff)
+    {
+        var expired = Expired(cutoff);
+        foreach (var (id, state) in _runs)
+        {
+            if (expired.Contains(state.ConversationId))
+            {
+                _runs.TryRemove(id, out _);
+            }
+        }
+    }
+
     /// <summary>The held conversations that work, wait or have a message after <paramref name="cutoff"/>.</summary>
     public List<Guid> LiveConversationIds(DateTime cutoff) =>
         _runs.Values.Where(run => run.IsUnfinished || run.LastMessageUtc > cutoff).Select(run => run.ConversationId).Distinct().ToList();
@@ -75,8 +92,8 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
     /// <summary>The owner's run, or null when unknown, expired or another owner's.</summary>
     public OrchestrationRunState? Find(Guid runId, int ownerId)
     {
-        Prune();
-        if (!_runs.TryGetValue(runId, out var state) || state.OwnerId != ownerId)
+        var state = Readable().FirstOrDefault(run => run.Id == runId);
+        if (state is null || state.OwnerId != ownerId)
         {
             return null;
         }
@@ -92,8 +109,7 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
     /// <param name="ownerId">The owner</param>
     public Guid? WaitingRunId(int ownerId)
     {
-        Prune();
-        return _runs.Values.FirstOrDefault(run => run.OwnerId == ownerId && run.Status == OrchestrationRunStatus.AwaitingConfirmation)?.Id;
+        return Readable().FirstOrDefault(run => run.OwnerId == ownerId && run.Status == OrchestrationRunStatus.AwaitingConfirmation)?.Id;
     }
 
     /// <summary>
@@ -104,8 +120,7 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
     /// <param name="ownerId">The owner</param>
     public IReadOnlyList<Guid> CurrentRunIds(int ownerId)
     {
-        Prune();
-        var runs = _runs.Values.Where(run => run.OwnerId == ownerId).ToList();
+        var runs = Readable().Where(run => run.OwnerId == ownerId).ToList();
         var newest = runs.MaxBy(run => run.Sequence);
         if (newest is null || newest.Dismissed)
         {
@@ -123,14 +138,13 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
     }
 
     /// <summary>
-    /// The runs of the owner that are still in memory, per conversation and oldest first, closed ones included. Reading them does not
+    /// The runs of the owner that are still readable, per conversation and oldest first, closed ones included. Reading them does not
     /// count as activity, so a list never keeps a run alive longer.
     /// </summary>
     /// <param name="ownerId">The owner</param>
     public IReadOnlyList<IReadOnlyList<OrchestrationRunState>> AllConversations(int ownerId)
     {
-        Prune();
-        return _runs.Values
+        return Readable()
             .Where(run => run.OwnerId == ownerId)
             .GroupBy(run => run.ConversationId)
             .Select(runs => (IReadOnlyList<OrchestrationRunState>)runs.OrderBy(run => run.Sequence).ToList())
@@ -160,24 +174,34 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
         return await gate.WaitAsync(TimeSpan.FromMilliseconds(GateGraceMilliseconds)) ? new OwnerWorkLease(gate) : null;
     }
 
-    private void Prune()
+    private List<OrchestrationRunState> Readable()
+    {
+        var now = StopOverdue();
+        var runs = _runs.Values.ToList();
+        if (retention.ExpiredAtOrBefore(now) is { } cutoff)
+        {
+            var expired = Expired(cutoff);
+            runs.RemoveAll(run => expired.Contains(run.ConversationId));
+        }
+
+        return runs;
+    }
+
+    private DateTime StopOverdue()
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var cutoff = KcConversationRetention.ExpiredAtOrBefore(now);
         foreach (var state in _runs.Values)
         {
             state.ExpireOverdue(now);
         }
 
-        foreach (var conversation in _runs.Values.GroupBy(run => run.ConversationId))
-        {
-            if (conversation.All(run => !run.IsUnfinished) && conversation.Max(run => run.LastMessageUtc) <= cutoff)
-            {
-                foreach (var run in conversation)
-                {
-                    _runs.TryRemove(run.Id, out _);
-                }
-            }
-        }
+        return now;
     }
+
+    private HashSet<Guid> Expired(DateTime cutoff) =>
+        _runs.Values
+            .GroupBy(run => run.ConversationId)
+            .Where(conversation => conversation.All(run => !run.IsUnfinished) && conversation.Max(run => run.LastMessageUtc) <= cutoff)
+            .Select(conversation => conversation.Key)
+            .ToHashSet();
 }

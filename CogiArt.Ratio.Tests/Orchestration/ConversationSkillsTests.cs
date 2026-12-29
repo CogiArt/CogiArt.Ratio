@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
@@ -15,6 +14,8 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 [TestFixture]
 public class ConversationSkillsTests
 {
+    private const int KeptDays = 365;
+
     private const string Numbers = "112";
     private static readonly McpClientCatalog NoApps = new([], []);
 
@@ -36,7 +37,7 @@ public class ConversationSkillsTests
     [Test]
     public void The_block_stands_after_the_foreign_text_rule_and_before_the_memory()
     {
-        var block = ConversationSkills.Build(false, "Scripted", string.Empty);
+        var block = ConversationSkills.Build(false, "Scripted", string.Empty, KeptDays);
 
         var prompt = OrchestrationSystemPrompt.Build(NoApps, [], ["Keep answers short."], string.Empty, true, block);
 
@@ -57,9 +58,9 @@ public class ConversationSkillsTests
     [Test]
     public void The_state_holds_exactly_the_lines_the_program_knows()
     {
-        var state = StateOf(ConversationSkills.Build(false, "Scripted\nAI", Numbers));
+        var state = StateOf(ConversationSkills.Build(false, "Scripted\nAI", Numbers, KeptDays));
         TestContext.Out.WriteLine(state);
-        TestContext.Out.WriteLine("Block: " + ConversationSkills.Build(false, "Scripted AI", Numbers).Length + " characters");
+        TestContext.Out.WriteLine("Block: " + ConversationSkills.Build(false, "Scripted AI", Numbers, KeptDays).Length + " characters");
 
         state.ShouldBe(
             "Stand (vom Programm):\n" +
@@ -67,7 +68,7 @@ public class ConversationSkillsTests
             "- Frage frei: nein\n" +
             "- Fremder Text im Gespräch: nein\n" +
             "- KI-Dienst: Scripted AI\n" +
-            $"- Merken: Dieses Gespräch wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
+            $"- Merken: Dieses Gespräch wird {KeptDays} Tage nach der letzten Nachricht gelöscht. " +
             "Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
             "Ein Protokoll der Aktionen ohne Inhalte bleibt 400 Tage; «Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +
             "- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» mit «Ja, gern» erlaubt oder ausdrücklich zum Merken verlangt wird; " +
@@ -77,12 +78,22 @@ public class ConversationSkillsTests
             "- Notruf: 112\n");
     }
 
+    [Test]
+    public void Without_a_known_time_the_state_names_no_number_for_conversations()
+    {
+        var state = StateOf(ConversationSkills.Build(false, "Scripted", Numbers, null));
+
+        var line = state.Split('\n').Single(text => text.StartsWith("- Merken: Dieses Gespräch", StringComparison.Ordinal));
+        line.ShouldContain("nicht bekannt");
+        line[..line.IndexOf("Was gemerkt", StringComparison.Ordinal)].Any(char.IsDigit).ShouldBeFalse();
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("  ")]
     public void A_missing_value_leaves_its_line_out(string? missing)
     {
-        var state = StateOf(ConversationSkills.Build(true, missing, missing ?? string.Empty));
+        var state = StateOf(ConversationSkills.Build(true, missing, missing ?? string.Empty, KeptDays));
 
         state.ShouldNotContain(ConversationSkillsTexts.Provider.Trim());
         state.ShouldNotContain(ConversationSkillsTexts.Emergency.Trim());

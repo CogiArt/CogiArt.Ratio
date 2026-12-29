@@ -85,6 +85,12 @@ own server notes.
 The release before the record of actions does not know it: a conversation deleted there leaves its rows in the record until they
 expire (400 days from the run's start) or the owner deletes the record, which needs the newer release again.
 
+### How long conversations are kept, and a rollback
+
+The owner sets the time at the house (5, 30, 92, 180 or 365 days); Ratio takes it over from there. **Going back to an older release
+deletes conversations again that are older than what that release knows:** older than 92 days for a release with the fixed 92, older
+than 5 days for one with the fixed 5, at its start or its next daily run. Take a backup first if the longer time was in use.
+
 ### Taking an upgrade back after joining
 
 `ratio-install-release --rollback` to a release from before the house is refused. It switches the program and leaves the database,

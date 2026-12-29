@@ -21,14 +21,14 @@ describe('OverviewPageComponent', () => {
   const numbers = (): (string | undefined)[] => [...element().querySelectorAll('.hero-number')].map((node) => node.textContent?.trim());
   const hrefs = (selector: string): (string | null)[] => [...element().querySelectorAll(selector)].map((link) => link.getAttribute('href'));
 
-  function render(conversations: ConversationOverview[] = [], memory = memoryOverview()): void {
+  function render(conversations: ConversationOverview[] = [], memory = memoryOverview(), keptDays: number | null = 30): void {
     TestBed.configureTestingModule({
       imports: [OverviewPageComponent],
       providers: [...ratioTestProviders(), provideRouter([]), { provide: AssistantModelService, useValue: { read: () => model() } }],
     });
     fixture = TestBed.createComponent(OverviewPageComponent);
     fixture.detectChanges();
-    http().expectOne('/api/conversations').flush({ conversations, keptDays: 30 });
+    http().expectOne('/api/conversations').flush({ conversations, keptDays });
     http().expectOne('/api/memory').flush(memory);
     fixture.detectChanges();
   }
@@ -80,6 +80,12 @@ describe('OverviewPageComponent', () => {
 
     expect(element().querySelector('.tile-recent kc-overview-list')).toBeNull();
     expect(element().querySelector('.tile-recent')?.textContent).toContain('ratio.overview.recent.empty');
+  });
+
+  it('names no number while it is not known how long conversations stay', () => {
+    render([], memoryOverview(), null);
+
+    expect(element().querySelector('.tile-recent')?.textContent).toContain('ratio.overview.recent.empty-unknown');
   });
 
   it('names the AI access as the next step while no model is set up and nothing exists yet', () => {

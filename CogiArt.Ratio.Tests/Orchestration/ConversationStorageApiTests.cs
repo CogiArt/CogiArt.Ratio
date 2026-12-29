@@ -3,17 +3,19 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
-/// Stored conversations: they come back after a restart with the origin of every part, nothing that waited runs, they are gone five
-/// days after the last message, the owner deletes one at once, and nothing is readable without a session.
+/// Stored conversations: they come back after a restart with the origin of every part, nothing that waited runs, they are gone when
+/// the days in force have passed since the last message, the owner deletes one at once, and nothing is readable without a session.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -128,14 +130,15 @@ public class ConversationStorageApiTests
         refused.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    [Test]
-    public async Task A_closed_conversation_is_gone_92_days_after_its_last_message()
+    [TestCase(5)]
+    [TestCase(365)]
+    public async Task A_closed_conversation_is_gone_when_its_time_is_over(int days)
     {
-        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: Keeping(new FixedConversationRetention(days)));
         var run = (await bed.RunAsync("Closed")).GetProperty("id").GetGuid();
         (await bed.Client.PostAsJsonAsync("/api/runs/current/close", new { runIds = new[] { run } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await StoredRunsAsync(bed);
-        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '92 days'");
+        await AgeAsync(days * 24);
 
         await bed.RestartAsync();
 
@@ -143,14 +146,16 @@ public class ConversationStorageApiTests
         (await StoredAsync()).ShouldBe(0);
     }
 
-    [TestCase("91 days 23 hours", 1)]
-    [TestCase("92 days", 0)]
-    public async Task A_conversation_is_gone_92_days_after_its_last_message(string age, int left)
+    [TestCase(5, -1, 1)]
+    [TestCase(5, 0, 0)]
+    [TestCase(365, -1, 1)]
+    [TestCase(365, 0, 0)]
+    public async Task A_conversation_is_gone_after_the_days_in_force(int days, int hoursPast, int left)
     {
-        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: Keeping(new FixedConversationRetention(days)));
         await bed.RunAsync("Old");
         await StoredRunsAsync(bed);
-        await ExecuteAsync($"UPDATE conversation_runs SET last_message_utc = now() - interval '{age}'");
+        await AgeAsync(days * 24 + hoursPast);
 
         await bed.RestartAsync();
 
@@ -164,7 +169,7 @@ public class ConversationStorageApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         await bed.RunAsync("Fresh");
         await StoredRunsAsync(bed);
-        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '93 days'");
+        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '9000 hours'");
 
         await bed.Factory.Services.GetRequiredService<IConversationArchive>().DeleteExpiredAsync(CancellationToken.None);
 
@@ -197,6 +202,15 @@ public class ConversationStorageApiTests
         (await bed.Client.GetAsync($"{OrchestrationTestBed.RunsPath}/{run}")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await bed.Client.DeleteAsync($"{ListPath}/{run}")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    private static Action<IServiceCollection> Keeping(FixedConversationRetention retention) => services =>
+    {
+        services.RemoveAll<IConversationRetention>();
+        services.AddSingleton<IConversationRetention>(retention);
+    };
+
+    private static Task AgeAsync(int hours) =>
+        ExecuteAsync($"UPDATE conversation_runs SET last_message_utc = now() - interval '{hours} hours'");
 
     // A run is stored after its status is already shown; stopping the server waits for that, so no save undoes what a test writes.
     private static Task StoredRunsAsync(OrchestrationTestBed bed) => bed.RestartAsync();

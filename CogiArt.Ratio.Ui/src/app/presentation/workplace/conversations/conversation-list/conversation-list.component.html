@@ -79,7 +79,7 @@
     <p id="ratio-conversations-delete-error" class="ratio-conversations-error" role="alert">{{ 'ratio.conversations.delete-failed' | translate }}</p>
   }
 
-  @if (store.loaded() && store.keptDays(); as days) {
-    <p id="ratio-conversations-kept" class="ratio-conversations-status">{{ 'ratio.conversations.kept' | translate: { days: days, recordDays: store.recordDays() } }}</p>
+  @if (store.loaded()) {
+    <p id="ratio-conversations-kept" class="ratio-conversations-status">{{ (store.keptDays() === null ? 'ratio.conversations.kept-unknown' : 'ratio.conversations.kept') | translate: { days: store.keptDays(), recordDays: store.recordDays() } }}</p>
   }
 </div>

@@ -8,6 +8,7 @@ using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
@@ -25,10 +26,15 @@ public class ConversationListApiTests
     private const string ClosePath = "/api/runs/current/close";
     private static readonly TimeSpan BlockLimit = TimeSpan.FromSeconds(20);
 
-    [Test]
-    public async Task No_conversation_answers_an_empty_list_with_the_kept_days_and_no_store()
+    [TestCase(365)]
+    [TestCase(null)]
+    public async Task No_conversation_answers_an_empty_list_with_the_kept_days_and_no_store(int? days)
     {
-        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: services =>
+        {
+            services.RemoveAll<IConversationRetention>();
+            services.AddSingleton<IConversationRetention>(new FixedConversationRetention(days));
+        });
 
         var response = await bed.Client.GetAsync(ListPath);
 
@@ -36,7 +42,8 @@ public class ConversationListApiTests
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
         var body = await BodyAsync(response);
         body.GetProperty("conversations").GetArrayLength().ShouldBe(0);
-        body.GetProperty("keptDays").GetInt32().ShouldBe(92);
+        var kept = body.GetProperty("keptDays");
+        (kept.ValueKind == JsonValueKind.Null ? (int?)null : kept.GetInt32()).ShouldBe(days);
         body.GetProperty("recordDays").GetInt32().ShouldBe(400);
     }
 

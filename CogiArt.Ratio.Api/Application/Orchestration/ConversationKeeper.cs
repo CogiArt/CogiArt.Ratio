@@ -7,20 +7,22 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// At the start deletes what expired, brings the stored conversations back and settles the rows of the record of actions that a restart
 /// interrupted, before any request is served; then once a day deletes what expired (conversations, and the record's rows after their
-/// own period) and stores what changed in the record without a run's work.
+/// own period) and stores what changed in the record without a run's work. While how long conversations live is not known, their
+/// deletion is tried again after <see cref="UnknownRetentionRetry"/>.
 /// </summary>
 public sealed class ConversationKeeper(
     IConversationArchive archive, IActionRecordArchive record, TimeProvider clock, ILogger<ConversationKeeper> logger) : BackgroundService
 {
+    public static readonly TimeSpan UnknownRetentionRetry = TimeSpan.FromMinutes(1);
+
     private static readonly TimeSpan Interval = TimeSpan.FromDays(1);
+
+    private bool _postponed;
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
-        await TryAsync(async () =>
-        {
-            await archive.DeleteExpiredAsync(cancellationToken);
-            await archive.LoadAsync(cancellationToken);
-        });
+        await TryAsync(() => DeleteConversationsAsync(cancellationToken));
+        await TryAsync(() => archive.LoadAsync(cancellationToken));
         await TryRecordAsync(async () =>
         {
             await record.SettleInterruptedAsync(cancellationToken);
@@ -29,12 +31,24 @@ public sealed class ConversationKeeper(
         await base.StartAsync(cancellationToken);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(KeepConversationsAsync(stoppingToken), KeepRecordAsync(stoppingToken));
+
+    private async Task KeepConversationsAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(NextDeletion(), clock);
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            await TryAsync(() => DeleteConversationsAsync(stoppingToken));
+            timer.Period = NextDeletion();
+        }
+    }
+
+    private async Task KeepRecordAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(Interval, clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            await TryAsync(() => archive.DeleteExpiredAsync(stoppingToken));
             await TryRecordAsync(async () =>
             {
                 await record.SaveChangedAsync();
@@ -42,6 +56,11 @@ public sealed class ConversationKeeper(
             });
         }
     }
+
+    private async Task DeleteConversationsAsync(CancellationToken cancellationToken) =>
+        _postponed = !await archive.DeleteExpiredAsync(cancellationToken);
+
+    private TimeSpan NextDeletion() => _postponed ? UnknownRetentionRetry : Interval;
 
     private async Task TryRecordAsync(Func<Task> work)
     {

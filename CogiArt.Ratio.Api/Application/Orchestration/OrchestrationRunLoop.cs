@@ -51,10 +51,11 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="scopes">A scope of its own for reading a tool's stored state as it is now</param>
 /// <param name="actions">The record of actions</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
+/// <param name="retention">How long conversations live, as the skills say it</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
     MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
-    IAboutMeReader aboutMe, IServiceScopeFactory scopes, ActionRecorder actions, ILogger<OrchestrationRunLoop> logger)
+    IAboutMeReader aboutMe, IServiceScopeFactory scopes, ActionRecorder actions, ILogger<OrchestrationRunLoop> logger, IConversationRetention retention)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -227,7 +228,7 @@ public sealed class OrchestrationRunLoop(
         }
 
         var offerSeen = runs.Conversation(state.OwnerId, state.ConversationId).SelectMany(run => run.Answers()).Any(ConversationSkills.HoldsOffer);
-        return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers);
+        return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers, retention.Days);
     }
 
     /// <summary>The owner's active items, or null when the memory cannot be read (the run works on without them; never fails because of it).</summary>
