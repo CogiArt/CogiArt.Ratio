@@ -2,7 +2,7 @@
 
 /**
  * A memory candidate as a card. Under a run it shows only the owner's sentence with the buttons yes and no (a pasted command also its
- * pasted text; Change only when the entry cannot be kept as it is). On the memory page it shows the kind, the English text for the model, folded (or, for a
+ * pasted text; Change only when the entry cannot be kept as it is) and says that it can go to the AI provider, for a project or decision that the owner's sentence goes too. On the memory page it shows the kind, the English text for the model, folded (or, for a
  * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
  * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
@@ -48,6 +48,7 @@ import { TypedEditTracker } from '../../../../domain/helpers/typed-edit-tracker'
 import { TYPED_EDIT_KIND } from '../../../../domain/helpers/typed-edit.helper';
 import { refuseHeldEnter } from '../../../shared/held-key.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
+import { goesAlongKey } from '../goes-along.helper';
 
 @Component({
   selector: 'ratio-memory-candidate-card',
@@ -101,8 +102,10 @@ export class MemoryCandidateCardComponent implements OnInit {
   private readonly answered = signal<readonly string[]>([]);
   private readonly open = computed(() => [this.candidate(), ...this.alongside()].filter((candidate) => !this.answered().includes(candidate.id)));
   readonly storedAs = computed(() => this.open().filter((candidate) => candidate.proposedText.trim() && (candidate.isFact || this.alongside().length > 0)));
-  readonly holdsFact = computed(() => this.open().some((candidate) => candidate.isFact));
   readonly pasted = computed(() => this.candidate().origin === ORIGIN_PASTED);
+  readonly goesAlongKey = computed(() =>
+    goesAlongKey(this.editing() ? [this.kindDraft()] : this.open().map((candidate) => candidate.kind)),
+  );
   readonly cardLabel = computed(() => (this.onPage() && this.candidate().proposedText.trim()) || this.candidate().originQuote);
   readonly acceptKey = computed(() => (this.onPage() ? 'ratio.memory.accept' : 'ratio.memory.yes'));
   readonly rejectKey = computed(() => (this.onPage() ? 'ratio.memory.reject' : 'ratio.memory.no'));

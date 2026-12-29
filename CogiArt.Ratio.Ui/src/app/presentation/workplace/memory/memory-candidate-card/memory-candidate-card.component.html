@@ -68,8 +68,8 @@
       <p class="ratio-memory-hint ratio-memory-stored-as">{{ 'ratio.memory.stored-as' | translate: { text: stored.proposedText } }}</p>
     }
   }
-  @if (!onPage() && (pasted() || holdsFact())) {
-    <p class="ratio-memory-hint ratio-memory-goes-along">{{ 'ratio.memory.goes-along' | translate }}</p>
+  @if (!onPage()) {
+    <p class="ratio-memory-hint ratio-memory-goes-along">{{ goesAlongKey() | translate }}</p>
   }
   @if (onPage() && !editing() && candidate().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
