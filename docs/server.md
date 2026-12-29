@@ -169,7 +169,8 @@ Ratio that names Visus, then run Ratio's `setup.sh` again. Way back: `ratio-conn
 runs only after the owner's click. A yes in the chat never starts it. Ratio offers the search only while Visus lists it for this
 connection; without the right for it, the weather still works and the setup reports that a tool is open.
 
-A connection made before this release has not accepted the search yet. After the upgrade, make it anew on the server:
+A connection made before this release has not accepted the search yet, and its token has the right for the weather only. After the upgrade
+of both apps, make it anew on the server, as root, in three steps:
 
 ```
 ratio-connect visus --answer no
@@ -177,7 +178,18 @@ ratio-connect visus --again
 ratio-owner --app-connection tools visus
 ```
 
-The last command shows the tools and their state: the weather allowed, the search set to "ask". Way back to an older release: it does not
+1. The first step ends the old connection and its token.
+2. The second step asks for a new yes and stores a new token with the right to search. **Here it normally ends with exit code 4 and "The
+   connection is not ready"**: the line before names `search_web` as a tool that stays off, because a new yes alone accepts no further
+   tool of a connection that was there before. Repeating this step does not help; go on with the third. When the lines before give another
+   reason (Visus does not answer, the connection is switched off), solve that first.
+3. The third step accepts the search and sets it to "ask". The weather stays allowed without asking. It ends with exit code 4 when Visus
+   does not offer the search.
+
+Do not put the change off: the new Visus does not renew the token of an old connection any more. Without these steps the weather ends too,
+when that token runs out.
+
+Way back to an older release: it does not
 show runs that hold a line of a search; the data stays.
 
 ## What Ratio brings
