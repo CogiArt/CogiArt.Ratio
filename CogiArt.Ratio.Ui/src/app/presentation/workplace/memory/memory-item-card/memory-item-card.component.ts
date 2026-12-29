@@ -2,7 +2,7 @@
 
 /**
  * A stored memory item as a card, used under a run (items stored by the owner's command) and on the memory page: the kind, the stored
- * text, always the owner's original sentence beside it, since when it applies and when to review it; an active item offers Change (an
+ * text, always the owner's original sentence beside it, since when it applies; an active item offers Change (an
  * editor whose text is stored exactly as written; it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Withdraw (labelled Undo under a run), a withdrawn item offers Delete. The card
  * sends the change itself and emits the new overview; a refusal shows its text on the card.
  * @param item - The item shown
@@ -44,6 +44,7 @@ import { refuseHeldEnter } from '../../../shared/held-key.helper';
 import { uiLanguage } from '../../../shared/ui-language.helper';
 import { formatSourceDate } from '../../../../domain/helpers/source-date.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
+import { goesAlongKey } from '../goes-along.helper';
 
 @Component({
   selector: 'ratio-memory-item-card',
@@ -80,6 +81,7 @@ export class MemoryItemCardComponent {
   readonly kindKeys = MEMORY_KIND_KEYS;
   private readonly language = uiLanguage();
   readonly active = computed(() => this.item().status === ITEM_ACTIVE);
+  readonly goesAlongKey = computed(() => goesAlongKey([this.item().kind]));
   readonly kindKey = computed(() => (this.item().isFact ? OWNER_FACT_KEY : MEMORY_KIND_KEYS[this.item().kind]));
   readonly keywordLine = computed(() => joinKeywords(this.item().keywords));
   readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));

@@ -63,16 +63,13 @@
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
   @if (undo() && active()) {
-    <p class="ratio-memory-hint ratio-memory-goes-along">{{ 'ratio.memory.goes-along' | translate }}</p>
+    <p class="ratio-memory-hint ratio-memory-goes-along">{{ goesAlongKey() | translate }}</p>
   }
   @if (item().supersededByText; as successor) {
     <p class="ratio-memory-hint ratio-memory-successor">{{ 'ratio.memory.superseded-by' | translate: { text: successor } }}</p>
   }
   @if (!onPage()) {
-    <p class="ratio-memory-dates">
-      {{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }} ·
-      {{ 'ratio.memory.review' | translate: { date: dateOf(item().reviewUtc) } }}
-    </p>
+    <p class="ratio-memory-dates">{{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }}</p>
   }
   @if (errorKey(); as key) {
     <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-item-error-' + item().id">{{ key | translate }}</p>
@@ -123,10 +120,7 @@
     [attr.id]="'ratio-memory-item-' + item().id"
   >
     <kc-icon-book-open kcNoteCardIcon />
-    <span kcNoteCardMeta class="ratio-memory-dates">
-      {{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }} ·
-      {{ 'ratio.memory.review' | translate: { date: dateOf(item().reviewUtc) } }}
-    </span>
+    <span kcNoteCardMeta class="ratio-memory-dates">{{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }}</span>
     <div class="ratio-memory-body">
       <ng-container *ngTemplateOutlet="body" />
     </div>

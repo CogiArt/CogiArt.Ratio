@@ -29,10 +29,37 @@ describe('MemoryCandidateCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, changed, reloaded };
   }
 
-  it('says on the card of a command about pasted text that it can go to the AI provider with every message', () => {
-    const pasted = render(memoryCandidate({ origin: 'PastedByCommand' }), false);
-    expect(pasted.element.querySelector('.ratio-memory-goes-along')?.textContent).toContain('ratio.memory.goes-along');
-    expect(render(memoryCandidate(), false).element.querySelector('.ratio-memory-goes-along')).toBeNull();
+  const note = (element: HTMLElement) => element.querySelector('.ratio-memory-goes-along')?.textContent?.trim();
+
+  it('says on every proposal card under a run that it can go to the AI provider, not on the page', () => {
+    expect(note(render(memoryCandidate(), false).element)).toBe('ratio.memory.goes-along');
+    expect(note(render(memoryCandidate({ kind: 'Rule' }), false).element)).toBe('ratio.memory.goes-along');
+    expect(note(render(memoryCandidate({ origin: 'PastedByCommand' }), false).element)).toBe('ratio.memory.goes-along');
+    expect(render(memoryCandidate()).element.querySelector('.ratio-memory-goes-along')).toBeNull();
+    expect(render(anchoredCandidate()).element.querySelector('.ratio-memory-goes-along')).toBeNull();
+  });
+
+  it('says for a project or decision that the sentence goes along too, also when it is only a further part of the card', () => {
+    expect(note(render(anchoredCandidate({ kind: 'Project' }), false).element)).toBe('ratio.memory.goes-along-quote');
+    expect(note(render(anchoredCandidate({ kind: 'Decision' }), false).element)).toBe('ratio.memory.goes-along-quote');
+
+    const mixed = render(memoryCandidate(), false);
+    mixed.fixture.componentRef.setInput('alongside', [anchoredCandidate({ id: 'two' })]);
+    mixed.fixture.detectChanges();
+
+    expect(note(mixed.element)).toBe('ratio.memory.goes-along-quote');
+  });
+
+  it('follows the kind the owner chooses while writing', () => {
+    const rendered = render(anchoredCandidate({ keywords: [] }), false);
+    (rendered.element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    rendered.fixture.detectChanges();
+    const kind = rendered.element.querySelector('.ratio-memory-kind-choice') as HTMLSelectElement;
+    kind.value = 'Rule';
+    kind.dispatchEvent(new Event('change'));
+    rendered.fixture.detectChanges();
+
+    expect(note(rendered.element)).toBe('ratio.memory.goes-along');
   });
 
   it('shows under a run, small, what a fact about the owner is stored as', () => {
@@ -109,7 +136,7 @@ describe('MemoryCandidateCardComponent', () => {
     expect(element.textContent).not.toContain('Keep answers short.');
     expect(element.textContent).not.toContain('Address customers formally.');
     expect(element.textContent).toContain('ratio.memory.replaces-earlier');
-    expect(element.querySelector('.ratio-memory-kind, .ratio-memory-version, .ratio-memory-hint')).toBeNull();
+    expect(element.querySelector('.ratio-memory-kind, .ratio-memory-version, .ratio-memory-hint:not(.ratio-memory-goes-along)')).toBeNull();
     expect(Array.from(element.querySelectorAll('button')).map((button) => button.textContent?.trim())).toEqual(['ratio.memory.yes', 'ratio.memory.no']);
   });
 
