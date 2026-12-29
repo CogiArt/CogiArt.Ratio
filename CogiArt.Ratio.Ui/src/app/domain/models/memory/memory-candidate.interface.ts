@@ -16,4 +16,5 @@ export interface MemoryCandidate {
   replacesQuote?: string | null;
   createdUtc: string;
   expiresUtc: string;
+  conversationId?: string;
 }

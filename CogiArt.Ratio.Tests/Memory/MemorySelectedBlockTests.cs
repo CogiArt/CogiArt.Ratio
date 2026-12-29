@@ -16,6 +16,7 @@ public class MemorySelectedBlockTests
     private const int LongTextChars = 300;
     private const int LongQuoteChars = 500;
     private const int SixLines = 6;
+    private const int ThirteenLines = 13;
     private const int FiveLongLinesFit = 4;
     private static readonly DateTime Created = new(2026, 12, 19, 10, 0, 0, DateTimeKind.Utc);
 
@@ -76,6 +77,34 @@ public class MemorySelectedBlockTests
 
         result.Included.Count.ShouldBe(SixLines);
         result.Capped.ShouldBeFalse();
+    }
+
+    [Test]
+    public void Thirteen_longest_lines_fit_within_the_real_cap()
+    {
+        var matches = Enumerable.Range(0, ThirteenLines)
+            .Select(_ => Match(MemoryKind.Decision, new string('t', LongTextChars), new string('q', LongQuoteChars), MemoryItemOrigin.PastedByCommand)).ToList();
+
+        var result = MemorySelectedBlock.Build(matches, MemoryLimits.OfferBlockMaxChars);
+
+        result.Included.Count.ShouldBe(MemoryMeaningLimits.OfferMaxItems + MemoryMeaningLimits.KeywordExtraMaxItems);
+        result.Capped.ShouldBeFalse();
+    }
+
+    [Test]
+    public void A_cap_too_small_drops_the_farthest_meaning_items_first()
+    {
+        var items = Enumerable.Range(0, 3)
+            .Select(_ => Match(MemoryKind.Project, "same length", "quote").Item).ToList();
+        var hits = items.Select((item, index) => new MemoryVectorHit(item.Id, 0.9 - index / 10.0)).ToList();
+        var byKeyword = new MemorySelectionResult([new MemorySelectionMatch(items[2], true, 1d, ["k"])], false);
+        var matches = MemorySelectionMerge.WithMeaning(byKeyword, hits, [], items, MemoryLimits.SelectedMaxItems).Matches;
+        var line = MemorySelectedBlock.Build([matches[0]], MemoryLimits.OfferBlockMaxChars).Text.Length - MemoryTexts.SelectedBlockHeading.Length - 1;
+
+        var result = MemorySelectedBlock.Build(matches, line * 2);
+
+        result.Included.Select(match => match.Item.Id).ShouldBe([items[2].Id, items[0].Id]);
+        result.Capped.ShouldBeTrue();
     }
 
     [Test]

@@ -3,6 +3,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CogiArt.Common.Api.Core;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Actions;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,10 +12,12 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 /// <summary>
 /// The stored conversations (singleton, a database scope of its own for every call, one writer at a time). A row that cannot be read
 /// is not loaded, and every other run of its conversation is then taken as holding foreign content. Nothing of a conversation is
-/// logged.
+/// logged. After a run was stored its record of actions is stored too, in a transaction of its own
+/// (<see cref="ActionRecordArchive"/>); a deletion by the owner takes the record's rows along, an expiry does not.
 /// </summary>
 public sealed class ConversationArchive(
-    IServiceScopeFactory scopes, OrchestrationRunStore store, TimeProvider clock, ILogger<ConversationArchive> logger) : IConversationArchive
+    IServiceScopeFactory scopes, OrchestrationRunStore store, ActionRecordArchive record, TimeProvider clock,
+    ILogger<ConversationArchive> logger) : IConversationArchive
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -55,6 +58,8 @@ public sealed class ConversationArchive(
         {
             _writer.Release();
         }
+
+        await record.SaveAsync(state);
     }
 
     public async Task DeleteAsync(int ownerId, Guid conversationId)
@@ -62,11 +67,12 @@ public sealed class ConversationArchive(
         await _writer.WaitAsync();
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<RatioDbContext>().Set<ConversationRunRow>()
-                .Where(row => row.OwnerId == ownerId && row.ConversationId == conversationId)
-                .ExecuteDeleteAsync();
-            store.Remove(ownerId, conversationId);
+            await record.DeleteConversationAsync(
+                ownerId, conversationId,
+                context => context.Set<ConversationRunRow>()
+                    .Where(row => row.OwnerId == ownerId && row.ConversationId == conversationId)
+                    .ExecuteDeleteAsync(),
+                () => store.Remove(ownerId, conversationId));
         }
         finally
         {
@@ -111,12 +117,15 @@ public sealed class ConversationArchive(
             var read = conversation.Select(row => (Row: row, Record: Read(row))).ToList();
             var damaged = read.Any(entry => entry.Record is null);
             var history = new List<RunHistoryEntry>();
+            var cut = false;
             foreach (var (row, record) in read)
             {
                 if (record is not null)
                 {
-                    store.Restore(OrchestrationRunState.Restore(row.Id, row.OwnerId, row.ConversationId, row.Sequence, row.LastMessageUtc, row.Closed,
-                        damaged ? record with { ForeignContent = true } : record, history));
+                    var state = OrchestrationRunState.Restore(row.Id, row.OwnerId, row.ConversationId, row.Sequence, row.LastMessageUtc, row.Closed,
+                        damaged ? record with { ForeignContent = true } : record, history, cut);
+                    cut = state.HistoryCut;
+                    store.Restore(state);
                 }
             }
         }

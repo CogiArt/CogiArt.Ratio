@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.Actions;
+
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
@@ -14,11 +16,12 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="SelectionCapped">More project or decision items matched than fit</param>
 /// <param name="PastedKeywordsSkipped">Pasted text named a keyword of an item that was not selected</param>
 /// <param name="FactsBlock">The ready block of the confirmed facts about the owner (empty without one)</param>
-/// <param name="SentAlong">Items that are in the prompt only because they are sent with every run: that is no use of them</param>
+/// <param name="SentAlong">Items that are in the prompt only because they are sent with every run or offered by meaning: that is no use of them</param>
 /// <param name="IncludesPastedItem">An item remembered from pasted text is in the prompt, so the answer is not the owner's words alone</param>
+/// <param name="ActionTexts">The texts of the items in the prompt, pasted origin apart, for the record of actions</param>
 internal sealed record SelectedMemory(
     IReadOnlyList<string> AlwaysOnTexts, string SelectedBlock, IReadOnlyList<ActiveItemView>? ActiveItems, bool SelectionCapped, bool PastedKeywordsSkipped, bool IncludesPastedItem, string FactsBlock = "",
-    IReadOnlyList<Guid>? SentAlong = null)
+    IReadOnlyList<Guid>? SentAlong = null, ActionPromptTexts? ActionTexts = null)
 {
     public static SelectedMemory Unavailable { get; } = new([], string.Empty, null, false, false, false);
 }

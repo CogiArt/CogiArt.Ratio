@@ -96,6 +96,7 @@ app.MapRatioRuns();
 app.MapRatioReadiness();
 OwnerConfirmationEndpoint.MapRatioOwnerConfirmation(app);
 app.MapRatioMemory();
+app.MapRatioActionRecord();
 app.MapRatioFallbacks(uiFiles);
 
 await app.RunAsync();

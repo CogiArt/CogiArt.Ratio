@@ -25,4 +25,6 @@ public enum CallNoticeKind
     JobEmptyText = 12,
     NotReached = 13,
     NotSent = 14,
+    SearchUnknown = 15,
+    SearchRepeatRefused = 16,
 }

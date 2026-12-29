@@ -319,7 +319,7 @@ public class DictorJobEndApiTests
     private static CallToolResult Working() => FakeAppPeer.Text(DictorJobStatusTests.WorkingText(JobId.ToString()));
 
     /// <summary>An answer as Dictor's server builds it: its frame first, then its cut.</summary>
-    private static CallToolResult Framed(string status, string state, string question) => FakeAppPeer.Text(McpResultCap.Cut(
+    internal static CallToolResult Framed(string status, string state, string question) => FakeAppPeer.Text(McpResultCap.Cut(
         McpUntrustedFrame.Wrap(new JsonObject
         {
             ["status"] = status,
@@ -350,7 +350,7 @@ public class DictorJobEndApiTests
         bed.Llm.Requests[1].Message.ShouldContain(OrchestrationTexts.DoneTooLong);
     }
 
-    private static CallToolResult Refusal(string code) =>
+    internal static CallToolResult Refusal(string code) =>
         new() { IsError = true, Content = [new TextContentBlock { Text = "{\"code\":\"" + code + "\"}" }] };
 
     private static Task<JsonElement> RunJobAsync(OrchestrationTestBed bed, CallToolResult answer) => RunJobAsync(bed, () => answer);

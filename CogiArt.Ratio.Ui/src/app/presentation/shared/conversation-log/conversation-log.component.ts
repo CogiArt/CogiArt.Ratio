@@ -9,6 +9,7 @@
  * loopback Dictor, else the sentence to look in Dictor (also while the mode is unknown, after a refused jump and without an address);
  * a change of which one is shown holds the card buttons.
  * Also that Dictor asked back, the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
+ * The line or collecting card for the conversation's further proposals shows only under the newest run that has it; after an answered, lapsed or refused card that run is read again.
  * On a card without plain words Allow rests, focusable and saying why, until its arguments are measured and nothing of them is hidden
  * or all was shown once; a click on a resting Allow does nothing. Decline never rests.
  * In a restricted session (opened with a recovery code) a card has no Allow, only Decline, and says so; a change of the restriction
@@ -27,16 +28,29 @@
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarRole, KcChatLineComponent } from '@cogiart/common/bar';
 import { KcRefuseHeldKeyDirective, KcSessionRestrictionService, KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
 import { KcItemJumpService } from '@cogiart/common/frame';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { KcMarkdownComponent } from '@cogiart/common/markdown';
 import { MCP_CLIENT_CONFIRM_REASON_KEYS } from '@cogiart/common/mcp-client';
 import {
+  APPROVE_KEY,
+  CONFIRMATION_TEMPLATE_KEYS,
+  DECLINE_KEY,
+  SEARCH_APPROVE_KEY,
+  SEARCH_DECLINE_KEY,
+  SEARCH_EARLIER_KEY,
+  SEARCH_TEMPLATE,
+} from '../../../domain/constants/confirm.constants';
+import { SearchSource } from '../../../domain/models/runs/search-source.interface';
+import {
   APPROVE,
   CALL_LINE_KEYS,
+  WEB_ADDRESS_PATTERN,
   SUCCESSFUL_CALL_LINES,
   CALL_NOTICE_KEYS,
   UNKNOWN_JOB_KEY,
@@ -61,6 +75,7 @@ import {
 } from '../../../domain/constants/run.constants';
 import { TOOL_NAME_KEYS, UNKNOWN_TOOL_NAME_KEY } from '../../../domain/constants/tool-names.constants';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
+import { PANEL_URL } from '../../../domain/constants/app-paths.constants';
 import { CallLine } from '../../../domain/models/runs/call-line.interface';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
@@ -73,6 +88,7 @@ import { conversationNames, placeholderNumbers, shownText } from '../../../domai
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { FrameOrderJumpService } from '../../../application/shell/frame-order-jump.service';
+import { AboutMeOfferComponent } from '../about-me-offer/about-me-offer.component';
 import { CardSourcesComponent } from '../card-sources/card-sources.component';
 import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-arguments.component';
 import { ConfirmPlainComponent } from '../confirm-plain/confirm-plain.component';
@@ -80,7 +96,7 @@ import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.c
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent],
+  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -128,6 +144,10 @@ export class ConversationLogComponent {
   private readonly placeholders = computed(() =>
     placeholderNumbers(this.conversation.runs().flatMap((run) => run.messages.map((message) => message.text))),
   );
+  protected readonly doseRunId = computed(() => [...this.conversation.runs()].reverse().find((run) => run.memory.dose)?.id);
+  private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
+  // A frame's chat window and the panel of the client cannot open a page of this app.
+  protected readonly memoryLinkable = this.outside?.chat === undefined && !(this.hosted() && inject(Router).url.startsWith(PANEL_URL));
   private readonly itemCount = computed(() =>
     this.conversation.runs().reduce(
       (count, run) =>
@@ -140,10 +160,33 @@ export class ConversationLogComponent {
         (this.conversation.decisions()[run.id]?.length ?? 0) +
         run.memory.offered.length +
         run.memory.stored.length +
+        (run.memory.doseCount ? 1 : 0) +
         (run.status === STOPPED ? 1 : 0),
       0,
-    ),
+    ) + (this.aboutMe() === null ? 0 : 1),
   );
+
+  /** The conversation the offer for «About me» is for: the server says it has something, and nothing works or waits in it. */
+  readonly aboutMe = computed(() => {
+    const last = this.conversation.runs().at(-1);
+    if (!last?.aboutMeOffered || this.conversation.working() || this.conversation.waiting()) return null;
+    return last.conversationId ?? null;
+  });
+
+  protected recount(): void {
+    const runId = this.doseRunId();
+    if (runId) this.conversation.reloadMemory(runId);
+  }
+
+  protected refused(runId: string): void {
+    this.conversation.reloadMemory(runId);
+    if (runId !== this.doseRunId()) this.recount();
+  }
+
+  protected lapsed(runId: string): void {
+    this.conversation.markLapsed(runId);
+    this.recount();
+  }
 
   constructor() {
     afterRenderEffect(() => {
@@ -273,7 +316,31 @@ export class ConversationLogComponent {
     return CALL_LINE_KEYS[line.kind];
   }
 
+  approveKey(pending: PendingConfirmation): string {
+    return pending.plain?.template === SEARCH_TEMPLATE ? SEARCH_APPROVE_KEY : APPROVE_KEY;
+  }
+
+  declineKey(pending: PendingConfirmation): string {
+    return pending.plain?.template === SEARCH_TEMPLATE ? SEARCH_DECLINE_KEY : DECLINE_KEY;
+  }
+
+  earlierKey(pending: PendingConfirmation): string {
+    if (pending.plain?.template === SEARCH_TEMPLATE) {
+      return SEARCH_EARLIER_KEY;
+    }
+
+    return pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run';
+  }
+
+  sourcesOf(line: CallLine): readonly SearchSource[] {
+    return (line.sources ?? []).filter((source) => WEB_ADDRESS_PATTERN.test(source.address));
+  }
+
   confirmTitleKey(pending: PendingConfirmation): string {
+    if (pending.plain?.template === SEARCH_TEMPLATE) {
+      return CONFIRMATION_TEMPLATE_KEYS[SEARCH_TEMPLATE].what;
+    }
+
     if (pending.reads) {
       return 'ratio.confirm.title-read';
     }

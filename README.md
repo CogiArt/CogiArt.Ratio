@@ -32,7 +32,18 @@ Ratio erwartet die Datenbank auf `localhost`, **Port 5434**, Benutzer `postgres`
 (`CogiArt.Ratio.Api/appsettings.Development.json`). Im Installationsprogramm also als Port 5434 statt des vorgeschlagenen 5432 und
 als Passwort `admin` eingeben. Diese Zugangsdaten gelten nur für die Entwicklung auf dem eigenen Rechner. Die Datenbank `ratio` legt
 Ratio beim ersten Start selbst an; dabei steht im Protokoll einmal eine Zeile `fail: … database 'ratio'`, das ist normal.
-**pgvector** ist freiwillig: ohne die Erweiterung findet das Gedächtnis Einträge nur über Stichwörter.
+**pgvector** ist freiwillig: ohne die Erweiterung findet das Gedächtnis Einträge nur über Stichwörter. Die Suche nach Bedeutung braucht
+zusätzlich das lokale Sprachmodell für Vektoren (etwa 415 MB, Apache-2.0); Ratio lädt es nie selbst. **Unter Windows schaltet nichts
+das Modell von selbst ein.** Die Bibliothek, die es ausführt (ONNX Runtime 1.31.0), lässt ihre Telemetrie dort nicht über
+`ORT_DISABLE_TELEMETRY` abschalten: Sie schreibt Ereignisse (Angaben zur Hardware wie Prozessor, Kernzahl, Speicher; keinen Text
+von dir) in die Windows-Ereignisablaufverfolgung. Ob Windows sie hochlädt, ist nicht belegt. Ob Ratio das Modell auf Windows-PCs
+einschalten soll, ist noch nicht entschieden. Wer entwickelt, kann es von Hand setzen: die Dateien in **Git Bash** im Ordner
+`CogiArt.Ratio` holen und vor dem Start `Memory__Embedding__ModelDirectory` auf den Ordner stellen (es braucht die
+Visual-C++-Laufzeit).
+
+```bash
+bash deploy/fetch-embedding-model.sh "$LOCALAPPDATA/CogiArt.Ratio/models/granite-embedding-97m-multilingual-r2"
+```
 
 Läuft dein PostgreSQL mit anderem Port oder Passwort, oder soll die Datenbank anders heissen, gib das vor dem Start im selben
 Fenster an:
@@ -71,7 +82,8 @@ Die andere App muss laufen. In Ratio unter **Einstellungen** › **Verbundene Ap
 | Auditus | `http://127.0.0.1:5080/mcp` | Seite „Einstellungen“: externe KI-Werkzeuge zuerst einschalten, dann einen Token anlegen |
 
 Auf einem Server verbindet `ratio-connect visus` Ratio zusätzlich mit Visus. Dann beantwortet Ratio Fragen nach dem Wetter von heute und
-morgen am Ort, den du in Visus gewählt hast ([docs/server.md](docs/server.md)).
+morgen am Ort, den du in Visus gewählt hast, und kann im Internet suchen: Vor jeder Suche zeigt Ratio die genauen Suchwörter und
+fragt dich ([docs/server.md](docs/server.md)).
 
 ### Beenden, neu bauen, neue Node.js-Version
 

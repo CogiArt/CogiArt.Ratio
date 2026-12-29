@@ -80,6 +80,6 @@
   }
 
   @if (store.loaded() && store.keptDays(); as days) {
-    <p id="ratio-conversations-kept" class="ratio-conversations-status">{{ 'ratio.conversations.kept' | translate: { days: days } }}</p>
+    <p id="ratio-conversations-kept" class="ratio-conversations-status">{{ 'ratio.conversations.kept' | translate: { days: days, recordDays: store.recordDays() } }}</p>
   }
 </div>

@@ -33,20 +33,37 @@ public static class CallNotices
         McpClientCallOutcome.TooManyPendingCalls, McpClientCallOutcome.ServerChanged,
     ];
 
+    /// <summary>True for an outcome the library gives a call only when it did not run.</summary>
+    public static bool DidNotRun(McpClientCallOutcome outcome) =>
+        Refused.Contains(outcome) || NotReached.Contains(outcome) || NotSent.Contains(outcome)
+        || outcome is McpClientCallOutcome.PendingNotFound or McpClientCallOutcome.PollNotAllowed or McpClientCallOutcome.NoRunningJob;
+
     /// <param name="pending">The confirmation card the owner decided on</param>
     /// <param name="decision">The decision and what it came to</param>
     public static CallNoticeView? OfDecision(PendingConfirmationView pending, OwnerDecisionOutcome decision) =>
-        KindOf(decision) is { } kind ? new CallNoticeView(kind, decision.Result?.ConnectionName ?? pending.ConnectionName, pending.ToolName) : null;
+        KindOf(decision) is { } kind
+            ? new CallNoticeView(
+                pending.Plain?.Template == ConfirmationTemplate.VisusSearch ? OfSearch(kind, decision.Result?.Outcome) : kind,
+                decision.Result?.ConnectionName ?? pending.ConnectionName, pending.ToolName)
+            : null;
 
     /// <param name="app">The connection (app) the model's call went to</param>
     /// <param name="tool">The tool's name in that app</param>
     /// <param name="result">The library's result of the call</param>
-    public static CallNoticeView? OfCall(string app, string tool, McpClientCallResult result) => result.Outcome switch
+    /// <param name="search">True for the search of a Visus connection: its own sentences, which speak of no change in the app</param>
+    public static CallNoticeView? OfCall(string app, string tool, McpClientCallResult result, bool search = false) => result.Outcome switch
     {
-        McpClientCallOutcome.RepeatedWriteRefused => new CallNoticeView(CallNoticeKind.RepeatedWriteRefused, app, tool),
-        McpClientCallOutcome.OutcomeUnknown => new CallNoticeView(CallNoticeKind.OutcomeUnknown, result.ConnectionName ?? app, tool),
+        McpClientCallOutcome.RepeatedWriteRefused => new CallNoticeView(
+            search ? CallNoticeKind.SearchRepeatRefused : CallNoticeKind.RepeatedWriteRefused, app, tool),
+        McpClientCallOutcome.OutcomeUnknown => new CallNoticeView(
+            search ? CallNoticeKind.SearchUnknown : CallNoticeKind.OutcomeUnknown, result.ConnectionName ?? app, tool),
         _ => null,
     };
+
+    private static CallNoticeKind OfSearch(CallNoticeKind kind, McpClientCallOutcome? outcome) =>
+        kind == CallNoticeKind.OutcomeUnknown || outcome is McpClientCallOutcome.Timeout or McpClientCallOutcome.ServerError
+            ? CallNoticeKind.SearchUnknown
+            : kind;
 
     private static CallNoticeKind? KindOf(OwnerDecisionOutcome decision)
     {

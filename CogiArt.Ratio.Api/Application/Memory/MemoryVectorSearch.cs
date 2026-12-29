@@ -6,7 +6,8 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// The meaning search over the owner's memory. Without the vector tables or without a model it answers no hit, and the caller goes
-/// on with keywords. Cut-off and caps belong to the selection (<see cref="MemorySelectionMerge"/>). While an earlier question is still being embedded it answers no hit at once.
+/// on with keywords. Which hits count belongs to the selection (<see cref="MemorySelectionMerge"/>). While an earlier question is still being embedded it answers no hit at once.
+/// The model gets no cancellation: the gate is left only when its computation has really ended, the caller stops waiting at its own.
 /// </summary>
 /// <param name="store">The stored vectors</param>
 /// <param name="model">The embedding model</param>
@@ -29,16 +30,19 @@ public sealed class MemoryVectorSearch(IMemoryVectorStore store, IEmbeddingModel
             return [];
         }
 
-        float[] embedding;
+        var embedding = await EmbedAndLeaveAsync(query).WaitAsync(cancellationToken);
+        return await store.SearchAsync(ownerId, model.ModelId, embedding, MemoryEmbeddingLimits.SearchLimit, cancellationToken);
+    }
+
+    private async Task<float[]> EmbedAndLeaveAsync(string query)
+    {
         try
         {
-            embedding = await model.EmbedQueryAsync(query, cancellationToken);
+            return await model.EmbedQueryAsync(query, CancellationToken.None);
         }
         finally
         {
             gate.Leave();
         }
-
-        return await store.SearchAsync(ownerId, model.ModelId, embedding, MemoryEmbeddingLimits.SearchLimit, cancellationToken);
     }
 }

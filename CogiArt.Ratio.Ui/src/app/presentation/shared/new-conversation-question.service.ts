@@ -2,7 +2,7 @@
 
 /**
  * Asks with the library's confirm dialog before New conversation discards a waiting confirmation, and before a conversation is
- * deleted.
+ * deleted, and before the record of actions is deleted.
  * @param injector - Of the asking page, so the dialog ends with it
  */
 import { inject, Injectable, Injector } from '@angular/core';
@@ -19,6 +19,12 @@ const DELETE_CONVERSATION_DIALOG = {
   confirmKey: 'ratio.conversations.delete-question.confirm',
 };
 
+const DELETE_RECORD_DIALOG = {
+  titleKey: 'ratio.memory.record.delete-question.title',
+  messageKey: 'ratio.memory.record.delete-question.message',
+  confirmKey: 'ratio.memory.record.delete-question.confirm',
+};
+
 @Injectable({ providedIn: 'root' })
 export class NewConversationQuestionService {
   private readonly dialogs = inject(KC_DIALOG_OPENER);
@@ -30,6 +36,11 @@ export class NewConversationQuestionService {
   /** Asks before a conversation is deleted for good. */
   askDelete(injector: Injector): Promise<boolean> {
     return this.confirm(injector, DELETE_CONVERSATION_DIALOG);
+  }
+
+  /** Asks before the record of actions is deleted. */
+  askDeleteRecord(injector: Injector): Promise<boolean> {
+    return this.confirm(injector, DELETE_RECORD_DIALOG);
   }
 
   private confirm(injector: Injector, texts: typeof NEW_CONVERSATION_DIALOG): Promise<boolean> {

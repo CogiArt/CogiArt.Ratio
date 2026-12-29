@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { anchoredCandidate, anchoredItem, CANDIDATE_ID, ITEM_ID, kindCounts, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
@@ -25,6 +26,7 @@ describe('MemoryPageComponent', () => {
     } else {
       asked.flush(null, { status: 500, statusText: 'Server Error' });
     }
+    controller.expectOne('/api/memory/record').flush({ count: 0, keptDays: 400 });
     return { fixture, element: fixture.nativeElement as HTMLElement, controller };
   }
 
@@ -180,6 +182,75 @@ describe('MemoryPageComponent', () => {
       expect(element?.textContent?.trim()).toBe('No proposals yet');
       expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
     });
+  });
+
+  describe('opened for one conversation', () => {
+    const proposals = [
+      memoryCandidate({ id: 'a', proposedText: 'From here.', conversationId: 'c1' }),
+      memoryCandidate({ id: 'b', proposedText: 'From elsewhere.', conversationId: 'c2' }),
+    ];
+
+    function open(from: string) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [MemoryPageComponent], providers: [...ratioTestProviders(), provideRouter([])] });
+      const fixture = TestBed.createComponent(MemoryPageComponent);
+      fixture.componentRef.setInput('from', from);
+      fixture.detectChanges();
+      const controller = TestBed.inject(HttpTestingController);
+      controller.expectOne('/api/memory/vectors').flush({ state: 'Ready', modelAvailable: true });
+      controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()], proposals));
+      fixture.detectChanges();
+      return { fixture, element: fixture.nativeElement as HTMLElement, controller };
+    }
+
+    it('shows only its waiting proposals, and everything again without the conversation', () => {
+      const { fixture, element, controller } = open('c1');
+
+      expect(Array.from(element.querySelectorAll('.ratio-memory-text')).map((node) => node.textContent?.trim())).toEqual(['From here.']);
+      expect(element.querySelector('#ratio-memory-numbers')).toBeNull();
+      expect(element.querySelector('#ratio-memory-show-all')?.getAttribute('href')).toBe('/memory');
+
+      fixture.componentRef.setInput('from', undefined);
+      fixture.detectChanges();
+      controller.expectOne('/api/memory/record').flush({ count: 0, keptDays: 400 });
+
+      expect(element.querySelector('#ratio-memory-show-all')).toBeNull();
+      expect(element.querySelector('#ratio-memory-active')).not.toBeNull();
+      expect(element.querySelectorAll('#ratio-memory-waiting ratio-memory-candidate-card').length).toBe(2);
+    });
+
+    it('says so when nothing of it waits', () => {
+      const { element } = open('unknown');
+
+      expect(element.querySelector('#ratio-memory-conversation-none')?.textContent).toContain('ratio.memory.page.conversation-none');
+      expect(element.querySelector('#ratio-memory-show-all')).not.toBeNull();
+      expect(element.querySelector('ratio-memory-candidate-card')).toBeNull();
+    });
+  });
+
+  it('shows the kept share per number of proposals with the borders it was sent', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      'ratio.memory.page.dose-range': '{{min}} to {{max}} proposals',
+      'ratio.memory.page.dose-from': '{{min}} or more proposals',
+      'ratio.memory.page.kept-share-kind': '{{kind}}: {{percent}} % kept',
+      'ratio.memory.page.kept-share-kind-none': '{{kind}}: none yet',
+    });
+    await firstValueFrom(translate.use('en'));
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush({
+      ...memoryOverview(),
+      counts: { proposed: 5, kept: 2, rejected: 0, expired: 0 },
+      countsByDose: [
+        { dose: 'Few', min: 1, max: 2, proposed: 2, kept: 1 },
+        { dose: 'Normal', min: 3, max: 5, proposed: 3, kept: 1 },
+        { dose: 'Many', min: 6, max: null, proposed: 0, kept: 0 },
+      ],
+    });
+    fixture.detectChanges();
+
+    const lines = Array.from(element.querySelectorAll('#ratio-memory-kept-share-doses .ratio-memory-counts')).map((node) => node.textContent?.replace(/\s+/g, ' ').trim());
+    expect(lines).toEqual(['1 to 2 proposals: 50 % kept', '3 to 5 proposals: 33 % kept', '6 or more proposals: none yet']);
   });
 
   it('shows an expired candidate in the collapsed region with a delete button that deletes it and removes the card', () => {

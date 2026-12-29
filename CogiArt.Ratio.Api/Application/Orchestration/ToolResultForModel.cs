@@ -36,7 +36,9 @@ public static class ToolResultForModel
     /// <param name="functionName">The name the model called</param>
     /// <param name="result">The library's result of the call</param>
     /// <param name="ofDictor">True when the call went to a Dictor connection; without it a list is never split and no mark is required</param>
-    public static JsonObject Of(string functionName, McpClientCallResult result, bool ofDictor = false)
+    /// <param name="ofSearch">True for the search of the Visus connection a setup made: its extracts are pages of strangers, which hold no
+    /// draft of Dictor, so words in them never withhold the answer</param>
+    public static JsonObject Of(string functionName, McpClientCallResult result, bool ofDictor = false, bool ofSearch = false)
     {
         if (result.Outcome == McpClientCallOutcome.OutcomeUnknown)
         {
@@ -45,7 +47,7 @@ public static class ToolResultForModel
 
         if (result.Content is { } frame)
         {
-            var check = InsertedValuesGuard.SafeCheck(frame);
+            var check = ofSearch ? DraftValueCheck.Clear : InsertedValuesGuard.SafeCheck(frame);
             if (check != DraftValueCheck.Clear && ofDictor && result.Outcome == McpClientCallOutcome.Ok && DraftListSplit.Of(frame) is { } split)
             {
                 return new JsonObject
@@ -81,7 +83,7 @@ public static class ToolResultForModel
         return Plain(functionName, result.Outcome.ToString(), result.Text);
     }
 
-    /// <summary>True when the model got the answer without some of its entries: only then Ratio's text stands beside a frame.</summary>
+    /// <summary>True when the model got the answer without some of its entries: only then <see cref="Of"/> puts Ratio's text beside a frame.</summary>
     /// <param name="modelResult">A result as built by <see cref="Of"/></param>
     public static bool IsPartlyWithheld(JsonObject modelResult) => modelResult.ContainsKey(TextKey) && modelResult.ContainsKey(ResultKey);
 
@@ -111,6 +113,26 @@ public static class ToolResultForModel
         [OutcomeKey] = outcome,
         [TextKey] = text,
     };
+
+    /// <summary>A node as compact JSON, written as the model gets it.</summary>
+    /// <param name="node">The node to write</param>
+    internal static string Compact(JsonNode node) => node.ToJsonString(Serializer);
+
+    /// <summary>The results of a message built by <see cref="Message"/>, or null when it cannot be read.</summary>
+    /// <param name="message">A message that starts with the results header</param>
+    internal static List<JsonObject>? Read(string message)
+    {
+        try
+        {
+            return JsonNode.Parse(message[OrchestrationTexts.ToolResultsHeader.Length..]) is JsonArray items && items.All(item => item is JsonObject)
+                ? items.Select(item => item!.AsObject()).ToList()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <param name="results">The results of one round, in call order</param>
     public static string Message(IEnumerable<JsonObject> results) =>

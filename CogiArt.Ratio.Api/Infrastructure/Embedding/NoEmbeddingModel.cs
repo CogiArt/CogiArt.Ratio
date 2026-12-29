@@ -5,7 +5,7 @@ using CogiArt.Ratio.Api.Application.Memory;
 namespace CogiArt.Ratio.Api.Infrastructure.Embedding;
 
 /// <summary>
-/// Ratio ships no embedding model yet: nothing is computed and the memory works with keywords.
+/// No model folder is configured: nothing is computed and the memory works with keywords.
 /// </summary>
 public sealed class NoEmbeddingModel : IEmbeddingModel
 {

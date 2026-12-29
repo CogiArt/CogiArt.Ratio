@@ -41,8 +41,16 @@
 @for (candidate of offered(); track candidate.id) {
   <section class="ratio-run-memory-section">
     <h3 class="ratio-run-memory-title">{{ 'ratio.memory.candidate.title' | translate }}</h3>
-    <ratio-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id)" (kept)="saved.set(true)" (declined)="declined.set(true)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
+    <ratio-memory-candidate-card [candidate]="candidate" (changed)="dropCandidate(candidate.id); decided.emit()" (kept)="saved.set(true)" (declined)="declined.set(true)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
   </section>
+}
+@if (dose(); as dose) {
+  <div [class]="dose.collecting ? 'ratio-run-memory-section ratio-run-memory-collect card-outline' : 'ratio-run-memory-more'">
+    <p class="ratio-run-memory-notice" role="status">{{ dose.textKey | translate: { count: dose.count } }}</p>
+    @if (dose.linked) {
+      <a [class]="dose.collecting ? 'btn btn-secondary ratio-run-memory-open' : 'ratio-run-memory-open'" [routerLink]="memoryUrl" [queryParams]="doseQuery()">{{ dose.linkKey | translate }}</a>
+    }
+  </div>
 }
 @if (offersFact()) {
   <p class="ratio-run-memory-notice ratio-run-memory-about-me">{{ 'ratio.memory.about-me-hint' | translate }}</p>
@@ -50,11 +58,11 @@
 @if (lapsedNotice()) {
   <p class="ratio-run-memory-lapsed" role="status" aria-live="polite">{{ 'ratio.memory.error.replaced-changed' | translate }}</p>
 }
-@if (usedItems().length > 0) {
+@for (group of itemGroups(); track group.many) {
   <details class="ratio-run-memory-active">
-    <summary>{{ (usedItems().length === 1 ? 'ratio.memory.active-in-run-one' : 'ratio.memory.active-in-run') | translate: { count: usedItems().length } }}</summary>
+    <summary>{{ (group.items.length === 1 ? group.one : group.many) | translate: { count: group.items.length } }}</summary>
     <ul>
-      @for (item of usedItems(); track item.id) {
+      @for (item of group.items; track item.id) {
         <li>
           <span class="ratio-memory-kind">{{ kindKeys[item.kind] | translate }}</span>
           <span class="ratio-memory-original">
@@ -67,9 +75,6 @@
           </span>
           @if (item.matchedKeywords.length > 0) {
             <span class="ratio-memory-hint">{{ 'ratio.memory.keywords.matched' | translate }} {{ keywordLine(item.matchedKeywords) }}</span>
-          }
-          @if (item.byMeaning) {
-            <span class="ratio-memory-hint">{{ 'ratio.memory.found-by-meaning' | translate }}</span>
           }
         </li>
       }

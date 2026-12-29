@@ -23,4 +23,12 @@ public enum CallLineKind
     NotReached = 10,
     WeatherLooked = 11,
     NeedsAsk = 12,
+    SearchFound = 13,
+    SearchEmpty = 14,
+    SearchDailyLimit = 15,
+    SearchNoKey = 16,
+    SearchKeyRefused = 17,
+    SearchServiceLimit = 18,
+    SearchUnavailable = 19,
+    SearchInvalid = 20,
 }

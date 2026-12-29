@@ -31,6 +31,20 @@
       }
       @for (line of linesAt(run, $index + 1); track $index) {
         <p class="ratio-call-line" [class.ratio-call-line-failed]="!successful.has(line.kind)">{{ callLineKey(line) | translate: { app: line.app } }}</p>
+        @if (sourcesOf(line); as sources) {
+          @if (sources.length > 0) {
+            <ul class="ratio-call-sources">
+              @for (source of sources; track $index) {
+                <li>
+                  <a [href]="source.address" target="_blank" rel="noopener noreferrer"><bdi>{{ source.title }}</bdi></a>
+                  @if (source.title !== source.host) {
+                    <span class="ratio-call-source-host">({{ source.host }})</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
       }
     }
 
@@ -42,7 +56,7 @@
         }
         @if (pending.earlierCallMayHaveRun) {
           <p class="ratio-confirm-warning" role="alert">
-            {{ (pending.plain ? 'ratio.confirm.earlier-may-have-run-plain' : 'ratio.confirm.earlier-may-have-run') | translate: { app: pending.connectionName, tool: (toolTextKey(pending.toolName) | translate) } }}
+            {{ earlierKey(pending) | translate: { app: pending.connectionName, tool: (toolTextKey(pending.toolName) | translate) } }}
           </p>
         }
         <dl class="ratio-confirm-facts">
@@ -82,7 +96,7 @@
               [attr.aria-describedby]="resting(pending) ? 'ratio-confirm-resting-' + pending.id : null"
               (click)="allow(run, pending)"
             >
-              {{ 'ratio.confirm.approve' | translate }}
+              {{ approveKey(pending) | translate }}
             </button>
           }
           <button
@@ -91,7 +105,7 @@
             [disabled]="!conversation.canDecide(run)"
             (click)="conversation.decide(run, pending, decline)"
           >
-            {{ 'ratio.confirm.decline' | translate }}
+            {{ declineKey(pending) | translate }}
           </button>
         </div>
       </article>
@@ -123,9 +137,12 @@
     @if (stopKey(run); as key) {
       <p class="ratio-stop">{{ key | translate }}</p>
     }
-    <ratio-run-memory class="ratio-run-memory" [memory]="run.memory" [lapsedNotice]="conversation.lapsedRuns().has(run.id)" (refresh)="conversation.reloadMemory(run.id)" (lapse)="conversation.markLapsed(run.id)" (activity)="conversation.clearLapsed(run.id)" />
+    <ratio-run-memory class="ratio-run-memory" [memory]="run.memory" [lapsedNotice]="conversation.lapsedRuns().has(run.id)" (refresh)="refused(run.id)" (lapse)="lapsed(run.id)" (activity)="conversation.clearLapsed(run.id)" [showDose]="run.id === doseRunId()" [conversationId]="run.conversationId" [linkable]="memoryLinkable" (decided)="recount()" />
   } @empty {
     <p id="ratio-chat-empty" class="ratio-chat-empty">{{ emptyKey() | translate }}</p>
+  }
+  @if (aboutMe(); as id) {
+    <ratio-about-me-offer [conversationId]="id" />
   }
 </div>
 

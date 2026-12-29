@@ -160,6 +160,7 @@ What an installer must provide (target layout `C:\ProgramData\CogiArtRatio\{data
 | `Security__KeyRingCertificatePath` | file in the secrets folder or service environment | PFX in `C:\ProgramData\CogiArtRatio\config`, created by the setup (as Auditus' `AuditusInstallCommon.ps1`) | service refuses to start |
 | `Security__KeyRingCertificatePassword` | file in the secrets folder only | written by the setup | certificate unusable, start stops |
 | `Atrium__BackupKey` | file in the secrets folder | Atrium `register-app` | tolerated, unused today |
+| `Memory__Embedding__ModelDirectory` | file in the secrets folder, service environment or `appsettings.json` | absolute folder with the embedding model (the installer must place it; none is built; not switched on for Windows PCs until the owner decides, see "Memory, meaning search") | memory searched by keywords only |
 | `Speech__LocalSttUrl` | `appsettings.json` (default `http://127.0.0.1:5095/`), or a file in the secrets folder / service environment | address of Klacks.Stt on this PC (as for Dictor, Atrium `register-app` is meant to write it; not verified for Ratio); empty or missing: no local speech service, only cloud recognition models are offered and none is taken until the owner chooses one | no local recognition; the microphone says there is no local service and leads to the settings |
 | `Speech__ApiKey` | file in the secrets folder only | bearer key of Klacks.Stt (the owner or Atrium `register-app --secrets-out`; not verified for Ratio); never in `appsettings.json`, never logged | Stt calls without a key (a keyed Stt refuses them; models cannot be installed) |
 | `Urls` | `appsettings.json` | `http://127.0.0.1:5100` (the library refuses a non-loopback binding in the local mode) | same |
@@ -200,8 +201,37 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (`VectorDatabaseStart`): enabled → vector migration; else Ratio starts as before, logs which cause applies (not on the server, or not
   enabled for Ratio's database) with the setup step, and `GET api/memory/vectors` (owner route) answers the state. A failed vector
   migration never stops the start. After the setup Ratio is restarted once.
-- No embedding model is shipped yet (`NoEmbeddingModel`): nothing is computed and the meaning search answers no hit. The stand-ins
-  are in the tests only. `IEmbeddingModel` asks for a question and for a stored entry separately (some models need two prefixes).
+- **Embedding model** (2026-12-28): `OnnxEmbeddingModel` (ONNX Runtime and Tokenizers.DotNet, `EmbeddingModelPins`) when
+  `Memory:Embedding:ModelDirectory` names an absolute folder with `onnx/model.onnx` and `tokenizer.json` of the pinned SHA-256, else
+  `NoEmbeddingModel` or an unavailable model: the meaning search answers no hit and the start never fails. Model
+  `granite-embedding-97m-multilingual-r2` (Apache-2.0), 384 values, first token, normalised, no prefix, at most 512 tokens (start and
+  end token kept; a too long question keeps its end, a stored entry its start, `EmbeddingCut`), 2 threads, one computation at a time,
+  loaded at first use, released after 10 idle minutes (never during a computation; a caller that gives up does not stop the load, so
+  the first question after a pause goes by keywords alone when loading passes the 2 s; in CI it took 1.03 s). The model id names revision and token limit, so vectors of another
+  one are computed again. After a release on Linux the freed memory is given back (`NativeHeap`, else it grew with each load: 404 to
+  917 MB after release over six rounds in CI). A failed load or check makes it unavailable until the restart, logged once.
+- **Model files:** hashed at start. Before every load a file is hashed again only if its size or last-write time differ from the
+  last successful check (`EmbeddingModelFiles`): hashing the 390 MB file took about 0.53 s on the ARM64 PC beside 1.7 s for load and
+  first question, more than the 2 s of a search together. That catches a replaced, truncated or rewritten file, not a change that
+  keeps or restores both values, nor one between check and opening. **Ratio never downloads the model**
+  (`deploy/fetch-embedding-model.sh`, build or administrator only). The package Tokenizers.DotNet contains a download helper
+  (`HuggingFace.GetFileFromHub`) that no source file may name (`OutboundHttpGuardTests`).
+- **Telemetry of ONNX Runtime** (1.31.0): the Linux libraries read `ORT_DISABLE_TELEMETRY` (set in `deploy/ratio.env.example` and
+  again in the process before the runtime starts, `OnnxRuntimeTelemetry`), so there it is off as ONNX Runtime documents it. The
+  Windows libraries (`win-x64`, `win-arm64`) do not contain that name and import the Windows event tracing functions: on Windows the
+  variable does nothing, and the runtime writes events (hardware facts such as CPU model, core count, memory; no text of the owner)
+  to Windows event tracing under the Microsoft telemetry option. Whether Windows uploads them is not proven. The session also calls
+  ONNX Runtime's `DisableTelemetryEvents`; what that stops on Windows is not verified. **So nothing switches the model on by itself on
+  Windows** (the start script does not; a developer may set the folder by hand), and switching it on for Windows PCs is an owner
+  decision that has not been taken.
+- `IEmbeddingModel` asks for a question and for a stored entry separately (some models need two prefixes); its cancellation ends only
+  the caller's wait, which is why the meaning search passes none and leaves its gate when the computation has ended. Tests with the
+  model need `RATIO_EMBEDDING_MODEL_DIR`, else they are ignored; the Linux job of CI fails unless every one of them ran and passed
+  (`.github/require-all-passed.sh`).
+- **Measured** on the invented set outside the repository (`RATIO_MEASURE_SET`, Windows ARM64): the right entry first/in 3/in 6 of the
+  anchored kinds 114/125/128 of 132. Similarities of right and foreign questions overlap, so the selection has no similarity
+  cut-off. The harness (`Memory/Measure`) now reports places 1, 5 and the offer's size; it measures one search per question, not
+  the two of a follow-up.
 - The background job (`MemoryEmbeddingWorker`) fills missing vectors of active items and repeats after a failure. A vector of another
   model or another text counts as missing; only vectors of the present model are compared. Items that failed in this process wait
   behind all others (`MemoryEmbeddingFailures`), so they never block the rest. A trigger on `memory_items` takes the
@@ -209,19 +239,27 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   memory never fails for that.
 - A recorded vector migration whose table or vector column is gone gives the state `TableMissing`, not `Ready`; the log names the
   repair (drop what is left and the vector history table, restart).
-- **Selection from keywords and meaning (package 4):** after the keyword selection (`MemorySelection`, unchanged) the run asks the
-  meaning search (`MemoryMeaningRecall`) and `MemorySelectionMerge` fills only the places left: keyword hits first and never pushed
-  out, at most 3 by meaning alone, 6 items and 3,600 characters in all, from similarity 0.805 up (`MemoryMeaningLimits`; a start
-  value, not measured with a real model). Preferences and rules stay always on. The question (`MemoryMeaningQuery`) holds only the
-  owner's speech of the newest message, plus the one before when it has fewer than 40 characters, at most 2,000 characters. A
-  search that fails or takes over 2 s is given up (at most one question is embedded at a time; while one still runs, keywords
-  only, `MemoryQueryGate`); without a model or table the selection is exactly the keyword one. The view says
-  `byMeaning` per item ("found by meaning"). The memory pass keeps the keyword selection only. Guards: `MemorySelectionGuardTests`.
-- **Last use:** every item that goes into a run's prompt gets `last_used_utc` and `use_count` (`IMemoryUse`), without changing
-  `changed_utc`; nothing reads them yet (design 9c, package 4d).
+- **Selection from keywords and meaning (since 2026-12-28 an offer):** when not everything is sent (`MemorySendAll`), the run takes
+  all keyword matches (`MemorySelection`) and two meaning searches (`MemoryMeaningRecall`), and `MemorySelectionMerge` offers at most
+  10 projects and decisions by meaning, without a similarity threshold (`MemoryMeaningLimits`): 7 places from the newest message
+  alone, up to 3 from the newest with the previous one in front, the rest again from the first search. Besides them come at most 3
+  keyword hits outside the offer; the block holds 7,306 characters (`OfferBlockMaxChars`). Items of pasted origin are never offered,
+  they come by keyword only. Without a hit, or while more than 10 items that could be offered have no vector, the first 6 keyword
+  matches are taken. Preferences and rules stay always on. Both questions (`MemoryMeaningQuery`) hold only the owner's speech, at most
+  2,000 characters each. The searches run one after the other under one limit of 2 s: a failed first one means keywords only, a
+  failed second one the first alone (at most one question is embedded at a time, `MemoryQueryGate`; a computation that is given up
+  keeps the gate until it has ended). Each started search writes one log line with its duration, its hit count and the time since
+  the first began, and every load of the model its duration: numbers and exception types only. `byMeaning` marks an item that
+  was only offered; the run view lists it apart from the used ones. The memory pass keeps the keyword selection only. The numbers in
+  the owner's texts are held against the constants by `MemoryOfferTextNumbersTests`. Guards: `MemorySelectionGuardTests`.
+- **Last use:** every item that goes into a run's prompt, except facts and items only sent along or offered, gets `last_used_utc`
+  and `use_count` (`IMemoryUse`), without changing `changed_utc`; nothing reads them yet (design 9c, package 4d).
 - Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 19 image).
 - Servers get pgvector through `deploy/app.conf` (`DB_EXTENSIONS=vector`, `APT_PACKAGES` with `postgresql-19-pgvector`,
-  `ServerVectorsGuardTests`); rehearsal `deploy/test/vectors.sh`. The server rehearsals run on PostgreSQL 19
+  `ServerVectorsGuardTests`); rehearsal `deploy/test/vectors.sh`, which ends with `deploy/test/model.sh`: the installed Ratio with
+  the real model and 500 invented entries, a search by meaning, the time of the two searches of a follow-up question warm and after
+  the idle release (ten and a half minutes of waiting), the unit's memory (log lines `MEASURE:`) and, as an observation only,
+  what a lower limit does. The server rehearsals run on PostgreSQL 19
   (`deploy/test/postgresql19.sh`).
 - Before pgvector is enabled on a Windows PC, its restore must handle the extension (design 8.3, not done).
 
@@ -393,7 +431,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   | `MaxJobWaitCalls` | 30 | 0-50 | the loop's waits on Dictor jobs; at the cap the model gets the "working" result with its job id |
   | `JobWaitPauseMilliseconds` | 1000 | 0-60000 | pause before each job wait (Dictor itself waits up to its `Mcp:Limits:JobWaitMilliseconds`, 15 s since Dictor `16ef542`, earlier 25 s) |
   | `MaxRunSeconds` | 600 | 1-1800 | working time incl. job waits; the owner's time to decide does not count |
-  | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token; a request that would pass it is not sent. The conversation carried into a run is first cut from the front, in whole exchanges (`HistoryTrim`), to a third of it; a run missing earlier messages says so in its system prompt |
+  | `MaxRunTokens` | 80000 | | reported or estimated at 4 characters a token; a request that would pass it is not sent. The conversation carried into a run (`HistoryTrim`) keeps the newest exchange whole and older ones without framed results, keeping Ratio's own lines and order or job ids, newest first, within `MaxHistoryMessages` (60) and min(12,000, a third of this cap) tokens; if still too large, the newest tool results are shortened to one common length inside their frame. A run missing exchanges or results says so in its system prompt |
 
   The library's own call budget of a run (`McpClient.MaxToolCallsPerRun`) is set to 100 (`LibraryCallsPerRun`), so real calls and job
   waits at their maximum still fit. One working run per owner (a gate; entering waits up to 1 s for a run that just published its end).
@@ -407,8 +445,10 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `Orchestration:EmergencyNumbers` (default empty: line left out) is the text of the line "Notruf". The skills are text for the
   model, no limit is enforced by them. Change storing, remembering or deleting, and the state lines must follow. Tests:
   `ConversationSkillsTests`, `ConversationSkillsApiTests`.
-- Runs live in memory (`OrchestrationRunStore`), like the library's runs: a restart loses them; a working run is never pruned. Logs
-  carry run ids, counts and outcomes only; the library audits every tool call, job waits included.
+- Runs live in memory (`OrchestrationRunStore`) and are stored with their conversation (`ConversationArchive`): a restart brings them back,
+  an unfinished one as interrupted; the library's own runs and waiting cards are lost. A working run is never pruned. Logs
+  carry run ids, counts and outcomes only; the library audits every tool call, job waits included. Ratio also keeps its own content-free
+  record of the model's tool calls (see "Record of actions").
 
 - **Check of foreign text (2026-12-23): an instruction to the model, nothing more.** `OrchestrationTexts.ForeignTextInstruction` stands in every
   system prompt after the hard rules and before the memory blocks (always, because tool results arrive later in the run). It asks the
@@ -561,6 +601,24 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
   Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
 
+## Internet search (Visus, `search_web`)
+
+- Every search waits for the owner's click: the setup sets the tool to "ask" (`VisusConnection.ReadingTools` holds the weather alone), and
+  the rule of the next section covers every other policy. Ratio never repeats a search by itself.
+- `SearchQuery` refuses, before any card, words Visus would not take as they are (more than 150 characters, double or outer spaces,
+  line breaks, invisible characters) and words that hold a name placeholder. Nothing is cut or repaired: the card shows the stored
+  argument as plain text, and exactly it is sent. Nothing on that card is resolved to a name.
+- The end of a search is a line of the conversation (`SearchAnswer`), with the http and https sources of its results. Titles are foreign
+  text; the results reach the model only in the untrusted frame.
+- A source shows the host of its address (`IdnHost`) beside the title. The extracts of the search of a setup-made Visus connection skip
+  `InsertedValuesGuard` (they are pages of strangers); every other tool keeps it. An unclear end of a search has its own notice
+  (`SearchUnknown`), which speaks of no change in an app. "Looked in Visus" stands only after an answer; a search that got none has its ordinary line.
+- Only the seven placeholder kinds of Auditus refuse search words, also written with a space, an underscore, a minus sign or nothing before
+  four or more digits. "REF-2024" or "mail 2024" is therefore refused too; the model is told to put the words anew.
+- The record of actions holds a search like every call, also one `SearchQuery` refused (`ActionNotRunReason.ArgumentsRefused`, a new number;
+  nothing reads the reasons, so an older release keeps working with it).
+- Tests: `SearchApiTests`, `SearchQueryTests`, `VisusPartnerTests`, `conversation-log.search.spec.ts`.
+
 ## Visus: nothing with an input without the click
 
 Without the owner's click the run loop calls a Visus tool only when it takes no input and the call brings none (`ToolInput`, the same
@@ -594,8 +652,17 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the always-on items and the anchored items selected by the owner's speech (see "Memory, stage 2"), never one of origin `PastedByCommand`; a proposal
   whose `replacesItemId` points at an unlisted item is discarded. A command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
-  300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. At most two proposals are
-  offered per conversation (the oldest unoffered); pasted-command cards do not count. Rejected pasted-command cards are never listed
+  300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. **Dose of the cards (2026-12-29,
+  owner):** the offer step (`OfferAsync`, inside the owner lock) counts the conversation's proposals (origin `Proposed`, no owner fact, any
+  status): up to `MemoryLimits.DoseFewMax` (2) all get cards (`Few`), up to `DoseNormalMax` (5) at most two get cards and one line gives the
+  number of the others (`Normal`), from six on one collecting card and no further proposal card (`Many`). A card once shown stays while its
+  candidate waits; the highest state stored on the conversation's remaining candidates counts, so deleting one answered proposal usually
+  does not lower it, but it can go back when the owner deletes answered proposals for good (five `Normal`, the sixth alone `Many`: with that
+  one and another deleted it is `Normal` again). Deleting a shown card for good also gives its place as a card again. Only the
+  conversation's own proposals are offered, at most `OffersPerConversation` (2) cards, earlier unshown ones first, then in the order the pass
+  named them; no score. The state is stored in `memory_candidates.dose` (nullable text, migration `MemoryCandidateDose`, older rows null) on
+  every proposal at that step, shown or not. Pasted-command cards and facts about the owner do not count and behave as before (unoffered facts
+  of any conversation are offered). Rejected pasted-command cards are never listed
   in the pass input. `PassMaxInputChars` (12,000) only drops EARLIER messages of the conversation; the newest message (at most
   4,000 characters), the active items block (at most 6,000) and up to 20 recent rejections can still exceed it, so the input is
   bounded by those other caps. Duplicates are compared with `MemoryQuote.DuplicateKey` in the store and in the pass.
@@ -630,7 +697,12 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (about 60 s).
   `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
   names).
-- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded}`. A stopped run
+- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded, dose, doseCount}`. `dose` is `Normal`, `Many` or null;
+  `doseCount` is read anew by the same `CurrentAsync` read: for `Normal` the conversation's waiting proposals never shown as a card, for `Many`
+  all its waiting candidates (the length of the list on the memory page); 0 shows nothing, an unavailable store keeps `dose` and sets `doseCount` to 0 (an older run's line stays hidden, and the run is read again). The conversation log
+  shows the line or collecting card only under the newest run that has a `dose`, and reads that run again, once each, after an answered, lapsed or refused (409) card and when a later run's memory pass settles. Like the
+  cards, they live in the run in memory: a run restored after a restart has neither. A run gets a `dose` only when its pass handed out a
+  proposal that got no card, so a later run without a new one does not take the line along. A stopped run
   says `NotNoted` (it gets no pass). `commandDiscarded` is true when the owner's command could not be noted although the pass noted
   something else (state `Done`, also a partial result: the flag is set the moment a command is discarded, not at the end of the pass);
   it is also true in the `NotNoted` state (the UI says nothing for that state itself); the run view then shows
@@ -683,12 +755,15 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (library; Ctrl+Enter does nothing special). The provenance cases run in the library (`src/bar/field`, `src/bar/provenance`); Ratio's
   `main-page.rule6-contract.spec.ts` drives the real page with the same events. Under a run: candidates (Keep, Change, Reject), directly stored items (Undo, Change), the active items
   (folded) and the notices. Memory page next to the main page and the settings: the shell always renders the main page and only hides
-  it (runs, cards and the draft survive), the memory, profile and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards or items has
+  it (runs, cards and the draft survive), the memory, profile and settings pages come and go; when the main page returns (`visible` input), each non-working run with cards, items or a dose has
   its memory part read once (no polling). Requests of the main page and of the cards end with the component (no polling after logout).
   Any other `409` refusal on a card in the run view makes the page re-read that run's memory part; the re-read gives current data
   because the server filters it (see "Run view"; not for a run still `None` or `Pending`). Hiding the main page may lose the
-  scroll position of the conversation (not measured). The memory page shows the share of kept proposals (kept ÷
-  proposed over proposals only, "no proposals yet" at zero) and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
+  scroll position of the conversation (not measured). Opened by the line or the collecting card
+  (`/memory?from=<conversation id>`) it shows only that conversation's waiting candidates and a link back to everything. A frame's chat window
+  and the panel inside the client show the sentence without that link, worded to name the page instead of asking. A change of the conversation on the page (also back to all) drops its cards, so the memory route runs its leave guard on a query change too (`runGuardsAndResolvers: 'paramsOrQueryParamsChange'`; spec `memory-page.leave.spec.ts`). The memory page shows the share of kept proposals (kept ÷
+  proposed over proposals only, "no proposals yet" at zero), the section "record of actions" (`ratio-action-record`, see "Record of
+  actions") and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
   the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Cards are `role="group"` with accessible
   names and every button has an aria-label including the card text. The request segment type `RequestSegmentKind` allows only
   `Speech` and `Pasted` (the view type may keep `Unclassified`). The memory page has its own "memory full" text without the pointer to
@@ -733,9 +808,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 
 - **Since 2026-12-28 (owner), over what this section and the memory sections before it say:** while there are at most 20 active
   entries (`SendAllMaxItems`) and the memory blocks together stay within `SendAllMaxChars` (9,600), every active item goes into every
-  run (`MemorySendAll`); a project or decision of pasted origin still only by keyword. Above that the selection below applies
-  unchanged (6 items, 3,600 characters, meaning search). Sending along is no use of an item: `last_used_utc` counts keyword or
-  meaning hits (preferences and rules as before). The heading of the selected block lets a newer entry replace an older one only
+  run (`MemorySendAll`); a project or decision of pasted origin still only by keyword. Otherwise the offer applies
+  ("Selection from keywords and meaning"). Sending along or offering is no use of an item: `last_used_utc` counts keyword hits only
+  (preferences and rules as before). The heading of the selected block lets a newer entry replace an older one only
   when it clearly does. Facts about the owner are preferences flagged `is_owner_fact`: always only a suggestion, at most 20 in a
   run, not bound by the pass's 3 entries or the 2 offers per conversation, hidden while "About me" holds the same field
   (`about_field`). The pass answers with up to 2,000 output tokens and no longer gets the rejected proposals: the store drops a
@@ -790,9 +865,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   never select. Earlier messages count, so a follow-up keeps the project named one message before. Tiers: items with a hit in the
   newest message first, then items with hits only in earlier ones; within a tier the higher weight (a matched keyword weighs
   `1/df`, `df` = the number of the owner's active anchored items with a keyword of the same match key; the sum is rounded to nine
-  decimals, `WeightRoundingDecimals`, so equal sums tie); then the most recently changed; then the id. Caps: 6 items in a run
-  (`SelectedMaxItems`), 10 in the pass listing (`PassMaxSelected`), 3,600 characters for the lines of the block
-  (`SelectedBlockMaxChars`), the source quote shown cut at 200 runes (`SourceQuoteMaxChars`, the stored quote stays whole), at most
+  decimals, `WeightRoundingDecimals`, so equal sums tie); then the most recently changed; then the id. Caps: a run takes
+  all matches and the merge caps them (6 without an offer, `SelectedMaxItems`), 10 in the pass listing (`PassMaxSelected`), 7,306
+  characters for the lines of a run's block (`OfferBlockMaxChars`), the source quote shown cut at 200 runes (`SourceQuoteMaxChars`, the stored quote stays whole), at most
   500 active anchored items per owner (`AnchoredMaxActive`; a further one is refused as `409 MemoryFull`, never dropped). The run
   loop calls it at run start (`OrchestrationRunLoop.SelectMemory`) with all active items it read: always-on items go to the
   always-on block (filtered by kind, an anchored item never stands there), anchored ones only through the selection. The run view
@@ -811,10 +886,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   and quote are one line (white space runs become one space); a quote over 200 runes is cut (never inside a surrogate pair) with an
   ellipsis. A line that would pass the character cap is skipped and a later, shorter one may still fit. Arithmetic: the longest line
   is 562 characters (`- Decision: ` 12 + text 300 + ` (source: pasted by the owner on ` 33 + date 10 + `: "` 3 + quote
-  201 + `")` 2 + line break 1; 552 for an origin that is not pasted), so six full lines (3,372) always fit in 3,600; the
-  heading takes 371, the block at most 3,971. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
-  block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt is at most
-  about 10,000 characters, unmeasured.
+  201 + `")` 2 + line break 1; 552 for an origin that is not pasted), so 13 full lines (7,306) always fit in a run's
+  block; the heading comes on top. The cap is a parameter, a safety net, and tested with a smaller one. The always-on
+  block stays at 6,000 characters and counts only always-on items, on activation and on change. Memory in a prompt (always-on
+  block, facts, selected block) is at most about 20,000 characters, unmeasured.
 - **The pass:** `MemoryPassInputBuilder` lists the always-on items plus the anchored items selected by the owner's speech of the
   conversation (the same `MemorySelection`, at most 10), each line `{id} ({kind}): {text}`. **No item of origin `PastedByCommand`,
   of any kind, is listed**: they are filtered before the selection runs, so pasted words cannot steer the pass and such an id is
@@ -844,6 +919,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   candidates whose item came from a direct command are left out, as in stage 1). A candidate counts under the kind the pass
   PROPOSED (`MemoryCandidate.Kind`), also when the owner kept it under another kind, because the share measures the pass. The total
   counts are the sums of the rows. The stage-1 limit that deleting an item lowers the counts holds unchanged.
+- **Counts per dose:** `countsByDose` has one row per state (`Few`, `Normal`, `Many`, with `min`, `max` from `MemoryLimits`, proposed, kept) over the
+  same proposals that carry a stored `dose`; rows handed out before it are left out. The numbers area of the page shows the kept share per row.
 - **UI** (thin, on the style rework's tokens, global classes and icon vocabulary; style guards unchanged): kind labels for all four
   kinds in de, en, fr, it (also under a run); candidate and item cards show the keywords of an anchored kind as one line; the
   Change form has a kind choice (four kinds) and one keyword field (comma or line separated; `splitKeywords` splits, the API
@@ -875,8 +952,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   misses compounds ending with a keyword, spelling variants and scripts without spaces; pasted text selects nothing (a stated cost,
   made visible by the flag); earlier speech is matched only while its runs are in memory (the library's `RunLifetimeMinutes`), so a follow-up in a
   new conversation or after a prune must name the project again; an outdated fact stays active until the owner changes or withdraws
-  it (the newer-wins sentence helps only when a newer item exists); the quota of two offered proposals per conversation is shared by
-  all four kinds; agreement alone ("yes, exactly") notes nothing; the memory's share of the run budget (under a fifth) is not
+  it (the newer-wins sentence helps only when a newer item exists); the two proposal cards per conversation are shared by
+  all four kinds (the others wait, see "Dose of the cards"); agreement alone ("yes, exactly") notes nothing; the memory's share of the run budget (under a fifth) is not
   measured; keywords from a weak model may be poor (the owner sees and edits them); vector search is not designed. Two decided by
   the PC 1 session, deliberately not changed: (a) the `df` of the weight is counted in the pass over the items it was shown (without
   `PastedByCommand` items) and in the run over all active anchored items, so a pasted-origin item can change the weights of the run
@@ -1211,10 +1288,11 @@ taking or giving text.**
   `/ratio?conversation=current` is the current conversation, `?conversation=<conversationId>` a finished other one (read only, its own
   `RunConversationService` and log `ratio-past-log`; the input bar stays). The main page stays mounted: the current conversation is only
   `[hidden]` while the list shows, so runs, cards, traces and the unsent text survive, and showing it holds a waiting card's buttons.
-- `GET api/conversations` (owner cookie, no-store): every conversation still held, working or waiting first, plus `keptDays`. Reading it
+- `GET api/conversations` (owner cookie, no-store): every conversation still held, working or waiting first, plus `keptDays` and `recordDays`
+  (see "Record of actions"). Reading it
   never counts as activity (`ConversationListApiTests`). A recovery session gets only the current conversation. No model call.
   **What is stored is seen and can be deleted:** a conversation closed by "New conversation" stays listed (`closed: true`) until it
-  expires, can be read and deleted, but not continued (`POST api/runs` with one of its closed runs answers `404`). The current one
+  expires, can be read and deleted (with its rows in the record of actions), but not continued (`POST api/runs` with one of its closed runs answers `404`). The current one
   carries the chip "Current".
 - **Only real states.** Chips: waiting for your yes, working, task (Ratio asked to confirm a write), please check (unknown outcome),
   not carried out, cancelled, done. There is no "question" chip: nothing classifies a request that way. Filter: all, waiting, tasks,
@@ -1228,6 +1306,39 @@ taking or giving text.**
 - `cookie-only-session.guard.spec.ts` allows `sessionStorage` in exactly one library file, the reload after an update
   (`reload/kc-reload-after-update.service.ts`), and only with its reload marks key.
 - Screens: `docs/screens/conversations-*.png` (invented data). The older `ratio-shell-*.png` still show the previous header.
+
+## Record of actions (content-free, 2026-12-29)
+
+- Three tables (`action_runs`, `action_calls`, `action_call_arguments`; migration `ActionRecord`, only adds) with **no value**: ids,
+  times in UTC, enums (stored as numbers; those of `OrchestrationRunStatus` and `OrchestrationStopReason` are pinned), flags and
+  three capped strings: the tool name from the accepted catalogue (128), an argument name from the accepted input schema (64; any
+  other key is only counted, an unknown function has no tool name) and the name of the library's outcome (32). Never values,
+  results, answers, sentences, connection names, error messages or job and order ids, in the tables or in the log.
+- One row per tool call the model asks for, refused ones included; a run without a call leaves none; a poll of a job is no row, it
+  settles the row of its call. The row is stored at the attempt and updated when the call, the owner's click (Allow, Decline) or a
+  Dictor job ended; a card that runs out, a cancel and a restart leave "not run" (an expired card is stored at the next access of its
+  run, the next new request or the daily housekeeping; after a restart it says "not run" without "expired"). Two identical calls share
+  one card: the second row says so. "May have run" stands wherever Ratio does not know.
+- Per text argument, where the value stood at the moment of the call (flags, none = unknown): the owner's speech, pasted or
+  unclassified text, the data of earlier results as the model got them (never a withheld answer), remembered items of the prompt
+  (pasted origin apart), the owner's details, or a whole pseudonym placeholder. Exact match after collapsing blanks; values under 4 or
+  over 4000 characters, numbers, truth values, lists and objects are not compared; each place is searched up to 200 000 characters,
+  newest first (`ActionRecordLimits`). Summaries the history no longer carries are not searched (`history_cut` says so). The data of
+  results is another app's: a value or JSON text that cannot be read costs only what is inside it, and whatever fails while comparing
+  leaves the row with its arguments named and "not compared".
+- Kept 400 days from the run's start (`ActionRecordLimits.RetentionDays`, not a shared setting; daily housekeeping). Deleting a
+  conversation by hand removes its rows in the same transaction; a conversation that expires does not. "Delete the record" on the memory
+  page removes all (`DELETE api/memory/record`, `409` while a run works); `GET api/memory/record` gives `{count, keptDays}`. An owner
+  reset of the library deletes only its sign-in tables, so the record stays, like memory and conversations. A backup of the database
+  includes it, so backups still hold deleted rows until they are replaced; the privacy text on the memory page says so.
+- **Nothing reads it** except that count and the deletion: no prompt, no memory pass, no selection, no view of rows
+  (`ActionRecordGuardTests`, the forbidden tokens of the two memory input guards). Evaluating it needs the owner's decision first.
+- A failure while building or storing a row never stops or changes a run and is logged by the exception type only
+  (`ActionRecorder`, `ActionRecordArchive`); storing is apart from the conversation's own write and gives up after 2 s (one limit for
+  the whole sweep over held runs; what it does not reach stays to be stored). A row lost this
+  way stays lost or keeps its earlier state. Tests: `ActionRecordApiTests`, `ActionRecordOriginApiTests`, `ActionRecordContentApiTests`
+  (markers in neither table nor log), `ActionRecordFailureApiTests` (unreadable data, a refusing or hanging database, racing
+  deletions).
 
 ## Main page layout
 

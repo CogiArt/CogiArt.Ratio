@@ -124,6 +124,12 @@
   overflow-wrap: anywhere;
 }
 
+.ratio-call-sources {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  overflow-wrap: anywhere;
+}
+
 .ratio-call-line-failed {
   color: var(--standartTextColor);
 }

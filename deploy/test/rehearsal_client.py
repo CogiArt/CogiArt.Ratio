@@ -23,6 +23,8 @@ import urllib.request
 STEP_SECONDS = 30
 DIGITS = 6
 TIMEOUT_SECONDS = 60
+# MemoryMeaningLimits.OfferMaxItems of Ratio
+OFFERED_ITEMS = 10
 
 
 class Client:
@@ -102,6 +104,46 @@ def found_in_run(client, question, sentence):
     return next((item["matchedKeywords"] for item in items if item["text"] == sentence), None)
 
 
+def answered(client, question, continued=None):
+    """A question, answered: in a conversation of its own, or following the run that "continued" names."""
+    started = time.monotonic()
+    body = {"segments": [{"kind": "Speech", "text": question}]}
+    if continued is not None:
+        body["continueRunId"] = continued
+    run = client.json("/api/runs", body)
+    for _ in range(TIMEOUT_SECONDS * 2):
+        if run["status"] != "Working":
+            break
+        time.sleep(0.5)
+        run = client.json(f"/api/runs/{run['id']}")
+    memory = run["memory"]
+    if run["status"] != "Answered" or memory["state"] == "Unavailable":
+        sys.exit(f"The run did not answer with the memory: {run['status']}, memory {memory['state']}")
+    print(f"asked '{question}' ({time.monotonic() - started:.1f} s); chosen by meaning: "
+          f"{[item['text'] for item in memory['activeItems'] if item.get('byMeaning')]}")
+    return run
+
+
+def asked(client, question):
+    """A question in a conversation of its own, answered; the memory part of the run."""
+    return answered(client, question)["memory"]
+
+
+def meaning(client, question, sentence):
+    """The question has no keyword of the entry, and the entry is chosen by its meaning."""
+    items = asked(client, question)["activeItems"]
+    found = next((item for item in items if item["text"] == sentence), None)
+    if found is None or not found.get("byMeaning") or found["matchedKeywords"]:
+        sys.exit(f"'{question}' did not find the entry by its meaning: {found}")
+
+
+def offered(client, question):
+    """A large memory offers its closest entries also to a question about something else: there is no cut-off."""
+    chosen = [item["text"] for item in asked(client, question)["activeItems"] if item.get("byMeaning")]
+    if len(chosen) != OFFERED_ITEMS:
+        sys.exit(f"'{question}' was offered {len(chosen)} entries, not {OFFERED_ITEMS}: {chosen}")
+
+
 def recall(client, keyword, sentence):
     """The search by keywords alone: a question with the word finds the sentence, one without it does not."""
     if found_in_run(client, "What is the weather like today?", sentence) is not None:
@@ -159,6 +201,19 @@ def main():
     elif step == "recall":
         client.jar.load(state_file + ".cookies", ignore_discard=True)
         recall(client, sys.argv[4], sys.argv[5])
+    elif step == "model-vectors":
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        answer = client.json("/api/memory/vectors")
+        if str(answer["state"]).lower() != "ready" or not answer["modelAvailable"]:
+            sys.exit(f"Meaning search: {answer['state']}, model available {answer['modelAvailable']}")
+    elif step in ("ask", "meaning", "offered"):
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        {"ask": asked, "meaning": meaning, "offered": offered}[step](client, *sys.argv[4:])
+    elif step in ("converse", "follow"):
+        # "converse" opens a conversation, "follow" asks the next question in it.
+        client.jar.load(state_file + ".cookies", ignore_discard=True)
+        continued = state["conversation"] if step == "follow" else None
+        state["conversation"] = answered(client, sys.argv[4], continued)["id"]
     elif step == "no-owner":
         answer = client.json("/api/session")
         if answer["state"] != "SetupRequired":

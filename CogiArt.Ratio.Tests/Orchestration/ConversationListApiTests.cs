@@ -36,7 +36,8 @@ public class ConversationListApiTests
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
         var body = await BodyAsync(response);
         body.GetProperty("conversations").GetArrayLength().ShouldBe(0);
-        body.GetProperty("keptDays").GetInt32().ShouldBe(5);
+        body.GetProperty("keptDays").GetInt32().ShouldBe(92);
+        body.GetProperty("recordDays").GetInt32().ShouldBe(400);
     }
 
     [Test]

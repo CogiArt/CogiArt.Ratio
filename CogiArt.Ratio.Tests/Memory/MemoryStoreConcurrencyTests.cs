@@ -109,16 +109,16 @@ public class MemoryStoreConcurrencyTests
     [Test]
     public async Task Concurrent_offers_never_show_more_than_the_limit_per_conversation()
     {
-        for (var index = 0; index < Contenders; index++)
+        var conversation = Guid.NewGuid();
+        for (var index = 0; index < MemoryLimits.DoseNormalMax; index++)
         {
-            await AddCandidateAsync($"Proposal {index}.");
+            await AddCandidateAsync($"Proposal {index}.", conversation);
         }
 
-        var conversation = Guid.NewGuid();
         var offers = await Task.WhenAll(Enumerable.Range(0, Contenders)
-            .Select(_ => Task.Run(() => Store().OfferAsync(Owner, conversation, CancellationToken.None))));
+            .Select(_ => Task.Run(() => Store().OfferAsync(Owner, conversation, [], CancellationToken.None))));
 
-        offers.SelectMany(offer => offer).Count().ShouldBe(MemoryLimits.OffersPerConversation);
+        offers.SelectMany(offer => offer.Cards).Count().ShouldBe(MemoryLimits.OffersPerConversation);
         await using var context = TestDatabase.CreateContext();
         (await context.Set<MemoryCandidate>().CountAsync(candidate => candidate.OfferedInConversation == conversation))
             .ShouldBe(MemoryLimits.OffersPerConversation);
@@ -146,12 +146,12 @@ public class MemoryStoreConcurrencyTests
         }
     }
 
-    private async Task<MemoryCandidate> AddCandidateAsync(string text) =>
+    private async Task<MemoryCandidate> AddCandidateAsync(string text, Guid? from = null) =>
         (await Store().AddCandidateAsync(
             new MemoryCandidate
             {
                 Id = Guid.NewGuid(), OwnerId = Owner, Kind = MemoryKind.Preference, ProposedText = text, OriginQuote = "original " + text,
-                Origin = MemoryCandidateOrigin.Proposed, ConversationId = Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting,
+                Origin = MemoryCandidateOrigin.Proposed, ConversationId = from ?? Guid.NewGuid(), Status = MemoryCandidateStatus.Waiting,
                 CreatedUtc = _clock.Now.UtcDateTime, ExpiresUtc = _clock.Now.UtcDateTime.AddDays(MemoryLimits.CandidateExpiryDays),
             },
             CancellationToken.None))!;

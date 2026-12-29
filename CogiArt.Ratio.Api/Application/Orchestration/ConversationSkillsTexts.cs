@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using CogiArt.Common.Api.Core;
+using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
@@ -24,8 +25,8 @@ public static class ConversationSkillsTexts
     public const string Emergency = "- Notruf: ";
 
     public const string Deleting =
-        "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio; was auf der Seite " +
-        "«Gedächtnis» steht, bleibt und wird dort gelöscht.";
+        "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
+        "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
     public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Darf ich fragen?"];
@@ -33,7 +34,9 @@ public static class ConversationSkillsTexts
     public static readonly string Remembering = string.Create(
         CultureInfo.InvariantCulture,
         $"- Merken: Dieses Gespräch wird {KcConversationRetention.Days} Tage nach der letzten Nachricht gelöscht. " +
-        $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird.\n" +
+        $"Was gemerkt wird, auch jeder Vorschlag, steht auf der Seite «Gedächtnis», bis es dort gelöscht wird. " +
+        $"Ein Protokoll der Aktionen ohne Inhalte bleibt {ActionRecordLimits.RetentionDays} Tage; " +
+        $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.\n" +
         $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» " +
         $"mit «Ja, gern» erlaubt oder ausdrücklich zum Merken verlangt wird; " +
         $"auch nicht übernommene Vorschläge bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.");

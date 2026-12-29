@@ -14,6 +14,10 @@ internal sealed class FakeMemoryVectorStore : IMemoryVectorStore
 
     public List<MemoryVectorHit> Hits { get; } = [];
 
+    public List<IReadOnlyList<MemoryVectorHit>> HitsPerSearch { get; } = [];
+
+    public Action? Searched { get; set; }
+
     public int Searches { get; private set; }
 
     public Task<IReadOnlyList<MemoryEmbeddingSource>> SourcesAsync(CancellationToken cancellationToken) =>
@@ -30,7 +34,9 @@ internal sealed class FakeMemoryVectorStore : IMemoryVectorStore
     public Task<IReadOnlyList<MemoryVectorHit>> SearchAsync(
         int ownerId, string modelId, float[] query, int limit, CancellationToken cancellationToken)
     {
+        var hits = Searches < HitsPerSearch.Count ? HitsPerSearch[Searches] : Hits.ToList();
         Searches++;
-        return Task.FromResult<IReadOnlyList<MemoryVectorHit>>(Hits.ToList());
+        Searched?.Invoke();
+        return Task.FromResult(hits);
     }
 }

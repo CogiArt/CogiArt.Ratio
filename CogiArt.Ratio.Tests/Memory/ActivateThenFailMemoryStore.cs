@@ -23,14 +23,17 @@ internal sealed class ActivateThenFailMemoryStore(IMemoryStore inner) : IMemoryS
     public Task<IReadOnlyList<MemoryCandidate>> WaitingCandidatesAsync(int ownerId, CancellationToken cancellationToken) =>
         inner.WaitingCandidatesAsync(ownerId, cancellationToken);
 
+    public Task<IReadOnlyList<Guid>> ConversationCandidateIdsAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
+        inner.ConversationCandidateIdsAsync(ownerId, conversationId, cancellationToken);
+
     public Task<MemoryCandidate?> FindWaitingCandidateAsync(int ownerId, Guid candidateId, CancellationToken cancellationToken) =>
         inner.FindWaitingCandidateAsync(ownerId, candidateId, cancellationToken);
 
     public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
         inner.AddCandidateAsync(candidate, cancellationToken);
 
-    public Task<IReadOnlyList<MemoryCandidate>> OfferAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
-        Task.FromException<IReadOnlyList<MemoryCandidate>>(new InvalidOperationException(Broken));
+    public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken) =>
+        Task.FromException<MemoryOffer>(new InvalidOperationException(Broken));
 
     public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>
         inner.ActivateItemAsync(activation, cancellationToken);
@@ -53,6 +56,6 @@ internal sealed class ActivateThenFailMemoryStore(IMemoryStore inner) : IMemoryS
     public Task<MemoryOverview> OverviewAsync(int ownerId, CancellationToken cancellationToken) => inner.OverviewAsync(ownerId, cancellationToken);
 
     public Task<MemoryCurrent> CurrentAsync(
-        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken) =>
-        inner.CurrentAsync(ownerId, candidateIds, itemIds, cancellationToken);
+        int ownerId, IReadOnlyCollection<Guid> candidateIds, IReadOnlyCollection<Guid> itemIds, Guid? doseConversationId, CancellationToken cancellationToken) =>
+        inner.CurrentAsync(ownerId, candidateIds, itemIds, doseConversationId, cancellationToken);
 }

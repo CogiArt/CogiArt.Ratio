@@ -193,6 +193,28 @@ internal sealed class OrchestrationTestBed : IAsyncDisposable
         return (await Factory.Services.GetRequiredService<OrchestrationRunStore>().TryEnterAsync(ownerId)).ShouldNotBeNull();
     }
 
+    /// <summary>Waits until no run of the owner works, so what a run stores after its last step is stored.</summary>
+    internal async Task IdleAsync()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var ownerId = scope.ServiceProvider.GetRequiredService<ICurrentOwnerId>().Value;
+        var store = Factory.Services.GetRequiredService<OrchestrationRunStore>();
+        var deadline = DateTime.UtcNow + SettleTimeout;
+        while (true)
+        {
+            using (var lease = await store.TryEnterAsync(ownerId))
+            {
+                if (lease is not null)
+                {
+                    return;
+                }
+            }
+
+            DateTime.UtcNow.ShouldBeLessThan(deadline, "a run still works");
+            await Task.Delay(PollInterval);
+        }
+    }
+
     internal Task<HttpResponseMessage> CancelAsync(Guid runId) => Client.PostAsync($"{RunsPath}/{runId}/cancel", null);
 
     internal Task<HttpResponseMessage> DecideAsync(Guid runId, Guid pendingId, string decision) =>

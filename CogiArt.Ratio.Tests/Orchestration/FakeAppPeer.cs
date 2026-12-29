@@ -46,6 +46,8 @@ internal sealed class FakeAppPeer : IAsyncDisposable
     private const string EventStreamType = "text/event-stream";
     private const string MethodKey = "method";
     private const string BearerPrefix = "Bearer ";
+    private const string SearchTool = "search_web";
+    private const string VisusServer = "cogiart-visus";
     internal const string NoInputSchema = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
     internal const string ObjectSchema = "{\"type\":\"object\",\"properties\":{\"filter\":{\"type\":\"string\"}}}";
     private const string JobSchema = "{\"type\":\"object\",\"properties\":{\"jobId\":{\"type\":\"string\"}},\"required\":[\"jobId\"]}";
@@ -66,6 +68,9 @@ internal sealed class FakeAppPeer : IAsyncDisposable
 
     /// <summary>When set, a tools/call request is answered with this status and a fixed body; the tool does not run.</summary>
     internal int? CallStatus { get; set; }
+
+    /// <summary>When set, every request is answered with 503, as by a proxy with no app behind it.</summary>
+    internal bool Down { get; set; }
 
     /// <summary>When set, a tools/call request gets 200 with an event-stream header, then nothing more until the client gives up.</summary>
     internal bool StallCalls { get; set; }
@@ -97,7 +102,7 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         FakeAppPeer? self = null;
         builder.Services.AddMcpServer(options => options.ServerInfo = new Implementation { Name = serverName, Version = ServerVersion })
             .WithHttpTransport(transport => transport.Stateless = true)
-            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = readTools is null ? Tools() : ReadTools(readTools, readSchema) }))
+            .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = readTools is null ? Tools() : ReadTools(readTools, readSchema, serverName == VisusServer) }))
             .WithCallToolHandler((request, _) =>
             {
                 self!.CalledTools.Enqueue(request.Params!.Name);
@@ -161,6 +166,12 @@ internal sealed class FakeAppPeer : IAsyncDisposable
 
     private async Task<bool> MisbehaveAsync(HttpContext context, string method)
     {
+        if (Down)
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.ServiceUnavailable;
+            return true;
+        }
+
         if (method != ToolsCallMethod)
         {
             if (!HoldBeforeCall)
@@ -206,8 +217,15 @@ internal sealed class FakeAppPeer : IAsyncDisposable
         return true;
     }
 
-    private static List<Tool> ReadTools(IReadOnlyList<string> names, string schema) =>
-        [.. names.Select(name => Tool(name, "Reads.", schema, readOnly: true))];
+    private static List<Tool> ReadTools(IReadOnlyList<string> names, string schema, bool visus) =>
+        [.. names.Select(name => visus && name == SearchTool ? Searching(schema) : Tool(name, "Reads.", schema, readOnly: true))];
+
+    private static Tool Searching(string schema)
+    {
+        var tool = Tool(SearchTool, "Searches.", schema, readOnly: false);
+        tool.Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, OpenWorldHint = true };
+        return tool;
+    }
 
     private static List<Tool> Tools() =>
     [

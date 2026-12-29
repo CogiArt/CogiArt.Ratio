@@ -19,6 +19,7 @@
  * came into sight or the page scrolled); they are also blocked while OpeningHoldService holds after an opening. reset() empties everything at once after a sign-out and drops every request on its way, so
  * no late answer brings text back. Inside another page Allow opens the confirmation in Ratio's own window; when that is gone, the run is
  * read again and nothing is said about the decision here. Cancel takes the newest open run (an older one shown as open is stale).
+ * When a run's memory pass is over, the run that holds the line or collecting card of the conversation is read once more.
  * @param runs - The runs of this conversation
  * @param busy - True while a request or a cancel is on its way
  * @param deciding - True while the owner's decision on a card is on its way (the confirmed call runs inside it)
@@ -37,6 +38,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, defer, finalize, forkJoin, map, MonoTypeOperatorFunction, Observable, of, retry, Subject, switchMap, takeUntil, throwError, timer } from 'rxjs';
 import { RATIO_APP_NAME } from '../../domain/constants/common.constants';
 import {
+  ANSWERED,
   APPROVE,
   AWAITING_CONFIRMATION,
   CARD_HOLD_MS,
@@ -52,7 +54,7 @@ import {
   WORKING_CONFIRMED_KEY,
   WORKING_KEY,
 } from '../../domain/constants/run.constants';
-import { MEMORY_LATE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../../domain/constants/memory.constants';
+import { MEMORY_LATE, MEMORY_NONE, MEMORY_PENDING, MEMORY_POLL_LIMIT } from '../../domain/constants/memory.constants';
 import { ConnectionNotice } from '../../domain/models/runs/connection-notice.interface';
 import { DecisionTrace } from '../../domain/models/runs/decision-trace.interface';
 import { PendingConfirmation } from '../../domain/models/runs/pending-confirmation.interface';
@@ -68,6 +70,9 @@ import { RunsService } from './runs.service';
 
 const isMissing = (error: unknown): boolean => error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
 const isSettled = (run: RunView): boolean => run.status !== WORKING && run.status !== AWAITING_CONFIRMATION;
+
+const isPassOver = (run: RunView): boolean =>
+  run.status === ANSWERED && run.memory.state !== MEMORY_PENDING && run.memory.state !== MEMORY_NONE;
 
 function inRunOrder(runs: readonly RunView[], view: RunView): RunView[] {
   const later = runs.findIndex((run) => view.sequence !== undefined && run.sequence !== undefined && run.sequence > view.sequence);
@@ -498,7 +503,7 @@ export class RunConversationService {
             return;
           }
 
-          const merged: RunView = { ...current, memory: fresh.memory };
+          const merged: RunView = { ...current, memory: fresh.memory, aboutMeOffered: fresh.aboutMeOffered };
           this.replace(merged);
           this.pollMemory(merged, remaining - 1);
         },
@@ -519,7 +524,7 @@ export class RunConversationService {
         next: (fresh) => {
           const current = this.runs().find((existing) => existing.id === runId);
           if (current) {
-            this.replace({ ...current, memory: fresh.memory });
+            this.replace({ ...current, memory: fresh.memory, aboutMeOffered: fresh.aboutMeOffered });
           }
         },
         error: () => undefined,
@@ -528,7 +533,7 @@ export class RunConversationService {
 
   reloadShownMemory(): void {
     for (const run of this.runs()) {
-      if (run.memory.offered.length > 0 || run.memory.stored.length > 0) {
+      if (run.memory.offered.length > 0 || run.memory.stored.length > 0 || run.memory.dose) {
         this.reloadMemory(run.id);
       }
     }
@@ -712,9 +717,20 @@ export class RunConversationService {
     }
 
     const settles = isSettled(view) && this.runs().some((run) => run.id === view.id && !isSettled(run));
+    const passEnds = isPassOver(view) && this.runs().some((run) => run.id === view.id && !isPassOver(run));
     this.holdIfChanged(() => this.runs.update((runs) => runs.map((existing) => (existing.id === view.id ? view : existing))));
+    if (passEnds) {
+      this.recountAfter(view.id);
+    }
     if (settles && this.errorKey() === ERROR_CARD_WAITING_KEY) {
       this.errorKey.set(null);
+    }
+  }
+
+  private recountAfter(runId: string): void {
+    const holder = [...this.runs()].reverse().find((run) => run.memory.dose);
+    if (holder && holder.id !== runId) {
+      this.reloadMemory(holder.id);
     }
   }
 

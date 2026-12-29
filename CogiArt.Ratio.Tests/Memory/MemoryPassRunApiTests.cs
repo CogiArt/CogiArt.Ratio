@@ -18,7 +18,7 @@ namespace CogiArt.Ratio.Tests.Memory;
 /// The pass runs after an answered run only, in the background and outside the owner's work gate: an answered run's memory part goes
 /// Pending, then Done with the offered candidates or the directly stored items; a command applies in the next run's system prompt;
 /// a stopped run gets no pass and says that nothing was noted (spec section 12); a failing pass notes nothing; a message of pasted text only makes no pass call; the owner can start the
-/// next run while the pass still runs; a conversation is offered at most two proposals, a new conversation gets the next.
+/// next run while the pass still runs; a conversation gets at most two proposal cards, then a line and from the sixth proposal a collecting card with live numbers.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -181,7 +181,7 @@ public class MemoryPassRunApiTests
     }
 
     [Test]
-    public async Task A_conversation_is_offered_two_proposals_and_a_new_conversation_the_next()
+    public async Task A_conversation_with_three_proposals_gets_two_cards_and_a_line_and_no_other_conversation_takes_the_third()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("One.", "die erste Regel", false), Entry("Two.", "die zweite Regel", false), Entry("Three.", "die dritte Regel", false))));
@@ -193,10 +193,42 @@ public class MemoryPassRunApiTests
         var fresh = await bed.RunAsync("neu");
         var freshView = await bed.MemorySettledAsync(Id(fresh));
 
-        Offered(firstView).Count.ShouldBe(2);
         Offered(continuedView).ShouldBeEmpty();
-        Offered(freshView).Count.ShouldBe(1);
-        Offered(firstView).Concat(Offered(freshView)).ShouldBe(["One.", "Two.", "Three."], ignoreOrder: true);
+        Dose(continuedView).ShouldBe((null, 0));
+        Dose(await bed.ReadAsync(Id(first))).ShouldBe((nameof(MemoryDose.Normal), 1));
+        Offered(firstView).ShouldBe(["One.", "Two."]);
+        Offered(freshView).ShouldBeEmpty();
+        Dose(firstView).ShouldBe((nameof(MemoryDose.Normal), 1));
+        Dose(freshView).ShouldBe((null, 0));
+    }
+
+    [Test]
+    public async Task The_sixth_proposal_of_a_conversation_brings_the_collecting_card_whose_number_follows_the_owners_answers()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("One.", "die erste Regel", false), Entry("Two.", "die zweite Regel", false), Entry("Three.", "die dritte Regel", false))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Four.", "die vierte Regel", false), Entry("Five.", "die fuenfte Regel", false), Entry("Six.", "die sechste Regel", false))));
+        var first = await bed.RunAsync("die erste Regel die zweite Regel die dritte Regel");
+        var firstView = await bed.MemorySettledAsync(Id(first));
+
+        var second = await bed.RunAsync("die vierte Regel die fuenfte Regel die sechste Regel", Id(first));
+        var secondView = await bed.MemorySettledAsync(Id(second));
+
+        Offered(secondView).ShouldBeEmpty();
+        Dose(secondView).ShouldBe((nameof(MemoryDose.Many), 6));
+        Offered(await bed.ReadAsync(Id(first))).ShouldBe(["One.", "Two."]);
+
+        var card = firstView.GetProperty("memory").GetProperty("offered")[0].GetProperty("id").GetGuid();
+        (await bed.Client.PostAsJsonAsync($"api/memory/candidates/{card}/decision", new { decision = "Reject" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        Dose(await bed.ReadAsync(Id(second))).ShouldBe((nameof(MemoryDose.Many), 5));
+    }
+
+    private static (string?, int) Dose(JsonElement view)
+    {
+        var memory = view.GetProperty("memory");
+        var dose = memory.GetProperty("dose");
+        return (dose.ValueKind == JsonValueKind.Null ? null : dose.GetString(), memory.GetProperty("doseCount").GetInt32());
     }
 
     [Test]

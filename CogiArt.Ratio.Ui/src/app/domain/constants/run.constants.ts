@@ -28,10 +28,12 @@ export type CallNoticeKind =
   | 'JobOrderReleased'
   | 'JobForeignOrder'
   | 'JobInsertedValues'
-  | 'JobEmptyText';
+  | 'JobEmptyText' | 'SearchUnknown' | 'SearchRepeatRefused';
 export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
-  | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked' | 'NeedsAsk';
+  | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked' | 'NeedsAsk'
+  | 'SearchFound' | 'SearchEmpty' | 'SearchDailyLimit' | 'SearchNoKey'
+  | 'SearchKeyRefused' | 'SearchServiceLimit' | 'SearchUnavailable' | 'SearchInvalid';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -149,7 +151,9 @@ export const LINK_DEFAULT_PORTS: Readonly<Record<string, string>> = { 'http:': '
 
 export const DICTOR_ORDER_PATH_PATTERN = /^\/orders\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export const SUCCESSFUL_CALL_LINES: ReadonlySet<CallLineKind> = new Set<CallLineKind>(['Looked', 'WeatherLooked']);
+export const SUCCESSFUL_CALL_LINES: ReadonlySet<CallLineKind> = new Set<CallLineKind>(['Looked', 'WeatherLooked', 'SearchFound']);
+
+export const WEB_ADDRESS_PATTERN = /^https?:\/\//i;
 
 export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   Looked: 'ratio.call-line.looked',
@@ -164,6 +168,14 @@ export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   PartlyWithheld: 'ratio.call-line.partly-withheld',
   NotReached: 'ratio.call-line.not-reached',
   WeatherLooked: 'ratio.call-line.weather-looked',
+  SearchFound: 'ratio.call-line.search-found',
+  SearchEmpty: 'ratio.call-line.search-empty',
+  SearchDailyLimit: 'ratio.call-line.search-daily-limit',
+  SearchNoKey: 'ratio.call-line.search-no-key',
+  SearchKeyRefused: 'ratio.call-line.search-key-refused',
+  SearchServiceLimit: 'ratio.call-line.search-service-limit',
+  SearchUnavailable: 'ratio.call-line.search-unavailable',
+  SearchInvalid: 'ratio.call-line.search-invalid',
   NeedsAsk: 'ratio.call-line.needs-ask',
 };
 
@@ -173,6 +185,8 @@ export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {
   Refused: 'ratio.call.refused',
   NotReached: 'ratio.call.not-reached',
   NotSent: 'ratio.call.not-sent',
+  SearchUnknown: 'ratio.call.search-unknown',
+  SearchRepeatRefused: 'ratio.call.search-repeat-refused',
   RepeatedWriteRefused: 'ratio.call.repeated-write-refused',
   JobNoModel: 'ratio.call.job-no-model',
   JobModelFailed: 'ratio.call.job-model-failed',

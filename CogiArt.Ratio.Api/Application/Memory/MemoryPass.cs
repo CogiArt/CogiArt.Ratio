@@ -18,7 +18,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it; when that card is gone by the write, the command is stored without it) or a rejected one
 /// (the rejection stays), but never twice; a command never withdraws anything: a replaced item named by the model stays active and the result
 /// only names it as a possible contradiction (an unknown or foreign one is ignored); anything else that repeats a known text is dropped or becomes a waiting candidate. The
-/// waiting proposals are offered at the end, also when nothing was noted. A card the pass writes is dated at the moment the pass read the
+/// proposals of the conversation are offered at the end, also when nothing was noted, in the order the pass named them and by the dose of the conversation. A card the pass writes is dated at the moment the pass read the
 /// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made. The five pass kinds are mapped
 /// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid only for a listed item of the same group (always-on or anchored); a fact about the owner is always only a proposal (also when the model calls it a command), is never proposed when "About me" already
 /// holds its field, and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
@@ -100,8 +100,8 @@ public sealed class MemoryPass(IMemoryStore memory, ILlmProviderFactory llms, Ti
                 }
             }
 
-            var offered = await memory.OfferAsync(request.OwnerId, request.ConversationId, cancellationToken);
-            return new MemoryPassResult(state, cards.Concat(offered.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded);
+            var offer = await memory.OfferAsync(request.OwnerId, request.ConversationId, proposals, cancellationToken);
+            return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose);
         }
         catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Count > 0)
         {

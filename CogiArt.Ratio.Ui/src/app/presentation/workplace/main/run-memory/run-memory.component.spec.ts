@@ -1,11 +1,14 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The remembered line under a run says for each project or decision why it applied: by a word or by its meaning.
+ * The remembered line under a run says for each project or decision why it applied: by a word or by its meaning. The line and the
+ * collecting card for a conversation's further proposals: their number, singular and plural, the way to the memory page, and when they are gone.
  */
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { EMPTY_RUN_MEMORY } from '../../../../domain/constants/memory.constants';
+import { RunMemory } from '../../../../domain/models/memory/run-memory.interface';
 import { activeItem, memoryCandidate } from '../../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
 import { RunMemoryComponent } from './run-memory.component';
@@ -62,9 +65,62 @@ describe('RunMemoryComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const lines = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')].map((line) => line.textContent ?? '');
-    expect(lines[0]).toContain('ratio.memory.keywords.matched Atlas');
-    expect(lines[0]).not.toContain('ratio.memory.found-by-meaning');
-    expect(lines[1]).toContain('ratio.memory.found-by-meaning');
+    const groups = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.ratio-run-memory-active')];
+    expect(groups.map((group) => group.querySelector('summary')?.textContent)).toEqual(['ratio.memory.active-in-run-one', 'ratio.memory.offered-in-run-one']);
+    expect(groups.map((group) => group.querySelectorAll('li').length)).toEqual([1, 1]);
+    expect(groups[0].textContent).toContain('ratio.memory.keywords.matched Atlas');
+    expect(groups[1].textContent).not.toContain('ratio.memory.keywords.matched');
+  });
+
+  describe('further proposals of the conversation', () => {
+    async function render(memory: Partial<RunMemory>, inputs: Record<string, unknown> = {}) {
+      await TestBed.configureTestingModule({
+        imports: [RunMemoryComponent, TranslateModule.forRoot()],
+        providers: [...ratioTestProviders(), provideRouter([])],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(RunMemoryComponent);
+      fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, state: 'Done', ...memory });
+      fixture.componentRef.setInput('conversationId', 'c1');
+      Object.entries(inputs).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
+      fixture.detectChanges();
+      return { fixture, element: fixture.nativeElement as HTMLElement };
+    }
+
+    it.each([
+      { dose: 'Normal', doseCount: 1, text: 'ratio.memory.dose.more-one', link: 'ratio.memory.dose.more-open', card: false },
+      { dose: 'Normal', doseCount: 3, text: 'ratio.memory.dose.more', link: 'ratio.memory.dose.more-open', card: false },
+      { dose: 'Many', doseCount: 1, text: 'ratio.memory.dose.collect-one', link: 'ratio.memory.dose.collect-open', card: true },
+      { dose: 'Many', doseCount: 6, text: 'ratio.memory.dose.collect', link: 'ratio.memory.dose.collect-open', card: true },
+    ] as const)('says $text for $doseCount of a $dose conversation and leads to its list', async ({ dose, doseCount, text, link, card }) => {
+      const { element } = await render({ dose, doseCount });
+
+      expect(element.textContent).toContain(text);
+      expect(element.querySelector('.ratio-run-memory-collect') !== null).toBe(card);
+      const anchor = element.querySelector('a.ratio-run-memory-open') as HTMLAnchorElement;
+      expect(anchor.textContent?.trim()).toBe(link);
+      expect(anchor.getAttribute('href')).toBe('/memory?from=c1');
+    });
+
+    it.each([
+      { memory: { dose: 'Many', doseCount: 0 }, inputs: {} },
+      { memory: { dose: 'Normal', doseCount: 2 }, inputs: { showDose: false } },
+      { memory: { dose: null, doseCount: 0 }, inputs: {} },
+    ] as const)('shows nothing for $memory with $inputs', async ({ memory, inputs }) => {
+      const { element } = await render(memory, inputs);
+
+      expect(element.textContent).not.toContain('ratio.memory.dose');
+    });
+
+    it.each([
+      { dose: 'Many', doseCount: 6, text: 'ratio.memory.dose.collect-place' },
+      { dose: 'Many', doseCount: 1, text: 'ratio.memory.dose.collect-place-one' },
+      { dose: 'Normal', doseCount: 3, text: 'ratio.memory.dose.more-place' },
+      { dose: 'Normal', doseCount: 1, text: 'ratio.memory.dose.more-place-one' },
+    ] as const)('names the page with $text where it cannot be opened', async ({ dose, doseCount, text }) => {
+      const { element } = await render({ dose, doseCount }, { linkable: false });
+
+      expect(element.querySelector('.ratio-run-memory-notice')?.textContent?.trim()).toBe(text);
+      expect(element.querySelector('a')).toBeNull();
+    });
   });
 });

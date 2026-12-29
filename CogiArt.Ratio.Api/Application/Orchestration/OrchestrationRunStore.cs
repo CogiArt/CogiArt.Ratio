@@ -43,6 +43,13 @@ public sealed class OrchestrationRunStore(TimeProvider clock)
     /// <summary>True while this very run is held, so a deleted one is not stored again.</summary>
     public bool Holds(OrchestrationRunState state) => _runs.TryGetValue(state.Id, out var held) && ReferenceEquals(held, state);
 
+    /// <summary>Every held run; a waiting one whose cards ran out is stopped first.</summary>
+    public IReadOnlyList<OrchestrationRunState> Held()
+    {
+        Prune();
+        return _runs.Values.ToList();
+    }
+
     /// <summary>The runs of one conversation of the owner.</summary>
     public IReadOnlyList<OrchestrationRunState> Conversation(int ownerId, Guid conversationId)
     {

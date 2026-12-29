@@ -80,6 +80,11 @@ conversation, and the rest of that conversation counts as holding foreign conten
 and the newer release shows the run again. What a rollback of the house does with the details stored there is said in the house's
 own server notes.
 
+### The record of actions and a rollback
+
+The release before the record of actions does not know it: a conversation deleted there leaves its rows in the record until they
+expire (400 days from the run's start) or the owner deletes the record, which needs the newer release again.
+
 ### Taking an upgrade back after joining
 
 `ratio-install-release --rollback` to a release from before the house is refused. It switches the program and leaves the database,
@@ -153,10 +158,39 @@ backups are deleted; they never go to a language model, to another app or into a
 `ratio-connect visus` works the same way: after one yes Ratio reads the forecast for the place chosen in Visus (`get_weather`) without
 asking. The tool takes no input, so nothing of a conversation reaches Visus, and it runs without a click also after foreign text. The name
 of the place and the forecast go to the provider of the language model chosen in Ratio and stay in the conversation until it is deleted.
-Ratio cannot search with it. The connection counts as passing things on, so any tool with input a later Visus brings would ask again after foreign text.
+The search is asked for each time (see below). The connection counts as passing things on, so any tool with input a later Visus brings would ask again after foreign text.
 
 First install the release of Visus that has the tool, let it start once and choose the place there on the overview; then the release of
 Ratio that names Visus, then run Ratio's `setup.sh` again. Way back: `ratio-connect visus --answer no`, before a rollback of either app.
+
+## Searching the internet with Visus on the same server
+
+`ratio-connect visus` also accepts Visus' search (`search_web`) and sets it to "ask": every search shows its exact words on a card and
+runs only after the owner's click. A yes in the chat never starts it. Ratio offers the search only while Visus lists it for this
+connection; without the right for it, the weather still works and the setup reports that a tool is open.
+
+A connection made before this release has not accepted the search yet, and its token has the right for the weather only. After the upgrade
+of both apps, make it anew on the server, as root, in three steps:
+
+```
+ratio-connect visus --answer no
+ratio-connect visus --again
+ratio-owner --app-connection tools visus
+```
+
+1. The first step ends the old connection and its token.
+2. The second step asks for a new yes and stores a new token with the right to search. **Here it normally ends with exit code 4 and "The
+   connection is not ready"**: the line before names `search_web` as a tool that stays off, because a new yes alone accepts no further
+   tool of a connection that was there before. Repeating this step does not help; go on with the third. When the lines before give another
+   reason (Visus does not answer, the connection is switched off), solve that first.
+3. The third step accepts the search and sets it to "ask". The weather stays allowed without asking. It ends with exit code 4 when Visus
+   does not offer the search.
+
+Do not put the change off: the new Visus does not renew the token of an old connection any more. Without these steps the weather ends too,
+when that token runs out.
+
+Way back to an older release: it does not
+show runs that hold a line of a search; the data stays.
 
 ## What Ratio brings
 
@@ -195,9 +229,60 @@ configured package sources and creates the extension as database administrator; 
 look at what the package brings: `apt-get -s install --no-install-recommends postgresql-19-pgvector`. If that also upgrades
 `postgresql-19`, PostgreSQL restarts and every app of the server loses its database connections for that moment.
 
-Then run setup from the new release's `deploy/` folder and install the release (or restart Ratio). No model comes with a release:
-until there is one, memories are found by keywords only, and Ratio's log says so at each start. Going back to a release without the
+Then run setup from the new release's `deploy/` folder and install the release (or restart Ratio). Going back to a release without the
 extension in its `app.conf` keeps the extension, and backups go on as long as setup is not run from that older release.
+
+### The embedding model
+
+The model (`ibm-granite/granite-embedding-97m-multilingual-r2`, Apache-2.0, about 415 MB) does not come with a release and Ratio
+never downloads it. It is fetched once, as root, into a read-only folder beside the app and stays there across releases.
+
+**New installation** (its `/etc/ratio/ratio.env` is written from the current example and its unit has the higher memory limit): once a
+release is installed, fetch the model and restart.
+
+```
+bash /opt/ratio/current/deploy/fetch-embedding-model.sh /opt/ratio/models/granite-embedding-97m-multilingual-r2
+systemctl restart ratio
+```
+
+**Existing installation**, after the upgrade to a release that knows the model, in this order and without restarting Ratio in between:
+
+1. Fetch the model, as root:
+   `bash /opt/ratio/current/deploy/fetch-embedding-model.sh /opt/ratio/models/granite-embedding-97m-multilingual-r2`
+2. Add to `/etc/ratio/ratio.env` (an existing file is never rewritten):
+   `Memory__Embedding__ModelDirectory=/opt/ratio/models/granite-embedding-97m-multilingual-r2` and `ORT_DISABLE_TELEMETRY=1`
+3. Run setup of the new release once more. It raises the unit's memory limit if the upgrade did not already (the setup after an
+   upgrade, above, does):
+   `bash /opt/ratio/current/deploy/server/setup.sh /opt/ratio/current/deploy/app.conf <public-host>`
+4. Check the limit: `systemctl show ratio -p MemoryMax` answers `MemoryMax=1610612736` (1536M).
+5. `systemctl restart ratio`
+
+**When the model does not fit into the unit's limit, the kernel kills the whole service**, not only the meaning search: Ratio does
+not fall back to keywords. Observed in the CI rehearsal with a limit of 768M and no swap: the kernel killed Ratio while the
+background job loaded the model (`status=9/KILL`), systemd started it again, the next load was killed too, the proxy answered 502
+and no vector was computed. At the old limit of 1G that load survived in the same rehearsal, with and without swap (peak about
+0.8 GB; only the background job with five short entries, no question under that limit). These are runs on a CI runner and no
+promise that 1G is enough.
+
+The script (needs `curl`) takes the files at a pinned revision, keeps them only with the pinned SHA-256 and puts the licence text
+beside them. While the line or the files are missing, or a sum is wrong, or the model does not load, memories are found by keywords
+only and Ratio's log says why. The folder is in no backup: fetch it again on a new server. The model is loaded at first use and
+released after ten idle minutes. In the CI rehearsal (`deploy/test/model.sh`: installed Ratio under systemd, 500 entries, one
+run on 2026-12-28, a runner and no real server) the unit took about 0.1 GB before the first load, 0.75 to 0.86 GB with the model
+loaded, about 0.4 GB after the idle release and 1.1 GB at most after the model was loaded again. The test process of the CI tests,
+which holds other things too, took about 0.7 to 1.1 GB with the model loaded and 0.25 to 0.5 GB after release (several runs). The
+unit's limit is `MEMORY_MAX=1536M`.
+
+In the same run both searches of a follow-up question took 24 ms together (median of five). The first question after the idle
+release took 1.06 s for both, 1.03 s of it for loading the model; the limit is 2 s. A server that has to read the model file from a
+slow disk first may pass it: that one question is then answered with keywords only, while the load goes on for the next one.
+
+**Telemetry of ONNX Runtime**, the library that runs the model (package 1.31.0): its Linux libraries read `ORT_DISABLE_TELEMETRY`, which
+switches the telemetry off as ONNX Runtime documents it; `ratio.env` sets it and Ratio sets it again in its process before the
+runtime starts. Its Windows libraries do not contain that name and import the Windows event tracing functions: on Windows the
+variable does nothing, and the runtime writes events (hardware facts such as CPU model, core count and memory; no text of the
+owner) to Windows event tracing under the Microsoft telemetry option. Whether Windows uploads them is not proven. Switching the
+model on for Windows PCs is a decision of the owner that has not been taken.
 
 ## Owner commands
 
@@ -208,5 +293,6 @@ service before, start it afterwards).
 ## Before the server is reachable
 
 - A security review of the server mode, the unit and the proxy.
-- Not verified: a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
+- Not verified: the embedding model on a real server (memory, time, return of memory after release; CI runs it in the test host and
+  in the rehearsal on a runner), a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
   up), upgrade and rollback with a new database migration, real memory use, a connection from Ratio to another app on the server.

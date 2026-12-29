@@ -1,0 +1,289 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.Auth;
+using CogiArt.Common.Api.Core;
+using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Api.Presentation.Constants;
+using CogiArt.Ratio.Tests.Integration;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Shouldly;
+
+namespace CogiArt.Ratio.Tests.Orchestration;
+
+/// <summary>
+/// <c>GET api/conversations/{id}/about-me</c>: the owner's session alone reads it, nothing of it is kept, cached or logged, a
+/// conversation that is gone answers 404, and a conversation read back after a restart gives the same.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public class AboutMePrefillApiTests
+{
+    private const string NameQuestion = "Wie heisst du mit Vor- und Nachnamen, und wie soll ich dich nennen?";
+    private const string TownQuestion = "Wo wohnst du? Postleitzahl, Ort und Land genügen.";
+
+    private static string PathOf(Guid conversation) => $"/api/conversations/{conversation}/about-me";
+
+    [Test]
+    public async Task It_answers_the_pre_fill_alone_and_uncached()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await GettingToKnowAsync(bed);
+
+        var response = await bed.Client.GetAsync(PathOf(run));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        (await bed.ReadAsync(run)).GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+        var view = await bed.ReadAsync(await LastRunAsync(bed));
+        view.GetProperty("conversationId").GetGuid().ShouldBe(run);
+        view.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+        view.GetRawText().ShouldNotContain("homeTown");
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        body.EnumerateObject().Where(property => property.Value.ValueKind != JsonValueKind.Null)
+            .Select(property => property.Name).ShouldBe(["callName", "homeTown"], ignoreOrder: true);
+        body.GetProperty("homeTown").GetString().ShouldBe("Zzbeispielwil");
+    }
+
+    [Test]
+    public async Task A_conversation_that_says_nothing_about_the_owner_offers_nothing()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+
+        (await bed.RunAsync("What is new?")).GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task A_conversation_read_back_after_a_restart_gives_the_same()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await GettingToKnowAsync(bed);
+
+        await bed.RestartAsync();
+
+        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(run))).RootElement;
+        body.GetProperty("callName").GetString().ShouldBe("Zzmira");
+        body.GetProperty("homeTown").GetString().ShouldBe("Zzbeispielwil");
+    }
+
+    [Test]
+    public async Task A_conversation_that_is_unknown_or_deleted_is_not_found()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await GettingToKnowAsync(bed);
+
+        (await bed.Client.GetAsync(PathOf(Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await bed.Client.DeleteAsync($"/api/conversations/{run}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await bed.Client.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Without_the_owners_session_nothing_is_read_also_with_the_token_of_a_partner()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        var run = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        using var partner = bed.Factory.CreateGuardedClient();
+        partner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", FakeAppPeer.Token);
+
+        (await partner.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task It_is_authorized_exactly_as_deleting_a_conversation()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var endpoints = bed.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToList();
+
+        var read = Rules(endpoints, "GET", RunRoutes.ConversationAboutMe);
+
+        read.ShouldContain(rule => rule.Contains(KcAuthOptions.DefaultSchemeName, StringComparison.Ordinal));
+        read.ShouldBe(Rules(endpoints, "DELETE", RunRoutes.Conversation));
+    }
+
+    [Test]
+    public async Task It_is_not_offered_while_Ratios_last_message_still_asks()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
+        var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+
+        var named = await bed.RunAsync("Zzmira", conversation);
+
+        named.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task It_is_not_offered_when_the_house_holds_the_field()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: services =>
+        {
+            services.RemoveAll<IAboutMeReader>();
+            services.AddScoped<IAboutMeReader, EveryDetailReader>();
+        });
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var asking = await bed.RunAsync("Hallo");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        var done = await bed.RunAsync("Zzbeispielwil", asking.GetProperty("id").GetGuid());
+
+        asking.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+        done.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task It_is_offered_only_after_the_last_question_of_the_guide()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Worauf soll ich achten, wenn ich dir antworte? Zum Beispiel: kurz halten."));
+        var fifth = await bed.RunAsync("Zzbeispielwil", conversation);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Ich habe: Zzbeispielwil. Womit kann ich helfen?"));
+
+        var end = await bed.RunAsync("kurz halten", fifth.GetProperty("id").GetGuid());
+
+        fifth.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+        end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+    }
+
+    [TestCase("Zzanderswil", false)]
+    [TestCase("Zzbeispielwil", true)]
+    public async Task The_postal_code_is_suggested_only_while_the_house_holds_no_other_town(string stored, bool suggested)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: services =>
+        {
+            services.RemoveAll<IAboutMeReader>();
+            services.AddScoped<IAboutMeReader>(_ => new TownReader(stored));
+        });
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        await bed.RunAsync("1234 Zzbeispielwil", conversation);
+
+        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
+
+        (body.GetProperty("postalCode").GetString() == "1234").ShouldBe(suggested);
+    }
+
+    [TestCase(false, null)]
+    [TestCase(true, "Zzbeispielwil")]
+    public async Task A_kept_fact_counts_only_in_the_conversation_it_comes_from(bool fromThisOne, string? town)
+    {
+        const string said = "Ich wohne in Zzbeispielwil";
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var conversation = (await bed.RunAsync(said)).GetProperty("id").GetGuid();
+        await KeepTownAsync(bed, said, fromThisOne ? conversation : Guid.NewGuid());
+
+        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
+
+        body.GetProperty("homeTown").GetString().ShouldBe(town);
+    }
+
+    [Test]
+    public async Task The_card_is_not_offered_when_a_kept_sentence_disputes_the_answer()
+    {
+        const string said = "Nein, ich wohne in Zzanderswil";
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        var answered = (await bed.RunAsync("Zzbeispielwil", conversation)).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        var corrected = (await bed.RunAsync(said, answered)).GetProperty("id").GetGuid();
+        (await bed.ReadAsync(corrected)).GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+
+        await KeepTownAsync(bed, said, conversation);
+
+        var view = await bed.MemorySettledAsync(corrected);
+        view.GetProperty("memory").GetRawText().ShouldNotContain("pending", Case.Insensitive);
+        view.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+        var body = JsonDocument.Parse(await bed.Client.GetStringAsync(PathOf(conversation))).RootElement;
+        body.GetProperty("homeTown").GetString().ShouldBeNull();
+    }
+
+    private static async Task KeepTownAsync(OrchestrationTestBed bed, string quote, Guid from)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var owner = scope.ServiceProvider.GetRequiredService<ICurrentOwnerId>().Value;
+        var store = scope.ServiceProvider.GetRequiredService<IMemoryStore>();
+        var now = DateTime.UtcNow;
+        var candidate = await store.AddCandidateAsync(
+            new MemoryCandidate
+            {
+                Id = Guid.NewGuid(), OwnerId = owner, Kind = MemoryKind.Preference, ProposedText = "Lives in Zzbeispielwil.", OriginQuote = quote,
+                Origin = MemoryCandidateOrigin.Proposed, ConversationId = from, Status = MemoryCandidateStatus.Waiting, CreatedUtc = now,
+                ExpiresUtc = now.AddDays(1), IsOwnerFact = true, AboutField = AboutOwnerField.Town,
+            },
+            CancellationToken.None);
+        var kept = await store.ActivateItemAsync(
+            new MemoryActivation(
+                owner, MemoryKind.Preference, "Lives in Zzbeispielwil.", quote, MemoryItemOrigin.OwnerCommand, candidate!.Id,
+                MemoryCandidateStatus.Accepted, null, []),
+            CancellationToken.None);
+        kept.Outcome.ShouldBe(MemoryOutcome.Done);
+    }
+
+    // Two fixed questions and their answers; the first run's id is the conversation's.
+    private static async Task<Guid> GettingToKnowAsync(OrchestrationTestBed bed)
+    {
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
+        var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var named = (await bed.RunAsync("Zzmira", conversation)).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        await bed.RunAsync("Zzbeispielwil", named);
+        return conversation;
+    }
+
+    private static async Task<Guid> LastRunAsync(OrchestrationTestBed bed) =>
+        JsonDocument.Parse(await bed.Client.GetStringAsync("/api/runs/current")).RootElement
+            .GetProperty("runIds").EnumerateArray().Last().GetGuid();
+
+    private static List<string> Rules(IEnumerable<RouteEndpoint> endpoints, string method, string route)
+    {
+        var endpoint = endpoints.Single(candidate => candidate.RoutePattern.RawText!.TrimStart('/') == route
+            && candidate.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains(method));
+        var demands = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
+            .Select(data => $"{data.AuthenticationSchemes}|{data.Policy}|{data.Roles}");
+        var policies = endpoint.Metadata.GetOrderedMetadata<AuthorizationPolicy>()
+            .Select(policy => string.Join(',', policy.AuthenticationSchemes) + "|" + string.Join(',', policy.Requirements.Select(item => item.GetType().Name)));
+        var gates = endpoint.Metadata.Select(item => item.GetType().Name)
+            .Where(name => name.Contains("Recovery", StringComparison.Ordinal) || name.Contains("AllowAnonymous", StringComparison.Ordinal));
+        return demands.Concat(policies).Concat(gates).ToList();
+    }
+
+    [Test]
+    public async Task A_recovery_session_is_refused()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await GettingToKnowAsync(bed);
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Database.ExecuteSqlRawAsync("UPDATE owner_session SET recovery_restricted = TRUE");
+        }
+
+        (await bed.Client.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task Nothing_of_the_answer_is_logged()
+    {
+        using var logs = new CapturingLoggerProvider();
+        await using var bed = await OrchestrationTestBed.StartAsync(
+            connectPeer: false, services: services => services.AddSingleton<ILoggerProvider>(logs));
+        var run = await GettingToKnowAsync(bed);
+
+        (await bed.Client.GetAsync(PathOf(run))).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        logs.AllText.ShouldNotContain("Zzbeispielwil");
+        logs.AllText.ShouldNotContain("Zzmira");
+    }
+}

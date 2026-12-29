@@ -41,6 +41,12 @@ public class OutboundHttpGuardTests
 
     private static readonly string[] CallTokens = ["SendAsync(", "CreateClient("];
 
+    /// <summary>
+    /// The download helper of the package Tokenizers.DotNet (<c>HuggingFace.GetFileFromHub</c>: an HTTP request, no pinned revision).
+    /// No file of the API may name it, the library's included.
+    /// </summary>
+    private static readonly string[] DownloaderTokens = ["GetFileFromHub", "HuggingFace"];
+
     private static readonly string[] LibraryCallers =
     [
         CommonApi + "AppLink/Linked/AppLinkServerHttpsHandler.cs",
@@ -120,6 +126,15 @@ public class OutboundHttpGuardTests
     {
         SourceTokenScan.ScanApi(CallTokens, LibraryCallers).ShouldBeEmpty();
     }
+
+    [Test]
+    public void No_api_file_calls_the_downloader_of_the_tokenizer_package() =>
+        SourceTokenScan.ScanApi(DownloaderTokens, []).ShouldBeEmpty();
+
+    [TestCase("await HuggingFace.GetFileFromHub(model, file, folder);", "GetFileFromHub")]
+    [TestCase("using static Tokenizers.DotNet.HuggingFace;", "HuggingFace")]
+    public void The_guard_detects_the_downloader(string source, string expected) =>
+        SourceTokenScan.Find(source, "Infrastructure/Embedding/Other.cs", DownloaderTokens, []).ShouldContain(expected);
 
     [Test]
     public void The_listed_library_files_exist()

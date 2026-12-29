@@ -6,29 +6,35 @@
  * sentence beside it, plus the counts (proposed, kept, rejected, expired) and the share of kept proposals (kept divided by proposed, the
  * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so; none of these lines while the whole memory has no proposals). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
+ * Opened with the query parameter from (a conversation) it shows only that conversation's waiting candidates and a way to show everything again; the share of kept proposals also stands per dose of a conversation.
+ * At its end stands the record of actions (<ratio-action-record>), whatever the overview's state.
  * @param overview - The last overview, or null before it loaded
  * @param keywordsOnly - True while the search by meaning cannot be used; a quiet line says that keywords are used for now
  * @param keptShare - Kept divided by proposed in whole percent, or null while nothing was proposed
  * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
+ * @param from - The conversation whose waiting candidates alone are shown, or none for the whole page
  * @param errorKey - The i18n key of a failed load, or null
  * @param saved - True after a proposal was kept, so the page says it is remembered
  * @param withdrawnOpen - Whether the withdrawn items are unfolded (closed when the page opens)
  * @param rejectedOpen - Whether the rejected and expired proposals are unfolded (closed when the page opens)
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
+import { ActionRecordComponent } from './action-record/action-record.component';
 import { MemoryCandidateCardComponent } from './memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from './memory-item-card/memory-item-card.component';
 import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT, VECTORS_READY } from '../../../domain/constants/memory.constants';
+import { MEMORY_URL } from '../../../domain/constants/app-paths.constants';
 import { memoryErrorKey } from '../../../application/memory/memory-error.helper';
 import { MemoryOverview } from '../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../application/memory/memory.service';
 
 @Component({
   selector: 'ratio-memory-page',
-  imports: [TranslateModule, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent],
+  imports: [TranslateModule, RouterLink, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent, ActionRecordComponent],
   templateUrl: './memory-page.component.html',
   styleUrl: './memory-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +43,8 @@ export class MemoryPageComponent implements OnInit {
   private readonly service = inject(MemoryService);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly from = input<string | undefined>(undefined);
+  readonly memoryUrl = MEMORY_URL;
   readonly overview = signal<MemoryOverview | null>(null);
   readonly errorKey = signal<string | null>(null);
   readonly keywordsOnly = signal(false);
@@ -44,6 +52,15 @@ export class MemoryPageComponent implements OnInit {
   readonly withdrawnOpen = signal(false);
   readonly rejectedOpen = signal(false);
   readonly waiting = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_WAITING) ?? []);
+  readonly ofConversation = computed(() => this.waiting().filter((candidate) => candidate.conversationId === this.from()));
+  readonly keptShareByDose = computed(() =>
+    (this.overview()?.countsByDose ?? []).map((counts) => ({
+      dose: counts.dose,
+      labelKey: counts.max === null ? 'ratio.memory.page.dose-from' : 'ratio.memory.page.dose-range',
+      bounds: { min: counts.min, max: counts.max },
+      percent: counts.proposed > 0 ? Math.round((counts.kept / counts.proposed) * PERCENT) : null,
+    })),
+  );
   readonly rejected = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_REJECTED) ?? []);
   readonly expired = computed(() => this.overview()?.expired ?? []);
   readonly active = computed(() => this.overview()?.items.filter((item) => item.status === ITEM_ACTIVE) ?? []);

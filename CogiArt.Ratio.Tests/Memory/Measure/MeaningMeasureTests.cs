@@ -1,13 +1,17 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Infrastructure.Embedding;
+using CogiArt.Ratio.Tests.Memory.Embedding;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Memory.Measure;
 
 /// <summary>
 /// The measurement itself, tried with invented data and the deterministic stand-in model; and the opt-in run over a collection:
-/// set RATIO_MEASURE_SET to its golden-set folder. The collection is never part of the repository.
+/// set RATIO_MEASURE_SET to its golden-set folder (and RATIO_EMBEDDING_MODEL_DIR to measure the real model). The collection is never
+/// part of the repository.
 /// </summary>
 [TestFixture]
 public class MeaningMeasureTests
@@ -22,28 +26,21 @@ public class MeaningMeasureTests
     ];
 
     [Test]
-    public void A_row_counts_found_questions_and_false_hits_at_a_threshold()
+    public void A_question_counts_as_found_when_an_expected_item_is_among_the_places()
     {
-        MeaningMeasure.At("en", Scores, 0.5).ShouldBe(new MeasureRow("en", 0.5, 2, 2, 1, 1));
-        MeaningMeasure.At("en", Scores, 0.7).ShouldBe(new MeasureRow("en", 0.7, 2, 1, 1, 0));
+        MeaningMeasure.InFirst(Scores, 1).ShouldBe(2);
+        MeaningMeasure.InFirst([Score([], ("a", 0.9))], 1).ShouldBe(0);
     }
 
     [Test]
-    public void An_expected_item_outside_the_meaning_places_is_not_found()
+    public void An_expected_item_outside_the_offered_places_is_not_found()
     {
-        var crowded = Score(["e"], ("a", 0.9), ("b", 0.8), ("c", 0.7), ("e", 0.6));
+        var crowded = Score(["k"], [.. Enumerable.Range(0, 10).Select(index => (((char)('a' + index)).ToString(), 0.9 - index / 100.0)), ("k", 0.1)]);
 
-        MemoryMeaningLimits.MaxItems.ShouldBe(3);
-        MeaningMeasure.At("en", [crowded], 0.5).Found.ShouldBe(0);
+        MemoryMeaningLimits.OfferMaxItems.ShouldBe(10);
+        MeaningMeasure.InFirst([crowded], MemoryMeaningLimits.OfferMaxItems).ShouldBe(0);
+        MeaningMeasure.InFirst([crowded], MemoryMeaningLimits.OfferMaxItems + 1).ShouldBe(1);
     }
-
-    [Test]
-    public void The_best_threshold_finds_the_most_without_matching_a_foreign_question() =>
-        MeaningMeasure.Best("en", Scores).ShouldBe(new MeasureRow("en", 0.6, 2, 2, 1, 0));
-
-    [Test]
-    public void Without_a_fitting_threshold_there_is_no_best_one() =>
-        MeaningMeasure.Best("en", [Score([], ("a", 0.9))]).ShouldBeNull();
 
     [Test]
     public async Task The_stand_in_model_measures_an_invented_collection()
@@ -54,8 +51,7 @@ public class MeaningMeasureTests
 
         var scores = await MeaningMeasure.ScoreAsync(set, new FakeEmbeddingModel(), CancellationToken.None);
 
-        var best = MeaningMeasure.Best("en", scores).ShouldNotBeNull();
-        (best.Found, best.FalseHits).ShouldBe((1, 0));
+        MeaningMeasure.InFirst(scores, 1).ShouldBe(1);
     }
 
     [Test]
@@ -96,10 +92,15 @@ public class MeaningMeasureTests
         }
 
         var set = MeasureSetFolder.Read(folder);
-        var scores = await MeaningMeasure.ScoreAsync(set, new FakeEmbeddingModel(), CancellationToken.None);
+        using var real = RealEmbeddingModel.Folder is { } modelFolder
+            ? new OnnxEmbeddingModel(modelFolder, TimeProvider.System, new CapturingLogger<OnnxEmbeddingModel>())
+            : null;
+        IEmbeddingModel model = real is null ? new FakeEmbeddingModel() : real;
+        model.IsAvailable.ShouldBeTrue();
+        var scores = await MeaningMeasure.ScoreAsync(set, model, CancellationToken.None);
 
-        TestContext.Out.WriteLine("Stand-in model: the numbers say nothing about a real one.");
-        TestContext.Out.WriteLine($"{set.Items.Count} entries, {set.Questions.Count} questions, today's threshold {MemoryMeaningLimits.MinSimilarity}.");
+        TestContext.Out.WriteLine(real is null ? "Stand-in model: the numbers say nothing about a real one." : model.ModelId);
+        TestContext.Out.WriteLine($"{set.Items.Count} entries, {set.Questions.Count} questions.");
         foreach (var line in MeasureReport.Lines(set, scores))
         {
             TestContext.Out.WriteLine(line);

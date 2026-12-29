@@ -129,13 +129,13 @@ public class ConversationStorageApiTests
     }
 
     [Test]
-    public async Task A_closed_conversation_is_gone_five_days_after_its_last_message()
+    public async Task A_closed_conversation_is_gone_92_days_after_its_last_message()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var run = (await bed.RunAsync("Closed")).GetProperty("id").GetGuid();
         (await bed.Client.PostAsJsonAsync("/api/runs/current/close", new { runIds = new[] { run } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await StoredRunsAsync(bed);
-        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '5 days'");
+        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '92 days'");
 
         await bed.RestartAsync();
 
@@ -143,9 +143,9 @@ public class ConversationStorageApiTests
         (await StoredAsync()).ShouldBe(0);
     }
 
-    [TestCase("4 days 23 hours", 1)]
-    [TestCase("5 days", 0)]
-    public async Task A_conversation_is_gone_five_days_after_its_last_message(string age, int left)
+    [TestCase("91 days 23 hours", 1)]
+    [TestCase("92 days", 0)]
+    public async Task A_conversation_is_gone_92_days_after_its_last_message(string age, int left)
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         await bed.RunAsync("Old");
@@ -164,7 +164,7 @@ public class ConversationStorageApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         await bed.RunAsync("Fresh");
         await StoredRunsAsync(bed);
-        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '6 days'");
+        await ExecuteAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '93 days'");
 
         await bed.Factory.Services.GetRequiredService<IConversationArchive>().DeleteExpiredAsync(CancellationToken.None);
 

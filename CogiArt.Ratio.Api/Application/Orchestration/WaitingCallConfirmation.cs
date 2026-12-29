@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CogiArt.Common.Api.Confirm;
@@ -20,16 +21,36 @@ public static class WaitingCallConfirmation
     {
         var texts = WaitingCallTexts.Of(language);
         var tool = pending.Title is null ? pending.ToolName : $"{pending.Title} ({pending.ToolName})";
+        var search = pending.Plain?.Template == ConfirmationTemplate.VisusSearch;
         string?[] parts =
         [
-            pending.Reads ? texts.Reads : texts.Writes,
-            pending.EarlierCallMayHaveRun ? texts.EarlierCallMayHaveRun : null,
+            search ? texts.SearchSends : pending.Reads ? texts.Reads : texts.Writes,
+            search ? texts.WrittenByRatio : null,
+            search ? SourcesOf(pending.Sources, texts) : null,
+            pending.EarlierCallMayHaveRun ? search ? texts.EarlierSearch : texts.EarlierCallMayHaveRun : null,
             pending.Reason == McpClientConfirmReason.ToolPolicy ? null : texts.ForeignContent,
             $"{texts.App}: {InvisibleText.Reveal(pending.ConnectionName)}\n{texts.Tool}: {InvisibleText.Reveal(tool)}",
             $"{texts.Arguments}:\n{pending.Arguments}",
             pending.Plain is null ? null : $"{texts.Text}:\n{pending.Plain.Text}",
         ];
-        return new KcConfirmation(texts.Title, string.Join("\n\n", parts.Where(part => part is not null)), VersionOf(runId, pending));
+        return new KcConfirmation(search ? texts.SearchTitle : texts.Title, string.Join("\n\n", parts.Where(part => part is not null)), VersionOf(runId, pending));
+    }
+
+    private static string? SourcesOf(CardSources? sources, WaitingCallTexts texts)
+    {
+        if (sources is null)
+        {
+            return null;
+        }
+
+        var named = sources.Connections
+            .Select(source => source.Date is null
+                ? InvisibleText.Reveal(source.Connection)
+                : string.Format(CultureInfo.InvariantCulture, texts.SourceDated, InvisibleText.Reveal(source.Connection), source.Date))
+            .Concat(sources.PastedText ? [texts.SourcePasted] : [])
+            .Concat(sources.RememberedPastedText ? [texts.SourceRemembered] : [])
+            .ToList();
+        return named.Count == 0 ? null : string.Format(CultureInfo.InvariantCulture, texts.Sources, string.Join(", ", named));
     }
 
     private static string VersionOf(Guid runId, PendingConfirmationView pending) =>

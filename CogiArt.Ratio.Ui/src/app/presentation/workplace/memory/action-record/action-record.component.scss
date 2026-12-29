@@ -1,0 +1,19 @@
+.ratio-action-record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+}
+
+.ratio-action-record-text {
+  margin: 0;
+  color: var(--colorLabel);
+}
+
+.ratio-action-record-delete {
+  align-self: flex-start;
+}
+
+.ratio-action-record-error {
+  margin: 0;
+  color: var(--colorInvalid);
+}

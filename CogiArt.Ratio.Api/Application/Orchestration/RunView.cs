@@ -17,8 +17,10 @@ public sealed record RunView(
     Guid Id, OrchestrationRunStatus Status, OrchestrationStopReason StopReason, IReadOnlyList<RunMessageView> Messages, int MessageCount,
     IReadOnlyList<PendingConfirmationView> Pending, IReadOnlyList<ConnectionNotice> Notices, IReadOnlyList<CallNoticeView> CallNotices,
     RunMemoryView Memory, long Sequence, IReadOnlyList<CallLineView> Calls, bool ForeignContent,
-    IReadOnlyList<DraftNoteView> Drafts, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Names = null)
+    IReadOnlyList<DraftNoteView> Drafts, Guid ConversationId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Names = null,
+    bool AboutMeOffered = false)
 {
     /// <returns>The same view with an empty memory part (state None), for a session that must not see the owner's memory</returns>
-    public RunView WithoutMemory() => this with { Memory = new RunMemoryView(RunMemoryState.None, [], [], [], false, []), Names = null };
+    public RunView WithoutMemory() => this with { Memory = new RunMemoryView(RunMemoryState.None, [], [], [], false, []), Names = null, AboutMeOffered = false };
 }

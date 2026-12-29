@@ -53,6 +53,7 @@ public class MemorySelectionGuardTests
     private static readonly string[] ForbiddenTokens =
     [
         "MessageSegmentKind.Pasted", "MessageSegmentKind.Unclassified", "ToolResultForModel", "LLMMessage", "RunMessageRole.Assistant",
+        "ActionRecord", "ActionCall", "ActionRun", "ActionEntry",
     ];
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(RepositoryPaths.ApiRoot(), relative));
@@ -210,6 +211,19 @@ public class MemorySelectionGuardTests
         source.ShouldContain("MessageSegmentKind.Speech");
         SourceTokenScan.Find(source, QueryFile, ForbiddenTokens, []).ShouldBeEmpty();
     }
+
+    [Test]
+    public void Only_speech_enters_both_queries()
+    {
+        var (newest, withPrevious) = MemoryMeaningQuery.Of(
+            [[Segment(MessageSegmentKind.Speech, "before"), Segment(MessageSegmentKind.Pasted, "FOREIGN")],
+             [Segment(MessageSegmentKind.Unclassified, "OLD"), Segment(MessageSegmentKind.Speech, "after")]]);
+
+        newest.ShouldBe("after");
+        withPrevious.ShouldBe("before after");
+    }
+
+    private static MessageSegment Segment(MessageSegmentKind kind, string text) => new(kind, text);
 
     [Test]
     public void Only_the_recall_searches_by_meaning_and_only_with_that_question()

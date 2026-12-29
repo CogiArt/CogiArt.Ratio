@@ -18,7 +18,8 @@ namespace CogiArt.Ratio.Tests.Api;
 /// <summary>
 /// Every writing route states its kind (<see cref="KcWriteKind"/>), and every place that can answer outside the routes is on the list
 /// below, each looked at once: the session cookie step only renames a cookie on reads, the UI steps answer 404 for an unusual API path
-/// and serve files, the headers and the request guard only add or refuse. A new route or place fails here. The host has a UI folder, so
+/// and serve files, the headers and the request guard only add or refuse, and the Run of the embedding session is the computation of
+/// ONNX Runtime, not a pipeline step (the search matches the call by name). A new route or place fails here. The host has a UI folder, so
 /// the fallback to the index page is part of the check.
 /// </summary>
 [TestFixture]
@@ -28,6 +29,7 @@ public class WriteKindGuardTests
 
     private static readonly string[] PipelineSteps =
     [
+        "Infrastructure/Embedding/OnnxEmbeddingSession.cs: Run",
         "Presentation/Hosting/EarlierSessionCookie.cs: Use",
         "Presentation/Hosting/UiHostingSetup.cs: Run",
         "Presentation/Hosting/UiHostingSetup.cs: UseWhen",

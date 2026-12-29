@@ -3,8 +3,8 @@
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
-/// At most one question is embedded at a time (singleton). A computation the run has given up may go on when the model ignores the
-/// cancellation; until it ends no second one starts, so they never pile up.
+/// At most one question is embedded at a time (singleton). A computation the run has given up goes on; until it has ended no second
+/// one starts, so they never pile up.
 /// </summary>
 public sealed class MemoryQueryGate
 {

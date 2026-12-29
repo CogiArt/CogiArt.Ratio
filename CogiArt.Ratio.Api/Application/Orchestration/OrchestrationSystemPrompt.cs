@@ -27,12 +27,13 @@ public static class OrchestrationSystemPrompt
     /// <param name="historyCut">True when earlier messages of the conversation are not carried into this run</param>
     /// <param name="skillsBlock">The ready block of <see cref="ConversationSkills"/> (empty: no such block)</param>
     /// <param name="offersWeather">True when the run may read the weather in Visus</param>
+    /// <param name="offersSearch">True when the run may ask to search the internet with Visus</param>
     /// <param name="factsBlock">The ready block of <see cref="MemoryFactsBlock"/> (empty: no such block)</param>
     /// <param name="ownerDetails">The ready block of <see cref="OwnerDetailsBlock"/> (empty: no such block)</param>
     public static string Build(
         McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock,
         bool historyCut = false, string skillsBlock = "", bool offersWeather = false, string ownerDetails = "",
-        string factsBlock = "")
+        string factsBlock = "", bool offersSearch = false)
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -44,6 +45,11 @@ public static class OrchestrationSystemPrompt
         if (offersWeather)
         {
             text.AppendLine(OrchestrationTexts.WeatherInstruction).AppendLine();
+        }
+
+        if (offersSearch)
+        {
+            text.AppendLine(OrchestrationTexts.SearchInstruction).AppendLine();
         }
 
         if (skillsBlock.Length > 0)

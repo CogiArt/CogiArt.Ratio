@@ -77,6 +77,7 @@ public sealed partial class OwnerConfirmationEndpoint(
 
         using (lease)
         {
+            await orchestration.NoteOwnerActAsync(lease, approved: true);
             await orchestration.ContinueDecisionAsync(lease, await RunDecisionAsync(lease, approved: true, logger), cancellationToken);
             return lease.Run is null ? KcConfirmResult.Gone : KcConfirmResult.Done;
         }
@@ -112,6 +113,7 @@ public sealed partial class OwnerConfirmationEndpoint(
 
         using (lease)
         {
+            await orchestration.NoteOwnerActAsync(lease, decision == ConfirmationDecision.Approve);
             var outcome = await RunDecisionAsync(lease, decision == ConfirmationDecision.Approve, logger);
             return Results.Ok(restricted
                 ? await orchestration.EndDecisionAsync(lease, cancellationToken)

@@ -14,7 +14,9 @@ namespace CogiArt.Ratio.Tests.Memory;
 /// <param name="modelId">The identifier it reports</param>
 internal sealed class FakeEmbeddingModel(string modelId = "fake-a") : IEmbeddingModel
 {
-    public bool IsAvailable => true;
+    public bool IsAvailable { get; set; } = true;
+
+    public bool UnavailableAfterFailure { get; set; }
 
     public string ModelId { get; set; } = modelId;
 
@@ -31,6 +33,7 @@ internal sealed class FakeEmbeddingModel(string modelId = "fake-a") : IEmbedding
         if (FailuresLeft > 0)
         {
             FailuresLeft--;
+            IsAvailable = !UnavailableAfterFailure;
             throw new InvalidOperationException("The fake model fails.");
         }
 

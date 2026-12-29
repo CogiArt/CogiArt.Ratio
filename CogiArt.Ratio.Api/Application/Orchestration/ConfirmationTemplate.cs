@@ -8,4 +8,5 @@ public enum ConfirmationTemplate
     DictorDraft = 0,
     DictorSaveDraft = 1,
     DictorReviseDraft = 2,
+    VisusSearch = 3,
 }
