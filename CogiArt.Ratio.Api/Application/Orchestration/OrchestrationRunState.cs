@@ -58,6 +58,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _commandDiscarded;
     private bool _selectionCapped;
     private bool _pastedKeywordsSkipped;
+    private bool _searchSentenceUsed;
     private int _stampedMessages;
 
     /// <summary>The content-free record of the run's tool calls.</summary>
@@ -296,11 +297,13 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <param name="notices">The notices about missing connections or model</param>
     /// <param name="activeItems">The owner's items in the system prompt, or null when the memory was not available</param>
     /// <param name="selectionCapped">More project or decision items matched than fit the run</param>
+    /// <param name="searchSentenceUsed">The memory was searched with a search sentence of the model</param>
     /// <param name="pastedKeywordsSkipped">Pasted text named a keyword of an item that was not selected</param>
     /// <param name="actionTexts">The remembered texts and owner details of the prompt</param>
     internal void Prepare(
         OrchestrationToolset toolset, string systemPrompt, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<ActiveItemView>? activeItems,
-        bool selectionCapped = false, bool pastedKeywordsSkipped = false, ActionPromptTexts? actionTexts = null)
+        bool selectionCapped = false, bool pastedKeywordsSkipped = false, ActionPromptTexts? actionTexts = null,
+        bool searchSentenceUsed = false)
     {
         ActionTexts = actionTexts ?? ActionPromptTexts.None;
         Toolset = toolset;
@@ -311,6 +314,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             _activeItems = activeItems;
             _selectionCapped = selectionCapped;
             _pastedKeywordsSkipped = pastedKeywordsSkipped;
+            _searchSentenceUsed = searchSentenceUsed;
             if (activeItems is null)
             {
                 _memoryState = RunMemoryState.Unavailable;
@@ -720,7 +724,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             var from = Math.Clamp(after, 0, _messages.Count);
-            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped, _dose);
+            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped, _dose, SearchSentenceUsed: _searchSentenceUsed);
             return new RunView(
                 Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId);
         }

@@ -17,6 +17,7 @@ export interface RunMemory {
   commandDiscarded: boolean;
   selectionCapped: boolean;
   pastedKeywordsSkipped: boolean;
+  searchSentenceUsed?: boolean;
   dose?: MemoryDose | null;
   doseCount?: number;
 }

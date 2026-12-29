@@ -31,11 +31,11 @@ public class MeaningSearchSlowModelTests
         using var model = Model(session);
         var store = Store();
         var recall = new MemoryMeaningRecall(
-            Search(store, model), TimeProvider.System, NullLogger<MemoryMeaningRecall>.Instance);
+            Search(store, model), Sentences(TimeProvider.System), TimeProvider.System, NullLogger<MemoryMeaningRecall>.Instance);
 
         for (var run = 0; run < Runs; run++)
         {
-            var (first, second) = await recall.FindAsync(Owner, FollowUp, CancellationToken.None).WaitAsync(Patience);
+            var (first, second, _) = await recall.FindAsync(Owner, FollowUp, [], null, CancellationToken.None).WaitAsync(Patience);
 
             first.ShouldBe(store.Hits);
             second.ShouldBe(store.Hits);
@@ -58,12 +58,12 @@ public class MeaningSearchSlowModelTests
         };
         var clock = new FiredOnDemandTimeProvider();
         var search = Search(store, model);
-        var recall = new MemoryMeaningRecall(search, clock, NullLogger<MemoryMeaningRecall>.Instance);
+        var recall = new MemoryMeaningRecall(search, Sentences(clock), clock, NullLogger<MemoryMeaningRecall>.Instance);
 
-        var running = recall.FindAsync(Owner, FollowUp, CancellationToken.None);
+        var running = recall.FindAsync(Owner, FollowUp, [], null, CancellationToken.None);
         SpinWait.SpinUntil(() => session.Calls == 2, Patience).ShouldBeTrue();
         clock.Fire();
-        var (first, second) = await running.WaitAsync(Patience);
+        var (first, second, _) = await running.WaitAsync(Patience);
         store.Searched = null;
 
         first.ShouldBe(store.Hits);
@@ -112,6 +112,9 @@ public class MeaningSearchSlowModelTests
         loads.ShouldBe(1);
         session.Calls.ShouldBe(2);
     }
+
+    private static MemorySearchSentence Sentences(TimeProvider clock) =>
+        new(new MemorySearchSentencePause(clock), clock, NullLogger<MemorySearchSentence>.Instance);
 
     private static OnnxEmbeddingModel Model(FakeEmbeddingSession session) =>
         new(check: () => null, () => session, new IdleClock(), new CapturingLogger<OnnxEmbeddingModel>());

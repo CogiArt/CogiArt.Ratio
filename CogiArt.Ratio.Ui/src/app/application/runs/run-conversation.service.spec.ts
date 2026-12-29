@@ -118,6 +118,7 @@ describe('the conversation of a page', () => {
       ['commandDiscarded', { commandDiscarded: true }],
       ['selectionCapped', { selectionCapped: true }],
       ['pastedKeywordsSkipped', { pastedKeywordsSkipped: true }],
+      ['searchSentenceUsed', { searchSentenceUsed: true }],
       ['the applied items', { activeItems: [activeItem()] }],
     ])('holds the buttons when %s changes', (_name, memory) => {
       show();

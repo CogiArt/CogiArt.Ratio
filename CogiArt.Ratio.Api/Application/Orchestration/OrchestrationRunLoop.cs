@@ -83,7 +83,7 @@ public sealed class OrchestrationRunLoop(
             }
 
             var details = await aboutMe.ReadAsync(fresh: false, token);
-            var selected = await SelectMemoryAsync(state, memoryItems, details, token);
+            var selected = await SelectMemoryAsync(state, memoryItems, details, llm, token);
             state.ReadRemembered(selected.IncludesPastedItem);
             var skills = await SkillsAsync(state, llm, token);
             var toolset = OrchestrationToolset.From(catalog, apps);
@@ -95,7 +95,7 @@ public sealed class OrchestrationRunLoop(
                 (selected.ActionTexts ?? ActionPromptTexts.None) with
                 {
                     OwnerDetails = RatioAboutMe.Requested.SelectMany(details.AllOf).ToList(),
-                });
+                }, selected.SearchSentenceUsed);
             if (llm is null)
             {
                 state.Stop(OrchestrationStopReason.NoModel);
@@ -250,7 +250,8 @@ public sealed class OrchestrationRunLoop(
     /// could not be read or the selection throws, both blocks are left out and the run view says the memory was not available.
     /// </summary>
     private async Task<SelectedMemory> SelectMemoryAsync(
-        OrchestrationRunState state, IReadOnlyList<MemoryItem>? items, AboutMeDetails details, CancellationToken cancellationToken)
+        OrchestrationRunState state, IReadOnlyList<MemoryItem>? items, AboutMeDetails details, ConfiguredLlm? llm,
+        CancellationToken cancellationToken)
     {
         if (items is null)
         {
@@ -266,7 +267,9 @@ public sealed class OrchestrationRunLoop(
                     items, MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SendAllMaxItems).Matches,
                     always.Sum(item => MemoryPromptBlock.Entry(item).Length) + facts.Text.Length)
                 : null;
-            var (block, capped) = everything is null ? await SelectAsync(state, items, cancellationToken) : (everything, false);
+            var (block, capped, sentenceUsed) = everything is null
+                ? await SelectAsync(state, items, llm, cancellationToken)
+                : (everything, false, false);
             var views = always.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote, item.Kind, []))
                 .Concat(facts.Included.Select(item => new ActiveItemView(item.Id, item.Text, item.OriginQuote, item.Kind, [], IsFact: true)))
                 .Concat(block.Included.Select(match => new ActiveItemView(match.Item.Id, match.Item.Text, match.Item.OriginQuote, match.Item.Kind, match.MatchedKeywords, match.ByMeaning)))
@@ -278,7 +281,7 @@ public sealed class OrchestrationRunLoop(
             return new SelectedMemory(
                 always.Select(MemoryPromptBlock.Entry).ToList(), block.Text, views, capped, skipped, pasted, facts.Text,
                 SentAlong(facts.Included, block.Included),
-                new ActionPromptTexts(PromptTexts(inPrompt, quoted, pasted: false), PromptTexts(inPrompt, quoted, pasted: true), []));
+                new ActionPromptTexts(PromptTexts(inPrompt, quoted, pasted: false), PromptTexts(inPrompt, quoted, pasted: true), []), sentenceUsed);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -293,16 +296,16 @@ public sealed class OrchestrationRunLoop(
             .SelectMany(item => quoted.Contains(item) ? new[] { item.Text, item.OriginQuote } : [item.Text])
             .ToList();
 
-    private async Task<(MemorySelectedBlockResult Block, bool Capped)> SelectAsync(
-        OrchestrationRunState state, IReadOnlyList<MemoryItem> items, CancellationToken cancellationToken)
+    private async Task<(MemorySelectedBlockResult Block, bool Capped, bool SentenceUsed)> SelectAsync(
+        OrchestrationRunState state, IReadOnlyList<MemoryItem> items, ConfiguredLlm? llm, CancellationToken cancellationToken)
     {
         var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.AnchoredMaxActive);
-        var (first, second) = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
-            ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), cancellationToken)
-            : ([], []);
+        var (first, second, sentenceUsed) = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
+            ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), items, llm, cancellationToken)
+            : ([], [], false);
         var selection = MemorySelectionMerge.WithMeaning(byKeyword, first, second, items, MemoryLimits.SelectedMaxItems);
         var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.OfferBlockMaxChars);
-        return (block, selection.Capped || block.Capped);
+        return (block, selection.Capped || block.Capped, sentenceUsed);
     }
 
     private static List<Guid> SentAlong(IReadOnlyList<MemoryItem> facts, IReadOnlyList<MemorySelectionMatch> selected) =>

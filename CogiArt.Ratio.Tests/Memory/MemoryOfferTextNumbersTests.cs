@@ -26,6 +26,8 @@ public class MemoryOfferTextNumbersTests
         MemoryMeaningLimits.KeywordExtraMaxItems,
         MemoryLimits.SourceQuoteMaxChars,
         MemoryLimits.SelectedMaxItems,
+        MemoryLimits.SendAllMaxItems,
+        MemoryMeaningLimits.SentenceMessages,
     ];
 
     [Test]

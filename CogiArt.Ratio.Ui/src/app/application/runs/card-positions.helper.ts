@@ -20,6 +20,7 @@ const memoryLinesOf = ({ memory }: RunView): readonly unknown[] => [
   memory.commandDiscarded,
   memory.selectionCapped,
   memory.pastedKeywordsSkipped,
+  memory.searchSentenceUsed,
   memory.offered.length,
   memory.stored.length,
   memory.stored.filter((item) => memory.mayContradict.some((entry) => entry.storedItemId === item.id)).length,

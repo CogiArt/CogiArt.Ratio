@@ -27,6 +27,11 @@ public class MemorySelectionGuardTests
     private const string QueryFile = "Application/Memory/MemoryMeaningQuery.cs";
     private const string RecallFile = "Application/Memory/MemoryMeaningRecall.cs";
     private const string SearchCall = "search.FindAsync(";
+    private const string SentenceFile = "Application/Memory/MemorySearchSentence.cs";
+    private const string SentenceInputCall = "sentences.Input(";
+    private const string SentenceAskCall = "sentences.AskAsync(";
+    private const string SentenceResultPattern = @"\bmade\b";
+    private const string SearchQuestionPattern = @"\bquestion\b";
     private const string RecallCall = "recall.FindAsync(";
     private const int RecallArgumentIndex = 1;
     private const int PassRequestArgumentIndex = 2;
@@ -238,6 +243,49 @@ public class MemorySelectionGuardTests
         ArgumentIsOwnerMessages(Source(RunLoopFile), RecallCall, RecallArgumentIndex).ShouldBeTrue();
         SourceTokenScan.ScanApi([RecallCall], [RunLoopFile]).ShouldBeEmpty();
     }
+
+    [Test]
+    public void The_search_sentence_reads_speech_and_never_foreign_text()
+    {
+        var source = Source(SentenceFile);
+
+        source.ShouldContain("segment.Kind == MessageSegmentKind.Speech");
+        source.ShouldContain("MemoryMeaningQuery.SpeechOf(message)");
+        SourceTokenScan.Find(source, SentenceFile, ForbiddenTokens, []).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Only_the_recall_asks_for_a_search_sentence()
+    {
+        SourceTokenScan.ScanApi([SentenceInputCall, SentenceAskCall], [RecallFile]).ShouldBeEmpty();
+        Source(RecallFile).ShouldContain(SentenceInputCall);
+        Source(RecallFile).ShouldContain(SentenceAskCall);
+    }
+
+    [Test]
+    public void The_search_sentence_goes_only_into_the_search()
+    {
+        var source = Source(RecallFile);
+
+        LinesWith(source, SentenceResultPattern).ShouldBe(
+        [
+            "var made = input is null ? null : await sentences.AskAsync(model!, input, cancellationToken);",
+            "var question = made ?? withPrevious;",
+            "return (first, second, made is not null && second.Count > 0);",
+        ]);
+        LinesWith(source, SearchQuestionPattern).ShouldBe(
+        [
+            "var question = made ?? withPrevious;",
+            "var second = first.Count == 0 || question.Length == 0",
+            ": await SearchAsync(SecondSearch, ownerId, question, started, restLinked?.Token ?? linked.Token, cancellationToken);",
+        ]);
+        typeof(MemoryMeaningRecall).GetMethod(nameof(MemoryMeaningRecall.FindAsync))!.ReturnType.ShouldBe(
+            typeof(Task<(IReadOnlyList<MemoryVectorHit>, IReadOnlyList<MemoryVectorHit>, bool)>));
+    }
+
+    private static List<string> LinesWith(string source, string pattern) =>
+        source.Split('\n').Select(line => line.Trim())
+            .Where(line => !line.StartsWith("//", StringComparison.Ordinal) && Regex.IsMatch(line, pattern)).ToList();
 
     [Test]
     public void The_scan_finds_a_pasted_segment_token()

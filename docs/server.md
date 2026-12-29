@@ -299,6 +299,7 @@ service before, start it afterwards).
 ## Before the server is reachable
 
 - A security review of the server mode, the unit and the proxy.
-- Not verified: the embedding model on a real server (memory, time, return of memory after release; CI runs it in the test host and
-  in the rehearsal on a runner), a real server, a real certificate, the conversation and the language model, speech (no local speech service is set
+- The embedding model has run on the real server since 2026-12-29 (loaded and tried with one invented entry). Still open for it:
+  its memory over days and its time under real use.
+- Not verified: a real certificate, the conversation and the language model, speech (no local speech service is set
   up), upgrade and rollback with a new database migration, real memory use, a connection from Ratio to another app on the server.

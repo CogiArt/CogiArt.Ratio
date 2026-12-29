@@ -28,6 +28,9 @@ public static class MemoryMeaningQuery
         return (Tail(newest), Tail(withPrevious));
     }
 
+    /// <summary>The speech of one message, cut like a question.</summary>
+    internal static string SpeechOf(IEnumerable<MessageSegment> message) => Tail(Speech(message));
+
     private static string Tail(string query)
     {
         if (query.Length <= MemoryMeaningLimits.QueryMaxChars)

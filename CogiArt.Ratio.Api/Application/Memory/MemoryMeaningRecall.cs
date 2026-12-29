@@ -1,7 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Memory;
 
@@ -10,20 +12,27 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// fails or passes the limit gives no hit and the run goes on with the keywords; a second one that fails, is too late or finds the
 /// embedding busy leaves the hits of the first. Only the run's own cancellation gets through. Each search that was started writes one
 /// line with its duration, its hit count and the time since the first began; without a line the second one was not started.
+/// After a first search with hits, the second question of a follow-up may be one search sentence of the run's model
+/// (<see cref="MemorySearchSentence"/>); the limit counts search time only, so that call does not eat the second search's time.
 /// </summary>
 /// <param name="search">The meaning search</param>
+/// <param name="sentences">The search sentence of a follow-up</param>
 /// <param name="clock">The time source of the limit</param>
 /// <param name="logger">Exception types, counts and durations only</param>
-public sealed class MemoryMeaningRecall(MemoryVectorSearch search, TimeProvider clock, ILogger<MemoryMeaningRecall> logger)
+public sealed class MemoryMeaningRecall(MemoryVectorSearch search, MemorySearchSentence sentences, TimeProvider clock, ILogger<MemoryMeaningRecall> logger)
 {
     private const int FirstSearch = 1;
     private const int SecondSearch = 2;
 
     /// <param name="ownerId">Whose items are searched</param>
     /// <param name="ownerMessages">The segments of the owner's messages of the conversation, oldest first</param>
+    /// <param name="activeItems">The owner's active items</param>
+    /// <param name="model">The run's model, or null without one</param>
     /// <param name="cancellationToken">The run's cancellation</param>
-    public async Task<(IReadOnlyList<MemoryVectorHit> First, IReadOnlyList<MemoryVectorHit> Second)> FindAsync(
-        int ownerId, IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, CancellationToken cancellationToken)
+    /// <returns>The hits of both searches, and whether a search sentence brought the second ones</returns>
+    public async Task<(IReadOnlyList<MemoryVectorHit> First, IReadOnlyList<MemoryVectorHit> Second, bool SentenceUsed)> FindAsync(
+        int ownerId, IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, IReadOnlyList<MemoryItem> activeItems,
+        ConfiguredLlm? model, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var (newest, withPrevious) = MemoryMeaningQuery.Of(ownerMessages);
@@ -31,10 +40,16 @@ public sealed class MemoryMeaningRecall(MemoryVectorSearch search, TimeProvider 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         var started = clock.GetTimestamp();
         var first = await SearchAsync(FirstSearch, ownerId, newest, started, linked.Token, cancellationToken);
-        var second = first.Count == 0 || withPrevious.Length == 0
+        var input = first.Count == 0 ? null : sentences.Input(ownerMessages, activeItems, model);
+        var left = MemoryMeaningLimits.SearchTimeout - clock.GetElapsedTime(started);
+        var made = input is null ? null : await sentences.AskAsync(model!, input, cancellationToken);
+        using var rest = input is null ? null : new CancellationTokenSource(left > TimeSpan.Zero ? left : TimeSpan.Zero, clock);
+        using var restLinked = rest is null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, rest.Token);
+        var question = made ?? withPrevious;
+        var second = first.Count == 0 || question.Length == 0
             ? []
-            : await SearchAsync(SecondSearch, ownerId, withPrevious, started, linked.Token, cancellationToken);
-        return (first, second);
+            : await SearchAsync(SecondSearch, ownerId, question, started, restLinked?.Token ?? linked.Token, cancellationToken);
+        return (first, second, made is not null && second.Count > 0);
     }
 
     private async Task<IReadOnlyList<MemoryVectorHit>> SearchAsync(

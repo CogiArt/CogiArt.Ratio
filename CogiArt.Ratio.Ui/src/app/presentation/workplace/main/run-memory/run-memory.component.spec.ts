@@ -51,6 +51,25 @@ describe('RunMemoryComponent', () => {
     expect(element.querySelectorAll('.ratio-run-memory-active li').length).toBe(1);
   });
 
+  it('says that the model made a search sentence, only when it did', async () => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    const line = () => element.querySelector('.ratio-run-memory-search-sentence');
+
+    fixture.componentRef.setInput('memory', EMPTY_RUN_MEMORY);
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, searchSentenceUsed: false });
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, searchSentenceUsed: true });
+    fixture.detectChanges();
+    expect(line()?.textContent).toContain('ratio.memory.search-sentence');
+  });
+
   it('names the word or the meaning that chose an item', async () => {
     await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()] }).compileComponents();
     const fixture = TestBed.createComponent(RunMemoryComponent);

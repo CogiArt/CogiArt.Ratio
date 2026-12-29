@@ -205,7 +205,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - **Embedding model** (2026-12-28): `OnnxEmbeddingModel` (ONNX Runtime and Tokenizers.DotNet, `EmbeddingModelPins`) when
   `Memory:Embedding:ModelDirectory` names an absolute folder with `onnx/model.onnx` and `tokenizer.json` of the pinned SHA-256, else
   `NoEmbeddingModel` or an unavailable model: the meaning search answers no hit and the start never fails. Model
-  `granite-embedding-97m-multilingual-r2` (Apache-2.0), 384 values, first token, normalised, no prefix, at most 512 tokens (start and
+  `granite-embedding-97m-multilingual-r2` (Apache-2.0; running on the server since 2026-12-29), 384 values, first token, normalised, no prefix, at most 512 tokens (start and
   end token kept; a too long question keeps its end, a stored entry its start, `EmbeddingCut`), 2 threads, one computation at a time,
   loaded at first use, released after 10 idle minutes (never during a computation; a caller that gives up does not stop the load, so
   the first question after a pause goes by keywords alone when loading passes the 2 s; in CI it took 1.03 s). The model id names revision and token limit, so vectors of another
@@ -247,12 +247,23 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   keyword hits outside the offer; the block holds 7,306 characters (`OfferBlockMaxChars`). Items of pasted origin are never offered,
   they come by keyword only. Without a hit, or while more than 10 items that could be offered have no vector, the first 6 keyword
   matches are taken. Preferences and rules stay always on. Both questions (`MemoryMeaningQuery`) hold only the owner's speech, at most
-  2,000 characters each. The searches run one after the other under one limit of 2 s: a failed first one means keywords only, a
+  2,000 characters each. The searches run one after the other under one limit of 2 s of search time: a failed first one means keywords only, a
   failed second one the first alone (at most one question is embedded at a time, `MemoryQueryGate`; a computation that is given up
   keeps the gate until it has ended). Each started search writes one log line with its duration, its hit count and the time since
-  the first began, and every load of the model its duration: numbers and exception types only. `byMeaning` marks an item that
+  the first began (for the second one this includes a call for a search sentence), and every load of the model its duration: numbers and exception types only. `byMeaning` marks an item that
   was only offered; the run view lists it apart from the used ones. The memory pass keeps the keyword selection only. The numbers in
   the owner's texts are held against the constants by `MemoryOfferTextNumbersTests`. Guards: `MemorySelectionGuardTests`.
+- **Search sentence for a follow-up** (`MemorySearchSentence`, 2026-12-29): the run's own model turns the owner's last 3 messages
+  into one sentence, which takes the place of the second question ("previous message in front"); the first question and the merge are
+  unchanged. Called only after a first search with hits, with more than 20 active items and more than 10 that could be offered, and
+  only when the newest message and an earlier one of those 3 are speech in every part (else the message stays out whole). Thinking
+  off, temperature 0.2, 200 output tokens, no tools or history, its own limit of 2 s that cancels the call and does not count as
+  search time. Failed, too slow or unusable (not one line, truncated, longer than a question): the search asks as before. After 3
+  calls in a row without a sentence (any of these; a made sentence ends the row, a cancelled run counts as nothing) a model id gets
+  no call for 10 minutes (process memory). The sentence is only a search text: never stored,
+  logged (duration and outcome only), shown or given to the answer; the run view says `searchSentenceUsed`, true when the search with the sentence returned hits. Its tokens do not count
+  toward the run's token budget. **Measured** with one model with thinking off, the 2 s from a PC and not from the server. The
+  prompt was measured with the word list; the built version without it has not been measured again.
 - **Last use:** every item that goes into a run's prompt, except facts and items only sent along or offered, gets `last_used_utc`
   and `use_count` (`IMemoryUse`), without changing `changed_utc`; nothing reads them yet (design 9c, package 4d).
 - Tests that need pgvector are skipped where the PostgreSQL server lacks it; they run in the Linux job of CI (PostgreSQL 19 image).
@@ -700,7 +711,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (about 60 s).
   `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
   names).
-- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded, dose, doseCount}`. `dose` is `Normal`, `Many` or null;
+- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded, dose, doseCount, searchSentenceUsed}`. `dose` is `Normal`, `Many` or null;
   `doseCount` is read anew by the same `CurrentAsync` read: for `Normal` the conversation's waiting proposals never shown as a card, for `Many`
   all its waiting candidates (the length of the list on the memory page); 0 shows nothing, an unavailable store keeps `dose` and sets `doseCount` to 0 (an older run's line stays hidden, and the run is read again). The conversation log
   shows the line or collecting card only under the newest run that has a `dose`, and reads that run again, once each, after an answered, lapsed or refused (409) card and when a later run's memory pass settles. Like the
@@ -817,7 +828,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **Since 2026-12-28 (owner), over what this section and the memory sections before it say:** while there are at most 20 active
   entries (`SendAllMaxItems`) and the memory blocks together stay within `SendAllMaxChars` (9,600), every active item goes into every
   run (`MemorySendAll`); a project or decision of pasted origin still only by keyword. Otherwise the offer applies
-  ("Selection from keywords and meaning"). Sending along or offering is no use of an item: `last_used_utc` counts keyword hits only
+  ("Selection from keywords and meaning", for follow-ups also "Search sentence for a follow-up"). Sending along or offering is no use of an item: `last_used_utc` counts keyword hits only
   (preferences and rules as before). The heading of the selected block lets a newer entry replace an older one only
   when it clearly does. Facts about the owner are preferences flagged `is_owner_fact`: always only a suggestion, at most 20 in a
   run, not bound by the pass's 3 entries or the 2 offers per conversation, hidden while "About me" holds the same field

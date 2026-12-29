@@ -13,9 +13,10 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// SelectionCapped is true when more project or decision items matched the owner's speech than fit the run. PastedKeywordsSkipped is true when pasted or unclassified text of the newest message named a keyword of an item that was not selected (it names nothing).
 /// Dose is Normal (a line) or Many (one collecting card) when the conversation has too many proposals for cards; DoseCount is its live number
 /// (the line: waiting proposals not shown as cards; the collecting card: all waiting candidates of the conversation), 0 when there is nothing to show.
+/// SearchSentenceUsed is true when the model made a search sentence from the owner's last messages and the memory was searched with it; the sentence itself is nowhere.
 /// </summary>
 public sealed record RunMemoryView(
     RunMemoryState State, IReadOnlyList<ActiveItemView> ActiveItems, IReadOnlyList<MemoryCandidateView> Offered,
     IReadOnlyList<MemoryItemView> Stored, bool CapReached, IReadOnlyList<MemoryContradictionView> MayContradict,
     bool Incomplete = false, bool CommandDiscarded = false, bool SelectionCapped = false, bool PastedKeywordsSkipped = false,
-    MemoryDose? Dose = null, int DoseCount = 0);
+    MemoryDose? Dose = null, int DoseCount = 0, bool SearchSentenceUsed = false);

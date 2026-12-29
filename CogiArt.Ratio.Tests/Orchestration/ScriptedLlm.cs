@@ -3,6 +3,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
@@ -40,6 +41,11 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 
     internal ConcurrentQueue<Func<LLMProviderRequest, LLMProviderResponse>> Steps { get; } = new();
 
+    /// <summary>The answer to the call for a search sentence; null answers it without success. Such a call takes no step.</summary>
+    internal Func<LLMProviderRequest, LLMProviderResponse>? SentenceStep { get; set; }
+
+    internal List<LLMProviderRequest> SentenceRequests { get; } = [];
+
     internal List<LLMProviderRequest> Requests { get; } = [];
 
     internal string AllText => string.Join("\n", Requests.Select(Describe));
@@ -72,6 +78,16 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 
     public Task<LLMProviderResponse> ProcessAsync(LLMProviderRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.SystemPrompt == MemoryTexts.SearchSentenceInstructions)
+        {
+            lock (SentenceRequests)
+            {
+                SentenceRequests.Add(request);
+            }
+
+            return Task.FromResult(SentenceStep?.Invoke(request) ?? new LLMProviderResponse { Success = false });
+        }
+
         lock (Requests)
         {
             Requests.Add(request);
