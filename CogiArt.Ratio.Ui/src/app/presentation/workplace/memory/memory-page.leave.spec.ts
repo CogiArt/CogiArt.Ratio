@@ -15,8 +15,12 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { routes } from '../../../app.routes';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
 import { AppPaths } from '../../../domain/constants/app-paths.constants';
+import { MemoryGuess } from '../../../domain/models/memory/memory-guess.interface';
+import { GUESSES_URL, LONG_TURNS_URL, longTurnState, memoryGuess } from '../../../testing/long-turn-fixtures.testing';
 import { memoryCandidate, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
+
+import { typeInto } from '../../../testing/typing.testing';
 
 const TYPED = 'Half a sentence';
 
@@ -24,8 +28,10 @@ describe('the leave question when the memory page changes its conversation', () 
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
   const dialogs = () => Array.from(document.querySelectorAll('kc-confirm-dialog'));
   let harness: RouterTestingHarness;
+  let guesses: MemoryGuess[] = [];
 
   afterEach(async () => {
+    guesses = [];
     TestBed.inject(NgbModal).dismissAll();
     await settle();
   });
@@ -49,6 +55,8 @@ describe('the leave question when the memory page changes its conversation', () 
   function serve(): void {
     const http = TestBed.inject(HttpTestingController);
     http.match('/api/memory/vectors').forEach((request) => request.flush({ state: 'Ready', modelAvailable: true }));
+    http.match(LONG_TURNS_URL).forEach((request) => request.flush(longTurnState()));
+    http.match(GUESSES_URL).forEach((request) => request.flush({ guesses }));
     http.match('/api/memory/record').forEach((request) => request.flush({ count: 0, keptDays: 400 }));
     http.match('/api/memory').forEach((request) => request.flush(memoryOverview([], [memoryCandidate({ conversationId: 'c1' })])));
     harness.detectChanges();
@@ -126,5 +134,26 @@ describe('the leave question when the memory page changes its conversation', () 
     expect(await TestBed.inject(Router).navigateByUrl('/memory')).toBe(true);
 
     expect(dialogs()).toEqual([]);
+  });
+
+  it('leaves a guess that nobody touched without a question', async () => {
+    guesses = [memoryGuess()];
+    await start('/memory');
+
+    expect(harness.routeNativeElement!.querySelector('.ratio-guess-matter')).not.toBeNull();
+    expect(await TestBed.inject(Router).navigateByUrl('/elsewhere')).toBe(true);
+    expect(dialogs()).toHaveLength(0);
+  });
+
+  it('asks before an edited guess is left', async () => {
+    guesses = [memoryGuess()];
+    await start('/memory');
+    typeInto(harness.routeNativeElement!.querySelector<HTMLTextAreaElement>('.ratio-guess-matter')!, TYPED);
+    harness.detectChanges();
+
+    const leaving = TestBed.inject(Router).navigateByUrl('/elsewhere');
+    await press('.cancel-btn');
+
+    expect(await leaving).toBe(false);
   });
 });

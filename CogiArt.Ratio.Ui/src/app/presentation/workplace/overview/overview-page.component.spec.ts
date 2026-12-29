@@ -4,6 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
+import { MemoryService } from '../../../application/memory/memory.service';
 import { AssistantModelService } from '../../../application/settings/assistant-model.service';
 import { AssistantModel } from '../../../domain/models/settings/assistant-model.interface';
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
@@ -73,6 +74,16 @@ describe('OverviewPageComponent', () => {
 
     expect(hrefs('.tile-suggestions li a')).toEqual(['/memory']);
     expect(element().querySelector('.tile-suggestions .row-title')?.textContent?.trim()).toBe('Keep answers short.');
+  });
+
+  it('adds the shown guesses of the weekly reading to the proposals and says where they are', () => {
+    render();
+    TestBed.inject(MemoryService).heardGuesses(2);
+    fixture.detectChanges();
+
+    expect(numbers()[2]).toBe('2');
+    expect(element().querySelector('.tile-suggestions .list-empty')?.textContent).toContain('ratio.overview.suggestions.guesses');
+    expect(element().querySelector('.overview-start')).toBeNull();
   });
 
   it('says how long conversations stay when none is there', () => {

@@ -1,4 +1,4 @@
-<kc-overview-head [heading]="'ratio.overview.title' | translate" [reloadLabel]="'ratio.overview.reload' | translate" (reload)="reloadAll()" />
+<kc-overview-head [heading]="'ratio.overview.title' | translate" [reloadLabel]="'ratio.overview.reload' | translate" (reload)="reload()" />
 
 @if (nothingYet()) {
   <p class="overview-start">
@@ -76,7 +76,7 @@
                     [headingIcon]="icons.suggestions" [loading]="memory() === null" loadingKey="common.loading" [errorKey]="memoryErrorKey()"
                     retryKey="ratio.overview.reload" (retry)="loadMemory()">
     @if (suggestionRows().length === 0) {
-      <p class="list-empty">{{ 'ratio.overview.suggestions.empty' | translate }}</p>
+      <p class="list-empty">{{ (guessed() > 0 ? 'ratio.overview.suggestions.guesses' : 'ratio.overview.suggestions.empty') | translate }}</p>
     } @else {
       <kc-overview-list [rows]="suggestionRows()" />
     }

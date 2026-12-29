@@ -1,0 +1,16 @@
+@if (store.gone()) {
+  <p id="ratio-memory-guess-gone" class="ratio-memory-guesses-note" role="status">{{ 'ratio.memory.guesses.gone' | translate }}</p>
+}
+@if (store.guessesFailed()) {
+  <p id="ratio-memory-guesses-error" class="ratio-memory-guesses-error" role="alert">{{ 'ratio.memory.guesses.load-failed' | translate }}</p>
+}
+@if (store.guesses().length > 0) {
+  <section id="ratio-memory-guesses">
+    <kc-section-header [heading]="'ratio.memory.guesses.title' | translate" />
+    <div class="card-grid">
+      @for (guess of store.guesses(); track guess.id) {
+        <ratio-guess-card [guess]="guess" (kept)="kept.emit($event)" />
+      }
+    </div>
+  </section>
+}

@@ -178,4 +178,26 @@ describe('Ratio language files', () => {
       expect(CATALOGUES['de'][key], key).not.toContain('Gespräch gehen immer mit');
     }
   });
+
+  it('says before the weekly reading is switched on what the owner decided, word for word in German, also in the privacy text', () => {
+    const explanation =
+      'Ist das eingeschaltet, schickt Ratio höchstens einmal pro Woche deine eigenen Nachrichten, die du seit dem Einschalten geschrieben hast, noch einmal an das KI-Modell, das für das Gedächtnis eingestellt ist. Es sucht darin Dinge, die nach längerer Zeit wiederkommen, zum Beispiel jedes Jahr, und fragt dich, ob es sie sich merken darf. Damit es nichts doppelt fragt, gehen dann auch deine gespeicherten Projekte und frühere Vermutungen mit, ausser Einträgen aus eingefügtem Text. Eingefügter Text geht nicht mit, auch keine Antworten und keine Mails. Auch Nachrichten über Gesundheit, Glaube, Politik, Liebesleben, Herkunft oder Geldsorgen werden mitgeschickt; Ratio soll daraus aber keine Vermutung speichern. Gemerkt wird nur, was du bestätigst. Lehnst du etwas ab, behält Ratio das Stichwort 92 Tage, bei längerer Aufbewahrung so lange wie deine Gespräche, damit es nicht wieder fragt. Es bleibt auch, wenn du das Gespräch löschst. Mit «Alle Vermutungen löschen» geht es sofort weg.';
+    const off = 'Schaltest du es aus, liest Ratio nicht mehr und bietet an, alle Vermutungen zu löschen.';
+    const german = CATALOGUES['de'];
+
+    expect(german['ratio.memory.weekly.explanation']).toBe(explanation);
+    expect(german['ratio.memory.weekly.off-explanation']).toBe(off);
+    for (const [language, catalogue] of Object.entries(CATALOGUES)) {
+      expect(catalogue['ratio.memory.weekly.explanation'], language).toContain(catalogue['ratio.memory.weekly.delete']);
+    }
+    expect(german['ai-settings.provider.privacy']).toContain(`${explanation} ${off}`);
+    for (const key of ['ratio.memory.page.send-all', 'ai-settings.provider.privacy']) {
+      expect(german[key], key).toContain(
+        'geht nicht als Eintrag mit. Ausnahme ist die wöchentliche Lesung, wenn du sie einschaltest: Dort gehen frühere Vermutungen mit, damit Ratio nichts doppelt fragt.',
+      );
+    }
+    for (const [language, catalogue] of Object.entries(CATALOGUES)) {
+      expect(catalogue['ai-settings.provider.privacy'], language).toContain(catalogue['ratio.memory.weekly.explanation']);
+    }
+  });
 });

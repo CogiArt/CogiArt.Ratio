@@ -1,0 +1,13 @@
+:host:empty {
+  display: none;
+}
+
+.ratio-memory-guesses-note,
+.ratio-memory-guesses-error {
+  margin: 0;
+  color: var(--colorLabel);
+}
+
+.ratio-memory-guesses-error {
+  color: var(--colorInvalid);
+}

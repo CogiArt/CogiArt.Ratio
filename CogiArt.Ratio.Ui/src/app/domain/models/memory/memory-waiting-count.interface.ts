@@ -2,4 +2,5 @@
 
 export interface MemoryWaitingCount {
   count: number;
+  guesses: number;
 }

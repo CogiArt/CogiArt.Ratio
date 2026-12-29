@@ -4,7 +4,7 @@
  * The start page after sign-in, made to be read at a glance, built from the overview blocks of CogiArt.Common: five cards
  * (conversations that wait for the owner's yes, conversations to check in an app, proposals of the memory that wait for a yes,
  * remembered items, whether a model is set up), below them the latest conversations and the waiting proposals, each row leading to its
- * item. While nothing is there, a line above names the next step: the AI access, else a question. The conversations are the ones the
+ * item. The number of proposals also holds the shown guesses of the weekly reading, which have no rows here. While nothing is there, a line above names the next step: the AI access, else a question. The conversations are the ones the
  * frame keeps loaded (the server holds them in memory only, so there is no chart over days); each card shows its own loading, error
  * and retry.
  */
@@ -102,7 +102,8 @@ export class OverviewPageComponent {
     const memory = this.memory();
     return memory === null ? [] : waitingSuggestions(memory);
   });
-  protected readonly suggested = computed(() => this.suggestions().length);
+  protected readonly guessed = this.memoryService.shownGuesses;
+  protected readonly suggested = computed(() => this.suggestions().length + this.guessed());
   protected readonly remembered = computed(() => {
     const memory = this.memory();
     return memory === null ? 0 : keptItems(memory);
@@ -124,11 +125,17 @@ export class OverviewPageComponent {
       memory !== null &&
       memory.items.length === 0 &&
       memory.candidates.length === 0 &&
+      this.guessed() === 0 &&
       this.model() !== null
     );
   });
 
   constructor() {
+    this.reloadAll();
+  }
+
+  protected reload(): void {
+    this.memoryService.recountOpen();
     this.reloadAll();
   }
 

@@ -13,7 +13,7 @@ import { POLL_INTERVAL_MS } from '../../../domain/constants/run.constants';
 import { RunMemory } from '../../../domain/models/memory/run-memory.interface';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../../testing/fake-session-state.testing';
-import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
+import { memoryCandidate, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
 import { answeredRun, CURRENT_URL, RUN_A } from '../../../testing/run-fixtures.testing';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
@@ -54,6 +54,17 @@ describe('ShellComponent, the number of waiting suggestions at the memory', () =
     await settle(app);
     expect(shown(app)).toBe('3');
     http().expectNone('/api/memory');
+  });
+
+  it('shows the waiting suggestions and the shown guesses as one sum, which an overview does not lose', async () => {
+    const app = await mount();
+    counted().forEach((request) => request.flush({ count: 2, guesses: 1 }));
+    await settle(app);
+    expect(shown(app)).toBe('3');
+
+    TestBed.inject(MemoryService).counted(memoryOverview([], [memoryCandidate()]));
+    await settle(app);
+    expect(shown(app)).toBe('2');
   });
 
   it('shows nothing for no waiting suggestion', async () => {

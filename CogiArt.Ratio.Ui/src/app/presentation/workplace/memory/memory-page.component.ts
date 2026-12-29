@@ -7,6 +7,7 @@
  * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so; none of these lines while the whole memory has no proposals). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
  * Opened with the query parameter from (a conversation) it shows only that conversation's waiting candidates and a way to show everything again; the share of kept proposals also stands per dose of a conversation.
+ * Above the proposals stand the guesses of the weekly reading (<ratio-memory-guesses>), below the lists its switch (<ratio-weekly-reading>); both only on the whole page.
  * At its end stands the record of actions (<ratio-action-record>), whatever the overview's state.
  * @param overview - The last overview, or null before it loaded
  * @param keywordsOnly - True while the search by meaning cannot be used; a quiet line says that keywords are used for now
@@ -25,7 +26,10 @@ import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/
 import { TranslateModule } from '@ngx-translate/core';
 import { ActionRecordComponent } from './action-record/action-record.component';
 import { MemoryCandidateCardComponent } from './memory-candidate-card/memory-candidate-card.component';
+import { MemoryGuessesComponent } from './memory-guesses/memory-guesses.component';
 import { MemoryItemCardComponent } from './memory-item-card/memory-item-card.component';
+import { WeeklyReadingComponent } from './weekly-reading/weekly-reading.component';
+import { LongTurnStore } from '../../../application/memory/long-turn.store';
 import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT, VECTORS_READY } from '../../../domain/constants/memory.constants';
 import { MEMORY_URL } from '../../../domain/constants/app-paths.constants';
 import { memoryErrorKey } from '../../../application/memory/memory-error.helper';
@@ -34,7 +38,8 @@ import { MemoryService } from '../../../application/memory/memory.service';
 
 @Component({
   selector: 'ratio-memory-page',
-  imports: [TranslateModule, RouterLink, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent, ActionRecordComponent],
+  imports: [TranslateModule, RouterLink, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent, ActionRecordComponent, MemoryGuessesComponent, WeeklyReadingComponent],
+  providers: [LongTurnStore],
   templateUrl: './memory-page.component.html',
   styleUrl: './memory-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -98,5 +103,10 @@ export class MemoryPageComponent implements OnInit {
 
   take(overview: MemoryOverview): void {
     this.overview.set(overview);
+  }
+
+  takeKept(overview: MemoryOverview): void {
+    this.saved.set(true);
+    this.take(overview);
   }
 }

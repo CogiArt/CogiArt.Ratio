@@ -32,6 +32,8 @@
       }
     }
   } @else {
+    <ratio-memory-guesses (kept)="takeKept($event)" />
+
     @if (overview(); as loaded) {
       @if (empty()) {
         <p id="ratio-memory-empty" class="ratio-memory-empty">{{ 'ratio.memory.page.empty' | translate }}</p>
@@ -152,6 +154,8 @@
         }
       </details>
     }
+
+    <ratio-weekly-reading />
 
     <ratio-action-record />
   }

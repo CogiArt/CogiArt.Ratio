@@ -1,0 +1,63 @@
+<section id="ratio-weekly-reading" class="ratio-weekly">
+  <kc-section-header [heading]="'ratio.memory.weekly.title' | translate" />
+  <p class="ratio-weekly-text">{{ 'ratio.memory.weekly.explanation' | translate }}</p>
+  <p class="ratio-weekly-text">{{ 'ratio.memory.weekly.off-explanation' | translate }}</p>
+
+  @if (store.stateFailed()) {
+    <p id="ratio-weekly-load-error" class="ratio-weekly-error" role="alert">{{ 'ratio.memory.weekly.load-failed' | translate }}</p>
+  }
+
+  @if (store.state(); as state) {
+    <div class="form-check form-switch" kcRefuseHeldKey>
+      <input
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+        id="ratio-weekly-switch"
+        [checked]="state.enabled"
+        [disabled]="busy()"
+        (change)="toggle($event)"
+      />
+      <label class="form-check-label" for="ratio-weekly-switch">{{ 'ratio.memory.weekly.switch' | translate }}</label>
+    </div>
+
+    <p id="ratio-weekly-receiver" class="ratio-weekly-text">
+      @if (state.receiver; as receiver) {
+        {{ 'ratio.memory.weekly.receiver' | translate: { provider: receiver.provider, model: receiver.model } }}
+      } @else {
+        {{ 'ratio.memory.weekly.no-receiver' | translate }}
+      }
+    </p>
+
+    @if (state.enabled && since()) {
+      <p id="ratio-weekly-since" class="ratio-weekly-text">{{ 'ratio.memory.weekly.since' | translate: { date: since() } }}</p>
+    }
+
+    @if (last(); as reading) {
+      <p id="ratio-weekly-last" [class]="reading.failed ? 'ratio-weekly-error' : 'ratio-weekly-text'">
+        {{ 'ratio.memory.weekly.last' | translate: { date: reading.date, outcome: (reading.outcomeKey | translate) } }}
+      </p>
+      @if (reading.leftOut > 0) {
+        <p id="ratio-weekly-left-out" class="ratio-weekly-text">{{ 'ratio.memory.weekly.left-out' | translate: { count: reading.leftOut } }}</p>
+      }
+    } @else if (state.enabled) {
+      <p id="ratio-weekly-never" class="ratio-weekly-text">{{ 'ratio.memory.weekly.never' | translate }}</p>
+    }
+
+    @if (state.enabled || state.lastReading) {
+      <p id="ratio-weekly-zone" class="ratio-weekly-small">{{ 'ratio.memory.weekly.zone' | translate: { zone: state.timeZone } }}</p>
+    }
+  }
+
+  <p class="ratio-weekly-text">{{ 'ratio.memory.weekly.retention' | translate }}</p>
+
+  @if (hasGuesses()) {
+    <button id="ratio-weekly-delete" type="button" class="btn btn-secondary btn-sm ratio-weekly-delete" [disabled]="busy()" (click)="remove()">
+      {{ 'ratio.memory.weekly.delete' | translate }}
+    </button>
+  }
+
+  @if (failed()) {
+    <p id="ratio-weekly-error" class="ratio-weekly-error" role="alert">{{ 'ratio.memory.error.failed' | translate }}</p>
+  }
+</section>

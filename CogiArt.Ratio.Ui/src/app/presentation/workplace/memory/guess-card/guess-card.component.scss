@@ -1,0 +1,50 @@
+.ratio-guess-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
+
+.ratio-guess-question,
+.ratio-guess-hint,
+.ratio-guess-label,
+.ratio-guess-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ratio-guess-question {
+  font-size: var(--fontSizeCardHeader);
+}
+
+.ratio-guess-hint,
+.ratio-guess-label {
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-guess-message {
+  margin: 0;
+  padding-left: var(--spaceSm);
+  border-left: var(--spaceXs) solid var(--backgroundColorSubCards);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ratio-guess-error {
+  color: var(--colorInvalid);
+}
+
+.ratio-guess-foot {
+  flex: 0 0 auto;
+  padding: 0;
+}
+
+.ratio-guess-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spaceSm);
+}
+
+.ratio-guess-link {
+  color: var(--colorInfo);
+}

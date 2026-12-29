@@ -1,0 +1,55 @@
+<kc-note-card
+  class="ratio-guess-card"
+  [class.ratio-guess-dirty]="edited()"
+  role="group"
+  [heading]="keys().label | translate"
+  [attr.aria-label]="guess().matter"
+  [attr.id]="'ratio-guess-' + guess().id"
+>
+  <kc-icon-book-open kcNoteCardIcon />
+  <div class="ratio-guess-body">
+    <p class="ratio-guess-question">{{ keys().question | translate: { matter: guess().matter } }}</p>
+    <p class="ratio-guess-hint">{{ 'ratio.memory.guesses.message' | translate: { date: date() } }}</p>
+    <blockquote class="ratio-guess-message">{{ guess().message }}</blockquote>
+    <p class="ratio-guess-hint">
+      <a class="ratio-guess-link" [routerLink]="ratioUrl" [queryParams]="conversationQuery()">{{ 'ratio.memory.guesses.conversation' | translate }}</a>
+    </p>
+    <label class="ratio-guess-label" [attr.for]="'ratio-guess-matter-' + guess().id">{{ 'ratio.memory.guesses.matter' | translate }}</label>
+    <textarea
+      class="form-control ratio-guess-matter"
+      rows="2"
+      [attr.id]="'ratio-guess-matter-' + guess().id"
+      [attr.maxlength]="maxChars"
+      [value]="draft()"
+      (beforeinput)="edits.beforeInput($event)"
+      (compositionstart)="edits.compositionStart($event, draft())"
+      (compositionend)="edits.compositionEnd()"
+      (input)="onDraft($event)"
+      (keydown)="refuseHeldEnter($event)"
+    ></textarea>
+    <label class="ratio-guess-label" [attr.for]="'ratio-guess-month-' + guess().id">{{ 'ratio.memory.guesses.month' | translate }}</label>
+    <select class="form-select ratio-guess-month" [attr.id]="'ratio-guess-month-' + guess().id" (change)="onMonth($event)">
+      <option value="" [selected]="month() === null">{{ 'ratio.memory.guesses.no-month' | translate }}</option>
+      @for (entry of months(); track entry.value) {
+        <option [value]="entry.value" [selected]="entry.value === month()">{{ entry.name }}</option>
+      }
+    </select>
+    @if (errorKey(); as key) {
+      <p class="ratio-guess-error" role="alert">{{ key | translate }}</p>
+    }
+  </div>
+  <div kcNoteCardFoot class="card-body ratio-guess-foot">
+    <div class="ratio-guess-actions" kcRefuseHeldKey>
+      <button type="button" class="btn btn-primary btn-sm ratio-guess-yes" [disabled]="busy() || openingHeld() || !canKeep()" (click)="yes()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.guesses.yes' | translate), text: guess().matter }"
+      >
+        {{ 'ratio.memory.guesses.yes' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm ratio-guess-no" [disabled]="busy() || openingHeld()" (click)="no()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.guesses.no' | translate), text: guess().matter }"
+      >
+        {{ 'ratio.memory.guesses.no' | translate }}
+      </button>
+    </div>
+  </div>
+</kc-note-card>

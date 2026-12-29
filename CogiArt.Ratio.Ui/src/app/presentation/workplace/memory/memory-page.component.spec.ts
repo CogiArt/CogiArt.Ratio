@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+import { GUESSES_URL, LONG_TURNS_URL, longTurnState } from '../../../testing/long-turn-fixtures.testing';
 import { anchoredCandidate, anchoredItem, CANDIDATE_ID, ITEM_ID, kindCounts, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { MemoryPageComponent } from './memory-page.component';
@@ -15,6 +16,11 @@ describe('MemoryPageComponent', () => {
   });
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  function flushLongTurns(controller: HttpTestingController): void {
+    controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
+    controller.expectOne(GUESSES_URL).flush({ guesses: [] });
+  }
 
   function render(search: { state: string; modelAvailable: boolean } | null = { state: 'Ready', modelAvailable: true }) {
     const fixture = TestBed.createComponent(MemoryPageComponent);
@@ -27,6 +33,7 @@ describe('MemoryPageComponent', () => {
       asked.flush(null, { status: 500, statusText: 'Server Error' });
     }
     controller.expectOne('/api/memory/record').flush({ count: 0, keptDays: 400 });
+    flushLongTurns(controller);
     return { fixture, element: fixture.nativeElement as HTMLElement, controller };
   }
 
@@ -207,12 +214,13 @@ describe('MemoryPageComponent', () => {
       const { fixture, element, controller } = open('c1');
 
       expect(Array.from(element.querySelectorAll('.ratio-memory-text')).map((node) => node.textContent?.trim())).toEqual(['From here.']);
-      expect(element.querySelector('#ratio-memory-numbers')).toBeNull();
+      expect(element.querySelector('#ratio-memory-numbers, #ratio-weekly-reading, ratio-memory-guesses')).toBeNull();
       expect(element.querySelector('#ratio-memory-show-all')?.getAttribute('href')).toBe('/memory');
 
       fixture.componentRef.setInput('from', undefined);
       fixture.detectChanges();
       controller.expectOne('/api/memory/record').flush({ count: 0, keptDays: 400 });
+      flushLongTurns(controller);
 
       expect(element.querySelector('#ratio-memory-show-all')).toBeNull();
       expect(element.querySelector('#ratio-memory-active')).not.toBeNull();
