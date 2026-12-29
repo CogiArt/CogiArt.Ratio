@@ -26,6 +26,7 @@
   color: var(--colorInvalid);
 }
 
+.ratio-memory-more,
 .ratio-memory-numbers {
   color: var(--colorLabel);
 
@@ -33,7 +34,8 @@
     cursor: pointer;
   }
 
-  .ratio-memory-counts {
+  .ratio-memory-counts,
+  .ratio-memory-send-all {
     margin-top: var(--spaceXs);
   }
 }

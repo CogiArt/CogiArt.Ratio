@@ -1014,8 +1014,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
 
 ## Weekly reading: the question for yearly matters (step 1, 2026-12-29)
 
-Hard rule 6 names it. Only the API is built here; habits (step 2) and the trial (step 3) are not. **Never run against a real model
-from Ratio**, and nothing of it has been seen in a browser; the measurements were made with scripts on invented sentences.
+Hard rule 6 names it. Built are the API and the part on the memory page; habits (step 2) and the trial (step 3) are not. **Never run
+against a real model from Ratio**; the measurements were made with scripts on invented sentences. The page was seen only in a headless
+browser with stubbed answers, never with the real API behind it.
 
 - **When and what are two classes.** `LongTurnDue` (pure) says whether the reading may start, `LongTurnReadingRunner` reads,
   `LongTurnReadingWorker` only connects them. It looks 5 minutes after the start and then hourly. Due: something unread, seven

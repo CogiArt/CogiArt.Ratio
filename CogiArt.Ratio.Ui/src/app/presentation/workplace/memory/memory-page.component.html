@@ -2,7 +2,11 @@
   <kc-page-title class="ratio-memory-title" [heading]="'ratio.memory.page.title' | translate" headingId="ratio-memory-headline" />
   <p class="ratio-memory-intro">{{ 'ratio.memory.page.intro' | translate }}</p>
   <p class="ratio-memory-intro ratio-memory-facts">{{ 'ratio.memory.page.facts' | translate }}</p>
-  <p class="ratio-memory-intro ratio-memory-send-all">{{ 'ratio.memory.page.send-all' | translate }}</p>
+  <p class="ratio-memory-intro ratio-memory-send-all-short">{{ 'ratio.memory.page.send-all-short' | translate }}</p>
+  <details class="ratio-memory-more">
+    <summary>{{ 'ratio.memory.page.send-all-more' | translate }}</summary>
+    <p class="ratio-memory-intro ratio-memory-send-all">{{ 'ratio.memory.page.send-all' | translate }}</p>
+  </details>
 
   @if (keywordsOnly()) {
     <p id="ratio-memory-keywords-only" class="ratio-memory-counts">{{ 'ratio.memory.page.keywords-only' | translate }}</p>

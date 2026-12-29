@@ -369,4 +369,19 @@ describe('MemoryPageComponent', () => {
     const active = element.querySelector('#ratio-memory-active') as HTMLElement;
     expect(active.compareDocumentPosition(numbers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('shows one sentence about what goes to the AI provider and keeps the full text folded', () => {
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([memoryItem()]));
+    fixture.detectChanges();
+
+    const short = element.querySelector('.ratio-memory-send-all-short') as HTMLElement;
+    const full = element.querySelector('.ratio-memory-send-all') as HTMLElement;
+    const folded = full.closest('details') as HTMLDetailsElement;
+    expect(short.textContent).toContain('ratio.memory.page.send-all-short');
+    expect(short.closest('details')).toBeNull();
+    expect(folded.open).toBe(false);
+    expect(folded.querySelector('summary')?.textContent).toContain('ratio.memory.page.send-all-more');
+    expect(full.textContent?.trim()).toBe('ratio.memory.page.send-all');
+  });
 });
