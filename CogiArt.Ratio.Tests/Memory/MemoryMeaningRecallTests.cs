@@ -27,7 +27,7 @@ public class MemoryMeaningRecallTests
         var store = new FakeMemoryVectorStore();
         store.Hits.Add(new MemoryVectorHit(Guid.NewGuid(), 0.9));
 
-        var (first, second, _) = await Recall(store, new FixedVectorModel(), TimeProvider.System).FindAsync(1, Messages, [], null, CancellationToken.None);
+        var (first, second, _) = await Recall(store, new FixedVectorModel(), TimeProvider.System).FindAsync(1, Messages, [], [], null, CancellationToken.None);
 
         first.ShouldBe(store.Hits);
         second.ShouldBeEmpty();
@@ -40,7 +40,7 @@ public class MemoryMeaningRecallTests
         var store = TwoSearches();
         var model = new FixedVectorModel();
 
-        var (first, second, _) = await Recall(store, model, TimeProvider.System).FindAsync(1, FollowUp, [], null, CancellationToken.None);
+        var (first, second, _) = await Recall(store, model, TimeProvider.System).FindAsync(1, FollowUp, [], [], null, CancellationToken.None);
 
         model.Queries.ShouldBe(["And now?", "About the invoices. And now?"]);
         first.ShouldBe(store.HitsPerSearch[0]);
@@ -52,7 +52,7 @@ public class MemoryMeaningRecallTests
     {
         var logger = new CapturingLogger<MemoryMeaningRecall>();
 
-        await Recall(TwoSearches(), new FixedVectorModel(), TimeProvider.System, logger: logger).FindAsync(1, FollowUp, [], null, CancellationToken.None);
+        await Recall(TwoSearches(), new FixedVectorModel(), TimeProvider.System, logger: logger).FindAsync(1, FollowUp, [], [], null, CancellationToken.None);
 
         logger.Messages.Count.ShouldBe(2);
         logger.Messages[0].Message.ShouldMatch(@"^Meaning search 1: \d+ ms, 1 hits, \d+ ms since the first began\.$");
@@ -65,7 +65,7 @@ public class MemoryMeaningRecallTests
         var logger = new CapturingLogger<MemoryMeaningRecall>();
         var store = TwoSearches();
 
-        await Recall(store, new FixedVectorModel(), TimeProvider.System, logger: logger).FindAsync(1, Messages, [], null, CancellationToken.None);
+        await Recall(store, new FixedVectorModel(), TimeProvider.System, logger: logger).FindAsync(1, Messages, [], [], null, CancellationToken.None);
 
         store.Searches.ShouldBe(1);
         logger.Messages.ShouldHaveSingleItem().Message.ShouldStartWith("Meaning search 1: ");
@@ -77,7 +77,7 @@ public class MemoryMeaningRecallTests
         var logger = new CapturingLogger<MemoryMeaningRecall>();
 
         await Recall(TwoSearches(), new FixedVectorModel { FailsFromQuery = 2 }, TimeProvider.System, logger: logger)
-            .FindAsync(1, FollowUp, [], null, CancellationToken.None);
+            .FindAsync(1, FollowUp, [], [], null, CancellationToken.None);
 
         var warning = logger.Messages.Single(entry => entry.Level == LogLevel.Warning).Message;
         warning.ShouldMatch(@"^Meaning search 2 gave no result after \d+ ms \(InvalidOperationException\), \d+ ms since the first began; ");
@@ -90,7 +90,7 @@ public class MemoryMeaningRecallTests
         var store = TwoSearches();
 
         var (first, second, _) = await Recall(store, new FixedVectorModel { FailsFromQuery = 2 }, TimeProvider.System)
-            .FindAsync(1, FollowUp, [], null, CancellationToken.None);
+            .FindAsync(1, FollowUp, [], [], null, CancellationToken.None);
 
         first.ShouldBe(store.HitsPerSearch[0]);
         second.ShouldBeEmpty();
@@ -103,7 +103,7 @@ public class MemoryMeaningRecallTests
         var clock = new FiredOnDemandTimeProvider();
         var model = new FixedVectorModel { HangsFromQuery = 2, Hanging = clock.Fire };
 
-        var (first, second, _) = await Recall(store, model, clock).FindAsync(1, FollowUp, [], null, CancellationToken.None)
+        var (first, second, _) = await Recall(store, model, clock).FindAsync(1, FollowUp, [], [], null, CancellationToken.None)
             .WaitAsync(TimeSpan.FromSeconds(10));
 
         first.ShouldBe(store.HitsPerSearch[0]);
@@ -120,7 +120,7 @@ public class MemoryMeaningRecallTests
         store.Searched = () => gate.TryEnter();
         var model = new FixedVectorModel();
 
-        var (first, second, _) = await Recall(store, model, TimeProvider.System, gate).FindAsync(1, FollowUp, [], null, CancellationToken.None);
+        var (first, second, _) = await Recall(store, model, TimeProvider.System, gate).FindAsync(1, FollowUp, [], [], null, CancellationToken.None);
 
         first.ShouldBe(store.HitsPerSearch[0]);
         second.ShouldBeEmpty();
@@ -132,7 +132,7 @@ public class MemoryMeaningRecallTests
     {
         var model = new FixedVectorModel { Fails = true };
 
-        var (first, second, _) = await Recall(TwoSearches(), model, TimeProvider.System).FindAsync(1, FollowUp, [], null, CancellationToken.None);
+        var (first, second, _) = await Recall(TwoSearches(), model, TimeProvider.System).FindAsync(1, FollowUp, [], [], null, CancellationToken.None);
 
         first.ShouldBeEmpty();
         second.ShouldBeEmpty();
@@ -146,13 +146,13 @@ public class MemoryMeaningRecallTests
         var model = new FixedVectorModel { HangsFromQuery = 2, Hanging = cancelled.Cancel };
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
-            Recall(TwoSearches(), model, TimeProvider.System).FindAsync(1, FollowUp, [], null, cancelled.Token).WaitAsync(TimeSpan.FromSeconds(10)));
+            Recall(TwoSearches(), model, TimeProvider.System).FindAsync(1, FollowUp, [], [], null, cancelled.Token).WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     [Test]
     public async Task A_failing_model_gives_no_hit() =>
         (await Recall(new FakeMemoryVectorStore(), new FixedVectorModel { Fails = true }, TimeProvider.System)
-            .FindAsync(1, Messages, [], null, CancellationToken.None)).First.ShouldBeEmpty();
+            .FindAsync(1, Messages, [], [], null, CancellationToken.None)).First.ShouldBeEmpty();
 
     [Test]
     public async Task A_silent_model_is_given_up_after_the_time_limit()
@@ -160,7 +160,7 @@ public class MemoryMeaningRecallTests
         var clock = new ImmediateTimeProvider();
 
         var hits = await Recall(new FakeMemoryVectorStore(), new FixedVectorModel { Hangs = true }, clock)
-            .FindAsync(1, Messages, [], null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+            .FindAsync(1, Messages, [], [], null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
         hits.First.ShouldBeEmpty();
     }
@@ -171,8 +171,8 @@ public class MemoryMeaningRecallTests
         var model = new FixedVectorModel { Hangs = true };
         var recall = Recall(new FakeMemoryVectorStore(), model, new ImmediateTimeProvider());
 
-        await recall.FindAsync(1, Messages, [], null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
-        var second = await recall.FindAsync(1, Messages, [], null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        await recall.FindAsync(1, Messages, [], [], null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        var second = await recall.FindAsync(1, Messages, [], [], null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
         second.First.ShouldBeEmpty();
         model.Queries.Count.ShouldBe(1);
@@ -185,7 +185,7 @@ public class MemoryMeaningRecallTests
         await cancelled.CancelAsync();
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
-            Recall(new FakeMemoryVectorStore(), new FixedVectorModel(), TimeProvider.System).FindAsync(1, Messages, [], null, cancelled.Token));
+            Recall(new FakeMemoryVectorStore(), new FixedVectorModel(), TimeProvider.System).FindAsync(1, Messages, [], [], null, cancelled.Token));
     }
 
     private static FakeMemoryVectorStore TwoSearches()

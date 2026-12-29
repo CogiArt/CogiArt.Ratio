@@ -28,8 +28,7 @@ public sealed class MemorySearchSentence(MemorySearchSentencePause pause, TimePr
         IReadOnlyList<IReadOnlyList<MessageSegment>> ownerMessages, IReadOnlyList<MemoryItem> activeItems, ConfiguredLlm? model)
     {
         if (model is null || activeItems.Count <= MemoryLimits.SendAllMaxItems
-            || activeItems.Count(item => MemoryKinds.IsAnchored(item.Kind) && !MemoryOrigins.IsPasted(item.Origin))
-                <= MemoryMeaningLimits.OfferMaxItems
+            || MemorySelectionMerge.Offerable(activeItems).Count <= MemoryMeaningLimits.OfferMaxItems
             || pause.Holds(model.ApiModelId))
         {
             return null;

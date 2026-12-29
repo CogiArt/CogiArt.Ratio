@@ -255,14 +255,17 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   the owner's texts are held against the constants by `MemoryOfferTextNumbersTests`. Guards: `MemorySelectionGuardTests`.
 - **Search sentence for a follow-up** (`MemorySearchSentence`, 2026-12-29): the run's own model turns the owner's last 3 messages
   into one sentence, which takes the place of the second question ("previous message in front"); the first question and the merge are
-  unchanged. Called only after a first search with hits, with more than 20 active items and more than 10 that could be offered, and
-  only when the newest message and an earlier one of those 3 are speech in every part (else the message stays out whole). Thinking
-  off, temperature 0.2, 200 output tokens, no tools or history, its own limit of 2 s that cancels the call and does not count as
+  unchanged. Called only when the merge takes the hits of the first search (`MemorySelectionMerge.UsesMeaning`: an item that can be
+  offered was hit and at most 10 of those lack a hit), with more than 20 active items and more than 10 that could be offered, and
+  only when the newest message and an earlier one of those 3 are speech in every part (else the message stays out whole). An earlier message
+  whose run got no answer of the model is not in its history and stays out too. Thinking is switched off where the library's
+  provider supports it (Qwen addresses, DeepSeek, most Gemini models; elsewhere the 2 s and the pause are the net), temperature 0.2, 200 output tokens, no tools or history, its own limit of 2 s that cancels the call and does not count as
   search time. Failed, too slow or unusable (not one line, truncated, longer than a question): the search asks as before. After 3
   calls in a row without a sentence (any of these; a made sentence ends the row, a cancelled run counts as nothing) a model id gets
   no call for 10 minutes (process memory). The sentence is only a search text: never stored,
-  logged (duration and outcome only), shown or given to the answer; the run view says `searchSentenceUsed`, true when the search with the sentence returned hits. Its tokens do not count
-  toward the run's token budget. **Measured** with one model with thinking off, the 2 s from a PC and not from the server. The
+  logged (duration and outcome only), shown or given to the answer; the run view says `searchSentenceUsed`, true when the search with the sentence hit an item that can be offered. Its tokens do not count
+  toward the run's token budget. **Known limit:** a usable-looking but useless single line ("I have no information on that") counts
+  as made and can fill up to 3 of the 10 places; it cannot be recognised without language rules. **Measured** with one model with thinking off, the 2 s from a PC and not from the server. The
   prompt was measured with the word list; the built version without it has not been measured again.
 - **Last use:** every item that goes into a run's prompt, except facts and items only sent along or offered, gets `last_used_utc`
   and `use_count` (`IMemoryUse`), without changing `changed_utc`; nothing reads them yet (design 9c, package 4d).

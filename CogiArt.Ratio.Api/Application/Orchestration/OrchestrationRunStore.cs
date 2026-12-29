@@ -167,6 +167,18 @@ public sealed class OrchestrationRunStore(TimeProvider clock, IConversationReten
             .Select(run => run.OwnerSegments)
             .ToList();
 
+    /// <summary>
+    /// <see cref="ConversationOwnerMessages"/> with the message of every earlier run without an answer of the model left empty: it
+    /// is not in the model's history.
+    /// </summary>
+    /// <param name="state">The run; its own message stays</param>
+    public IReadOnlyList<IReadOnlyList<MessageSegment>> ConversationAnsweredOwnerMessages(OrchestrationRunState state) =>
+        _runs.Values
+            .Where(run => run.OwnerId == state.OwnerId && run.ConversationId == state.ConversationId && run.Sequence <= state.Sequence)
+            .OrderBy(run => run.Sequence)
+            .Select(run => run == state || run.Answers().Count > 0 ? run.OwnerSegments : [])
+            .ToList();
+
     /// <summary>The owner's work gate, or null while another run of the owner works.</summary>
     public async Task<OwnerWorkLease?> TryEnterAsync(int ownerId)
     {

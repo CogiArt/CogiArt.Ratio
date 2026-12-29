@@ -24,11 +24,10 @@ public static class MemorySelectionMerge
         MemorySelectionResult allKeywordMatches, IReadOnlyList<MemoryVectorHit> first, IReadOnlyList<MemoryVectorHit> second,
         IReadOnlyList<MemoryItem> activeItems, int keywordOnlyMaxItems)
     {
-        var offerable = activeItems.Where(item => MemoryKinds.IsAnchored(item.Kind) && !MemoryOrigins.IsPasted(item.Origin))
-            .ToDictionary(item => item.Id);
+        var offerable = Offerable(activeItems);
         var nearest = Ranked(first, offerable);
         var keywords = allKeywordMatches.Matches;
-        if (nearest.Count == 0 || offerable.Count - nearest.Count > MemoryMeaningLimits.OfferMaxItems)
+        if (!Counts(offerable.Count, nearest.Count))
         {
             return new MemorySelectionResult(keywords.Take(keywordOnlyMaxItems).ToList(), keywords.Count > keywordOnlyMaxItems);
         }
@@ -45,6 +44,23 @@ public static class MemorySelectionMerge
         var matches = named.Concat(outside.Take(MemoryMeaningLimits.KeywordExtraMaxItems)).Concat(byMeaning).ToList();
         return new MemorySelectionResult(matches, outside.Count > MemoryMeaningLimits.KeywordExtraMaxItems);
     }
+
+    /// <summary>The items that can be offered by meaning: active projects and decisions not of pasted text.</summary>
+    /// <param name="activeItems">The owner's active items</param>
+    public static IReadOnlyDictionary<Guid, MemoryItem> Offerable(IReadOnlyList<MemoryItem> activeItems) =>
+        activeItems.Where(item => MemoryKinds.IsAnchored(item.Kind) && !MemoryOrigins.IsPasted(item.Origin))
+            .ToDictionary(item => item.Id);
+
+    /// <summary>Whether <see cref="WithMeaning"/> takes the meaning hits at all, or the keywords alone.</summary>
+    /// <param name="first">The hits of the first search</param>
+    /// <param name="activeItems">The owner's active items</param>
+    public static bool UsesMeaning(IReadOnlyList<MemoryVectorHit> first, IReadOnlyList<MemoryItem> activeItems)
+    {
+        var offerable = Offerable(activeItems);
+        return Counts(offerable.Count, Ranked(first, offerable).Count);
+    }
+
+    private static bool Counts(int offerable, int hit) => hit > 0 && offerable - hit <= MemoryMeaningLimits.OfferMaxItems;
 
     private static List<MemoryVectorHit> Ranked(IReadOnlyList<MemoryVectorHit> hits, IReadOnlyDictionary<Guid, MemoryItem> offerable) =>
         hits.Where(hit => offerable.ContainsKey(hit.ItemId))

@@ -35,7 +35,7 @@ public class MeaningSearchSlowModelTests
 
         for (var run = 0; run < Runs; run++)
         {
-            var (first, second, _) = await recall.FindAsync(Owner, FollowUp, [], null, CancellationToken.None).WaitAsync(Patience);
+            var (first, second, _) = await recall.FindAsync(Owner, FollowUp, [], [], null, CancellationToken.None).WaitAsync(Patience);
 
             first.ShouldBe(store.Hits);
             second.ShouldBe(store.Hits);
@@ -60,7 +60,7 @@ public class MeaningSearchSlowModelTests
         var search = Search(store, model);
         var recall = new MemoryMeaningRecall(search, Sentences(clock), clock, NullLogger<MemoryMeaningRecall>.Instance);
 
-        var running = recall.FindAsync(Owner, FollowUp, [], null, CancellationToken.None);
+        var running = recall.FindAsync(Owner, FollowUp, [], [], null, CancellationToken.None);
         SpinWait.SpinUntil(() => session.Calls == 2, Patience).ShouldBeTrue();
         clock.Fire();
         var (first, second, _) = await running.WaitAsync(Patience);

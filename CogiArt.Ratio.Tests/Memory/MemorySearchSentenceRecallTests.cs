@@ -4,6 +4,7 @@ using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 
@@ -27,6 +28,7 @@ public class MemorySearchSentenceRecallTests
     private SentenceModel _llm = null!;
     private FakeMemoryVectorStore _store = null!;
     private FixedVectorModel _embedding = null!;
+    private IReadOnlyList<MemoryItem> _items = [];
 
     [SetUp]
     public void SetUp()
@@ -35,8 +37,9 @@ public class MemorySearchSentenceRecallTests
         _llm = new SentenceModel();
         _embedding = new FixedVectorModel();
         _store = new FakeMemoryVectorStore();
-        _store.HitsPerSearch.Add([new MemoryVectorHit(Guid.NewGuid(), 0.9)]);
-        _store.HitsPerSearch.Add([new MemoryVectorHit(Guid.NewGuid(), 0.8)]);
+        _items = SentenceItems.Of(MemoryLimits.SendAllMaxItems + 1);
+        _store.HitsPerSearch.Add(Hits(_items, 0.9));
+        _store.HitsPerSearch.Add(Hits(_items, 0.8));
     }
 
     [Test]
@@ -127,6 +130,54 @@ public class MemorySearchSentenceRecallTests
     }
 
     [Test]
+    public async Task No_call_when_more_than_the_offer_lack_a_vector()
+    {
+        _items = SentenceItems.Of(30);
+        _store.HitsPerSearch[0] = Hits([.. _items.Take(15)], 0.9);
+
+        var (_, _, used) = await FindAsync();
+
+        _llm.Requests.ShouldBeEmpty();
+        _embedding.Queries.ShouldBe([Newest, WithPrevious]);
+        used.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task No_call_when_only_items_that_are_never_offered_have_vectors()
+    {
+        _items = SentenceItems.Of(MemoryMeaningLimits.OfferMaxItems + 1, rules: 15);
+        _store.HitsPerSearch[0] = Hits([.. _items.Where(item => item.Kind == MemoryKind.Rule)], 0.9);
+
+        await FindAsync();
+
+        _llm.Requests.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task With_as_many_missing_vectors_as_the_offer_holds_the_call_is_made()
+    {
+        _items = SentenceItems.Of(30);
+        _store.HitsPerSearch[0] = Hits([.. _items.Skip(MemoryMeaningLimits.OfferMaxItems)], 0.9);
+        _store.HitsPerSearch[1] = Hits([.. _items.Skip(MemoryMeaningLimits.OfferMaxItems)], 0.8);
+
+        var (_, _, used) = await FindAsync();
+
+        _llm.Requests.Count.ShouldBe(1);
+        used.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task A_second_search_that_hits_nothing_offerable_does_not_count_as_used()
+    {
+        _store.HitsPerSearch[1] = [new MemoryVectorHit(Guid.NewGuid(), 0.8)];
+
+        var (_, _, used) = await FindAsync();
+
+        _llm.Requests.Count.ShouldBe(1);
+        used.ShouldBeFalse();
+    }
+
+    [Test]
     public async Task A_sentence_is_searched_although_the_previous_message_is_pasted()
     {
         IReadOnlyList<IReadOnlyList<MessageSegment>> messages =
@@ -164,7 +215,10 @@ public class MemorySearchSentenceRecallTests
             new MemorySearchSentence(new MemorySearchSentencePause(_clock), _clock, NullLogger<MemorySearchSentence>.Instance),
             _clock, NullLogger<MemoryMeaningRecall>.Instance);
         return await recall.FindAsync(
-                1, messages ?? FollowUp, SentenceItems.Of(MemoryLimits.SendAllMaxItems + 1), _llm.Configured, cancellationToken)
+                1, messages ?? FollowUp, _items, messages ?? FollowUp, _llm.Configured, cancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(10));
     }
+
+    private static List<MemoryVectorHit> Hits(IReadOnlyList<MemoryItem> items, double similarity) =>
+        items.Select(item => new MemoryVectorHit(item.Id, similarity)).ToList();
 }

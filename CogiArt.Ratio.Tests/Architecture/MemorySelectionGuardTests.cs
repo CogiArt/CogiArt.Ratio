@@ -255,6 +255,16 @@ public class MemorySelectionGuardTests
     }
 
     [Test]
+    public void Only_the_search_sentence_gets_the_answered_messages()
+    {
+        var recall = Source(RecallFile);
+
+        recall.ShouldContain("sentences.Input(answeredMessages, activeItems, model)");
+        LinesWith(Source(RunLoopFile), "ConversationAnsweredOwnerMessages").Count.ShouldBe(1);
+        SourceTokenScan.ScanApi([".ConversationAnsweredOwnerMessages("], [RunLoopFile]).ShouldBeEmpty();
+    }
+
+    [Test]
     public void Only_the_recall_asks_for_a_search_sentence()
     {
         SourceTokenScan.ScanApi([SentenceInputCall, SentenceAskCall], [RecallFile]).ShouldBeEmpty();
@@ -271,7 +281,7 @@ public class MemorySelectionGuardTests
         [
             "var made = input is null ? null : await sentences.AskAsync(model!, input, cancellationToken);",
             "var question = made ?? withPrevious;",
-            "return (first, second, made is not null && second.Count > 0);",
+            "return (first, second, made is not null && second.Any(hit => offerable.ContainsKey(hit.ItemId)));",
         ]);
         LinesWith(source, SearchQuestionPattern).ShouldBe(
         [

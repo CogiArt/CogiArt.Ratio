@@ -301,7 +301,9 @@ public sealed class OrchestrationRunLoop(
     {
         var byKeyword = MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.AnchoredMaxActive);
         var (first, second, sentenceUsed) = items.Any(item => MemoryKinds.IsAnchored(item.Kind))
-            ? await recall.FindAsync(state.OwnerId, runs.ConversationOwnerMessages(state), items, llm, cancellationToken)
+            ? await recall.FindAsync(
+                state.OwnerId, runs.ConversationOwnerMessages(state), items, runs.ConversationAnsweredOwnerMessages(state), llm,
+                cancellationToken)
             : ([], [], false);
         var selection = MemorySelectionMerge.WithMeaning(byKeyword, first, second, items, MemoryLimits.SelectedMaxItems);
         var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.OfferBlockMaxChars);

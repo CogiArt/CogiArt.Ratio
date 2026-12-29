@@ -106,12 +106,88 @@ public class MemorySearchSentenceRunApiTests
     }
 
     [Test]
+    public async Task A_message_whose_run_was_cancelled_before_the_model_answered_stays_out()
+    {
+        await using var bed = await StartAsync();
+        var first = await RunAnsweredAsync(bed, "About the Spitex.");
+        using var gate = new ManualResetEventSlim();
+        bed.Llm.Steps.Enqueue(_ =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(20));
+            return ScriptedLlm.Text("Too late");
+        });
+        var started = await bed.StartRunAsync("CANCELLED words.", first);
+        await bed.CancelAsync(started.GetProperty("id").GetGuid());
+        gate.Set();
+        var cancelled = (await bed.SettledAsync(started)).GetProperty("id").GetGuid();
+        await bed.IdleAsync();
+
+        await bed.RunAsync("And their bills?", cancelled);
+
+        bed.Llm.SentenceRequests[^1].Message.ShouldBe("Earlier messages:\n1. About the Spitex.\nNewest message:\nAnd their bills?");
+    }
+
+    [Test]
+    public async Task A_message_whose_run_failed_stays_out()
+    {
+        await using var bed = await StartAsync();
+        var first = await RunAnsweredAsync(bed, "About the Spitex.");
+        bed.Llm.Steps.Enqueue(_ => new LLMProviderResponse { Success = false });
+        var failed = await RunAnsweredAsync(bed, "FAILED words.", first);
+
+        await bed.RunAsync("And their bills?", failed);
+
+        bed.Llm.SentenceRequests[^1].Message.ShouldBe("Earlier messages:\n1. About the Spitex.\nNewest message:\nAnd their bills?");
+    }
+
+    [Test]
+    public async Task After_a_restart_answered_messages_still_go_in_and_pasted_ones_still_stay_out()
+    {
+        await using var bed = await StartAsync();
+        var first = await RunAnsweredAsync(bed, "About the Spitex.");
+        var mixed = await bed.RunSegmentsAsync(
+            [OrchestrationTestBed.Speech("Summarise this."), OrchestrationTestBed.Pasted("FOREIGN")], first);
+        await bed.MemorySettledAsync(mixed.GetProperty("id").GetGuid());
+        await bed.RestartAsync();
+        bed.Factory.Services.GetRequiredService<MemoryVectorStatus>().Set(MemoryVectorState.Ready, null);
+
+        await bed.RunAsync("And their bills?", mixed.GetProperty("id").GetGuid());
+
+        bed.Llm.SentenceRequests[^1].Message.ShouldBe("Earlier messages:\n1. About the Spitex.\nNewest message:\nAnd their bills?");
+    }
+
+    [Test]
+    public async Task The_pause_holds_across_scopes()
+    {
+        await using var bed = await StartAsync();
+        await using (var scope = bed.Factory.Services.CreateAsyncScope())
+        {
+            var pause = scope.ServiceProvider.GetRequiredService<MemorySearchSentencePause>();
+            for (var call = 0; call < MemoryMeaningLimits.SentenceMissesBeforePause; call++)
+            {
+                pause.Missed(ScriptedLlm.ModelId);
+            }
+        }
+
+        await using var other = bed.Factory.Services.CreateAsyncScope();
+        other.ServiceProvider.GetRequiredService<MemorySearchSentencePause>().Holds(ScriptedLlm.ModelId).ShouldBeTrue();
+    }
+
+    [Test]
     public void A_view_without_the_field_reads_as_not_used()
     {
         const string Stored = """{"state":"Done","activeItems":[],"offered":[],"stored":[],"capReached":false,"mayContradict":[]}""";
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
         JsonSerializer.Deserialize<RunMemoryView>(Stored, options)!.SearchSentenceUsed.ShouldBeFalse();
+    }
+
+    private static async Task<Guid> RunAnsweredAsync(OrchestrationTestBed bed, string message, Guid? continueRunId = null)
+    {
+        var id = (await bed.RunAsync(message, continueRunId)).GetProperty("id").GetGuid();
+        await bed.MemorySettledAsync(id);
+        await bed.IdleAsync();
+        return id;
     }
 
     private void OnlyTheSentenceFinds(Guid meant)
