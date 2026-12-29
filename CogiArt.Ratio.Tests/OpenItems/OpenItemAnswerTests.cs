@@ -24,6 +24,8 @@ public class OpenItemAnswerTests
     [TestCase("Open", "Superseded", SourceEntryState.Unclear, OpenItemKind.DraftWaiting)]
     [TestCase("Open", null, SourceEntryState.Unclear, OpenItemKind.DraftWaiting)]
     [TestCase("Something new", "Something new", SourceEntryState.Unclear, OpenItemKind.DraftWaiting)]
+    [TestCase("Something new", "Released", SourceEntryState.Unclear, OpenItemKind.DraftWaiting)]
+    [TestCase("Something new", "Discarded", SourceEntryState.Unclear, OpenItemKind.DraftWaiting)]
     public void An_order_is_open_ended_or_unclear(string state, string? draft, SourceEntryState expected, OpenItemKind kind)
     {
         var entry = DictorOrders.Read(OpenItemSamples.Result(new JsonArray(OpenItemSamples.Order(Id, state, draft))), Web)!.ShouldHaveSingleItem();
@@ -38,7 +40,7 @@ public class OpenItemAnswerTests
     [TestCase("Something new", SourceEntryState.Unclear)]
     public void A_note_is_open_ended_or_unclear(string state, SourceEntryState expected)
     {
-        var read = AuditusNotes.ReadList(OpenItemSamples.Result(OpenItemSamples.Notes(false, OpenItemSamples.Note(Id, state, deadline: "2027-01-05"))));
+        var read = AuditusNotes.ReadList(OpenItemSamples.Result(OpenItemSamples.Notes(false, OpenItemSamples.Note(Id, state, deadline: "2027-01-05"))), 10);
 
         var entry = read!.Value.Entries.ShouldHaveSingleItem();
         (entry.State, entry.Title, entry.Detail, entry.DueOn, entry.Link)
@@ -53,7 +55,26 @@ public class OpenItemAnswerTests
         broken.Remove("orderId");
 
         DictorOrders.Read(OpenItemSamples.Result(new JsonArray(OpenItemSamples.Order(Id, "Open", "Released"), broken)), Web).ShouldBeNull();
-        AuditusNotes.ReadList(OpenItemSamples.Result(OpenItemSamples.Notes(false, OpenItemSamples.Note(Id), new JsonObject()))).ShouldBeNull();
+        AuditusNotes.ReadList(OpenItemSamples.Result(OpenItemSamples.Notes(false, OpenItemSamples.Note(Id), new JsonObject())), 10).ShouldBeNull();
+    }
+
+    [Test]
+    public void A_list_with_an_entry_twice_or_with_more_than_asked_for_is_not_read()
+    {
+        DictorOrders.Read(
+            OpenItemSamples.Result(new JsonArray(OpenItemSamples.Order(Id, "Open", "AwaitingRelease"), OpenItemSamples.Order(Id, "Open", "Released"))), Web)
+            .ShouldBeNull();
+        var notes = OpenItemSamples.Notes(false, OpenItemSamples.Note(Id), OpenItemSamples.Note(Guid.NewGuid()));
+        AuditusNotes.ReadList(OpenItemSamples.Result(notes.DeepClone()), 1).ShouldBeNull();
+        AuditusNotes.ReadList(OpenItemSamples.Result(notes), 2)!.Value.Entries.Count.ShouldBe(2);
+    }
+
+    [Test]
+    public void A_long_text_is_cut_between_two_words()
+    {
+        var note = OpenItemSamples.Note(Id, topic: string.Concat(Enumerable.Repeat("NAME-0412 ", 30)));
+
+        AuditusNotes.ReadOne(OpenItemSamples.Result(note), Id)!.Title!.ShouldEndWith("NAME-0412…");
     }
 
     [Test]

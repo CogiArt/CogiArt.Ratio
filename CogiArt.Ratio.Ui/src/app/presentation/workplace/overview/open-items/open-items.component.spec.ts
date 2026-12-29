@@ -18,6 +18,7 @@ describe('OpenItemsComponent', () => {
   function create(): void {
     TestBed.configureTestingModule({ imports: [OpenItemsComponent], providers: [...ratioTestProviders(), provideRouter([])] });
     fixture = TestBed.createComponent(OpenItemsComponent);
+    document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
   }
 
@@ -69,6 +70,7 @@ describe('OpenItemsComponent', () => {
 
     expect(element().querySelector('.open-items-done')).toBeNull();
     expect(element().querySelector('.open-items-figure')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('ratio-open-items-title');
     element().querySelector<HTMLButtonElement>('.open-items-undo')!.click();
     expect(http().expectOne('/api/open-items/one/decision').request.body).toEqual({ decision: 'Undo' });
   });
@@ -99,6 +101,26 @@ describe('OpenItemsComponent', () => {
 
     expect(element().querySelector('.open-items-empty')).toBeNull();
     expect(texts('.open-items-sources li')).toEqual(['ratio.open-items.source.not-reached']);
+  });
+
+  it('does not say that nothing is open while the conversations are not known', () => {
+    render(openItems());
+    fixture.componentRef.setInput('ownRows', null);
+    fixture.detectChanges();
+
+    expect(element().querySelector('.open-items-empty')).toBeNull();
+  });
+
+  it('drops a list that was asked for before a click', () => {
+    render(openItems({ open: [openItem()] }));
+    fixture.componentInstance.reload();
+    const early = http().expectOne('/api/open-items');
+    element().querySelector<HTMLButtonElement>('.open-items-done')!.click();
+    http().expectOne('/api/open-items/one/decision').flush(openItems());
+    early.flush(openItems({ open: [openItem()] }));
+    fixture.detectChanges();
+
+    expect(element().querySelector('.open-items-done')).toBeNull();
   });
 
   it('marks a deadline that has passed', () => {

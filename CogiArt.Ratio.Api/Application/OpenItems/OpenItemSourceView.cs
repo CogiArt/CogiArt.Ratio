@@ -4,7 +4,6 @@ using CogiArt.Ratio.Api.Domain.OpenItems;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>How an app was read.</summary>
 /// <param name="Source">The app</param>
 /// <param name="State">How the last read ended</param>

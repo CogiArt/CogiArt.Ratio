@@ -2,7 +2,6 @@
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// One entry of an app as just read. Its texts are foreign text: they stay in memory and go to the owner's page only.
 /// </summary>

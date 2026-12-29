@@ -6,7 +6,6 @@ using CogiArt.Ratio.Api.Domain.OpenItems;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// The list "Still open" for the owner's page: asks the apps (<see cref="OpenItemReadCache"/> at most once a minute), notes what they said
 /// and joins the followed lines with the texts just read. No model is involved, and the list reaches no prompt (<c>OpenItemIsolationGuardTests</c>).
@@ -19,9 +18,22 @@ namespace CogiArt.Ratio.Api.Application.OpenItems;
 public sealed class OpenItemService(ICurrentOwnerId owner, IOpenItemReader reader, OpenItemReadCache cache, IOpenItemStore store, TimeProvider clock)
 {
     /// <param name="cancellationToken">The request's cancellation</param>
-    public async Task<OpenItemsView> ReadAsync(CancellationToken cancellationToken)
+    public async Task<OpenItemsView> ReadAsync(CancellationToken cancellationToken) =>
+        await ViewAsync(await cache.GetAsync(owner.Value, AskAsync, cancellationToken), cancellationToken);
+
+    /// <summary>The list after a click: from the last read, so the owner does not wait for the apps.</summary>
+    /// <param name="cancellationToken">The request's cancellation</param>
+    public async Task<OpenItemsView> ReadAgainAsync(CancellationToken cancellationToken) =>
+        cache.Last(owner.Value) is { } last ? await ViewAsync(last, cancellationToken) : await ReadAsync(cancellationToken);
+
+    /// <param name="itemId">The line</param>
+    /// <param name="decision">The owner's click</param>
+    /// <param name="cancellationToken">The request's cancellation</param>
+    public Task<OpenItemOutcome> DecideAsync(Guid itemId, OpenItemDecision decision, CancellationToken cancellationToken) =>
+        store.DecideAsync(owner.Value, itemId, decision, cancellationToken);
+
+    private async Task<OpenItemsView> ViewAsync(IReadOnlyList<SourceRead> reads, CancellationToken cancellationToken)
     {
-        var reads = await cache.GetAsync(owner.Value, AskAsync, cancellationToken);
         var shown = ShownSince();
         var connected = reads.Where(read => read.State != OpenItemReadState.NotConnected).ToDictionary(read => read.Source);
         var items = (await store.ListAsync(owner.Value, cancellationToken))
@@ -47,20 +59,17 @@ public sealed class OpenItemService(ICurrentOwnerId owner, IOpenItemReader reade
         }
     }
 
-    /// <param name="itemId">The line</param>
-    /// <param name="decision">The owner's click</param>
-    /// <param name="cancellationToken">The request's cancellation</param>
-    public Task<OpenItemOutcome> DecideAsync(Guid itemId, OpenItemDecision decision, CancellationToken cancellationToken) =>
-        store.DecideAsync(owner.Value, itemId, decision, cancellationToken);
-
-    /// <summary>Runs to its own time limit even when the page is left, so leaving and coming back cannot start read after read.</summary>
+    /// <summary>
+    /// Runs to its own time limit even when the page is left, so leaving and coming back cannot start read after read. The followed notes
+    /// come in random order, so notes Auditus no longer has cannot take the single reads from the others for good.
+    /// </summary>
     private async Task<IReadOnlyList<SourceRead>> AskAsync()
     {
         var shown = ShownSince();
         var notes = (await store.ListAsync(owner.Value, CancellationToken.None))
             .Where(item => item.Source == OpenItemSource.Auditus && (item.End is null || item.EndedUtc >= shown))
             .OrderBy(item => item.End is not null)
-            .ThenBy(item => item.LastOpenUtc)
+            .ThenBy(_ => Random.Shared.Next())
             .Select(item => item.ExternalId)
             .ToList();
         var reads = await reader.ReadAsync(notes, CancellationToken.None);

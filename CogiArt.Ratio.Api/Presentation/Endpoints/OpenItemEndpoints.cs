@@ -37,7 +37,7 @@ public static class OpenItemEndpoints
 
         return await items.DecideAsync(itemId, decision, cancellationToken) switch
         {
-            OpenItemOutcome.Decided => Results.Ok(await items.ReadAsync(cancellationToken)),
+            OpenItemOutcome.Decided => Results.Ok(await items.ReadAgainAsync(cancellationToken)),
             OpenItemOutcome.NotAllowed => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: OpenItemRoutes.NotAllowedTitle),
             _ => Results.NotFound(),
         };

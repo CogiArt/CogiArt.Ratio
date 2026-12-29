@@ -5,7 +5,6 @@ using CogiArt.Ratio.Api.Domain.OpenItems;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// The last read of the apps, in memory only (a singleton): opening the page twice within <see cref="OpenItemLimits.MinReadIntervalSeconds"/>
 /// asks no app again, two pages at once share one read, and when an app cannot be reached its last entries stay with their time.
@@ -14,9 +13,7 @@ namespace CogiArt.Ratio.Api.Application.OpenItems;
 public sealed class OpenItemReadCache(TimeProvider clock)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private int _ownerId;
-    private long _attempted;
-    private IReadOnlyList<SourceRead>? _reads;
+    private volatile Held? _held;
 
     /// <param name="ownerId">The owner; another owner's reads are dropped</param>
     /// <param name="read">Asks the apps and notes what they said</param>
@@ -27,20 +24,15 @@ public sealed class OpenItemReadCache(TimeProvider clock)
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            if (_ownerId != ownerId)
-            {
-                _ownerId = ownerId;
-                _reads = null;
-            }
-
-            if (_reads is null || clock.GetElapsedTime(_attempted) >= TimeSpan.FromSeconds(OpenItemLimits.MinReadIntervalSeconds))
+            var held = _held?.OwnerId == ownerId ? _held : null;
+            if (held is null || clock.GetElapsedTime(held.AttemptedAt) >= TimeSpan.FromSeconds(OpenItemLimits.MinReadIntervalSeconds))
             {
                 var fresh = await read();
-                _reads = fresh.Select(Kept).ToList();
-                _attempted = clock.GetTimestamp();
+                held = new Held(ownerId, clock.GetTimestamp(), [.. fresh.Select(source => Kept(source, held))]);
+                _held = held;
             }
 
-            return _reads;
+            return held.Reads;
         }
         finally
         {
@@ -48,8 +40,14 @@ public sealed class OpenItemReadCache(TimeProvider clock)
         }
     }
 
-    private SourceRead Kept(SourceRead fresh) =>
-        fresh.State == OpenItemReadState.NotReached && Earlier(fresh.Source) is { } earlier ? earlier with { State = fresh.State } : fresh;
+    /// <summary>The last read whatever its age, without waiting for one under way; null when there is none.</summary>
+    /// <param name="ownerId">The owner</param>
+    public IReadOnlyList<SourceRead>? Last(int ownerId) => _held is { } held && held.OwnerId == ownerId ? held.Reads : null;
 
-    private SourceRead? Earlier(OpenItemSource source) => _reads?.FirstOrDefault(read => read.Source == source);
+    private static SourceRead Kept(SourceRead fresh, Held? before) =>
+        fresh.State == OpenItemReadState.NotReached && before?.Reads.FirstOrDefault(read => read.Source == fresh.Source) is { } earlier
+            ? earlier with { State = fresh.State }
+            : fresh;
+
+    private sealed record Held(int OwnerId, long AttemptedAt, IReadOnlyList<SourceRead> Reads);
 }

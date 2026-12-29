@@ -4,7 +4,6 @@ using CogiArt.Ratio.Api.Domain.OpenItems;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>The followed lines of "Still open": ids, times and ends, never a text of another app.</summary>
 public interface IOpenItemStore
 {

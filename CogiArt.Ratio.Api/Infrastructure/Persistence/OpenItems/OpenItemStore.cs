@@ -9,7 +9,8 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.OpenItems;
 
 /// <summary>
 /// The followed lines in the database. The owner's click always wins over a read under way: every end and every return to open is written
-/// only where the line still stands as it was read.
+/// only where the line still stands as it was read. An ended line is deleted only after a read of its app that no longer lists it as open, a note
+/// also only when it is too old for the lists, so what the owner put away does not come back.
 /// </summary>
 /// <param name="context">Ratio's database</param>
 /// <param name="clock">The time source</param>
@@ -42,7 +43,15 @@ public sealed class OpenItemStore(RatioDbContext context, TimeProvider clock) : 
         await context.SaveChangesAsync(cancellationToken);
         await EndAsync(Of(ownerId).Where(row => row.End == null && row.ExpiresUtc <= now), OpenItemEnd.Expired, now, cancellationToken);
         var gone = now.AddDays(-OpenItemLimits.EndedShownDays);
-        await Of(ownerId).Where(row => row.End != null && row.EndedUtc < gone && row.LastOpenUtc < gone).ExecuteDeleteAsync(cancellationToken);
+        var unlisted = gone.AddDays(-OpenItemLimits.NotesReceivedWithinDays);
+        foreach (var source in reads.Where(read => read.State == OpenItemReadState.Read).Select(read => read.Source))
+        {
+            await Of(ownerId)
+                .Where(row => row.Source == source && row.End != null && row.EndedUtc < gone && row.LastOpenUtc < gone
+                    && (row.Source != OpenItemSource.Auditus || row.CreatedUtc < unlisted))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -50,12 +59,15 @@ public sealed class OpenItemStore(RatioDbContext context, TimeProvider clock) : 
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var item = Of(ownerId).Where(row => row.Id == itemId);
+        var untouched = now.AddDays(OpenItemLimits.UntouchedDays);
+        var byDeadline = ExpiryOf(await item.Select(row => row.DueOn).FirstOrDefaultAsync(cancellationToken), now);
+        var again = byDeadline > untouched ? byDeadline : untouched;
         var changed = decision == OpenItemDecision.Undo
             ? await item.Where(row => row.End != null && row.End != OpenItemEnd.ReadDone)
                 .ExecuteUpdateAsync(
                     set => set.SetProperty(row => row.End, (OpenItemEnd?)null)
                         .SetProperty(row => row.EndedUtc, (DateTime?)null)
-                        .SetProperty(row => row.ExpiresUtc, now.AddDays(OpenItemLimits.UntouchedDays)),
+                        .SetProperty(row => row.ExpiresUtc, again),
                     cancellationToken)
             : await EndAsync(
                 item.Where(row => row.End == null),
@@ -76,7 +88,7 @@ public sealed class OpenItemStore(RatioDbContext context, TimeProvider clock) : 
 
     private static DateTime ExpiryOf(DateOnly? dueOn, DateTime now) =>
         dueOn is { } day
-            ? day.AddDays(OpenItemLimits.AfterDueDays).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+            ? day.AddDays(Math.Min(OpenItemLimits.AfterDueDays, DateOnly.MaxValue.DayNumber - day.DayNumber)).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
             : now.AddDays(OpenItemLimits.UntouchedDays);
 
     private async Task OpenAsync(

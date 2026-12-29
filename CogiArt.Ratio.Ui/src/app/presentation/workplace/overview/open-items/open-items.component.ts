@@ -4,9 +4,9 @@
  * The list "Still open" of the start page: what waits in Dictor and Auditus as they said themselves, with "Done" and "Not needed any
  * more" per line, below it what is no longer followed (with undo) and how each app was read. Texts of the apps are shown as plain text;
  * only Dictor's lines have a link, built by the server. A click here changes nothing in the other apps, and the page says so.
- * @param ownRows - Ratio's own open things (conversations that wait or have to be checked), shown first and without buttons
+ * @param ownRows - Ratio's own open things (conversations that wait or have to be checked), shown first and without buttons; null while they are not known
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { KcOverviewListComponent, KcOverviewRow } from '@cogiart/common/overview';
@@ -43,7 +43,10 @@ export class OpenItemsComponent {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly ownRows = input<readonly KcOverviewRow[]>([]);
+  readonly ownRows = input<readonly KcOverviewRow[] | null>([]);
+
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private turn = 0;
 
   protected readonly language = uiLanguage();
   protected readonly list = signal<OpenItems | null>(null);
@@ -62,7 +65,7 @@ export class OpenItemsComponent {
   protected readonly hiddenCount = computed(() => (this.list()?.open.length ?? 0) - this.rows().length);
   protected readonly nothingOpen = computed(() => {
     const list = this.list();
-    return list !== null && list.open.length === 0 && this.ownRows().length === 0 && list.sources.some((source) => source.state === OPEN_ITEM_READ);
+    return list !== null && list.open.length === 0 && this.ownRows()?.length === 0 && list.sources.some((source) => source.state === OPEN_ITEM_READ);
   });
 
   private readonly numbers = computed(() => {
@@ -76,21 +79,37 @@ export class OpenItemsComponent {
   }
 
   reload(): void {
+    if (this.busy()) return;
+
+    const turn = ++this.turn;
     this.service
       .read()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (list) => this.show(list), error: () => this.failed.set(true) });
+      .subscribe({
+        next: (list) => {
+          if (turn === this.turn) this.show(list);
+        },
+        error: () => {
+          if (turn === this.turn) this.failed.set(true);
+        },
+      });
   }
 
+  /** The buttons of the line go away with it, so the focus moves to the heading. */
   protected decide(item: OpenItem, decision: OpenItemDecision): void {
     if (this.busy()) return;
 
+    this.turn++;
     this.busy.set(true);
     this.service
       .decide(item.id, decision)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (list) => this.show(list),
+        next: (list) => {
+          this.busy.set(false);
+          this.show(list);
+          this.heading().nativeElement.focus({ preventScroll: true });
+        },
         error: () => {
           this.busy.set(false);
           this.failed.set(true);
@@ -121,7 +140,10 @@ export class OpenItemsComponent {
 
   protected sourceTime(source: OpenItemSourceState): string {
     if (source.readUtc === null) return '';
-    return new Intl.DateTimeFormat(this.language(), { hour: '2-digit', minute: '2-digit' }).format(new Date(source.readUtc));
+    const read = new Date(source.readUtc);
+    const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+    const today = read.toDateString() === new Date().toDateString();
+    return new Intl.DateTimeFormat(this.language(), today ? time : { day: '2-digit', month: '2-digit', ...time }).format(read);
   }
 
   private shown(item: OpenItem, text: string): string {
@@ -132,6 +154,5 @@ export class OpenItemsComponent {
   private show(list: OpenItems): void {
     this.list.set(list);
     this.failed.set(false);
-    this.busy.set(false);
   }
 }

@@ -2,7 +2,6 @@
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>What the app itself said about an entry. Only <see cref="Ended"/>, read explicitly, ends a line.</summary>
 public enum SourceEntryState
 {

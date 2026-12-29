@@ -17,20 +17,21 @@ public class ToolCallPathGuardTests
 
     [Test]
     public void Only_the_run_loop_and_the_reader_of_the_open_list_call_a_tool() =>
-        SourceTokenScan.ScanApi(["CallToolAsync"], ["../common/", "Application/Orchestration/OrchestrationRunLoop.cs", OpenListReader]).ShouldBeEmpty();
+        SourceTokenScan.ScanApi(["CallToolAsync", "PollJobAsync"], ["../common/", "Application/Orchestration/OrchestrationRunLoop.cs", OpenListReader]).ShouldBeEmpty();
 
     [Test]
     public void The_reader_of_the_open_list_names_exactly_its_three_reading_tools()
     {
         var source = File.ReadAllText(Path.Combine(RepositoryPaths.ApiRoot(), OpenListReader));
 
-        Regex.Matches(source, @"Choose\(stored, apps, catalog, RatioKnownApps\.\w+, (\w+\.\w+)\)|, (AuditusNoteProtocol\.Get\w+)\)")
-            .Select(match => match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value)
+        Regex.Matches(source, @"catalog, [\w.!]+, (\w+\.\w+)").Select(match => match.Groups[1].Value)
             .ShouldBe(["DictorListProtocol.ListDrafts", "AuditusNoteProtocol.ListNotes", "AuditusNoteProtocol.GetNote"], ignoreOrder: true);
+        Regex.Count(source, @"\b(Tool|Choose)\(").ShouldBe(6, "two definitions, two calls of Choose, one of Tool in it and one for get_note");
         Regex.Matches(source, @"CallToolAsync\(\s*(\w+)\.ToolKey").Select(match => match.Groups[1].Value)
             .ShouldBe(["list", "list", "single"]);
         Regex.Count(source, "CallToolAsync").ShouldBe(3);
-        foreach (var forbidden in new[] { "ConfirmAsync", "GetDraft", "CreateDraft", "ReviseDraft", "GetWritingResult", "PollAsync" })
+        Regex.Count(source, @"(?m)^(?!\s*///).*?""[^""]*""").ShouldBe(1, "the log message is the only text; a tool is named by its constant");
+        foreach (var forbidden in new[] { "ConfirmAsync", "PollJobAsync", "DictorJobProtocol", "GetDraft" })
         {
             source.ShouldNotContain(forbidden);
         }

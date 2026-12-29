@@ -114,9 +114,11 @@ export class OverviewPageComponent {
     this.languageChange();
     return latestConversations(this.conversations() ?? []).map((entry) => this.conversationRow(entry));
   });
-  protected readonly openConversationRows = computed<readonly KcOverviewRow[]>(() => {
+  protected readonly openConversationRows = computed<readonly KcOverviewRow[] | null>(() => {
     this.languageChange();
-    const conversations = this.conversations() ?? [];
+    const conversations = this.conversations();
+    if (conversations === null) return null;
+
     return [...waitingConversations(conversations), ...conversationsToCheck(conversations)].map((entry) => this.conversationRow(entry));
   });
   protected readonly suggestionRows = computed<readonly KcOverviewRow[]>(() => {

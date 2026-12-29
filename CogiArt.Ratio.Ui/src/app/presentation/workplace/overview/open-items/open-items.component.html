@@ -1,5 +1,5 @@
 <section class="open-items" aria-labelledby="ratio-open-items-title">
-  <h2 class="open-items-title" id="ratio-open-items-title">{{ 'ratio.open-items.title' | translate }}</h2>
+  <h2 class="open-items-title" id="ratio-open-items-title" tabindex="-1" #heading>{{ 'ratio.open-items.title' | translate }}</h2>
   <p class="open-items-hint">{{ 'ratio.open-items.hint' | translate }}</p>
 
   @if (failed()) {
@@ -9,8 +9,10 @@
     </p>
   }
 
-  @if (ownRows().length > 0) {
-    <kc-overview-list class="open-items-own" [rows]="ownRows()" />
+  @if (ownRows(); as own) {
+    @if (own.length > 0) {
+      <kc-overview-list class="open-items-own" [rows]="own" />
+    }
   }
 
   @if (list(); as items) {

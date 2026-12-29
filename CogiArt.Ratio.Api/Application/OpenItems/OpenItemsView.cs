@@ -2,7 +2,6 @@
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// The list "Still open".
 /// </summary>

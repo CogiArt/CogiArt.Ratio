@@ -116,6 +116,47 @@ public class OpenItemStoreTests
     }
 
     [Test]
+    public async Task Undo_keeps_a_line_until_after_its_deadline()
+    {
+        var due = new DateOnly(2027, 6, 1);
+        await NoteAsync(SourceEntryState.Open, due);
+        await DecideAsync(OpenItemDecision.Done);
+        await DecideAsync(OpenItemDecision.Undo);
+
+        _clock.Now = new DateTimeOffset(2027, 6, 14, 0, 0, 0, TimeSpan.Zero);
+        await NoteAsync(SourceEntryState.Open, due);
+        (await SingleAsync()).End.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task The_last_day_of_the_calendar_is_a_deadline_like_any_other()
+    {
+        await NoteAsync(SourceEntryState.Open, DateOnly.MaxValue);
+
+        (await SingleAsync()).DueOn.ShouldBe(DateOnly.MaxValue);
+        await DecideAsync(OpenItemDecision.Done);
+        (await DecideAsync(OpenItemDecision.Undo)).ShouldBe(OpenItemOutcome.Decided);
+    }
+
+    [Test]
+    public async Task What_the_owner_put_away_is_kept_while_its_app_is_away_and_while_a_note_can_come_back()
+    {
+        var note = Entry(SourceEntryState.Open);
+        await NoteAsync(new SourceRead(OpenItemSource.Auditus, OpenItemReadState.Read, Start.UtcDateTime, [note]));
+        await DecideAsync(OpenItemDecision.NotNeeded);
+        var nothing = new SourceRead(OpenItemSource.Auditus, OpenItemReadState.Read, Start.UtcDateTime, []);
+
+        _clock.Now = Start.AddDays(60);
+        await NoteAsync(nothing);
+        (await SingleAsync()).End.ShouldBe(OpenItemEnd.NotNeeded);
+        _clock.Now = Start.AddDays(200);
+        await NoteAsync(nothing with { State = OpenItemReadState.NotReached });
+        (await SingleAsync()).End.ShouldBe(OpenItemEnd.NotNeeded);
+        await NoteAsync(nothing);
+        (await ListAsync()).ShouldBeEmpty();
+    }
+
+    [Test]
     public async Task A_deadline_long_past_makes_no_line()
     {
         await NoteAsync(SourceEntryState.Open, new DateOnly(2026, 12, 20));

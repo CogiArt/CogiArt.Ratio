@@ -22,7 +22,7 @@ public class OpenItemIsolationGuardTests
     ];
 
     private static readonly string[] ModelNames =
-        ["Llm", "LLM", "Prompt", "OrchestrationRun", "OrchestrationService", "HistorySnapshot", "AddHistory", "MemoryPass", "MemoryItem", "ConversationRun"];
+        ["Llm", "LLM", "Prompt", "OrchestrationRun", "OrchestrationService", "RunStore", "HistorySnapshot", "AddHistory", "MemoryPass", "MemoryItem", "ConversationRun"];
 
     [Test]
     public void Nothing_outside_the_list_names_it()
@@ -41,7 +41,8 @@ public class OpenItemIsolationGuardTests
     {
         var files = RepositoryPaths.OwnApiSourceFiles().Select(RepositoryPaths.Relative)
             .Where(path => path.StartsWith("Application/OpenItems/", StringComparison.Ordinal)
-                || path.StartsWith("Infrastructure/Persistence/OpenItems/", StringComparison.Ordinal))
+                || path.StartsWith("Infrastructure/Persistence/OpenItems/", StringComparison.Ordinal)
+                || path.StartsWith("Presentation/Endpoints/OpenItem", StringComparison.Ordinal))
             .ToList();
 
         files.Count.ShouldBeGreaterThan(10);

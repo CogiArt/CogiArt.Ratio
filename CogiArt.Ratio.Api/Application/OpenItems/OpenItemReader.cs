@@ -11,7 +11,6 @@ using CogiArt.Ratio.Api.Domain.OpenItems;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// The one place beside the run loop that calls a tool of another app (<c>ToolCallPathGuardTests</c>). It calls exactly <c>list_drafts</c>,
 /// <c>list_notes</c> and <c>get_note</c>, only when the owner set the tool to run without asking and it only reads, through the library's own
@@ -116,13 +115,28 @@ public sealed class OpenItemReader(
         var hasMore = false;
         foreach (var arguments in Lists(DateOnly.FromDateTime(Now())))
         {
-            var result = await run.CallToolAsync(list.ToolKey, arguments, cancellationToken);
-            if (AuditusNotes.ReadList(result) is not { } page)
+            (IReadOnlyList<SourceEntry> Entries, bool HasMore)? read = null;
+            foreach (var take in OpenItemLimits.NotesPerList)
+            {
+                arguments[AuditusNoteProtocol.TakeArgument] = take;
+                var result = await run.CallToolAsync(list.ToolKey, arguments, cancellationToken);
+                read = AuditusNotes.ReadList(result, take);
+                if (read is not null)
+                {
+                    TakeNames(result);
+                }
+
+                if (read is not null || result.Outcome != McpClientCallOutcome.Ok)
+                {
+                    break;
+                }
+            }
+
+            if (read is not { } page)
             {
                 return null;
             }
 
-            TakeNames(result);
             hasMore |= page.HasMore;
             foreach (var entry in page.Entries)
             {
@@ -134,8 +148,18 @@ public sealed class OpenItemReader(
         {
             foreach (var id in notesToAsk.Where(id => !entries.ContainsKey(id)).Take(OpenItemLimits.NotesReadSingly).ToList())
             {
-                var result = await run.CallToolAsync(
-                    single.ToolKey, new JsonObject { [AuditusNoteProtocol.IdArgument] = id.ToString() }, cancellationToken);
+                McpClientCallResult result;
+                try
+                {
+                    result = await run.CallToolAsync(
+                        single.ToolKey, new JsonObject { [AuditusNoteProtocol.IdArgument] = id.ToString() }, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    // The time is up; the lists already read still count.
+                    break;
+                }
+
                 if (AuditusNotes.ReadOne(result, id) is { } entry)
                 {
                     TakeNames(result);
@@ -171,7 +195,6 @@ public sealed class OpenItemReader(
         [AuditusNoteProtocol.StateArgument] = AuditusNoteProtocol.OpenValue,
         [filter] = value,
         [AuditusNoteProtocol.ReceivedSinceArgument] = since,
-        [AuditusNoteProtocol.TakeArgument] = OpenItemLimits.NotesPerList,
     };
 
     private DateTime Now() => clock.GetUtcNow().UtcDateTime;

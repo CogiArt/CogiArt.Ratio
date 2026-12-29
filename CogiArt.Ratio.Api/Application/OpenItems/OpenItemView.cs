@@ -4,7 +4,6 @@ using CogiArt.Ratio.Api.Domain.OpenItems;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// One line of the page. Title and detail are the app's text, shown as plain text; both are null when the app did not give them this time.
 /// </summary>

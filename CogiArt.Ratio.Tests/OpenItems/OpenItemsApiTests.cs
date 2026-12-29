@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CogiArt.Common.Api.Mcp.Tools;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Ratio.Api.Application.OpenItems;
 using CogiArt.Ratio.Tests.Integration;
@@ -26,6 +27,7 @@ public class OpenItemsApiTests
 {
     private const string ListPath = "/api/open-items";
     private const string Sentinel = "Sentinelword";
+    private const int AuditusCut = 8_000;
     private const string Token = "NAME-0412";
     private const string Name = "Vera Sentinelname";
     private readonly Guid _order = Guid.NewGuid();
@@ -89,10 +91,14 @@ public class OpenItemsApiTests
 
         bed.Llm.AllText.ShouldContain("What is still open?");
         await using var context = TestDatabase.CreateContext();
-        (await context.Database.SqlQuery<string>($"SELECT coalesce(string_agg(o::text, ' '), '') AS \"Value\" FROM open_items o").SingleAsync())
-            .ShouldNotContain("Sentinel");
-        (await context.Database.SqlQuery<string>($"SELECT coalesce(string_agg(c::text, ' '), '') AS \"Value\" FROM mcp_client_call c").SingleAsync())
-            .ShouldNotContain("Sentinel");
+        foreach (var table in new[]
+            { "open_items", "mcp_client_call", "conversation_runs", "action_runs", "action_calls", "action_call_arguments", "memory_items", "memory_candidates" })
+        {
+#pragma warning disable EF1002 // The names above are constants of this test.
+            var rows = await context.Database.SqlQueryRaw<string>($"SELECT coalesce(string_agg(t::text, ' '), '') AS \"Value\" FROM {table} t").SingleAsync();
+#pragma warning restore EF1002
+            rows.ShouldNotContain("Sentinel", customMessage: table);
+        }
     }
 
     [Test]
@@ -111,6 +117,32 @@ public class OpenItemsApiTests
         var ended = (await LaterAsync(bed)).GetProperty("ended").EnumerateArray().ToList().ShouldHaveSingleItem();
         ended.GetProperty("end").GetString().ShouldBe("ReadDone");
         ended.GetProperty("title").GetString().ShouldBe(Token + " " + Sentinel);
+    }
+
+    [Test]
+    public async Task A_list_too_long_for_one_answer_is_asked_for_again_and_shorter()
+    {
+        await using var bed = await StartAsync();
+        await using var auditus = await PairedAuditus.PairAsync(bed, request =>
+        {
+            _calls.Add(request);
+            var take = request.Arguments!["take"].GetInt32();
+            var notes = Enumerable.Range(0, take).Select(_ =>
+            {
+                var note = OpenItemSamples.Note(Guid.NewGuid());
+                note["gist"] = new string('x', 2000);
+                return (JsonNode?)note;
+            });
+            var text = McpUntrustedFrame.Wrap(OpenItemSamples.Notes(true, [.. notes])).ToJsonString();
+            return FakeAppPeer.Text(text.Length <= AuditusCut ? text : text[..AuditusCut] + " [result truncated]");
+        });
+
+        var list = await ReadAsync(bed);
+
+        _calls.Where(call => call.Name == "list_notes").Select(call => call.Arguments!["take"].GetInt32()).ShouldBe([10, 5, 2, 10, 5, 2]);
+        list.GetProperty("open").EnumerateArray().Count(item => item.GetProperty("source").GetString() == "Auditus").ShouldBe(4);
+        var source = list.GetProperty("sources")[1];
+        (source.GetProperty("state").GetString(), source.GetProperty("hasMore").GetBoolean()).ShouldBe(("Read", true));
     }
 
     [Test]

@@ -9,13 +9,14 @@ using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// Opens the frames around an app's answer for Ratio's own code: the data of an answer that is Ok, no error and not cut; anything else is null,
-/// so it counts as not read. Texts are cut to one visible line.
+/// so it counts as not read. Texts are cut to one visible line, between two words, so no placeholder is torn.
 /// </summary>
 internal static class UntrustedAnswer
 {
+    private const string Ellipsis = "…";
+
     private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
 
     /// <param name="result">The end of the call</param>
@@ -51,7 +52,23 @@ internal static class UntrustedAnswer
     /// <param name="node">The text of the app</param>
     internal static string? Line(JsonNode? node)
     {
-        var line = TextSanitizer.Clean(TextSanitizer.RemoveFormatCharacters(Text(node)), OpenItemLimits.TextMaxChars, allowLineBreaks: false).Trim();
+        var line = TextSanitizer.Clean(TextSanitizer.RemoveFormatCharacters(Text(node)), OpenItemLimits.TextMaxChars + 1, allowLineBreaks: false).Trim();
+        if (line.Length > OpenItemLimits.TextMaxChars)
+        {
+            var end = line.LastIndexOf(' ', OpenItemLimits.TextMaxChars - 1);
+            line = line[..(end > 0 ? end : OpenItemLimits.TextMaxChars - 1)] + Ellipsis;
+        }
+
         return line.Length == 0 ? null : line;
+    }
+
+    /// <summary>The entries, or null when one could not be read, one came twice or there are more than were asked for.</summary>
+    /// <param name="entries">The entries as read</param>
+    /// <param name="asked">How many were asked for</param>
+    internal static IReadOnlyList<SourceEntry>? Whole(IEnumerable<SourceEntry?> entries, int asked)
+    {
+        var read = entries.ToList();
+        var whole = read.OfType<SourceEntry>().ToList();
+        return whole.Count == read.Count && whole.Count <= asked && whole.DistinctBy(entry => entry.ExternalId).Count() == whole.Count ? whole : null;
     }
 }

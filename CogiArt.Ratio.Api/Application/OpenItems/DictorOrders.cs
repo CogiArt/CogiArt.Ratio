@@ -7,7 +7,6 @@ using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Api.Application.OpenItems;
 
-
 /// <summary>
 /// Reads Dictor's list of orders for "Still open". Open: the latest draft waits for the release, or Dictor waits for an answer. Ended: the order or its
 /// latest draft is released, or that draft is discarded and Dictor waits for nothing. Anything else is unclear and changes nothing. An
@@ -20,13 +19,9 @@ internal static class DictorOrders
     /// <returns>The entries, or null when the answer cannot be read as a whole</returns>
     internal static IReadOnlyList<SourceEntry>? Read(McpClientCallResult result, string? webBase)
     {
-        if (UntrustedAnswer.DataOf(result) is not JsonArray orders)
-        {
-            return null;
-        }
-
-        var entries = orders.Select(order => Entry(order as JsonObject, webBase)).ToList();
-        return entries.Contains(null) ? null : entries.OfType<SourceEntry>().ToList();
+        return UntrustedAnswer.DataOf(result) is JsonArray orders
+            ? UntrustedAnswer.Whole(orders.Select(order => Entry(order as JsonObject, webBase)), OpenItemLimits.DictorOrders)
+            : null;
     }
 
     private static SourceEntry? Entry(JsonObject? order, string? webBase)
@@ -65,10 +60,10 @@ internal static class DictorOrders
             return SourceEntryState.Open;
         }
 
-        return draft switch
+        return (order, draft) switch
         {
-            DictorOrderStates.DraftAwaitingRelease => SourceEntryState.Open,
-            DictorOrderStates.DraftReleased or DictorOrderStates.DraftDiscarded => SourceEntryState.Ended,
+            (DictorOrderStates.OrderOpen, DictorOrderStates.DraftAwaitingRelease) => SourceEntryState.Open,
+            (DictorOrderStates.OrderOpen, DictorOrderStates.DraftReleased or DictorOrderStates.DraftDiscarded) => SourceEntryState.Ended,
             _ => SourceEntryState.Unclear,
         };
     }

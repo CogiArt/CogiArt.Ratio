@@ -1380,13 +1380,17 @@ taking or giving text.**
   only; Auditus is read only over a connection with `ReachesOutside == false`, because ids from its answer go back to it.
 - **Only an end the app stated itself ends a line** (`Released`, `Discarded`; `Done`, `SteppedBack`). An entry that is missing, an app that is away,
   an answer that failed, was cut or cannot be read as a whole, and an unknown state change nothing. Followed notes the lists no longer hold are asked for
-  one by one (20 per read). The page says per app when it was last read.
+  one by one (10 per read). The page says per app when it was last read.
 - `open_items` (migration `OpenItems`, only adds) holds **no text**: ids, times, the deadline, the end. Titles come fresh with each read and stay in memory
   (`OpenItemReadCache`, a singleton): one read at a time and at most one a minute, also because the library holds 32 runs per owner
-  and a waiting confirmation card must not be pushed out.
+  and a waiting confirmation card must not be pushed out. A click answers from the last read.
+- Auditus cuts an answer at 12 000 characters and the JSON is then broken, so Ratio asks for 10 notes per list and, when the answer cannot
+  be read, for 5 and for 2. An answer with an entry twice or with more than was asked for counts as not read.
+- **Dictor shows Ratio only what its token may see.** The token of the setup carries `own-orders`: only orders Ratio began. A draft made in
+  Dictor itself is missing, and the page says so.
 - A line runs out 14 days after its deadline, without one after 30 days, and then says that Ratio does not know whether it is done. The owner's click
-  holds even while the app still says "open". Ended lines are shown and counted for 30 days, then deleted once the app no longer
-  lists them as open. An end the app stated cannot be undone (`409`).
+  holds even while the app still says "open". Ended lines are shown and counted for 30 days, then deleted after a read of their app that
+  no longer lists them as open (a note also only when it is older than the lists reach, so it cannot come back). An end the app stated cannot be undone (`409`).
 - The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
 - Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
   session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.

@@ -13,6 +13,7 @@ public static class DictorOrderStates
     public const string LimitArgument = "limit";
     public const string AllValue = "all";
 
+    public const string OrderOpen = "Open";
     public const string OrderReleased = "Released";
     public const string OrderAwaitingAnswer = "AwaitingAnswer";
     public const string DraftAwaitingRelease = "AwaitingRelease";
