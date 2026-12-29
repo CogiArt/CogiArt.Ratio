@@ -253,7 +253,7 @@ public class ActionRecordApiTests
         await bed.RunAsync("Go");
         await bed.IdleAsync();
         var archive = bed.Factory.Services.GetRequiredService<IConversationArchive>();
-        await AgeAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '6 days'");
+        await AgeAsync("UPDATE conversation_runs SET last_message_utc = now() - interval '93 days'");
 
         await archive.DeleteExpiredAsync(CancellationToken.None);
 
