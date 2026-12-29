@@ -5,7 +5,7 @@
  * is stored and, after both, a button that withdraws the earlier entry by the existing route. Nothing has to be answered.
  * @param hint - The earlier entry and the owner's sentence it came from
  * @param withdrawn - Emits the overview the server answered with once the earlier entry is withdrawn
- * @param refused - Emits after a refusal (HTTP 409), so the page reads this run's memory part again
+ * @param missing - Emits when the earlier entry is no longer there to withdraw (HTTP 404), so the hint leaves
  * @param started - Emits when the withdrawal is sent, so a run can drop an earlier lapse notice
  * @param busy - True while the withdrawal is on its way
  * @param errorKey - The i18n key of the last refusal, or null
@@ -15,7 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
-import { isRefusal, memoryErrorKey } from '../../../../application/memory/memory-error.helper';
+import { isMissing, memoryErrorKey } from '../../../../application/memory/memory-error.helper';
 import { MemoryService } from '../../../../application/memory/memory.service';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
@@ -34,7 +34,7 @@ export class MemoryContradictionComponent {
 
   readonly hint = input.required<MemoryContradiction>();
   readonly withdrawn = output<MemoryOverview>();
-  readonly refused = output<void>();
+  readonly missing = output<void>();
   readonly started = output<void>();
   readonly busy = signal(false);
   readonly errorKey = signal<string | null>(null);
@@ -54,8 +54,8 @@ export class MemoryContradictionComponent {
         error: (error: unknown) => {
           this.busy.set(false);
           this.errorKey.set(memoryErrorKey(error));
-          if (isRefusal(error)) {
-            this.refused.emit();
+          if (isMissing(error)) {
+            this.missing.emit();
           }
         },
       });

@@ -716,8 +716,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   `AddCandidateAsync` runs inside the owner lock and repeats that check on fresh reads; a known proposal is not stored. A card made from pasted text never carries a `replacesItemId`.
 - **Direct command:** a command never withdraws an item: a `replacesItemId` on a command is not executed, the old item stays active
   and the run view lists it under `mayContradict` (across the groups only under the keyword rule of "Memory, stage 2"). The hint
-  under the stored item shows the old sentence, the old entry and then a button "Withdraw" (the item's existing route); nothing has to
-  be answered. A command that repeats a waiting PROPOSED
+  under the stored item shows the old sentence, the old entry and then a button "Withdraw the earlier entry" (the item's existing
+  route); nothing has to be answered. It stands only while the stored item is active (gone after its Undo) and leaves when the
+  withdrawal answers 404 (the earlier entry is gone). Known limit: the withdrawal does not notice an edit of the earlier entry made
+  meanwhile in another window; it withdraws the entry as it reads then. A command that repeats a waiting PROPOSED
   candidate accepts it; a waiting pasted card stays untouched and a rejected card keeps its rejection. If the repeated card is gone,
   the command is stored as a new item; a duplicate of an active item stores nothing. A command that accepts a waiting proposal counts
   neither as proposed nor as kept (candidates whose linked item has origin `OwnerCommand` are left out of the counts, design 7.5).
@@ -882,7 +884,10 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   An entry that names a listed one of the other group as replaced keeps that replacement only when a keyword of at least
   `ContradictionKeywordMinChars` (4) characters of the project or decision of the two stands in the text or the owner's sentence of
   the other (`MemoryCrossGroupHint`, the match of the selection, language-blind); else it comes without the replacement, so once the
-  new one is active both hold until the owner takes the old one back. **Known limits:** without such a shared keyword nothing tells
+  new one is active both hold until the owner takes the old one back. A keyword of several words needs all of them, in that order
+  ("Keller Transport AG" does not meet "Keller pays in 30 days"). The rule does not cover facts about the owner: a fact never carries
+  a replacement across the groups; a new project or decision can ask about an earlier fact under the rule, like about any
+  preference. **Known limits:** without such a shared keyword nothing tells
   him of the old one, neither on the card nor after a command (a name of three characters never does; a keyword that is a common
   word can ask without cause; an entry that is not listed for the pass, as an unnamed old project, is never found); and a proposed
   project or decision without a usable keyword is dropped, and the owner sees nothing of it.
@@ -997,9 +1002,11 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   kinds in de, en, fr, it (also under a run); candidate and item cards show the keywords of an anchored kind as one line; the
   Change form has a kind choice (four kinds) and one keyword field (comma or line separated; `splitKeywords` splits, the API
   cleans), required and shown only while the chosen kind is anchored; the memory page shows the kept share per kind beside the
-  total; a card that names an earlier item which is still there asks "Does only the new one hold?" (under a run with the earlier
-  sentence, on the memory page with the earlier entry) with "Only the new one", "Keep both" and "Don't remember the new one" (the page
-  keeps Change); under a run the folded list shows each item's kind and, for a selected item, "found by" its matched keywords, plus two
+  total; a waiting card that names an earlier item which is still active shows that entry and asks "Does only the new one apply now?"
+  (under a run with the earlier sentence too) with "Only the new one", "Keep both" and "Don't remember the new one" (the page keeps
+  Change, and the editor of such a card offers "Only the new one" and "Keep both" in place of Save), so nothing old is withdrawn
+  unseen. When the named item is gone (`replacesItemId` without text, or a later overview shows it as not active, `MemoryService.heard`)
+  the card does not ask and every keeping answer sends `keepBoth`; a rejected or expired card never asks; under a run the folded list shows each item's kind and, for a selected item, "found by" its matched keywords, plus two
   notices (`selectionCapped`: more matched than fit, ask more precisely; `pastedKeywordsSkipped`: pasted text named known projects or
   decisions, not used because only the owner's own words select); the summary "items applied" covers all kinds; the error helper maps
   `KeywordsInvalid`. Files: `memory-keywords.helper.ts`, the two card components, `memory-page`, `run-memory`.

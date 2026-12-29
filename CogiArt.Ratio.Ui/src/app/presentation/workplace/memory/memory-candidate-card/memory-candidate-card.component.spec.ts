@@ -4,6 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+import { MemoryService } from '../../../../application/memory/memory.service';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { anchoredCandidate, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
@@ -134,20 +135,79 @@ describe('MemoryCandidateCardComponent', () => {
     expect(question.textContent).toContain('ratio.memory.replace.question-short');
     expect(labels(element)).toEqual(['ratio.memory.replace.only-new', 'ratio.memory.replace.keep-both', 'ratio.memory.change', 'ratio.memory.replace.not-new']);
     expect(render().element.querySelector('.ratio-memory-replaces')).toBeNull();
+  });
+
+  it('shows the entry as the card was read, not as an older overview had it, and does not revive a gone one', () => {
+    TestBed.inject(MemoryService).counted(memoryOverview([memoryItem()]));
+
+    const fresh = render(replacing({ replacesText: 'Address customers by first name.' })).element;
     const gone = render(replacing({ replacesText: null, replacesQuote: null })).element;
-    expect(gone.querySelector('.ratio-memory-replaces')).toBeNull();
-    expect(labels(gone)).toEqual(['ratio.memory.accept', 'ratio.memory.change', 'ratio.memory.reject']);
+
+    expect(fresh.querySelector('.ratio-memory-replaces')?.textContent).toContain('Address customers by first name.');
+    expect(gone.querySelector('.ratio-memory-replaces, .ratio-memory-keep-both')).toBeNull();
+    tap(gone, '.ratio-memory-accept');
+    const request = TestBed.inject(HttpTestingController).expectOne(decisionUrl);
+    expect(request.request.body).toEqual({ decision: 'Accept', text: null, keepBoth: true });
+    request.flush(memoryOverview());
+  });
+
+  it.each(['Rejected', 'Expired'] as const)('does not ask on a %s card', (status) => {
+    const { element } = render(replacing({ status }));
+
+    expect(element.querySelector('.ratio-memory-replaces')).toBeNull();
+    expect(labels(element)).toEqual(['ratio.memory.delete']);
+  });
+
+  it('asks no more when the earlier entry is gone, and then withdraws nothing', () => {
+    const { element } = render(replacing({ replacesText: null, replacesQuote: null }));
+    expect(element.querySelector('.ratio-memory-replaces')).toBeNull();
+    expect(labels(element)).toEqual(['ratio.memory.accept', 'ratio.memory.change', 'ratio.memory.reject']);
+
+    tap(element, '.ratio-memory-accept');
+
+    const request = TestBed.inject(HttpTestingController).expectOne(decisionUrl);
+    expect(request.request.body).toEqual({ decision: 'Accept', text: null, keepBoth: true });
+    request.flush(memoryOverview());
+  });
+
+  it('saves the text of a card whose earlier entry is gone without withdrawing anything', () => {
+    const { element, fixture } = render(replacing({ replacesText: null, replacesQuote: null }));
+    tap(element, '.ratio-memory-change');
+    fixture.detectChanges();
+
+    expect(labels(element)).toEqual(['ratio.memory.save', 'ratio.memory.cancel-edit']);
+    tap(element, '.ratio-memory-save');
+
+    const request = TestBed.inject(HttpTestingController).expectOne(decisionUrl);
+    expect(request.request.body).toMatchObject({ decision: 'Change', keepBoth: true });
+    request.flush(memoryOverview());
+  });
+
+  it.each([
+    ['.ratio-memory-save', false],
+    ['.ratio-memory-save-both', true],
+  ])('offers in the editor of an asking card both answers instead of Save: %s', (selector, keepBoth) => {
+    const { element, fixture } = render(replacing());
+    tap(element, '.ratio-memory-change');
+    fixture.detectChanges();
+
+    expect(labels(element)).toEqual(['ratio.memory.replace.only-new', 'ratio.memory.replace.keep-both', 'ratio.memory.cancel-edit']);
+    tap(element, selector);
+
+    const request = TestBed.inject(HttpTestingController).expectOne(decisionUrl);
+    expect(request.request.body).toEqual({ decision: 'Change', text: 'Keep answers short.', kind: 'Preference', textKind: 'Speech', ...(keepBoth ? { keepBoth } : {}) });
+    request.flush(memoryOverview());
   });
 
   it('asks under a run with the earlier sentence and three buttons, without the model version', () => {
     const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('en', { 'ratio.memory.replace.question': 'You said: «{{earlier}}» Only the new one?' }, true);
+    translate.setTranslation('en', { 'ratio.memory.replace.question': 'You said: «{{earlier}}» Only the new one?', 'ratio.memory.replace.entry': 'Earlier entry:' }, true);
     translate.use('en');
     const { element } = render(replacing({ keywords: ['Atlas'] }), false);
 
-    expect(element.querySelector('.ratio-memory-replaces')?.textContent?.trim()).toBe('You said: «Kunden per Sie.» Only the new one?');
+    const lines = Array.from(element.querySelectorAll('.ratio-memory-replaces p')).map((line) => line.textContent?.replace(/\s+/g, ' ').trim());
+    expect(lines).toEqual(['Earlier entry: Address customers formally.', 'You said: «Kunden per Sie.» Only the new one?']);
     expect(element.textContent).not.toContain('Keep answers short.');
-    expect(element.textContent).not.toContain('Address customers formally.');
     expect(labels(element)).toEqual(['ratio.memory.replace.only-new', 'ratio.memory.replace.keep-both', 'ratio.memory.replace.not-new']);
   });
 

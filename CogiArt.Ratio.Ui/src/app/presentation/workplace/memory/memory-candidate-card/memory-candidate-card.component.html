@@ -74,15 +74,15 @@
   @if (onPage() && !editing() && candidate().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
-  @if (candidate().replacesText; as replaced) {
-    @if (onPage()) {
-      <div class="ratio-memory-replaces">
-        <p><span class="ratio-memory-original-label">{{ 'ratio.memory.replace.entry' | translate }}</span>&ngsp;{{ replaced }}</p>
+  @if (earlier(); as earlier) {
+    <div class="ratio-memory-replaces">
+      <p><span class="ratio-memory-original-label">{{ 'ratio.memory.replace.entry' | translate }}</span>&ngsp;{{ earlier.text }}</p>
+      @if (!onPage() && earlier.quote) {
+        <p>{{ 'ratio.memory.replace.question' | translate: { earlier: earlier.quote } }}</p>
+      } @else {
         <p>{{ 'ratio.memory.replace.question-short' | translate }}</p>
-      </div>
-    } @else {
-      <p class="ratio-memory-replaces">{{ 'ratio.memory.replace.question' | translate: { earlier: candidate().replacesQuote || replaced } }}</p>
-    }
+      }
+    </div>
   }
   @if (errorKey(); as key) {
     <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-error-' + candidate().id">{{ key | translate }}</p>
@@ -99,10 +99,17 @@
       </button>
     } @else if (editing()) {
       <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()"
-        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.save' | translate), text: cardLabel() }"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ((asks() ? 'ratio.memory.replace.only-new' : 'ratio.memory.save') | translate), text: cardLabel() }"
       >
-        {{ 'ratio.memory.save' | translate }}
+        {{ (asks() ? 'ratio.memory.replace.only-new' : 'ratio.memory.save') | translate }}
       </button>
+      @if (asks()) {
+        <button type="button" class="btn btn-secondary btn-sm ratio-memory-save-both" [disabled]="busy() || !canSave()" (click)="save(true)"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.replace.keep-both' | translate), text: cardLabel() }"
+        >
+          {{ 'ratio.memory.replace.keep-both' | translate }}
+        </button>
+      }
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-cancel" [disabled]="busy()" (click)="closeEdit()"
         [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.cancel-edit' | translate), text: cardLabel() }"
       >

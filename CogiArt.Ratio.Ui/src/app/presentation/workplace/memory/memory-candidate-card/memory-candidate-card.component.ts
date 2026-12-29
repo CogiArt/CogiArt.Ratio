@@ -4,7 +4,7 @@
  * A memory candidate as a card. Under a run it shows only the owner's sentence with the buttons yes and no (a pasted command also its
  * pasted text; Change only when the entry cannot be kept as it is) and says that it can go to the AI provider, for a project or decision that the owner's sentence goes too. On the memory page it shows the kind, the English text for the model, folded (or, for a
  * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
- * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. A card that names an earlier entry which is still there asks one question, whether only the new one holds (with the earlier sentence under a run, with the earlier entry on the memory page), and offers only the new one (the earlier one is withdrawn), keep both, and not the new one. The
+ * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. A waiting card that names an earlier entry which is still there shows that entry and asks one question, whether only the new one holds (under a run with the earlier sentence), and offers only the new one (the earlier one is withdrawn), keep both, and not the new one; its editor offers the first two in place of Save. When the named entry is gone, the card does not ask and whatever keeps the new one withdraws nothing. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
  * @param alongside - Under a run: further candidates of the same sentence; the card shows what each is remembered as, and one yes or no goes for all that is still open
@@ -13,7 +13,8 @@
  * @param declined - Emits before changed when the owner said no
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
  * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
- * @param asks - True when the card names an earlier entry that is still there
+ * @param earlier - The entry the card asks about, as last heard: null without one, when it is gone, and on a rejected or expired card
+ * @param asks - True when there is such an entry
  * @param refused - Emits after any other refusal (HTTP 409), so a card under a run can read its run's memory part again
  * @param lapsed - Emits when the decision was refused because the replaced item changed, so a run keeps the notice after the card is gone
  * @param started - Emits when a decision is sent, so a run can drop an earlier lapse notice
@@ -37,7 +38,7 @@ import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/fr
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { concat, last, Observable, tap } from 'rxjs';
-import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision } from '../../../../domain/constants/memory.constants';
+import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision } from '../../../../domain/constants/memory.constants';
 import { MemoryChange } from '../../../../domain/models/memory/memory-change.interface';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
@@ -109,7 +110,17 @@ export class MemoryCandidateCardComponent implements OnInit {
     goesAlongKey(this.editing() ? [this.kindDraft()] : this.open().map((candidate) => candidate.kind)),
   );
   readonly cardLabel = computed(() => (this.onPage() && this.candidate().proposedText.trim()) || this.candidate().originQuote);
-  readonly asks = computed(() => !!this.candidate().replacesText);
+  private readonly named = computed(() => {
+    const { replacesItemId, replacesText, replacesQuote } = this.candidate();
+    // What was heard may be older than the card, so it only takes an entry away and never says how one reads.
+    const item = this.service.heard()?.items.find((entry) => entry.id === replacesItemId);
+    if (item && item.status !== ITEM_ACTIVE) return null;
+    return replacesText ? { text: replacesText, quote: replacesQuote } : null;
+  });
+  readonly earlier = computed(() => (this.rejected() ? null : this.named()));
+  readonly asks = computed(() => this.earlier() !== null);
+  // Without keepBoth the server would let the card lapse, because there is nothing left to withdraw.
+  private readonly lostEntry = computed(() => !!this.candidate().replacesItemId && this.named() === null);
   readonly acceptKey = computed(() => (this.asks() ? 'ratio.memory.replace.only-new' : this.onPage() ? 'ratio.memory.accept' : 'ratio.memory.yes'));
   readonly rejectKey = computed(() => (this.asks() ? 'ratio.memory.replace.not-new' : this.onPage() ? 'ratio.memory.reject' : 'ratio.memory.no'));
 
@@ -120,7 +131,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   }
 
   accept(): void {
-    this.send(this.decideAll(ACCEPT, (candidate) => this.kept.emit(candidate.proposedText)));
+    this.send(this.decideAll(ACCEPT, (candidate) => this.kept.emit(candidate.proposedText), this.lostEntry() ? { keepBoth: true } : null));
   }
 
   keepBoth(): void {
@@ -175,9 +186,13 @@ export class MemoryCandidateCardComponent implements OnInit {
     this.keywordsDraft.set((event.target as HTMLTextAreaElement).value);
   }
 
-  save(): void {
+  save(keepBoth = false): void {
     const keywords = this.anchoredDraft() ? { keywords: splitKeywords(this.keywordsDraft()) } : {};
-    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords }), () => this.kept.emit(this.draft()));
+    const keeping = keepBoth || this.lostEntry() ? { keepBoth: true } : {};
+    this.send(
+      this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords, ...keeping }),
+      () => this.kept.emit(this.draft()),
+    );
   }
 
   reject(): void {

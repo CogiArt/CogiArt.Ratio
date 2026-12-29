@@ -35,8 +35,11 @@ public class MemoryKeepBothApiTests
         var old = await SeedItemAsync("Meier gets 10 percent.", oldKind);
         var candidate = await SeedCandidateAsync("Meier gets 12 percent.", newKind, old);
 
-        await OkAsync(await DecideAsync(bed, candidate, new { decision = "Accept" }));
+        var overview = await OkAsync(await DecideAsync(bed, candidate, new { decision = "Accept" }));
 
+        // A card still on screen learns from this answer that the earlier entry is gone, so it has to stay listed.
+        overview.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == old)
+            .GetProperty("status").GetString().ShouldBe(nameof(MemoryItemStatus.Withdrawn));
         var items = await ItemsAsync();
         var replaced = items.Single(item => item.Id == old);
         var stored = items.Single(item => item.Id != old);
@@ -117,6 +120,19 @@ public class MemoryKeepBothApiTests
         await OkAsync(await DecideAsync(bed, candidate, new { decision = "Change", text = "Meier gets 13 percent.", keepBoth = true }));
 
         (await ItemsAsync()).Count(item => item.Status == MemoryItemStatus.Active).ShouldBe(2);
+    }
+
+    [Test]
+    public async Task A_change_with_keep_both_works_when_the_earlier_entry_is_already_gone()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await SeedItemAsync("Meier gets 10 percent.", MemoryKind.Rule);
+        var candidate = await SeedCandidateAsync("Meier gets 12 percent.", MemoryKind.Rule, old);
+        await ChangeOldAsync(bed, old, withdrawn: true);
+
+        await OkAsync(await DecideAsync(bed, candidate, new { decision = "Change", text = "Meier gets 13 percent.", keepBoth = true }));
+
+        (await ItemsAsync()).Single(item => item.Status == MemoryItemStatus.Active).Text.ShouldBe("Meier gets 13 percent.");
     }
 
     [Test]

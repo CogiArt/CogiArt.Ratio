@@ -861,9 +861,9 @@ public class MemoryPassTests
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var old = await ProjectAsync(bed, "Meier gets 10 percent.", "Meier");
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(MarkerReplacing("merk dir das", 1, old.Id))));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(MarkerReplacing("merk dir das zu Meier", 1, old.Id))));
 
-        var result = await PassAsync(bed, [[Speech("merk dir das Meier"), Pasted("Meier gets 12 percent.")]]);
+        var result = await PassAsync(bed, [[Speech("merk dir das zu Meier"), Pasted("Meier gets 12 percent.")]]);
 
         var card = result.Offered.ShouldHaveSingleItem();
         (await CandidateAsync(card.Id)).ReplacesItemId.ShouldBeNull();

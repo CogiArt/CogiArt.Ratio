@@ -1430,6 +1430,30 @@ describe('MainPageComponent', () => {
       return rendered;
     }
 
+    const naming = (id: string, proposedText: string) =>
+      memoryCandidate({ id, proposedText, originQuote: proposedText, replacesItemId: ITEM_ID, replacesText: 'Address customers formally.' });
+
+    it('asks no more on any other card once the earlier entry is withdrawn, also under another run, and keeps them savable', () => {
+      const { fixture, element } = render();
+      fixture.componentInstance.runs.set([
+        answeredRun({ state: 'Done', offered: [naming(CANDIDATE_ID, 'First.'), naming(OTHER_ID, 'Second.')] }),
+        { ...answeredRun({ state: 'Done', offered: [naming('third', 'Third.')] }), id: OTHER_ID },
+      ]);
+      fixture.detectChanges();
+      const controller = TestBed.inject(HttpTestingController);
+
+      (element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
+      controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
+      fixture.detectChanges();
+
+      expect(element.querySelectorAll('ratio-memory-candidate-card')).toHaveLength(2);
+      expect(element.querySelector('.ratio-memory-replaces, .ratio-memory-keep-both')).toBeNull();
+      (element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
+      const second = controller.expectOne(`/api/memory/candidates/${OTHER_ID}/decision`);
+      expect(second.request.body).toEqual({ decision: 'Accept', text: null, keepBoth: true });
+      second.flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
+    });
+
     const takeBack = (element: HTMLElement) => element.querySelector('.ratio-memory-contradiction-withdraw') as HTMLButtonElement;
 
     it('names the earlier sentence and the earlier entry, and only after them offers to take it back', () => {
@@ -1440,7 +1464,7 @@ describe('MainPageComponent', () => {
       expect(notice.textContent).toContain('Kunden duzen.');
       expect(notice.textContent).toContain('Address customers informally.');
       const text = notice.textContent ?? '';
-      expect(text.indexOf('ratio.memory.withdraw')).toBeGreaterThan(text.indexOf('Address customers informally.'));
+      expect(text.indexOf('ratio.memory.contradiction-withdraw')).toBeGreaterThan(text.indexOf('Address customers informally.'));
     });
 
     it('takes the earlier entry back with one click, says so and keeps saying it when the run is read again', () => {
@@ -1459,16 +1483,51 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.ratio-run-memory-contradiction-withdrawn')?.textContent).toContain('ratio.memory.contradiction-withdrawn');
     });
 
-    it('shows the error text when taking it back is refused and keeps the button', () => {
+    it('shows the error text when taking it back fails and keeps the button', () => {
       const { fixture, element } = renderHint();
 
       takeBack(element).click();
-      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(null, { status: 404, statusText: 'Not Found' });
+      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
-      expect(element.querySelector('.ratio-run-memory-contradiction .ratio-memory-error')?.textContent).toContain('ratio.memory.error.not-found');
+      expect(element.querySelector('.ratio-run-memory-contradiction .ratio-memory-error')?.textContent).toContain('ratio.memory.error.failed');
       expect(takeBack(element).disabled).toBe(false);
       expect(element.querySelector('.ratio-run-memory-contradiction-withdrawn')).toBeNull();
+    });
+
+    it('reads the run again and drops the hint when the earlier entry is already gone', () => {
+      const { fixture, element } = renderHint();
+      const controller = TestBed.inject(HttpTestingController);
+
+      takeBack(element).click();
+      controller.expectOne('/api/memory/items/old/withdraw').flush(null, { status: 404, statusText: 'Not Found' });
+      fixture.detectChanges();
+
+      expect(element.querySelector('.ratio-run-memory-contradiction')).toBeNull();
+      controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`);
+    });
+
+    it('drops the hint once the new entry is undone', () => {
+      const { fixture, element } = renderHint();
+
+      (element.querySelector('.ratio-memory-withdraw') as HTMLButtonElement).click();
+      TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}/withdraw`).flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
+      fixture.detectChanges();
+
+      expect(element.querySelector('.ratio-run-memory-contradiction')).toBeNull();
+    });
+
+    it('moves the focus to the line that says the earlier entry is withdrawn', async () => {
+      const { fixture, element } = renderHint();
+      document.body.appendChild(element);
+
+      takeBack(element).click();
+      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(memoryOverview([memoryItem()]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(element.querySelector('.ratio-run-memory-contradiction-withdrawn'));
+      element.remove();
     });
 
     it('does not take it back with a held key', () => {

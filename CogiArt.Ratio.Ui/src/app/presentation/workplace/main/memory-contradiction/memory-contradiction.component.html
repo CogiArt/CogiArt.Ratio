@@ -11,9 +11,9 @@
   </p>
   <div kcRefuseHeldKey>
     <button type="button" class="btn btn-secondary btn-sm ratio-memory-contradiction-withdraw" [disabled]="busy() || openingHeld()" (click)="withdraw()"
-      [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.withdraw' | translate), text: hint().oldText }"
+      [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.contradiction-withdraw' | translate), text: hint().oldText }"
     >
-      {{ 'ratio.memory.withdraw' | translate }}
+      {{ 'ratio.memory.contradiction-withdraw' | translate }}
     </button>
   </div>
   @if (errorKey(); as key) {

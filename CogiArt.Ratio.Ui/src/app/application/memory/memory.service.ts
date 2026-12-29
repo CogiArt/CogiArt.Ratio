@@ -11,6 +11,7 @@
  * surrounding frame, which come every few seconds: only when the last read is LOOK_RECOUNT_INTERVAL_MS old and none is on its way.
  * @param openSuggestions - The waiting candidates and shown guesses as last heard, 0 before and without a session
  * @param shownGuesses - The shown guesses alone
+ * @param heard - The last overview that passed here, so a card knows an entry that was withdrawn since the card was read
  */
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
@@ -33,9 +34,11 @@ export class MemoryService {
   private guessEpoch = 0;
   private lastReadAt = 0;
   private readsOnTheWay = 0;
+  private readonly latest = signal<MemoryOverview | null>(null);
 
   readonly openSuggestions = computed(() => this.open() + this.guesses());
   readonly shownGuesses = this.guesses.asReadonly();
+  readonly heard = this.latest.asReadonly();
 
   recountOnLook(): void {
     if (this.readsOnTheWay > 0 || Date.now() - this.lastReadAt < LOOK_RECOUNT_INTERVAL_MS) return;
@@ -65,6 +68,7 @@ export class MemoryService {
   forgetOpen(): void {
     this.openEpoch++;
     this.open.set(0);
+    this.latest.set(null);
     this.heardGuesses(0);
   }
 
@@ -110,6 +114,7 @@ export class MemoryService {
   counted(overview: MemoryOverview): void {
     this.openEpoch++;
     this.open.set(waitingSuggestions(overview).length);
+    this.latest.set(overview);
   }
 
   private asCounted(): MonoTypeOperatorFunction<MemoryOverview> {

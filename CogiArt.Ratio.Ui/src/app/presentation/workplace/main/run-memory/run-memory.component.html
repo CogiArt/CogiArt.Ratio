@@ -22,9 +22,11 @@
     @for (item of stored(); track item.id) {
       <ratio-memory-item-card [item]="item" [undo]="true" (changed)="refreshStored($event)" (refused)="refresh.emit()" (started)="activity.emit()" />
       @if (settled().includes(item.id)) {
-        <p class="ratio-run-memory-notice ratio-run-memory-contradiction-withdrawn" role="status">{{ 'ratio.memory.contradiction-withdrawn' | translate }}</p>
-      } @else if (contradiction(item.id); as old) {
-        <ratio-memory-contradiction [hint]="old" (withdrawn)="settle(old, $event)" (refused)="refresh.emit()" (started)="activity.emit()" />
+        <p class="ratio-run-memory-notice ratio-run-memory-contradiction-withdrawn" role="status" tabindex="-1" [attr.id]="'ratio-memory-withdrawn-' + item.id">
+          {{ 'ratio.memory.contradiction-withdrawn' | translate }}
+        </p>
+      } @else if (contradiction(item); as old) {
+        <ratio-memory-contradiction [hint]="old" (withdrawn)="settle(old, $event)" (missing)="leave(old)" (started)="activity.emit()" />
       }
     }
   </section>
