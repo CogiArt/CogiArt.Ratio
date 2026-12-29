@@ -111,10 +111,15 @@ describe('RunMemoryComponent', () => {
       expect(element.textContent).not.toContain('ratio.memory.dose');
     });
 
-    it('keeps the sentence without a way where the memory page cannot be opened', async () => {
-      const { element } = await render({ dose: 'Many', doseCount: 6 }, { linkable: false });
+    it.each([
+      { dose: 'Many', doseCount: 6, text: 'ratio.memory.dose.collect-place' },
+      { dose: 'Many', doseCount: 1, text: 'ratio.memory.dose.collect-place-one' },
+      { dose: 'Normal', doseCount: 3, text: 'ratio.memory.dose.more-place' },
+      { dose: 'Normal', doseCount: 1, text: 'ratio.memory.dose.more-place-one' },
+    ] as const)('names the page with $text where it cannot be opened', async ({ dose, doseCount, text }) => {
+      const { element } = await render({ dose, doseCount }, { linkable: false });
 
-      expect(element.textContent).toContain('ratio.memory.dose.collect');
+      expect(element.querySelector('.ratio-run-memory-notice')?.textContent?.trim()).toBe(text);
       expect(element.querySelector('a')).toBeNull();
     });
   });

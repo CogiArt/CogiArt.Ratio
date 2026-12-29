@@ -47,7 +47,7 @@
 @if (dose(); as dose) {
   <div [class]="dose.collecting ? 'ratio-run-memory-section ratio-run-memory-collect card-outline' : 'ratio-run-memory-more'">
     <p class="ratio-run-memory-notice" role="status">{{ dose.textKey | translate: { count: dose.count } }}</p>
-    @if (linkable() && conversationId()) {
+    @if (dose.linked) {
       <a [class]="dose.collecting ? 'btn btn-secondary ratio-run-memory-open' : 'ratio-run-memory-open'" [routerLink]="memoryUrl" [queryParams]="doseQuery()">{{ dose.linkKey | translate }}</a>
     }
   </div>

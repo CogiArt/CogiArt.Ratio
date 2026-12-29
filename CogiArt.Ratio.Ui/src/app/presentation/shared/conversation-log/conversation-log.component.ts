@@ -9,7 +9,7 @@
  * loopback Dictor, else the sentence to look in Dictor (also while the mode is unknown, after a refused jump and without an address);
  * a change of which one is shown holds the card buttons.
  * Also that Dictor asked back, the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
- * The line or collecting card for the conversation's further proposals shows only under the newest run that has it; after an answered card that run is read again.
+ * The line or collecting card for the conversation's further proposals shows only under the newest run that has it; after an answered, lapsed or refused card that run is read again.
  * On a card without plain words Allow rests, focusable and saying why, until its arguments are measured and nothing of them is hidden
  * or all was shown once; a click on a resting Allow does nothing. Decline never rests.
  * In a restricted session (opened with a recovery code) a card has no Allow, only Decline, and says so; a change of the restriction
@@ -165,6 +165,16 @@ export class ConversationLogComponent {
   protected recount(): void {
     const runId = this.doseRunId();
     if (runId) this.conversation.reloadMemory(runId);
+  }
+
+  protected refused(runId: string): void {
+    this.conversation.reloadMemory(runId);
+    if (runId !== this.doseRunId()) this.recount();
+  }
+
+  protected lapsed(runId: string): void {
+    this.conversation.markLapsed(runId);
+    this.recount();
   }
 
   constructor() {

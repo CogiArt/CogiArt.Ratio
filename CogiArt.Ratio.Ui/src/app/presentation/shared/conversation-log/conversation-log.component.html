@@ -123,7 +123,7 @@
     @if (stopKey(run); as key) {
       <p class="ratio-stop">{{ key | translate }}</p>
     }
-    <ratio-run-memory class="ratio-run-memory" [memory]="run.memory" [lapsedNotice]="conversation.lapsedRuns().has(run.id)" (refresh)="conversation.reloadMemory(run.id)" (lapse)="conversation.markLapsed(run.id)" (activity)="conversation.clearLapsed(run.id)" [showDose]="run.id === doseRunId()" [conversationId]="run.conversationId" [linkable]="memoryLinkable" (decided)="recount()" />
+    <ratio-run-memory class="ratio-run-memory" [memory]="run.memory" [lapsedNotice]="conversation.lapsedRuns().has(run.id)" (refresh)="refused(run.id)" (lapse)="lapsed(run.id)" (activity)="conversation.clearLapsed(run.id)" [showDose]="run.id === doseRunId()" [conversationId]="run.conversationId" [linkable]="memoryLinkable" (decided)="recount()" />
   } @empty {
     <p id="ratio-chat-empty" class="ratio-chat-empty">{{ emptyKey() | translate }}</p>
   }

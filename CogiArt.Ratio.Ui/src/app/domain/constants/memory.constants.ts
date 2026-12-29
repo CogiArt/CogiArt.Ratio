@@ -30,6 +30,7 @@ export const ORIGIN_PASTED: MemoryCandidateOrigin = 'PastedByCommand';
 export const CANDIDATE_WAITING: MemoryCandidateStatus = 'Waiting';
 export const CANDIDATE_REJECTED: MemoryCandidateStatus = 'Rejected';
 export const CANDIDATE_EXPIRED: MemoryCandidateStatus = 'Expired';
+export const MEMORY_NONE: RunMemoryState = 'None';
 export const MEMORY_PENDING: RunMemoryState = 'Pending';
 export const MEMORY_NOT_NOTED: RunMemoryState = 'NotNoted';
 export const MEMORY_UNAVAILABLE: RunMemoryState = 'Unavailable';

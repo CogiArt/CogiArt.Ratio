@@ -13,7 +13,7 @@ namespace CogiArt.Ratio.Tests.Memory;
 
 /// <summary>
 /// The dose of the cards against <c>ratio_test</c>: the number of proposals of one conversation decides between cards only, two cards
-/// and a line, and one collecting card; answered ones count and the state never goes back; facts, pasted cards, other conversations
+/// and a line, and one collecting card; answered ones count and the state does not go back while the candidates it was stored on exist; facts, pasted cards, other conversations
 /// and other owners stay outside; the two cards are the first the pass named; the handed-out state is stored and counted.
 /// </summary>
 [TestFixture]
@@ -144,6 +144,36 @@ public class MemoryDoseStoreTests
     }
 
     [Test]
+    public async Task Leftovers_of_other_conversations_once_shown_here_do_not_take_the_places_of_its_own_proposals()
+    {
+        await AddAsync("Leftover one.", conversation: Guid.NewGuid(), offeredIn: _conversation);
+        await AddAsync("Leftover two.", conversation: Guid.NewGuid(), offeredIn: _conversation);
+        var own = await AddAsync("Its own.");
+
+        var offer = await OfferAsync([own]);
+
+        offer.Cards.Select(card => card.Id).ShouldBe([own]);
+        offer.Dose.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task A_direct_command_that_accepts_a_handed_out_proposal_counts_in_no_state()
+    {
+        var ids = await AddManyAsync(3);
+        await OfferAsync(ids);
+        var candidate = (await Store().FindWaitingCandidateAsync(Owner, ids[0], CancellationToken.None))!;
+        (await Store().ActivateItemAsync(
+            new MemoryActivation(
+                Owner, candidate.Kind, candidate.ProposedText, candidate.OriginQuote, MemoryItemOrigin.OwnerCommand, candidate.Id,
+                MemoryCandidateStatus.Accepted, null, []),
+            CancellationToken.None)).Outcome.ShouldBe(MemoryOutcome.Done);
+
+        var normal = (await Store().OverviewAsync(Owner, CancellationToken.None)).CountsByDose.Single(row => row.Dose == MemoryDose.Normal);
+
+        (normal.Proposed, normal.Kept).ShouldBe((2, 0));
+    }
+
+    [Test]
     public async Task The_live_numbers_leave_out_overdue_answered_and_foreign_candidates()
     {
         var ids = await AddManyAsync(4);
@@ -183,13 +213,13 @@ public class MemoryDoseStoreTests
     }
 
     [Test]
-    public void An_unavailable_store_drops_the_line_and_the_collecting_card()
+    public void An_unavailable_store_keeps_the_dose_of_the_run_and_shows_no_number()
     {
         var view = new RunMemoryView(RunMemoryState.Done, [], [], [], false, [], Dose: MemoryDose.Many, DoseCount: 6);
 
         var dropped = RunMemoryCurrent.Unavailable(view);
 
-        dropped.Dose.ShouldBeNull();
+        dropped.Dose.ShouldBe(MemoryDose.Many);
         dropped.DoseCount.ShouldBe(0);
     }
 

@@ -637,8 +637,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. **Dose of the cards (2026-12-29,
   owner):** the offer step (`OfferAsync`, inside the owner lock) counts the conversation's proposals (origin `Proposed`, no owner fact, any
   status): up to `MemoryLimits.DoseFewMax` (2) all get cards (`Few`), up to `DoseNormalMax` (5) at most two get cards and one line gives the
-  number of the others (`Normal`), from six on one collecting card and no further proposal card (`Many`). A card once shown stays; the state
-  never goes back (the highest state stored on the conversation's candidates counts, so deleting an answered one does not lower it). Only the
+  number of the others (`Normal`), from six on one collecting card and no further proposal card (`Many`). A card once shown stays while its
+  candidate waits; the highest state stored on the conversation's remaining candidates counts, so deleting one answered proposal usually
+  does not lower it, but it can go back when the owner deletes answered proposals for good (five `Normal`, the sixth alone `Many`: with that
+  one and another deleted it is `Normal` again). Deleting a shown card for good also gives its place as a card again. Only the
   conversation's own proposals are offered, at most `OffersPerConversation` (2) cards, earlier unshown ones first, then in the order the pass
   named them; no score. The state is stored in `memory_candidates.dose` (nullable text, migration `MemoryCandidateDose`, older rows null) on
   every proposal at that step, shown or not. Pasted-command cards and facts about the owner do not count and behave as before (unoffered facts
@@ -679,8 +681,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   names).
 - **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded, dose, doseCount}`. `dose` is `Normal`, `Many` or null;
   `doseCount` is read anew by the same `CurrentAsync` read: for `Normal` the conversation's waiting proposals never shown as a card, for `Many`
-  all its waiting candidates (the length of the list on the memory page); 0 shows nothing, an unavailable store drops both. The conversation log
-  shows the line or collecting card only under the newest run that has a `dose`, and reads that run again after an answered card. Like the
+  all its waiting candidates (the length of the list on the memory page); 0 shows nothing, an unavailable store keeps `dose` and sets `doseCount` to 0 (an older run's line stays hidden, and the run is read again). The conversation log
+  shows the line or collecting card only under the newest run that has a `dose`, and reads that run again, once each, after an answered, lapsed or refused (409) card and when a later run's memory pass settles. Like the
   cards, they live in the run in memory: a run restored after a restart has neither. A run gets a `dose` only when its pass handed out a
   proposal that got no card, so a later run without a new one does not take the line along. A stopped run
   says `NotNoted` (it gets no pass). `commandDiscarded` is true when the owner's command could not be noted although the pass noted
@@ -741,7 +743,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   because the server filters it (see "Run view"; not for a run still `None` or `Pending`). Hiding the main page may lose the
   scroll position of the conversation (not measured). Opened by the line or the collecting card
   (`/memory?from=<conversation id>`) it shows only that conversation's waiting candidates and a link back to everything. A frame's chat window
-  and the panel inside the client show the sentence without that link. The memory page shows the share of kept proposals (kept ÷
+  and the panel inside the client show the sentence without that link, worded to name the page instead of asking. A change of the conversation on the page (also back to all) drops its cards, so the memory route runs its leave guard on a query change too (`runGuardsAndResolvers: 'paramsOrQueryParamsChange'`; spec `memory-page.leave.spec.ts`). The memory page shows the share of kept proposals (kept ÷
   proposed over proposals only, "no proposals yet" at zero), the section "record of actions" (`ratio-action-record`, see "Record of
   actions") and unsubscribes its first load on destroy; the remove buttons of blocks have aria-labels naming
   the block, the segment list is linked with `aria-describedby`, the 300-character fields show a counter. Cards are `role="group"` with accessible

@@ -14,7 +14,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 /// replaced item withdrawn with the id of its successor, all in one save. A proposal is dropped when the owner has decided on its text before, whenever that was: an active or withdrawn item, a waiting, kept, changed or rejected card. Only a replaced item (and its card) and a lapsed card do not count, because the owner may go back to them. A change proposal whose replaced item was edited or withdrawn after the card was made is
 /// refused (<see cref="MemoryOutcome.ReplacedItemChanged"/>) with nothing activated or withdrawn; its card then lapses (Expired, not Rejected, so the text may be proposed again). Deleting a withdrawn item for good also deletes the candidate it came from (it holds the owner's original sentence) in the same save. Candidates past their expiry are set Expired (under the owner lock) whenever candidates are listed, found, offered or the overview is read;
 /// offered. Every operation that reads, checks and then writes first drops what this long-lived context still tracks unchanged (so it reads the rows fresh) and runs inside the owner's lock (<see cref="MemoryOwnerLocks"/>), so two
-/// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. Only proposals of the conversation itself are offered, at most <see cref="MemoryLimits.OffersPerConversation"/> as cards, each once, earlier unshown ones first and then in the order the pass named them; how many proposals the conversation has decides its dose (<see cref="MemoryDose"/>, never lower than one already stored), and from the collecting card on no further proposal is a card. Unoffered facts about the owner are all offered, from whatever conversation.
+/// clicks, two tabs or a pass and a click never overrun the cap, store a candidate twice or offer more than the limit. Only proposals of the conversation itself are offered, at most <see cref="MemoryLimits.OffersPerConversation"/> as cards, each once, earlier unshown ones first and then in the order the pass named them; how many proposals the conversation has decides its dose (<see cref="MemoryDose"/>, never lower than one stored on a candidate that still exists), and from the collecting card on no further proposal is a card. Unoffered facts about the owner are all offered, from whatever conversation.
 /// </summary>
 /// <param name="db">Ratio's database context</param>
 /// <param name="clock">The time source</param>
@@ -116,8 +116,7 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         var open = proposals.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null);
         var free = dose == MemoryDose.Many
             ? 0
-            : MemoryLimits.OffersPerConversation
-                - await proposals.CountAsync(candidate => !candidate.IsOwnerFact && candidate.OfferedInConversation == conversationId, cancellationToken);
+            : MemoryLimits.OffersPerConversation - own.Count(candidate => candidate.OfferedInConversation == conversationId);
         var order = passProposalIds.ToList();
         var offered = own.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)
             .OrderBy(candidate => order.IndexOf(candidate.Id)).ThenBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)

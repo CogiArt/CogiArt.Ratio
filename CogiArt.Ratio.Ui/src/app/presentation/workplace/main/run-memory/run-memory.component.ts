@@ -16,7 +16,7 @@
  * @param activity - Emits when the owner starts any action on a card or item of this run
  * @param showDose - False for a run whose line or collecting card a newer run of the conversation shows
  * @param conversationId - The conversation the list on the memory page is for
- * @param linkable - False where the memory page cannot be opened from here
+ * @param linkable - False where the memory page cannot be opened from here; the sentence then names the page instead of asking
  * @param decided - Emits after the owner answered a card, so the number is read again
  */
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
@@ -53,9 +53,12 @@ export class RunMemoryComponent {
     const { dose, doseCount = 0 } = this.memory();
     if (!this.showDose() || doseCount === 0 || (dose !== DOSE_NORMAL && dose !== DOSE_MANY)) return null;
     const key = dose === DOSE_MANY ? 'collect' : 'more';
+    const conversationId = this.conversationId();
+    const linked = this.linkable() && conversationId !== undefined;
     return {
+      linked,
       collecting: dose === DOSE_MANY,
-      textKey: `ratio.memory.dose.${key}${doseCount === 1 ? '-one' : ''}`,
+      textKey: `ratio.memory.dose.${key}${linked ? '' : '-place'}${doseCount === 1 ? '-one' : ''}`,
       linkKey: `ratio.memory.dose.${key}-open`,
       count: doseCount,
     };
