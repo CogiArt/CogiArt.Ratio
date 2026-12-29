@@ -90,7 +90,8 @@ public sealed class OrchestrationRunLoop(
             var ownerDetails = OwnerDetailsBlock.Build(details, RatioAboutMe.Requested);
             state.Prepare(
                 toolset,
-                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock, toolset.OffersSearch), notices, selected.ActiveItems,
+                OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock, toolset.OffersSearch,
+                    PromptDay.Of(new DateTimeOffset(DateTime.SpecifyKind(state.StartedUtc, DateTimeKind.Utc)), clock.LocalTimeZone)), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped,
                 (selected.ActionTexts ?? ActionPromptTexts.None) with
                 {
