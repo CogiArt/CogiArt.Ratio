@@ -23,7 +23,7 @@
           <kc-section-header [heading]="'ratio.memory.page.conversation-title' | translate" />
           <div class="card-grid ratio-memory-cards">
             @for (candidate of ofConversation(); track candidate.id) {
-              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set($event[0])" />
+              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set($event)" />
             }
           </div>
         </section>
@@ -46,7 +46,7 @@
           <kc-section-header [heading]="'ratio.memory.page.waiting' | translate" />
           <div class="card-grid ratio-memory-cards">
             @for (candidate of waiting(); track candidate.id) {
-              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set($event[0])" />
+              <ratio-memory-candidate-card [candidate]="candidate" [onPage]="true" (changed)="take($event)" (reloaded)="take($event)" (kept)="saved.set($event)" />
             }
           </div>
         </section>

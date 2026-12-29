@@ -82,6 +82,18 @@ public class AboutMeModelReaderTests
         message.ShouldContain("Musterfeld");
     }
 
+    [Test]
+    public async Task A_message_that_is_too_long_falls_away_alone()
+    {
+        Says(Answer());
+        var tooLong = new string('a', AboutMeModelLimits.MaxInputChars);
+
+        await _reader.ReadAsync([Owner("before"), .. Spoken, Assistant(NameQuestion), Owner(tooLong), Owner("after")], CancellationToken.None);
+
+        _model.Requests.ShouldHaveSingleItem().Message.ShouldBe(
+            "[said] before\n[answer to the question about HomeTown] Dreitausendsiebennundneunzig Musterfeld, Schweiz.\n[said] after");
+    }
+
     [TestCase("Dreitausendsiebennundneunzig Musterfeld, Schweiz.", "3097", "Musterfeld", "Schweiz")]
     [TestCase("Three zero nine seven Musterfeld, Switzerland.", "3097", "Musterfeld", "Switzerland")]
     [TestCase("Soixante-quinze mille un Musterville, France.", "75001", "Musterville", "France")]

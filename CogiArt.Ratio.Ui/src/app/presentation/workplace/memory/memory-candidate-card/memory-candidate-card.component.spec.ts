@@ -43,12 +43,12 @@ describe('MemoryCandidateCardComponent', () => {
 
   it('hands on what is remembered after a yes', () => {
     const rendered = render(memoryCandidate(), false);
-    const kept: string[][] = [];
-    rendered.fixture.componentInstance.kept.subscribe((texts) => kept.push(texts));
+    const kept: string[] = [];
+    rendered.fixture.componentInstance.kept.subscribe((text) => kept.push(text));
     (rendered.element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
     TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview());
 
-    expect(kept).toEqual([['Keep answers short.']]);
+    expect(kept).toEqual(['Keep answers short.']);
   });
 
   it('says no to every part of the sentence, and after a lost connection only to what the server has not taken', () => {

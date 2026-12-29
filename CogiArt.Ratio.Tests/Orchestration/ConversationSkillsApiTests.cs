@@ -82,7 +82,6 @@ public class ConversationSkillsApiTests
 
         Prompt(bed, 0).ShouldContain(ConversationSkillsTexts.NoAboutMeButton);
         Prompt(bed, 1).Contains(ConversationSkillsTexts.AboutMeButton, StringComparison.Ordinal).ShouldBe(named);
-        Prompt(bed, 1).Contains(ConversationSkillsTexts.PrivacyPage + "\n", StringComparison.Ordinal).ShouldBe(paired);
         if (named)
         {
             answered.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();

@@ -231,12 +231,12 @@ public class AboutMePrefillReaderTests
         var guide = File.ReadAllText(Path.Combine(
             Architecture.RepositoryPaths.ApiRoot(), "Application", "Orchestration", "Skills", "kennenlernen.md"));
         var questions = System.Text.RegularExpressions.Regex.Matches(
-                guide, @"^ {3}\d\. «(?<q>[^»]+)»|die Person schon: «(?<q>[^»]+)»|«(?<q>Welche[rn] [^»]+\?)»",
+                guide, @"^ {3}\d\. «(?<q>[^»]+)»|«(?<q>(?:W|Und w)[^»]* Sie\b[^»]*)»|«(?<q>Welche[rn] [^»]+\?)»",
                 System.Text.RegularExpressions.RegexOptions.Multiline)
             .Select(match => match.Groups["q"].Value)
             .ToList();
 
-        questions.Count.ShouldBeGreaterThanOrEqualTo(8);
+        questions.Count.ShouldBe(12);
         questions.ShouldAllBe(question => OnboardingQuestions.StillAsks(question));
     }
 

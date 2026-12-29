@@ -7,9 +7,9 @@
  * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
- * @param alongside - Under a run: further candidates of the same sentence; the card shows what each is remembered as, and one yes or no goes for all
+ * @param alongside - Under a run: further candidates of the same sentence; the card shows what each is remembered as, and one yes or no goes for all that is still open
  * @param changed - Emits the overview the server answered with after a decision
- * @param kept - Emits before changed, with the texts that are remembered now, when the decision kept them (Keep or the owner's own text)
+ * @param kept - Emits each text the moment the server has taken it (Keep or the owner's own text), also when a later part of the sentence then fails
  * @param declined - Emits before changed when the owner said no
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
  * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
@@ -30,7 +30,7 @@
  * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
  */
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, OutputEmitterRef, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
@@ -68,7 +68,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly alongside = input<readonly MemoryCandidate[]>([]);
   readonly onPage = input(false);
   readonly changed = output<MemoryOverview>();
-  readonly kept = output<string[]>();
+  readonly kept = output<string>();
   readonly reloaded = output<MemoryOverview>();
   readonly refused = output<void>();
   readonly declined = output<void>();
@@ -98,10 +98,10 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly canSave = computed(
     () => this.draft().trim().length > 0 && (!this.anchoredDraft() || (splitKeywords(this.keywordsDraft()).length > 0 && this.keywordsProblem() === null)),
   );
-  private readonly together = computed(() => [this.candidate(), ...this.alongside()]);
-  private readonly answered = new Set<string>();
-  readonly storedAs = computed(() => this.together().filter((candidate) => candidate.proposedText.trim() && (candidate.isFact || this.alongside().length > 0)));
-  readonly holdsFact = computed(() => this.together().some((candidate) => candidate.isFact));
+  private readonly answered = signal<readonly string[]>([]);
+  private readonly open = computed(() => [this.candidate(), ...this.alongside()].filter((candidate) => !this.answered().includes(candidate.id)));
+  readonly storedAs = computed(() => this.open().filter((candidate) => candidate.proposedText.trim() && (candidate.isFact || this.alongside().length > 0)));
+  readonly holdsFact = computed(() => this.open().some((candidate) => candidate.isFact));
   readonly pasted = computed(() => this.candidate().origin === ORIGIN_PASTED);
   readonly cardLabel = computed(() => (this.onPage() && this.candidate().proposedText.trim()) || this.candidate().originQuote);
   readonly acceptKey = computed(() => (this.onPage() ? 'ratio.memory.accept' : 'ratio.memory.yes'));
@@ -114,10 +114,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   }
 
   accept(): void {
-    this.send(
-      this.decideAll(ACCEPT),
-      this.together().map((candidate) => candidate.proposedText),
-    );
+    this.send(this.decideAll(ACCEPT, (candidate) => this.kept.emit(candidate.proposedText)));
   }
 
   startEdit(): void {
@@ -170,24 +167,31 @@ export class MemoryCandidateCardComponent implements OnInit {
 
   save(): void {
     const keywords = this.anchoredDraft() ? { keywords: splitKeywords(this.keywordsDraft()) } : {};
-    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords }), [this.draft()]);
+    this.send(this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords }), () => this.kept.emit(this.draft()));
   }
 
   reject(): void {
-    this.send(this.decideAll(REJECT), [], this.declined);
+    this.send(this.decideAll(REJECT), () => this.declined.emit());
   }
 
   remove(): void {
     this.send(this.service.deleteCandidate(this.candidate().id));
   }
 
-  // One after the other; a second try after a lost connection leaves out what the server has already taken.
-  private decideAll(decision: MemoryDecision): Observable<MemoryOverview> {
-    const open = this.together().filter((candidate) => !this.answered.has(candidate.id));
-    return concat(...open.map(({ id }) => this.service.decide(id, decision, null).pipe(tap(() => this.answered.add(id))))).pipe(last());
+  // One after the other; a second try, also with the other answer, leaves out what the server has already taken.
+  private decideAll(decision: MemoryDecision, taken?: (candidate: MemoryCandidate) => void): Observable<MemoryOverview> {
+    const decisions = this.open().map((candidate) =>
+      this.service.decide(candidate.id, decision, null).pipe(
+        tap(() => {
+          this.answered.update((ids) => [...ids, candidate.id]);
+          taken?.(candidate);
+        }),
+      ),
+    );
+    return concat(...decisions).pipe(last());
   }
 
-  private send(request: Observable<MemoryOverview>, keeps: string[] = [], then?: OutputEmitterRef<void>): void {
+  private send(request: Observable<MemoryOverview>, then?: () => void): void {
     this.started.emit();
     this.busy.set(true);
     this.errorKey.set(null);
@@ -195,8 +199,7 @@ export class MemoryCandidateCardComponent implements OnInit {
       next: (overview) => {
         this.busy.set(false);
         this.editing.set(false);
-        if (keeps.length > 0) this.kept.emit(keeps);
-        then?.emit();
+        then?.();
         this.changed.emit(overview);
       },
       error: (error: unknown) => {

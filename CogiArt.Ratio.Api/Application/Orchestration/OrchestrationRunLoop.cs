@@ -54,7 +54,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="actions">The record of actions</param>
 /// <param name="logger">Ids, counts and outcomes only</param>
 /// <param name="retention">How long conversations live, as the skills say it</param>
-/// <param name="pairing">Whether Ratio is paired with the house, which holds «About me» and the privacy page</param>
+/// <param name="pairing">Whether Ratio is paired with the house, which holds «About me»</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
     MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
@@ -234,9 +234,8 @@ public sealed class OrchestrationRunLoop(
 
         var conversation = runs.Conversation(state.OwnerId, state.ConversationId);
         var offerSeen = conversation.SelectMany(run => run.Answers()).Any(ConversationSkills.HoldsOffer);
-        var paired = await pairing.IsPairedAsync(cancellationToken);
-        var button = paired && await OffersAboutMeAsync(state, conversation, details, cancellationToken);
-        return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers, retention.Days, paired, button);
+        var button = await pairing.IsPairedAsync(cancellationToken) && await OffersAboutMeAsync(state, conversation, details, cancellationToken);
+        return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers, retention.Days, button);
     }
 
     // As the card below the conversation will be offered once Ratio asks no more; without the memory the skills promise none.

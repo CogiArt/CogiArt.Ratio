@@ -68,19 +68,25 @@ public sealed class AboutMeModelReader(ILlmProviderFactory llms, TimeProvider cl
         return response.Success && !response.OutputTruncated ? AboutMeModelAnswer.Read(response.Content, said) : AboutMePrefill.Empty;
     }
 
-    // Answers to the fixed questions first, then the newest: what does not fit is left out whole.
+    // Answers to the fixed questions first, then the newest: a message that does not fit is left out whole, and only that one.
     private static string Input(IReadOnlyList<RunMessageView> messages)
     {
-        var length = 0;
-        var lines = messages
+        var candidates = messages
             .Select((message, index) => (Index: index, Asked: AboutMePrefillReader.AskedBefore(messages, index)?.Kind, Speech: AboutMePrefillReader.Speech(message)))
             .Where(line => !string.IsNullOrWhiteSpace(line.Speech))
-            .Select(line => (line.Index, Answers: line.Asked is not null, Text: line.Asked is { } kind
-                ? string.Format(AboutMeModelTexts.AnswerLine, kind, line.Speech)
-                : string.Format(AboutMeModelTexts.FreeLine, line.Speech)))
-            .OrderByDescending(line => line.Answers).ThenByDescending(line => line.Index)
-            .TakeWhile(line => (length += line.Text.Length + 1) <= AboutMeModelLimits.MaxInputChars)
-            .OrderBy(line => line.Index);
-        return string.Join(LineBreak, lines.Select(line => line.Text));
+            .OrderByDescending(line => line.Asked is not null).ThenByDescending(line => line.Index);
+        var left = AboutMeModelLimits.MaxInputChars;
+        var lines = new SortedList<int, string>();
+        foreach (var (index, asked, speech) in candidates)
+        {
+            var line = asked is { } kind ? string.Format(AboutMeModelTexts.AnswerLine, kind, speech) : string.Format(AboutMeModelTexts.FreeLine, speech);
+            if (line.Length < left)
+            {
+                lines.Add(index, line);
+                left -= line.Length + 1;
+            }
+        }
+
+        return string.Join(LineBreak, lines.Values);
     }
 }

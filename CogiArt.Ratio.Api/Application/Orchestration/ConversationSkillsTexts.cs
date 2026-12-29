@@ -21,8 +21,6 @@ public static class ConversationSkillsTexts
     public const string NoFreeQuestion = "- Frage frei: nein";
     public const string NoForeignText = "- Fremder Text im Gespräch: nein";
     public const string Provider = "- KI-Dienst: ";
-    public const string PrivacyPage = "- Seite «Datenschutz»: ja";
-    public const string NoPrivacyPage = "- Seite «Datenschutz»: nein";
     public const string AboutMeButton = "- Knopf zu «Über mich»: ja";
     public const string NoAboutMeButton = "- Knopf zu «Über mich»: nein";
     public const string Emergency = "- Notruf: ";
@@ -32,7 +30,7 @@ public static class ConversationSkillsTexts
         "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
-    public static readonly IReadOnlyList<string> OfferMarks = ["Höchstens fünf", "Ich möchte dich kennenlernen", "Ich möchte Sie kennenlernen"];
+    public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Ich möchte dich kennenlernen"];
 
     private const string RetentionKnown = "- Merken: Dieses Gespräch wird {0} Tage nach der letzten Nachricht gelöscht. ";
 

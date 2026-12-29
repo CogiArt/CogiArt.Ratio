@@ -91,8 +91,8 @@ export class RunMemoryComponent {
     return this.memory().mayContradict.find((entry) => entry.storedItemId === itemId);
   }
 
-  remember(texts: readonly string[]): void {
-    this.saved.update((saved) => [...saved, ...texts]);
+  remember(text: string): void {
+    this.saved.update((saved) => [...saved, text]);
   }
 
   dropCandidates(decided: readonly MemoryCandidate[]): void {

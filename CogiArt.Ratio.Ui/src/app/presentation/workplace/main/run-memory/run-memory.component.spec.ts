@@ -7,7 +7,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { EMPTY_RUN_MEMORY } from '../../../../domain/constants/memory.constants';
 import { RunMemory } from '../../../../domain/models/memory/run-memory.interface';
 import { activeItem, memoryCandidate, memoryOverview } from '../../../../testing/memory-fixtures.testing';
@@ -63,6 +63,34 @@ describe('RunMemoryComponent', () => {
     expect(cards().length).toBe(1);
     expect(cards()[0].textContent).toContain('Etwas anderes.');
     expect(element.querySelectorAll('.ratio-run-memory-saved').length).toBe(2);
+    http.verify();
+  });
+
+  it('keeps showing what is remembered when a later part of the sentence fails and the owner then says no', async () => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
+    TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.saved': 'Kept: {{text}}', 'ratio.memory.stored-as': 'As: {{text}}' });
+    TestBed.inject(TranslateService).use('en');
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    const click = (button: string) => (element.querySelector(button) as HTMLButtonElement).click();
+    const lines = (css: string) => [...element.querySelectorAll(css)].map((line) => line.textContent?.trim());
+    const offered = [memoryCandidate({ id: 'one' }), memoryCandidate({ id: 'two', isFact: true, proposedText: 'The owner likes it short.' })];
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, offered });
+    fixture.detectChanges();
+
+    click('.ratio-memory-accept');
+    http.expectOne('/api/memory/candidates/one/decision').flush(memoryOverview());
+    http.expectOne('/api/memory/candidates/two/decision').error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(lines('.ratio-run-memory-saved')).toEqual(['Kept: Keep answers short.']);
+    expect(lines('.ratio-memory-stored-as')).toEqual(['As: The owner likes it short.']);
+
+    click('.ratio-memory-reject');
+    http.expectOne('/api/memory/candidates/two/decision').flush(memoryOverview());
+    fixture.detectChanges();
+    expect(lines('.ratio-run-memory-saved')).toEqual(['Kept: Keep answers short.']);
+    expect(element.querySelector('ratio-memory-candidate-card')).toBeNull();
     http.verify();
   });
 
