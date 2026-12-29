@@ -4,7 +4,8 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// What the pass reads in a sentence of the owner: a one-off wish for this request only (never stored), a preference, a rule, a fact
-/// about one of the owner's projects, or a decision the owner took.
+/// about one of the owner's projects or about one customer or supplier of the owner's business (terms included), or a decision the
+/// owner took.
 /// </summary>
 public enum MemoryPassKind
 {

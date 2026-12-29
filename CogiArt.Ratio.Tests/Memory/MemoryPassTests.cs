@@ -23,12 +23,16 @@ namespace CogiArt.Ratio.Tests.Memory;
 /// message without speech makes no model call; a proposal that duplicates an active item, a waiting or a rejected candidate is dropped;
 /// a command that duplicates an active item stores nothing, one that duplicates a waiting candidate activates it and accepts that
 /// candidate, one that duplicates a rejected candidate activates it and leaves the rejection; a command refused by the cap says so; the
-/// pass never gets the run's model history.
+/// pass never gets the run's model history; the instructions sent carry the measured sentences on customers and one case.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
 public class MemoryPassTests
 {
+    private const string OneCaseSentence =
+        "One case is not a habit: the text says only what the owner said about this one matter and keeps its name. Write normally, usually, always or in general only when the owner's own sentence says so.";
+    private const string ProjectKindSentence =
+        "Project = a fact about one of the owner's projects or about one customer or supplier of the owner's business (who, what, when, where, on what terms). Terms that hold for one such customer or supplier (price, discount, deadline, format) are a Project, never a Preference or a Rule, also when they hold from now on. But a standing instruction to you about such a customer or supplier (what you must always, only or never do, or must ask the owner about first) stays a Rule, never a Project. The owner's private life (clubs, contracts, bookings, family, habits) is never a Project for that reason; it stays a fact about the owner;";
     private const int FillPrefixChars = 4;
     private const int EditDelayMilliseconds = 20;
     private static readonly Guid Conversation = Guid.NewGuid();
@@ -49,6 +53,19 @@ public class MemoryPassTests
         result.Stored.ShouldBeEmpty();
         bed.PassLlm.Requests.Single().ConversationHistory.ShouldBeEmpty();
         bed.PassLlm.Requests.Single().SystemPrompt.ShouldBe(MemoryTexts.PassInstructions);
+    }
+
+    [Test]
+    public async Task The_instructions_sent_carry_the_measured_wording_for_one_case_and_for_projects()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output()));
+
+        await PassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]);
+
+        var sent = bed.PassLlm.Requests.Single().SystemPrompt;
+        sent.ShouldContain($"; {ProjectKindSentence} Decision = ", Case.Sensitive);
+        sent.ShouldContain($"\n{OneCaseSentence}\nAnswer with JSON only", Case.Sensitive);
     }
 
     [Test]

@@ -857,6 +857,13 @@ Nothing of stage 2 has been seen in a real browser or run against a real model.
   proposal), so once the new one is active both hold until the owner takes the old one back. **Known limits:** nothing tells him of the old
   one, neither on the card nor after a command; and a proposed project or decision without a usable keyword is dropped, and the owner sees nothing of it.
   The pass instructions say a standing instruction is a `Rule`, not a `Decision`, and a question is never an entry.
+- **Customers and suppliers, one case (pass instructions, 2026-12-29):** a fact about one customer or supplier of the owner's
+  business is a `Project`, and so are its terms (price, discount, deadline, format); a standing instruction about such a customer or
+  supplier stays a `Rule`, and private life stays a fact about the owner. A second sentence says one case is not a habit ("normally",
+  "always" only when the owner's sentence says so). Measured with invented sentences on one model; for the second sentence only that
+  it does no harm. **Price:** statements such as "invoices always go only to accounting" are stored as `Rule` in 11 of 16 answers
+  (14 of 15 with the old wording), in the others as `Project`, which above 20 entries is only selected and not
+  always there.
 - **Keywords, shape:** one to eight (`KeywordsMaxPerItem`) per anchored item, none for an always-on item. Stored as given (case and
   spelling kept) in the `text[]` column `keywords` of `memory_items` and `memory_candidates` (migration `MemoryStage2`: not null,
   default empty, no index, no `vector`, no extension). Cleaned in one place, `MemoryKeywords.Clean`, each keyword on its own: trimmed
