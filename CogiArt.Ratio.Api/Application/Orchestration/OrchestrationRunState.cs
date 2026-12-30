@@ -414,7 +414,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
     /// <summary>
     /// Records a line about a call below the messages so far; a line that already stands there is not repeated. A line of the official
-    /// warnings replaces an earlier one at the same place, so the newest reading alone is shown and read aloud.
+    /// warnings replaces an earlier one at the same place; a checked list (found or none) stays until another checked list replaces it, so
+    /// a later reading that fails stands beside it.
     /// </summary>
     /// <param name="kind">What happened, or null for no line</param>
     /// <param name="app">The connection (app) name, empty when there is none</param>
@@ -431,7 +432,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var line = new CallLineView(known, app, _messages.Count, sources, warnings);
             if (IsWarnings(known))
             {
-                _calls.RemoveAll(earlier => IsWarnings(earlier.Kind) && earlier.AfterMessage == line.AfterMessage && earlier.App == app);
+                _calls.RemoveAll(earlier => IsWarnings(earlier.Kind) && earlier.AfterMessage == line.AfterMessage && earlier.App == app
+                    && (IsChecked(known) || !IsChecked(earlier.Kind)));
             }
 
             if (!_calls.Contains(line))
@@ -440,6 +442,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             }
         }
     }
+
+    private static bool IsChecked(CallLineKind kind) => kind is CallLineKind.WarningsFound or CallLineKind.WarningsNone;
 
     private static bool IsWarnings(CallLineKind kind) => kind is >= CallLineKind.WarningsFound and <= CallLineKind.WarningsNoPlace;
 

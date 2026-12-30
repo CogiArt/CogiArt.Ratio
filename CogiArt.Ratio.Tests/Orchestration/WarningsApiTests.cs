@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Tests.Architecture;
+using CogiArt.Common.Api.McpClient.Run;
 using System.Text.RegularExpressions;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 using CogiArt.Common.Api.Mcp.Tools;
@@ -157,7 +159,7 @@ public class WarningsApiTests
         var card = WaitingCallConfirmation.Of(run.GetProperty("id").GetGuid(), pending, "de");
 
         card.Title.ShouldBe("Darf ich in Visus die Unwetterwarnungen für deinen Ort lesen?");
-        card.Text.ShouldStartWith("Den amtlichen Text zeigt dir Ratio selbst. Er geht nicht an deinen KI-Anbieter, nur deine Frage. Geändert wird nichts.\n\n");
+        card.Text.ShouldStartWith("Den amtlichen Text zeigt dir Ratio selbst. Er geht nicht an deinen KI-Anbieter. Geändert wird nichts.\n\n");
         card.Text.ShouldNotContain("Text:");
     }
 
@@ -168,6 +170,82 @@ public class WarningsApiTests
 
         ToolResultForModel.WithoutWarnings(Key, ToolResultForModel.OutcomeUnknown(Key, "Visus")).ToJsonString().ShouldBe(shown);
         WarningsAnswer.Read(null).Line.ShouldBe(CallLineKind.WarningsFailed);
+    }
+
+    [Test]
+    public async Task A_later_reading_that_fails_leaves_the_checked_list_and_adds_its_line()
+    {
+        await using var bed = await StartAsync(Found);
+        var answers = new Queue<string>([Found, "Canary plain words"]);
+        bed.Peer!.OnCall = _ => Answer(answers.Dequeue());
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(Key));
+        Ask(bed);
+
+        Lines(await bed.RunAsync(Question)).ShouldBe(["WarningsFound", "WarningsFailed"]);
+    }
+
+    [Test]
+    public async Task With_foreign_text_the_card_of_the_warnings_never_speaks_of_passing_it_on()
+    {
+        await using var bed = await StartAsync(Found, McpClientToolPolicy.Confirm);
+        Ask(bed);
+
+        var run = await bed.RunSegmentsAsync([OrchestrationTestBed.Speech(Question), OrchestrationTestBed.Pasted("From a letter.")]);
+
+        var pending = run.GetProperty("pending")[0].Deserialize<PendingConfirmationView>(ConversationArchive.Json)!;
+        pending.Reason.ShouldBe(McpClientConfirmReason.ForeignContentOutward);
+        var runId = run.GetProperty("id").GetGuid();
+        WaitingCallConfirmation.Of(runId, pending, "de").Text.ShouldNotContain("weitergeben");
+        WaitingCallConfirmation.Of(runId, pending with { Plain = null }, "de").Text.ShouldContain("weitergeben");
+    }
+
+    [TestCase("de")]
+    [TestCase("en")]
+    [TestCase("fr")]
+    [TestCase("it")]
+    public void The_card_says_the_same_in_the_own_window_as_on_the_page(string language)
+    {
+        var path = Path.Combine(
+            Directory.GetParent(RepositoryPaths.ApiRoot())!.FullName, "CogiArt.Ratio.Ui", "src", "i18n", language + ".json");
+        var page = JsonNode.Parse(File.ReadAllText(path))!;
+        var texts = WaitingCallTexts.Of(language);
+
+        texts.WarningsTitle.ShouldBe(page["ratio.confirm.plain.visus-warnings.what"]!.GetValue<string>());
+        texts.WarningsShown.ShouldBe(page["ratio.confirm.plain.visus-warnings.effect"]!.GetValue<string>());
+        texts.WarningsHint.ShouldBe(page["ratio.confirm.plain.visus-warnings.hint"]!.GetValue<string>());
+    }
+
+    [Test]
+    public async Task A_yes_whose_outcome_the_library_cannot_tell_gives_the_model_the_same_constant()
+    {
+        await using var bed = await StartAsync(Found, McpClientToolPolicy.Confirm);
+        Ask(bed);
+        var run = await bed.RunAsync(Question);
+        bed.Peer!.OnCall = _ =>
+        {
+            Audit("ADD CONSTRAINT warnings_test_block CHECK (false) NOT VALID");
+            return Answer(Found);
+        };
+        bed.Llm.Steps.Clear();
+        bed.Llm.Steps.Enqueue(_ =>
+        {
+            Audit("DROP CONSTRAINT IF EXISTS warnings_test_block");
+            return ScriptedLlm.Text("See above.");
+        });
+
+        try
+        {
+            var done = await DecideAsync(bed, run, "Approve");
+
+            Lines(done).ShouldBe(["WarningsFailed"]);
+            var sent = bed.Llm.Requests[^1].Message;
+            sent.ShouldContain("fixed words");
+            sent.ShouldNotContain("OutcomeUnknown");
+        }
+        finally
+        {
+            Audit("DROP CONSTRAINT IF EXISTS warnings_test_block");
+        }
     }
 
     private static IEnumerable<string> Malformed()
@@ -517,6 +595,14 @@ public class WarningsApiTests
         bed.Peer.CallStatus = null;
         await bed.RunAsync("And now?", first.GetProperty("id").GetGuid());
         return Regex.Replace(ScriptedLlm.Describe(bed.Llm.Requests[^1]), "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{2}:[0-9]{2}(:[0-9]{2})?", "#");
+    }
+
+    private static void Audit(string change)
+    {
+        using var context = TestDatabase.CreateContext();
+#pragma warning disable EF1002
+        context.Database.ExecuteSqlRaw("ALTER TABLE mcp_client_call " + change);
+#pragma warning restore EF1002
     }
 
     private static async Task<OrchestrationTestBed> StartAsync(

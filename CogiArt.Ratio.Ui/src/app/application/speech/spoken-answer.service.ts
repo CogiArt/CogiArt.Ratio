@@ -35,7 +35,8 @@ import {
   WORKING,
 } from '../../domain/constants/run.constants';
 import { SPOKEN_ANSWER_READ_KEY } from '../../domain/constants/voice.constants';
-import { spokenAnswer, spokenCards, Translate } from '../../domain/helpers/spoken-words.helper';
+import { spokenAnswer, spokenCards, spokenWarnings, Translate, unsaidWarningLines, warningLineId } from '../../domain/helpers/spoken-words.helper';
+import { PendingConfirmation } from '../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { RunsService } from '../runs/runs.service';
@@ -56,6 +57,7 @@ export class SpokenAnswerService {
   private recordsHere: () => boolean = () => false;
   private talksHere: () => boolean = () => false;
   private readonly announced = new Set<string>();
+  private readonly saidWarnings = new Set<string>();
   private readonly translate: Translate = (key, params) => this.translator.instant(key, params) as string;
   private following: Subscription | null = null;
   private armed = false;
@@ -188,6 +190,7 @@ export class SpokenAnswerService {
     this.following?.unsubscribe();
     this.following = null;
     this.announced.clear();
+    this.saidWarnings.clear();
     this.armed = false;
     this.primed = false;
     this.announcing = false;
@@ -199,13 +202,32 @@ export class SpokenAnswerService {
     const cards = run.pending.filter((card) => !this.announced.has(card.id));
     if (cards.length > 0) {
       cards.forEach((card) => this.announced.add(card.id));
-      void this.say(spokenCards(cards, this.translate), true);
+      this.sayCards(run, cards);
       this.settle(run);
       return;
     }
 
-    const answer = spokenAnswer(run, this.translate, this.translator.currentLang || navigator.language);
+    const answer = spokenAnswer(run, this.translate, this.language(), this.saidWarnings);
     this.settle(run, answer === null ? undefined : this.say(answer, false));
+  }
+
+  /**
+   * The official warnings not said yet stand before the cards. Such words are not stopped when a card is settled, because they are not
+   * said a second time.
+   */
+  private sayCards(run: RunView, cards: readonly PendingConfirmation[]): void {
+    const lines = this.audible() ? unsaidWarningLines(run, this.saidWarnings) : [];
+    lines.forEach((line) => this.saidWarnings.add(warningLineId(line)));
+    const words = [...spokenWarnings(lines, this.translate, this.language()), spokenCards(cards, this.translate)];
+    void this.say(words.join(' '), lines.length === 0);
+  }
+
+  private language(): string {
+    return this.translator.currentLang || navigator.language;
+  }
+
+  private audible(): boolean {
+    return this.output.enabled() && !this.recordsHere() && !this.otherRecordings.active();
   }
 
   /** Nothing is owed any more once the run is over (a run stopped with its card still listed included). */
@@ -222,7 +244,7 @@ export class SpokenAnswerService {
 
   /** The promise of a reading that is still starting; undefined when the words were handed to the voice at once or dropped. */
   private say(words: string, announcement: boolean): Promise<unknown> | undefined {
-    if (!this.output.enabled() || this.recordsHere() || this.otherRecordings.active()) return undefined;
+    if (!this.audible()) return undefined;
     this.announcing = announcement;
     if (!this.primed) return this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words);
 

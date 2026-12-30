@@ -26,10 +26,11 @@ public static class WaitingCallConfirmation
         string?[] parts =
         [
             search ? texts.SearchSends : warnings ? texts.WarningsShown : pending.Reads ? texts.Reads : texts.Writes,
+            warnings ? texts.WarningsHint : null,
             search ? texts.WrittenByRatio : null,
             search ? SourcesOf(pending.Sources, texts) : null,
             pending.EarlierCallMayHaveRun ? search ? texts.EarlierSearch : texts.EarlierCallMayHaveRun : null,
-            pending.Reason == McpClientConfirmReason.ToolPolicy ? null : texts.ForeignContent,
+            pending.Reason == McpClientConfirmReason.ToolPolicy || warnings ? null : texts.ForeignContent,
             $"{texts.App}: {InvisibleText.Reveal(pending.ConnectionName)}\n{texts.Tool}: {InvisibleText.Reveal(tool)}",
             $"{texts.Arguments}:\n{pending.Arguments}",
             pending.Plain is null || warnings ? null : $"{texts.Text}:\n{pending.Plain.Text}",

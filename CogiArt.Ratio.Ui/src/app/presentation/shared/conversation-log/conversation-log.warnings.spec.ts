@@ -3,6 +3,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import de from '../../../../i18n/de.json';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
@@ -14,10 +16,16 @@ import { ConversationLogComponent } from './conversation-log.component';
 const PLAIN: ConfirmationPlain = { template: 'VisusWarnings', text: '', form: null, orderId: null };
 
 describe('the official warnings in the conversation', () => {
-  function render() {
+  function render(frame?: { ownAddress?: string }) {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        RunConversationService,
+        ...(frame ? [{ provide: KC_FRAME_OUTSIDE, useValue: frame }] : []),
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
@@ -76,6 +84,41 @@ describe('the official warnings in the conversation', () => {
     expect(element.querySelector('.ratio-call-line-failed') !== null).toBe(failed);
   });
 
+  const warningCard = (reason: string) => {
+    const run = waitingRun(RUN_A, 1, CARD_A);
+    return { ...run, pending: [{ ...run.pending[0], reads: true, reason, plain: PLAIN }] };
+  };
+
+  it('never says on this card that foreign text could be passed on, but does so for the raw call', () => {
+    const { conversation, element, show } = render();
+    conversation.append(warningCard('ForeignContentOutward'));
+    show();
+
+    expect(element.querySelector('.ratio-confirm-reason')).toBeNull();
+    TestBed.resetTestingModule();
+    const raw = render();
+    const run = warningCard('ForeignContentOutward');
+    raw.conversation.append({ ...run, pending: [{ ...run.pending[0], plain: null }] });
+    raw.show();
+
+    expect(raw.element.querySelector('.ratio-confirm-reason')).not.toBeNull();
+  });
+
+  it.each([
+    [undefined, '/settings?section=mcp-client', null],
+    [{ ownAddress: 'https://ratio.example.invalid' }, 'https://ratio.example.invalid/settings?section=mcp-client', '_blank'],
+    [{}, null, null],
+  ])('leads from the hint to the tools on Ratio’s own page (frame %o)', (frame, href, target) => {
+    const { conversation, element, show } = render(frame);
+    conversation.append(warningCard('ToolPolicy'));
+    show();
+
+    const link = element.querySelector('.ratio-confirm-hint a');
+    expect(link?.getAttribute('href') ?? null).toBe(href);
+    expect(link?.getAttribute('target') ?? null).toBe(target);
+    expect(element.querySelector('.ratio-confirm-hint')?.textContent).toContain(de['ratio.confirm.plain.visus-warnings.hint']);
+  });
+
   it('asks its own question without content box, author line or form, answered with yes or cancel', () => {
     const { conversation, element, show } = render();
     const run = waitingRun(RUN_A, 1, CARD_A);
@@ -86,7 +129,7 @@ describe('the official warnings in the conversation', () => {
     const card = element.querySelector('.ratio-confirm-card') as HTMLElement;
     expect(card.querySelector('.ratio-confirm-title')?.textContent?.trim()).toBe(de['ratio.confirm.plain.visus-warnings.what']);
     expect(card.querySelector('.ratio-confirm-effect')?.textContent?.trim()).toBe(de['ratio.confirm.plain.visus-warnings.effect']);
-    expect(card.querySelector('.ratio-confirm-hint')?.textContent?.trim()).toBe(de['ratio.confirm.plain.visus-warnings.hint']);
+    expect(card.querySelector('.ratio-confirm-hint')?.textContent).toContain(de['ratio.confirm.plain.visus-warnings.hint']);
     expect(card.querySelector('.ratio-confirm-content, .ratio-confirm-foreign, .ratio-confirm-values, ratio-card-sources')).toBeNull();
     expect(card.querySelector('.ratio-confirm-approve')?.textContent?.trim()).toBe(de['ratio.confirm.search-approve']);
     expect(card.querySelector('.ratio-confirm-decline')?.textContent?.trim()).toBe(de['ratio.confirm.search-decline']);

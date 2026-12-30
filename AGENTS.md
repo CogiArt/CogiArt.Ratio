@@ -711,10 +711,13 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   or an embedding reads the call lines. Ratio does not mark the conversation as foreign for such a call. The library's run does mark
   itself on any call, so later in the same run a tool with input on a connection that passes things on still asks.
 - **Strict reading** (`WarningsAnswer`): anything missing, of another kind, cut or unreadable is "could not be read"; never a partial
-  list, and "no warning" only for a ready answer with a time of check and an empty list. The line gets no call notice.
+  list, and "no warning" only for a ready answer with a time of check and an empty list. The line gets no call notice. Visus cuts an
+  answer over 60,000 characters, so a day with that many warnings shows as "could not be read". A checked list stays until another one
+  replaces it; a later failed reading stands beside it.
 - The tool takes no input, so the yes of a new connection covers it; with any argument the card shows the raw call. The UI renders
   the official words by interpolation only, in the page's language, else English, else the first there is. Read aloud, the fixed
-  sentences and each event with its level come first; the voice is the local speech service only.
+  sentences and each event with its level come first; the voice is the speech service the owner has set, never a cloud voice. The microphone
+  may take up what is read aloud as a sentence, the same limit as for answers that hold text from elsewhere.
 - **Deliberately open:** combining warnings with other things (for example whether to leave earlier) is not possible in this version.
   A possible second step would give the model event, level and times. Nothing is built towards it.
 - An existing connection whose token has the scope `search` needs one command after the upgrade of both apps,
@@ -1591,7 +1594,8 @@ taking or giving text.**
   `shell.component.spec.ts`.
 - **What is said:** first, when the run holds warnings lines, their fixed sentences and official events (also for a run that stopped
   without an answer, unless cancelled; see "Official warnings"); then the run's last answer, prefixed by a fixed sentence when `RunView.foreignContent` is set (pasted text or any
-  tool call in the conversation, or a remembered item of pasted origin in the prompt, kept by continued runs); or, when cards wait, fixed sentences only (the plain card's `what`/`effect`
+  tool call in the conversation, or a remembered item of pasted origin in the prompt, kept by continued runs); or, when cards wait, fixed sentences only: first the warnings lines not said yet (with each official event and level,
+  said once), then the cards (the plain card's `what`/`effect`
   keys or a generic one, plus the app name). Never the model's words, arguments, title or tool name of a card. A run view without
   the flag counts as foreign. A remembered item counts as of pasted origin unless its origin is `Proposed` or `OwnerCommand`.
 - **Voice never decides.** The speech code names no decision (guard `spoken-answer.guard.spec.ts`); dictation only writes into the

@@ -53,6 +53,12 @@ describe('the official warnings under their line', () => {
     expect(only.querySelector('h3')?.getAttribute('lang')).toBe('it');
   });
 
+  it('shows the word of the source for a colour it does not know', () => {
+    const element = render(warningLine('WarningsFound', [officialWarning({ colour: 'violet' })]));
+
+    expect(text(element, '.ratio-warning-level')).toBe('Stufe 3 (violet) auf der Skala von MeteoAlarm');
+  });
+
   it('shows no warning and no time line of its own for an empty list, only the source', () => {
     const element = render(warningLine('WarningsNone', []));
 

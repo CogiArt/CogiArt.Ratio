@@ -26,6 +26,23 @@ describe('the words about official warnings', () => {
 
     expect(hint).toContain(library['mcp-client.policy.allowed']);
     expect(hint).toContain(words['ratio.settings.section.mcp-client']);
+    expect(hint).toContain(words['ratio.tool.get_warnings']);
+  });
+
+  it.each([
+    ['de', de],
+    ['en', en],
+    ['fr', fr],
+    ['it', it_],
+  ])('speaks the time without an ordinal point that would cut a sentence (%s)', (language, words) => {
+    const run = { ...answeredRun(RUN_A, 1, ''), calls: [warningLine('WarningsFound', [officialWarning()]), warningLine('WarningsNone', [], 2)] };
+
+    const said = spokenAnswer(run, translator(words), language) as string;
+
+    expect(said).toMatch(/19:11|07:11/);
+    expect(said).not.toMatch(/\d\.\s\p{L}+\s\d{1,2}:/u);
+    expect(said).not.toContain('30');
+    expect(said).not.toContain('al mercoledì');
   });
 
   it('reads the card aloud with what is read, where it goes and that nothing changes', () => {
@@ -35,15 +52,15 @@ describe('the words about official warnings', () => {
     const said = spokenCards([card], translator(de));
 
     expect(said).toContain('Darf ich in Visus die Unwetterwarnungen für deinen Ort lesen?');
-    expect(said).toContain('Er geht nicht an deinen KI-Anbieter, nur deine Frage. Geändert wird nichts.');
+    expect(said).toContain('Er geht nicht an deinen KI-Anbieter. Geändert wird nichts.');
     expect(said).not.toContain('Erlaubt');
   });
 
-  it('reads the warnings aloud with the month by name and without pointing to a place on the page', () => {
+  it('reads the warnings aloud with the weekday and without pointing to a place on the page', () => {
     const run = { ...answeredRun(RUN_A, 1, ''), calls: [warningLine('WarningsFound', [officialWarning()])] };
 
     expect(spokenAnswer(run, translator(de), 'de')).toBe(
-      'Für deinen Ort in Visus liegt 1 Warnung vor (Stand 30. Dezember um 19:11). Starker Schneefall, Stufe 3. Der amtliche Text steht am Bildschirm.',
+      'Für deinen Ort in Visus liegt 1 Warnung vor (Stand Mittwoch, 19:11). Starker Schneefall, Stufe 3. Der amtliche Text steht am Bildschirm.',
     );
   });
 });

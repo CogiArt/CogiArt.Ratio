@@ -167,7 +167,7 @@ of the place and the forecast go to the provider of the language model chosen in
 The search is asked for each time (see below).
 
 The same yes covers the official severe-weather warnings for that place (`get_warnings`, no input): Ratio shows the official text itself,
-and none of it goes to the provider of the language model, only the question. A connection made before the release that names this tool
+and none of it goes to the provider of the language model. A connection made before the release that names this tool
 has not accepted it. When its token already has the scope `search`, one command is enough after both apps are upgraded, and the token
 stays valid: `ratio-owner --app-connection tools visus`. Ratio then asks before each reading of the warnings until the owner sets the tool
 to allowed on Ratio's page "Connected apps". An old connection with the scope `ask` needs the three commands of the search (next section).
@@ -200,7 +200,7 @@ ratio-owner --app-connection tools visus
    tool of a connection that was there before. Repeating this step does not help; go on with the third. When the lines before give another
    reason (Visus does not answer, the connection is switched off), solve that first.
 3. The third step accepts the search and the warnings and sets both to "ask". The weather stays allowed without asking. It ends with exit code 4 when Visus
-   does not offer the search.
+   does not offer the search or the warnings.
 
 Do not put the change off: the new Visus does not renew the token of an old connection any more. Without these steps the weather ends too,
 when that token runs out.

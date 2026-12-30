@@ -102,6 +102,8 @@ import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-argument
 import { ConfirmPlainComponent } from '../confirm-plain/confirm-plain.component';
 import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.component';
 
+const FOREIGN_OUTWARD_REASON = 'ForeignContentOutward';
+
 @Component({
   selector: 'ratio-conversation-log',
   imports: [TranslateModule, DatePipe, FaIconComponent, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent, OfficialWarningsComponent],
@@ -367,6 +369,11 @@ export class ConversationLogComponent {
   /** Nothing of a reading of the warnings is passed on, so its card names no sources. */
   isWarnings(pending: PendingConfirmation): boolean {
     return pending.plain?.template === WARNINGS_TEMPLATE;
+  }
+
+  /** Nothing of a reading of the warnings goes out, so its card never speaks of passing foreign text on. */
+  shownReason(pending: PendingConfirmation): PendingConfirmation['reason'] {
+    return this.isWarnings(pending) && pending.reason === FOREIGN_OUTWARD_REASON ? undefined : pending.reason;
   }
 
   /** A card whose title is the question itself, answered with yes or cancel. */

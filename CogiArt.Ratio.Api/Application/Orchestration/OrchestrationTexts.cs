@@ -92,10 +92,12 @@ public static class OrchestrationTexts
     public const string WarningsInstruction =
         "Warnings: for every question about official or severe-weather warnings, also a follow-up one, call get_warnings of Visus; never " +
         "answer it from the forecast, a search or your memory. It takes no place. The program shows the owner the outcome above your " +
-        "answer, with the official text. You cannot see or explain that text: refer to it.";
+        "answer, with the official text, if there is any. You cannot see or explain that text. Refer to a result above only when the " +
+        "result of the call says that one was shown.";
 
     public const string WarningsShown =
-        "The program itself showed the owner the outcome of this call above your answer, in fixed words and with the official text. You " +
+        "The program itself showed the owner the outcome of this call above your answer, in fixed words and with the official text, if there " +
+        "is any. You " +
         "do not know the outcome, not even whether there are warnings or whether the call worked. You do not know the content of any " +
         "official text and must not claim to have read it. Do not say or hint whether there are warnings, never say that it is safe or " +
         "that all is well, and give no advice about it. If nothing else was asked, say in one short sentence that the result stands above.";

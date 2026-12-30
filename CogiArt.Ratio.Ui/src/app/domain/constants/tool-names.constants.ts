@@ -7,6 +7,7 @@
 export const TOOL_NAME_KEYS: Readonly<Record<string, string>> = {
   create_draft: 'ratio.tool.create_draft',
   search_web: 'ratio.tool.search_web',
+  get_warnings: 'ratio.tool.get_warnings',
   revise_draft: 'ratio.tool.revise_draft',
   get_writing_result: 'ratio.tool.get_writing_result',
   list_drafts: 'ratio.tool.list_drafts',

@@ -101,6 +101,23 @@ describe('SpokenAnswerService', () => {
     quiet();
   });
 
+  it('says new warnings before the announcement of a card, once only', () => {
+    setup();
+    send();
+    const calls = [warningLine('WarningsFailed')];
+
+    poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+    poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+
+    expect(output.spoken).toHaveLength(1);
+    expect(output.spoken[0].startsWith('ratio.call-line.warnings-failed ratio.voice.waiting')).toBe(true);
+    channel.cardSettled.next();
+    expect(output.stop).not.toHaveBeenCalled();
+    poll({ ...answeredRun(RUN_A, 1, 'Done.'), calls });
+
+    expect(output.said().slice(1)).toEqual(['Done.']);
+  });
+
   it('does not ask for anything while spoken replies are off', () => {
     setup(false, false);
 

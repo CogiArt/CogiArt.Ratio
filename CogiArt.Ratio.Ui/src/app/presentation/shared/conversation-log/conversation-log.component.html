@@ -60,8 +60,8 @@
     @for (pending of run.pending; track pending.id) {
       <article class="ratio-confirm-card card-outline" [attr.id]="'ratio-confirm-' + pending.id">
         <h2 class="ratio-confirm-title">{{ confirmTitleKey(pending) | translate: { app: pending.connectionName } }}</h2>
-        @if (pending.reason) {
-          <p class="ratio-confirm-reason">{{ confirmReasonKeys[pending.reason] | translate }}</p>
+        @if (shownReason(pending); as reason) {
+          <p class="ratio-confirm-reason">{{ confirmReasonKeys[reason] | translate }}</p>
         }
         @if (pending.earlierCallMayHaveRun) {
           <p class="ratio-confirm-warning" role="alert">

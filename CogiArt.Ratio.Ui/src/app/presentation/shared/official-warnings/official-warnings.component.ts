@@ -39,8 +39,10 @@ export class OfficialWarningsComponent {
     return warningWords(warning, this.language());
   }
 
+  /** The key of a known colour, else the source's own word, which the translation hands back unchanged. */
   protected colourKey(warning: OfficialWarning): string {
-    return warning.colour !== null && WARNING_COLOURS.has(warning.colour) ? `${WARNING_KEY_PREFIX}colour.${warning.colour}` : WARNING_MISSING_KEY;
+    if (warning.colour === null) return WARNING_MISSING_KEY;
+    return WARNING_COLOURS.has(warning.colour) ? `${WARNING_KEY_PREFIX}colour.${warning.colour}` : warning.colour;
   }
 
   protected heightKey(warning: OfficialWarning): string | null {
