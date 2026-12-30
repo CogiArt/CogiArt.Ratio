@@ -54,6 +54,7 @@ public sealed class MemoryPass(
         var leftToAboutMe = new List<OwnerFactQuote>();
         var capReached = false;
         var commandDiscarded = false;
+        var found = false;
         try
         {
             if (input.HasSpeech)
@@ -96,6 +97,8 @@ public sealed class MemoryPass(
                         discarded += outcome is EntryOutcome.Ignored or EntryOutcome.DiscardedCommand ? 1 : 0;
                         capReached |= outcome == EntryOutcome.CapReached;
                         noted |= outcome == EntryOutcome.Noted;
+                        found |= outcome == EntryOutcome.Noted
+                            || ((entry.AboutOwner || entry.Kind != MemoryPassKind.OneOff) && MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech));
                         commandDiscarded |= outcome == EntryOutcome.DiscardedCommand;
                     }
 
@@ -112,7 +115,7 @@ public sealed class MemoryPass(
             }
 
             var offer = await memory.OfferAsync(request.OwnerId, request.ConversationId, proposals.Written, proposals.Asked, cancellationToken);
-            return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose, LeftToAboutMe: leftToAboutMe);
+            return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose, LeftToAboutMe: leftToAboutMe, Found: found);
         }
         catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Written.Count > 0 || proposals.Asked.Count > 0 || leftToAboutMe.Count > 0 || commandDiscarded)
         {

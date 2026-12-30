@@ -16,6 +16,7 @@ using CogiArt.Ratio.Api.Infrastructure.Common;
 using CogiArt.Ratio.Api.Infrastructure.Persistence;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.OpenItems;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Drafts;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Habits;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Promises;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Reading;
@@ -62,6 +63,7 @@ builder.Services.AddRatioOpenItems();
 builder.Services.AddRatioLongTurnReading();
 builder.Services.AddRatioPromises();
 builder.Services.AddRatioHabits();
+builder.Services.AddRatioDraftSteps();
 builder.Services.AddCogiArtCommonAboutMeReader([.. RatioAboutMe.Requested]);
 builder.Services.AddScoped<IKcConfirmSource, OwnerConfirmationEndpoint>();
 

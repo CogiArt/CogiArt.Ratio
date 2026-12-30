@@ -12,6 +12,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// stored command may contradict an item that stays active. Incomplete is true when the pass failed after it had already stored an
 /// item or written a waiting card or proposal: what is listed stays, the rest of the conversation was not checked. CommandDiscarded is true when a command entry was discarded as unusable, whether or not something else was noted in the same pass (state Done or NotNoted).
 /// LeftToAboutMe holds the owner's sentences that say a field of «About me» and got no card, because the house takes them there.
+/// Found is true when the model named anything lasting in the newest message, whatever became of it.
 /// </summary>
 public sealed record MemoryPassResult(
     RunMemoryState State, IReadOnlyList<MemoryCandidateView> Offered, IReadOnlyList<MemoryItemView> Stored, bool CapReached,
@@ -19,4 +20,5 @@ public sealed record MemoryPassResult(
     bool Incomplete = false,
     bool CommandDiscarded = false,
     MemoryDose? Dose = null,
-    IReadOnlyList<OwnerFactQuote>? LeftToAboutMe = null);
+    IReadOnlyList<OwnerFactQuote>? LeftToAboutMe = null,
+    bool Found = false);

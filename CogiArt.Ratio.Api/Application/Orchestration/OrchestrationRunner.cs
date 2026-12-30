@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Collections.Concurrent;
+using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -15,9 +16,11 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// </summary>
 /// <param name="scopes">Creates the scope of each piece of work</param>
 /// <param name="memory">Starts the memory pass of an answered run once the work released the gate</param>
+/// <param name="archive">Stores the run once its work ended</param>
+/// <param name="drafts">Stores the steps on Dictor's drafts after the run they belong to</param>
 /// <param name="logger">Run ids and exception types only</param>
 public sealed class OrchestrationRunner(
-    IServiceScopeFactory scopes, MemoryPassRunner memory, IConversationArchive archive, ILogger<OrchestrationRunner> logger) : IHostedService
+    IServiceScopeFactory scopes, MemoryPassRunner memory, IConversationArchive archive, DraftStepRecorder drafts, ILogger<OrchestrationRunner> logger) : IHostedService
 {
     private readonly ConcurrentDictionary<Guid, (OrchestrationRunState State, Task Work)> _working = new();
 
@@ -47,6 +50,7 @@ public sealed class OrchestrationRunner(
             finally
             {
                 await archive.SaveAsync(state);
+                await drafts.SaveAsync(state);
                 _working.TryRemove(state.Id, out _);
                 lease.Dispose();
                 memory.Launch(state);

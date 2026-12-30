@@ -43,6 +43,11 @@ public static class DictorJobProtocol
     public const string OrderIdKey = "orderId";
     public const string OrderIdFormat = "D";
     public const string DraftKey = "draft";
+    public const string TemplateKeyKey = "templateKey";
+    public const string TemplateOffer = "offer";
+    public const string TemplateLetter = "letter";
+    public const string TemplateSlides = "slides";
+    public const string TemplateSheet = "sheet";
     public const string QuestionKey = "question";
 
     public static readonly string[] WriteTools = [CreateDraft, ReviseDraft];

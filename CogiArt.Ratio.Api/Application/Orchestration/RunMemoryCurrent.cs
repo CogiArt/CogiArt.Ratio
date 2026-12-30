@@ -55,5 +55,5 @@ public static class RunMemoryCurrent
     /// <summary>The part when the store could not be read: state Unavailable, the flags of the pass kept, every card, item and hint dropped (none can be verified) and the number of the line or collecting card set to 0; Dose stays, so an older run's line does not come back.</summary>
     /// <param name="memory">The memory part as the run holds it</param>
     public static RunMemoryView Unavailable(RunMemoryView memory) =>
-        memory with { State = RunMemoryState.Unavailable, ActiveItems = [], Offered = [], Stored = [], MayContradict = [], DoseCount = 0 };
+        memory with { State = RunMemoryState.Unavailable, ActiveItems = [], Offered = [], Stored = [], MayContradict = [], DoseCount = 0, Correction = null };
 }

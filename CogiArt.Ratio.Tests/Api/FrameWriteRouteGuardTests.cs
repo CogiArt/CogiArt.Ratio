@@ -41,6 +41,7 @@ public partial class FrameWriteRouteGuardTests
         "POST /api/mcp-client/connections/{id}/test",
         "POST /api/mcp-client/connections/{id}/tools/refresh",
         "POST /api/memory/candidates/{id}/decision",
+        "POST /api/memory/corrections/{id}",
         "POST /api/memory/habits/off",
         "POST /api/memory/habits/on",
         "POST /api/memory/habits/{id}/no",
