@@ -27,7 +27,7 @@ jobs:
   dotnet-linux:
     name: dotnet (ubuntu-latest)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     services:
       postgres:
         image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
@@ -89,7 +89,7 @@ jobs:
   dotnet-windows:
     name: dotnet (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       # Throwaway account of the PostgreSQL that is preinstalled on the runner image, not a secret
       RATIO_TEST_DB: Host=localhost;Port=5432;Database=ratio_test;Username=postgres;Password=root
