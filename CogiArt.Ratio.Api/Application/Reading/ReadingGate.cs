@@ -15,6 +15,10 @@ public sealed class ReadingGate(ReadingModel model, ILogger logger)
 {
     private readonly ConcurrentDictionary<int, CancellationTokenSource> _atWork = new();
 
+    /// <summary>Whether a reading of the owner is at work.</summary>
+    /// <param name="ownerId">The owner</param>
+    public bool IsAtWork(int ownerId) => _atWork.ContainsKey(ownerId);
+
     /// <summary>Ends the owner's reading at work, if any: nothing more is sent and nothing more is stored.</summary>
     /// <param name="ownerId">The owner</param>
     public void Cancel(int ownerId)

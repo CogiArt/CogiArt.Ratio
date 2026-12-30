@@ -9,11 +9,17 @@ namespace CogiArt.Ratio.Api.Application.Habits;
 public static class HabitMessages
 {
     /// <param name="newestFirst">All usable messages, newest first</param>
+    /// <param name="retry">Whether the reading before did not finish: then half as much, since the answer may have been cut for length</param>
     /// <returns>The newest ones that fit, oldest first: the order that was measured</returns>
-    public static IReadOnlyList<ReadingMessage> Fitting(IReadOnlyList<ReadingMessage> newestFirst)
+    public static IReadOnlyList<ReadingMessage> Fitting(IReadOnlyList<ReadingMessage> newestFirst, bool retry = false)
     {
+        var divisor = retry ? HabitLimits.RetryDivisor : 1;
         var characters = 0;
-        return newestFirst.Take(HabitLimits.MessagesMax).TakeWhile(message => (characters += message.Text.Length) <= HabitLimits.MessagesMaxChars).Reverse().ToList();
+        return newestFirst
+            .Take(HabitLimits.MessagesMax / divisor)
+            .TakeWhile(message => (characters += message.Text.Length) <= HabitLimits.MessagesMaxChars / divisor)
+            .Reverse()
+            .ToList();
     }
 
     /// <summary>At most <see cref="HabitLimits.EvidenceMax"/> messages, the newest of every conversation before a second one of any.</summary>

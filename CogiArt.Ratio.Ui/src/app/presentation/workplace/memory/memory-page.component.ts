@@ -7,7 +7,8 @@
  * measure of success; none while nothing was proposed), below it the same share per kind (from the counts per kind; a kind without proposals says so; none of these lines while the whole memory has no proposals). Every card sends its change itself; the page takes the
  * overview the card answered with. The first load ends with the page.
  * Opened with the query parameter from (a conversation) it shows only that conversation's waiting candidates and a way to show everything again; the share of kept proposals also stands per dose of a conversation.
- * Above the proposals stand the guesses of the weekly reading (<ratio-memory-guesses>), below the lists its switch (<ratio-weekly-reading>) and the card of the daily search for promises
+ * Above the proposals stand the guesses of the weekly reading (<ratio-memory-guesses>) and the supposed habits (<ratio-memory-habits>), below the lists
+ * their switches (<ratio-weekly-reading>, <ratio-habit-reading>) and the card of the daily search for promises
  * (<ratio-promise-reading>); all only on the whole page.
  * At its end stands the record of actions (<ratio-action-record>), whatever the overview's state.
  * @param overview - The last overview, or null before it loaded
@@ -16,7 +17,7 @@
  * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
  * @param from - The conversation whose waiting candidates alone are shown, or none for the whole page
  * @param errorKey - The i18n key of a failed load, or null
- * @param saved - What the proposal kept last says, or the newest item after a yes to a guess (the overview lists items oldest first), so
+ * @param saved - What the proposal kept last says, or the newest item after a yes to a guess or a habit (the overview lists items oldest first), so
  * the page shows what is remembered now; null before
  * @param withdrawnOpen - Whether the withdrawn items are unfolded (closed when the page opens)
  * @param rejectedOpen - Whether the rejected and expired proposals are unfolded (closed when the page opens)
@@ -28,10 +29,13 @@ import { KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/
 import { TranslateModule } from '@ngx-translate/core';
 import { ActionRecordComponent } from './action-record/action-record.component';
 import { MemoryCandidateCardComponent } from './memory-candidate-card/memory-candidate-card.component';
+import { HabitReadingComponent } from './habit-reading/habit-reading.component';
 import { MemoryGuessesComponent } from './memory-guesses/memory-guesses.component';
+import { MemoryHabitsComponent } from './memory-habits/memory-habits.component';
 import { MemoryItemCardComponent } from './memory-item-card/memory-item-card.component';
 import { PromiseReadingComponent } from './promise-reading/promise-reading.component';
 import { WeeklyReadingComponent } from './weekly-reading/weekly-reading.component';
+import { HabitStore } from '../../../application/memory/habit.store';
 import { LongTurnStore } from '../../../application/memory/long-turn.store';
 import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT, VECTORS_READY } from '../../../domain/constants/memory.constants';
 import { MEMORY_URL } from '../../../domain/constants/app-paths.constants';
@@ -41,8 +45,8 @@ import { MemoryService } from '../../../application/memory/memory.service';
 
 @Component({
   selector: 'ratio-memory-page',
-  imports: [TranslateModule, RouterLink, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent, ActionRecordComponent, MemoryGuessesComponent, WeeklyReadingComponent, PromiseReadingComponent],
-  providers: [LongTurnStore],
+  imports: [TranslateModule, RouterLink, KcPageTitleComponent, KcSectionHeaderComponent, MemoryCandidateCardComponent, MemoryItemCardComponent, ActionRecordComponent, MemoryGuessesComponent, MemoryHabitsComponent, WeeklyReadingComponent, HabitReadingComponent, PromiseReadingComponent],
+  providers: [LongTurnStore, HabitStore],
   templateUrl: './memory-page.component.html',
   styleUrl: './memory-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

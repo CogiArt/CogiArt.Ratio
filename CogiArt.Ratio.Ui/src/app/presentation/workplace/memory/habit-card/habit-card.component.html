@@ -1,0 +1,98 @@
+<kc-note-card
+  class="ratio-habit-card"
+  [class.ratio-habit-dirty]="edited()"
+  role="group"
+  [heading]="'ratio.memory.habits.heading' | translate"
+  [attr.aria-label]="habit().sentence"
+  [attr.id]="'ratio-habit-' + habit().id"
+>
+  <kc-icon-book-open kcNoteCardIcon />
+  <div class="ratio-habit-body">
+    <p class="ratio-habit-question">{{ 'ratio.memory.habits.question' | translate: { sentence: habit().sentence } }}</p>
+    <p class="ratio-habit-hint">{{ 'ratio.memory.habits.evidence' | translate }}</p>
+    <ul class="ratio-habit-messages">
+      @for (message of messages(); track message.runId) {
+        <li>
+          <span class="ratio-habit-hint">{{ message.date }}</span>
+          <blockquote class="ratio-habit-message">{{ message.text }}</blockquote>
+          <a class="ratio-habit-link" [routerLink]="ratioUrl" [queryParams]="message.query">{{ 'ratio.memory.guesses.conversation' | translate }}</a>
+        </li>
+      }
+    </ul>
+    <label class="ratio-habit-label" [attr.for]="'ratio-habit-text-' + habit().id">{{ 'ratio.memory.habits.text' | translate }}</label>
+    <textarea
+      class="form-control ratio-habit-text"
+      rows="2"
+      [attr.id]="'ratio-habit-text-' + habit().id"
+      [attr.maxlength]="maxChars"
+      [value]="draft()"
+      (beforeinput)="edits.beforeInput($event)"
+      (compositionstart)="edits.compositionStart($event, draft())"
+      (compositionend)="edits.compositionEnd()"
+      (input)="onDraft($event)"
+      (keydown)="refuseHeldEnter($event)"
+    ></textarea>
+    <label class="ratio-habit-label" [attr.for]="'ratio-habit-kind-' + habit().id">{{ 'ratio.memory.kind.label' | translate }}</label>
+    <select class="form-select ratio-habit-kind" [attr.id]="'ratio-habit-kind-' + habit().id" (change)="onKind($event)">
+      @if (habit().kind === null) {
+        <option value="" [selected]="kind() === null">{{ 'ratio.memory.habits.choose-kind' | translate }}</option>
+      }
+      @for (entry of kinds; track entry) {
+        <option [value]="entry" [selected]="entry === kind()">{{ kindKeys[entry] | translate }}</option>
+      }
+    </select>
+    @if (anchored()) {
+      <label class="ratio-habit-label" [attr.for]="'ratio-habit-keywords-' + habit().id">{{ 'ratio.memory.keywords.label' | translate }}</label>
+      <textarea
+        class="form-control ratio-habit-keywords"
+        rows="2"
+        required
+        [attr.id]="'ratio-habit-keywords-' + habit().id"
+        [attr.aria-describedby]="'ratio-habit-keywords-hint-' + habit().id"
+        [value]="keywords()"
+        (input)="onKeywords($event)"
+      ></textarea>
+      <p class="ratio-habit-hint" [attr.id]="'ratio-habit-keywords-hint-' + habit().id">{{ 'ratio.memory.keywords.hint' | translate }}</p>
+      @if (keywordsProblem(); as problem) {
+        <p class="ratio-habit-error" role="alert">{{ problem | translate }}</p>
+      }
+    }
+    @if (errorKey(); as key) {
+      <p class="ratio-habit-error" role="alert">{{ key | translate }}</p>
+    }
+    @if (refusing()) {
+      <p class="ratio-habit-why">{{ 'ratio.memory.habits.no-reason.question' | translate }}</p>
+      <p class="ratio-habit-hint">{{ 'ratio.memory.habits.no-reason.hint' | translate }}</p>
+    }
+  </div>
+  <div kcNoteCardFoot class="card-body ratio-habit-foot">
+    <div class="ratio-habit-actions" kcRefuseHeldKey>
+      @if (refusing()) {
+        @for (entry of refusals; track entry.reason) {
+          <button type="button" class="btn btn-secondary btn-sm ratio-habit-reason" [disabled]="busy()" (click)="no(entry.reason)"
+            [attr.data-reason]="entry.reason"
+            [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (entry.key | translate), text: habit().sentence }"
+          >
+            {{ entry.key | translate }}
+          </button>
+        }
+        <button type="button" class="btn btn-secondary btn-sm ratio-habit-back" [disabled]="busy()" (click)="refusing.set(false)"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.habits.no-reason.back' | translate), text: habit().sentence }"
+        >
+          {{ 'ratio.memory.habits.no-reason.back' | translate }}
+        </button>
+      } @else {
+        <button type="button" class="btn btn-primary btn-sm ratio-habit-yes" [disabled]="busy() || openingHeld() || !canKeep()" (click)="yes()"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.guesses.yes' | translate), text: habit().sentence }"
+        >
+          {{ 'ratio.memory.guesses.yes' | translate }}
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm ratio-habit-no" [disabled]="busy() || openingHeld()" (click)="refusing.set(true)"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.guesses.no' | translate), text: habit().sentence }"
+        >
+          {{ 'ratio.memory.guesses.no' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+</kc-note-card>

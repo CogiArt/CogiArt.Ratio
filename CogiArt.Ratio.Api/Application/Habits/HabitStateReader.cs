@@ -12,10 +12,12 @@ namespace CogiArt.Ratio.Api.Application.Habits;
 /// live from their conversations; a habit with too few readable ones is left out of every list and count.
 /// </summary>
 /// <param name="store">The tables of the habits</param>
+/// <param name="runner">Knows whether a reading is at work</param>
 /// <param name="runs">The runs in memory</param>
 /// <param name="model">The model of the memory pass</param>
 /// <param name="clock">Its local zone is the one the hours are reckoned in</param>
-public sealed class HabitStateReader(IHabitStore store, OrchestrationRunStore runs, ReadingModel model, TimeProvider clock)
+public sealed class HabitStateReader(
+    IHabitStore store, HabitRunner runner, OrchestrationRunStore runs, ReadingModel model, TimeProvider clock)
 {
     private const string SegmentSeparator = "\n\n";
 
@@ -34,8 +36,8 @@ public sealed class HabitStateReader(IHabitStore store, OrchestrationRunStore ru
             clock.LocalTimeZone.Id,
             switched?.LastRoundUtc is { } started
                 ? new HabitReadingView(
-                    started, switched.LastCompletedUtc == started, switched.LastMessages, switched.LastLeftOut, switched.LastNamed,
-                    switched.LastNotKept)
+                    started, switched.LastCompletedUtc == started, switched.LastCompletedUtc != started && runner.IsAtWork(ownerId),
+                    switched.LastMessages, switched.LastLeftOut, switched.LastNamed, switched.LastNotKept)
                 : null,
             new AnswerCount(switched?.WrongAnswers.Count ?? 0, switched?.WrongAnswers.Count(wrong => wrong) ?? 0),
             live.Count(entry => entry.Habit is { State: HabitState.Waiting, ShownUtc: null }),

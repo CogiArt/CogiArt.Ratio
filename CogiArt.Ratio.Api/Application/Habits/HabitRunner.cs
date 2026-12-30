@@ -34,6 +34,10 @@ public sealed class HabitRunner(
     /// <param name="ownerId">The owner</param>
     public void Cancel(int ownerId) => _gate.Cancel(ownerId);
 
+    /// <summary>Whether a reading of the owner is at work.</summary>
+    /// <param name="ownerId">The owner</param>
+    public bool IsAtWork(int ownerId) => _gate.IsAtWork(ownerId);
+
     /// <summary>Removes declined habits that outlived their time, and what an earlier owner left.</summary>
     public async Task PurgeAsync(CancellationToken cancellationToken)
     {
@@ -92,7 +96,7 @@ public sealed class HabitRunner(
         }
 
         var reading = new HabitRound(ownerId, since, Now(), first);
-        var fitting = HabitMessages.Fitting(usable);
+        var fitting = HabitMessages.Fitting(usable, retry: switched.LastRoundUtc != switched.LastCompletedUtc);
         var receiver = await GateAsync(reading, cancellationToken);
         if (!await WithStoreAsync(store => store.BeginAsync(
                 ownerId, since, reading.StartedUtc, fitting.Count, usable.Count - fitting.Count, cancellationToken)))
@@ -132,9 +136,10 @@ public sealed class HabitRunner(
         HabitRound reading, IReadOnlyList<ReadingMessage> sent, FoundHabits found, CancellationToken cancellationToken)
     {
         var read = sent.Select(message => message.RunId).ToHashSet();
+        var fitting = HabitMessages.Fitting(Usable(reading.OwnerId)).Select(message => message.RunId).ToHashSet();
         var waiting = await WaitingAsync(reading.OwnerId, cancellationToken);
         var lost = waiting.Where(stored => stored.Habit.ShownUtc is null
-            && stored.Evidence.Count(entry => read.Contains(entry.RunId)) < HabitLimits.EvidenceShared).ToList();
+            && stored.Evidence.Count(entry => fitting.Contains(entry.RunId)) < HabitLimits.EvidenceShared).ToList();
         var matches = HabitMatch.Of(found.Habits, waiting.Except(lost).ToList());
         var seen = new List<Guid>();
         var dropped = lost.Select(stored => stored.Habit.Id).ToList();

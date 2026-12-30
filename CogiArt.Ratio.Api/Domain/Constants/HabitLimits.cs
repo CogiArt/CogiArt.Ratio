@@ -3,7 +3,8 @@
 namespace CogiArt.Ratio.Api.Domain.Constants;
 
 /// <summary>
-/// The caps of the weekly reading for habits: what one reading sends (the largest amounts measured), the output and time caps of its
+/// The caps of the weekly reading for habits: what one reading sends (the largest amounts measured; divided after one
+/// that did not finish), the output and time caps of its
 /// calls (the search as measured), the evidence a habit begins with, keeps and falls below, how often the guard is asked, how many one
 /// reading adds and shows, when the reading stops itself and how long one reading may ask on.
 /// </summary>
@@ -11,6 +12,7 @@ public static class HabitLimits
 {
     public const int MessagesMaxChars = 32_000;
     public const int MessagesMax = 310;
+    public const int RetryDivisor = 2;
     public const int NewMessagesToRead = 20;
     public const int FindMaxOutputTokens = 16_000;
     public const int FindTimeoutSeconds = 300;

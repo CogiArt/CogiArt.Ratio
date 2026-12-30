@@ -181,6 +181,15 @@ public class HabitCallTests
     public void Many_short_messages_stop_at_the_measured_number() =>
         HabitMessages.Fitting(Messages(HabitLimits.MessagesMax + 5)).Count.ShouldBe(HabitLimits.MessagesMax);
 
+    [Test]
+    public void After_a_reading_that_did_not_finish_half_of_both_amounts_is_sent()
+    {
+        HabitMessages.Fitting(Messages(HabitLimits.MessagesMax + 5), retry: true).Count.ShouldBe(HabitLimits.MessagesMax / 2);
+        var longOnes = Messages(40).Select(message => message with { Text = new string('a', 1_000) }).ToList();
+        HabitMessages.Fitting(longOnes).Count.ShouldBe(32);
+        HabitMessages.Fitting(longOnes, retry: true).Count.ShouldBe(16);
+    }
+
     private static FoundHabit Habit(string sentence, params ReadingMessage[] messages) =>
         new(sentence, messages, messages.Select(message => message.RunId).ToHashSet());
 

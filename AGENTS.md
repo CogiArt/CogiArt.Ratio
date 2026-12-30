@@ -124,7 +124,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    protects what is kept, not what is sent, and no text may say it holds. A habit is shown only after a later reading found it again.
    **That is a filter, no proof:** on invented spoken sentences 64 percent of the wrong ones came back too, and no text may say otherwise.
    It has no effect: no prompt, selection, search or pass reads it. Only the owner's click makes an item, of exactly the sentence
-   shown or as the owner edited it. **State 2026-12-30: server only; the switch is off and no page shows it yet.** Guards: "Habits" below.
+   shown or as the owner edited it. The card shows the messages beside the sentence, and an edited sentence counts as typed only under the
+   rule of the memory editors. Guards: "Habits" below.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
@@ -1227,10 +1228,10 @@ Code: `Application/Promises`, `Domain/Promises`,
 - **Guards and tests:** `PromiseIsolationGuardTests`, `PromiseMigrationGuardTests`, `PromiseWordingTests`, `PromiseCallTests`,
   `PromiseRoundApiTests`, `PromiseDataApiTests`, `PromiseCounterApiTests`.
 
-## Habits: the weekly reading over all kept conversations (server, 2026-12-30)
+## Habits: the weekly reading over all kept conversations (2026-12-30)
 
 Code: `Application/Habits`, `Domain/Habits`, `Infrastructure/Persistence/Habits`, `HabitEndpoints`; the yes stands in `MemoryEndpoints`.
-Shipped off; the page comes in the next step.
+Shipped off.
 
 - **Switch** (`memory_habit_switches`, off by default, its own consent; only the owner's route sets it). Routes: `GET api/memory/habits`
   (state with the shown habits), `POST api/memory/habits/on`, `/off`, `/{id}/yes` (`text`, `kind`, `keywords`, `textKind`), `/{id}/no`
@@ -1254,7 +1255,7 @@ Shipped off; the page comes in the next step.
   owner's UI language (English when none is stored; one line, at most 300 characters, the same digits; without a usable answer it is not
   shown this time) and one call proposes kind and keywords (unclear: the owner chooses). **Carrying the sentence over is not measured.**
 - **Goes away:** not named in two readings in a row, counted only when all its messages were among those sent and only while it
-  is not shown; not shown and fewer than two of its messages fitting into a reading (it could not be found again and would block its own
+  is not shown; not shown and fewer than two of its messages fitting into a whole reading (it could not be found again and would block its own
   successor); fewer than two messages
   left (trigger in the database, for waiting ones). A yes makes the item, removes the habit and notes the answer in one transaction.
   `NotRight` and `NotWanted` keep the English sentence alone, for the retention or 92 days, whichever is longer; `TooPrivate` keeps nothing,
@@ -1266,9 +1267,15 @@ Shipped off; the page comes in the next step.
   since the same moment, and evidence whose run is gone falls out. No lock is held while a call runs.
 - **Measured:** the wordings of search, guard and kind (hashes pinned) with invented sentences and `HabitLimits.MeasuredModel` only. The
   search runs with the 16,000 output tokens it was measured with (thinking included). At the largest amount sent the measured answers
-  came close to that: a cut answer counts as unreadable, the reading fails, stores nothing, and the next one comes a week later.
+  came close to that: a cut answer counts as unreadable, the reading fails, stores nothing, and the next one comes a week later with half
+  the amount (after any reading that did not finish), the one after that with all of it again.
   Whether the provider takes more is not checked. A thing that recurs every month in the same way is **not** looked for
   by any reading: the search counts repeated statements about one matter as one.
+- **On the memory page:** `ratio-memory-habits` (the cards, nothing while there is none; it loads the state) and `ratio-habit-reading` (all
+  texts before the switch, the switch moved only by the server's answer, how the last reading ended) share `HabitStore`, provided by the
+  page. An unfinished reading is said in the error colour while the switch is on. `habit-card` is the fourth memory editor under rule 6;
+  a no asks for its reason first and says that the same guess can come back in other words. The number at the navigation and on the start
+  page counts the shown habits too (`MemoryService.heardHabits`). The provider's privacy text names this reading as well.
 - **Guards and tests:** `HabitIsolationGuardTests`, `HabitMigrationGuardTests`, `HabitCallTests`, `HabitApiTests`, `MemoryActivationGuardTests`.
 
 ## Styling (the rule of Auditus and Dictor, owner 2026-12-13)

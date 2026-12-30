@@ -16,6 +16,8 @@ import { routes } from '../../../app.routes';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
 import { AppPaths } from '../../../domain/constants/app-paths.constants';
 import { MemoryGuess } from '../../../domain/models/memory/memory-guess.interface';
+import { MemoryHabit } from '../../../domain/models/memory/memory-habit.interface';
+import { HABITS_URL, habitState, memoryHabit } from '../../../testing/habit-fixtures.testing';
 import { GUESSES_URL, LONG_TURNS_URL, longTurnState, memoryGuess } from '../../../testing/long-turn-fixtures.testing';
 import { memoryCandidate, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { PROMISES_URL, promiseState } from '../../../testing/promise-fixtures.testing';
@@ -30,9 +32,11 @@ describe('the leave question when the memory page changes its conversation', () 
   const dialogs = () => Array.from(document.querySelectorAll('kc-confirm-dialog'));
   let harness: RouterTestingHarness;
   let guesses: MemoryGuess[] = [];
+  let habits: MemoryHabit[] = [];
 
   afterEach(async () => {
     guesses = [];
+    habits = [];
     TestBed.inject(NgbModal).dismissAll();
     await settle();
   });
@@ -57,6 +61,7 @@ describe('the leave question when the memory page changes its conversation', () 
     const http = TestBed.inject(HttpTestingController);
     http.match('/api/memory/vectors').forEach((request) => request.flush({ state: 'Ready', modelAvailable: true }));
     http.match(LONG_TURNS_URL).forEach((request) => request.flush(longTurnState()));
+    http.match(HABITS_URL).forEach((request) => request.flush(habitState({ habits })));
     http.match(GUESSES_URL).forEach((request) => request.flush({ guesses }));
     http.match(PROMISES_URL).forEach((request) => request.flush(promiseState()));
     http.match('/api/memory/record').forEach((request) => request.flush({ count: 0, keptDays: 400 }));
@@ -145,6 +150,22 @@ describe('the leave question when the memory page changes its conversation', () 
     expect(harness.routeNativeElement!.querySelector('.ratio-guess-matter')).not.toBeNull();
     expect(await TestBed.inject(Router).navigateByUrl('/elsewhere')).toBe(true);
     expect(dialogs()).toHaveLength(0);
+  });
+
+  it('leaves an untouched habit without a question and asks before an edited one is left', async () => {
+    habits = [memoryHabit({ kind: 'Project', keywords: ['Rabatt'] })];
+    await start('/memory');
+    expect(await TestBed.inject(Router).navigateByUrl('/elsewhere')).toBe(true);
+    expect(dialogs()).toHaveLength(0);
+
+    await harness.navigateByUrl('/memory');
+    serve();
+    typeInto(harness.routeNativeElement!.querySelector<HTMLTextAreaElement>('.ratio-habit-text')!, TYPED);
+    harness.detectChanges();
+    const leaving = TestBed.inject(Router).navigateByUrl('/elsewhere');
+    await press('.cancel-btn');
+
+    expect(await leaving).toBe(false);
   });
 
   it('asks before an edited guess is left', async () => {

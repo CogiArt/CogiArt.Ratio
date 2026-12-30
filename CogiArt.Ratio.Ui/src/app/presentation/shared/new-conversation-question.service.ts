@@ -2,7 +2,7 @@
 
 /**
  * Asks with the library's confirm dialog before New conversation discards a waiting confirmation, and before a conversation is
- * deleted, and before the record of actions or all guesses of the weekly reading are deleted.
+ * deleted, and before the record of actions or all guesses or supposed habits of the weekly readings are deleted.
  * @param injector - Of the asking page, so the dialog ends with it
  */
 import { inject, Injectable, Injector } from '@angular/core';
@@ -31,6 +31,12 @@ const DELETE_GUESSES_DIALOG = {
   confirmKey: 'ratio.memory.weekly.delete-question.confirm',
 };
 
+const DELETE_HABITS_DIALOG = {
+  titleKey: 'ratio.memory.habits.delete-question.title',
+  messageKey: 'ratio.memory.habits.delete-question.message',
+  confirmKey: 'ratio.memory.weekly.delete-question.confirm',
+};
+
 @Injectable({ providedIn: 'root' })
 export class NewConversationQuestionService {
   private readonly dialogs = inject(KC_DIALOG_OPENER);
@@ -52,6 +58,11 @@ export class NewConversationQuestionService {
   /** Asks before all guesses of the weekly reading are deleted. */
   askDeleteGuesses(injector: Injector): Promise<boolean> {
     return this.confirm(injector, DELETE_GUESSES_DIALOG);
+  }
+
+  /** Asks before all supposed habits are deleted. */
+  askDeleteHabits(injector: Injector): Promise<boolean> {
+    return this.confirm(injector, DELETE_HABITS_DIALOG);
   }
 
   private confirm(injector: Injector, texts: typeof NEW_CONVERSATION_DIALOG): Promise<boolean> {
