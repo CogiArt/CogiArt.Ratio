@@ -13,7 +13,7 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 
 /// <summary>
 /// The day the model is told: exact to the day in the given zone, written the same in every culture, the last line of the system prompt
-/// with and without connections, and really sent by a run.
+/// of a typed message, with and without connections, and really sent by a run.
 /// </summary>
 [TestFixture]
 public class PromptDayTests

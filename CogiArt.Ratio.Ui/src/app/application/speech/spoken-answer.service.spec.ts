@@ -434,6 +434,7 @@ describe('SpokenAnswerService in the conversation mode: how often it reads', () 
   let output: ReturnType<typeof fakeSpeechOutput>;
   let service: SpokenAnswerService;
   let http: HttpTestingController;
+  let talks: boolean;
 
   const setup = (mode = true): void => {
     output = fakeSpeechOutput(true);
@@ -448,7 +449,12 @@ describe('SpokenAnswerService in the conversation mode: how often it reads', () 
     });
     service = TestBed.inject(SpokenAnswerService);
     http = TestBed.inject(HttpTestingController);
-    if (mode) service.conversationBegins();
+    talks = mode;
+    service.watchConversation(() => talks);
+  };
+  const endMode = (): void => {
+    talks = false;
+    service.conversationEnds();
   };
   const send = (): void => {
     service.prepare();
@@ -516,7 +522,8 @@ describe('SpokenAnswerService in the conversation mode: how often it reads', () 
     send();
     readAfter(POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
 
-    service.conversationEnds();
+    endMode();
+    talks = true;
     service.conversationBegins();
 
     readAfter(POLL_INTERVAL_MS - POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
@@ -525,7 +532,7 @@ describe('SpokenAnswerService in the conversation mode: how often it reads', () 
 
   it('reads every second for a send after the mode ended', () => {
     setup();
-    service.conversationEnds();
+    endMode();
     send();
 
     readAfter(POLL_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Done.'));

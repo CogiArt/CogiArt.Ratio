@@ -259,6 +259,7 @@ export class RequestComposerComponent {
       if (this.speech.status() !== null) untracked(() => this.voice.refresh());
     });
     this.spokenAnswer?.watchRecording(() => this.speech.phase() !== 'idle');
+    this.spokenAnswer?.watchConversation(this.conversation.active);
     effect(() => {
       const phase = this.speech.phase();
       untracked(() => {

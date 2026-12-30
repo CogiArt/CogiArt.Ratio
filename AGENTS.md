@@ -419,7 +419,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - The model (task `orchestration`) gets only the catalogue's accepted tools (`<key>__<tool>`), Ratio's system prompt (role, hard
   rules, untrusted data, state of the connections) and the tool results as the next user message (the library's provider clients have
   no tool role).
-- **The day** (`PromptDay`, `OrchestrationTexts.TodayLine`): the last line of the system prompt, with or without connections, names
+- **The day** (`PromptDay`, `OrchestrationTexts.TodayLine`): the last line of the system prompt (after a heard message only `HeardAnswerInstruction` follows), with or without connections, names
   weekday, date and time zone of the run's start (the owner's newest message; exact to the day, no clock time). It says that earlier
   messages can be older, that "tomorrow" in pasted text or tool results is not counted from today unless a date stands with it (the weather gives one), and that the zone is the machine's,
   not a place the owner is in. The zone is `TimeProvider.LocalTimeZone`, that of the computer Ratio runs on, not of the owner's browser.

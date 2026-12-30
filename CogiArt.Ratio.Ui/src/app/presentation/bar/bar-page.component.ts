@@ -5,7 +5,7 @@
  * without header, footer, navigation or conversation, for the client shell that frames it. The owner writes or dictates a request and
  * sends it; the page starts the run through RunsService exactly like the main page does (the segments the composer emits, no earlier
  * run to continue in a plain browser), clears the composer once the request was accepted and shows one confirmation line. The page keeps no conversation; it
- * reads the run it sent every second only while spoken replies are on, to say the answer. It owns its own composer, so the draft of the main page is never touched. The page background is transparent (class
+ * reads the run it sent (every second, more often at the start in the conversation mode) only while spoken replies are on, to say the answer. It owns its own composer, so the draft of the main page is never touched. The page background is transparent (class
  * on the html element while the page lives) and the field has the focus when the page opens and after each send.
  * In a plain browser the confirmation links to the main page, where the run appears in the conversation. Inside the client shell
  * (KcShellHostService) the page reports ready at once, the composer shows grip, fold, settings and conversation toggle, each sent to

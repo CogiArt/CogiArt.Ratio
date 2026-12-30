@@ -54,13 +54,13 @@ export class SpokenAnswerService {
   private readonly document = inject(DOCUMENT);
   private readonly otherRecordings = inject(OtherRecordingsService);
   private recordsHere: () => boolean = () => false;
+  private talksHere: () => boolean = () => false;
   private readonly announced = new Set<string>();
   private readonly translate: Translate = (key, params) => this.translator.instant(key, params) as string;
   private following: Subscription | null = null;
   private armed = false;
   private primed = false;
   private announcing = false;
-  private talking = false;
   private quick = false;
   private generation = 0;
   private readonly owedValue = signal(false);
@@ -111,6 +111,11 @@ export class SpokenAnswerService {
     this.recordsHere = records;
   }
 
+  /** The composer tells how to ask whether its spoken conversation runs. */
+  watchConversation(talks: () => boolean): void {
+    this.talksHere = talks;
+  }
+
   prepare(): void {
     this.drop();
     this.output.prepare();
@@ -121,13 +126,11 @@ export class SpokenAnswerService {
   }
 
   conversationBegins(): void {
-    this.talking = true;
     this.primed = false;
   }
 
   /** The mode closed the audio when it ended, so the audio of the send is gone as well. */
   conversationEnds(): void {
-    this.talking = false;
     this.quick = false;
     this.primed = false;
   }
@@ -135,9 +138,9 @@ export class SpokenAnswerService {
   follow(runId: string): void {
     if (!this.armed) return;
     this.following?.unsubscribe();
-    this.quick = this.talking;
+    this.quick = this.talksHere();
     const quickUntil = Date.now() + POLL_TALK_LIMIT_MS;
-    const isQuick = (): boolean => this.quick && Date.now() < quickUntil;
+    const isQuick = (): boolean => this.quick && this.talksHere() && Date.now() < quickUntil;
     let extraRetryDelay = 0;
     this.following = defer(() =>
       merge(

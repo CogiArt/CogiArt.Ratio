@@ -35,6 +35,7 @@ describe('the conversation button of the request composer', () => {
   let escaped: ReturnType<typeof vi.fn<() => void>>;
   let sent: ReturnType<typeof vi.fn<() => void>>;
   let conversationEnds: ReturnType<typeof vi.fn<() => void>>;
+  let talks: () => boolean;
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const find = <T extends HTMLElement>(selector: string): T | null => element().querySelector<T>(selector);
@@ -56,7 +57,7 @@ describe('the conversation button of the request composer', () => {
     escaped = vi.fn<() => void>();
     sent = vi.fn<() => void>();
     conversationEnds = vi.fn<() => void>();
-    const answers = { watchRecording: vi.fn(), silence: vi.fn(), conversationBegins: vi.fn(), conversationEnds };
+    const answers = { watchRecording: vi.fn(), watchConversation: (asked: () => boolean) => (talks = asked), silence: vi.fn(), conversationBegins: vi.fn(), conversationEnds };
     const host: ConversationHost = { busy, cardOpen, send: () => true, stopRun };
     TestBed.configureTestingModule({
       imports: [RequestComposerComponent],
@@ -119,6 +120,20 @@ describe('the conversation button of the request composer', () => {
     expect(capture.start).toHaveBeenCalledTimes(1);
     expect(find(BUTTON)!.getAttribute('aria-pressed')).toBe('true');
     expect(find(STATE)!.textContent).toContain('ratio.conversation.state.listening');
+  });
+
+  it('tells the voice whether the mode runs, also when it ends before the next render', () => {
+    setup();
+    expect(talks()).toBe(false);
+    start();
+    expect(talks()).toBe(true);
+    click(BUTTON);
+
+    find<HTMLButtonElement>(BUTTON)!.click();
+    expect(talks()).toBe(true);
+    find<HTMLButtonElement>(BUTTON)!.click();
+
+    expect(talks()).toBe(false);
   });
 
   it('starts at once when the notice was read on this device', () => {
