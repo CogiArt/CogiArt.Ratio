@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using CogiArt.Common.Api.Auth;
 using CogiArt.Common.Api.McpClient.Store;
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Presentation.Hosting;
 using CogiArt.Ratio.Tests.Integration;
 using CogiArt.Ratio.Tests.Orchestration;
@@ -86,8 +87,31 @@ public class ConnectionSwitchApiTests
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         refused.Headers.GetValues(KcFreshSignIn.HeaderName).ShouldBe([KcFreshSignIn.OwnPageValue]);
         bed.Peer.Methods.Count.ShouldBe(calls);
-        From(bed, bed.Client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+        FromOwnPage(bed);
         (await PostAsync(bed, path)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_call_that_waits_for_the_owner_does_not_run_after_its_connection_or_tool_is_switched_off(bool wholeConnection)
+    {
+        await using var bed = await StartAsync();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key(FakeAppPeer.CreateDraftTool), new { text = "Dear team" }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done."));
+        var run = await bed.RunAsync("Draft a letter");
+        run.GetProperty("status").GetString().ShouldBe(nameof(OrchestrationRunStatus.AwaitingConfirmation));
+        var pendingId = Id(run.GetProperty("pending").EnumerateArray().Single());
+        var connectionId = Id(await ConnectionAsync(bed));
+        var tool = (await ToolsAsync(bed, connectionId)).Single(one => one.GetProperty("name").GetString() == FakeAppPeer.CreateDraftTool);
+        var path = wholeConnection ? $"/api/connections/{connectionId}/switch-off" : $"/api/connections/tools/{Id(tool)}/switch-off";
+
+        (await PostAsync(bed, path)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        // The owner says yes on Ratio's own page, the only place that takes it for a writing call.
+        FromOwnPage(bed);
+        var after = await bed.DecideAndSettleAsync(Id(run), pendingId, "Approve");
+
+        after.GetProperty("pending").GetArrayLength().ShouldBe(0);
+        bed.Peer!.CalledTools.ShouldBeEmpty();
     }
 
     [TestCase("/api/connections/{0}/switch-off")]
@@ -107,6 +131,8 @@ public class ConnectionSwitchApiTests
         From(bed, FrameOrigin);
         return bed;
     }
+
+    private static void FromOwnPage(OrchestrationTestBed bed) => From(bed, bed.Client.BaseAddress!.GetLeftPart(UriPartial.Authority));
 
     private static void From(OrchestrationTestBed bed, string origin)
     {

@@ -4,16 +4,17 @@
  * The connected apps as they show inside a frame around several apps: name, the status of the last check and whether it is off, without
  * any part of a token or an address. Here a connection is checked, its tools are shown and read again, and it or one tool is switched
  * off. Everything else (switching on, adding, name, address, token, delete) is done on Ratio's own page. A switched off connection is
- * not checked from here. When the list cannot be read, the card holds only the sentence that says where it is managed.
+ * not checked from here. Switching off asks first, in the card itself, because switching on again is not possible here. When the list cannot be read, the card holds only the sentence that says where it is managed.
  * @param connections - The connections; null before they are read and when reading failed
  * @param openId - The connection whose tools are shown, or null
  * @param tools - The tools of that connection; null while they are read
+ * @param asking - The connection or tool the card asks about before it switches it off, or null
  * @param busy - A write is on its way, so no second one starts
  * @param failed - The last write was refused or did not arrive
  */
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, OnInit, afterNextRender, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KC_API_BASE, KcIconCommandDirective, safeWebAddress } from '@cogiart/common/core';
 import { KC_FRAME_OUTSIDE, KcOwnPageNoteComponent, KcSettingsCardComponent } from '@cogiart/common/frame';
@@ -22,10 +23,11 @@ import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { TranslateModule } from '@ngx-translate/core';
 import { catchError, Observable, of } from 'rxjs';
 import { connectionOffRoute, toolOffRoute } from '../../../domain/constants/connection-switch.constants';
+import { SwitchOffQuestion } from './switch-off-question.interface';
 
 @Component({
   selector: 'ratio-framed-connections-card',
-  imports: [FaIconComponent, KcIconCommandDirective, KcOwnPageNoteComponent, KcSettingsCardComponent, TranslateModule],
+  imports: [FaIconComponent, KcIconCommandDirective, KcOwnPageNoteComponent, KcSettingsCardComponent, NgTemplateOutlet, TranslateModule],
   templateUrl: './framed-connections-card.component.html',
   styleUrl: './framed-connections-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,12 +38,17 @@ export class FramedConnectionsCardComponent implements OnInit {
   protected readonly connections = signal<readonly McpClientConnection[] | null>(null);
   protected readonly openId = signal<string | null>(null);
   protected readonly tools = signal<readonly McpClientTool[] | null>(null);
+  protected readonly asking = signal<SwitchOffQuestion | null>(null);
+  protected readonly connectionOffRoute = connectionOffRoute;
+  protected readonly toolOffRoute = toolOffRoute;
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);
   private readonly data = inject(DataMcpClientService);
   private readonly http = inject(HttpClient);
   private readonly apiBase = inject(KC_API_BASE);
   private readonly destroyed = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly window = inject(DOCUMENT).defaultView;
   private readonly origin = safeWebAddress(inject(KC_FRAME_OUTSIDE, { optional: true })?.ownAddress ?? null);
   /** Without a known address of the app there is nowhere to lead, so no command is shown. */
@@ -54,6 +61,7 @@ export class FramedConnectionsCardComponent implements OnInit {
   protected toggleTools(connectionId: string): void {
     const open = this.openId() === connectionId ? null : connectionId;
     this.openId.set(open);
+    this.asking.set(null);
     this.tools.set(null);
     if (open !== null) this.readTools(open);
   }
@@ -66,12 +74,30 @@ export class FramedConnectionsCardComponent implements OnInit {
     this.write(this.data.refreshTools(connectionId));
   }
 
-  protected switchOff(connectionId: string): void {
-    this.write(this.http.post(this.apiBase + connectionOffRoute(connectionId), null));
+  protected ask(id: string, name: string, route: string, event: Event): void {
+    this.asking.set({ id, name, route, command: event.currentTarget as HTMLElement });
+    this.focusNext(() => this.host.querySelector('.switch-off-cancel'));
   }
 
-  protected switchToolOff(toolId: string): void {
-    this.write(this.http.post(this.apiBase + toolOffRoute(toolId), null));
+  protected keepOn(event?: Event): void {
+    event?.stopPropagation();
+    const asked = this.asking();
+    this.asking.set(null);
+    if (asked !== null) this.focusNext(() => asked.command);
+  }
+
+  /** The command that asked goes away with the answer, so the focus moves to the tools command of the same connection. */
+  protected switchOff(): void {
+    const asked = this.asking();
+    if (asked === null || this.busy()) return;
+    const tools = this.host.querySelector('.switch-off-question')?.closest('[data-connection]')?.querySelector<HTMLElement>('.connection-tools');
+    this.asking.set(null);
+    this.focusNext(() => tools ?? null);
+    this.write(this.http.post(this.apiBase + asked.route, null));
+  }
+
+  private focusNext(find: () => HTMLElement | null): void {
+    afterNextRender(() => find()?.focus(), { injector: this.injector });
   }
 
   private write(request: Observable<unknown>): void {

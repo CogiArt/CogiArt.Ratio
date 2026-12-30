@@ -21,7 +21,7 @@
                 <fa-icon [icon]="icons.tools" aria-hidden="true" />
               </button>
               @if (connection.enabled) {
-                <button kcIconCommand type="button" class="connection-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: connection.name }" (click)="switchOff(connection.id)">
+                <button kcIconCommand type="button" class="connection-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: connection.name }" (click)="ask(connection.id, connection.name, connectionOffRoute(connection.id), $event)">
                   <fa-icon [icon]="icons.toggle" aria-hidden="true" />
                 </button>
               }
@@ -31,6 +31,9 @@
                 </button>
               }
             </span>
+            @if (asking()?.id === connection.id) {
+              <ng-container [ngTemplateOutlet]="question" />
+            }
             @if (openId() === connection.id) {
               @if (tools(); as shown) {
                 <ul class="connection-tool-list">
@@ -40,10 +43,13 @@
                       <span class="chip">{{ policyKeys[tool.policy] | translate }}</span>
                       @if (tool.policy !== 'Off') {
                         <span class="connection-commands">
-                          <button kcIconCommand type="button" class="tool-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: tool.title || tool.name }" (click)="switchToolOff(tool.id)">
+                          <button kcIconCommand type="button" class="tool-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: tool.title || tool.name }" (click)="ask(tool.id, tool.title || tool.name, toolOffRoute(tool.id), $event)">
                             <fa-icon [icon]="icons.toggle" aria-hidden="true" />
                           </button>
                         </span>
+                      }
+                      @if (asking()?.id === tool.id) {
+                        <ng-container [ngTemplateOutlet]="question" />
                       }
                     </li>
                   }
@@ -71,3 +77,17 @@
     <kc-own-page-note />
   }
 </kc-settings-card>
+
+<ng-template #question>
+  @if (asking(); as asked) {
+    <div class="switch-off-question" role="group" aria-labelledby="ratio-switch-off-question" (keydown.escape)="keepOn($event)">
+      <p id="ratio-switch-off-question">{{ 'ratio.framed-connections.switch-off-question' | translate: { name: asked.name } }}</p>
+      <button type="button" class="btn btn-primary btn-sm switch-off-confirm" [disabled]="busy()" (click)="switchOff()">
+        {{ 'ratio.framed-connections.switch-off' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm switch-off-cancel" aria-describedby="ratio-switch-off-question" (click)="keepOn()">
+        {{ 'ratio.framed-connections.cancel' | translate }}
+      </button>
+    </div>
+  }
+</ng-template>

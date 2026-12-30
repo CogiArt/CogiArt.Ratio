@@ -1346,7 +1346,8 @@ Shipped off.
   `FrameWriteRouteGuardTests` holds every writing route marked `Ordinary` against two lists, passed on and left out on purpose, and fails
   for one in neither. It cannot see the list of the common surface: that one is still changed by hand.
 - **Connections from the common surface** (2026-12-30): there they can be checked, their tools read and shown, and a connection or one
-  tool switched off (`POST api/connections/{id}/switch-off`, `POST api/connections/tools/{id}/switch-off`, `ConnectionSwitchEndpoints`);
+  tool switched off (`POST api/connections/{id}/switch-off`, `POST api/connections/tools/{id}/switch-off`, `ConnectionSwitchEndpoints`),
+  after a question in the card, because switching on is not possible there; a call that waits for the owner's click then no longer runs;
   switching on, adding, name, address, token and delete stay on Ratio's own page, and the library's `PUT` routes are not passed on.
   Check and tool refresh of a switched off connection answer a shared page as a step of the own page (`FramedCheckGuard`). The card is
   `ratio-framed-connections-card`; tests `ConnectionSwitchApiTests` and `framed-connections-card.component.spec.ts`.

@@ -75,7 +75,6 @@ public partial class FrameWriteRouteGuardTests
         "DELETE /api/memory/record",
         "DELETE /api/speech/settings/cloud-consent",
         "POST /api/app-link/sign-in/fresh/start",
-        "POST /api/app-link/sign-in/once/notices/{id}/seen",
         "POST /api/app-link/source/default",
         "POST /api/app-link/source/refresh",
         "POST /api/llm/models",

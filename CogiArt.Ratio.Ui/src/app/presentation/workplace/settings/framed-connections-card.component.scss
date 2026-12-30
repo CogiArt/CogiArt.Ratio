@@ -27,6 +27,20 @@
   margin-inline-start: auto;
 }
 
+.switch-off-question {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--spaceSm);
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 .connection-tool-list {
   flex-basis: 100%;
   margin: 0;
