@@ -1246,8 +1246,8 @@ Shipped off; the page comes in the next step.
   given all messages of the habit. Clear three times: kept. A stored one that is no longer clear is removed; after an unclear or missing
   answer it stays as it was and is not shown. A sentence that stands already, declined ones included, is refused by code; the same habit
   in **other words** is told only by the model's judgement, so a declined one can come back reworded.
-- **Found again** means at least two shared messages among all the answer named, told by code; the pair that shares most comes first, and
-  the wording only decides between equals. Sentence and evidence of the later reading then
+- **Found again** means at least two shared messages among all the answer named, told by code; among
+  several the one with the same sentence comes first, then the one that shares most. Sentence and evidence of the later reading then
   replace the stored ones together, so the sentence always belongs to its messages. A shown habit is not changed any more and waits
   for the owner's answer.
 - **Shown** are at most two in one reading, those with the most messages first. Before that one call carries the sentence over into the
@@ -1258,13 +1258,16 @@ Shipped off; the page comes in the next step.
   successor); fewer than two messages
   left (trigger in the database, for waiting ones). A yes makes the item, removes the habit and notes the answer in one transaction.
   `NotRight` and `NotWanted` keep the English sentence alone, for the retention or 92 days, whichever is longer; `TooPrivate` keeps nothing,
-  so the same guess can come again. An item made with pasted words is never sent to the guard, so its habit can be asked about again. Delete all takes the declined ones too.
+  so the same guess can come again. An item made with pasted words, or one the
+  owner later turned into a decision, is never sent to the guard, so its habit can be asked about again in other words. Delete all takes the declined ones too.
 - **Halt:** at the fourth `NotRight` among the last ten answers, and at once with `TooPrivate`, in the transaction of that click,
   also while the owner has switched it off. Turning it on again forgets the answers that stopped it.
 - **Storing** is one transaction under the owner lock, the runs locked before the evidence in the order of their ids; the switch must be on
   since the same moment, and evidence whose run is gone falls out. No lock is held while a call runs.
 - **Measured:** the wordings of search, guard and kind (hashes pinned) with invented sentences and `HabitLimits.MeasuredModel` only. The
-  search was measured with 16,000 output tokens, it runs with 32,000. A thing that recurs every month in the same way is **not** looked for
+  search runs with the 16,000 output tokens it was measured with (thinking included). At the largest amount sent the measured answers
+  came close to that: a cut answer counts as unreadable, the reading fails, stores nothing, and the next one comes a week later.
+  Whether the provider takes more is not checked. A thing that recurs every month in the same way is **not** looked for
   by any reading: the search counts repeated statements about one matter as one.
 - **Guards and tests:** `HabitIsolationGuardTests`, `HabitMigrationGuardTests`, `HabitCallTests`, `HabitApiTests`, `MemoryActivationGuardTests`.
 

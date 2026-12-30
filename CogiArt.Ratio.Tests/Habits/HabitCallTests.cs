@@ -155,6 +155,16 @@ public class HabitCallTests
     }
 
     [Test]
+    public void The_same_sentence_wins_over_more_shared_messages_and_then_the_larger_share_wins()
+    {
+        var messages = Messages(4);
+        var (more, same) = (Stored("A.", messages), Stored("B.", messages.Take(2)));
+
+        HabitMatch.Of([Habit("B.", [.. messages])], [more, same]).Refound.ShouldHaveSingleItem().Stored.ShouldBe(same);
+        HabitMatch.Of([Habit("C.", [.. messages])], [same, more]).Refound.ShouldHaveSingleItem().Stored.ShouldBe(more);
+    }
+
+    [Test]
     public void A_habit_with_many_new_messages_is_still_told_by_the_old_ones_it_named()
     {
         var messages = Messages(12);

@@ -147,7 +147,7 @@ public sealed class HabitRunner(
                 continue;
             }
 
-            switch (await GuardAsync(reading, habit, [], [.. dropped, stored.Habit.Id], cancellationToken))
+            switch (await GuardAsync(reading, habit, again.Select(entry => entry.Found).ToList(), [.. dropped, stored.Habit.Id], cancellationToken))
             {
                 case SecondVerdict.Clear:
                     again.Add((stored, habit));

@@ -49,6 +49,9 @@ internal sealed class HabitBed : IAsyncDisposable
     /// <summary>The habit the search names, by default one on the first three messages.</summary>
     internal string FindAnswer { get; set; } = Found(Sentence, FirstThree);
 
+    /// <summary>Whether the search answer comes back marked as cut at the output cap.</summary>
+    internal bool FindIsCut { get; set; }
+
     /// <summary>The guard's answer; null is clear for every message.</summary>
     internal Func<int, string?>? GuardAnswer { get; set; }
 
@@ -75,7 +78,12 @@ internal sealed class HabitBed : IAsyncDisposable
         {
             bed._during = bed.During?.Invoke(request) ?? Task.CompletedTask;
             await bed._during;
-            return bed.Answer(request) is { } text ? ScriptedLlm.Text(text) : new LLMProviderResponse { Success = false };
+            return bed.Answer(request) switch
+            {
+                null => new LLMProviderResponse { Success = false },
+                { } text when bed.FindIsCut && request.SystemPrompt == HabitInstructions.Find => new LLMProviderResponse { Content = text, Success = true, OutputTruncated = true },
+                { } text => ScriptedLlm.Text(text),
+            };
         };
         for (var number = 1; number <= messages; number++)
         {

@@ -237,6 +237,37 @@ public class HabitApiTests
         last.GetProperty("messages").GetInt32().ShouldBe(3);
     }
 
+    [TestCase("""{"habits":[]}""")]
+    [TestCase(null)]
+    public async Task A_search_answer_cut_at_the_output_cap_counts_as_unreadable_and_not_as_empty(string? answer)
+    {
+        await using var bed = await HabitBed.StartAsync();
+        bed.FindAnswer = answer ?? bed.FindAnswer;
+        bed.FindIsCut = true;
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Failed);
+
+        bed.Requests.ShouldHaveSingleItem().MaxTokens.ShouldBe(16_000);
+        (await ReadingBed.CountAsync(Habits)).ShouldBe(0);
+        (await bed.GetAsync()).GetProperty("lastReading").GetProperty("completed").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task A_shown_card_never_changes_when_a_later_reading_finds_it_again_in_other_words()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        var shown = (await bed.ShowAsync()).GetRawText();
+        await bed.SayAsync("Customer 4 gets 5 percent.");
+        bed.FindAnswer = HabitBed.Found("Normally the owner takes off 5 percent.", "m001", "m002", "m003", "m004");
+        bed.SentenceAnswer = """{"sentence":"Zieht normalerweise 5 Prozent ab."}""";
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        (await bed.ShownAsync()).ShouldHaveSingleItem().GetRawText().ShouldBe(shown);
+        (await ReadingBed.CountAsync(Habits, $"sentence = '{HabitBed.Sentence}'")).ShouldBe(1);
+        (await ReadingBed.CountAsync(Evidence)).ShouldBe(3);
+    }
+
     [TestCase(null)]
     [TestCase("""{"sentence":"Gewährt normalerweise 10 Prozent."}""")]
     public async Task Without_a_usable_sentence_in_the_owners_language_nothing_is_shown(string? answer)

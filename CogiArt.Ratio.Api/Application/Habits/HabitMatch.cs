@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Habits;
 
 /// <summary>
 /// Tells by the evidence whether a named habit is a stored one: they share at least <see cref="HabitLimits.EvidenceShared"/> messages. Over
-/// all pairs the one with the most shared messages comes first, then the one with the same sentence; every habit is matched once.
+/// all pairs one with the same sentence comes first, then the one with the most shared messages; every habit is matched once.
 /// </summary>
 public static class HabitMatch
 {
@@ -20,8 +20,8 @@ public static class HabitMatch
         var pairs = named
             .SelectMany(habit => waiting.Select(stored => (Habit: habit, Stored: stored, Shared: Shared(habit, stored))))
             .Where(pair => pair.Shared >= HabitLimits.EvidenceShared)
-            .OrderByDescending(pair => pair.Shared)
-            .ThenByDescending(pair => IsSame(pair.Habit.Sentence, pair.Stored.Habit.Sentence));
+            .OrderByDescending(pair => IsSame(pair.Habit.Sentence, pair.Stored.Habit.Sentence))
+            .ThenByDescending(pair => pair.Shared);
         foreach (var (habit, stored, _) in pairs)
         {
             if (fresh.Contains(habit) && left.Remove(stored))
