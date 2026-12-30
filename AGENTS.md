@@ -1304,6 +1304,7 @@ make an item active. No model call, nothing leaves the computer until a rule is 
   Dictor), at most 280 characters, and in front the kind of text when Dictor's answer names one of four (`templateKey`: offer, letter,
   slides, sheet). What the owner sees is stored (line breaks become blanks), in the owner's own language, always as a rule for every
   message; there is no scope (tried 2026-12-30, dropped: hand-written keywords recognised 14 of 40 fitting orders).
+  The pass writes nothing here, so rule 7 applies as for every text the owner edits.
 - **Route:** `POST api/memory/corrections/{runId}` with `answer` (`Remember`, `ChangeRule`, `OnlyThisTime`), `text`, `textKind`, and
   `itemId` for `ChangeRule` alone (an active preference or rule that is no fact). Any other `textKind` than `Speech` makes the item pasted.
   Answers the memory overview; a refusal (full, duplicate, empty) puts the question back. Only one answer gets the question, and only under
