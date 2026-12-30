@@ -119,10 +119,21 @@ public class DraftStepStoreTests
     {
         var order = Guid.NewGuid();
         var run = await StepAsync(order, ready: false);
-        await Store().SaveAsync(Owner, run.Conversation, run.Id, [new DraftStepSeen(order, true, true, null)], CancellationToken.None);
+        await Store().SaveAsync(Owner, run.Conversation, run.Id, [new DraftStepSeen(order, false, true, null)], CancellationToken.None);
 
         (await KindsAsync(order)).ShouldBe([DraftStepKind.Written]);
         (await ReviseAndAskAsync(order)).ShouldBe(order);
+    }
+
+    [Test]
+    public async Task A_change_during_which_Dictor_asked_back_in_the_same_run_stays_a_change()
+    {
+        var order = Guid.NewGuid();
+        var run = await StepAsync(order, revision: true, ready: false);
+        await Store().SaveAsync(Owner, run.Conversation, run.Id, [new DraftStepSeen(order, true, true, null)], CancellationToken.None);
+
+        (await KindsAsync(order)).ShouldBe([DraftStepKind.Revised]);
+        (await Store().TryAskAsync(Owner, run.Conversation, run.Id, CancellationToken.None)).ShouldBe(order);
     }
 
     [Test]
