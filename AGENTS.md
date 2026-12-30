@@ -81,8 +81,9 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    reader and sends heard text to the model on the owner's click, `ConversationWords`, which passes on whole messages, and
    `RunMessageView.Text`, all parts joined, carry heard text without naming it), `HeardSegmentsApiTests`, `HeardReadersTests`,
    `HeardMemoryPassTests`, `HeardCandidateColumnTests`.
-   **Known limits:** the model is not told that a sentence was heard and takes a number in it as the owner's (a writing card still
-   shows the values); facts about the owner are not capped; a new card whose quote is typed stays unmarked although "this" in it may
+   **Known limits:** the model is told that the newest message was spoken only to keep the answer short
+   (`OrchestrationTexts.HeardAnswerInstruction`, last in the system prompt of that run, never stored); it still takes a number in it as
+   the owner's (a writing card still shows the values); facts about the owner are not capped; a new card whose quote is typed stays unmarked although "this" in it may
    point at heard words; a failed or invalid answer of the pass model discards everything silently, commands included, with or
    without heard text.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
@@ -1534,7 +1535,9 @@ taking or giving text.**
 - **One window speaks:** the one that holds the send gesture and the microphone (hosted: the bar; plain browser: the main page or
   `/bar`). `SpokenAnswerService` is provided only by those two pages and speaks only a run its own window sent (`prepare` in the
   send handler, `follow(runId)` after acceptance); it reads that run every second while spoken replies are on (so the bar polls
-  its own run then). The voice state is asked once the recognition status answered. The panel and the
+  its own run then). In the conversation mode it reads every 300 ms for at most 10 s after `follow`, while the run works; once a card
+  waits, the mode ends or a read fails it stays at one second for that run, and after a failed quick read the first retry waits longer,
+  so it does not give up sooner than at the usual pace. The voice state is asked once the recognition status answered. The panel and the
   hosted main page never speak. A window that starts to speak says so on the channel (event only) and the others stop.
 - **Never into a microphone (rule 6):** Ratio's send (bar and main page, Enter and button) sends nothing while this window's
   recording is running or being recognised (`RequestComposerComponent.holdSendForRecording`): a running one is finished, never
@@ -1621,6 +1624,9 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   (`SpokenAnswerService.owed`), and as long as another window speaks (`OtherSpeakingService`; `speaking-ended` on the channel,
   forgotten after `OTHER_SPEAKING_TIMEOUT_MS`). Inside the client shell the bar follows its run only while the mode is on
   (`ConversationRunWatchService`); with the mode off it asks nothing more than before.
+- **Shorter wait and answer:** while the mode is on, the reading of the spoken answer asks more often at the start (see "Voice"), and
+  a run whose newest message holds a heard segment asks the model for at most three short sentences (an instruction only; no code
+  cuts an answer; typed messages get no such line).
 - **Cards:** while a confirmation waits the microphone is closed and the state says "waiting for click"; after the click the
   result is read and the microphone opens again. No file of the mode decides a card (`conversation-mode.guard.spec.ts`); a spoken
   yes is only text.

@@ -174,5 +174,65 @@ public class HeardSegmentsApiTests
         bed.Peer!.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(0);
     }
 
+    [Test]
+    public async Task A_heard_message_asks_for_a_short_answer_in_the_system_prompt_only()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+
+        var run = await bed.RunSegmentsAsync([Heard("what is on today")]);
+        await bed.IdleAsync();
+        var id = run.GetProperty("id").GetGuid();
+        var first = bed.Llm.Requests[0];
+        var stored = (await bed.ReadAsync(id)).GetRawText();
+        await bed.RunAsync("and tomorrow", id);
+
+        first.SystemPrompt.TrimEnd().ShouldEndWith(OrchestrationTexts.HeardAnswerInstruction);
+        first.Message.ShouldNotContain(OrchestrationTexts.HeardAnswerInstruction);
+        stored.ShouldNotContain("read aloud");
+        var next = bed.Llm.Requests[^1];
+        next.ConversationHistory.ShouldNotBeEmpty();
+        next.ConversationHistory.ShouldNotContain(message => message.Content.Contains("read aloud"));
+    }
+
+    [Test]
+    public async Task A_message_with_one_spoken_sentence_among_others_asks_for_a_short_answer()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+
+        await bed.RunSegmentsAsync([OrchestrationTestBed.Speech("typed"), Heard("what is on today")]);
+
+        bed.Llm.Requests[0].SystemPrompt.ShouldContain(OrchestrationTexts.HeardAnswerInstruction);
+    }
+
+    [Test]
+    public async Task A_typed_or_pasted_message_does_not_ask_for_a_short_answer()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+
+        await bed.RunSegmentsAsync([OrchestrationTestBed.Speech("typed"), OrchestrationTestBed.Pasted("mail")]);
+
+        var prompt = bed.Llm.Requests[0].SystemPrompt;
+        prompt.ShouldContain(OrchestrationTexts.Role);
+        prompt.ShouldNotContain(OrchestrationTexts.HeardAnswerInstruction);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Only_the_newest_message_of_a_conversation_decides_about_the_short_answer(bool spokenFirst)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        object[] spoken = [Heard("what is on today")];
+        object[] typed = [OrchestrationTestBed.Speech("and tomorrow")];
+        var first = await bed.RunSegmentsAsync(spokenFirst ? spoken : typed);
+        await bed.IdleAsync();
+
+        await bed.RunSegmentsAsync(spokenFirst ? typed : spoken, first.GetProperty("id").GetGuid());
+
+        var next = bed.Llm.Requests[^1];
+        next.ConversationHistory.ShouldNotBeEmpty();
+        next.SystemPrompt.ShouldContain(OrchestrationTexts.Role);
+        next.SystemPrompt.Contains(OrchestrationTexts.HeardAnswerInstruction).ShouldBe(!spokenFirst);
+    }
+
     private static List<JsonElement> Segments(JsonElement run) => run.GetProperty("messages")[0].GetProperty("segments").EnumerateArray().ToList();
 }

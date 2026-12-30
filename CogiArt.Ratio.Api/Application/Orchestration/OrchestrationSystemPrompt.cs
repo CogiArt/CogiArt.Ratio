@@ -17,7 +17,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), the items the keyword selection chose for the
 /// run as a second block (see <see cref="MemorySelectedBlock"/>), and the state of the owner's apps, so the
 /// model can say plainly which app is not connected or not ready; last, always with or without connections, the day of the owner's
-/// newest message (<see cref="OrchestrationTexts.TodayLine"/>).
+/// newest message (<see cref="OrchestrationTexts.TodayLine"/>); at the very end, only when the newest message was spoken, how long the
+/// answer may be (<see cref="OrchestrationTexts.HeardAnswerInstruction"/>).
 /// </summary>
 public static class OrchestrationSystemPrompt
 {
@@ -32,10 +33,11 @@ public static class OrchestrationSystemPrompt
     /// <param name="factsBlock">The ready block of <see cref="MemoryFactsBlock"/> (empty: no such block)</param>
     /// <param name="ownerDetails">The ready block of <see cref="OwnerDetailsBlock"/> (empty: no such block)</param>
     /// <param name="today">The day of the owner's newest message as <see cref="PromptDay"/> writes it (empty: no line)</param>
+    /// <param name="heard">True when the owner's newest message holds a spoken sentence sent without being seen</param>
     public static string Build(
         McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock,
         bool historyCut = false, string skillsBlock = "", bool offersWeather = false, string ownerDetails = "",
-        string factsBlock = "", bool offersSearch = false, string today = "")
+        string factsBlock = "", bool offersSearch = false, string today = "", bool heard = false)
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -98,6 +100,11 @@ public static class OrchestrationSystemPrompt
         if (today.Length > 0)
         {
             text.AppendLine().AppendLine(string.Format(CultureInfo.InvariantCulture, OrchestrationTexts.TodayLine, today));
+        }
+
+        if (heard)
+        {
+            text.AppendLine().AppendLine(OrchestrationTexts.HeardAnswerInstruction);
         }
 
         return text.ToString();

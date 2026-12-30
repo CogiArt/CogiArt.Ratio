@@ -3,7 +3,8 @@
 /**
  * Reads Ratio's answer aloud in the one window that holds the send gesture and the microphone (the input bar, or the main page in a
  * plain browser); provided by that page. prepare must be called synchronously in the send handler (the audio of the browser opens
- * only there) and follow takes the run the send started: its state is read every second until it ends. When a confirmation waits, its
+ * only there) and follow takes the run the send started: its state is read every second until it ends; in the conversation mode
+ * every 300 ms first, for at most 10 s, while the run works and no read has failed. When a confirmation waits, its
  * fixed announcement is said once per card; when it is answered, the answer is said once. Nothing else is ever spoken: no run that
  * was not sent here, no restored or reloaded run. The first utterance goes through the audio opened by the send; a later one (after a
  * decision made in another window) is read only if the browser allows audio without a click, else it stays text. silence stops the
@@ -23,8 +24,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcShellBridgeService, KcShellHostService, KcShellMessageType } from '@cogiart/common/core';
 import { SpeechOutputController } from '@cogiart/common/speech';
 import { TranslateService } from '@ngx-translate/core';
-import { exhaustMap, merge, retry, Subscription, takeWhile, throwError, timer } from 'rxjs';
-import { AWAITING_CONFIRMATION, HTTP_NOT_FOUND, POLL_INTERVAL_MS, POLL_RETRIES, WORKING } from '../../domain/constants/run.constants';
+import { defer, exhaustMap, filter, interval, merge, retry, Subscription, takeWhile, tap, throwError, timer } from 'rxjs';
+import {
+  AWAITING_CONFIRMATION,
+  HTTP_NOT_FOUND,
+  POLL_INTERVAL_MS,
+  POLL_RETRIES,
+  POLL_TALK_INTERVAL_MS,
+  POLL_TALK_LIMIT_MS,
+  WORKING,
+} from '../../domain/constants/run.constants';
 import { SPOKEN_ANSWER_READ_KEY } from '../../domain/constants/voice.constants';
 import { spokenAnswer, spokenCards, Translate } from '../../domain/helpers/spoken-words.helper';
 import { RunView } from '../../domain/models/runs/run-view.interface';
@@ -51,6 +60,8 @@ export class SpokenAnswerService {
   private armed = false;
   private primed = false;
   private announcing = false;
+  private talking = false;
+  private quick = false;
   private generation = 0;
   private readonly owedValue = signal(false);
   readonly owed = this.owedValue.asReadonly();
@@ -110,24 +121,52 @@ export class SpokenAnswerService {
   }
 
   conversationBegins(): void {
+    this.talking = true;
     this.primed = false;
   }
 
   /** The mode closed the audio when it ended, so the audio of the send is gone as well. */
   conversationEnds(): void {
+    this.talking = false;
+    this.quick = false;
     this.primed = false;
   }
 
   follow(runId: string): void {
     if (!this.armed) return;
     this.following?.unsubscribe();
-    this.following = timer(POLL_INTERVAL_MS, POLL_INTERVAL_MS)
+    this.quick = this.talking;
+    const quickUntil = Date.now() + POLL_TALK_LIMIT_MS;
+    const isQuick = (): boolean => this.quick && Date.now() < quickUntil;
+    let extraRetryDelay = 0;
+    this.following = defer(() =>
+      merge(
+        timer(POLL_INTERVAL_MS, POLL_INTERVAL_MS).pipe(filter(() => !isQuick())),
+        interval(POLL_TALK_INTERVAL_MS).pipe(takeWhile(isQuick)),
+      ),
+    )
       .pipe(
-        exhaustMap(() => this.runs.read(runId, 0)),
+        exhaustMap(() => {
+          const startedQuick = isQuick();
+          return this.runs.read(runId, 0).pipe(
+            tap({
+              error: () => {
+                this.quick = false;
+                extraRetryDelay = startedQuick ? POLL_INTERVAL_MS : 0;
+              },
+            }),
+          );
+        }),
+        tap((run) => {
+          if (run.status === AWAITING_CONFIRMATION) this.quick = false;
+        }),
         retry({
           count: POLL_RETRIES,
           resetOnSuccess: true,
-          delay: (error: unknown) => (error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND ? throwError(() => error) : timer(POLL_INTERVAL_MS)),
+          delay: (error: unknown) =>
+            error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND
+              ? throwError(() => error)
+              : timer(POLL_INTERVAL_MS + extraRetryDelay),
         }),
         takeWhile((run) => run.status === WORKING || run.status === AWAITING_CONFIRMATION, true),
       )

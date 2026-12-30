@@ -2,8 +2,8 @@
 
 /**
  * The values of Ratio's run API as the UI uses them: run status, stop reasons, notice kinds, call notice kinds, message roles and the owner's two
- * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll interval while a run works
- * in the background, the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
+ * decisions (with the i18n key of the one-line trace each leaves in the conversation), the routes, the poll intervals while a run works
+ * in the background (in the conversation mode a shorter one, and for how long), the i18n keys each value is shown with, the settings section each connection notice leads to, and how close to
  * the end the conversation must be scrolled to follow new messages, the kinds of a message segment, how long the
  * card buttons stay blocked after a card moved, how long after a card ran out its run is read again, and the problem code of a request
  * refused because a card waits.
@@ -72,6 +72,8 @@ export const AFTER_PARAM = 'after';
 export const CURRENT_RUNS_PATH = `${RUNS_PATH}/current`;
 export const CLOSE_RUNS_PATH = `${CURRENT_RUNS_PATH}/close`;
 export const POLL_INTERVAL_MS = 1000;
+export const POLL_TALK_INTERVAL_MS = 300;
+export const POLL_TALK_LIMIT_MS = 10_000;
 export const READINESS_RECHECK_MS = 10_000;
 export const POLL_RETRIES = 3;
 export const CARD_HOLD_MS = 700;

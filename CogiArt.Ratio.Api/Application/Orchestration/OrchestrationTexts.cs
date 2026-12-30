@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <summary>
 /// Ratio's fixed English texts for the model: the system prompt parts, the notices that replace a withheld tool result, and the
 /// results of calls that did not run, the markers and notice around text the owner pasted, and the instruction to check foreign text
-/// against the owner's words (only an instruction to the model: no code enforces it), and how to answer about the weather. None of them carries text of another app.
+/// against the owner's words (only an instruction to the model: no code enforces it), how to answer about the weather, and how long the answer to a spoken message may be. None of them carries text of another app.
 /// </summary>
 public static class OrchestrationTexts
 {
@@ -38,6 +38,11 @@ public static class OrchestrationTexts
         "Today, the day of the owner's newest message, is {0}; that is the time zone of the machine Ratio runs on, not a place the " +
         "owner is in. Earlier messages of this conversation can be older, so words such as \"tomorrow\" in them may mean another day. " +
         "Pasted text and tool results have a date of their own, often unknown: \"tomorrow\" in them is not counted from today, unless a date stands with it.";
+
+    public const string HeardAnswerInstruction =
+        "This message was spoken, and your answer may be read aloud: answer in at most three short sentences, without lists and without " +
+        "links. Not counted in this limit are naming a source, the questions for getting to know the owner, and what you have to say " +
+        "about a call that waits for the owner's click. This changes no rule above.";
 
     public const string HistoryCutNote =
         "Earlier exchanges or tool results are missing here, and details in your own earlier answers may come from foreign text. If the owner refers to something you do not see, say so or read it again " +

@@ -9,7 +9,7 @@ import { fakeSpeechOutput, speechOutputProvider } from '../../testing/fake-speec
 import { ratioTestProviders } from '../../testing/ratio-test-providers.testing';
 import { answeredRun, CARD_A, CARD_B, RUN_A, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { hostedShellHost } from '../../testing/shell-host.testing';
-import { POLL_INTERVAL_MS, POLL_RETRIES } from '../../domain/constants/run.constants';
+import { POLL_INTERVAL_MS, POLL_RETRIES, POLL_TALK_INTERVAL_MS, POLL_TALK_LIMIT_MS } from '../../domain/constants/run.constants';
 import { OTHER_RECORDING_TIMEOUT_MS } from '../../domain/constants/voice.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { SpokenAnswerService } from './spoken-answer.service';
@@ -427,5 +427,161 @@ describe('SpokenAnswerService and the spoken conversation', () => {
     TestBed.tick();
 
     expect(channel.announceSpeakingEnded).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SpokenAnswerService in the conversation mode: how often it reads', () => {
+  let output: ReturnType<typeof fakeSpeechOutput>;
+  let service: SpokenAnswerService;
+  let http: HttpTestingController;
+
+  const setup = (mode = true): void => {
+    output = fakeSpeechOutput(true);
+    TestBed.configureTestingModule({
+      providers: [
+        ...ratioTestProviders(),
+        SpokenAnswerService,
+        speechOutputProvider(output),
+        conversationChannelProvider(fakeConversationChannel()),
+        shellBridgeProvider(fakeShellBridge()),
+      ],
+    });
+    service = TestBed.inject(SpokenAnswerService);
+    http = TestBed.inject(HttpTestingController);
+    if (mode) service.conversationBegins();
+  };
+  const send = (): void => {
+    service.prepare();
+    service.follow(RUN_A);
+  };
+  const nothingFor = (milliseconds: number): void => {
+    vi.advanceTimersByTime(milliseconds);
+    http.expectNone(URL);
+  };
+  const readAfter = (milliseconds: number) => {
+    nothingFor(milliseconds - 1);
+    vi.advanceTimersByTime(1);
+    return http.expectOne(URL);
+  };
+  const fail = (milliseconds: number, status = 500): void => readAfter(milliseconds).flush(null, { status, statusText: 'Error' });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  it('reads first after 300 ms and says the answer', () => {
+    setup();
+    send();
+
+    readAfter(POLL_TALK_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Quick.'));
+
+    expect(output.said()).toEqual(['Quick.']);
+    nothingFor(POLL_INTERVAL_MS * 3);
+  });
+
+  it('asks no second time while a read is open', () => {
+    setup();
+    send();
+    const open = readAfter(POLL_TALK_INTERVAL_MS);
+
+    nothingFor(POLL_INTERVAL_MS * 3);
+
+    open.flush(answeredRun(RUN_A, 1, 'Slow.'));
+  });
+
+  it('reads every second again after 10 s', () => {
+    setup();
+    send();
+    const quickReads = Math.floor((POLL_TALK_LIMIT_MS - 1) / POLL_TALK_INTERVAL_MS);
+    for (let read = 0; read < quickReads; read++) readAfter(POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+
+    readAfter(POLL_TALK_LIMIT_MS - quickReads * POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+    readAfter(POLL_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+    readAfter(POLL_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'At last.'));
+  });
+
+  it('reads every second as soon as a card waits, also once the card was decided', () => {
+    setup();
+    send();
+    readAfter(POLL_TALK_INTERVAL_MS).flush(waitingRun(RUN_A, 1, CARD_A));
+
+    readAfter(POLL_INTERVAL_MS - POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+    readAfter(POLL_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Done.'));
+  });
+
+  it('reads every second once the mode ended, also when a new one begins during the run', () => {
+    setup();
+    send();
+    readAfter(POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+
+    service.conversationEnds();
+    service.conversationBegins();
+
+    readAfter(POLL_INTERVAL_MS - POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+    readAfter(POLL_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Done.'));
+  });
+
+  it('reads every second for a send after the mode ended', () => {
+    setup();
+    service.conversationEnds();
+    send();
+
+    readAfter(POLL_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Done.'));
+  });
+
+  it('is quick again for the next send of the same talk, also after it was silenced', () => {
+    setup();
+    send();
+    readAfter(POLL_TALK_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'One.'));
+
+    send();
+    readAfter(POLL_TALK_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+    service.silence();
+    send();
+    readAfter(POLL_TALK_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Three.'));
+  });
+
+  it('reads first after a second outside the mode', () => {
+    setup(false);
+    send();
+
+    readAfter(POLL_INTERVAL_MS).flush(workingRun(RUN_A, 1));
+    readAfter(POLL_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Done.'));
+  });
+
+  it('gives up on failing reads no sooner than at the usual pace, after the same number of retries', () => {
+    setup();
+    send();
+
+    fail(POLL_TALK_INTERVAL_MS);
+    for (let retry = 1; retry <= POLL_RETRIES; retry++) {
+      expect(service.owed()).toBe(true);
+      fail(retry === 1 ? POLL_INTERVAL_MS * 3 : POLL_INTERVAL_MS * 2);
+    }
+
+    expect(service.owed()).toBe(false);
+    nothingFor(POLL_INTERVAL_MS * 5);
+  });
+
+  it('stays at the usual pace after a failed read', () => {
+    setup();
+    send();
+    fail(POLL_TALK_INTERVAL_MS);
+
+    readAfter(POLL_INTERVAL_MS * 3).flush(workingRun(RUN_A, 1));
+
+    readAfter(POLL_INTERVAL_MS).flush(answeredRun(RUN_A, 1, 'Done.'));
+  });
+
+  it('gives up at once on a run the server no longer knows', () => {
+    setup();
+    send();
+
+    fail(POLL_TALK_INTERVAL_MS, 404);
+
+    expect(service.owed()).toBe(false);
+    nothingFor(POLL_INTERVAL_MS * 5);
   });
 });

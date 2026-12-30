@@ -60,6 +60,7 @@ public class HeardTextGuardTests
         "Application/Memory/MemorySelection.cs",
         "Application/Orchestration/ConversationOverviews.cs",
         "Application/Orchestration/MessageSegment.cs",
+        "Application/Orchestration/OrchestrationRunLoop.cs",
         "Application/Orchestration/OrchestrationRunState.cs",
         "Application/Orchestration/OrchestrationService.cs",
         "Application/Orchestration/PastedTextWrapper.cs",
