@@ -58,6 +58,10 @@ jobs:
           dotnet test CogiArt.Ratio.slnx --no-build --configuration Release
           --filter "FullyQualifiedName!~WindowsServiceStartCheckTests"
           --blame-hang-timeout 5m --blame-hang-dump-type none
+          --logger "trx;LogFileName=all.trx" --results-directory "${{ runner.temp }}/all-results"
+      - name: Where the time went
+        if: ${{ !cancelled() }}
+        run: python3 .github/test-times.py "$RUNNER_TEMP/all-results/all.trx"
       - name: Cache the embedding model
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -89,7 +93,7 @@ jobs:
   dotnet-windows:
     name: dotnet (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       # Throwaway account of the PostgreSQL that is preinstalled on the runner image, not a secret
       RATIO_TEST_DB: Host=localhost;Port=5432;Database=ratio_test;Username=postgres;Password=root
@@ -113,7 +117,14 @@ jobs:
       - name: Build
         run: dotnet build CogiArt.Ratio.slnx --configuration Release
       - name: Test
-        run: dotnet test CogiArt.Ratio.slnx --no-build --configuration Release --blame-hang-timeout 5m --blame-hang-dump-type none
+        run: >-
+          dotnet test CogiArt.Ratio.slnx --no-build --configuration Release
+          --blame-hang-timeout 5m --blame-hang-dump-type none
+          --logger "trx;LogFileName=all.trx" --results-directory "${{ runner.temp }}/all-results"
+      - name: Where the time went
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python .github/test-times.py "$RUNNER_TEMP/all-results/all.trx"
 
   server-rehearsal:
     name: server rehearsal (ubuntu-latest)
