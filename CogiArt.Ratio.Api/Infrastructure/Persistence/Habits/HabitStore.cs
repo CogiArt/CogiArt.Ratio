@@ -139,7 +139,7 @@ public sealed class HabitStore(RatioDbContext db, TimeProvider clock, MemoryOwne
             await CountMissedAsync(ownerId, result, cancellationToken);
         }, cancellationToken);
 
-    public Task<HabitOutcome> DeclineAsync(int ownerId, Guid habitId, HabitRefusal refusal, CancellationToken cancellationToken) =>
+    public Task<HabitOutcome> RefuseHabitAsync(int ownerId, Guid habitId, HabitRefusal refusal, CancellationToken cancellationToken) =>
         locks.RunAsync(ownerId, async () =>
         {
             if (await SwitchAsync(ownerId, cancellationToken) is null)
@@ -153,7 +153,7 @@ public sealed class HabitStore(RatioDbContext db, TimeProvider clock, MemoryOwne
                 habit.Id == habitId && habit.OwnerId == ownerId && habit.State == HabitState.Waiting && habit.ShownUtc != null);
             var changed = refusal == HabitRefusal.TooPrivate
                 ? await shown.ExecuteDeleteAsync(cancellationToken)
-                : await DeclineAsync(shown, cancellationToken);
+                : await RefuseHabitAsync(shown, cancellationToken);
             if (changed == 0)
             {
                 return HabitOutcome.NotFound;
@@ -257,7 +257,7 @@ public sealed class HabitStore(RatioDbContext db, TimeProvider clock, MemoryOwne
             .ExecuteDeleteAsync(cancellationToken);
     }
 
-    private Task<int> DeclineAsync(IQueryable<MemoryHabit> shown, CancellationToken cancellationToken)
+    private Task<int> RefuseHabitAsync(IQueryable<MemoryHabit> shown, CancellationToken cancellationToken)
     {
         DateTime? now = Now();
         return shown.ExecuteUpdateAsync(

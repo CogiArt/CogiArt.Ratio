@@ -1264,6 +1264,8 @@ Shipped off; the page comes in the next step.
   also while the owner has switched it off. Turning it on again forgets the answers that stopped it.
 - **Storing** is one transaction under the owner lock, the runs locked before the evidence in the order of their ids; the switch must be on
   since the same moment, and evidence whose run is gone falls out. No lock is held while a call runs.
+- `HabitStateReader` reads the segments of a message only to show it as evidence on the card (`HeardTextGuardTests`); it takes only runs
+  that are evidence already, and those were chosen by `ReadingMessages`.
 - **Measured:** the wordings of search, guard and kind (hashes pinned) with invented sentences and `HabitLimits.MeasuredModel` only. The
   search runs with the 16,000 output tokens it was measured with (thinking included). At the largest amount sent the measured answers
   came close to that: a cut answer counts as unreadable, the reading fails, stores nothing, and the next one comes a week later.

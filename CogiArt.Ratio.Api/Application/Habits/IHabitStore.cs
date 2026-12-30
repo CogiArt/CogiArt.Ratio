@@ -34,7 +34,7 @@ public interface IHabitStore
     Task<bool> StoreAsync(int ownerId, DateTime since, DateTime startedUtc, HabitReadingResult result, CancellationToken cancellationToken);
 
     /// <summary>The owner's no to a shown habit; in the same transaction the reading stops itself when its limit is reached.</summary>
-    Task<HabitOutcome> DeclineAsync(int ownerId, Guid habitId, HabitRefusal refusal, CancellationToken cancellationToken);
+    Task<HabitOutcome> RefuseHabitAsync(int ownerId, Guid habitId, HabitRefusal refusal, CancellationToken cancellationToken);
 
     /// <summary>Removes every supposed habit of the owner, the declined ones too; the switch stays.</summary>
     Task DeleteAllAsync(int ownerId, CancellationToken cancellationToken);
