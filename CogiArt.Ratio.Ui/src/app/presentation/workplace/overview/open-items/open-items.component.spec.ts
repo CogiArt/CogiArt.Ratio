@@ -1,13 +1,15 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { HttpTestingController } from '@angular/common/http/testing';
+import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame';
+import { KC_FRAME_OUTSIDE, KcItemJumpService } from '@cogiart/common/frame';
 import { OpenItems } from '../../../../domain/models/open-items/open-items.interface';
 import { openItem, openItems } from '../../../../testing/open-item-fixtures.testing';
 import { promiseLine, PROMISES_URL, promiseState } from '../../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
+import { hostedShellHost } from '../../../../testing/shell-host.testing';
 import { OpenItemsComponent } from './open-items.component';
 
 describe('OpenItemsComponent', () => {
@@ -19,15 +21,15 @@ describe('OpenItemsComponent', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  function create(): void {
-    TestBed.configureTestingModule({ imports: [OpenItemsComponent], providers: [...ratioTestProviders(), provideRouter([])] });
+  function create(providers: Provider[] = []): void {
+    TestBed.configureTestingModule({ imports: [OpenItemsComponent], providers: [...ratioTestProviders(), provideRouter([]), ...providers] });
     fixture = TestBed.createComponent(OpenItemsComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
   }
 
-  function render(list: OpenItems, promises = promiseState()): void {
-    create();
+  function render(list: OpenItems, promises = promiseState(), providers: Provider[] = []): void {
+    create(providers);
     http().expectOne(PROMISES_URL).flush(promises);
     http().expectOne('/api/open-items').flush(list);
     fixture.detectChanges();
@@ -50,11 +52,11 @@ describe('OpenItemsComponent', () => {
   const ORDER = '0123abcd-4567-89ef-0123-456789abcdef';
   const ADDRESS = `https://ratio.example.org/orders/${ORDER}`;
 
-  function renderLink(framed: boolean): HTMLAnchorElement {
+  function renderLink(framed: boolean, providers: Provider[] = []): HTMLAnchorElement {
     if (framed) {
       TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { othersUnsaved: () => false } });
     }
-    render(openItems({ open: [openItem({ link: ADDRESS })] }));
+    render(openItems({ open: [openItem({ link: ADDRESS })] }), promiseState(), providers);
     return element().querySelector<HTMLAnchorElement>('.open-items-row a')!;
   }
 
@@ -111,6 +113,44 @@ describe('OpenItemsComponent', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     expect(press(link)).toBe(false);
     expect(push).not.toHaveBeenCalled();
+  });
+
+  function renderHostedLink(offered: boolean, accepts: boolean) {
+    const jumps = { offered: vi.fn(() => offered), jump: vi.fn(() => accepts) };
+    TestBed.overrideProvider(KcItemJumpService, { useValue: jumps });
+    const link = renderLink(false, [hostedShellHost()]);
+    return { link, jumps };
+  }
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])('asks the client shell for the order, jump accepted %s, and keeps the link for a refused one', (accepts, prevented) => {
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+    const { link, jumps } = renderHostedLink(true, accepts);
+
+    expect(link.getAttribute('href')).toBe(ADDRESS);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(press(link)).toBe(prevented);
+    expect(jumps.jump).toHaveBeenCalledExactlyOnceWith('write', ORDER);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('leaves a modified click to the browser inside the client shell', () => {
+    const { link, jumps } = renderHostedLink(true, true);
+
+    expect(press(link, { ctrlKey: true })).toBe(false);
+    expect(jumps.jump).not.toHaveBeenCalled();
+  });
+
+  it('keeps the link as it is where the client shell offers no jump', () => {
+    const { link, jumps } = renderHostedLink(false, true);
+
+    expect(link.getAttribute('href')).toBe(ADDRESS);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(press(link)).toBe(false);
+    expect(jumps.jump).not.toHaveBeenCalled();
   });
 
   it('shows the names behind the placeholders for lines of Auditus only', () => {

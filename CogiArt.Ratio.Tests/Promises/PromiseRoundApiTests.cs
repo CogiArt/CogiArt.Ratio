@@ -113,14 +113,15 @@ public class PromiseRoundApiTests
         (await UnansweredAsync(bed)).ShouldBe(1);
     }
 
-    [Test]
-    public async Task A_guard_without_content_counts_the_message_once_keeps_no_line_and_marks_it_read()
+    [TestCase("")]
+    [TestCase(null)]
+    public async Task A_guard_without_content_counts_the_message_once_keeps_no_line_and_marks_it_read(string? guard)
     {
         await using var bed = await PromiseBed.StartAsync();
         await bed.SayAsync();
         bed.Llm.PromiseStep = (request, _) => request.SystemPrompt == PromiseInstructions.Find
             ? Task.FromResult(ScriptedLlm.Text(PromiseBed.Found("Send the file", "Call Anna")))
-            : throw new OperationCanceledException();
+            : guard is null ? throw new OperationCanceledException() : Task.FromResult(ScriptedLlm.Text(guard));
 
         await bed.RoundAsync();
 

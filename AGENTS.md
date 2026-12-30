@@ -1195,7 +1195,7 @@ Code: `Application/Promises`, `Domain/Promises`,
   try, so an outage on two mornings costs at most the three messages that were tried on both. The messages left are written with the
   first try, counted off with every try, set to 0 by switching off and by the halt, and shown on the day of the round only.
 - **No usable answer** (`promise_switches.last_unanswered`, the card's `ratio-promise-unanswered`): messages of the last round whose
-  finder call brought no content or an unreadable answer, or with at least one guard call without content; each once, set to 0 with the
+  finder call brought no content or an unreadable answer, or with at least one guard call without content or with an empty one; each once, set to 0 with the
   round's first try. It is only counted: nothing else changes (a message with a silent guard call keeps no such line and is marked
   read, so it is not tried again). A guard answer that is there but not free or unclear is not counted.
 - **Calls:** one system and one user message, the measured wordings (`PromiseInstructions`, hashes pinned), 4,000 output tokens, 120 s,
@@ -1668,8 +1668,10 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
 - The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
 - Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
   session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.
-  The link opens a new tab; inside a frame around several apps a plain click moves that page to the order instead
-  (`FrameOrderJumpService`, by the checked order id alone; an address `dictorOrderId` refuses keeps the new tab).
+  Alone, the link opens a new tab. Inside a frame around several apps it leads to the order inside that page and a plain click moves
+  the page there (`FrameOrderJumpService`). Inside the client shell, where the shell offers to open an entry, the link stays as alone and
+  a plain click asks the shell (`KcItemJumpService`, role `write`); a refused jump leaves the click to the link. Both ways take the
+  checked order id alone; an address `dictorOrderId` refuses keeps the new tab.
 
 ## Main page layout
 

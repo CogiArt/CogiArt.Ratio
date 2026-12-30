@@ -9,18 +9,23 @@ namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
 /// The three tables of the promises hold exactly the listed columns, so no column for a message or a quote's words can come in unseen;
-/// the migration only makes new tables and ties lines and reading marks to their run with a cascade.
+/// the first migration only makes new tables and ties lines and reading marks to their run with a cascade, the later one adds one column.
 /// </summary>
 [TestFixture]
 public class PromiseMigrationGuardTests
 {
     private const string MigrationsFolder = "Infrastructure/Persistence/Migrations";
     private const string Pattern = "*_Promises.cs";
+    private const string UnansweredPattern = "*_PromiseUnanswered.cs";
+    private const string Operation = "migrationBuilder.";
     private const string Time = "timestamp with time zone";
     private const string Cascade = "onDelete: ReferentialAction.Cascade";
     private const string UpStart = "void Up(";
     private const string DownStart = "void Down(";
     private static readonly string[] Changing = ["AddColumn", "AlterColumn", "DropColumn", "DropTable", "RenameColumn", ".Sql("];
+
+    private static readonly string[] UnansweredParts =
+        ["AddColumn<int>(", "name: \"last_unanswered\"", "table: \"promise_switches\"", "nullable: false", "defaultValue: 0)"];
 
     private static readonly string[] Columns =
     [
@@ -51,11 +56,25 @@ public class PromiseMigrationGuardTests
     [Test]
     public void The_migration_only_makes_new_tables_and_cascades_from_the_run()
     {
-        var source = File.ReadAllText(Directory.GetFiles(Path.Combine(RepositoryPaths.ApiRoot(), MigrationsFolder), Pattern)
-            .Single(path => !path.EndsWith(".Designer.cs", StringComparison.Ordinal)));
-        var up = source[source.IndexOf(UpStart, StringComparison.Ordinal)..source.IndexOf(DownStart, StringComparison.Ordinal)];
+        var up = UpOf(Pattern);
 
         Changing.Where(token => up.Contains(token, StringComparison.Ordinal)).ShouldBeEmpty();
         up.Split(Cascade).Length.ShouldBe(3);
+    }
+
+    [Test]
+    public void The_later_migration_only_adds_the_one_counter_with_default_zero()
+    {
+        var up = UpOf(UnansweredPattern);
+
+        up.Split(Operation).Length.ShouldBe(2);
+        UnansweredParts.Where(part => !up.Contains(part, StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    private static string UpOf(string pattern)
+    {
+        var source = File.ReadAllText(Directory.GetFiles(Path.Combine(RepositoryPaths.ApiRoot(), MigrationsFolder), pattern)
+            .Single(path => !path.EndsWith(".Designer.cs", StringComparison.Ordinal)));
+        return source[source.IndexOf(UpStart, StringComparison.Ordinal)..source.IndexOf(DownStart, StringComparison.Ordinal)];
     }
 }

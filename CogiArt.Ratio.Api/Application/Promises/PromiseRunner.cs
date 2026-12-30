@@ -120,7 +120,7 @@ public sealed class PromiseRunner(
                     }
 
                     var verdict = (await PromiseGuardCall.AskAsync(model, now, line, token)).Content;
-                    guardAnswered &= verdict is not null;
+                    guardAnswered &= !string.IsNullOrWhiteSpace(verdict);
                     return PromiseGuardCall.Read(verdict) == PromiseGuardVerdict.Free;
                 },
                 cancellationToken);

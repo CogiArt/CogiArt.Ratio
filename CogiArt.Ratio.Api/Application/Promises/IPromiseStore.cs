@@ -34,7 +34,7 @@ public interface IPromiseStore
         int ownerId, DateTime since, Guid runId, bool firstOfRound, int waiting, CancellationToken cancellationToken);
 
     /// <summary>Stores the kept lines of one message and marks it read, in one transaction.</summary>
-    /// <param name="guardAnswered">False when a guard call about the message brought no content; the message is then counted</param>
+    /// <param name="guardAnswered">False when a guard call about the message brought no content or an empty one; the message is then counted</param>
     /// <returns>False, and nothing stored, when the switch has another beginning or the run is gone</returns>
     Task<bool> StoreAsync(
         int ownerId, DateTime since, Guid runId, IReadOnlyList<Promise> lines, int notKept, bool guardAnswered,

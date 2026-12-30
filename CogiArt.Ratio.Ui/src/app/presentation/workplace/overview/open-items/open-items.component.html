@@ -25,11 +25,10 @@
         <li class="open-items-row">
           <div class="open-items-text">
             @if (item.link; as link) {
-              @if (jumpOrder(link); as order) {
-                <a class="open-items-name" [href]="framePage(order)" (click)="jump($event, order)">{{ title(item) }}</a>
-              } @else {
-                <a class="open-items-name" [href]="link" target="_blank" rel="noopener noreferrer">{{ title(item) }}</a>
-              }
+              @let order = jumpOrder(link);
+              @let page = framePage(order);
+              <a class="open-items-name" [href]="page ?? link" [attr.target]="page ? null : '_blank'" [attr.rel]="page ? null : 'noopener noreferrer'"
+                 (click)="jump($event, order)">{{ title(item) }}</a>
             } @else {
               <span class="open-items-name">{{ title(item) }}</span>
             }

@@ -3,14 +3,17 @@
 /**
  * The list "Still open" of the start page: what waits in Dictor and Auditus as they said themselves, with "Done" and "Not needed any
  * more" per line, below it what is no longer followed (with undo) and how each app was read. Texts of the apps are shown as plain text;
- * only Dictor's lines have a link, built by the server. Inside a frame around several apps a plain click on it moves that page to the
- * order; else it opens a new tab. A click here changes nothing in the other apps. The owner's promises stand as a
+ * only Dictor's lines have a link, built by the server. Alone it opens a new tab. Inside a frame around several apps it leads to the order
+ * inside that page, which a plain click moves there; inside the client shell a plain click asks the shell for the order, where the shell
+ * offers that, and the link stays for a refused jump. A click here changes nothing in the other apps. The owner's promises stand as a
  * group of their own with their own call (<ratio-promised-items>); they are in none of this list's numbers.
  * @param ownRows - Ratio's own open things (conversations that wait or have to be checked), shown first and without buttons; null while they are not known
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
+import { KcItemJumpService } from '@cogiart/common/frame';
 import { KcOverviewListComponent, KcOverviewRow } from '@cogiart/common/overview';
 import { OpenItemsService } from '../../../../application/open-items/open-items.service';
 import { FrameOrderJumpService } from '../../../../application/shell/frame-order-jump.service';
@@ -48,6 +51,8 @@ import { PromisedItemsComponent } from './promised-items/promised-items.componen
 export class OpenItemsComponent {
   private readonly service = inject(OpenItemsService);
   private readonly frameJump = inject(FrameOrderJumpService);
+  private readonly jumps = inject(KcShellHostService).isHosted() ? inject(KcItemJumpService) : null;
+  private readonly shellJumps = this.jumps?.offered() === true;
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -129,20 +134,21 @@ export class OpenItemsComponent {
       });
   }
 
-  /** The order a click moves the surrounding page to; null where the link stays as it is. */
+  /** The order a plain click goes to by the frame or the client shell; null where the link alone leads there. */
   protected jumpOrder(link: string): string | null {
-    return this.frameJump.offered() ? dictorOrderId(link) : null;
+    return this.frameJump.offered() || this.shellJumps ? dictorOrderId(link) : null;
   }
 
-  protected framePage(order: string): string {
-    return FRAME_DICTOR_BASE + DICTOR_ORDER_PATH_PREFIX + order;
+  /** The order's address inside the surrounding page; null outside a frame. */
+  protected framePage(order: string | null): string | null {
+    return order !== null && this.frameJump.offered() ? FRAME_DICTOR_BASE + DICTOR_ORDER_PATH_PREFIX + order : null;
   }
 
   /** A modified click stays the browser's; Enter on the link arrives here as a plain click. */
-  protected jump(event: MouseEvent, order: string): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    this.frameJump.open(order);
+  protected jump(event: MouseEvent, order: string | null): void {
+    if (order === null || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const gone = this.frameJump.offered() ? this.frameJump.open(order) : this.jumps?.jump(KcShellRoleNames.WRITE, order) === true;
+    if (gone) event.preventDefault();
   }
 
   protected focusHeading(): void {
