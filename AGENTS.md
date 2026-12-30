@@ -1294,7 +1294,8 @@ The program may offer help with an open promise. **No AI call is added:** the on
   conversation and the chat window shows it; the main page does not speak there, and the bar reads only what it sent itself.
 - **The text** is `Pasted`: no memory, promise round, habits, weekly reading or meaning search reads it, and the conversation holds
   foreign content. The owner's own words follow as an answer.
-- **Limits:** the text cannot be edited before sending. A preview lives in the window only and is lost on a reload. The language of the
+- **Limits:** the text cannot be edited before sending. A preview lives in the window only and is lost on a reload. The question counts
+  as asked when the page loads it: a start page loaded in a hidden window or tab uses up that day's question unseen. The language of the
   text is the one shown when it was built.
 - **Guards:** `PromiseOfferChoiceTests`, `PromiseOfferApiTests`, `PromiseHelpRunApiTests` (the instruction word for word),
   `PromiseIsolationGuardTests` (the run routes only check and count), `promise-offer.component.spec.ts`, `main-page.help.spec.ts`,
