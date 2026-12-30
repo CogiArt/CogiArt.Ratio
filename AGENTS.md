@@ -1251,7 +1251,7 @@ Server only so far: there is no card and no group in the UI yet. Code: `Applicat
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `a104c33`)
+## App frame (CogiArt.Common `frame`, submodule pinned `2084b0f`)
 
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
@@ -1542,8 +1542,8 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   end it; a window merely lying in front does not. Chrome and Edge may call a fully covered page hidden, others do not: no end is promised
   there. A minimised Ianus app window may stay "visible" for its page (wry only skips the resize), so no end is promised for it. By Ianus's code its bar stays on top while another program is used, so it listens on; folding it hides its page.
 - **Notice** before the first start on a device; only its version and the date are kept, through the
-  library's preference store (`ConversationNoticeService`, Ratio's one key of its own there, `ratio.conversation-notice`; a wish for
-  CogiArt.Common: add it to `KcStorageKey`; raise `CONVERSATION_NOTICE_VERSION` when its content changes). The mode itself is never stored.
+  library's preference store (`ConversationNoticeService`, key `ratio.conversation-notice`, in the closed list `KcStorageKey`; raise
+  `CONVERSATION_NOTICE_VERSION` when its content changes). The mode itself is never stored.
   The times the privacy text names (as words, `MemoryOfferTextNumbersTests` reads its digits) are bound to the library's constants by
   `conversation-privacy-wording.spec.ts`. A locked composer says the mode ended (the library cannot see a folded dock).
 - **Memory page:** a waiting proposal with `heard` (absent = false) says by its quote that it comes from a heard sentence; not on

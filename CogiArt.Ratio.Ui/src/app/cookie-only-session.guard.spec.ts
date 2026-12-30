@@ -5,7 +5,7 @@
  * Authorization header, never names a token, never touches sessionStorage, IndexedDB or document.cookie, and never uses localStorage.
  * The one browser store is the preference store of CogiArt.Common (compiled into Ratio from the submodule, scanned here too), under
  * Ratio's prefix: the theme, the language and the speech input preferences of this device (microphone id and name, speech pause, talk
- * mode, the speech interruption switch) and which explanations are open, and, as Ratio's one key of its own, that the notice before the
+ * mode, the speech interruption switch) and which explanations are open, and that the notice before the
  * first spoken conversation was read (the version of its text and the date). None of them is a secret or a session. The one file that
  * names the bearer header is the connection example of the MCP token card of CogiArt.Common: it builds the text the owner copies into
  * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. Three files of CogiArt.Common touch sessionStorage, for
@@ -47,6 +47,7 @@ const ALLOWED_STORAGE_KEYS: readonly string[] = [
   'ratio.expandedExplanations',
   'ratio.assistant-bar-offset',
   'ratio.assistant-bar-collapsed',
+  'ratio.conversation-notice',
 ];
 const COMMON_FOLDERS_SKIPPED: readonly string[] = [...BUILD_OUTPUT_FOLDERS, 'test-host', 'testing', 'guards'];
 
@@ -154,14 +155,14 @@ describe('cookie-only session', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('lets Ratio name exactly one key of its own for that store, the read notice of the spoken conversation', () => {
+  it('lets Ratio name no key of its own for that store', () => {
     const own = files.filter((file) => file.path.startsWith('src/') && /\bas KcStorageKey\b/.test(file.source)).map((file) => file.path);
 
-    expect(own).toEqual(['src/app/application/speech/conversation-notice.service.ts']);
-    expect(CONVERSATION_NOTICE_STORAGE_NAME).toBe('conversation-notice');
+    expect(own).toEqual([]);
+    expect(ALLOWED_STORAGE_KEYS).toContain(`${RATIO_STORAGE_PREFIX}${CONVERSATION_NOTICE_STORAGE_NAME}`);
   });
 
-  it('stores only the language, the theme, the speech input preferences and the place of the input bar, under the ratio. prefix', () => {
+  it('stores only the language, the theme, the speech input preferences, the read notice and the place of the input bar, under the ratio. prefix', () => {
     const union = readFileSync(join(UI_ROOT, STORAGE_KEY_TYPE), 'utf8').match(STORAGE_KEY_UNION)?.[1] ?? '';
     const keys = union
       .split('|')
