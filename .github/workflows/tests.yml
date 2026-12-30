@@ -27,7 +27,7 @@ jobs:
   dotnet-linux:
     name: dotnet (ubuntu-latest, part ${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -60,8 +60,9 @@ jobs:
       # These tests use Windows paths as absolute paths; they run in the Windows job
       - name: Test
         run: |
+          part="$(bash .github/test-part.sh ${{ matrix.part }})"
           dotnet test CogiArt.Ratio.slnx --no-build --configuration Release \
-            --filter "$(bash .github/test-part.sh ${{ matrix.part }})&FullyQualifiedName!~WindowsServiceStartCheckTests" \
+            --filter "$part&FullyQualifiedName!~WindowsServiceStartCheckTests" \
             --blame-hang-timeout 5m --blame-hang-dump-type none \
             --logger "trx;LogFileName=part-${{ matrix.part }}.trx" --results-directory "$RUNNER_TEMP/results"
       - name: Where the time went
@@ -103,7 +104,7 @@ jobs:
   dotnet-windows:
     name: dotnet (windows-latest, part ${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -134,8 +135,9 @@ jobs:
       - name: Test
         shell: bash
         run: |
+          part="$(bash .github/test-part.sh ${{ matrix.part }})"
           dotnet test CogiArt.Ratio.slnx --no-build --configuration Release \
-            --filter "$(bash .github/test-part.sh ${{ matrix.part }})" \
+            --filter "$part" \
             --blame-hang-timeout 5m --blame-hang-dump-type none \
             --logger "trx;LogFileName=part-${{ matrix.part }}.trx" --results-directory "$RUNNER_TEMP/results"
       - name: Where the time went

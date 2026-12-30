@@ -21,10 +21,12 @@ files = sorted(folder.rglob("part-*.trx"))
 ran = Counter()
 where = {}
 twice = []
+empty = False
 for file in files:
     root = ET.parse(file).getroot()
     names = {test.get("id"): test.get("name") for test in root.iterfind(".//t:UnitTest", NS)}
     print(f"{file.name}: {len(names)} tests")
+    empty = empty or not names
     for identity, name in names.items():
         ran[name] += 1
         if identity in where:
@@ -37,5 +39,5 @@ print(f"{sum(listed.values())} tests listed, {sum(ran.values())} ran")
 for title, names in (("ran in no part", list(missing.elements())), ("ran but not listed", list(unknown.elements())), ("ran in two parts", twice)):
     if names:
         print(f"{len(names)} {title}:", *names[:SHOWN], sep="\n  ")
-if len(files) != PARTS or not listed or missing or unknown or twice:
-    sys.exit("The parts do not run every test exactly once.")
+if len(files) != PARTS or empty or not listed or missing or unknown or twice:
+    sys.exit("The parts do not run every test exactly once, or one of them is missing or empty.")
