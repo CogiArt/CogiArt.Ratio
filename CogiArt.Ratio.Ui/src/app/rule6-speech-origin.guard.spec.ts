@@ -33,6 +33,7 @@ const MEMORY_EDITOR_FILES: readonly string[] = [
   'presentation/workplace/memory/memory-candidate-card/memory-candidate-card.component.ts',
   'presentation/workplace/memory/guess-card/guess-card.component.ts',
   'presentation/workplace/memory/habit-card/habit-card.component.ts',
+  'presentation/workplace/main/correction-card/correction-card.component.ts',
 ];
 const RULE = 'Rule 6 (AGENTS.md): only Typed and Dictated become Speech; Foreign and everything unknown becomes Pasted.';
 
@@ -116,7 +117,7 @@ describe('Rule 6: Speech segments stay tied to the origins Typed and Dictated', 
     expect(offenders, RULE).toEqual([]);
   });
 
-  it('takes an owner origin by name only in the typed-edit helper, and its kind only in the three memory editors', () => {
+  it('takes an owner origin by name only in the typed-edit helper, and its kind only in the memory editors', () => {
     expect(sources.map((source) => source.path)).toEqual(expect.arrayContaining([TYPED_EDIT_FILE, ...MEMORY_EDITOR_FILES]));
     expect(ownOriginOffenders(sources), RULE).toEqual([]);
   });

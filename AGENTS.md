@@ -1285,6 +1285,35 @@ Shipped off.
   page counts the shown habits too (`MemoryService.heardHabits`). The provider's privacy text names this reading as well.
 - **Guards and tests:** `HabitIsolationGuardTests`, `HabitMigrationGuardTests`, `HabitCallTests`, `HabitApiTests`, `MemoryActivationGuardTests`.
 
+## The question after a changed draft (2026-12-30)
+
+Code: `Application/Drafts`, `Domain/Drafts`, `Infrastructure/Persistence/Drafts`; the answer stands in `MemoryEndpoints`, because it can
+make an item active. No model call, nothing leaves the computer until a rule is kept; a kept rule goes along like every other.
+
+- **When:** a run whose confirmed `revise_draft` brought a draft asks once "Should it always be like this from now on?". Not for an order
+  the same run started, not when the message only answered a question of Dictor, not without the owner's own words. Decided **after** the
+  memory pass of that run (`CorrectionAsker`, called by `MemoryPassRunner`): when the pass found anything lasting in the same message
+  (`MemoryPassResult.Found`, also something already known, rejected or waiting), stored or offered something, or broke off after storing,
+  the question does not come, so one sentence never brings two questions. After a pass that failed without storing it may come.
+- **How often:** once per order of Dictor; it counts among the `OffersPerConversation` cards of the conversation, in both directions; after
+  three questions in a row that made no rule at most one in seven days, until a rule is made again. No answer counts as "only this time".
+- **What stands in the field:** the speech of the message (`CorrectionWords`: never pasted or heard text, never what the model wrote to
+  Dictor), at most 280 characters, and in front the kind of text when Dictor's answer names one of four (`templateKey`: offer, letter,
+  slides, sheet). What the owner sees is stored, always as a rule for every message; there is no scope (tried 2026-12-30, dropped: hand
+  written keywords recognised 14 of 40 fitting orders).
+- **Route:** `POST api/memory/corrections/{runId}` with `answer` (`Remember`, `ChangeRule`, `OnlyThisTime`), `text`, `textKind`, and `itemId`
+  for `ChangeRule` alone (an active preference or rule that is no fact). Any other `textKind` than `Speech` makes the item pasted. Answers
+  the memory overview; a refusal (full, duplicate, empty) leaves the question open.
+- **Stored** (`dictor_draft_steps`, cascade with the run): run, order, owner, conversation, what the step came to (`Written`, `AskedBack`,
+  `Revised`), when it was, when the question was asked, whether it made a rule. No text. The words are held with the run in memory only,
+  so a restart ends an open question. A job fetched later with `get_writing_result` leaves no step and brings no question.
+- **UI:** `ratio-correction-card` under the newest run only, in the look of the memory cards; the next message takes it away. It is the
+  fifth memory editor under rule 6. "Change a rule" is there only when a preference or rule applies. After a yes a line says what holds
+  and where to withdraw it. It is not read aloud, and a spoken "yes" is a new message, not an answer.
+- **Not known:** corrections the owner makes in Dictor itself are not seen.
+- **Guards and tests:** `DraftStepMigrationGuardTests`, `HeardTextGuardTests`, `MemoryActivationGuardTests`, `DraftStepStoreTests`,
+  `CorrectionWordsTests`, `CorrectionApiTests`.
+
 ## Styling (the rule of Auditus and Dictor, owner 2026-12-13)
 
 - No formatting in HTML or TypeScript: no `style=`, no `[ngStyle]`/`[style.*]`, no inline `styles:`, no host style binding. Local

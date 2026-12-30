@@ -27,6 +27,7 @@ const memoryLinesOf = ({ memory }: RunView): readonly unknown[] => [
   memory.activeItems.length > 0,
   memory.dose,
   memory.doseCount,
+  !!memory.correction,
 ];
 
 const callsOf = (run: RunView): number => run.calls?.length ?? 0;

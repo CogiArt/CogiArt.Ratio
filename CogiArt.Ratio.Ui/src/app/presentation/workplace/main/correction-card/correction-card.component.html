@@ -1,0 +1,50 @@
+<article class="ratio-correction-card card-outline" role="group" [attr.aria-label]="'ratio.correction.title' | translate">
+  @if (changing()) {
+    <p class="ratio-correction-words">{{ question().words }}</p>
+    <label class="ratio-correction-label" [attr.for]="'ratio-correction-rule-' + runId()">{{ 'ratio.correction.which' | translate }}</label>
+    <select class="form-control ratio-correction-rule" [attr.id]="'ratio-correction-rule-' + runId()" (change)="onRule($event)">
+      @for (rule of rules(); track rule.id) {
+        <option [value]="rule.id" [selected]="rule.id === ruleId()">{{ rule.text }}</option>
+      }
+    </select>
+  }
+  <label class="ratio-correction-label" [attr.for]="'ratio-correction-text-' + runId()">{{ 'ratio.memory.edit-label' | translate }}</label>
+  <textarea
+    class="form-control ratio-correction-text"
+    rows="2"
+    [attr.id]="'ratio-correction-text-' + runId()"
+    [attr.maxlength]="maxChars"
+    [value]="draft()"
+    (beforeinput)="edits.beforeInput($event)"
+    (compositionstart)="edits.compositionStart($event, draft())"
+    (compositionend)="edits.compositionEnd()"
+    (input)="onDraft($event)"
+    (keydown)="refuseHeldEnter($event)"
+  ></textarea>
+  <p class="ratio-correction-label">{{ 'ratio.memory.goes-along' | translate }}</p>
+  @if (errorKey(); as key) {
+    <p class="ratio-correction-error" role="alert">{{ key | translate }}</p>
+  }
+  <div class="ratio-correction-actions" kcRefuseHeldKey>
+    @if (changing()) {
+      <button type="button" class="btn btn-primary btn-sm ratio-correction-save" [disabled]="busy() || !canSave()" (click)="change()">
+        {{ 'ratio.memory.save' | translate }}
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm ratio-correction-back" [disabled]="busy()" (click)="closeRules()">
+        {{ 'ratio.memory.cancel-edit' | translate }}
+      </button>
+    } @else {
+      <button type="button" class="btn btn-primary btn-sm ratio-correction-yes" [disabled]="busy() || openingHeld() || !canSave()" (click)="remember()">
+        {{ 'ratio.correction.yes' | translate }}
+      </button>
+      @if (rules().length > 0) {
+        <button type="button" class="btn btn-secondary btn-sm ratio-correction-change" [disabled]="busy() || openingHeld()" (click)="openRules()">
+          {{ 'ratio.correction.change' | translate }}
+        </button>
+      }
+      <button type="button" class="btn btn-secondary btn-sm ratio-correction-once" [disabled]="busy() || openingHeld()" (click)="once()">
+        {{ 'ratio.correction.once' | translate }}
+      </button>
+    }
+  </div>
+</article>

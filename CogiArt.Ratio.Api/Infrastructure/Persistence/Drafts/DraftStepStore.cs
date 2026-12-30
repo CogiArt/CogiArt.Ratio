@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Drafts;
@@ -17,8 +16,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Drafts;
 /// <param name="db">Ratio's database context</param>
 /// <param name="clock">The time source</param>
 /// <param name="locks">Serialises the writing operations of one owner</param>
-/// <param name="retention">How long conversations, and with them the steps, live</param>
-public sealed class DraftStepStore(RatioDbContext db, TimeProvider clock, MemoryOwnerLocks locks, IConversationRetention retention) : IDraftStepStore
+public sealed class DraftStepStore(RatioDbContext db, TimeProvider clock, MemoryOwnerLocks locks) : IDraftStepStore
 {
     public Task SaveAsync(int ownerId, Guid conversationId, Guid runId, IReadOnlyList<DraftStepSeen> seen, CancellationToken cancellationToken) =>
         locks.RunAsync(ownerId, () => SaveCoreAsync(ownerId, conversationId, runId, seen, cancellationToken), cancellationToken);
@@ -83,30 +81,6 @@ public sealed class DraftStepStore(RatioDbContext db, TimeProvider clock, Memory
             .Where(step => step.OwnerId == ownerId && step.RunId == runId && step.AskedUtc != null)
             .ExecuteUpdateAsync(set => set.SetProperty(step => step.MadeRule, true), cancellationToken);
 
-    public async Task<IReadOnlyList<DraftMonth>> MonthsAsync(int ownerId, CancellationToken cancellationToken)
-    {
-        var expired = await retention.ExpiredAtOrBeforeFreshAsync(Now(), cancellationToken);
-        var today = MonthOf(Now());
-        var shown = Enumerable.Range(0, DraftStepLimits.MonthsShown).Select(back => today.AddMonths(-back))
-            .Where(month => expired is null || expired < StartOf(month))
-            .ToList();
-        if (shown.Count == 0)
-        {
-            return [];
-        }
-
-        var since = StartOf(shown[^1]);
-        var steps = db.Set<DraftStep>().AsNoTracking().Where(step => step.OwnerId == ownerId);
-        var written = await steps.Where(step => step.Kind == DraftStepKind.Written && step.AtUtc >= since)
-            .Select(step => new { step.AtUtc, Revised = steps.Any(later => later.OrderId == step.OrderId && later.Kind == DraftStepKind.Revised) })
-            .ToListAsync(cancellationToken);
-        var months = written.ToLookup(step => MonthOf(step.AtUtc));
-        return shown
-            .Select(month => new DraftMonth(month.Year, month.Month, months[month].Count(), months[month].Count(step => step.Revised)))
-            .Where(month => month.Written >= DraftStepLimits.MonthMinDrafts)
-            .ToList();
-    }
-
     private async Task<int> CardsAsync(int ownerId, Guid conversationId, CancellationToken cancellationToken) =>
         await DraftStepCounts.AskedAsync(db, ownerId, conversationId, cancellationToken)
         + await db.Set<MemoryCandidate>().CountAsync(
@@ -137,14 +111,6 @@ public sealed class DraftStepStore(RatioDbContext db, TimeProvider clock, Memory
 
         return !seen.Revision || (known.Count > 0 && known.All(step => step.Kind == DraftStepKind.AskedBack)) ? DraftStepKind.Written : DraftStepKind.Revised;
     }
-
-    private DateOnly MonthOf(DateTime utc)
-    {
-        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, clock.LocalTimeZone));
-        return day.AddDays(1 - day.Day);
-    }
-
-    private DateTime StartOf(DateOnly month) => TimeZoneInfo.ConvertTimeToUtc(month.ToDateTime(TimeOnly.MinValue), clock.LocalTimeZone);
 
     private DateTime Now() => clock.GetUtcNow().UtcDateTime;
 }

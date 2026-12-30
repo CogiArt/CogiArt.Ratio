@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Drafts;
@@ -17,7 +16,7 @@ namespace CogiArt.Ratio.Tests.Drafts;
 
 /// <summary>
 /// The steps on Dictor's drafts against <c>ratio_test</c>: what counts as written, asked back and changed, when the owner may be asked,
-/// how seldom after three questions without a rule, and the monthly number.
+/// and how seldom after three questions without a rule.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -27,7 +26,6 @@ public class DraftStepStoreTests
     private const int OtherOwner = 2;
     private static readonly DateTimeOffset Start = new(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
     private readonly MemoryOwnerLocks _locks = new();
-    private readonly FixedConversationRetention _retention = new();
     private ManualClock _clock = null!;
     private long _sequence;
 
@@ -36,7 +34,6 @@ public class DraftStepStoreTests
     {
         await TestDatabase.ResetAsync();
         _clock = new ManualClock(Start);
-        _retention.Days = 92;
     }
 
     [Test]
@@ -152,56 +149,7 @@ public class DraftStepStoreTests
         (await context.Set<DraftStep>().CountAsync()).ShouldBe(0);
     }
 
-    [Test]
-    public async Task A_month_counts_orders_and_each_changed_one_once()
-    {
-        var orders = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToList();
-        foreach (var order in orders)
-        {
-            await StepAsync(order);
-        }
-
-        await StepAsync(orders[0], revision: true);
-        await StepAsync(orders[0], revision: true);
-        await StepAsync(orders[1], revision: true);
-
-        (await MonthsAsync()).ShouldBe([new DraftMonth(2026, 12, 5, 2)]);
-    }
-
-    [Test]
-    public async Task Under_five_drafts_there_is_no_month()
-    {
-        await WriteAsync(4);
-
-        (await MonthsAsync()).ShouldBeEmpty();
-    }
-
-    [Test]
-    public async Task Only_a_month_whose_conversations_are_all_kept_is_shown()
-    {
-        _clock.Now = new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero);
-        await WriteAsync(5);
-        _clock.Now = Start;
-        await WriteAsync(6);
-
-        (await MonthsAsync()).ShouldBe([new DraftMonth(2026, 12, 6, 0), new DraftMonth(2026, 11, 5, 0)]);
-        _retention.Days = 30;
-        (await MonthsAsync()).ShouldBe([new DraftMonth(2026, 12, 6, 0)]);
-        _retention.Days = 5;
-        (await MonthsAsync()).ShouldBeEmpty();
-    }
-
-    private DraftStepStore Store() => new(TestDatabase.CreateContext(), _clock, _locks, _retention);
-
-    private Task<IReadOnlyList<DraftMonth>> MonthsAsync() => Store().MonthsAsync(Owner, CancellationToken.None);
-
-    private async Task WriteAsync(int count)
-    {
-        for (var number = 0; number < count; number++)
-        {
-            await StepAsync(Guid.NewGuid());
-        }
-    }
+    private DraftStepStore Store() => new(TestDatabase.CreateContext(), _clock, _locks);
 
     private async Task<Guid?> ReviseAndAskAsync(Guid order, Guid? conversation = null, int owner = Owner)
     {

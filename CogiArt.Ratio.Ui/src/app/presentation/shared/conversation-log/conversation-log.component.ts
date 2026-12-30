@@ -166,6 +166,7 @@ export class ConversationLogComponent {
         run.memory.offered.length +
         run.memory.stored.length +
         (run.memory.doseCount ? 1 : 0) +
+        (run.memory.correction ? 1 : 0) +
         (run.status === STOPPED ? 1 : 0),
       0,
     ) + (this.aboutMe() === null ? 0 : 1),

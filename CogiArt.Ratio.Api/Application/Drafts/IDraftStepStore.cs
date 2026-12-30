@@ -15,11 +15,6 @@ public interface IDraftStepStore
     /// <returns>The order the question is about, or null</returns>
     Task<Guid?> TryAskAsync(int ownerId, Guid conversationId, Guid runId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// This month and the one before, newest first, each only with enough drafts and only when no conversation of it can have expired.
-    /// </summary>
-    Task<IReadOnlyList<DraftMonth>> MonthsAsync(int ownerId, CancellationToken cancellationToken);
-
     /// <summary>Notes that the question under this run made or changed a rule.</summary>
     Task MadeRuleAsync(int ownerId, Guid runId, CancellationToken cancellationToken);
 }

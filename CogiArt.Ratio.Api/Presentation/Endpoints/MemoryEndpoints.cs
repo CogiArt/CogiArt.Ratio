@@ -40,7 +40,6 @@ public static class MemoryEndpoints
         RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Item, DeleteItemAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapPost(LongTurnRoutes.Yes, YesAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapPost(HabitRoutes.Yes, HabitYesAsync).WithWriteKind(KcWriteKind.Ordinary));
-        RunEndpointConventions.Owner(app.MapGet(CorrectionRoutes.DraftMonths, DraftMonthsAsync));
         RunEndpointConventions.Owner(app.MapPost(CorrectionRoutes.Answer, AnswerCorrectionAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
@@ -137,9 +136,6 @@ public static class MemoryEndpoints
             cancellationToken);
         return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);
     }
-
-    private static async Task<IResult> DraftMonthsAsync(IDraftStepStore steps, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
-        Results.Ok(await steps.MonthsAsync(owner.Value, cancellationToken));
 
     private static async Task<IResult> AnswerCorrectionAsync(
         Guid runId, HttpContext http, IMemoryStore memory, IDraftStepStore steps, OrchestrationRunStore runs, ICurrentOwnerId owner,
