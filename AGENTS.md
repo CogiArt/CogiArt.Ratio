@@ -1337,7 +1337,7 @@ Shipped off.
   list (section 7) does not name the AppLink files (the library's `OutboundHttpGuardTests` does). (5) A one-bar-high mode of `kc-bar`: Ratio limits the growing field and the closed blocks itself for the 72 px window. (6) A switch that limits the linked
   side to a source on this computer, if the owner wants hard rule 5 to cover it. 
 
-## App frame (CogiArt.Common `frame`, submodule pinned `2084b0f`)
+## App frame (CogiArt.Common `frame`, submodule pinned `73ecfbd`)
 
 - **A new writing route must be opened in the frame too.** The common surface that carries Ratio in its frame (the house app) lets
   Ratio's writing routes through by a fixed list only; one that is missing answers 404 there, while it works when Ratio is opened on its
