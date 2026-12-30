@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Api.Application.Habits;
 public static class HabitMessages
 {
     /// <param name="newestFirst">All usable messages, newest first</param>
-    /// <param name="retry">Whether the reading before did not finish: then half as much, since the answer may have been cut for length</param>
+    /// <param name="retry">Whether the reading before did not finish: then half of both caps, since the answer may have been cut for length</param>
     /// <returns>The newest ones that fit, oldest first: the order that was measured</returns>
     public static IReadOnlyList<ReadingMessage> Fitting(IReadOnlyList<ReadingMessage> newestFirst, bool retry = false)
     {

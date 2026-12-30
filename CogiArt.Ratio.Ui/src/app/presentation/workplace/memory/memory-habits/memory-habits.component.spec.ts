@@ -93,6 +93,7 @@ describe('MemoryHabitsComponent', () => {
 
   it('says that a pasted sentence was pasted and marks the card as changed', () => {
     const { fixture, http, element, field, press } = render();
+    field().dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertFromPaste' }));
     field().value = 'From elsewhere';
     field().dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste' }));
     fixture.detectChanges();
@@ -101,6 +102,16 @@ describe('MemoryHabitsComponent', () => {
     press('.ratio-habit-yes');
 
     expect(http.expectOne(YES_URL).request.body).toEqual({ text: 'From elsewhere', kind: 'Preference', textKind: 'Pasted' });
+  });
+
+  it('says that a typed sentence was typed', () => {
+    const { fixture, http, field, press } = render();
+    typeInto(field(), 'Gewährt meist 5 Prozent.');
+    fixture.detectChanges();
+
+    press('.ratio-habit-yes');
+
+    expect(http.expectOne(YES_URL).request.body).toEqual({ text: 'Gewährt meist 5 Prozent.', kind: 'Preference', textKind: 'Speech' });
   });
 
   it('cannot be kept without a kind when none was proposed, nor with an empty sentence', () => {
@@ -139,6 +150,46 @@ describe('MemoryHabitsComponent', () => {
 
     http.expectNone(NO_URL);
     expect(element.querySelector('.ratio-habit-yes')).not.toBeNull();
+  });
+
+  it('takes the second click of a double click for no answer', () => {
+    const { fixture, http, element, press } = render();
+    press('.ratio-habit-no');
+    const again = () => new MouseEvent('click', { bubbles: true, detail: 2 });
+    element.querySelector('[data-reason=NotRight]')!.dispatchEvent(again());
+    element.querySelector('.ratio-habit-back')!.dispatchEvent(again());
+    fixture.detectChanges();
+    http.expectNone(NO_URL);
+    expect(element.querySelector('.ratio-habit-reason')).not.toBeNull();
+
+    press('.ratio-habit-back');
+    element.querySelector('.ratio-habit-yes')!.dispatchEvent(again());
+    http.expectNone(YES_URL);
+  });
+
+  it('puts the focus on the question for the reason, which the reasons name, and back on the no', async () => {
+    const { fixture, element, press } = render();
+    document.body.append(fixture.nativeElement as HTMLElement);
+    press('.ratio-habit-no');
+    await fixture.whenStable();
+    const question = element.querySelector('.ratio-habit-why')!;
+    expect(document.activeElement).toBe(question);
+    expect(element.querySelector('.ratio-habit-reason')?.getAttribute('aria-describedby')).toBe(question.id);
+
+    press('.ratio-habit-back');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(element.querySelector('.ratio-habit-no'));
+  });
+
+  it('keeps the card and reads the state again when a no failed', () => {
+    const { fixture, http, element, press } = render();
+    press('.ratio-habit-no');
+    press('[data-reason=NotRight]');
+    http.expectOne(NO_URL).flush(null, { status: 500, statusText: 'Server Error' });
+    http.expectOne({ method: 'GET', url: HABITS_URL }).flush(habitState({ habits: [memoryHabit()] }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('.ratio-habit-error')?.textContent).toContain('ratio.memory.error.failed');
   });
 
   it.each(['NotRight', 'NotWanted', 'TooPrivate'])('sends the no with the reason %s and shows the state the server answers', (reason) => {

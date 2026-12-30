@@ -89,7 +89,6 @@ export class HabitReadingComponent {
       error: () => {
         this.busy.set(false);
         this.failed.set(true);
-        this.store.load();
       },
     });
   }

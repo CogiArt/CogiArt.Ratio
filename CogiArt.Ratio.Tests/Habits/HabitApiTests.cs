@@ -275,7 +275,7 @@ public class HabitApiTests
     {
         await using var bed = await HabitBed.StartAsync();
         await bed.ReadAsync();
-        await FillAsync(bed, 100, HabitLimits.MessagesMaxChars / 2);
+        await FillAsync(bed, 100);
         (bed.FindIsCut, bed.FindAnswer) = (true, HabitBed.Found());
         (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Failed);
         (await LeftOutAsync(bed)).ShouldBe(0);
@@ -283,10 +283,47 @@ public class HabitApiTests
 
         (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
 
-        (await LeftOutAsync(bed)).ShouldBeGreaterThan(2);
+        (await LeftOutAsync(bed)).ShouldBe(14);
         (await ReadingBed.CountAsync(Habits, "missed = 0")).ShouldBe(1);
         (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
         (await LeftOutAsync(bed)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task What_the_owner_writes_during_a_reading_drops_no_habit_it_finds_again()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        await bed.ReadAsync();
+        await FillAsync(bed, 100);
+        var written = false;
+        bed.During = async _ =>
+        {
+            if (!written)
+            {
+                written = true;
+                await bed.SayAsync(new string('b', ReadingLimits.MessageMaxChars));
+            }
+        };
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        written.ShouldBeTrue();
+        (await bed.ShownAsync()).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task A_reading_ended_by_the_switch_is_not_told_as_running_while_its_call_is_still_out()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        JsonElement? answered = null;
+        bed.During = async _ => answered = JsonDocument.Parse(
+            await (await bed.PostAsync(HabitBed.Base + "/off")).Content.ReadAsStringAsync()).RootElement.GetProperty("lastReading").Clone();
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Cancelled);
+        await bed.DuringEndedAsync();
+
+        answered!.Value.GetProperty("running").GetBoolean().ShouldBeFalse();
+        answered.Value.GetProperty("completed").GetBoolean().ShouldBeFalse();
     }
 
     private static async Task<int> LeftOutAsync(HabitBed bed) =>
@@ -762,10 +799,10 @@ public class HabitApiTests
         bed.Requests.Count.ShouldBe(2);
     }
 
-    /// <summary>Fills a reading but for the given rest: as many of the longest messages as fit into the characters and one of the length.</summary>
-    private static async Task FillAsync(HabitBed bed, int last, int characters = HabitLimits.MessagesMaxChars)
+    /// <summary>Fills a reading but for the given rest: 21 of the longest messages and one of the length.</summary>
+    private static async Task FillAsync(HabitBed bed, int last)
     {
-        for (var number = 0; number < characters / ReadingLimits.MessageMaxChars; number++)
+        for (var number = 0; number < HabitLimits.MessagesMaxChars / ReadingLimits.MessageMaxChars; number++)
         {
             await bed.SayAsync(new string('a', ReadingLimits.MessageMaxChars));
         }

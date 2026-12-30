@@ -93,6 +93,12 @@ describe('HabitReadingComponent', () => {
     expect(element.querySelector('#ratio-habit-last')?.classList.contains('habit-error')).toBe(failed);
   });
 
+  it('does not call a reading that switching off ended a failure', () => {
+    const { element } = render(habitState({ lastReading: habitReading({ completed: false }) }));
+
+    expect(element.querySelector('#ratio-habit-last')?.classList.contains('habit-error')).toBe(false);
+  });
+
   it('says how many messages were left out and how many habits wait unseen, only when there are any', () => {
     const { element } = render(habitState({ ...ON, waiting: 2, lastReading: habitReading({ leftOut: 4 }) }));
 

@@ -23,6 +23,8 @@ public sealed class HabitStateReader(
 
     public async Task<HabitStateView> ReadAsync(int ownerId, CancellationToken cancellationToken)
     {
+        // Asked before the record is read and after it: a reading that ends in between has not failed.
+        var wasAtWork = runner.IsAtWork(ownerId);
         var switched = await store.SwitchAsync(ownerId, cancellationToken);
         var readable = Readable(ownerId);
         var live = HabitMatch.Live(await store.HabitsAsync(ownerId, cancellationToken), readable.Keys.ToHashSet()).ToList();
@@ -36,7 +38,7 @@ public sealed class HabitStateReader(
             clock.LocalTimeZone.Id,
             switched?.LastRoundUtc is { } started
                 ? new HabitReadingView(
-                    started, switched.LastCompletedUtc == started, switched.LastCompletedUtc != started && runner.IsAtWork(ownerId),
+                    started, switched.LastCompletedUtc == started, switched.LastCompletedUtc != started && (wasAtWork || runner.IsAtWork(ownerId)),
                     switched.LastMessages, switched.LastLeftOut, switched.LastNamed, switched.LastNotKept)
                 : null,
             new AnswerCount(switched?.WrongAnswers.Count ?? 0, switched?.WrongAnswers.Count(wrong => wrong) ?? 0),

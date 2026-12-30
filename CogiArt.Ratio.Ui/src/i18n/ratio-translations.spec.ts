@@ -183,7 +183,7 @@ describe('Ratio language files', () => {
     const text = (key: string) => CATALOGUES[language][`ratio.memory.habits.${key}`];
 
     expect(text('no-reason.hint')).toContain(text('no-reason.too-private'));
-    for (const button of ['no-reason.not-right', 'no-reason.not-wanted', 'reading.delete']) {
+    for (const button of ['no-reason.not-right', 'no-reason.not-wanted', 'no-reason.too-private', 'reading.delete']) {
       expect(text('reading.off-explanation'), button).toContain(text(button));
     }
   });

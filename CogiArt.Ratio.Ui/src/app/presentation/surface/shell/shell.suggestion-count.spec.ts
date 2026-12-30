@@ -56,15 +56,15 @@ describe('ShellComponent, the number of waiting suggestions at the memory', () =
     http().expectNone('/api/memory');
   });
 
-  it('shows the waiting suggestions and the shown guesses as one sum, which an overview does not lose', async () => {
+  it('shows the waiting suggestions, the shown guesses and the shown habits as one sum, which an overview does not lose', async () => {
     const app = await mount();
-    counted().forEach((request) => request.flush({ count: 2, guesses: 1 }));
+    counted().forEach((request) => request.flush({ count: 2, guesses: 1, habits: 1 }));
     await settle(app);
-    expect(shown(app)).toBe('3');
+    expect(shown(app)).toBe('4');
 
     TestBed.inject(MemoryService).counted(memoryOverview([], [memoryCandidate()]));
     await settle(app);
-    expect(shown(app)).toBe('2');
+    expect(shown(app)).toBe('3');
   });
 
   it('shows nothing for no waiting suggestion', async () => {
@@ -191,11 +191,13 @@ describe('ShellComponent, the number of waiting suggestions at the memory', () =
 
   it('empties it when another window signs out, also against a read on its way', async () => {
     const app = await mount();
-    await answer(app, 4);
+    counted().forEach((request) => request.flush({ count: 4, guesses: 1, habits: 1 }));
+    await settle(app);
+    expect(shown(app)).toBe('6');
     channel.cardSettled.next();
     const [onItsWay] = counted();
     channel.signedOut.next();
-    onItsWay.flush({ count: 4 });
+    onItsWay.flush({ count: 4, guesses: 1, habits: 1 });
     await settle(app);
     expect(TestBed.inject(MemoryService).openSuggestions()).toBe(0);
   });

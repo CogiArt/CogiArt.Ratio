@@ -34,7 +34,7 @@ public sealed class HabitRunner(
     /// <param name="ownerId">The owner</param>
     public void Cancel(int ownerId) => _gate.Cancel(ownerId);
 
-    /// <summary>Whether a reading of the owner is at work.</summary>
+    /// <summary>Whether a reading of the owner is at work and was not ended.</summary>
     /// <param name="ownerId">The owner</param>
     public bool IsAtWork(int ownerId) => _gate.IsAtWork(ownerId);
 
@@ -96,6 +96,7 @@ public sealed class HabitRunner(
         }
 
         var reading = new HabitRound(ownerId, since, Now(), first);
+        var whole = HabitMessages.Fitting(usable).Select(message => message.RunId).ToHashSet();
         var fitting = HabitMessages.Fitting(usable, retry: switched.LastRoundUtc != switched.LastCompletedUtc);
         var receiver = await GateAsync(reading, cancellationToken);
         if (!await WithStoreAsync(store => store.BeginAsync(
@@ -120,7 +121,7 @@ public sealed class HabitRunner(
             return ReadingAttempt.Failed;
         }
 
-        var result = await CheckAsync(reading, sent, found, cancellationToken);
+        var result = await CheckAsync(reading, whole, sent, found, cancellationToken);
         if (!await WithStoreAsync(store => store.StoreAsync(ownerId, since, reading.StartedUtc, result, cancellationToken)))
         {
             return ReadingAttempt.Cancelled;
@@ -132,14 +133,17 @@ public sealed class HabitRunner(
         return ReadingAttempt.Completed;
     }
 
+    /// <param name="whole">
+    /// What a whole reading would have sent when this one began. A waiting habit is lost only against it: neither half a reading nor what
+    /// the owner writes meanwhile drops one.
+    /// </param>
     private async Task<HabitReadingResult> CheckAsync(
-        HabitRound reading, IReadOnlyList<ReadingMessage> sent, FoundHabits found, CancellationToken cancellationToken)
+        HabitRound reading, IReadOnlySet<Guid> whole, IReadOnlyList<ReadingMessage> sent, FoundHabits found, CancellationToken cancellationToken)
     {
         var read = sent.Select(message => message.RunId).ToHashSet();
-        var fitting = HabitMessages.Fitting(Usable(reading.OwnerId)).Select(message => message.RunId).ToHashSet();
         var waiting = await WaitingAsync(reading.OwnerId, cancellationToken);
         var lost = waiting.Where(stored => stored.Habit.ShownUtc is null
-            && stored.Evidence.Count(entry => fitting.Contains(entry.RunId)) < HabitLimits.EvidenceShared).ToList();
+            && stored.Evidence.Count(entry => whole.Contains(entry.RunId)) < HabitLimits.EvidenceShared).ToList();
         var matches = HabitMatch.Of(found.Habits, waiting.Except(lost).ToList());
         var seen = new List<Guid>();
         var dropped = lost.Select(stored => stored.Habit.Id).ToList();

@@ -149,6 +149,8 @@ internal sealed class HabitBed : IAsyncDisposable
 
     internal Task DeleteConversationAsync(Guid runId) => Bed.Client.DeleteAsync($"/api/conversations/{runId}");
 
+    internal Task DuringEndedAsync() => _during;
+
     /// <summary>A cancelled reading leaves its call at once; what the test does inside that call still has to end before the next test.</summary>
     public async ValueTask DisposeAsync()
     {

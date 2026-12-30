@@ -3,7 +3,7 @@
 /**
  * The weekly reading for habits as one memory page shows it, shared by the cards and the switch (provided by the page, gone with it). A
  * failed read leaves the state unknown, so no switch position is claimed; the cards already shown stay. An answer that a later request
- * overtook is not shown, the state is read anew instead. Every state that arrives also sets the number at the navigation.
+ * overtook is not shown, the state is read anew instead, as after a request that failed. Every state that arrives also sets the number at the navigation.
  * @param state - The last state, or null before it loaded and after a failed read
  * @param habits - The shown habits
  * @param failed - True when the state could not be read
@@ -81,9 +81,13 @@ export class HabitStore {
   private answering(request: Observable<HabitState>): Observable<HabitState> {
     const epoch = ++this.epoch;
     return request.pipe(
-      tap((state) => {
-        if (epoch === this.epoch) this.take(state);
-        else this.load();
+      tap({
+        next: (state) => {
+          if (epoch === this.epoch) this.take(state);
+          else this.load();
+        },
+        // The request may have overtaken a read, whose answer is dropped then.
+        error: () => this.load(),
       }),
     );
   }

@@ -61,33 +61,34 @@
       <p class="ratio-habit-error" role="alert">{{ key | translate }}</p>
     }
     @if (refusing()) {
-      <p class="ratio-habit-why">{{ 'ratio.memory.habits.no-reason.question' | translate }}</p>
-      <p class="ratio-habit-hint">{{ 'ratio.memory.habits.no-reason.hint' | translate }}</p>
+      <p class="ratio-habit-why" tabindex="-1" [attr.id]="'ratio-habit-why-' + habit().id" [attr.aria-describedby]="'ratio-habit-why-hint-' + habit().id">{{ 'ratio.memory.habits.no-reason.question' | translate }}</p>
+      <p class="ratio-habit-hint" [attr.id]="'ratio-habit-why-hint-' + habit().id">{{ 'ratio.memory.habits.no-reason.hint' | translate }}</p>
     }
   </div>
   <div kcNoteCardFoot class="card-body ratio-habit-foot">
     <div class="ratio-habit-actions" kcRefuseHeldKey>
       @if (refusing()) {
         @for (entry of refusals; track entry.reason) {
-          <button type="button" class="btn btn-secondary btn-sm ratio-habit-reason" [disabled]="busy()" (click)="no(entry.reason)"
+          <button type="button" class="btn btn-secondary btn-sm ratio-habit-reason" [disabled]="busy()" (click)="no($event, entry.reason)"
             [attr.data-reason]="entry.reason"
+            [attr.aria-describedby]="'ratio-habit-why-' + habit().id"
             [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (entry.key | translate), text: habit().sentence }"
           >
             {{ entry.key | translate }}
           </button>
         }
-        <button type="button" class="btn btn-secondary btn-sm ratio-habit-back" [disabled]="busy()" (click)="refusing.set(false)"
+        <button type="button" class="btn btn-secondary btn-sm ratio-habit-back" [disabled]="busy()" (click)="askReason($event, false)"
           [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.habits.no-reason.back' | translate), text: habit().sentence }"
         >
           {{ 'ratio.memory.habits.no-reason.back' | translate }}
         </button>
       } @else {
-        <button type="button" class="btn btn-primary btn-sm ratio-habit-yes" [disabled]="busy() || openingHeld() || !canKeep()" (click)="yes()"
+        <button type="button" class="btn btn-primary btn-sm ratio-habit-yes" [disabled]="busy() || openingHeld() || !canKeep()" (click)="yes($event)"
           [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.guesses.yes' | translate), text: habit().sentence }"
         >
           {{ 'ratio.memory.guesses.yes' | translate }}
         </button>
-        <button type="button" class="btn btn-secondary btn-sm ratio-habit-no" [disabled]="busy() || openingHeld()" (click)="refusing.set(true)"
+        <button type="button" class="btn btn-secondary btn-sm ratio-habit-no" [disabled]="busy() || openingHeld()" (click)="askReason($event, true)"
           [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.guesses.no' | translate), text: habit().sentence }"
         >
           {{ 'ratio.memory.guesses.no' | translate }}

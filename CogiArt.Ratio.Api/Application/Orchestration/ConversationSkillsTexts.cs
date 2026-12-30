@@ -49,6 +49,8 @@ public static class ConversationSkillsTexts
         $"Anders die Vermutungen aus der wöchentlichen Lesung: Eine offene verschwindet auch mit ihrem Gespräch; " +
         $"abgelehnte sind dort nicht einzeln aufgeführt und werden nach {ReadingLimits.DeclinedMinDays} Tagen gelöscht, " +
         $"oder nach der Aufbewahrungszeit der Gespräche, wenn diese länger ist. " +
+        $"Eine offene vermutete Gewohnheit verschwindet, sobald weniger als zwei ihrer Nachrichten übrig sind; für abgelehnte gilt " +
+        $"dasselbe wie für abgelehnte Vermutungen, nach «Zu privat» wird sie sofort gelöscht. " +
         $"Ein Protokoll der Aktionen ohne Inhalte bleibt {ActionRecordLimits.RetentionDays} Tage; " +
         $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.{(houseConnected ? " " + AboutMeKept : string.Empty)}\n" +
         $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» " +
