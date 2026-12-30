@@ -138,7 +138,7 @@ public static class MemoryEndpoints
     }
 
     private static async Task<IResult> AnswerCorrectionAsync(
-        Guid runId, HttpContext http, IMemoryStore memory, IDraftStepStore steps, OrchestrationRunStore runs, ICurrentOwnerId owner,
+        Guid runId, HttpContext http, IMemoryStore memory, DraftStepRecorder steps, OrchestrationRunStore runs, ICurrentOwnerId owner,
         IOptions<JsonOptions> json, CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<CorrectionAnswerInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
@@ -147,12 +147,38 @@ public static class MemoryEndpoints
             return RunEndpointConventions.BodyInvalid();
         }
 
-        if (runs.Find(runId, owner.Value) is not { Correction: { } question } run)
+        // Only under the newest run of its conversation the question stands; a window that still shows an older one is too late.
+        if (runs.Find(runId, owner.Value) is not { } run || runs.Conversation(owner.Value, run.ConversationId).LastOrDefault()?.Id != runId
+            || run.TakeCorrection() is not { } question)
         {
             return Results.NotFound();
         }
 
-        var outcome = answer switch
+        var outcome = MemoryOutcome.NotFound;
+        try
+        {
+            outcome = await StoreCorrectionAsync(answer, input, question, memory, owner, cancellationToken);
+        }
+        finally
+        {
+            if (outcome != MemoryOutcome.Done)
+            {
+                run.ReturnCorrection(question);
+            }
+        }
+
+        if (outcome == MemoryOutcome.Done && answer != CorrectionAnswer.OnlyThisTime)
+        {
+            await steps.MadeRuleAsync(run);
+        }
+
+        return await AnswerAsync(outcome, memory, owner, cancellationToken);
+    }
+
+    private static async Task<MemoryOutcome> StoreCorrectionAsync(
+        CorrectionAnswer answer, CorrectionAnswerInput input, CorrectionQuestion question, IMemoryStore memory, ICurrentOwnerId owner,
+        CancellationToken cancellationToken) =>
+        answer switch
         {
             CorrectionAnswer.Remember => (await memory.ActivateItemAsync(
                 new MemoryActivation(
@@ -163,17 +189,6 @@ public static class MemoryEndpoints
             CorrectionAnswer.ChangeRule => await ChangeRuleAsync(input, memory, owner, cancellationToken),
             _ => MemoryOutcome.Done,
         };
-        if (outcome == MemoryOutcome.Done)
-        {
-            run.SettleCorrection();
-            if (answer != CorrectionAnswer.OnlyThisTime)
-            {
-                await steps.MadeRuleAsync(owner.Value, runId, cancellationToken);
-            }
-        }
-
-        return await AnswerAsync(outcome, memory, owner, cancellationToken);
-    }
 
     private static async Task<MemoryOutcome> ChangeRuleAsync(
         CorrectionAnswerInput input, IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken)

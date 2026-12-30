@@ -190,7 +190,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new MemoryOffer(offered, leftWithoutCard && dose != MemoryDose.Few ? dose : null);
+        // A question after a changed draft may have taken a place, so also one of few proposals can be left; it then gets the line.
+        return new MemoryOffer(offered, leftWithoutCard ? (dose == MemoryDose.Few ? MemoryDose.Normal : dose) : null);
     }
 
     private static MemoryDose DoseOf(IReadOnlyList<MemoryCandidate> own)

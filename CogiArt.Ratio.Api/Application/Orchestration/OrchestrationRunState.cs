@@ -458,24 +458,23 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
-    /// <summary>The question under the run whether a change of a draft holds from now on, or null.</summary>
-    internal CorrectionQuestion? Correction
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _correction;
-            }
-        }
-    }
-
-    /// <summary>The owner answered; the question is not shown again.</summary>
-    internal void SettleCorrection()
+    /// <summary>Takes the question whether a change of a draft holds from now on, so only one answer gets it; null when there is none.</summary>
+    internal CorrectionQuestion? TakeCorrection()
     {
         lock (_sync)
         {
+            var question = _correction;
             _correction = null;
+            return question;
+        }
+    }
+
+    /// <summary>Puts the question back after an answer that was refused or failed.</summary>
+    internal void ReturnCorrection(CorrectionQuestion question)
+    {
+        lock (_sync)
+        {
+            _correction = question;
         }
     }
 

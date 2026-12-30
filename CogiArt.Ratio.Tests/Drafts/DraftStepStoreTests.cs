@@ -99,6 +99,30 @@ public class DraftStepStoreTests
         var offer = await new MemoryStore(TestDatabase.CreateContext(), _clock, _locks).OfferAsync(Owner, conversation, ids, [], CancellationToken.None);
 
         offer.Cards.Count.ShouldBe(1);
+        offer.Dose.ShouldBe(MemoryDose.Normal);
+    }
+
+    [Test]
+    public async Task Two_cards_of_the_memory_leave_no_place_for_a_question()
+    {
+        var conversation = Guid.NewGuid();
+        var ids = new List<Guid> { await ProposeAsync(conversation, "One."), await ProposeAsync(conversation, "Two.") };
+        var offer = await new MemoryStore(TestDatabase.CreateContext(), _clock, _locks).OfferAsync(Owner, conversation, ids, [], CancellationToken.None);
+
+        offer.Dose.ShouldBeNull();
+        (await ReviseAndAskAsync(Guid.NewGuid(), conversation)).ShouldBeNull();
+        (await ReviseAndAskAsync(Guid.NewGuid())).ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task A_draft_after_a_question_of_Dictor_in_the_same_run_counts_as_written()
+    {
+        var order = Guid.NewGuid();
+        var run = await StepAsync(order, ready: false);
+        await Store().SaveAsync(Owner, run.Conversation, run.Id, [new DraftStepSeen(order, true, true, null)], CancellationToken.None);
+
+        (await KindsAsync(order)).ShouldBe([DraftStepKind.Written]);
+        (await ReviseAndAskAsync(order)).ShouldBe(order);
     }
 
     [Test]
@@ -110,7 +134,8 @@ public class DraftStepStoreTests
         }
 
         (await ReviseAndAskAsync(Guid.NewGuid())).ShouldBeNull();
-        _clock.Now += TimeSpan.FromDays(8);
+        _clock.Now += TimeSpan.FromDays(7) - TimeSpan.FromMinutes(3);
+        (await ReviseAndAskAsync(Guid.NewGuid())).ShouldBeNull();
         (await ReviseAndAskAsync(Guid.NewGuid())).ShouldNotBeNull();
         (await ReviseAndAskAsync(Guid.NewGuid())).ShouldBeNull();
     }

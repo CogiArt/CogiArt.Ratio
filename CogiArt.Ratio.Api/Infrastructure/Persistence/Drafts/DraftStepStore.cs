@@ -27,8 +27,16 @@ public sealed class DraftStepStore(RatioDbContext db, TimeProvider clock, Memory
         foreach (var step in seen)
         {
             var known = await StepsOf(ownerId, step.OrderId).ToListAsync(cancellationToken);
-            if (known.Any(row => row.RunId == runId))
+            var others = known.Where(row => row.RunId != runId).ToList();
+            if (known.FirstOrDefault(row => row.RunId == runId) is { } stored)
             {
+                if (stored.Kind == DraftStepKind.AskedBack && step.Ready)
+                {
+                    await db.Set<DraftStep>().Where(row => row.RunId == runId && row.OrderId == step.OrderId)
+                        .ExecuteUpdateAsync(
+                            set => set.SetProperty(row => row.Kind, KindOf(step, others)).SetProperty(row => row.AtUtc, Now()), cancellationToken);
+                }
+
                 continue;
             }
 
@@ -38,7 +46,7 @@ public sealed class DraftStepStore(RatioDbContext db, TimeProvider clock, Memory
                 OrderId = step.OrderId,
                 OwnerId = ownerId,
                 ConversationId = conversationId,
-                Kind = KindOf(step, known),
+                Kind = KindOf(step, others),
                 AtUtc = Now(),
             });
         }

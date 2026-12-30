@@ -79,13 +79,7 @@ export class CorrectionCardComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.service
-      .overview()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: ({ items }) => this.rules.set(items.filter((item) => item.status === ITEM_ACTIVE && !item.isFact && !isAnchoredKind(item.kind))),
-        error: () => undefined,
-      });
+    this.readRules();
   }
 
   onDraft(event: Event): void {
@@ -135,6 +129,26 @@ export class CorrectionCardComponent implements OnInit {
     this.send({ answer: ONLY_THIS_TIME }, () => this.declined.emit());
   }
 
+  private readRules(then: () => void = () => undefined): void {
+    this.service
+      .overview()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ items }) => {
+          this.rules.set(items.filter((item) => item.status === ITEM_ACTIVE && !item.isFact && !isAnchoredKind(item.kind)));
+          then();
+        },
+        error: () => undefined,
+      });
+  }
+
+  // The chosen rule was withdrawn meanwhile: what the owner wrote stays, and can be kept as a new rule.
+  private leaveGoneRule(): void {
+    if (!this.changing() || this.rule()) return;
+    this.changing.set(false);
+    focusAfterRender(this.host.nativeElement, this.injector, '.ratio-correction-text');
+  }
+
   private choose(ruleId: string): void {
     this.ruleId.set(ruleId);
     this.write(this.rule()?.text ?? '');
@@ -167,7 +181,10 @@ export class CorrectionCardComponent implements OnInit {
           this.busy.set(false);
           const key = memoryCardErrorKey(error, false);
           this.errorKey.set(key);
-          if (key === MEMORY_ERROR_NOT_FOUND_KEY) this.missed.emit();
+          if (key === MEMORY_ERROR_NOT_FOUND_KEY) {
+            this.readRules(() => this.leaveGoneRule());
+            this.missed.emit();
+          }
         },
       });
   }

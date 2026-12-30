@@ -5,7 +5,7 @@ namespace CogiArt.Ratio.Api.Application.Drafts;
 /// <summary>The steps on Dictor's drafts, without any content.</summary>
 public interface IDraftStepStore
 {
-    /// <summary>Stores what the run saw; an order the run already has a step for is left as it is.</summary>
+    /// <summary>Stores what the run saw; an order the run already has a step for is left as it is, unless Dictor had asked back and a draft has come since.</summary>
     Task SaveAsync(int ownerId, Guid conversationId, Guid runId, IReadOnlyList<DraftStepSeen> seen, CancellationToken cancellationToken);
 
     /// <summary>

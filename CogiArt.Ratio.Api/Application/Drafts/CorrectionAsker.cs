@@ -6,12 +6,14 @@ using CogiArt.Ratio.Api.Application.Orchestration;
 namespace CogiArt.Ratio.Api.Application.Drafts;
 
 /// <summary>
-/// Decides after the memory pass whether the owner is asked if the change of a draft holds from now on (scoped). Never when the pass found
-/// something in the same message or shows a card, so one sentence never brings two questions. Calls no model.
+/// Decides after the memory pass whether the owner is asked if the change of a draft holds from now on (scoped). Only for the
+/// newest run of the conversation the owner is in: under any other the question would not be seen, and yet be used up. Never when the pass
+/// found something in the same message or shows a card, so one sentence never brings two questions. Calls no model.
 /// </summary>
 /// <param name="steps">The steps on the drafts</param>
+/// <param name="runs">Tells the newest run</param>
 /// <param name="logger">Run ids and exception types only</param>
-public sealed class CorrectionAsker(IDraftStepStore steps, ILogger<CorrectionAsker> logger)
+public sealed class CorrectionAsker(IDraftStepStore steps, OrchestrationRunStore runs, ILogger<CorrectionAsker> logger)
 {
     /// <param name="state">The answered run</param>
     /// <param name="pass">What the memory pass came to</param>
@@ -25,7 +27,7 @@ public sealed class CorrectionAsker(IDraftStepStore steps, ILogger<CorrectionAsk
         }
 
         var words = CorrectionWords.Of(state.OwnerSegments);
-        if (words.Length == 0)
+        if (words.Length == 0 || runs.CurrentRunIds(state.OwnerId).LastOrDefault() != state.Id)
         {
             return null;
         }

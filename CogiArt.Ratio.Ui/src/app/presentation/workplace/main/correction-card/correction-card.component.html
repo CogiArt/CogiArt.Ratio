@@ -27,22 +27,32 @@
   }
   <div class="ratio-correction-actions" kcRefuseHeldKey>
     @if (changing()) {
-      <button type="button" class="btn btn-primary btn-sm ratio-correction-save" [disabled]="busy() || !canSave()" (click)="change()">
+      <button type="button" class="btn btn-primary btn-sm ratio-correction-save" [disabled]="busy() || !canSave()" (click)="change()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.save' | translate), text: question().words }"
+      >
         {{ 'ratio.memory.save' | translate }}
       </button>
-      <button type="button" class="btn btn-secondary btn-sm ratio-correction-back" [disabled]="busy()" (click)="closeRules()">
+      <button type="button" class="btn btn-secondary btn-sm ratio-correction-back" [disabled]="busy()" (click)="closeRules()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.cancel-edit' | translate), text: question().words }"
+      >
         {{ 'ratio.memory.cancel-edit' | translate }}
       </button>
     } @else {
-      <button type="button" class="btn btn-primary btn-sm ratio-correction-yes" [disabled]="busy() || openingHeld() || !canSave()" (click)="remember()">
+      <button type="button" class="btn btn-primary btn-sm ratio-correction-yes" [disabled]="busy() || openingHeld() || !canSave()" (click)="remember()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.correction.yes' | translate), text: question().words }"
+      >
         {{ 'ratio.correction.yes' | translate }}
       </button>
       @if (rules().length > 0) {
-        <button type="button" class="btn btn-secondary btn-sm ratio-correction-change" [disabled]="busy() || openingHeld()" (click)="openRules()">
+        <button type="button" class="btn btn-secondary btn-sm ratio-correction-change" [disabled]="busy() || openingHeld()" (click)="openRules()"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.correction.change' | translate), text: question().words }"
+        >
           {{ 'ratio.correction.change' | translate }}
         </button>
       }
-      <button type="button" class="btn btn-secondary btn-sm ratio-correction-once" [disabled]="busy() || openingHeld()" (click)="once()">
+      <button type="button" class="btn btn-secondary btn-sm ratio-correction-once" [disabled]="busy() || openingHeld()" (click)="once()"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.correction.once' | translate), text: question().words }"
+      >
         {{ 'ratio.correction.once' | translate }}
       </button>
     }

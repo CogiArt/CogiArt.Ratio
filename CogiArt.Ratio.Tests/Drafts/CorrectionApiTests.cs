@@ -182,7 +182,66 @@ public class CorrectionApiTests
         await bed.MemorySettledAsync(Id(await bed.RunAsync("Thanks.", Id(run))));
 
         HasQuestion(await bed.ReadAsync(Id(run))).ShouldBeFalse();
+        (await AnswerAsync(bed, run, new { answer = "Remember", text = "x", textKind = "Speech" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ItemsAsync(bed)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task A_message_before_the_memory_is_done_does_not_use_the_question_up()
+    {
+        await using var bed = await StartAsync();
+        using var written = new ManualResetEventSlim();
+        bed.Llm.Steps.Enqueue(_ => Call(FakeAppPeer.ReviseDraftTool));
+        bed.PassLlm.Steps.Enqueue(_ =>
+        {
+            written.Wait(TimeSpan.FromSeconds(20)).ShouldBeTrue();
+            return ScriptedLlm.Text(ScriptedLlm.EmptyPassAnswer);
+        });
+        var run = await ApproveAsync(bed, await bed.RunAsync(Correction));
+
+        await bed.RunAsync("Thanks.", Id(run));
+        written.Set();
+        await bed.MemorySettledAsync(Id(run));
+
+        (await StepsAsync()).ShouldHaveSingleItem().AskedUtc.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task A_draft_after_a_question_of_Dictor_in_the_same_run_leaves_the_next_change_asked_about()
+    {
+        await using var bed = await StartAsync();
+        var calls = 0;
+        bed.Peer!.OnCall = _ => FakeAppPeer.Text(Answer(asksBack: Interlocked.Increment(ref calls) == 1));
+        bed.Llm.Steps.Enqueue(_ => Call(FakeAppPeer.CreateDraftTool));
+        bed.Llm.Steps.Enqueue(_ => Call(FakeAppPeer.ReviseDraftTool));
+        var run = await ApproveAsync(bed, await bed.RunAsync("Write the offer for the bakery."));
+        run = await bed.MemorySettledAsync(Id(await ApproveAsync(bed, run)));
+
+        HasQuestion(run).ShouldBeFalse();
+        HasQuestion(await WriteAsync(bed, FakeAppPeer.ReviseDraftTool, Correction, Id(run))).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Only_one_of_two_answers_at_once_makes_a_rule()
+    {
+        await using var bed = await StartAsync();
+        var run = await ReviseAsync(bed);
+
+        var answers = await Task.WhenAll(new[] { "One.", "Two.", "Three.", "Four." }
+            .Select(text => AnswerAsync(bed, run, new { answer = "Remember", text, textKind = "Speech" })));
+
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+        (await ItemsAsync(bed)).Count.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task A_pasted_text_is_kept_as_pasted()
+    {
+        await using var bed = await StartAsync();
+
+        await AnswerAsync(bed, await ReviseAsync(bed), new { answer = "Remember", text = "Pasted.", textKind = "Pasted" });
+
+        (await ItemsAsync(bed)).ShouldHaveSingleItem().GetProperty("origin").GetString().ShouldBe("PastedByCommand");
     }
 
     private static async Task<OrchestrationTestBed> StartAsync()

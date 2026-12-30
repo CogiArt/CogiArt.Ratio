@@ -1293,23 +1293,29 @@ make an item active. No model call, nothing leaves the computer until a rule is 
 - **When:** a run whose confirmed `revise_draft` brought a draft asks once "Should it always be like this from now on?". Not for an order
   the same run started, not when the message only answered a question of Dictor, not without the owner's own words. Decided **after** the
   memory pass of that run (`CorrectionAsker`, called by `MemoryPassRunner`): when the pass found anything lasting in the same message
-  (`MemoryPassResult.Found`, also something already known, rejected or waiting), stored or offered something, or broke off after storing,
-  the question does not come, so one sentence never brings two questions. After a pass that failed without storing it may come.
-- **How often:** once per order of Dictor; it counts among the `OffersPerConversation` cards of the conversation, in both directions; after
-  three questions in a row that made no rule at most one in seven days, until a rule is made again. No answer counts as "only this time".
+  (`MemoryPassResult.Found`, also something already known, rejected or waiting), stored or offered something, or broke off, the question
+  does not come, so one sentence never brings two questions. After a model call of the pass that failed it may come. It comes only while the
+  run is the newest of the conversation the owner is in, else it would be used up unseen; a run that was stopped never asks.
+- **How often:** once per order of Dictor; it counts among the `OffersPerConversation` cards of the conversation, in both directions (a
+  proposal that finds no place then gets the line of `Normal`, also with few proposals; its stored dose stays `Few`); after three questions
+  in a row that made no rule at most one in seven days, until a rule is made again. No answer counts as "only this time". All of it is known
+  only as long as the conversation is kept.
 - **What stands in the field:** the speech of the message (`CorrectionWords`: never pasted or heard text, never what the model wrote to
   Dictor), at most 280 characters, and in front the kind of text when Dictor's answer names one of four (`templateKey`: offer, letter,
-  slides, sheet). What the owner sees is stored, always as a rule for every message; there is no scope (tried 2026-12-30, dropped: hand
-  written keywords recognised 14 of 40 fitting orders).
-- **Route:** `POST api/memory/corrections/{runId}` with `answer` (`Remember`, `ChangeRule`, `OnlyThisTime`), `text`, `textKind`, and `itemId`
-  for `ChangeRule` alone (an active preference or rule that is no fact). Any other `textKind` than `Speech` makes the item pasted. Answers
-  the memory overview; a refusal (full, duplicate, empty) leaves the question open.
+  slides, sheet). What the owner sees is stored (line breaks become blanks), in the owner's own language, always as a rule for every
+  message; there is no scope (tried 2026-12-30, dropped: hand-written keywords recognised 14 of 40 fitting orders).
+- **Route:** `POST api/memory/corrections/{runId}` with `answer` (`Remember`, `ChangeRule`, `OnlyThisTime`), `text`, `textKind`, and
+  `itemId` for `ChangeRule` alone (an active preference or rule that is no fact). Any other `textKind` than `Speech` makes the item pasted.
+  Answers the memory overview; a refusal (full, duplicate, empty) puts the question back. Only one answer gets the question, and only under
+  the newest run of its conversation; any other is a 404.
 - **Stored** (`dictor_draft_steps`, cascade with the run): run, order, owner, conversation, what the step came to (`Written`, `AskedBack`,
-  `Revised`), when it was, when the question was asked, whether it made a rule. No text. The words are held with the run in memory only,
-  so a restart ends an open question. A job fetched later with `get_writing_result` leaves no step and brings no question.
+  `Revised`), when it was, when the question was asked, whether it made a rule. No text. The words are held with the run in memory only, so
+  a restart ends an open question. A job fetched later with `get_writing_result` leaves no step and brings no question. When Dictor asked
+  back and the draft came past Ratio (answered in Dictor itself, or fetched later), the next change counts as that answer, so the question
+  stays out once.
 - **UI:** `ratio-correction-card` under the newest run only, in the look of the memory cards; the next message takes it away. It is the
-  fifth memory editor under rule 6. "Change a rule" is there only when a preference or rule applies. After a yes a line says what holds
-  and where to withdraw it. It is not read aloud, and a spoken "yes" is a new message, not an answer.
+  fifth memory editor under rule 6. "Change a rule" is there only when a preference or rule applies. After a yes a line says what holds and
+  where to withdraw it. It is not read aloud, and a spoken "yes" is a new message, not an answer.
 - **Not known:** corrections the owner makes in Dictor itself are not seen.
 - **Guards and tests:** `DraftStepMigrationGuardTests`, `HeardTextGuardTests`, `MemoryActivationGuardTests`, `DraftStepStoreTests`,
   `CorrectionWordsTests`, `CorrectionApiTests`.

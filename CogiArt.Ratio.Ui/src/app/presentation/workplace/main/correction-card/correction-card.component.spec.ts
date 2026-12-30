@@ -121,6 +121,29 @@ describe('CorrectionCardComponent', () => {
     expect(kept).toEqual(['Address customers by name.']);
   });
 
+  it('leaves a rule that is gone meanwhile and keeps what the owner wrote', async () => {
+    await open([memoryItem()]);
+    click('change');
+    type('Address customers by name.');
+    click('save');
+    http.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne('/api/memory').flush(memoryOverview());
+    fixture.detectChanges();
+
+    expect(element().querySelector('.ratio-correction-rule')).toBeNull();
+    expect(button('change')).toBeNull();
+    expect(field().value).toBe('Address customers by name.');
+    expect(element().querySelector('.ratio-correction-error')).not.toBeNull();
+  });
+
+  it('names what each button is about', async () => {
+    await open([memoryItem()]);
+
+    for (const name of ['yes', 'change', 'once']) {
+      expect(button(name)?.getAttribute('aria-label')).toBe('ratio.memory.action-for');
+    }
+  });
+
   it('stores nothing for only this time', async () => {
     await open();
 
