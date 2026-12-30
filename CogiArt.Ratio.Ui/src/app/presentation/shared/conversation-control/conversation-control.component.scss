@@ -1,0 +1,21 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spaceXs);
+}
+
+.ratio-conversation-level {
+  display: inline-flex;
+  align-items: stretch;
+  gap: var(--borderWidthThin);
+  height: var(--spaceMd);
+}
+
+.ratio-conversation-level-bar {
+  width: var(--borderWidthThin);
+  background: var(--cardBorderColor);
+}
+
+.ratio-conversation-level-lit {
+  background: var(--colorLink);
+}

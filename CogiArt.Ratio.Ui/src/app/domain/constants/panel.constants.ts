@@ -17,6 +17,7 @@ export const SIGNED_OUT_MESSAGE = 'signed-out';
 export const SIGNED_IN_MESSAGE = 'signed-in';
 export const CARD_SETTLED_MESSAGE = 'card-settled';
 export const SPEAKING_MESSAGE = 'speaking';
+export const SPEAKING_ENDED_MESSAGE = 'speaking-ended';
 export const RECORDING_STARTED_MESSAGE = 'recording-started';
 export const RECORDING_ENDED_MESSAGE = 'recording-ended';
 export const RUN_ACTIVITY_MESSAGE = 'run-activity';

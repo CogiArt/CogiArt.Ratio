@@ -17,6 +17,8 @@
     [hidden]="!takesRequests()"
     [locked]="!takesRequests()"
     [shellControls]="hosted() && takesRequests()"
+    [conversationHost]="conversationHost"
+    (conversationActive)="onConversation($event)"
     [conversationShown]="answerShown()"
     [busy]="busy() || handOver.pending()"
     [working]="false"

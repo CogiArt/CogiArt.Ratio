@@ -22,7 +22,9 @@
  * heard over the channel: finished and cancelled runs leave the page, runs that work or still wait stay. A sign-out in another window
  * empties conversation, cards and composer at once, stops a running dictation and reads the session again, so the page leads to the sign-in.
  * In a plain browser this page reads the answer of its own request aloud (SpokenAnswerService); inside the client shell it has no
- * composer and never speaks. Leaving the page, cancel and New conversation stop the voice.
+ * composer and never speaks. There it also hosts the spoken conversation of its composer (conversationHost): a heard sentence is
+ * sent alone, the draft stays, and the page is busy until the answer is complete and handed to the voice or another window stopped
+ * speaking. Leaving the page, cancel and New conversation stop the voice.
  * In the browser the composer is the one input of the app, in the shared bar dock (kc-bar-dock): it floats over every page of the
  * shell, can be moved and folded to a round button, and always sends into the current conversation, which is shown after an accepted
  * request. Folded, its microphone is locked; a run that works or a failure unfolds it. While the page is not shown only its content is
@@ -67,13 +69,16 @@ import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarDockComponent, KcBarDockContentDirective } from '@cogiart/common/bar';
 import { KcShellHostService } from '@cogiart/common/core';
 import { KcElsewhereService, KcPageTitleComponent } from '@cogiart/common/frame';
+import { ConversationHost, ConversationTurn } from '@cogiart/common/speech';
 import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { TranslateModule } from '@ngx-translate/core';
 import { merge } from 'rxjs';
 import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { OtherSpeakingService } from '../../../application/speech/other-speaking.service';
 import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
+import { HEARD_SEGMENT_KIND } from '../../../domain/constants/heard.constants';
 import { withoutSaidAtTheAnswer } from '../../../domain/helpers/said-at-the-answer.helper';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { PANEL_EMPTY_KEY } from '../../../domain/constants/panel.constants';
@@ -122,6 +127,8 @@ export class MainPageComponent {
   private readonly injector = inject(Injector);
   private readonly list = inject(ConversationsStore);
   private wasHidden = false;
+  private readonly otherSpeaking = inject(OtherSpeakingService);
+  private stopAsked = false;
 
   readonly visible = input(true);
   readonly restores = input(false);
@@ -154,6 +161,12 @@ export class MainPageComponent {
   readonly answerNotices = computed(() => withoutSaidAtTheAnswer(this.notices(), this.runs().at(-1)));
   private readonly barDrawnOutside = inject(KC_FRAME_OUTSIDE, { optional: true })?.bar !== undefined;
   private wasBusy = false;
+  readonly conversationHost: ConversationHost = {
+    busy: computed(() => this.busy() || this.working() || (this.spoken.owed() && !this.waiting()) || this.otherSpeaking.active()),
+    cardOpen: this.waiting,
+    send: (turn) => this.sendHeard(turn),
+    stopRun: () => this.stopHeard(),
+  };
 
   constructor() {
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.conversation.forgetClosed());
@@ -161,6 +174,7 @@ export class MainPageComponent {
       this.conversation.reset();
       this.composer()?.speech.cancel();
       this.composer()?.clear();
+      this.composer()?.endConversation();
       this.session.load().subscribe();
     });
     merge(this.channel.accepted, this.channel.cardWaiting)
@@ -253,6 +267,32 @@ export class MainPageComponent {
       },
       () => this.spoken.silence(),
     );
+  }
+
+  private sendHeard(turn: ConversationTurn): boolean {
+    if (this.busy() || this.working() || this.waiting()) return false;
+    const continued = this.runs().at(-1)?.id ?? null;
+    this.stopAsked = false;
+    this.log().follow();
+    this.spoken.prepare();
+    this.conversation.send(
+      [{ kind: HEARD_SEGMENT_KIND, text: turn.text }],
+      (run) => {
+        // The request still counts as on its way inside this callback, and a cancel is refused until it is over.
+        if (this.stopAsked) queueMicrotask(() => this.conversation.cancel());
+        else this.spoken.follow(run.id);
+        if (this.barDrawnOutside) this.channel.announceAccepted(run.id, continued);
+        if (this.view() !== 'current') this.showCurrent.emit();
+      },
+      () => this.spoken.silence(),
+    );
+    return true;
+  }
+
+  private stopHeard(): void {
+    this.spoken.silence();
+    if (this.busy()) this.stopAsked = true;
+    else if (this.working()) this.conversation.cancel();
   }
 
   cancel(): void {

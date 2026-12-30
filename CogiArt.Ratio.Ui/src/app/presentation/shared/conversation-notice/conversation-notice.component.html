@@ -1,0 +1,17 @@
+<div id="ratio-conversation-notice" class="ratio-notice" role="group" [attr.aria-label]="'ratio.conversation.notice.title' | translate">
+  <p id="ratio-conversation-notice-text" class="ratio-notice-text" tabindex="0">{{ 'ratio.conversation.notice.text' | translate }}</p>
+  <div class="ratio-notice-actions">
+    <button
+      type="button"
+      id="ratio-conversation-notice-start"
+      class="btn btn-primary btn-sm"
+      aria-describedby="ratio-conversation-notice-text"
+      (click)="accepted.emit()"
+    >
+      {{ 'ratio.conversation.notice.start' | translate }}
+    </button>
+    <button #cancelButton type="button" id="ratio-conversation-notice-cancel" class="btn btn-secondary btn-sm" (click)="dismissed.emit()">
+      {{ 'ratio.conversation.notice.cancel' | translate }}
+    </button>
+  </div>
+</div>

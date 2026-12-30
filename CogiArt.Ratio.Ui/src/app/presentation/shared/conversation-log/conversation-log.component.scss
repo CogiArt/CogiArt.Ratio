@@ -114,7 +114,6 @@
   align-self: center;
   margin: 0;
   font-size: var(--fontSizeSmall);
-  color: var(--colorLabel);
 }
 
 .ratio-call-line {
@@ -160,5 +159,10 @@
 
 .ratio-message-pasted-label {
   display: block;
+  font-size: var(--fontSizeSmall);
+}
+
+.ratio-message-heard-label {
+  margin-inline-end: var(--spaceXs);
   font-size: var(--fontSizeSmall);
 }

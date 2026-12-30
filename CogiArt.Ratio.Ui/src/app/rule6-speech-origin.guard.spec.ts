@@ -22,7 +22,7 @@ const SPEECH_CONSTANT = /(?<![A-Za-z0-9_])SPEECH(?![A-Za-z0-9_])/;
 const SPEECH_LITERAL = /['"`]Speech['"`]/;
 const SPEECH_ASSIGNMENT = /([A-Za-z0-9_.\]['"]+?)\s*:\s*SPEECH(?![A-Za-z0-9_])/g;
 const ORIGIN_LITERAL = /['"`](Typed|Dictated|Foreign)['"`]/;
-const ORIGIN_KEY = /(?<![A-Za-z0-9_.])(Typed|Dictated|Foreign)\s*:/;
+const ORIGIN_KEY = /(?<![A-Za-z0-9_.])(Typed|Dictated|Heard|Foreign)\s*:/;
 const ORIGIN_DECLARATION = /\b(?:const|let|var|enum|class|interface|type)\s+KcBarOrigin\b/;
 const ORIGIN_IMPORT = /import\s*\{[^}]*\bKcBarOrigin\b[^}]*\}\s*from\s*'@cogiart\/common\/bar'/;
 const OWN_SPEECH_ORIGIN = /\bKcBarOrigin\s*(?:\??\.\s*(?:TYPED|DICTATED)\b|\[)/;
@@ -68,13 +68,14 @@ describe('Rule 6: Speech segments stay tied to the origins Typed and Dictated', 
     expect(offenders, RULE).toEqual([]);
   });
 
-  it('has exactly Typed and Dictated as Speech and Foreign as Pasted in the mapping table', () => {
+  it('has exactly Typed and Dictated as Speech, Heard as its own kind and Foreign as Pasted in the mapping table', () => {
     const speech = Object.entries(SEGMENT_KIND_OF_ORIGIN)
       .filter(([, kind]) => kind === 'Speech')
       .map(([origin]) => origin)
       .sort();
     expect(speech, RULE).toEqual([...OWNER_SPEECH_ORIGINS].sort());
     expect(SEGMENT_KIND_OF_ORIGIN[KcBarOrigin.FOREIGN], RULE).toBe('Pasted');
+    expect(SEGMENT_KIND_OF_ORIGIN[KcBarOrigin.HEARD], RULE).toBe('Heard');
     expect(Object.keys(SEGMENT_KIND_OF_ORIGIN).sort(), RULE).toEqual(Object.values(KcBarOrigin).sort());
   });
 
@@ -92,7 +93,7 @@ describe('Rule 6: Speech segments stay tied to the origins Typed and Dictated', 
   });
 
   it('reads the origin names from KcBarOrigin of @cogiart/common/bar and declares them nowhere else', () => {
-    expect(Object.values(KcBarOrigin).sort()).toEqual(['Dictated', 'Foreign', 'Typed']);
+    expect(Object.values(KcBarOrigin).sort()).toEqual(['Dictated', 'Foreign', 'Heard', 'Typed']);
     const offenders: string[] = [];
     for (const source of sources) {
       if (ORIGIN_LITERAL.test(source.text)) {

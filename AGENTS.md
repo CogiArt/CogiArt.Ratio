@@ -88,6 +88,12 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
+   **Heard text** (conversation mode: sent without the owner having seen it, possibly another voice) is a request of the owner, but
+   never his confirmed word. It is stored as `Pasted` with the mark `heard`, so every reader that does not name it treats it as
+   foreign. It may steer the selection, the search sentence, the prefill of "About me" and the pass, which only proposes cards from
+   it. It never activates, replaces or accepts an item, never answers a confirmation, never sends or deletes, and is left out of the
+   weekly reading. A spoken yes never answers a card or a question of Ratio that would store, send or delete something. The UI side
+   is described under "Conversation mode"; the server side is the server's.
    **First of two further readers, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
    default, only the owner turns it on), a background reading sends the owner's own speech of answered runs from several
    conversations to the model of the memory pass, at most one reading in seven days (how often one message can go: "Weekly reading"). A message with any segment
@@ -1440,9 +1446,8 @@ taking or giving text.**
   (https or localhost) in the browser.
 - **Limits:** the first utterance uses the audio opened by the send; a later one (answer after a card decided in another window)
   is read only if the browser allows audio without a click, else it stays text, and speech interruption does not apply to it.
-  CogiArt.Common has no rule that shortens long answers: they are read in full until stopped. There is no separate conversation
-  mode beyond the talk mode (hold the space bar) and speech interruption (searched: Common Api, Ui and docs, and the Dictor and
-  Auditus clones). Never heard with a real speaker or microphone.
+  CogiArt.Common has no rule that shortens long answers: they are read in full until stopped. Besides the talk mode (hold the space bar)
+  and speech interruption there is the conversation mode, see "Conversation mode". Never heard with a real speaker or microphone.
 - **Languages:** fixed spoken sentences are translation keys; the language sent to the voice is the owner's UI language from the
   library. When the voice cannot speak (also for a language it lacks, if the service refuses it) the composer shows the library's
   hint and the text stays. The library has no own message "no voice for this language", and what Klacks.Stt does with a language
@@ -1467,6 +1472,44 @@ taking or giving text.**
 - **Open decisions on the mark:** the flag
   stays for the whole conversation. The "others stop" signal is a BroadcastChannel (same browser only); a second device stays
   silent because a window speaks only its own sends.
+
+## Conversation mode (the button «Gespräch», 2026-12-30)
+
+A talk back and forth, only while switched on. The listening, the state machine, the end reasons and the thresholds are
+CogiArt.Common's (`KcConversationController`, constants `Conversation`; see the library README, "UI conversation mode"); Ratio
+gives it a `ConversationHost` and shows its button, state, level and end text.
+
+- **Where:** the request composer (main page in a plain browser, `/bar` inside the client shell). A plain browser's `/bar` has no
+  button. The composer provides the controller; `ConversationHostRelayService` passes its calls to the host of the page
+  (`[conversationHost]`). The button shows only when the app's own recognition is available and Ratio is in front.
+- **A heard sentence** is one segment of kind `Heard` (`domain/constants/heard.constants.ts`, the only place for the two names
+  shared with the server: request kind `Heard`, read mark `heard` on a `Pasted` segment). It never passes through the field: draft
+  and pasted blocks stay. The conversation shows it as the owner's line with a microphone sign. `send` returns false while a run
+  works, a request is on its way or a card waits.
+- **Busy** from the send until the answer is complete, failed or stopped and, where it is spoken, handed to the voice
+  (`SpokenAnswerService.owed`), and as long as another window speaks (`OtherSpeakingService`; `speaking-ended` on the channel,
+  forgotten after `OTHER_SPEAKING_TIMEOUT_MS`). Inside the client shell the bar follows its run only while the mode is on
+  (`ConversationRunWatchService`); with the mode off it asks nothing more than before.
+- **Cards:** while a confirmation waits the microphone is closed and the state says "waiting for click"; after the click the
+  result is read and the microphone opens again. No file of the mode decides a card (`conversation-mode.guard.spec.ts`); a spoken
+  yes is only text.
+- **Other windows** hear of the mode as of a recording (`ConversationPresenceService`, renewed before their timeout), so none
+  reads aloud into the microphone. A running mode that hears of a recording elsewhere (another mode or a dictation) ends itself
+  without cancelling the run: the later one wins. Same browser only (BroadcastChannel); Ianus and a browser do not hear each other.
+- **Escape and Stop** end voice and answer; the mode listens on; Escape folds and closes nothing meanwhile. The button ends the
+  mode. A folded or locked composer, a hidden page, a sign-out, a language change, a started dictation and the library's time limits
+  end it; a window merely lying in front does not. Chrome and Edge may call a fully covered page hidden, others do not: no end is promised
+  there. A minimised Ianus app window may stay "visible" for its page (wry only skips the resize), so no end is promised for it. By Ianus's code its bar stays on top while another program is used, so it listens on; folding it hides its page.
+- **Notice** before the first start on a device; only its version and the date are kept, through the
+  library's preference store (`ConversationNoticeService`, Ratio's one key of its own there, `ratio.conversation-notice`; a wish for
+  CogiArt.Common: add it to `KcStorageKey`; raise `CONVERSATION_NOTICE_VERSION` when its content changes). The mode itself is never stored.
+  The times the privacy text names (as words, `MemoryOfferTextNumbersTests` reads its digits) are bound to the library's constants by
+  `conversation-privacy-wording.spec.ts`. A locked composer says the mode ended (the library cannot see a folded dock).
+- **Memory page:** a waiting proposal with `heard` (absent = false) says by its quote that it comes from a heard sentence; not on
+  the card under a run and not on confirmed entries.
+- **Not in it:** reading sentence by sentence (later), any model download.
+- **Known limits:** a run whose reads keep failing is let go after the retries. On the main page a card that expired stays as the
+  page shows it (it does not read a waiting run again), so the microphone stays closed until the owner clicks it or the mode ends. Never tried with a real microphone, speaker or Ianus.
 
 ## Start page "Conversations" (2026-12-23)
 

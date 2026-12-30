@@ -8,7 +8,7 @@
  * meanwhile), the panel announces a new conversation and that it was closed, and a sign-out is announced so every other window
  * empties itself at once (the event only, no content). A sign-in or setup is announced the same way so the other windows read the
  * session state again, and panel and main page say when a card they showed no longer waits (event only; the bar drops its hint about
- * it), and a window that starts to read aloud says so, so the others stop their voice (the event only). A window that records says when the
+ * it), and a window that starts to read aloud says so, so the others stop their voice, and says when it stopped again (the events only). A window that records says when the
  * recording begins and ends (with a random id of its recorder, never content), so no window speaks into that microphone. Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
@@ -25,6 +25,7 @@ import {
   RUN_ID_PATTERN,
   SIGNED_IN_MESSAGE,
   SIGNED_OUT_MESSAGE,
+  SPEAKING_ENDED_MESSAGE,
   SPEAKING_MESSAGE,
 } from '../../domain/constants/panel.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
@@ -66,6 +67,7 @@ export class ConversationChannelService {
   readonly cardSettled: Observable<void> = this.event(CARD_SETTLED_MESSAGE);
 
   readonly speaking: Observable<void> = this.event(SPEAKING_MESSAGE);
+  readonly speakingEnded: Observable<void> = this.event(SPEAKING_ENDED_MESSAGE);
 
   readonly recordingStarted: Observable<string> = this.recorders(RECORDING_STARTED_MESSAGE);
   readonly recordingEnded: Observable<string> = this.recorders(RECORDING_ENDED_MESSAGE);
@@ -105,6 +107,10 @@ export class ConversationChannelService {
 
   announceSpeaking(): void {
     this.channel.post({ type: SPEAKING_MESSAGE });
+  }
+
+  announceSpeakingEnded(): void {
+    this.channel.post({ type: SPEAKING_ENDED_MESSAGE });
   }
 
   announceRecordingStarted(recorderId: string): void {

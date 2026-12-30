@@ -11,7 +11,13 @@
       >
         @if (message.segments.length > 0) {
           @for (segment of message.segments; track $index) {
-            @if (segment.kind === pasted) {
+            @if (segment[heardMark]) {
+              <p class="ratio-message-text ratio-message-heard">
+                <fa-icon [icon]="heardIcon" aria-hidden="true" />
+                <span class="ratio-message-heard-label">{{ 'ratio.chat.heard-label' | translate }}</span>
+                {{ segment.text }}
+              </p>
+            } @else if (segment.kind === pasted) {
               <blockquote class="ratio-message-pasted">
                 <span class="ratio-message-pasted-label">{{ 'ratio.chat.pasted-label' | translate }}</span>
                 <span class="ratio-message-text">{{ segment.text }}</span>

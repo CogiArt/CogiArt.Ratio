@@ -8,6 +8,7 @@
  * card buttons stay blocked after a card moved, how long after a card ran out its run is read again, and the problem code of a request
  * refused because a card waits.
  */
+import { HEARD_SEGMENT_KIND } from './heard.constants';
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from './settings-sections.constants';
 
 export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
@@ -53,7 +54,7 @@ export const CALL_NOT_REACHED = 'NotReached' as const;
 export const CALL_NO_ANSWER = 'NoAnswer' as const;
 export const NOTICE_NOT_REACHABLE = 'NotReachable' as const;
 export const NOT_RUN_NOTICES: ReadonlySet<CallNoticeKind> = new Set<CallNoticeKind>(['NotReached', 'NotSent']);
-export type RequestSegmentKind = 'Speech' | 'Pasted';
+export type RequestSegmentKind = 'Speech' | 'Pasted' | typeof HEARD_SEGMENT_KIND;
 export type MessageSegmentKind = RequestSegmentKind | 'Unclassified';
 export const SPEECH: RequestSegmentKind = 'Speech';
 export const PASTED: RequestSegmentKind = 'Pasted';

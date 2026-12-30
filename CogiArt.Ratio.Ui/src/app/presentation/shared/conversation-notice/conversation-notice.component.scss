@@ -1,0 +1,49 @@
+:host {
+  display: block;
+}
+
+.ratio-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+  margin-bottom: var(--spaceSm);
+  padding: var(--spaceSm);
+  border: var(--borderWidthThin) solid var(--cardBorderColor);
+  color: var(--standartTextColor);
+  background: var(--backgroundColorSubCards);
+}
+
+.ratio-notice-text {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+}
+
+.ratio-notice-text:focus-visible {
+  outline: var(--focusRingWidth) solid var(--colorFocus);
+  outline-offset: var(--focusRingOffset);
+}
+
+.ratio-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spaceSm);
+}
+
+:host(.ratio-notice-compact) .ratio-notice {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 0;
+  padding: var(--spaceXs);
+}
+
+:host(.ratio-notice-compact) .ratio-notice-text {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 3.25rem;
+  overflow-y: auto;
+}
+
+:host(.ratio-notice-compact) .ratio-notice-actions {
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
