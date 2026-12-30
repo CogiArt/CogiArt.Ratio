@@ -29,7 +29,7 @@ public static class ConversationSkillsTexts
     public const string Deleting =
         "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
         "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht, " +
-        "ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.";
+        "ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm, eine vermutete Gewohnheit erst, wenn weniger als zwei ihrer Nachrichten übrig sind.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
     public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Ich möchte dich kennenlernen"];
