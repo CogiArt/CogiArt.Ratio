@@ -71,6 +71,12 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    speech. Remembered items stand in the system prompt after the hard rules and never lift one. Guards: `MemoryPassInputGuardTests`,
    `MemoryActivationGuardTests`, `SystemPromptMemoryBlockTests`, `MemoryMigrationGuardTests` (no `vector` in the main context),
    `VectorMigrationGuardTests` (no extension created by Ratio anywhere; see "Memory, meaning search").
+   Heard text (conversation mode: sent without the owner having seen it, possibly another voice) is a request of the owner, but never his confirmed word. It is stored as Pasted with the mark `heard`, so every reader that does not name it treats it as foreign. It may steer the selection, the search sentence, the prefill of "About me" and the pass, which only proposes cards from it. It never activates, replaces or accepts an item, never answers a confirmation, never sends or deletes, and is left out of the weekly reading. A spoken yes never answers a card or a question of Ratio that would store, send or delete something.
+   Where this rule and the memory and reading sections say the owner's speech, the selection, the search by meaning, the search
+   sentence, the prefill, the pass input and the conversation list's first line also take heard text; the weekly reading, the direct
+   command and the record of actions (where its values count as pasted) do not. A card from heard text is an ordinary proposal
+   (origin `Proposed`): kept by the owner's click it is his item like any other. Guards: `HeardTextGuardTests` (every reader listed),
+   `HeardSegmentsApiTests`, `HeardReadersTests`, `HeardMemoryPassTests`.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
@@ -412,7 +418,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   owns the sentence (`ratio.call-line.*`) and leaves out a kind it does not know. The loop's own job waits get a line only when they fail. Lines stand above a run's cards,
   so they count in `card-positions.helper` (a new one holds the buttons).
 - **Foreign content and connections that can pass things on** (CogiArt.Common 57077e4, 2026-12-24): `StartAsync` passes the real
-  value to `BeginRun` (marked conversation, or a segment that is not the owner's speech); the loop calls `MarkForeignContent` for a
+  value to `BeginRun` (marked conversation, or a segment that is neither the owner's speech nor heard text); the loop calls `MarkForeignContent` for a
   remembered item of pasted origin. No call passes a fixed false (`ForeignContentOutwardApiTests`), with one exception:
   the list "Still open" asks Dictor for its orders in a run of its own, outside any conversation, with one call and constants only. The card names the reason
   (`PendingConfirmationView.Reason`). The loop's job questions go through `PollJobAsync` (no click); a job is finished only when the
@@ -677,10 +683,10 @@ Guard: `ForeignAppClickGuardTests`.
 
 Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `docs/plans/2026-12-19-memory-preferences-and-rules.md`.
 
-- **Request:** `POST api/runs` takes `{segments: [{kind: Speech|Pasted, text}], continueRunId?}`; the old `{message}` alone still works
+- **Request:** `POST api/runs` takes `{segments: [{kind: Speech|Pasted|Heard, text}], continueRunId?}` (`Heard` is stored as `Pasted` with `heard: true`); the old `{message}` alone still works
   exactly as before (one server-only `Unclassified` segment: plain text to the model, never speech, no pass); `message` together with
   `segments` is refused with 400. The cap (`MaxMessageChars`) applies to all segments together; one segment needs text. The run's model
-  gets speech as it is and each pasted segment between `<<pasted-text CODE>>` markers with a per-message random code and the fixed
+  gets speech and heard text as it is and each pasted segment between `<<pasted-text CODE>>` markers with a per-message random code and the fixed
   notice (`PastedTextWrapper`, texts in `OrchestrationTexts`). The first run's id is the conversation id; a continued run keeps it.
 - **Tables:** `memory_items` and `memory_candidates` (Ratio's first own tables, owner id on every row, enums as text, no vector).
   Candidates expire lazily after 90 days (set when listed, no background job); rejected ones stay as the do-not-propose list.
@@ -692,7 +698,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   characters after normalisation, is dropped; the pass instructions demand the owner's WHOLE sentence as the quote. A pass in which a
   command entry was discarded (quote too short or not found, unknown pasted marker, invalid text) and that stored, offered and refused
   nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the always-on items and the anchored items selected by the owner's speech (see "Memory, stage 2"), never one of origin `PastedByCommand`; a proposal
-  whose `replacesItemId` points at an unlisted item is discarded. A command in speech is
+  whose `replacesItemId` points at an unlisted item is discarded. **With heard text anywhere in the pass input the pass only
+  proposes:** a command about speech or heard text becomes an ordinary waiting proposal (dose, duplicate and rejection checks as for
+  every proposal, so past the dose it waits without a card of its own, and a text already waiting or rejected gets none); nothing is
+  stored or accepted. Otherwise a command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
   300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. **Dose of the cards (2026-12-29,
   owner):** the offer step (`OfferAsync`, inside the owner lock) counts the conversation's proposals (origin `Proposed`, no owner fact, any

@@ -17,7 +17,7 @@ public static class MemoryPastedHint
     public static bool AnySkipped(IReadOnlyList<MemoryItem> activeItems, IReadOnlyList<MessageSegment> newestMessage, IReadOnlySet<Guid> selectedIds)
     {
         var foreign = newestMessage
-            .Where(segment => segment.Kind is MessageSegmentKind.Pasted or MessageSegmentKind.Unclassified)
+            .Where(segment => segment.Kind is MessageSegmentKind.Pasted or MessageSegmentKind.Unclassified && !segment.Heard)
             .Select(segment => MemoryKeywordMatch.Tokens(segment.Text))
             .ToList();
         if (foreign.Count == 0)

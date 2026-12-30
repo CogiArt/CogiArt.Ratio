@@ -20,7 +20,7 @@ public sealed class ConversationArchive(
     IServiceScopeFactory scopes, OrchestrationRunStore store, ActionRecordArchive record, TimeProvider clock,
     IConversationRetention retention, ILogger<ConversationArchive> logger) : IConversationArchive
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     private readonly SemaphoreSlim _writer = new(1, 1);
 

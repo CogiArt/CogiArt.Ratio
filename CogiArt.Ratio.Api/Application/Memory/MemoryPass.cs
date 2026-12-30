@@ -13,7 +13,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <summary>
 /// The memory pass after an answered run (scoped): one call of the model of the task <c>memory-pass</c> on the owner's own words only
 /// (<see cref="MemoryPassInputBuilder"/>), with its own timeout and output cap and without the run's history. No speech in the newest
-/// message: no call. An invalid output or a failed call notes nothing, and so does a pass in which a command entry was discarded (quote not in the speech
+/// message (heard text counts for this): no call. With heard text anywhere in the input a command only proposes, like every other entry. An invalid output or a failed call notes nothing, and so does a pass in which a command entry was discarded (quote not in the speech
 /// or shorter than <see cref="MemoryLimits.QuoteMinChars"/>, unknown pasted marker) and nothing else was stored, offered or refused for a full memory: the state is then NotNoted (a discarded proposal stays silent). When something else was noted in the same pass, the state is Done and the result flags <c>CommandDiscarded</c>, so the owner is told that the command could not be noted (also in a partial result when the pass fails after the command was discarded); the flag is true in the NotNoted case too (the UI says nothing for that state itself). An entry survives only when its quote stands in the newest
 /// speech and its replacement is an active item listed in the pass input (never one of pasted text); a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>) and never names an item to replace (the model has not seen that text); a command in speech is stored active at once
@@ -227,7 +227,7 @@ public sealed class MemoryPass(
             return EntryOutcome.Ignored;
         }
 
-        if (!entry.Command)
+        if (!entry.Command || input.HasHeard)
         {
             if (await AddCandidateAsync(request, readUtc, kind, entry.Text, entry, keywords, MemoryCandidateOrigin.Proposed, cancellationToken) is not { } proposal)
             {

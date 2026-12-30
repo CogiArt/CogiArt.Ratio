@@ -36,7 +36,7 @@ public static class ConversationOverviews
         var messages = views.SelectMany(view => view.Messages).ToList();
         var waiting = latest.Status == OrchestrationRunStatus.AwaitingConfirmation ? latest.Pending.FirstOrDefault() : null;
 
-        var own = runs.SelectMany(run => run.OwnerSegments).FirstOrDefault(segment => segment.Kind != MessageSegmentKind.Pasted);
+        var own = runs.SelectMany(run => run.OwnerSegments).FirstOrDefault(segment => segment.Kind != MessageSegmentKind.Pasted || segment.Heard);
         var answer = messages.LastOrDefault(message => message.Role == RunMessageRole.Assistant);
 
         return new ConversationOverview(

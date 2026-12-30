@@ -8,7 +8,7 @@ using CogiArt.Ratio.Api.Domain.Memory;
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
-/// Reads the pre-fill for «About me» by code from the owner's own words of one conversation: speech segments only, never pasted text
+/// Reads the pre-fill for «About me» by code from the owner's own words of one conversation: speech and heard segments only, never pasted text
 /// and never a word of Ratio. A field comes from the answer to the fixed question Ratio asked just before, and from the whole sentence
 /// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
 /// nothing; two different values leave the field empty. So does an assigned sentence that gives no value in a message after the one
@@ -81,10 +81,10 @@ public static partial class AboutMePrefillReader
         return model is null ? byCode : Filled(byCode, model, found, oneTown);
     }
 
-    /// <summary>The owner's own words of a message: speech segments alone, empty for a message of Ratio.</summary>
+    /// <summary>The owner's own words of a message: speech and heard segments alone, empty for a message of Ratio.</summary>
     internal static string Speech(RunMessageView message) => message.Role != RunMessageRole.Owner
         ? string.Empty
-        : string.Join('\n', message.Segments.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => segment.Text));
+        : string.Join('\n', message.Segments.Where(segment => segment.IsOwnersRequest).Select(segment => segment.Text));
 
     /// <summary>The fixed question the message at the index answers, or null.</summary>
     internal static OnboardingQuestion? AskedBefore(IReadOnlyList<RunMessageView> messages, int index) => index > 0 ? Asked(messages[index - 1]) : null;

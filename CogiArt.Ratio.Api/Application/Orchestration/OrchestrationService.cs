@@ -87,8 +87,8 @@ public sealed class OrchestrationService(
                     previous.HistorySnapshot(), Settings.MaxHistoryMessages, HistoryTrim.Cap(Settings.MaxRunTokens));
             }
 
-            // Foreign at the start: a continued conversation that was marked, or anything the owner did not type or speak.
-            var foreign = previous?.ForeignContent == true || kept.Any(segment => segment.Kind != MessageSegmentKind.Speech);
+            // Foreign at the start: a continued conversation that was marked, or anything that is not the owner's request.
+            var foreign = previous?.ForeignContent == true || kept.Any(segment => !segment.IsOwnersRequest);
             var runId = mcp.BeginRun(foreign).Id;
             var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, carried.Messages, Now())
             {

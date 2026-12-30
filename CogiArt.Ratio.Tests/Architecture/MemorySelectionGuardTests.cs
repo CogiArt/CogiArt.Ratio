@@ -77,7 +77,7 @@ public class MemorySelectionGuardTests
     {
         var source = Source(SelectionFile);
 
-        source.ShouldContain("MessageSegmentKind.Speech");
+        source.ShouldContain("segment.IsOwnersRequest");
         SourceTokenScan.Find(source, SelectionFile, ForbiddenTokens, []).ShouldBeEmpty();
     }
 
@@ -213,7 +213,7 @@ public class MemorySelectionGuardTests
     {
         var source = Source(QueryFile);
 
-        source.ShouldContain("MessageSegmentKind.Speech");
+        source.ShouldContain("segment.IsOwnersRequest");
         SourceTokenScan.Find(source, QueryFile, ForbiddenTokens, []).ShouldBeEmpty();
     }
 
@@ -249,7 +249,7 @@ public class MemorySelectionGuardTests
     {
         var source = Source(SentenceFile);
 
-        source.ShouldContain("segment.Kind == MessageSegmentKind.Speech");
+        source.ShouldContain("segment.IsOwnersRequest");
         source.ShouldContain("MemoryMeaningQuery.SpeechOf(message)");
         SourceTokenScan.Find(source, SentenceFile, ForbiddenTokens, []).ShouldBeEmpty();
     }

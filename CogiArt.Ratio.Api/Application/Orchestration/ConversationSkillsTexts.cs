@@ -53,6 +53,6 @@ public static class ConversationSkillsTexts
         $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.{(houseConnected ? " " + AboutMeKept : string.Empty)}\n" +
         $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» " +
         $"mit «Ja, gern» erlaubt, auf der Karte einer Vermutung " +
-        $"mit «Ja, merken» bestätigt oder ausdrücklich zum Merken verlangt wird; " +
+        $"mit «Ja, merken» bestätigt oder ausdrücklich zum Merken verlangt wird (nach Gehörtem erst mit dem Klick auf der Karte); " +
         $"auch nicht übernommene Vorschläge (nicht die Vermutungen) bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.");
 }

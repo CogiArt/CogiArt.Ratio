@@ -29,7 +29,7 @@ public static class PastedTextWrapper
             token = newToken();
         }
 
-        return string.Join(LineBreak, segments.Select(segment => segment.Kind == MessageSegmentKind.Pasted ? Wrap(segment.Text, token) : segment.Text));
+        return string.Join(LineBreak, segments.Select(segment => segment.Kind == MessageSegmentKind.Pasted && !segment.Heard ? Wrap(segment.Text, token) : segment.Text));
     }
 
     private static string Wrap(string text, string token) =>

@@ -76,7 +76,7 @@ public class ConversationSkillsTests
             "abgelehnte sind dort nicht einzeln aufgeführt und werden nach 92 Tagen gelöscht, oder nach der Aufbewahrungszeit " +
             "der Gespräche, wenn diese länger ist. " +
             "Ein Protokoll der Aktionen ohne Inhalte bleibt 400 Tage; «Protokoll löschen» auf der Seite «Gedächtnis» löscht es. Was auf der Karte «Über mich» gespeichert ist, bleibt, bis es dort gelöscht wird.\n" +
-            "- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» mit «Ja, gern» erlaubt, auf der Karte einer Vermutung mit «Ja, merken» bestätigt oder ausdrücklich zum Merken verlangt wird; " +
+            "- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» mit «Ja, gern» erlaubt, auf der Karte einer Vermutung mit «Ja, merken» bestätigt oder ausdrücklich zum Merken verlangt wird (nach Gehörtem erst mit dem Klick auf der Karte); " +
             "auch nicht übernommene Vorschläge (nicht die Vermutungen) bleiben auf der Seite «Gedächtnis» gespeichert, bis sie dort gelöscht werden.\n" +
             "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
             "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht, ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.\n" +

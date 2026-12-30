@@ -363,7 +363,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             OwnerSegments = segments.ToList();
-            var pasted = OwnerSegments.Any(segment => segment.Kind != MessageSegmentKind.Speech);
+            var pasted = OwnerSegments.Any(segment => !segment.IsOwnersRequest);
             _foreignContent |= pasted;
             _pastedText |= pasted;
             _messages.Add(new RunMessageView(RunMessageRole.Owner, string.Join(OwnerTextSeparator, OwnerSegments.Select(segment => segment.Text)), OwnerSegments));
@@ -524,7 +524,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             ActionTexts = ActionPromptTexts.None;
             if (_memoryState != RunMemoryState.Unavailable)
             {
-                _memoryState = OwnerSegments.Any(segment => segment.Kind == MessageSegmentKind.Speech)
+                _memoryState = OwnerSegments.Any(segment => segment.IsOwnersRequest)
                     ? RunMemoryState.Pending
                     : RunMemoryState.Done;
             }

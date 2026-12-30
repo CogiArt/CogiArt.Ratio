@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// For a follow-up, the run's own model turns the owner's last messages into one search sentence (scoped). Only messages that are
-/// speech in every part go to it. A call that fails, is too slow or answers something unusable gives no sentence and never holds the
+/// speech or heard text in every part go to it. A call that fails, is too slow or answers something unusable gives no sentence and never holds the
 /// answer up; only the run's own cancellation gets through. The sentence and the messages are never stored or logged.
 /// </summary>
 /// <param name="pause">The models that are left alone because they gave no sentence several times in a row</param>
@@ -119,5 +119,5 @@ public sealed class MemorySearchSentence(MemorySearchSentencePause pause, TimePr
     }
 
     private static string Qualified(IReadOnlyList<MessageSegment> message) =>
-        message.All(segment => segment.Kind == MessageSegmentKind.Speech) ? MemoryMeaningQuery.SpeechOf(message) : string.Empty;
+        message.All(segment => segment.IsOwnersRequest) ? MemoryMeaningQuery.SpeechOf(message) : string.Empty;
 }

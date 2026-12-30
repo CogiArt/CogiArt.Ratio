@@ -6,7 +6,7 @@ using CogiArt.Ratio.Api.Domain.Constants;
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
-/// The two questions of the meaning search: the owner's SPEECH of the newest message alone, and the same with the speech of the
+/// The two questions of the meaning search: the owner's SPEECH (heard text included) of the newest message alone, and the same with the speech of the
 /// previous message in front (empty when that message has no speech or there is none). Each is cut to its last characters, never
 /// inside a surrogate pair. Other segment kinds, tool results and answers never enter (guard <c>MemorySelectionGuardTests</c>).
 /// </summary>
@@ -43,5 +43,5 @@ public static class MemoryMeaningQuery
     }
 
     private static string Speech(IEnumerable<MessageSegment> message) =>
-        string.Join(Separator, message.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => segment.Text)).Trim();
+        string.Join(Separator, message.Where(segment => segment.IsOwnersRequest).Select(segment => segment.Text)).Trim();
 }

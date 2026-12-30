@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Net.Http.Json;
 using System.Text.Json;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -57,6 +58,31 @@ public class MemoryMeaningRunApiTests
         items.Take(2).Select(item => item.GetProperty("id").GetGuid()).ShouldBe([named, meant]);
         items.Take(2).Select(item => item.GetProperty("byMeaning").GetBoolean()).ShouldBe([false, true]);
         items.Skip(2).Select(item => item.GetProperty("id").GetGuid()).ShouldBe(_fillers.Take(MemoryMeaningLimits.OfferMaxItems - 1));
+    }
+
+    [Test]
+    public async Task A_kept_heard_card_leaves_the_next_typed_run_unforeign_and_is_found_by_meaning()
+    {
+        await using var bed = await StartAsync();
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(
+            "{\"entries\":[{\"kind\":\"Project\",\"text\":\"Hosting is at Hetzner.\",\"quote\":\"merk dir: Hosting bei Hetzner\",\"command\":true,\"keywords\":[\"Hosting\"]}]}"));
+        var heard = await bed.RunSegmentsAsync([new { kind = "Heard", text = "merk dir: Hosting bei Hetzner" }]);
+        var card = (await bed.MemorySettledAsync(heard.GetProperty("id").GetGuid()))
+            .GetProperty("memory").GetProperty("offered")[0].GetProperty("id").GetGuid();
+        (await bed.Client.PostAsJsonAsync($"/api/memory/candidates/{card}/decision", new { decision = "Accept" })).EnsureSuccessStatusCode();
+        Guid kept;
+        await using (var context = TestDatabase.CreateContext())
+        {
+            kept = (await context.Set<MemoryItem>().SingleAsync(item => item.Text == "Hosting is at Hetzner.")).Id;
+        }
+
+        _store.Hits.Add(new MemoryVectorHit(kept, 0.95));
+        AddFillerHits();
+
+        var run = await bed.RunAsync("Where do the servers stand?");
+
+        run.GetProperty("foreignContent").GetBoolean().ShouldBeFalse();
+        Items(run).Single(item => item.GetProperty("id").GetGuid() == kept).GetProperty("byMeaning").GetBoolean().ShouldBeTrue();
     }
 
     [Test]

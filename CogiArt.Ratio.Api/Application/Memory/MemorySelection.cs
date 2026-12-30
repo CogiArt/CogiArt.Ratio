@@ -8,7 +8,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
 /// The keyword selection of stage 2 (design 7): the owner's active anchored items (project, decision) whose keywords occur in the owner's
-/// SPEECH of the conversation (directly consecutive speech segments of one message are one text, joined by a space), never in other segment kinds, tool results or answers (guard <c>MemorySelectionGuardTests</c>).
+/// SPEECH (heard text included) of the conversation (directly consecutive speech segments of one message are one text, joined by a space), never in other segment kinds, tool results or answers (guard <c>MemorySelectionGuardTests</c>).
 /// Items with a hit in the newest message come first, then the higher weight rounded to nine decimals so that equal sums are a tie (a matched keyword weighs 1/df, df = the number of the
 /// owner's active anchored items with a keyword of the same match key), then the most recently changed, then the id. Pure: no store,
 /// no clock, no model. Called only by the pass's input builder and the run loop.
@@ -76,7 +76,7 @@ public static class MemorySelection
         var current = new List<string>();
         foreach (var segment in message)
         {
-            if (segment.Kind == MessageSegmentKind.Speech)
+            if (segment.IsOwnersRequest)
             {
                 current.Add(segment.Text);
                 continue;

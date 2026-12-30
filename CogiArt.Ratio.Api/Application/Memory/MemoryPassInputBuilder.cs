@@ -9,7 +9,7 @@ using CogiArt.Ratio.Api.Domain.Memory;
 namespace CogiArt.Ratio.Api.Application.Memory;
 
 /// <summary>
-/// Builds the pass input from the owner's own segments only (guard <c>MemoryPassInputGuardTests</c>): speech as written, every pasted
+/// Builds the pass input from the owner's own segments only (guard <c>MemoryPassInputGuardTests</c>): speech and heard text as written, every pasted
 /// segment replaced by a marker numbered across the conversation; the newest message is the source, earlier messages are context, the
 /// oldest dropped first while the input passes <see cref="MemoryLimits.PassMaxInputChars"/>; then the items with ids and kind: the always-on
 /// items and at most <see cref="MemoryLimits.PassMaxSelected"/> anchored items selected by the owner's speech (<see cref="MemorySelection"/>),
@@ -40,7 +40,7 @@ public static class MemoryPassInputBuilder
             var parts = new List<string>();
             foreach (var segment in ownerMessages[index])
             {
-                if (segment.Kind == MessageSegmentKind.Speech)
+                if (segment.IsOwnersRequest)
                 {
                     parts.Add(segment.Text);
                     if (current)
@@ -87,7 +87,8 @@ public static class MemoryPassInputBuilder
             MemoryQuote.Normalize(string.Join(LineBreak, currentSpeech)),
             currentPasted,
             listed.Select(item => item.Id).ToHashSet(),
-            listed.ToDictionary(item => item.Id, item => item.Kind));
+            listed.ToDictionary(item => item.Id, item => item.Kind),
+            ownerMessages.Any(message => message.Any(segment => segment.Heard)));
     }
 
     private static int Length(List<string> earlier, string newest, string lists) =>
