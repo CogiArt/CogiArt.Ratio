@@ -79,6 +79,11 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             return null;
         }
 
+        return await InsertCandidateAsync(candidate, cancellationToken);
+    }
+
+    private async Task<MemoryCandidate> InsertCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
+    {
         db.Add(candidate);
         await db.SaveChangesAsync(cancellationToken);
         return candidate;
@@ -111,11 +116,34 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return texts.Any(known => string.Equals(MemoryQuote.DuplicateKey(known), key, StringComparison.Ordinal));
     }
 
-    public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken) =>
-        locks.RunAsync(ownerId, () => OfferCoreAsync(ownerId, conversationId, passProposalIds, cancellationToken), cancellationToken);
+    public Task<MemoryCandidate> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
+        locks.RunAsync(candidate.OwnerId, () => InsertCandidateAsync(candidate, cancellationToken), cancellationToken);
+
+    public Task MarkTypedAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => MarkTypedCoreAsync(ownerId, candidateId, quote, cancellationToken), cancellationToken);
+
+    private async Task<bool> MarkTypedCoreAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken)
+    {
+        ForgetUnchanged<MemoryCandidate>();
+        var candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
+            row => row.Id == candidateId && row.OwnerId == ownerId && row.Status == MemoryCandidateStatus.Waiting && row.Heard, cancellationToken);
+        if (candidate is null)
+        {
+            return false;
+        }
+
+        candidate.Heard = false;
+        candidate.OriginQuote = quote;
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public Task<MemoryOffer> OfferAsync(
+        int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, IReadOnlyList<Guid> commandedIds, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, () => OfferCoreAsync(ownerId, conversationId, passProposalIds, commandedIds, cancellationToken), cancellationToken);
 
     private async Task<MemoryOffer> OfferCoreAsync(
-        int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken)
+        int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, IReadOnlyList<Guid> commandedIds, CancellationToken cancellationToken)
     {
         await ExpireAsync(ownerId, cancellationToken);
         ForgetUnchanged<MemoryCandidate>();
@@ -129,10 +157,15 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             ? 0
             : MemoryLimits.OffersPerConversation - own.Count(candidate => candidate.OfferedInConversation == conversationId);
         var order = passProposalIds.ToList();
-        var offered = own.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)
+        var offered = await db.Set<MemoryCandidate>()
+            .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting && commandedIds.Contains(candidate.Id))
+            .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
+            .ToListAsync(cancellationToken);
+        free -= offered.Count(candidate => own.Contains(candidate) && candidate.OfferedInConversation != conversationId);
+        offered.AddRange(own.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null && !offered.Contains(candidate))
             .OrderBy(candidate => order.IndexOf(candidate.Id)).ThenBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
             .Take(Math.Max(0, free))
-            .ToList();
+            .ToList());
         var handedOutNow = own.Where(candidate => candidate.Dose is null
                 && (order.Contains(candidate.Id) || (candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null)))
             .ToList();
@@ -143,12 +176,13 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
 
         var leftWithoutCard = handedOutNow.Any(candidate => candidate.Status == MemoryCandidateStatus.Waiting && !offered.Contains(candidate));
 
-        offered.AddRange(await open.Where(candidate => candidate.IsOwnerFact)
+        var facts = await open.Where(candidate => candidate.IsOwnerFact)
             .OrderBy(candidate => candidate.CreatedUtc).ThenBy(candidate => candidate.Id)
-            .ToListAsync(cancellationToken));
+            .ToListAsync(cancellationToken);
+        offered.AddRange(facts.Except(offered).ToList());
         foreach (var candidate in offered)
         {
-            candidate.OfferedInConversation = conversationId;
+            candidate.OfferedInConversation ??= conversationId;
         }
 
         await db.SaveChangesAsync(cancellationToken);

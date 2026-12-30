@@ -75,8 +75,15 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    Where this rule and the memory and reading sections say the owner's speech, the selection, the search by meaning, the search
    sentence, the prefill, the pass input and the conversation list's first line also take heard text; the weekly reading, the direct
    command and the record of actions (where its values count as pasted) do not. A card from heard text is an ordinary proposal
-   (origin `Proposed`): kept by the owner's click it is his item like any other. Guards: `HeardTextGuardTests` (every reader listed),
-   `HeardSegmentsApiTests`, `HeardReadersTests`, `HeardMemoryPassTests`.
+   (origin `Proposed`): kept by the owner's click it is his item like any other. A waiting card keeps `heard` when its sentence was
+   only heard. Others in the room can query information this way: a heard request is answered, and reads that need no click run.
+   Guards: `HeardTextGuardTests` (it lists files, not every reader: `AboutMeModelReader`, which gets the speech through the prefill
+   reader and sends heard text to the model on the owner's click, `ConversationWords`, which passes on whole messages, and
+   `RunMessageView.Text`, all parts joined, carry heard text without naming it), `HeardSegmentsApiTests`, `HeardReadersTests`,
+   `HeardMemoryPassTests`, `HeardCandidateColumnTests`.
+   **Known limits:** the model is not told that a sentence was heard and takes a number in it as the owner's (a writing card still
+   shows the values); facts about the owner are not capped; the copy of a card in an earlier run keeps the quote and mark it had
+   when that pass ended.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
@@ -698,15 +705,21 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   characters after normalisation, is dropped; the pass instructions demand the owner's WHOLE sentence as the quote. A pass in which a
   command entry was discarded (quote too short or not found, unknown pasted marker, invalid text) and that stored, offered and refused
   nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the always-on items and the anchored items selected by the owner's speech (see "Memory, stage 2"), never one of origin `PastedByCommand`; a proposal
-  whose `replacesItemId` points at an unlisted item is discarded. **With heard text anywhere in the pass input the pass only
-  proposes:** a command about speech or heard text becomes an ordinary waiting proposal (dose, duplicate and rejection checks as for
-  every proposal, so past the dose it waits without a card of its own, and a text already waiting or rejected gets none); nothing is
-  stored or accepted. Otherwise a command in speech is
+  whose `replacesItemId` points at an unlisted item is discarded. **With heard text anywhere in the conversation the pass only
+  proposes** (also when the heard message was cut from the input for length): nothing is stored or accepted, and an explicit command
+  there always ends visibly in the same run. Its card is offered at once whatever the dose (it counts into the two places of the
+  conversation; the other proposals keep the dose); a waiting proposal with the same text, of this or another conversation, is
+  offered again instead of a second row; after a rejection or withdrawal a new card comes only when the command's quote stands in
+  typed or dictated speech of the newest message, else the pass says that it could not note it; a text that is active already stays
+  silent, as without heard text. **Heard mark of a proposal** (`memory_candidates.heard`, migration `MemoryCandidateHeard`, not null,
+  default false in the database so an older version still inserts): true when the quote of a `Proposed` candidate does not stand in
+  a speech segment of the newest message (a quote across both counts as heard); a later typed or dictated sentence that says the
+  same takes the mark off and becomes the quote, never the other way; pasted cards and items have no mark. Otherwise a command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
   300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. **Dose of the cards (2026-12-29,
   owner):** the offer step (`OfferAsync`, inside the owner lock) counts the conversation's proposals (origin `Proposed`, no owner fact, any
   status): up to `MemoryLimits.DoseFewMax` (2) all get cards (`Few`), up to `DoseNormalMax` (5) at most two get cards and one line gives the
-  number of the others (`Normal`), from six on one collecting card and no further proposal card (`Many`). A card once shown stays while its
+  number of the others (`Normal`), from six on one collecting card and no further proposal card (`Many`; in both a command after heard text still gets its card, see above). A card once shown stays while its
   candidate waits; the highest state stored on the conversation's remaining candidates counts, so deleting one answered proposal usually
   does not lower it, but it can go back when the owner deletes answered proposals for good (five `Normal`, the sixth alone `Many`: with that
   one and another deleted it is `Normal` again). Deleting a shown card for good also gives its place as a card again. Only the

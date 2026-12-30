@@ -8,12 +8,12 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// A candidate as the UI shows it: the text that would be stored (a fact about the owner in the owner's language, else English;
 /// empty when the owner must write it), the owner's original sentence, its keywords, origin, state, the item it would replace
 /// (with that item's current text and the owner's sentence it came from, so the owner sees what accepting withdraws), and its dates, and,
-/// for the waiting candidates of the memory page only, the conversation it came from.
+/// for the waiting candidates of the memory page only, the conversation it came from, and whether its sentence was only heard.
 /// </summary>
 public sealed record MemoryCandidateView(
     Guid Id, MemoryKind Kind, string ProposedText, string OriginQuote, IReadOnlyList<string> Keywords, MemoryCandidateOrigin Origin, MemoryCandidateStatus Status,
     Guid? ReplacesItemId, DateTime CreatedUtc, DateTime ExpiresUtc, string? ReplacesText = null, string? ReplacesQuote = null, bool IsFact = false,
-    Guid? ConversationId = null)
+    Guid? ConversationId = null, bool Heard = false)
 {
     /// <param name="candidate">The stored row</param>
     /// <param name="activeTexts">The texts of the owner's active items by id; the item the candidate names gives the text it replaces, else null</param>
@@ -23,5 +23,5 @@ public sealed record MemoryCandidateView(
             candidate.ReplacesItemId, candidate.CreatedUtc, candidate.ExpiresUtc,
             candidate.ReplacesItemId is { } replaces && activeTexts.TryGetValue(replaces, out var text) ? text : null,
             candidate.ReplacesItemId is { } replaced && activeQuotes.TryGetValue(replaced, out var quote) ? quote : null,
-            candidate.IsOwnerFact);
+            candidate.IsOwnerFact, Heard: candidate.Heard);
 }

@@ -6,9 +6,9 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
-/// Guard of heard text (rule 6). Every file that reads the owner's segments is listed, and every file that takes heard text as the
-/// owner's request is listed: a new reader has to be decided here. A card, a confirmation and a decision on a proposal are answered only
-/// by their own routes, which never read a run's words.
+/// Guard of heard text (rule 6). It lists files, not every reader: every file that names the owner's segments, and every file that
+/// takes heard text as the owner's request, so a new such file has to be decided here. A file that only receives the words already
+/// taken out of the segments is not seen. The files that only carry a proposal's heard mark are listed apart.
 /// </summary>
 [TestFixture]
 public class HeardTextGuardTests
@@ -67,15 +67,23 @@ public class HeardTextGuardTests
         "Presentation/Endpoints/RunSegmentInput.cs",
     ];
 
+    private static readonly string[] ProposalMarkFiles =
+    [
+        "Application/Memory/MemoryCandidateView.cs",
+        "Domain/Memory/MemoryCandidate.cs",
+        "Infrastructure/Persistence/Memory/MemoryModelConfiguration.cs",
+        "Infrastructure/Persistence/Memory/MemoryStore.cs",
+    ];
+
     [Test]
     public void Every_reader_of_the_owners_segments_is_listed() => Naming(SegmentPattern).ShouldBe(SegmentReaders, ignoreOrder: true);
 
     [Test]
     public void Every_reader_that_takes_heard_text_as_the_owners_request_is_listed() =>
-        Naming(HeardPattern).ShouldBe(HeardReaders, ignoreOrder: true);
+        Naming(HeardPattern).ShouldBe(HeardReaders.Concat(ProposalMarkFiles), ignoreOrder: true);
 
     [Test]
-    public void A_confirmation_and_a_decision_on_a_proposal_never_read_a_runs_words()
+    public void The_confirmation_route_reads_no_segment_and_only_the_memory_route_rejects_withdraws_deletes_or_changes()
     {
         var confirmation = File.ReadAllText(Path.Combine(RepositoryPaths.ApiRoot(), "Presentation/Endpoints/OwnerConfirmationEndpoint.cs"));
 

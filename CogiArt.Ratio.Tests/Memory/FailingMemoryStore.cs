@@ -33,7 +33,11 @@ internal sealed class FailingMemoryStore : IMemoryStore
 
     public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) => Fail<MemoryCandidate?>();
 
-    public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken) =>
+    public Task<MemoryCandidate> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) => Fail<MemoryCandidate>();
+
+    public Task MarkTypedAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken) => Fail<bool>();
+
+    public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, IReadOnlyList<Guid> commandedIds, CancellationToken cancellationToken) =>
         Fail<MemoryOffer>();
 
     public Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken) =>

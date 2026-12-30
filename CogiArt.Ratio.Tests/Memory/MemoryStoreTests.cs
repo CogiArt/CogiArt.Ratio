@@ -326,9 +326,9 @@ public class MemoryStoreTests
         await AddCandidateAsync("Three.", from: conversation);
         await AddCandidateAsync("Pasted card.", origin: MemoryCandidateOrigin.PastedByCommand, offeredIn: conversation);
 
-        (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards.Select(row => row.ProposedText).ShouldBe(["One.", "Two."]);
-        (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards.ShouldBeEmpty();
-        (await Store().OfferAsync(Owner, Guid.NewGuid(), [], CancellationToken.None)).Cards.ShouldBeEmpty();
+        (await Store().OfferAsync(Owner, conversation, [], [], CancellationToken.None)).Cards.Select(row => row.ProposedText).ShouldBe(["One.", "Two."]);
+        (await Store().OfferAsync(Owner, conversation, [], [], CancellationToken.None)).Cards.ShouldBeEmpty();
+        (await Store().OfferAsync(Owner, Guid.NewGuid(), [], [], CancellationToken.None)).Cards.ShouldBeEmpty();
     }
 
     [Test]
@@ -338,7 +338,7 @@ public class MemoryStoreTests
         await AddCandidateAsync("One.", from: conversation);
         await AddCandidateAsync("Two.", from: conversation);
         await AddCandidateAsync("Three.", from: conversation);
-        var offered = (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards;
+        var offered = (await Store().OfferAsync(Owner, conversation, [], [], CancellationToken.None)).Cards;
         offered.Count.ShouldBe(2);
         await using (var db = TestDatabase.CreateContext())
         {
@@ -346,7 +346,7 @@ public class MemoryStoreTests
                 .ExecuteUpdateAsync(update => update.SetProperty(candidate => candidate.Status, MemoryCandidateStatus.Rejected));
         }
 
-        (await Store().OfferAsync(Owner, conversation, [], CancellationToken.None)).Cards.ShouldBeEmpty();
+        (await Store().OfferAsync(Owner, conversation, [], [], CancellationToken.None)).Cards.ShouldBeEmpty();
     }
 
     [Test]

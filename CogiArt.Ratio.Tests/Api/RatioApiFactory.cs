@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.EventLog;
 using Microsoft.Net.Http.Headers;
 
 namespace CogiArt.Ratio.Tests.Api;
@@ -70,6 +71,12 @@ internal sealed class RatioApiFactory(
             collection.RemoveAll<DbContextOptions<RatioDbContext>>();
             collection.RemoveAll<IDbContextOptionsConfiguration<RatioDbContext>>();
             collection.AddDbContext<RatioDbContext>(options => TestDatabase.Configure(options));
+            // Several hosts share this process, and one closing the Windows event log breaks another that still writes to it.
+            foreach (var eventLog in collection.Where(service => service.ImplementationType?.Name == nameof(EventLogLoggerProvider)).ToList())
+            {
+                collection.Remove(eventLog);
+            }
+
             services?.Invoke(collection);
         });
     }

@@ -5,7 +5,7 @@ namespace CogiArt.Ratio.Api.Domain.Memory;
 /// <summary>
 /// One proposed item that waits for the owner's answer, or was answered (table <c>memory_candidates</c>): the text it would
 /// store (English; a fact about the owner in the owner's language), the owner's original sentence, the conversation it came from, the conversation it was offered in (at most two proposals
-/// per conversation), the item it would replace, its keywords, its dates, whether it is a fact about the owner (and which field of "About me" it says), and the state of its conversation when it was handed out. Rejected rows stay: they are the list of what is never proposed again.
+/// per conversation), the item it would replace, its keywords, its dates, whether it is a fact about the owner (and which field of "About me" it says), the state of its conversation when it was handed out, and whether its sentence was only heard (the owner never saw it: it may be another person). Rejected rows stay: they are the list of what is never proposed again.
 /// </summary>
 public sealed class MemoryCandidate
 {
@@ -42,4 +42,6 @@ public sealed class MemoryCandidate
     public AboutOwnerField? AboutField { get; set; }
 
     public MemoryDose? Dose { get; set; }
+
+    public bool Heard { get; set; }
 }

@@ -116,7 +116,7 @@ public class MemoryStoreConcurrencyTests
         }
 
         var offers = await Task.WhenAll(Enumerable.Range(0, Contenders)
-            .Select(_ => Task.Run(() => Store().OfferAsync(Owner, conversation, [], CancellationToken.None))));
+            .Select(_ => Task.Run(() => Store().OfferAsync(Owner, conversation, [], [], CancellationToken.None))));
 
         offers.SelectMany(offer => offer.Cards).Count().ShouldBe(MemoryLimits.OffersPerConversation);
         await using var context = TestDatabase.CreateContext();

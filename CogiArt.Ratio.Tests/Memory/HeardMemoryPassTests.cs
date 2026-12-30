@@ -14,8 +14,9 @@ using Shouldly;
 namespace CogiArt.Ratio.Tests.Memory;
 
 /// <summary>
-/// With heard text anywhere in the pass input the pass only proposes: a command too becomes an ordinary proposal (dose, duplicate and
-/// rejection checks, statistics as for every proposal), nothing is stored active, accepted or withdrawn before the owner's click.
+/// With heard text anywhere in the conversation the pass only proposes: a command too becomes a proposal, nothing is stored active,
+/// accepted or withdrawn before the owner's click. A command ends visibly in the same run, and a proposal keeps whether its sentence
+/// was only heard.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -67,7 +68,7 @@ public class HeardMemoryPassTests
     }
 
     [Test]
-    public async Task A_heard_command_never_accepts_a_waiting_proposal_and_adds_no_second_card()
+    public async Task A_heard_command_offers_the_waiting_proposal_accepts_nothing_and_leaves_its_quote()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         Script(bed, Entry("Rule", "Keep answers short.", "bitte immer kurz", false));
@@ -77,22 +78,180 @@ public class HeardMemoryPassTests
         var result = await PassAsync(bed, [[Speech("Antworte bitte immer kurz.")], [Heard("ja merk dir das")]]);
 
         result.Stored.ShouldBeEmpty();
-        (await CandidateAsync(waiting.Id)).Status.ShouldBe(MemoryCandidateStatus.Waiting);
+        result.Offered.ShouldHaveSingleItem().Id.ShouldBe(waiting.Id);
+        var card = await CandidateAsync(waiting.Id);
+        card.Status.ShouldBe(MemoryCandidateStatus.Waiting);
+        card.Heard.ShouldBeFalse();
+        card.OriginQuote.ShouldBe("bitte immer kurz");
         await CandidateCountAsync(1);
         await NoActiveItemAsync();
     }
 
     [Test]
-    public async Task A_rejected_text_is_not_proposed_again_by_a_heard_command()
+    public async Task A_command_offers_the_proposal_that_waits_from_another_conversation()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var home = Guid.NewGuid();
+        Script(bed, Entry("Rule", "Keep answers short.", "bitte immer kurz", false));
+        var waiting = (await PassAsync(bed, [[Speech("bitte immer kurz")]], home)).Offered.ShouldHaveSingleItem();
+        Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
+
+        var result = await PassAsync(bed, [[Heard("merk dir: kurz")]]);
+
+        result.Offered.ShouldHaveSingleItem().Id.ShouldBe(waiting.Id);
+        result.State.ShouldBe(RunMemoryState.Done);
+        (await CandidateAsync(waiting.Id)).OfferedInConversation.ShouldBe(home);
+        await CandidateCountAsync(1);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Typed_words_take_the_mark_off_a_waiting_heard_proposal(bool command)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, Entry("Rule", "Keep answers short.", "immer kurz sagt er", false));
+        var waiting = (await PassAsync(bed, [[Heard("immer kurz sagt er")]])).Offered.ShouldHaveSingleItem();
+        waiting.Heard.ShouldBeTrue();
+        Script(bed, Entry("Rule", "Keep answers short.", "ja immer kurz", command));
+
+        var result = await PassAsync(bed, [[Heard("immer kurz sagt er")], [Speech("ja immer kurz")]]);
+
+        var card = await CandidateAsync(waiting.Id);
+        card.Heard.ShouldBeFalse();
+        card.OriginQuote.ShouldBe("ja immer kurz");
+        result.Offered.Select(offered => (offered.Id, offered.Heard, offered.OriginQuote))
+            .ShouldBe(command ? [(waiting.Id, false, "ja immer kurz")] : []);
+        (await OverviewAsync(bed)).Candidates.ShouldHaveSingleItem().Heard.ShouldBeFalse();
+        await NoActiveItemAsync();
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_typed_command_after_a_rejection_brings_a_new_card(bool heardEarlier)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, Entry("Rule", "Keep answers short.", "bitte immer kurz", false));
+        var rejected = (await PassAsync(bed, [[Speech("bitte immer kurz")]])).Offered.ShouldHaveSingleItem();
+        await RejectAsync(bed, rejected.Id);
+        Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
+
+        var result = await PassAsync(bed, [[heardEarlier ? Heard("hallo zusammen") : Speech("hallo zusammen")], [Speech("merk dir: kurz")]]);
+
+        if (heardEarlier)
+        {
+            var card = result.Offered.ShouldHaveSingleItem();
+            card.Id.ShouldNotBe(rejected.Id);
+            card.Heard.ShouldBeFalse();
+            await CandidateCountAsync(2);
+            await NoActiveItemAsync();
+        }
+        else
+        {
+            result.Stored.ShouldHaveSingleItem();
+        }
+    }
+
+    [TestCase("Keep answers short.")]
+    [TestCase("Answer briefly.")]
+    public async Task A_heard_command_never_lifts_a_rejection_and_says_so(string text)
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
         var card = (await PassAsync(bed, [[Heard("merk dir: kurz")]])).Offered.ShouldHaveSingleItem();
         await RejectAsync(bed, card.Id);
+        Script(bed, Entry("Rule", text, "merk dir: kurz", true));
+
+        var result = await PassAsync(bed, [[Heard("merk dir: kurz")]]);
+
+        result.Offered.ShouldBeEmpty();
+        result.State.ShouldBe(RunMemoryState.NotNoted);
+        await CandidateCountAsync(1);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_withdrawn_item_comes_back_as_a_card_only_for_typed_words(bool typed)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await SeedRuleAsync(bed, "Keep answers short.");
+        await WithdrawAsync(bed, old.Id);
         Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
 
-        (await PassAsync(bed, [[Heard("merk dir: kurz")]])).Offered.ShouldBeEmpty();
-        await CandidateCountAsync(1);
+        var result = await PassAsync(bed, [[Heard("hallo zusammen")], [typed ? Speech("merk dir: kurz") : Heard("merk dir: kurz")]]);
+
+        result.Offered.Count.ShouldBe(typed ? 1 : 0);
+        result.State.ShouldBe(typed ? RunMemoryState.Done : RunMemoryState.NotNoted);
+        (await ItemAsync(old.Id)).Status.ShouldBe(MemoryItemStatus.Withdrawn);
+    }
+
+    [Test]
+    public async Task A_heard_command_for_an_active_text_stays_silent_as_a_typed_one_does()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedRuleAsync(bed, "Keep answers short.");
+        Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
+
+        var result = await PassAsync(bed, [[Heard("merk dir: kurz")]]);
+
+        result.Offered.ShouldBeEmpty();
+        result.Stored.ShouldBeEmpty();
+        result.State.ShouldBe(RunMemoryState.Done);
+        result.CommandDiscarded.ShouldBeFalse();
+        await CandidateCountAsync(0);
+    }
+
+    [TestCase("kurze Antworten", "kurze Antworten")]
+    [TestCase("ich mag kurze Antworten", "kurze Antworten")]
+    public async Task A_proposal_that_rests_on_heard_words_keeps_the_mark(string quote, string heard)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, Entry("Rule", "Keep answers short.", quote, false));
+
+        var result = await PassAsync(bed, [[Speech("ich mag"), Heard(heard)]]);
+
+        var card = result.Offered.ShouldHaveSingleItem();
+        card.Heard.ShouldBeTrue();
+        (await CandidateAsync(card.Id)).Heard.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Typed_words_after_heard_ones_make_a_proposal_without_the_mark()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, Entry("Rule", "Keep answers short.", "bitte immer kurz", false));
+
+        var result = await PassAsync(bed, [[Heard("hallo zusammen")], [Speech("bitte immer kurz")]]);
+
+        result.Offered.ShouldHaveSingleItem().Heard.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task An_earlier_heard_message_cut_for_length_still_makes_the_pass_only_propose()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
+
+        var result = await PassAsync(bed, [[Heard("ganz am Anfang gehoert")], [Speech(new string('a', MemoryLimits.PassMaxInputChars))], [Speech("merk dir: kurz")]]);
+
+        bed.PassLlm.Requests[^1].Message.ShouldNotContain("ganz am Anfang gehoert");
+        result.Stored.ShouldBeEmpty();
+        result.Offered.ShouldHaveSingleItem();
+        await NoActiveItemAsync();
+    }
+
+    [Test]
+    public async Task Pasted_text_with_a_heard_command_is_a_pasted_card_without_the_mark()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, "{\"kind\":\"Rule\",\"text\":\"\",\"quote\":\"merk dir das\",\"command\":true,\"pastedMarker\":1}");
+
+        var result = await PassAsync(bed, [[new MessageSegment(MessageSegmentKind.Pasted, "Invoices go to Basalt."), Heard("merk dir das")]]);
+
+        var card = result.Offered.ShouldHaveSingleItem();
+        card.Origin.ShouldBe(MemoryCandidateOrigin.PastedByCommand);
+        card.Heard.ShouldBeFalse();
+        result.Stored.ShouldBeEmpty();
+        await NoActiveItemAsync();
     }
 
     [Test]
@@ -108,25 +267,68 @@ public class HeardMemoryPassTests
         (await ItemAsync(old.Id)).Status.ShouldBe(MemoryItemStatus.Active);
     }
 
-    [TestCase(2, MemoryDose.Normal)]
-    [TestCase(5, MemoryDose.Many)]
-    public async Task Past_the_dose_a_heard_command_waits_without_a_card_of_its_own(int earlier, MemoryDose dose)
+    [TestCase(2)]
+    [TestCase(5)]
+    public async Task Past_the_dose_a_commanded_proposal_still_gets_its_card(int earlier)
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
-        for (var index = 0; index < earlier; index++)
-        {
-            Script(bed, Entry("Rule", $"Rule number {index}.", $"Regel Nummer {index}", false));
-            await PassAsync(bed, [[Speech($"Regel Nummer {index}")]]);
-        }
-
+        await ProposeAsync(bed, earlier);
         Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
 
         var result = await PassAsync(bed, [[Heard("merk dir: kurz")]]);
 
-        result.Offered.ShouldBeEmpty();
+        result.Offered.ShouldHaveSingleItem().ProposedText.ShouldBe("Keep answers short.");
         result.Stored.ShouldBeEmpty();
-        result.Dose.ShouldBe(dose);
-        await CandidateCountAsync(earlier + 1);
+        result.Dose.ShouldBeNull();
+        var current = await CurrentAsync(bed);
+        current.UnshownProposals.ShouldBe(earlier - MemoryLimits.OffersPerConversation);
+        current.WaitingInConversation.ShouldBe(earlier + 1);
+        (await OverviewAsync(bed)).Counts.Proposed.ShouldBe(earlier + 1);
+    }
+
+    [Test]
+    public async Task A_commanded_proposal_that_waited_without_a_card_gets_one()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await ProposeAsync(bed, 3);
+        Script(bed, Entry("Rule", "Rule number 2.", "merk dir: Regel zwei", true));
+
+        var result = await PassAsync(bed, [[Heard("merk dir: Regel zwei")]]);
+
+        result.Offered.ShouldHaveSingleItem().ProposedText.ShouldBe("Rule number 2.");
+        (await CurrentAsync(bed)).UnshownProposals.ShouldBe(0);
+        await CandidateCountAsync(3);
+    }
+
+    [Test]
+    public async Task The_other_proposals_of_the_pass_keep_the_dose()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed,
+            Entry("Rule", "First plain.", "erstens so", false),
+            Entry("Rule", "Second plain.", "zweitens so", false),
+            Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
+
+        var result = await PassAsync(bed, [[Heard("erstens so, zweitens so, merk dir: kurz")]]);
+
+        result.Offered.Select(card => card.ProposedText).ShouldBe(["Keep answers short.", "First plain."]);
+        result.Dose.ShouldBe(MemoryDose.Normal);
+    }
+
+    [Test]
+    public async Task A_commanded_fact_that_waits_already_is_offered_again()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var fact = "{\"kind\":\"Preference\",\"text\":\"Plays chess.\",\"quote\":\"ich spiele Schach\",\"command\":true,\"aboutOwner\":true}";
+        Script(bed, fact);
+        var first = (await PassAsync(bed, [[Heard("ich spiele Schach")]])).Offered.ShouldHaveSingleItem();
+        Script(bed, fact);
+
+        var result = await PassAsync(bed, [[Heard("ich spiele Schach")]]);
+
+        result.Offered.ShouldHaveSingleItem().Id.ShouldBe(first.Id);
+        result.State.ShouldBe(RunMemoryState.Done);
+        await CandidateCountAsync(1);
     }
 
     [Test]
@@ -137,8 +339,31 @@ public class HeardMemoryPassTests
 
         var result = await PassAsync(bed, [[Heard("ich spiele Schach")]]);
 
-        (await CandidateAsync(result.Offered.ShouldHaveSingleItem().Id)).Origin.ShouldBe(MemoryCandidateOrigin.Proposed);
+        var card = await CandidateAsync(result.Offered.ShouldHaveSingleItem().Id);
+        card.Origin.ShouldBe(MemoryCandidateOrigin.Proposed);
+        card.Heard.ShouldBeTrue();
         await NoActiveItemAsync();
+    }
+
+    private static async Task ProposeAsync(OrchestrationTestBed bed, int count)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            Script(bed, Entry("Rule", $"Rule number {index}.", $"Regel Nummer {index}", false));
+            await PassAsync(bed, [[Speech($"Regel Nummer {index}")]]);
+        }
+    }
+
+    private static async Task<MemoryCurrent> CurrentAsync(OrchestrationTestBed bed)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IMemoryStore>().CurrentAsync(SingleOwnerId.OwnerId, [], [], Conversation, CancellationToken.None);
+    }
+
+    private static async Task WithdrawAsync(OrchestrationTestBed bed, Guid itemId)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IMemoryStore>().WithdrawItemAsync(SingleOwnerId.OwnerId, itemId, CancellationToken.None);
     }
 
     private static async Task CandidateCountAsync(int expected)
@@ -157,11 +382,12 @@ public class HeardMemoryPassTests
     private static void Script(OrchestrationTestBed bed, params string[] entries) =>
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text("{\"entries\":[" + string.Join(",", entries) + "]}"));
 
-    private static async Task<MemoryPassResult> PassAsync(OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages)
+    private static async Task<MemoryPassResult> PassAsync(
+        OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages, Guid? conversation = null)
     {
         await using var scope = bed.Factory.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MemoryPass>()
-            .RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
+            .RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, conversation ?? Conversation, messages), CancellationToken.None);
     }
 
     private static async Task<MemoryItem> SeedRuleAsync(OrchestrationTestBed bed, string text)

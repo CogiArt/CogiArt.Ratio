@@ -1503,6 +1503,12 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_utc");
 
+                    b.Property<bool>("Heard")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("heard");
+
                     b.Property<bool>("IsOwnerFact")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

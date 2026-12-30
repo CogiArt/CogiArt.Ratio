@@ -13,7 +13,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <summary>
 /// The memory pass after an answered run (scoped): one call of the model of the task <c>memory-pass</c> on the owner's own words only
 /// (<see cref="MemoryPassInputBuilder"/>), with its own timeout and output cap and without the run's history. No speech in the newest
-/// message (heard text counts for this): no call. With heard text anywhere in the input a command only proposes, like every other entry. An invalid output or a failed call notes nothing, and so does a pass in which a command entry was discarded (quote not in the speech
+/// message (heard text counts for this): no call. With heard text anywhere in the conversation a command only proposes, like every other entry, and ends visibly: its card is offered whatever the dose, a waiting proposal of that text is offered again, and after a rejection or withdrawal only typed words bring a new card (heard words give NotNoted). An invalid output or a failed call notes nothing, and so does a pass in which a command entry was discarded (quote not in the speech
 /// or shorter than <see cref="MemoryLimits.QuoteMinChars"/>, unknown pasted marker) and nothing else was stored, offered or refused for a full memory: the state is then NotNoted (a discarded proposal stays silent). When something else was noted in the same pass, the state is Done and the result flags <c>CommandDiscarded</c>, so the owner is told that the command could not be noted (also in a partial result when the pass fails after the command was discarded); the flag is true in the NotNoted case too (the UI says nothing for that state itself). An entry survives only when its quote stands in the newest
 /// speech and its replacement is an active item listed in the pass input (never one of pasted text); a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>) and never names an item to replace (the model has not seen that text); a command in speech is stored active at once
@@ -50,7 +50,7 @@ public sealed class MemoryPass(
         var stored = new List<MemoryItemView>();
         var mayContradict = new List<MemoryContradictionView>();
         var cards = new List<MemoryCandidateView>();
-        var proposals = new List<Guid>();
+        var proposals = new MemoryPassProposals(active);
         var leftToAboutMe = new List<OwnerFactQuote>();
         var capReached = false;
         var commandDiscarded = false;
@@ -66,7 +66,12 @@ public sealed class MemoryPass(
                 else
                 {
                     var waiting = await memory.WaitingCandidatesAsync(request.OwnerId, cancellationToken);
-                    var activeKeys = active.Select(item => MemoryQuote.DuplicateKey(item.Text)).ToHashSet();
+                    var activeKeys = proposals.ActiveKeys;
+                    foreach (var candidate in waiting)
+                    {
+                        proposals.Wait(candidate);
+                    }
+
                     var known = new Dictionary<string, Guid?>();
                     foreach (var (text, candidateId) in waiting.Select(candidate => (candidate.ProposedText, candidate.Origin == MemoryCandidateOrigin.Proposed && !candidate.IsOwnerFact ? (Guid?)candidate.Id : null))
                         .Concat(rejections.Select(candidate => (candidate.ProposedText, (Guid?)null))))
@@ -106,10 +111,10 @@ public sealed class MemoryPass(
                 }
             }
 
-            var offer = await memory.OfferAsync(request.OwnerId, request.ConversationId, proposals, cancellationToken);
+            var offer = await memory.OfferAsync(request.OwnerId, request.ConversationId, proposals.Written, proposals.Asked, cancellationToken);
             return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose, LeftToAboutMe: leftToAboutMe);
         }
-        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Count > 0 || leftToAboutMe.Count > 0)
+        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Written.Count > 0 || leftToAboutMe.Count > 0)
         {
             logger.LogWarning("Memory pass: failed after storing ({ExceptionType})", exception.GetType().Name);
             return new MemoryPassResult(RunMemoryState.Done, cards, stored, capReached, mayContradict, Incomplete: true, CommandDiscarded: commandDiscarded, LeftToAboutMe: leftToAboutMe);
@@ -157,14 +162,14 @@ public sealed class MemoryPass(
     }
 
     /// <param name="readUtc">The moment the pass read the active items; the date of every card this pass writes</param>
-    /// <param name="proposals">Ids of the waiting proposals this pass wrote (a later failure still ends as a partial result)</param>
+    /// <param name="proposals">The proposals this pass wrote (a later failure still ends as a partial result), asked for by card, and every waiting one</param>
     /// <param name="seen">Duplicate keys of the active items, the known candidates and what this pass already handled</param>
     /// <param name="known">Keys of the waiting proposals (their id), the waiting pasted cards (null, a command leaves them waiting) and the recent rejections (null) a command still stores</param>
     /// <returns>What came of the entry: ignored, a command discarded as unusable, something stored or offered, or a command refused because the memory is full</returns>
     private async Task<EntryOutcome> ApplyAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, IReadOnlyList<MemoryItem> active, HashSet<string> seen,
         Dictionary<string, Guid?> known, List<MemoryItemView> stored, List<MemoryContradictionView> mayContradict, List<MemoryCandidateView> cards,
-        List<Guid> proposals, CancellationToken cancellationToken)
+        MemoryPassProposals proposals, CancellationToken cancellationToken)
     {
         if (entry.Kind == MemoryPassKind.OneOff || !MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech))
         {
@@ -205,9 +210,11 @@ public sealed class MemoryPass(
             if (entry.Command && input.CurrentPasted.TryGetValue(marker, out var pasted))
             {
                 var verbatim = pasted.Trim();
-                var card = await AddCandidateAsync(
-                    request, readUtc, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty, entry with { ReplacesItemId = null },
-                    [], MemoryCandidateOrigin.PastedByCommand, cancellationToken);
+                var card = await memory.AddCandidateAsync(
+                    Candidate(
+                        request, input, readUtc, kind, verbatim.Length <= MemoryLimits.PastedVerbatimMaxChars ? verbatim : string.Empty,
+                        entry with { ReplacesItemId = null }, [], MemoryCandidateOrigin.PastedByCommand),
+                    cancellationToken);
                 cards.Add(MemoryCandidateView.Of(card!, active.ToDictionary(item => item.Id, item => item.Text), active.ToDictionary(item => item.Id, item => item.OriginQuote)));
                 return EntryOutcome.Noted;
             }
@@ -221,21 +228,25 @@ public sealed class MemoryPass(
         }
 
         var key = MemoryQuote.DuplicateKey(entry.Text);
+        var waiting = proposals.Waiting(key);
+        await MarkTypedAsync(request, input, entry, waiting, cancellationToken);
+        var asks = AsksByCard(input, entry, proposals, key);
+        if (asks && waiting is not null)
+        {
+            proposals.Asked.Add(waiting.Id);
+            return EntryOutcome.Noted;
+        }
+
         var repeatsCandidate = known.TryGetValue(key, out var candidateId);
-        if (!seen.Add(key) && !(entry.Command && repeatsCandidate))
+        if (!seen.Add(key) && !(entry.Command && (repeatsCandidate || asks)))
         {
             return EntryOutcome.Ignored;
         }
 
         if (!entry.Command || input.HasHeard)
         {
-            if (await AddCandidateAsync(request, readUtc, kind, entry.Text, entry, keywords, MemoryCandidateOrigin.Proposed, cancellationToken) is not { } proposal)
-            {
-                return EntryOutcome.Ignored;
-            }
-
-            proposals.Add(proposal.Id);
-            return EntryOutcome.Noted;
+            var candidate = Candidate(request, input, readUtc, kind, entry.Text, entry, keywords, MemoryCandidateOrigin.Proposed);
+            return await ProposeAsync(candidate, asks, proposals, cancellationToken) ? EntryOutcome.Noted : Dropped(entry);
         }
 
         var result = await ActivateCommandAsync(request, kind, entry, keywords, candidateId, cancellationToken);
@@ -267,11 +278,26 @@ public sealed class MemoryPass(
     /// <param name="leftToAboutMe">Takes the sentences that say a field of «About me» in place of a card; null while the house does not</param>
     private async Task<EntryOutcome> ProposeFactAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, AboutMeDetails details, HashSet<string> seen,
-        List<Guid> proposals, List<OwnerFactQuote>? leftToAboutMe, CancellationToken cancellationToken)
+        MemoryPassProposals proposals, List<OwnerFactQuote>? leftToAboutMe, CancellationToken cancellationToken)
     {
         var text = entry.AboutField is null ? entry.Text : MemoryFactText.WithoutDigits(entry.Text);
         if (!MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech, MemoryLimits.FactQuoteMinChars) || AboutOwnerFields.AtHouse(details, entry.AboutField)
-            || MemoryFactText.HasPhoneNumber(entry.Text) || text.Length == 0 || !seen.Add(MemoryQuote.DuplicateKey(text)))
+            || MemoryFactText.HasPhoneNumber(entry.Text) || text.Length == 0)
+        {
+            return Dropped(entry);
+        }
+
+        var key = MemoryQuote.DuplicateKey(text);
+        var waiting = proposals.Waiting(key);
+        await MarkTypedAsync(request, input, entry, waiting, cancellationToken);
+        var asks = AsksByCard(input, entry, proposals, key);
+        if (asks && waiting is not null)
+        {
+            proposals.Asked.Add(waiting.Id);
+            return EntryOutcome.Noted;
+        }
+
+        if (!seen.Add(key) && !(asks && StandsTyped(input, entry)))
         {
             return Dropped(entry);
         }
@@ -285,15 +311,46 @@ public sealed class MemoryPass(
         var replaces = entry.ReplacesItemId is { } named && input.ListedKinds.TryGetValue(named, out var kind) && !MemoryKinds.IsAnchored(kind)
             ? named
             : (Guid?)null;
-        var proposal = await AddCandidateAsync(
-            request, readUtc, MemoryKind.Preference, text, entry with { ReplacesItemId = replaces }, [], MemoryCandidateOrigin.Proposed, cancellationToken);
+        var candidate = Candidate(
+            request, input, readUtc, MemoryKind.Preference, text, entry with { ReplacesItemId = replaces }, [], MemoryCandidateOrigin.Proposed);
+        return await ProposeAsync(candidate, asks, proposals, cancellationToken) ? EntryOutcome.Noted : Dropped(entry);
+    }
+
+    /// <summary>With heard text a command is answered by a card, unless the text is active already.</summary>
+    private static bool AsksByCard(MemoryPassInput input, MemoryPassEntry entry, MemoryPassProposals proposals, string key) =>
+        input.HasHeard && entry.Command && !proposals.ActiveKeys.Contains(key);
+
+    private static bool StandsTyped(MemoryPassInput input, MemoryPassEntry entry) =>
+        input.CurrentTyped.Any(typed => MemoryQuote.Occurs(entry.Quote, typed, entry.AboutOwner ? MemoryLimits.FactQuoteMinChars : MemoryLimits.QuoteMinChars));
+
+    private async Task MarkTypedAsync(
+        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, MemoryCandidate? waiting, CancellationToken cancellationToken)
+    {
+        if (waiting is { Heard: true } && StandsTyped(input, entry))
+        {
+            await memory.MarkTypedAsync(request.OwnerId, waiting.Id, entry.Quote, cancellationToken);
+            waiting.Heard = false;
+        }
+    }
+
+    /// <param name="asks">The owner asked for a card: typed words bring one even for a text rejected or withdrawn before, heard words never</param>
+    /// <returns>Whether a proposal was written</returns>
+    private async Task<bool> ProposeAsync(MemoryCandidate candidate, bool asks, MemoryPassProposals proposals, CancellationToken cancellationToken)
+    {
+        var proposal = await memory.AddCandidateAsync(candidate, cancellationToken)
+            ?? (asks && !candidate.Heard ? await memory.AskAgainAsync(candidate, cancellationToken) : null);
         if (proposal is null)
         {
-            return Dropped(entry);
+            return false;
         }
 
-        proposals.Add(proposal.Id);
-        return EntryOutcome.Noted;
+        proposals.Wrote(proposal);
+        if (asks)
+        {
+            proposals.Asked.Add(proposal.Id);
+        }
+
+        return true;
     }
 
     private static EntryOutcome Dropped(MemoryPassEntry entry) => entry.Command ? EntryOutcome.DiscardedCommand : EntryOutcome.Ignored;
@@ -314,27 +371,26 @@ public sealed class MemoryPass(
                 candidateId is null ? null : MemoryCandidateStatus.Accepted, null, keywords),
             cancellationToken);
 
-    private Task<MemoryCandidate?> AddCandidateAsync(
-        MemoryPassRequest request, DateTime readUtc, MemoryKind kind, string text, MemoryPassEntry entry, IReadOnlyList<string> keywords,
-        MemoryCandidateOrigin origin, CancellationToken cancellationToken) =>
-        memory.AddCandidateAsync(
-            new MemoryCandidate
-            {
-                Id = Guid.NewGuid(),
-                OwnerId = request.OwnerId,
-                Kind = kind,
-                ProposedText = text,
-                OriginQuote = entry.Quote,
-                Origin = origin,
-                ConversationId = request.ConversationId,
-                Status = MemoryCandidateStatus.Waiting,
-                ReplacesItemId = entry.ReplacesItemId,
-                OfferedInConversation = origin == MemoryCandidateOrigin.PastedByCommand ? request.ConversationId : null,
-                CreatedUtc = readUtc,
-                ExpiresUtc = readUtc.AddDays(MemoryLimits.CandidateExpiryDays),
-                Keywords = keywords.ToList(),
-                IsOwnerFact = entry.AboutOwner,
-                AboutField = entry.AboutField,
-            },
-            cancellationToken);
+    private static MemoryCandidate Candidate(
+        MemoryPassRequest request, MemoryPassInput input, DateTime readUtc, MemoryKind kind, string text, MemoryPassEntry entry,
+        IReadOnlyList<string> keywords, MemoryCandidateOrigin origin) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = request.OwnerId,
+            Kind = kind,
+            ProposedText = text,
+            OriginQuote = entry.Quote,
+            Origin = origin,
+            ConversationId = request.ConversationId,
+            Status = MemoryCandidateStatus.Waiting,
+            ReplacesItemId = entry.ReplacesItemId,
+            OfferedInConversation = origin == MemoryCandidateOrigin.PastedByCommand ? request.ConversationId : null,
+            CreatedUtc = readUtc,
+            ExpiresUtc = readUtc.AddDays(MemoryLimits.CandidateExpiryDays),
+            Keywords = keywords.ToList(),
+            IsOwnerFact = entry.AboutOwner,
+            AboutField = entry.AboutField,
+            Heard = origin == MemoryCandidateOrigin.Proposed && !StandsTyped(input, entry),
+        };
 }

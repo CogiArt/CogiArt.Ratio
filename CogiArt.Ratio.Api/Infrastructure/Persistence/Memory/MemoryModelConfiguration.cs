@@ -42,6 +42,7 @@ internal static class MemoryModelConfiguration
             entity.Property(candidate => candidate.OriginQuote).HasMaxLength(MemoryLimits.QuoteMaxChars);
             entity.Property(candidate => candidate.Keywords).HasColumnType(MemoryTables.KeywordsColumnType).IsRequired().HasDefaultValueSql(MemoryTables.KeywordsDefaultSql);
             entity.Property(candidate => candidate.IsOwnerFact).HasDefaultValue(false);
+            entity.Property(candidate => candidate.Heard).HasDefaultValue(false);
             entity.Property(candidate => candidate.AboutField).HasConversion<string>().HasMaxLength(MemoryLimits.EnumMaxLength);
             entity.Property(candidate => candidate.Dose).HasConversion<string>().HasMaxLength(MemoryLimits.EnumMaxLength);
             entity.HasIndex(candidate => new { candidate.OwnerId, candidate.Status }).HasDatabaseName(MemoryTables.CandidatesOwnerStatusIndex);

@@ -12,10 +12,11 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// <param name="CurrentPasted">The pasted texts of the newest message by marker number</param>
 /// <param name="ActiveItemIds">The ids of the items listed to the pass (the only valid replacements)</param>
 /// <param name="ListedKinds">The kind of every listed item by id (a replacement is valid only within the same group of kinds)</param>
+/// <param name="CurrentTyped">The newest message's typed or dictated speech, whitespace collapsed: one entry per segment when it also holds heard text</param>
 /// <param name="HasHeard">A message of the conversation, newest or earlier, holds heard text: the pass only proposes</param>
 public sealed record MemoryPassInput(
     string Text, string CurrentSpeech, IReadOnlyDictionary<int, string> CurrentPasted, IReadOnlySet<Guid> ActiveItemIds,
-    IReadOnlyDictionary<Guid, MemoryKind> ListedKinds, bool HasHeard)
+    IReadOnlyDictionary<Guid, MemoryKind> ListedKinds, IReadOnlyList<string> CurrentTyped, bool HasHeard)
 {
     public bool HasSpeech => CurrentSpeech.Length > 0;
 }

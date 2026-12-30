@@ -248,7 +248,7 @@ public class MemoryDoseStoreTests
             },
             CancellationToken.None))!.Id;
 
-    private Task<MemoryOffer> OfferAsync(IReadOnlyList<Guid> passIds) => Store().OfferAsync(Owner, _conversation, passIds, CancellationToken.None);
+    private Task<MemoryOffer> OfferAsync(IReadOnlyList<Guid> passIds) => Store().OfferAsync(Owner, _conversation, passIds, [], CancellationToken.None);
 
     private async Task<(int Unshown, int Waiting)> CurrentAsync()
     {

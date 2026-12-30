@@ -134,6 +134,26 @@ public class HeardSegmentsApiTests
         list.GetProperty("conversations")[0].GetProperty("title").GetString().ShouldBe("what is on today");
     }
 
+    [Test]
+    public async Task A_typed_command_after_a_restart_in_a_conversation_with_heard_text_is_a_card()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var run = await bed.RunSegmentsAsync([Heard("what is on today")]);
+        var id = run.GetProperty("id").GetGuid();
+        await bed.MemorySettledAsync(id);
+        await bed.IdleAsync();
+        await bed.RestartAsync();
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(
+            "{\"entries\":[{\"kind\":\"Rule\",\"text\":\"Keep answers short.\",\"quote\":\"merk dir: kurz\",\"command\":true}]}"));
+
+        var next = (await bed.RunAsync("merk dir: kurz", id)).GetProperty("id").GetGuid();
+        var memory = (await bed.MemorySettledAsync(next)).GetProperty("memory");
+
+        memory.GetProperty("stored").GetArrayLength().ShouldBe(0);
+        var card = memory.GetProperty("offered").EnumerateArray().ShouldHaveSingleItem();
+        card.GetProperty("heard").GetBoolean().ShouldBeFalse();
+    }
+
     [TestCase("yes")]
     [TestCase("Ja, mach das")]
     public async Task A_spoken_yes_never_answers_a_waiting_card(string spoken)

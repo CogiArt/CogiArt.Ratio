@@ -45,6 +45,18 @@ public class ActionRecordOriginApiTests
     }
 
     [Test]
+    public async Task A_value_from_heard_text_counts_as_pasted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync();
+        bed.Llm.Steps.Enqueue(_ => Calls("Basalt Partners"));
+
+        await bed.RunSegmentsAsync([OrchestrationTestBed.Speech("Look it up"), new { kind = "Heard", text = "it was Basalt Partners" }]);
+        await bed.IdleAsync();
+
+        (await OriginsAsync()).ShouldBe([ActionOrigins.PastedText]);
+    }
+
+    [Test]
     public async Task A_withheld_entry_is_never_the_origin_of_a_value_and_the_row_says_withheld()
     {
         await using var bed = await OrchestrationTestBed.StartAsync();

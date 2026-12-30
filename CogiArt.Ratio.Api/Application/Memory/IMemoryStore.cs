@@ -28,9 +28,17 @@ public interface IMemoryStore
 
     Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken);
 
+    /// <summary>Adds a proposal the owner asked for again in typed words: a text or sentence that was rejected or withdrawn does not stop it.</summary>
+    Task<MemoryCandidate> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken);
+
+    /// <summary>A waiting heard proposal the owner has now said himself: the mark goes and his sentence becomes its quote; any other stays as it is.</summary>
+    Task MarkTypedAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken);
+
     /// <summary>Hands out the unoffered proposals of this conversation by its dose and every unoffered fact about the owner.</summary>
     /// <param name="passProposalIds">The proposals of this pass in the order it named them</param>
-    Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, CancellationToken cancellationToken);
+    /// <param name="commandedIds">Waiting proposals handed out in this conversation whatever its dose</param>
+    Task<MemoryOffer> OfferAsync(
+        int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, IReadOnlyList<Guid> commandedIds, CancellationToken cancellationToken);
 
     Task<MemoryActivationResult> ActivateItemAsync(MemoryActivation activation, CancellationToken cancellationToken);
 

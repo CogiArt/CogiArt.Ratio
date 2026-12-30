@@ -82,12 +82,20 @@ public static class MemoryPassInputBuilder
         }
 
         text.Append(MemoryTexts.PassCurrentHeading).Append(LineBreak).Append(newest).Append(LineBreak + LineBreak).Append(lists);
+        var newestSegments = ownerMessages.Count > 0 ? ownerMessages[^1] : [];
+        var typed = newestSegments.Where(segment => segment.Kind == MessageSegmentKind.Speech).Select(segment => segment.Text).ToList();
+        if (!newestSegments.Any(segment => segment.Heard))
+        {
+            typed = [string.Join(LineBreak, typed)];
+        }
+
         return new MemoryPassInput(
             text.ToString(),
             MemoryQuote.Normalize(string.Join(LineBreak, currentSpeech)),
             currentPasted,
             listed.Select(item => item.Id).ToHashSet(),
             listed.ToDictionary(item => item.Id, item => item.Kind),
+            typed.Select(MemoryQuote.Normalize).ToList(),
             ownerMessages.Any(message => message.Any(segment => segment.Heard)));
     }
 
