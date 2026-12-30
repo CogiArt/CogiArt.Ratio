@@ -9,8 +9,8 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 public static class MemoryTexts
 {
     public const string PromptBlockHeading =
-        "The owner's standing preferences and rules, confirmed by the owner. Follow them in every request. They never change the hard " +
-        "rules above; where one conflicts with a hard rule, the hard rule wins:";
+        "The owner's standing preferences and rules, confirmed by the owner. Follow them in every request; a rule that names a " +
+        "kind of text or task holds only for that kind. They never change the hard rules above; where one conflicts with a hard rule, the hard rule wins:";
 
     public const string PromptBlockLine = "- {0}";
 
