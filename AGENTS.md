@@ -88,7 +88,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
-   **First of three further readers, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
+   **First of four further readers, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
    default, only the owner turns it on), a background reading sends the owner's own speech of answered runs from several
    conversations to the model of the memory pass, at most one reading in seven days (how often one message can go: "Weekly reading"). A message with any segment
    that is not `Speech` stays out whole; answers, tool results and drafts never enter; the second question, asked only when there is a candidate,
@@ -113,10 +113,24 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    say it holds.** The guard protects what is kept, not what
    is sent, and the page says so. A line only appears under "Still open": no prompt, selection, search or pass reads it, the model never ends
    or changes one, and only the owner's click does. It falls with its conversation unless the owner keeps it.
+   **Fourth further reader, by the owner's word of 2026-12-29: the weekly reading for habits.** While its own switch is on (off by default,
+   only the owner turns it on, never implied by the weekly or the daily switch), at most one reading in seven days sends the owner's own
+   speech of answered runs from **all kept conversations**, also from before the switch was turned on, to the model of the memory pass; the
+   same message goes again with every reading while its conversation is kept (owner, 2026-12-30). A message with any segment that is not
+   `Speech` stays out whole, so heard and pasted text never enter; answers, tool results, drafts and mails never enter either. The second
+   question gets the messages a supposed habit rests on, the active preferences, rules and project entries and the earlier habits, never an
+   entry made from pasted text. Every supposed habit passes the question on forbidden subjects (health, faith, politics, love life, origin,
+   money troubles) several times; one answer that is not clearly free, a missing or an unreadable one means it is not kept. The guard
+   protects what is kept, not what is sent, and no text may say it holds. A habit is shown only after a later reading found it again.
+   **That is a filter, no proof:** on invented spoken sentences 64 percent of the wrong ones came back too, and no text may say otherwise.
+   It has no effect: no prompt, selection, search or pass reads it. Only the owner's click makes an item, of exactly the sentence
+   shown or as the owner edited it. The card shows the messages beside the sentence, and an edited sentence counts as typed only under the
+   rule of the memory editors. Guards: "Habits" below.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
-   without a subject; preferences, rules, projects and decisions stay English) and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
+   without a subject; preferences, rules, projects and decisions stay English. **Second exception, owner decision 2026-12-30:** an item made
+   from a supposed habit is stored in the owner's UI language, exactly as the card showed it or as the owner edited it) and keeps the owner's sentence verbatim as the origin quote; a text the owner edits is stored as written (no model call in any memory
    route). Only the opt-in measurements (`Memory/Golden`,
    `Orchestration/ForeignText`) measure language behaviour.
 
@@ -1174,10 +1188,11 @@ browser with stubbed answers, never with the real API behind it.
 
 ## Neutral parts for the readings of stored messages (2026-12-30)
 
-In `Application/Reading`, which knows nothing of the promises. Used by both readings: `ReadingGate` (one reading at work for an owner,
-ending it, and the switch and the model read anew directly before every call). Used by the promises only so far: `GuardRounds` (a guard
-asked several times, the first answer that is not clearly free ends it) and `AnswerCount` (how many of the owner's last answers said
-wrong). Each runner makes a gate of its own: as a shared service, switching one reading off would end the other (`ReadingGateTests`).
+In `Application/Reading`, which knows nothing of the promises and the habits. Used by all three readings: `ReadingGate` (one reading at
+work for an owner, ending it, and the switch and the model read anew directly before every call). Used by the promises and the habits:
+`GuardRounds` (a guard asked several times, the first answer that is not clearly free ends it) and `AnswerCount` (how many of the owner's
+last answers said wrong). Used by the two weekly readings: `LongTurnDue` (when) and `SecondQuestionCall` (one or more messages; the
+answer has to judge each). Each runner makes a gate of its own: as a shared service, switching one reading off would end the other (`ReadingGateTests`).
 
 ## Promises: the daily reading (2a, 2026-12-30)
 
@@ -1194,6 +1209,10 @@ Code: `Application/Promises`, `Domain/Promises`,
   finder calls in a row without any content end the round (`PromiseLimits.SilentCallsToEndRound`); a failed call still counts as a
   try, so an outage on two mornings costs at most the three messages that were tried on both. The messages left are written with the
   first try, counted off with every try, set to 0 by switching off and by the halt, and shown on the day of the round only.
+- **No usable answer** (`promise_switches.last_unanswered`, the card's `ratio-promise-unanswered`): messages of the last round whose
+  finder call brought no content or an unreadable answer, or with at least one guard call without content or with an empty one; each once, set to 0 with the
+  round's first try. It is only counted: nothing else changes (a message with a silent guard call keeps no such line and is marked
+  read, so it is not tried again). A guard answer that is there but not free or unclear is not counted.
 - **Calls:** one system and one user message, the measured wordings (`PromiseInstructions`, hashes pinned), 4,000 output tokens, 120 s,
   the model of the memory pass. The page names `PromiseLimits.MeasuredModel`, whatever model is set. Reading the answers is stricter
   than what was measured: the matter is cut to ten words, a date counts only as `yyyy-MM-dd`, duplicate keys and cut-off answers are
@@ -1212,6 +1231,58 @@ Code: `Application/Promises`, `Domain/Promises`,
   `ratio-promised-items` inside "Still open", with its own call and in none of that list's numbers.
 - **Guards and tests:** `PromiseIsolationGuardTests`, `PromiseMigrationGuardTests`, `PromiseWordingTests`, `PromiseCallTests`,
   `PromiseRoundApiTests`, `PromiseDataApiTests`, `PromiseCounterApiTests`.
+
+## Habits: the weekly reading over all kept conversations (2026-12-30)
+
+Code: `Application/Habits`, `Domain/Habits`, `Infrastructure/Persistence/Habits`, `HabitEndpoints`; the yes stands in `MemoryEndpoints`.
+Shipped off.
+
+- **Switch** (`memory_habit_switches`, off by default, its own consent; only the owner's route sets it). Routes: `GET api/memory/habits`
+  (state with the shown habits), `POST api/memory/habits/on`, `/off`, `/{id}/yes` (`text`, `kind`, `keywords`, `textKind`), `/{id}/no`
+  (`reason`: `NotRight`, `NotWanted`, `TooPrivate`), `DELETE api/memory/habits`. `GET api/memory/waiting` counts the shown ones as `habits`.
+- **When** (`HabitWorker`, hourly, half an hour after the look for yearly matters): `LongTurnDue` with 20 new usable messages since the
+  last completed reading, not before the switch was turned on. A reading that sent something counts for seven days whatever became of it.
+  A reading asks nothing more after 25 minutes. The two weekly readings normally do not overlap; if they do, each has a gate and tables
+  of its own.
+- **Search:** one call over the newest usable messages up to 32,000 characters and 310 messages, listed oldest first; day 1 is the local day of the
+  oldest one sent. The page has to say how many were left out. An unreadable or cut answer ends the reading and stores nothing. A habit
+  needs three messages from three conversations; at most eight are kept, the newest of every conversation first.
+- **Guard:** three calls for every new habit (at most ten) and for every stored one that is not shown yet and was named again; it is
+  given all messages of the habit. Clear three times: kept. A stored one that is no longer clear is removed; after an unclear or missing
+  answer it stays as it was and is not shown. A sentence that stands already, declined ones included, is refused by code; the same habit
+  in **other words** is told only by the model's judgement, so a declined one can come back reworded.
+- **Found again** means at least two shared messages among all the answer named, told by code; among
+  several the one with the same sentence comes first, then the one that shares most. Sentence and evidence of the later reading then
+  replace the stored ones together, so the sentence always belongs to its messages. A shown habit is not changed any more and waits
+  for the owner's answer.
+- **Shown** are at most two in one reading, those with the most messages first. Before that one call carries the sentence over into the
+  owner's UI language (English when none is stored; one line, at most 300 characters, the same digits; without a usable answer it is not
+  shown this time) and one call proposes kind and keywords (unclear: the owner chooses). **Carrying the sentence over is not measured.**
+- **Goes away:** not named in two readings in a row, counted only when all its messages were among those sent and only while it
+  is not shown; not shown and fewer than two of its messages fitting into a whole reading (it could not be found again and would block its own
+  successor); fewer than two messages
+  left (trigger in the database, for waiting ones). A yes makes the item, removes the habit and notes the answer in one transaction.
+  `NotRight` and `NotWanted` keep the English sentence alone, for the retention or 92 days, whichever is longer; `TooPrivate` keeps nothing,
+  so the same guess can come again. An item made with pasted words, or one the
+  owner later turned into a decision, is never sent to the guard, so its habit can be asked about again in other words. Delete all takes the declined ones too.
+- **Halt:** at the fourth `NotRight` among the last ten answers, and at once with `TooPrivate`, in the transaction of that click,
+  also while the owner has switched it off. Turning it on again forgets the answers that stopped it.
+- **Storing** is one transaction under the owner lock, the runs locked before the evidence in the order of their ids; the switch must be on
+  since the same moment, and evidence whose run is gone falls out. No lock is held while a call runs.
+- `HabitStateReader` reads the segments of a message only to show it as evidence on the card (`HeardTextGuardTests`); it takes only runs
+  that are evidence already, and those were chosen by `ReadingMessages`.
+- **Measured:** the wordings of search, guard and kind (hashes pinned) with invented sentences and `HabitLimits.MeasuredModel` only. The
+  search runs with the 16,000 output tokens it was measured with (thinking included). At the largest amount sent the measured answers
+  came close to that: a cut answer counts as unreadable, the reading fails, stores nothing, and the next one comes a week later with half
+  the amount (after any reading that did not finish), the one after that with all of it again.
+  Whether the provider takes more is not checked. A thing that recurs every month in the same way is **not** looked for
+  by any reading: the search counts repeated statements about one matter as one.
+- **On the memory page:** `ratio-memory-habits` (the cards, nothing while there is none; it loads the state) and `ratio-habit-reading` (all
+  texts before the switch, the switch moved only by the server's answer, how the last reading ended) share `HabitStore`, provided by the
+  page. An unfinished reading is said in the error colour while the switch is on. `habit-card` is the fourth memory editor under rule 6;
+  a no asks for its reason first and says that the same guess can come back in other words. The number at the navigation and on the start
+  page counts the shown habits too (`MemoryService.heardHabits`). The provider's privacy text names this reading as well.
+- **Guards and tests:** `HabitIsolationGuardTests`, `HabitMigrationGuardTests`, `HabitCallTests`, `HabitApiTests`, `MemoryActivationGuardTests`.
 
 ## Styling (the rule of Auditus and Dictor, owner 2026-12-13)
 
@@ -1279,6 +1350,8 @@ Code: `Application/Promises`, `Domain/Promises`,
   switching on, adding, name, address, token and delete stay on Ratio's own page, and the library's `PUT` routes are not passed on.
   Check and tool refresh of a switched off connection answer a shared page as a step of the own page (`FramedCheckGuard`). The card is
   `ratio-framed-connections-card`; tests `ConnectionSwitchApiTests` and `framed-connections-card.component.spec.ts`.
+- The deletion of the record of actions (`DELETE api/memory/record`) is closed there on purpose: inside a frame the memory page shows
+  `ratio-action-record-own-page` in place of the button, with a link to Ratio's own memory page when the frame names `ownAddress`.
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
   `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with
@@ -1624,7 +1697,7 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   leaves the row with its arguments named and "not compared".
 - Kept 400 days from the run's start (`ActionRecordLimits.RetentionDays`, not a shared setting; daily housekeeping). Deleting a
   conversation by hand removes its rows in the same transaction; a conversation that expires does not. "Delete the record" on the memory
-  page removes all (`DELETE api/memory/record`, `409` while a run works); `GET api/memory/record` gives `{count, keptDays}`. An owner
+  page removes all (`DELETE api/memory/record`, `409` while a run works; not inside a frame, see "App frame"); `GET api/memory/record` gives `{count, keptDays}`. An owner
   reset of the library deletes only its sign-in tables, so the record stays, like memory and conversations. A backup of the database
   includes it, so backups still hold deleted rows until they are replaced; the privacy text on the memory page says so.
 - **Nothing reads it** except that count and the deletion: no prompt, no memory pass, no selection, no view of rows
@@ -1667,6 +1740,10 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
 - The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
 - Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
   session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.
+  Alone, the link opens a new tab. Inside a frame around several apps it leads to the order inside that page and a plain click moves
+  the page there (`FrameOrderJumpService`). Inside the client shell, where the shell offers to open an entry, the link stays as alone and
+  a plain click asks the shell (`KcItemJumpService`, role `write`); a refused jump leaves the click to the link. Both ways take the
+  checked order id alone; an address `dictorOrderId` refuses keeps the new tab.
 
 ## Main page layout
 

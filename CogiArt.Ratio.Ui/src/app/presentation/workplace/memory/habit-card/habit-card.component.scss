@@ -1,0 +1,60 @@
+.ratio-habit-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+}
+
+.ratio-habit-question,
+.ratio-habit-why,
+.ratio-habit-hint,
+.ratio-habit-label,
+.ratio-habit-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ratio-habit-question {
+  font-size: var(--fontSizeCardHeader);
+}
+
+.ratio-habit-hint,
+.ratio-habit-label {
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-habit-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ratio-habit-message {
+  margin: 0;
+  padding-left: var(--spaceSm);
+  border-left: var(--spaceXs) solid var(--backgroundColorSubCards);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ratio-habit-error {
+  color: var(--colorInvalid);
+}
+
+.ratio-habit-foot {
+  flex: 0 0 auto;
+  padding: 0;
+}
+
+.ratio-habit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spaceSm);
+}
+
+.ratio-habit-link {
+  color: var(--colorInfo);
+}

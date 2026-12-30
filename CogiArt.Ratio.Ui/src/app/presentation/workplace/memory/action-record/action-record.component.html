@@ -6,7 +6,14 @@
     <p id="ratio-action-record-count" class="ratio-action-record-text" role="status">
       {{ 'ratio.memory.record.count' | translate: { count: loaded.count, days: loaded.keptDays } }}
     </p>
-    @if (loaded.count > 0) {
+    @if (loaded.count > 0 && framed) {
+      <p id="ratio-action-record-own-page" class="ratio-action-record-text">
+        {{ 'ratio.memory.record.own-page' | translate }}
+        @if (ownPage; as href) {
+          <a [href]="href" target="_blank" rel="noopener noreferrer">{{ 'frame.own-page-open' | translate }}</a>
+        }
+      </p>
+    } @else if (loaded.count > 0) {
       <button id="ratio-action-record-delete" type="button" class="btn btn-secondary btn-sm ratio-action-record-delete" [disabled]="busy()" (click)="remove()">
         {{ 'ratio.memory.record.delete' | translate }}
       </button>

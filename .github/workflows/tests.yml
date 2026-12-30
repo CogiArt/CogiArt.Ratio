@@ -25,9 +25,14 @@ env:
 
 jobs:
   dotnet-linux:
-    name: dotnet (ubuntu-latest)
+    name: dotnet (ubuntu-latest, part ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # What each part runs: .github/test-part.sh
+        part: [1, 2, 3]
     services:
       postgres:
         image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
@@ -54,19 +59,28 @@ jobs:
         run: dotnet build CogiArt.Ratio.slnx --configuration Release
       # These tests use Windows paths as absolute paths; they run in the Windows job
       - name: Test
-        run: >-
-          dotnet test CogiArt.Ratio.slnx --no-build --configuration Release
-          --filter "FullyQualifiedName!~WindowsServiceStartCheckTests"
-          --blame-hang-timeout 5m --blame-hang-dump-type none
+        run: |
+          part="$(bash .github/test-part.sh ${{ matrix.part }})"
+          dotnet test CogiArt.Ratio.slnx --no-build --configuration Release \
+            --filter "$part&FullyQualifiedName!~WindowsServiceStartCheckTests" \
+            --blame-hang-timeout 5m --blame-hang-dump-type none \
+            --logger "trx;LogFileName=part-${{ matrix.part }}.trx" --results-directory "$RUNNER_TEMP/results"
+      - name: Where the time went
+        if: ${{ !cancelled() }}
+        run: python3 .github/test-times.py "$RUNNER_TEMP/results/part-${{ matrix.part }}.trx"
+      # The model once: with part 3, which holds the tests of the memory
       - name: Cache the embedding model
+        if: matrix.part == 3
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/embedding-model
           key: embedding-model-${{ hashFiles('deploy/fetch-embedding-model.sh') }}
       - name: Fetch the embedding model
+        if: matrix.part == 3
         run: bash deploy/fetch-embedding-model.sh "$RUNNER_TEMP/embedding-model"
       # Named test by test, so that the log shows that the tests with the model ran; the next command fails the step if one did not
       - name: Test with the embedding model
+        if: matrix.part == 3
         env:
           RATIO_EMBEDDING_MODEL_DIR: ${{ runner.temp }}/embedding-model
         run: |
@@ -77,6 +91,7 @@ jobs:
           bash .github/require-all-passed.sh "$RUNNER_TEMP/embedding-results/embedding.trx"
       # Alone in its own test host, so that the numbers are of the model
       - name: Memory of the embedding model
+        if: matrix.part == 3
         env:
           RATIO_EMBEDDING_MODEL_DIR: ${{ runner.temp }}/embedding-model
         run: |
@@ -87,9 +102,14 @@ jobs:
           bash .github/require-all-passed.sh "$RUNNER_TEMP/embedding-results/memory.trx"
 
   dotnet-windows:
-    name: dotnet (windows-latest)
+    name: dotnet (windows-latest, part ${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # What each part runs: .github/test-part.sh
+        part: [1, 2, 3]
     env:
       # Throwaway account of the PostgreSQL that is preinstalled on the runner image, not a secret
       RATIO_TEST_DB: Host=localhost;Port=5432;Database=ratio_test;Username=postgres;Password=root
@@ -113,7 +133,50 @@ jobs:
       - name: Build
         run: dotnet build CogiArt.Ratio.slnx --configuration Release
       - name: Test
-        run: dotnet test CogiArt.Ratio.slnx --no-build --configuration Release --blame-hang-timeout 5m --blame-hang-dump-type none
+        shell: bash
+        run: |
+          part="$(bash .github/test-part.sh ${{ matrix.part }})"
+          dotnet test CogiArt.Ratio.slnx --no-build --configuration Release \
+            --filter "$part" \
+            --blame-hang-timeout 5m --blame-hang-dump-type none \
+            --logger "trx;LogFileName=part-${{ matrix.part }}.trx" --results-directory "$RUNNER_TEMP/results"
+      - name: Where the time went
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python .github/test-times.py "$RUNNER_TEMP/results/part-${{ matrix.part }}.trx"
+      - name: List all tests
+        if: ${{ !cancelled() && matrix.part == 1 }}
+        shell: bash
+        run: dotnet test CogiArt.Ratio.slnx --no-build --configuration Release --list-tests > "$RUNNER_TEMP/results/all-tests.txt"
+      - name: Keep the results for the check of the parts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-windows-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/results/*.trx
+            ${{ runner.temp }}/results/all-tests.txt
+          retention-days: 3
+
+  # On the results of Windows, where no test is left out; Linux runs the same parts
+  dotnet-parts:
+    name: every test ran in exactly one part
+    needs: dotnet-windows
+    # Also after a failed part: a test that ran nowhere is news of its own
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-results-windows-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - name: Compare what ran with the list of all tests
+        run: python3 .github/check-test-parts.py "$RUNNER_TEMP/results"
 
   server-rehearsal:
     name: server rehearsal (ubuntu-latest)
@@ -131,7 +194,7 @@ jobs:
         with:
           node-version: ^24.15.0
       - name: Check the shell scripts
-        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh deploy/test/together.sh deploy/test/vectors.sh deploy/test/model.sh deploy/test/postgresql19.sh deploy/fetch-embedding-model.sh .github/require-all-passed.sh
+        run: shellcheck --severity=warning deploy/build-release.sh deploy/test/rehearsal.sh deploy/test/together.sh deploy/test/vectors.sh deploy/test/model.sh deploy/test/postgresql19.sh deploy/fetch-embedding-model.sh .github/require-all-passed.sh .github/test-part.sh
       - name: Release archive
         run: bash deploy/build-release.sh "$RUNNER_TEMP/release"
       - name: Install, first setup, upgrade, backup, restore and rollback

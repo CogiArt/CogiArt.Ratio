@@ -32,6 +32,7 @@ public sealed class PromiseStateReader(IPromiseStore store, OrchestrationRunStor
             clock.LocalTimeZone.Id,
             switched?.LastRoundUtc,
             switched?.LastNotKept ?? 0,
+            switched?.LastUnanswered ?? 0,
             LeftOfToday(switched),
             enabled && count.Wrong >= PromiseLimits.HintFromWrong ? count : null,
             switched?.StoppedByCounterUtc is not null,

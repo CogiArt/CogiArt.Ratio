@@ -7,6 +7,7 @@ using CogiArt.Ratio.Api.Presentation.Constants;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -28,6 +29,7 @@ public partial class FrameWriteRouteGuardTests
     [
         "DELETE /api/conversations/{id}",
         "DELETE /api/memory/candidates/{id}",
+        "DELETE /api/memory/habits",
         "DELETE /api/memory/items/{id}",
         "DELETE /api/memory/long-turns/guesses",
         "DELETE /api/speech/glossary/{id}",
@@ -39,6 +41,10 @@ public partial class FrameWriteRouteGuardTests
         "POST /api/mcp-client/connections/{id}/test",
         "POST /api/mcp-client/connections/{id}/tools/refresh",
         "POST /api/memory/candidates/{id}/decision",
+        "POST /api/memory/habits/off",
+        "POST /api/memory/habits/on",
+        "POST /api/memory/habits/{id}/no",
+        "POST /api/memory/habits/{id}/yes",
         "POST /api/memory/items/{id}/withdraw",
         "POST /api/memory/long-turns/guesses/{id}/no",
         "POST /api/memory/long-turns/guesses/{id}/yes",
@@ -102,6 +108,19 @@ public partial class FrameWriteRouteGuardTests
             PassedOn.Concat(NotPassedOn).Order(StringComparer.Ordinal),
             "Put a new writing route into one of the two lists; one that is passed on is added to the common surface first.");
     }
+
+    [Test]
+    public void The_scan_finds_a_new_ordinary_route_and_leaves_an_unmarked_one()
+    {
+        var added = Sample(new HttpMethodMetadata(["POST"]), new KcWriteAttribute(KcWriteKind.Ordinary));
+
+        IsOrdinary(added).ShouldBeTrue();
+        Plain(KcRecoveryRestriction.RouteKey(added)).ShouldBe("POST /api/sample/{id}/on");
+        IsOrdinary(Sample(new HttpMethodMetadata(["GET"]))).ShouldBeFalse();
+    }
+
+    private static RouteEndpoint Sample(params object[] metadata) =>
+        new(_ => Task.CompletedTask, RoutePatternFactory.Parse("api/sample/{sampleId:guid}/on"), 0, new EndpointMetadataCollection(metadata), null);
 
     private static bool IsOrdinary(Endpoint endpoint) =>
         endpoint.Metadata.GetOrderedMetadata<KcWriteAttribute>() is { Count: > 0 } marks

@@ -101,10 +101,12 @@ public sealed class PromiseRunner(
         var answer = await PromiseFindCall.AskAsync(model, receiver, message.SentUtc, zone, message.Text, cancellationToken);
         if (PromiseFindCall.Read(answer.Content, message.SentUtc, zone, message.Text) is not { } found)
         {
+            await WithStoreAsync(store => store.MarkUnansweredAsync(ownerId, since, message.RunId, cancellationToken));
             return answer.Content is not null;
         }
 
         var kept = new List<Promise>();
+        var guardAnswered = true;
         foreach (var line in found.Lines)
         {
             var free = await GuardRounds.FreeEveryTimeAsync(
@@ -112,8 +114,14 @@ public sealed class PromiseRunner(
                 async token =>
                 {
                     var now = await GateAsync(ownerId, since, first, token);
-                    return IsPresent(ownerId, message.RunId)
-                        && PromiseGuardCall.Read((await PromiseGuardCall.AskAsync(model, now, line, token)).Content) == PromiseGuardVerdict.Free;
+                    if (!IsPresent(ownerId, message.RunId))
+                    {
+                        return false;
+                    }
+
+                    var verdict = (await PromiseGuardCall.AskAsync(model, now, line, token)).Content;
+                    guardAnswered &= !string.IsNullOrWhiteSpace(verdict);
+                    return PromiseGuardCall.Read(verdict) == PromiseGuardVerdict.Free;
                 },
                 cancellationToken);
             if (free)
@@ -134,7 +142,7 @@ public sealed class PromiseRunner(
         }
 
         await WithStoreAsync(store => store.StoreAsync(
-            ownerId, since, message.RunId, kept, found.Named - kept.Count, cancellationToken));
+            ownerId, since, message.RunId, kept, found.Named - kept.Count, guardAnswered, cancellationToken));
         return true;
     }
 

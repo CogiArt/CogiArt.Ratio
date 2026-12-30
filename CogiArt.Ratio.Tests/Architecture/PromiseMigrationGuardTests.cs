@@ -9,18 +9,23 @@ namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
 /// The three tables of the promises hold exactly the listed columns, so no column for a message or a quote's words can come in unseen;
-/// the migration only makes new tables and ties lines and reading marks to their run with a cascade.
+/// the first migration only makes new tables and ties lines and reading marks to their run with a cascade, the later one adds one column.
 /// </summary>
 [TestFixture]
 public class PromiseMigrationGuardTests
 {
     private const string MigrationsFolder = "Infrastructure/Persistence/Migrations";
     private const string Pattern = "*_Promises.cs";
+    private const string UnansweredPattern = "*_PromiseUnanswered.cs";
+    private const string Operation = "migrationBuilder.";
     private const string Time = "timestamp with time zone";
     private const string Cascade = "onDelete: ReferentialAction.Cascade";
     private const string UpStart = "void Up(";
     private const string DownStart = "void Down(";
     private static readonly string[] Changing = ["AddColumn", "AlterColumn", "DropColumn", "DropTable", "RenameColumn", ".Sql("];
+
+    private static readonly string[] UnansweredParts =
+        ["AddColumn<int>(", "name: \"last_unanswered\"", "table: \"promise_switches\"", "nullable: false", "defaultValue: 0)"];
 
     private static readonly string[] Columns =
     [
@@ -28,7 +33,7 @@ public class PromiseMigrationGuardTests
         "promise_messages.run_id uuid", "promise_messages.tries integer",
         "promise_switches.counter_since_utc " + Time, "promise_switches.last_left integer", "promise_switches.last_not_kept integer",
         "promise_switches.last_round_utc " + Time, "promise_switches.owner_created_utc " + Time, "promise_switches.owner_id integer",
-        "promise_switches.since_utc " + Time, "promise_switches.stopped_by_counter_utc " + Time,
+        "promise_switches.since_utc " + Time, "promise_switches.stopped_by_counter_utc " + Time, "promise_switches.last_unanswered integer",
         "promises.due_on date", "promises.end character varying(20)", "promises.ended_utc " + Time, "promises.found_utc " + Time,
         "promises.id uuid", "promises.kept_utc " + Time, "promises.matter character varying(200)", "promises.owner_id integer",
         "promises.quote_length integer", "promises.quote_start integer", "promises.run_id uuid", "promises.said_utc " + Time,
@@ -51,11 +56,25 @@ public class PromiseMigrationGuardTests
     [Test]
     public void The_migration_only_makes_new_tables_and_cascades_from_the_run()
     {
-        var source = File.ReadAllText(Directory.GetFiles(Path.Combine(RepositoryPaths.ApiRoot(), MigrationsFolder), Pattern)
-            .Single(path => !path.EndsWith(".Designer.cs", StringComparison.Ordinal)));
-        var up = source[source.IndexOf(UpStart, StringComparison.Ordinal)..source.IndexOf(DownStart, StringComparison.Ordinal)];
+        var up = UpOf(Pattern);
 
         Changing.Where(token => up.Contains(token, StringComparison.Ordinal)).ShouldBeEmpty();
         up.Split(Cascade).Length.ShouldBe(3);
+    }
+
+    [Test]
+    public void The_later_migration_only_adds_the_one_counter_with_default_zero()
+    {
+        var up = UpOf(UnansweredPattern);
+
+        up.Split(Operation).Length.ShouldBe(2);
+        UnansweredParts.Where(part => !up.Contains(part, StringComparison.Ordinal)).ShouldBeEmpty();
+    }
+
+    private static string UpOf(string pattern)
+    {
+        var source = File.ReadAllText(Directory.GetFiles(Path.Combine(RepositoryPaths.ApiRoot(), MigrationsFolder), pattern)
+            .Single(path => !path.EndsWith(".Designer.cs", StringComparison.Ordinal)));
+        return source[source.IndexOf(UpStart, StringComparison.Ordinal)..source.IndexOf(DownStart, StringComparison.Ordinal)];
     }
 }

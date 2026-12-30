@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.AboutMe;
+using CogiArt.Ratio.Api.Application.Habits;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Promises;
 using CogiArt.Ratio.Api.Application.Reading;
@@ -61,6 +62,11 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
     internal Func<LLMProviderRequest, CancellationToken, Task<LLMProviderResponse>>? PromiseStep { get; set; }
 
     internal List<LLMProviderRequest> PromiseRequests { get; } = [];
+
+    /// <summary>The answers to the calls of the reading for habits; by default nothing is found. Such a call takes no step.</summary>
+    internal Func<LLMProviderRequest, CancellationToken, Task<LLMProviderResponse>>? HabitStep { get; set; }
+
+    internal List<LLMProviderRequest> HabitRequests { get; } = [];
 
     /// <summary>The answer to the call for a search sentence; null answers it without success. Such a call takes no step.</summary>
     internal Func<LLMProviderRequest, LLMProviderResponse>? SentenceStep { get; set; }
@@ -133,6 +139,16 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
 
             return PromiseStep?.Invoke(request, cancellationToken)
                 ?? Task.FromResult(Text(request.SystemPrompt == PromiseInstructions.Find ? "{\"promises\":[]}" : "{\"subjects\":[]}"));
+        }
+
+        if (request.SystemPrompt is HabitInstructions.Find or HabitInstructions.Guard or HabitInstructions.Kind or HabitInstructions.Translate)
+        {
+            lock (HabitRequests)
+            {
+                HabitRequests.Add(request);
+            }
+
+            return HabitStep?.Invoke(request, cancellationToken) ?? Task.FromResult(Text("{\"habits\":[]}"));
         }
 
         if (request.SystemPrompt == AboutMeModelTexts.Instructions)

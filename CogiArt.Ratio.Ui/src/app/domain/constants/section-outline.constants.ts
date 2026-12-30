@@ -6,8 +6,9 @@
  * for the password again, and new recovery codes that are still on the way (the old ones are already void).
  */
 export const UNSAVED_MARKER_SELECTOR = [
-  'ratio-memory-page textarea:not(.ratio-guess-matter)',
+  'ratio-memory-page textarea:not(.ratio-guess-matter, .ratio-habit-text, .ratio-habit-keywords)',
   'ratio-memory-page .ratio-guess-dirty',
+  'ratio-memory-page .ratio-habit-dirty',
   'ngb-modal-window',
   'kc-step-up-form',
   '#kc-totp-renew:disabled',

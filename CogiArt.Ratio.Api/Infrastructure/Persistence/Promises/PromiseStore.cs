@@ -102,13 +102,15 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
             {
                 row.LastRoundUtc = Now();
                 row.LastNotKept = 0;
+                row.LastUnanswered = 0;
             }
 
             row.LastLeft = waiting - 1;
         }, cancellationToken);
 
     public Task<bool> StoreAsync(
-        int ownerId, DateTime since, Guid runId, IReadOnlyList<Promise> lines, int notKept, CancellationToken cancellationToken) =>
+        int ownerId, DateTime since, Guid runId, IReadOnlyList<Promise> lines, int notKept, bool guardAnswered,
+        CancellationToken cancellationToken) =>
         OfRunAsync(ownerId, since, runId, async row =>
         {
             var open = await db.Set<Promise>().AsNoTracking()
@@ -120,6 +122,14 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
             var mark = await db.Set<PromiseMessage>().SingleAsync(entry => entry.RunId == runId, cancellationToken);
             mark.Read = true;
             row.LastNotKept += notKept;
+            row.LastUnanswered += guardAnswered ? 0 : 1;
+        }, cancellationToken);
+
+    public Task<bool> MarkUnansweredAsync(int ownerId, DateTime since, Guid runId, CancellationToken cancellationToken) =>
+        OfRunAsync(ownerId, since, runId, row =>
+        {
+            row.LastUnanswered++;
+            return Task.CompletedTask;
         }, cancellationToken);
 
     public Task<PromiseOutcome> DecideAsync(

@@ -1,10 +1,12 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Net;
+using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Reading;
 using CogiArt.Ratio.Tests.Orchestration;
 using CogiArt.Ratio.Tests.Promises;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Reading;
@@ -62,5 +64,18 @@ public class ReadingGateTests
         (await weekly.RunAsync(bed.OwnerId, CancellationToken.None)).ShouldBe(ReadingAttempt.Cancelled);
 
         (await round.ShouldNotBeNull()).ShouldBe(ReadingAttempt.Completed);
+    }
+
+    [Test]
+    public async Task A_changed_switch_lets_nothing_pass_even_when_the_caller_brought_a_token_of_its_own()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        var gate = new ReadingGate(bed.Bed.Factory.Services.GetRequiredService<ReadingModel>(), NullLogger.Instance);
+        var llm = (await ((ILlmProviderFactory)bed.Llm).ResolveDefaultAsync(CancellationToken.None)).ShouldNotBeNull();
+        var since = DateTime.UtcNow;
+
+        (await gate.PassAsync(bed.OwnerId, since, llm, () => Task.FromResult<DateTime?>(since), CancellationToken.None)).ShouldNotBeNull();
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            gate.PassAsync(bed.OwnerId, since, llm, () => Task.FromResult<DateTime?>(null), CancellationToken.None));
     }
 }

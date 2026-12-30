@@ -29,7 +29,7 @@ public static class ConversationSkillsTexts
     public const string Deleting =
         "- Löschen: Auf der Seite «Gespräche» löscht «Löschen» auf der Karte des Gesprächs dieses Gespräch in Ratio, samt seinen Einträgen " +
         "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht, " +
-        "ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm.";
+        "ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm, eine vermutete Gewohnheit erst, wenn weniger als zwei ihrer Nachrichten übrig sind.";
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
     public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Ich möchte dich kennenlernen"];
@@ -49,6 +49,8 @@ public static class ConversationSkillsTexts
         $"Anders die Vermutungen aus der wöchentlichen Lesung: Eine offene verschwindet auch mit ihrem Gespräch; " +
         $"abgelehnte sind dort nicht einzeln aufgeführt und werden nach {ReadingLimits.DeclinedMinDays} Tagen gelöscht, " +
         $"oder nach der Aufbewahrungszeit der Gespräche, wenn diese länger ist. " +
+        $"Eine offene vermutete Gewohnheit verschwindet, sobald weniger als zwei ihrer Nachrichten übrig sind; für abgelehnte gilt " +
+        $"dasselbe wie für abgelehnte Vermutungen, nach «Zu privat» wird sie sofort gelöscht. " +
         $"Ein Protokoll der Aktionen ohne Inhalte bleibt {ActionRecordLimits.RetentionDays} Tage; " +
         $"«Protokoll löschen» auf der Seite «Gedächtnis» löscht es.{(houseConnected ? " " + AboutMeKept : string.Empty)}\n" +
         $"- Merken, zusätzlich auf die Frage danach: Darüber hinaus gilt nur, was auf der Karte «Darf ich mir das merken?» " +

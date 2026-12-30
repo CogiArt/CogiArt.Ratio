@@ -25,6 +25,9 @@ public sealed class PromiseSwitch
     /// <summary>Lines of the last round that were named and not kept.</summary>
     public int LastNotKept { get; set; }
 
+    /// <summary>Messages of the last round for which the model gave no usable answer, each counted once.</summary>
+    public int LastUnanswered { get; set; }
+
     /// <summary>Messages the last round left for a later day.</summary>
     public int LastLeft { get; set; }
 }

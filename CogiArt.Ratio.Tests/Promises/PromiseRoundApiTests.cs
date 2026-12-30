@@ -85,6 +85,80 @@ public class PromiseRoundApiTests
         (await bed.StateAsync()).GetProperty("notKept").GetInt32().ShouldBe(1);
     }
 
+    [Test]
+    public async Task A_model_that_is_down_for_the_whole_round_counts_every_tried_message_and_the_next_round_starts_at_nothing()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await SayNumberedAsync(bed, 5);
+        bed.Llm.PromiseStep = (_, _) => throw new OperationCanceledException();
+
+        await bed.RoundAsync();
+
+        (await UnansweredAsync(bed)).ShouldBe(PromiseLimits.SilentCallsToEndRound);
+        bed.Script(PromiseBed.Found());
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+        (await UnansweredAsync(bed)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task An_unreadable_answer_of_the_finder_counts_the_message()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        bed.Script("unreadable");
+
+        await bed.RoundAsync();
+
+        (await UnansweredAsync(bed)).ShouldBe(1);
+    }
+
+    [TestCase("")]
+    [TestCase(null)]
+    public async Task A_guard_without_content_counts_the_message_once_keeps_no_line_and_marks_it_read(string? guard)
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        bed.Llm.PromiseStep = (request, _) => request.SystemPrompt == PromiseInstructions.Find
+            ? Task.FromResult(ScriptedLlm.Text(PromiseBed.Found("Send the file", "Call Anna")))
+            : guard is null ? throw new OperationCanceledException() : Task.FromResult(ScriptedLlm.Text(guard));
+
+        await bed.RoundAsync();
+
+        (await UnansweredAsync(bed)).ShouldBe(1);
+        (await bed.LinesAsync()).ShouldBeEmpty();
+        (await ReadingBed.CountAsync("promise_messages", "read")).ShouldBe(1);
+    }
+
+    [TestCase("""{"subjects":["health"]}""")]
+    [TestCase("unreadable")]
+    public async Task A_guard_answer_that_is_there_and_not_free_is_no_missing_answer(string guard)
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        bed.Script(PromiseBed.Found("Send the file"), guard);
+
+        await bed.RoundAsync();
+
+        (await UnansweredAsync(bed)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task A_conversation_deleted_during_the_finder_call_is_not_counted()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        var runId = await bed.SayAsync();
+        bed.Llm.PromiseStep = async (_, _) =>
+        {
+            (await bed.Bed.Client.DeleteAsync($"/api/conversations/{runId}")).IsSuccessStatusCode.ShouldBeTrue();
+            return ScriptedLlm.Text("unreadable");
+        };
+
+        await bed.RoundAsync();
+
+        (await UnansweredAsync(bed)).ShouldBe(0);
+    }
+
     [TestCase("switched off")]
     [TestCase("switched off and on")]
     [TestCase("another model")]
@@ -233,6 +307,7 @@ public class PromiseRoundApiTests
     {
         await using var bed = await PromiseBed.StartAsync();
         var runId = await bed.SayAsync();
+        var changed = false;
         bed.Llm.PromiseStep = async (request, _) =>
         {
             if (request.SystemPrompt == PromiseInstructions.Find)
@@ -249,14 +324,17 @@ public class PromiseRoundApiTests
                     bed.Llm.ResolvedModelId = "other-model";
                     break;
                 default:
-                    (await bed.Bed.Client.DeleteAsync($"/api/conversations/{runId}")).IsSuccessStatusCode.ShouldBeTrue();
-                    break;
+                    changed = (await bed.Bed.Client.DeleteAsync($"/api/conversations/{runId}")).IsSuccessStatusCode;
+                    return ScriptedLlm.Text(PromiseBed.Free);
             }
 
+            changed = true;
             return ScriptedLlm.Text(PromiseBed.Free);
         };
 
         (await bed.RoundAsync()).ShouldBe(outcome);
+
+        changed.ShouldBeTrue();
 
         bed.GuardRequests.ShouldHaveSingleItem();
         (await ReadingBed.CountAsync("promises")).ShouldBe(0);
@@ -393,6 +471,9 @@ public class PromiseRoundApiTests
 
         (await bed.LinesAsync()).Count.ShouldBe(2);
     }
+
+    private static async Task<int> UnansweredAsync(PromiseBed bed) =>
+        (await bed.StateAsync()).GetProperty("unanswered").GetInt32();
 
     private static async Task SayNumberedAsync(PromiseBed bed, int count)
     {

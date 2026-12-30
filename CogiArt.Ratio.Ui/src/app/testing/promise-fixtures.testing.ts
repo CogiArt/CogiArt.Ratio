@@ -18,6 +18,7 @@ export function promiseState(changes: Partial<PromiseState> = {}): PromiseState 
     timeZone: 'Europe/Zurich',
     lastRoundUtc: null,
     notKept: 0,
+    unanswered: 0,
     leftForNextDay: 0,
     hint: null,
     halted: false,

@@ -32,6 +32,7 @@ const MEMORY_EDITOR_FILES: readonly string[] = [
   'presentation/workplace/memory/memory-item-card/memory-item-card.component.ts',
   'presentation/workplace/memory/memory-candidate-card/memory-candidate-card.component.ts',
   'presentation/workplace/memory/guess-card/guess-card.component.ts',
+  'presentation/workplace/memory/habit-card/habit-card.component.ts',
 ];
 const RULE = 'Rule 6 (AGENTS.md): only Typed and Dictated become Speech; Foreign and everything unknown becomes Pasted.';
 

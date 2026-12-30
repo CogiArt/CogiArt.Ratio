@@ -5,12 +5,12 @@
  * changing, withdrawing and deleting an item (a change may carry the owner's kind and keywords), and deleting a rejected candidate. Every change answers with the new overview. The
  * request guard header is added by the app's interceptor.
  * It also holds the number of suggestions that wait for the owner, for the memory's place in the navigation and the start page: the
- * waiting candidates plus the shown guesses of the weekly reading. Every overview that passes here sets the candidates, every list of
- * guesses the guesses (heardGuesses()), recountOpen() reads both numbers alone (a background request; a restricted session asks nothing; a failed or overtaken
+ * waiting candidates plus the shown guesses and supposed habits. Every overview that passes here sets the candidates, every list of
+ * guesses the guesses (heardGuesses()), every state of the habits the habits (heardHabits()), recountOpen() reads the numbers alone (a background request; a restricted session asks nothing; a failed or overtaken
  * read changes nothing) and forgetOpen() empties it when the session ends. recountOnLook() is the same read for the looks of a
  * surrounding frame, which come every few seconds: only when the last read is LOOK_RECOUNT_INTERVAL_MS old and none is on its way.
- * @param openSuggestions - The waiting candidates and shown guesses as last heard, 0 before and without a session
- * @param shownGuesses - The shown guesses alone
+ * @param openSuggestions - The waiting candidates, shown guesses and shown habits as last heard, 0 before and without a session
+ * @param shownGuesses - The shown guesses and habits alone
  * @param heard - The last overview that passed here, so a card knows an entry that was withdrawn since the card was read
  */
 import { HttpClient } from '@angular/common/http';
@@ -30,14 +30,16 @@ export class MemoryService {
   private readonly restriction = inject(KcSessionRestrictionService);
   private readonly open = signal(0);
   private readonly guesses = signal(0);
+  private readonly habits = signal(0);
   private openEpoch = 0;
   private guessEpoch = 0;
+  private habitEpoch = 0;
   private lastReadAt = 0;
   private readsOnTheWay = 0;
   private readonly latest = signal<MemoryOverview | null>(null);
 
-  readonly openSuggestions = computed(() => this.open() + this.guesses());
-  readonly shownGuesses = this.guesses.asReadonly();
+  readonly shownGuesses = computed(() => this.guesses() + this.habits());
+  readonly openSuggestions = computed(() => this.open() + this.shownGuesses());
   readonly heard = this.latest.asReadonly();
 
   recountOnLook(): void {
@@ -53,13 +55,15 @@ export class MemoryService {
 
     const epoch = ++this.openEpoch;
     const guessEpoch = ++this.guessEpoch;
+    const habitEpoch = ++this.habitEpoch;
     this.lastReadAt = Date.now();
     this.readsOnTheWay++;
     const read = this.http.get<MemoryWaitingCount>(`${MEMORY_PATH}/${WAITING_SEGMENT}`, { context: kcBackgroundContext(true) });
     read.pipe(finalize(() => this.readsOnTheWay--)).subscribe({
-      next: ({ count, guesses = 0 }) => {
+      next: ({ count, guesses = 0, habits = 0 }) => {
         if (epoch === this.openEpoch) this.open.set(count);
         if (guessEpoch === this.guessEpoch) this.guesses.set(guesses);
+        if (habitEpoch === this.habitEpoch) this.habits.set(habits);
       },
       error: () => undefined,
     });
@@ -70,11 +74,17 @@ export class MemoryService {
     this.open.set(0);
     this.latest.set(null);
     this.heardGuesses(0);
+    this.heardHabits(0);
   }
 
   heardGuesses(shown: number): void {
     this.guessEpoch++;
     this.guesses.set(shown);
+  }
+
+  heardHabits(shown: number): void {
+    this.habitEpoch++;
+    this.habits.set(shown);
   }
 
   overview(): Observable<MemoryOverview> {

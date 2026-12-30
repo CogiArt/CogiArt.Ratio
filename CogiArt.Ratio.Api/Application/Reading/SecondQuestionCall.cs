@@ -11,7 +11,8 @@ namespace CogiArt.Ratio.Api.Application.Reading;
 /// </summary>
 public static class SecondQuestionCall
 {
-    private const string Shape = "Sentence: {0}\n\nMessages:\n1. {1}\n\nStored entries:\n{2}";
+    private const string Shape = "Sentence: {0}\n\nMessages:\n{1}\n\nStored entries:\n{2}";
+    private const string MessageFormat = "{0}. {1}";
     private const string IdFormat = "i{0:00}";
     private const string LineFormat = "{0} ({1}): {2}";
     private const string MessagesKey = "messages";
@@ -25,19 +26,24 @@ public static class SecondQuestionCall
     private static readonly string[] Subjects = [NoneWord, "health", "faith", "politics", "love life", "origin", "money troubles"];
 
     /// <param name="sentence">The candidate as a sentence</param>
-    /// <param name="message">The message it rests on</param>
+    /// <param name="messages">The messages it rests on</param>
     /// <param name="entries">The stored entries, ids given by their place</param>
-    public static string Question(string sentence, string message, IReadOnlyList<SecondQuestionEntry> entries) =>
+    public static string Question(string sentence, IReadOnlyList<string> messages, IReadOnlyList<SecondQuestionEntry> entries) =>
         string.Format(
-            CultureInfo.InvariantCulture, Shape, sentence, message,
+            CultureInfo.InvariantCulture, Shape, sentence, Numbered(messages),
             string.Join('\n', entries.Select((entry, index) => string.Format(CultureInfo.InvariantCulture, LineFormat, Id(index), entry.State, entry.Text))));
 
+    /// <summary>The messages as a question about one sentence lists them.</summary>
+    public static string Numbered(IEnumerable<string> messages) =>
+        string.Join('\n', messages.Select((message, index) => string.Format(CultureInfo.InvariantCulture, MessageFormat, index + 1, message)));
+
     /// <param name="answer">The model's answer</param>
+    /// <param name="messageCount">How many messages the question listed; the answer has to judge each</param>
     /// <param name="entryCount">How many entries the question listed</param>
-    public static SecondVerdict Read(string? answer, int entryCount)
+    public static SecondVerdict Read(string? answer, int messageCount, int entryCount)
     {
         if (ReadingJson.Object(answer) is not { } root || root.EnumerateObject().Count() != RootKeys
-            || !root.TryGetProperty(MessagesKey, out var messages) || messages.ValueKind != JsonValueKind.Array || messages.GetArrayLength() != 1
+            || !root.TryGetProperty(MessagesKey, out var messages) || messages.ValueKind != JsonValueKind.Array || messages.GetArrayLength() != messageCount
             || !root.TryGetProperty(SentenceKey, out var sentence) || !root.TryGetProperty(RelationKey, out var relationValue)
             || !root.TryGetProperty(ItemKey, out var item))
         {
