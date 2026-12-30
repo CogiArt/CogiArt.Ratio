@@ -144,7 +144,7 @@
   "ratio.conversation.button": "Conversation",
   "ratio.conversation.notice.cancel": "Cancel",
   "ratio.conversation.notice.start": "Start conversation",
-  "ratio.conversation.notice.text": "In a conversation Ratio listens until you switch it off, even when you move to another window, and sends every recognised sentence to your AI provider without asking. This also applies to sentences from others in the room or from the television. Tell them that Ratio is listening. The recording itself is turned into text by your own speech recognition and does not go to the provider. Remembering, sending and deleting still need your click.",
+  "ratio.conversation.notice.text": "In a conversation Ratio listens until you switch it off, even when you move to another window. Tell the others in the room. What Ratio hears goes to your AI provider without asking and stays stored in the conversation, including sentences from others or from the television. The recording itself does not go to the provider: your own speech recognition turns it into text. Remembering, sending and deleting still need your click.",
   "ratio.conversation.notice.title": "Before the first conversation",
   "ratio.conversation.state.awaiting-click": "waiting for click",
   "ratio.conversation.state.listening": "listening",

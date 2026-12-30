@@ -394,6 +394,28 @@ describe('SpokenAnswerService and the spoken conversation', () => {
     expect(service.owed()).toBe(false);
   });
 
+  it('reads the next answer without the audio of the send once the mode has ended during the run', async () => {
+    setup();
+    service.prepare();
+    service.follow(RUN_A);
+
+    service.conversationEnds();
+    poll(answeredRun(RUN_A, 1, 'Late.'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(output.read).toEqual(['Late.']);
+  });
+
+  it('says that its voice ended when the window is closed while it reads', () => {
+    setup();
+    output.speaking.set(true);
+    TestBed.tick();
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(channel.announceSpeakingEnded).toHaveBeenCalled();
+  });
+
   it('tells the other windows when its voice stops again', () => {
     setup();
     output.speaking.set(true);

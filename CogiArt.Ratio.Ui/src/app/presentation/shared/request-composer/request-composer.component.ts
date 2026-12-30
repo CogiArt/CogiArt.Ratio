@@ -67,7 +67,7 @@
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   KcBarButton,
   KcBarCommand,
@@ -145,6 +145,8 @@ export class RequestComposerComponent {
   private readonly chatInput = viewChild.required<ElementRef<HTMLTextAreaElement>>('chatInput');
   private readonly field = viewChild.required(KcBarFieldDirective);
   private readonly bar = viewChild.required(KcBarComponent);
+  private readonly conversationControl = viewChild(ConversationControlComponent);
+  private readonly injector = inject(Injector);
 
   readonly speech = inject(SpeechInputController);
   readonly voice = inject(SpeechOutputController);
@@ -211,6 +213,15 @@ export class RequestComposerComponent {
   });
   /** Why the mode did not start or ended, until the next send or start. */
   readonly noteKey = computed(() => (this.endingHidden() ? null : (this.conversation.messageKey() ?? this.ownEndingKey())));
+  /**
+   * What a screen reader is told of the mode. The visible lines are silent, and nothing is said while the microphone listens to the
+   * owner, so the screen reader is not heard as a request.
+   */
+  readonly announcedKey = computed(() => {
+    const state = this.conversation.state();
+    const hears = state === ConversationStates.LISTENING || state === ConversationStates.UNDERSTANDING;
+    return this.noteKey() ?? (hears ? null : this.stateKey());
+  });
   readonly hearing = computed(
     () => this.conversation.state() === ConversationStates.LISTENING || this.conversation.state() === ConversationStates.UNDERSTANDING,
   );
@@ -268,6 +279,12 @@ export class RequestComposerComponent {
   acceptNotice(): void {
     this.conversationNotice.markRead();
     this.beginConversation();
+    this.focusConversationButton();
+  }
+
+  leaveNotice(): void {
+    this.dismissNotice();
+    this.focusConversationButton();
   }
 
   dismissNotice(): void {
@@ -297,7 +314,7 @@ export class RequestComposerComponent {
   }
 
   /**
-   * Another window of this browser records or began a conversation of its own: the later one wins, so two never listen. The host is
+   * Another window of this browser records or began a conversation of its own: the later one wins. The host is
    * taken away for the end, so a running answer is not cancelled by it.
    */
   private endForOtherWindow(): void {
@@ -316,10 +333,16 @@ export class RequestComposerComponent {
     if (this.conversation.start()) this.spokenAnswer?.conversationBegins();
   }
 
+  /** The notice took the focus with it, so it goes back to the button once the bar is drawn again. */
+  private focusConversationButton(): void {
+    afterNextRender(() => this.conversationControl()?.focus(), { injector: this.injector });
+  }
+
   private conversationChanged(active: boolean): void {
     this.presence.show(active);
     if (active === this.conversationWasActive) return;
     this.conversationWasActive = active;
+    if (!active) this.spokenAnswer?.conversationEnds();
     this.conversationActive.emit(active);
   }
 
@@ -347,8 +370,8 @@ export class RequestComposerComponent {
     if (!inLine) {
       const stateKey = this.stateKey();
       const noteKey = this.noteKey();
-      if (stateKey) lines.push(line('conversation', 'ratio-chat-conversation-state', 'hint', text(stateKey)));
-      if (noteKey) lines.push(line('conversation-note', 'ratio-chat-conversation-note', 'hint', text(noteKey)));
+      if (stateKey) lines.push(line('conversation', 'ratio-chat-conversation-state', 'hint', text(stateKey), { quiet: true }));
+      if (noteKey) lines.push(line('conversation-note', 'ratio-chat-conversation-note', 'hint', text(noteKey), { quiet: true }));
     }
     const activity = talking ? null : this.activityKey();
     if (activity) lines.push(line('working', 'ratio-chat-working', 'busy', text(activity), { title: titled(text(activity)) }));

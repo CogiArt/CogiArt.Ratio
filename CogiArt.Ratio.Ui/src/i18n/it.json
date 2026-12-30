@@ -144,7 +144,7 @@
   "ratio.conversation.button": "Conversazione",
   "ratio.conversation.notice.cancel": "Annulla",
   "ratio.conversation.notice.start": "Inizia la conversazione",
-  "ratio.conversation.notice.text": "In conversazione Ratio ascolta finché non lo spegni, anche se passi a un’altra finestra, e invia ogni frase riconosciuta al tuo fornitore di IA senza chiedere. Vale anche per le frasi di altre persone nella stanza o della televisione. Di’ loro che Ratio ascolta. La registrazione stessa viene trasformata in testo dal tuo riconoscimento vocale e non va al fornitore. Per ricordare, inviare ed eliminare serve sempre il tuo clic.",
+  "ratio.conversation.notice.text": "In conversazione Ratio ascolta finché non lo spegni, anche se passi a un’altra finestra. Dillo a chi è nella stanza. Ciò che Ratio sente va al tuo fornitore di IA senza chiedere e resta salvato nella conversazione, anche le frasi di altri o della televisione. La registrazione stessa non va al fornitore: è il tuo riconoscimento vocale a trasformarla in testo. Per ricordare, inviare ed eliminare serve sempre il tuo clic.",
   "ratio.conversation.notice.title": "Prima della prima conversazione",
   "ratio.conversation.state.awaiting-click": "attende un clic",
   "ratio.conversation.state.listening": "ascolta",

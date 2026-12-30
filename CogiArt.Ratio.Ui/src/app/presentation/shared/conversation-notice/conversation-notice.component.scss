@@ -29,21 +29,70 @@
   gap: var(--spaceSm);
 }
 
+:host(.ratio-notice-compact) {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+// The client's bar window is one bar high: the notice takes all of it, so every line counts.
 :host(.ratio-notice-compact) .ratio-notice {
+  box-sizing: border-box;
+  height: 100%;
   flex-direction: row;
-  align-items: center;
-  margin-bottom: 0;
-  padding: var(--spaceXs);
+  align-items: stretch;
+  gap: var(--spaceSm);
+  margin: 0;
+  padding: 0 var(--spaceSm);
+  border: none;
 }
 
 :host(.ratio-notice-compact) .ratio-notice-text {
   flex: 1 1 0;
   min-width: 0;
-  max-height: 3.25rem;
   overflow-y: auto;
+  font-size: var(--fontSizeSmall);
+  line-height: 1.15;
+}
+
+// The line at the lower edge says that more text follows.
+:host(.ratio-notice-compact) .ratio-notice-text.ratio-notice-more {
+  border-bottom: var(--borderWidthThick) solid var(--colorFocus);
 }
 
 :host(.ratio-notice-compact) .ratio-notice-actions {
+  flex: none;
   flex-direction: column;
-  gap: var(--spaceXs);
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: var(--space2xs);
+  max-width: 9rem;
+}
+
+:host(.ratio-notice-compact) .ratio-notice-actions .btn {
+  padding: var(--space2xs) var(--spaceSm);
+  white-space: normal;
+  font-size: var(--fontSizeSmall);
+  line-height: 1.15;
+}
+
+@media (max-width: 479px) {
+  :host(.ratio-notice-compact) .ratio-notice {
+    gap: var(--spaceXs);
+    padding: 0 var(--spaceXs);
+  }
+
+  :host(.ratio-notice-compact) .ratio-notice-text {
+    font-size: var(--fontSizeXSmall);
+  }
+
+  :host(.ratio-notice-compact) .ratio-notice-actions {
+    max-width: 5rem;
+  }
+
+  :host(.ratio-notice-compact) .ratio-notice-actions .btn {
+    padding-inline: var(--space2xs);
+    font-size: var(--fontSizeXSmall);
+    overflow-wrap: anywhere;
+  }
 }

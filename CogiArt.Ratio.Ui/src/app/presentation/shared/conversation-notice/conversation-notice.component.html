@@ -1,5 +1,12 @@
 <div id="ratio-conversation-notice" class="ratio-notice" role="group" [attr.aria-label]="'ratio.conversation.notice.title' | translate">
-  <p id="ratio-conversation-notice-text" class="ratio-notice-text" tabindex="0">{{ 'ratio.conversation.notice.text' | translate }}</p>
+  <p
+    #text
+    id="ratio-conversation-notice-text"
+    class="ratio-notice-text"
+    tabindex="0"
+    [class.ratio-notice-more]="more()"
+    (scroll)="measure()"
+  >{{ 'ratio.conversation.notice.text' | translate }}</p>
   <div class="ratio-notice-actions">
     <button
       type="button"

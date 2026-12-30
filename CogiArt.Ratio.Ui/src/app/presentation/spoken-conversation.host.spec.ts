@@ -168,6 +168,17 @@ describe('the main page as host of the spoken conversation', () => {
     http.expectNone(`${RUNS}/${RUN_A}/cancel`);
   });
 
+  it('cancels a typed request that was stopped while it was still on its way', async () => {
+    setup();
+    fixture.componentInstance.send([{ kind: 'Speech', text: 'typed' }]);
+    host.stopRun();
+    http.expectOne(RUNS).flush(workingRun(RUN_A, 1));
+    await vi.advanceTimersByTimeAsync(0);
+    refresh();
+
+    http.expectOne(`${RUNS}/${RUN_A}/cancel`);
+  });
+
   it('cancels a run that was stopped while its request was still on its way', async () => {
     setup();
     host.send(HEARD);
@@ -185,12 +196,14 @@ describe('the input bar as host of the spoken conversation', () => {
   let bar: BarPageComponent;
   let element: HTMLElement;
   let settle: () => void;
+  let output: ReturnType<typeof fakeSpeechOutput>;
 
   const mount = async (voice: boolean): Promise<void> => {
+    output = fakeSpeechOutput(voice);
     const app = await mountRatioApp(new FakeSessionState('SignedIn'), '/bar', [
       hostedShellHost(),
       shellSignalsProvider(fakeShellSignals()),
-      speechOutputProvider(fakeSpeechOutput(voice)),
+      speechOutputProvider(output),
       conversationChannelProvider(fakeConversationChannel()),
     ]);
     http = TestBed.inject(HttpTestingController);
@@ -234,6 +247,28 @@ describe('the input bar as host of the spoken conversation', () => {
     http.expectOne(fullRead).flush(answeredRun(RUN_A, 1));
     expect(bar.conversationHost!.busy()).toBe(false);
     expect(bar.conversationHost!.cardOpen()).toBe(false);
+  });
+
+  it('never falls free between sending and reading, whichever read comes back first', async () => {
+    await mount(true);
+    bar.onConversation(true);
+    bar.conversationHost!.send(HEARD);
+    expect(bar.conversationHost!.busy()).toBe(true);
+    http.expectOne(RUNS).flush(workingRun(RUN_A, 1));
+    settle();
+    expect(bar.conversationHost!.busy()).toBe(true);
+
+    await step();
+    const [first, second] = http.match(fullRead);
+    first.flush(answeredRun(RUN_A, 1, 'Nichts.'));
+    settle();
+    const between = bar.conversationHost!.busy() || output.said().length > 0;
+    second.flush(answeredRun(RUN_A, 1, 'Nichts.'));
+    settle();
+
+    expect(between).toBe(true);
+    expect(output.said()).toEqual(['Nichts.']);
+    expect(bar.conversationHost!.busy()).toBe(false);
   });
 
   it('asks for no run while the mode is off, as before', async () => {

@@ -144,7 +144,7 @@
   "ratio.conversation.button": "Gespräch",
   "ratio.conversation.notice.cancel": "Abbrechen",
   "ratio.conversation.notice.start": "Gespräch beginnen",
-  "ratio.conversation.notice.text": "Im Gespräch hört Ratio zu, bis du es ausschaltest, auch wenn du in ein anderes Fenster wechselst, und schickt jeden erkannten Satz ohne Nachfrage an deinen KI-Anbieter. Das gilt auch für Sätze von anderen im Raum oder aus dem Fernseher. Sag ihnen, dass Ratio zuhört. Die Aufnahme selbst wird mit deiner eigenen Spracherkennung zu Text gemacht und geht nicht an den Anbieter. Merken, Verschicken und Löschen brauchen weiter deinen Klick.",
+  "ratio.conversation.notice.text": "Im Gespräch hört Ratio zu, bis du es ausschaltest, auch wenn du in ein anderes Fenster wechselst. Sag das den anderen im Raum. Was Ratio hört, geht ohne Nachfrage an deinen KI-Anbieter und bleibt im Gespräch gespeichert, auch Sätze von anderen oder aus dem Fernseher. Die Aufnahme selbst geht nicht an den Anbieter: Deine eigene Spracherkennung macht daraus Text. Merken, Verschicken und Löschen brauchen weiter deinen Klick.",
   "ratio.conversation.notice.title": "Vor dem ersten Gespräch",
   "ratio.conversation.state.awaiting-click": "wartet auf Klick",
   "ratio.conversation.state.listening": "hört zu",

@@ -7,9 +7,10 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { KcBarOrigin } from '@cogiart/common/bar';
+import { KcFrontService } from '@cogiart/common/frame/outside';
 import { ConversationHost, ConversationKeys } from '@cogiart/common/speech';
 import { AudioCaptureService } from '@cogiart/common/speech/media/audio-capture.service';
+import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
 import { CONVERSATION_NOTICE_STORAGE_NAME } from '../../../domain/constants/spoken-conversation.constants';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
 import { fakeAudioCapture } from '../../../testing/fake-audio-capture.testing';
@@ -29,9 +30,11 @@ describe('the conversation button of the request composer', () => {
   let channel: ReturnType<typeof fakeConversationChannel>;
   let capture: ReturnType<typeof fakeAudioCapture>;
   let busy: ReturnType<typeof signal<boolean>>;
+  let cardOpen: ReturnType<typeof signal<boolean>>;
   let stopRun: ReturnType<typeof vi.fn<() => void>>;
   let escaped: ReturnType<typeof vi.fn<() => void>>;
   let sent: ReturnType<typeof vi.fn<() => void>>;
+  let conversationEnds: ReturnType<typeof vi.fn<() => void>>;
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const find = <T extends HTMLElement>(selector: string): T | null => element().querySelector<T>(selector);
@@ -48,10 +51,13 @@ describe('the conversation button of the request composer', () => {
     channel = fakeConversationChannel();
     capture = fakeAudioCapture();
     busy = signal(false);
+    cardOpen = signal(false);
     stopRun = vi.fn<() => void>();
     escaped = vi.fn<() => void>();
     sent = vi.fn<() => void>();
-    const host: ConversationHost = { busy, cardOpen: signal(false), send: () => true, stopRun };
+    conversationEnds = vi.fn<() => void>();
+    const answers = { watchRecording: vi.fn(), silence: vi.fn(), conversationBegins: vi.fn(), conversationEnds };
+    const host: ConversationHost = { busy, cardOpen, send: () => true, stopRun };
     TestBed.configureTestingModule({
       imports: [RequestComposerComponent],
       providers: [
@@ -59,6 +65,7 @@ describe('the conversation button of the request composer', () => {
         speechOutputProvider(fakeSpeechOutput()),
         conversationChannelProvider(channel),
         { provide: AudioCaptureService, useValue: capture },
+        { provide: SpokenAnswerService, useValue: answers },
       ],
     });
     fixture = TestBed.createComponent(RequestComposerComponent);
@@ -167,6 +174,7 @@ describe('the conversation button of the request composer', () => {
   it('says why the mode ended', () => {
     setup();
     start();
+    capture.release.mockClear();
 
     fixture.componentRef.setInput('locked', true);
     refresh();
@@ -174,6 +182,7 @@ describe('the conversation button of the request composer', () => {
     refresh();
     expect(find(BUTTON)!.getAttribute('aria-pressed')).toBe('false');
 
+    expect(capture.release).toHaveBeenCalled();
     click(BUTTON);
     fixture.componentInstance.speech.toggle();
     refresh();
@@ -185,6 +194,7 @@ describe('the conversation button of the request composer', () => {
   it('says so when a locked composer ended the mode', () => {
     setup();
     start();
+    capture.release.mockClear();
 
     fixture.componentRef.setInput('locked', true);
     refresh();
@@ -192,6 +202,7 @@ describe('the conversation button of the request composer', () => {
     refresh();
 
     expect(find(NOTE)!.textContent).toContain(ConversationKeys.ENDED_AWAY);
+    expect(capture.release).toHaveBeenCalled();
   });
 
   it('still says why the mode ended after a typed send while it was on', () => {
@@ -215,6 +226,7 @@ describe('the conversation button of the request composer', () => {
   it('ends when another window takes the microphone, says so and leaves the running answer alone', () => {
     setup();
     start();
+    capture.release.mockClear();
     busy.set(true);
     refresh();
 
@@ -224,12 +236,75 @@ describe('the conversation button of the request composer', () => {
     expect(find(BUTTON)!.getAttribute('aria-pressed')).toBe('false');
     expect(find(NOTE)!.textContent).toContain(ConversationKeys.ENDED_TAKEN);
     expect(stopRun).not.toHaveBeenCalled();
+    expect(capture.release).toHaveBeenCalled();
   });
 
-  it('keeps the origin of heard words out of the field', () => {
+  it('ends and releases the microphone when the app is no longer in front, as after a switch to another app in a frame', () => {
+    setup();
+    start();
+    capture.release.mockClear();
+
+    TestBed.inject(KcFrontService).set(false);
+    refresh();
+
+    expect(capture.release).toHaveBeenCalled();
+    expect(find(NOTE)!.textContent).toContain(ConversationKeys.ENDED_AWAY);
+    TestBed.inject(KcFrontService).set(true);
+    refresh();
+    expect(find(BUTTON)!.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('tells the spoken answer that the mode ended', () => {
+    setup();
+    start();
+    expect(conversationEnds).not.toHaveBeenCalled();
+
+    click(BUTTON);
+
+    expect(conversationEnds).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces that it waits for a click', () => {
+    setup();
+    start();
+
+    cardOpen.set(true);
+    refresh();
+
+    expect(find('#ratio-chat-conversation-announce')!.textContent).toContain('ratio.conversation.state.awaiting-click');
+  });
+
+  it('puts the focus on the button after the notice was answered', () => {
     setup();
 
-    expect(KcBarOrigin.HEARD).toBe('Heard');
-    expect(fixture.componentInstance.segments()).toEqual([]);
+    click(BUTTON);
+    click('#ratio-conversation-notice-cancel');
+    expect(document.activeElement?.id).toBe('ratio-chat-conversation');
+
+    start();
+    expect(document.activeElement?.id).toBe('ratio-chat-conversation');
+  });
+
+  it('keeps the live state words away from a screen reader, and announces the waiting card and the end', () => {
+    setup();
+    start();
+    const announcer = (): HTMLElement => find('#ratio-chat-conversation-announce')!;
+
+    expect(announcer().getAttribute('role')).toBe('status');
+    expect(announcer().textContent!.trim()).toBe('');
+    expect(find(STATE)!.getAttribute('role')).toBeNull();
+
+    cardOpen.set(true);
+    busy.set(true);
+    TestBed.tick();
+    capture.roll();
+    refresh();
+    fixture.componentRef.setInput('locked', true);
+    refresh();
+    fixture.componentRef.setInput('locked', false);
+    refresh();
+
+    expect(announcer().textContent).toContain(ConversationKeys.ENDED_AWAY);
+    expect(find(NOTE)!.getAttribute('role')).toBeNull();
   });
 });

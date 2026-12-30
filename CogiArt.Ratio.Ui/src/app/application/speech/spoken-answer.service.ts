@@ -33,6 +33,7 @@ import { RunsService } from '../runs/runs.service';
 import { OtherRecordingsService } from './other-recordings.service';
 
 const VISIBILITY_EVENT = 'visibilitychange';
+const PAGE_HIDE_EVENT = 'pagehide';
 const HIDDEN_STATE: DocumentVisibilityState = 'hidden';
 
 @Injectable()
@@ -61,6 +62,12 @@ export class SpokenAnswerService {
       if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.silence();
     };
     this.document.addEventListener(VISIBILITY_EVENT, onVisibilityChange);
+    const view = this.document.defaultView;
+    // A window that is closed stops its voice without telling; the others would keep their microphone shut.
+    const onPageHide = (): void => {
+      if (this.output.speaking()) this.channel.announceSpeakingEnded();
+    };
+    view?.addEventListener(PAGE_HIDE_EVENT, onPageHide);
     const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
       if (message.type === KcShellMessageType.FOLDED) this.silence();
     });
@@ -81,6 +88,7 @@ export class SpokenAnswerService {
     });
     destroyRef.onDestroy(() => {
       this.document.removeEventListener(VISIBILITY_EVENT, onVisibilityChange);
+      view?.removeEventListener(PAGE_HIDE_EVENT, onPageHide);
       leaveShell();
       this.silence();
       if (spoke) this.channel.announceSpeakingEnded();
@@ -102,6 +110,11 @@ export class SpokenAnswerService {
   }
 
   conversationBegins(): void {
+    this.primed = false;
+  }
+
+  /** The mode closed the audio when it ended, so the audio of the send is gone as well. */
+  conversationEnds(): void {
     this.primed = false;
   }
 

@@ -1473,8 +1473,8 @@ A talk back and forth, only while switched on. The listening, the state machine,
 CogiArt.Common's (`KcConversationController`, constants `Conversation`; see the library README, "UI conversation mode"); Ratio
 gives it a `ConversationHost` and shows its button, state, level and end text.
 
-- **Where:** the request composer (main page in a plain browser, `/bar` inside the client shell). A plain browser's `/bar` has no
-  button. The composer provides the controller; `ConversationHostRelayService` passes its calls to the host of the page
+- **Where:** the request composer (main page in a browser, `/bar` inside the client shell), also when a frame mounts Ratio. A plain
+  browser's `/bar` has no button. The composer provides the controller; `ConversationHostRelayService` passes its calls to the host of the page
   (`[conversationHost]`). The button shows only when the app's own recognition is available and Ratio is in front.
 - **A heard sentence** is one segment of kind `Heard` (`domain/constants/heard.constants.ts`, the only place for the two names
   shared with the server: request kind `Heard`, read mark `heard` on a `Pasted` segment). It never passes through the field: draft
@@ -1489,7 +1489,17 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   yes is only text.
 - **Other windows** hear of the mode as of a recording (`ConversationPresenceService`, renewed before their timeout), so none
   reads aloud into the microphone. A running mode that hears of a recording elsewhere (another mode or a dictation) ends itself
-  without cancelling the run: the later one wins. Same browser only (BroadcastChannel); Ianus and a browser do not hear each other.
+  without cancelling the run: the later one wins. It is one-sided for a dictation: one already running elsewhere goes on when a
+  conversation begins here. Same browser only (BroadcastChannel); Ianus and a browser do not hear each other. A window closed while
+  it reads aloud says `speaking-ended` on `pagehide`.
+- **Screen reader:** the visible state and end lines are silent; `#ratio-chat-conversation-announce` says the waiting card, thinking,
+  speaking and the end, never that the microphone listens or understands. The conversation itself stays a live region, so a screen
+  reader reads answers aloud into the open microphone: use headphones (known limit).
+- **In a frame (CogiArt.Home):** the app is mounted in the frame's page with global styles; leaving the app (`setVisible(false)`,
+  so `KcFrontService`) ends the mode and releases the microphone. Microphone permission and the stored "notice read" belong to the
+  frame's address, so the notice may appear once more for each address Ratio is reached at. With the trial switch `home.one-bar`
+  (off by default) the frame draws the bar from data only (`KcBarContent`), so the projected button (`kcBarTrailing`) is missing
+  there; the later way is the button and its state as data.
 - **Escape and Stop** end voice and answer; the mode listens on; Escape folds and closes nothing meanwhile. The button ends the
   mode. A folded or locked composer, a hidden page, a sign-out, a language change, a started dictation and the library's time limits
   end it; a window merely lying in front does not. Chrome and Edge may call a fully covered page hidden, others do not: no end is promised
@@ -1503,7 +1513,7 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   the card under a run and not on confirmed entries.
 - **Not in it:** reading sentence by sentence (later), any model download.
 - **Known limits:** a run whose reads keep failing is let go after the retries. On the main page a card that expired stays as the
-  page shows it (it does not read a waiting run again), so the microphone stays closed until the owner clicks it or the mode ends. Never tried with a real microphone, speaker or Ianus.
+  page shows it (it does not read a waiting run again), so the microphone stays closed until the owner clicks it or the mode ends. Never tried with a real microphone, speaker, Ianus or the real CogiArt.Home surface.
 
 ## Start page "Conversations" (2026-12-23)
 

@@ -7,7 +7,7 @@
  * @param accepted - The owner began the conversation; emitted inside the click, so the page may open the audio there
  * @param dismissed - The owner left the notice
  */
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, input, output, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 
 @Component({
@@ -16,16 +16,26 @@ import { TranslateModule } from '@ngx-translate/core';
   templateUrl: './conversation-notice.component.html',
   styleUrl: './conversation-notice.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.ratio-notice-compact]': 'compact()', '(keydown.escape)': 'leave($event)' },
+  host: { '[class.ratio-notice-compact]': 'compact()', '(keydown.escape)': 'leave($event)', '(window:resize)': 'measure()' },
 })
 export class ConversationNoticeComponent {
   private readonly cancel = viewChild.required<ElementRef<HTMLButtonElement>>('cancelButton');
+  private readonly text = viewChild.required<ElementRef<HTMLParagraphElement>>('text');
+  readonly more = signal(false);
   readonly compact = input(false);
   readonly accepted = output<void>();
   readonly dismissed = output<void>();
 
   constructor() {
-    afterNextRender(() => this.cancel().nativeElement.focus());
+    afterNextRender(() => {
+      this.cancel().nativeElement.focus();
+      this.measure();
+    });
+  }
+
+  measure(): void {
+    const { scrollHeight, clientHeight, scrollTop } = this.text().nativeElement;
+    this.more.set(scrollHeight - clientHeight - scrollTop >= 1);
   }
 
   leave(event: Event): void {

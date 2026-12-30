@@ -7,7 +7,7 @@
  * @param hearing - True while the microphone is open; only then the meter is drawn, so the state word has the room otherwise
  * @param toggled - The button was used; emitted inside the click, so the page may open the audio there
  */
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChild } from '@angular/core';
 import { KcIconCommandDirective } from '@cogiart/common/core';
 import { SpeechLimits } from '@cogiart/common/speech';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
@@ -27,8 +27,13 @@ export class ConversationControlComponent {
   readonly level = input(0);
   readonly hearing = input(false);
   readonly toggled = output<void>();
+  private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');
 
   readonly icon = faHeadset;
   readonly labelKey = CONVERSATION_BUTTON_KEY;
   readonly bars: readonly number[] = Array.from({ length: SpeechLimits.LEVEL_BAR_COUNT }, (_, index) => index);
+
+  focus(): void {
+    this.button().nativeElement.focus();
+  }
 }

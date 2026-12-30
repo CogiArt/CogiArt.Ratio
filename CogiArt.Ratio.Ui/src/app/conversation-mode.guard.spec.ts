@@ -1,8 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Guard for the spoken conversation: no file that takes part in the mode names a way to decide a confirmation card, so a heard word
- * can never confirm or decline one, and the two hosts send nothing but a heard segment.
+ * Guard for the spoken conversation: none of the listed files of the mode names one of the known ways to decide a confirmation card.
+ * A text scan: it does not follow calls into other files.
  */
 import { readFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';

@@ -1,5 +1,5 @@
 @if (noticeShown()) {
-  <ratio-conversation-notice [compact]="shellControls()" (accepted)="acceptNotice()" (dismissed)="dismissNotice()" />
+  <ratio-conversation-notice [compact]="shellControls()" (accepted)="acceptNotice()" (dismissed)="leaveNotice()" />
 }
 <kc-bar
   #bar
@@ -34,11 +34,17 @@
     <span id="ratio-chat-notice" class="sr-only" role="status">{{ key | translate }}</span>
   }
 
+  <span id="ratio-chat-conversation-announce" class="sr-only" role="status">
+    @if (announcedKey(); as key) {
+      {{ key | translate }}
+    }
+  </span>
+
   @if (shellControls() && stateKey(); as key) {
-    <span kcBarStatus id="ratio-chat-conversation-state" class="ratio-conversation-line" role="status" [attr.title]="key | translate">{{ key | translate }}</span>
+    <span kcBarStatus id="ratio-chat-conversation-state" class="ratio-conversation-line" [attr.title]="key | translate">{{ key | translate }}</span>
   }
   @if (shellControls() && noteKey(); as key) {
-    <span kcBarStatus id="ratio-chat-conversation-note" class="ratio-conversation-line" role="status" [attr.title]="key | translate">{{ key | translate }}</span>
+    <span kcBarStatus id="ratio-chat-conversation-note" class="ratio-conversation-line" [attr.title]="key | translate">{{ key | translate }}</span>
   }
 
   @if (conversationOffered()) {

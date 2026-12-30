@@ -253,40 +253,33 @@ export class MainPageComponent {
 
   send(segments: RequestSegment[]): void {
     if (this.composer()?.holdSendForRecording()) return;
+    this.deliver(segments, () => this.composer()?.clear());
+  }
+
+  private sendHeard(turn: ConversationTurn): boolean {
+    if (this.busy() || this.working() || this.waiting()) return false;
+    this.deliver([{ kind: HEARD_SEGMENT_KIND, text: turn.text }]);
+    return true;
+  }
+
+  private deliver(segments: RequestSegment[], accepted?: () => void): void {
     const continued = this.runs().at(-1)?.id ?? null;
+    this.stopAsked = false;
     this.log().follow();
     this.spoken.prepare();
     this.conversation.send(
       segments,
       (run) => {
-        this.composer()?.clear();
-        this.spoken.follow(run.id);
+        accepted?.();
+        // The request still counts as on its way inside this callback, and a cancel is refused until it is over.
+        if (this.stopAsked) queueMicrotask(() => this.conversation.cancel());
+        else this.spoken.follow(run.id);
         // A frame that draws the bar can show the conversation in a window of its own, which hears of the run from here.
         if (this.barDrawnOutside) this.channel.announceAccepted(run.id, continued);
         if (this.view() !== 'current') this.showCurrent.emit();
       },
       () => this.spoken.silence(),
     );
-  }
-
-  private sendHeard(turn: ConversationTurn): boolean {
-    if (this.busy() || this.working() || this.waiting()) return false;
-    const continued = this.runs().at(-1)?.id ?? null;
-    this.stopAsked = false;
-    this.log().follow();
-    this.spoken.prepare();
-    this.conversation.send(
-      [{ kind: HEARD_SEGMENT_KIND, text: turn.text }],
-      (run) => {
-        // The request still counts as on its way inside this callback, and a cancel is refused until it is over.
-        if (this.stopAsked) queueMicrotask(() => this.conversation.cancel());
-        else this.spoken.follow(run.id);
-        if (this.barDrawnOutside) this.channel.announceAccepted(run.id, continued);
-        if (this.view() !== 'current') this.showCurrent.emit();
-      },
-      () => this.spoken.silence(),
-    );
-    return true;
   }
 
   private stopHeard(): void {
