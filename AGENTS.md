@@ -1172,12 +1172,12 @@ browser with stubbed answers, never with the real API behind it.
   at the navigation and on the start page is waiting candidates plus shown guesses. An untouched guess is no unsaved input; an
   edited matter or a chosen month is.
 
-## What the readings of stored messages share (2026-12-30)
+## Neutral parts for the readings of stored messages (2026-12-30)
 
-In `Application/Reading`, which knows nothing of the promises: `ReadingGate` (one reading at work for an owner, ending it, and the
-switch and the model read anew directly before every call), `GuardRounds` (a guard asked several times, the first answer that is not
-clearly free ends it) and `AnswerCount` (how many of the owner's last answers said wrong). Each runner makes a gate of its own: as a
-shared service, switching one reading off would end the other (`ReadingGateTests`).
+In `Application/Reading`, which knows nothing of the promises. Used by both readings: `ReadingGate` (one reading at work for an owner,
+ending it, and the switch and the model read anew directly before every call). Used by the promises only so far: `GuardRounds` (a guard
+asked several times, the first answer that is not clearly free ends it) and `AnswerCount` (how many of the owner's last answers said
+wrong). Each runner makes a gate of its own: as a shared service, switching one reading off would end the other (`ReadingGateTests`).
 
 ## Promises: the daily reading (2a, 2026-12-30)
 
@@ -1272,8 +1272,8 @@ Code: `Application/Promises`, `Domain/Promises`,
   Ratio's writing routes through by a fixed list only; one that is missing answers 404 there, while it works when Ratio is opened on its
   own and in every test here. So a new or renamed writing route that a page uses goes into that list as well, and the frame is
   installed before Ratio. Missed on 2026-12-30 for `open-items/{id}/decision`, `memory/long-turns/*` and `promises/*`.
-  `FrameWriteRouteGuardTests` holds every ordinary writing route against two lists, passed on and left out on purpose, and fails for one
-  in neither. It cannot see the list of the common surface: that one is still changed by hand.
+  `FrameWriteRouteGuardTests` holds every writing route marked `Ordinary` against two lists, passed on and left out on purpose, and fails
+  for one in neither. It cannot see the list of the common surface: that one is still changed by hand.
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
   `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with

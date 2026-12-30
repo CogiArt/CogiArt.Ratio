@@ -226,6 +226,42 @@ public class PromiseRoundApiTests
         (await ReadingBed.CountAsync("promises")).ShouldBe(1);
     }
 
+    [TestCase("switched off", ReadingAttempt.Cancelled)]
+    [TestCase("another model", ReadingAttempt.Cancelled)]
+    [TestCase("deleted", ReadingAttempt.Completed)]
+    public async Task After_a_change_during_the_first_question_of_the_guard_no_second_one_is_sent(string change, ReadingAttempt outcome)
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        var runId = await bed.SayAsync();
+        bed.Llm.PromiseStep = async (request, _) =>
+        {
+            if (request.SystemPrompt == PromiseInstructions.Find)
+            {
+                return ScriptedLlm.Text(PromiseBed.Found("Send the file"));
+            }
+
+            switch (change)
+            {
+                case "switched off":
+                    await ReadingBed.ExecuteAsync("UPDATE promise_switches SET since_utc = NULL");
+                    break;
+                case "another model":
+                    bed.Llm.ResolvedModelId = "other-model";
+                    break;
+                default:
+                    (await bed.Bed.Client.DeleteAsync($"/api/conversations/{runId}")).IsSuccessStatusCode.ShouldBeTrue();
+                    break;
+            }
+
+            return ScriptedLlm.Text(PromiseBed.Free);
+        };
+
+        (await bed.RoundAsync()).ShouldBe(outcome);
+
+        bed.GuardRequests.ShouldHaveSingleItem();
+        (await ReadingBed.CountAsync("promises")).ShouldBe(0);
+    }
+
     [Test]
     public async Task Nothing_is_stored_for_a_conversation_deleted_before_the_saving()
     {

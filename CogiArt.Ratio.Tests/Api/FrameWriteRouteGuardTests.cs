@@ -3,6 +3,7 @@
 using System.Text.RegularExpressions;
 using CogiArt.Common.Api.Auth;
 using CogiArt.Common.Api.Hosting;
+using CogiArt.Ratio.Api.Presentation.Constants;
 using CogiArt.Ratio.Tests.Integration;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -16,7 +17,7 @@ namespace CogiArt.Ratio.Tests.Api;
 /// (deleting the record of actions, and the settings and connections, which belong to the page that keeps them). The common surface
 /// has a fixed list of its own (AGENTS.md, "App frame"), which this repository cannot read. So a new or renamed route fails here until
 /// it is put into one of the lists; one in <see cref="PassedOn"/> also has to be added there, and that surface is installed before
-/// Ratio. A route marked for the own page or for programs is not asked about.
+/// Ratio. A route marked for the own page or for programs is not asked about, nor one that only another configuration maps.
 /// </summary>
 [TestFixture]
 public partial class FrameWriteRouteGuardTests
@@ -103,7 +104,7 @@ public partial class FrameWriteRouteGuardTests
     private static bool IsOrdinary(Endpoint endpoint) =>
         endpoint.Metadata.GetOrderedMetadata<KcWriteAttribute>() is { Count: > 0 } marks
         && marks.All(mark => mark.Kind == KcWriteKind.Ordinary)
-        && endpoint.Metadata.GetMetadata<IHttpMethodMetadata>() is not null;
+        && endpoint is not RouteEndpoint { RoutePattern.RawText: ApiPaths.FallbackPattern };
 
     /// <summary>The route as the common surface writes it: a slash before the path and every id as <c>{id}</c>.</summary>
     private static string Plain(string key) => IdParameter().Replace(key.Replace(" /", " ").Replace(" ", " /"), IdPlaceholder);

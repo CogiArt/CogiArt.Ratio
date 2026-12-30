@@ -76,10 +76,11 @@ public sealed class ReadingGate(ReadingModel model, ILogger logger)
         if (beginning != since || now is null || Receiver(now) != Receiver(first))
         {
             Cancel(ownerId);
+            throw new OperationCanceledException(cancellationToken);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return now!;
+        return now;
     }
 
     private static (string, string?, string?, string?, string) Receiver(ConfiguredLlm llm) =>
