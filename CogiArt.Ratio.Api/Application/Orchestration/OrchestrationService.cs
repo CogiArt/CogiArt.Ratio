@@ -384,7 +384,8 @@ public sealed class OrchestrationService(
         // Only the newest run answers yes, so there is one card.
         var offered = runs[^1].View().Id == view.Id && view.Status is not (OrchestrationRunStatus.Working or OrchestrationRunStatus.AwaitingConfirmation)
             && await OffersAboutMeAsync(runs, state.ConversationId, view, cancellationToken);
-        return view with { Names = ConversationNames.Of(runs), AboutMeOffered = offered };
+        var shown = runs[^1].Id == view.Id ? view : view with { Memory = view.Memory with { Correction = null } };
+        return shown with { Names = ConversationNames.Of(runs), AboutMeOffered = offered };
     }
 
     // At the end of the getting to know: not while Ratio's last message still asks one of the fixed questions.

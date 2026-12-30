@@ -1471,6 +1471,51 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("action_runs", (string)null);
                 });
 
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Drafts.DraftStep", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTime?>("AskedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("asked_utc");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at_utc");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<bool>("MadeRule")
+                        .HasColumnType("boolean")
+                        .HasColumnName("made_rule");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.HasKey("RunId", "OrderId")
+                        .HasName("pk_dictor_draft_steps");
+
+                    b.HasIndex("OwnerId", "OrderId")
+                        .HasDatabaseName("ix_dictor_draft_steps_owner_id_order_id");
+
+                    b.ToTable("dictor_draft_steps", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Habits.MemoryHabit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2421,6 +2466,16 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_action_call_arguments_action_calls_call_id");
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Drafts.DraftStep", b =>
+                {
+                    b.HasOne("CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations.ConversationRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dictor_draft_steps_conversation_runs_run_id");
                 });
 
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Habits.MemoryHabitEvidence", b =>

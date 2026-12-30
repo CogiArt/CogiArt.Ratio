@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Mcp.Tools;
 using CogiArt.Common.Api.McpClient.Run;
+using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Domain.Constants;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -55,17 +56,26 @@ public static class DictorDraftAnswer
             return null;
         }
 
-        var draft = turn[DictorJobProtocol.DraftKey] is JsonObject;
+        var draft = turn[DictorJobProtocol.DraftKey] as JsonObject;
         var question = turn[DictorJobProtocol.QuestionKey];
-        if (draft && question is null)
+        if (draft is not null && question is null)
         {
-            return new DictorDraftResult(DraftNoteKind.Ready, orderId);
+            return new DictorDraftResult(DraftNoteKind.Ready, orderId, TemplateOf(Text(draft[DictorJobProtocol.TemplateKeyKey])));
         }
 
         return turn[DictorJobProtocol.DraftKey] is null && !string.IsNullOrWhiteSpace(Text(question))
             ? new DictorDraftResult(DraftNoteKind.AskedBack, orderId)
             : null;
     }
+
+    private static DraftTemplateKind? TemplateOf(string? key) => key switch
+    {
+        DictorJobProtocol.TemplateOffer => DraftTemplateKind.Offer,
+        DictorJobProtocol.TemplateLetter => DraftTemplateKind.Letter,
+        DictorJobProtocol.TemplateSlides => DraftTemplateKind.Slides,
+        DictorJobProtocol.TemplateSheet => DraftTemplateKind.Sheet,
+        _ => null,
+    };
 
     private static string? Text(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;

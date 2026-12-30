@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Memory;
 
@@ -14,9 +15,10 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// Dose is Normal (a line) or Many (one collecting card) when the conversation has too many proposals for cards; DoseCount is its live number
 /// (the line: waiting proposals not shown as cards; the collecting card: all waiting candidates of the conversation), 0 when there is nothing to show.
 /// SearchSentenceUsed is true when the model made a search sentence from the owner's last messages and the memory was searched with it; the sentence itself is nowhere.
+/// Correction asks whether a change of a draft holds from now on; only the newest run of a conversation shows it.
 /// </summary>
 public sealed record RunMemoryView(
     RunMemoryState State, IReadOnlyList<ActiveItemView> ActiveItems, IReadOnlyList<MemoryCandidateView> Offered,
     IReadOnlyList<MemoryItemView> Stored, bool CapReached, IReadOnlyList<MemoryContradictionView> MayContradict,
     bool Incomplete = false, bool CommandDiscarded = false, bool SelectionCapped = false, bool PastedKeywordsSkipped = false,
-    MemoryDose? Dose = null, int DoseCount = 0, bool SearchSentenceUsed = false);
+    MemoryDose? Dose = null, int DoseCount = 0, bool SearchSentenceUsed = false, CorrectionQuestion? Correction = null);

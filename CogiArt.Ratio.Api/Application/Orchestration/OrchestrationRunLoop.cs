@@ -16,6 +16,7 @@ using CogiArt.Common.Api.McpClient.Store;
 using CogiArt.Common.Api.Preferences;
 using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
+using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
@@ -651,6 +652,13 @@ public sealed class OrchestrationRunLoop(
             }
 
             return;
+        }
+
+        if (state.Toolset.WritesDictorDraft(functionName))
+        {
+            state.NoteDraftStep(new DraftStepSeen(
+                Guid.Parse(draft.OrderId), state.Toolset.TargetOf(functionName).Tool == DictorJobProtocol.ReviseDraft,
+                draft.Kind == DraftNoteKind.Ready, draft.Template));
         }
 
         if (state.Toolset.DraftTargetOf(functionName) is { } target)

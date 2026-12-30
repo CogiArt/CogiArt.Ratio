@@ -2,7 +2,7 @@
 
 /**
  * Application service of Ratio's memory, the HTTP calls of the memory routes: the overview, the owner's decision on a candidate (keep, keep with the owner's own text, reject),
- * changing, withdrawing and deleting an item (a change may carry the owner's kind and keywords), and deleting a rejected candidate. Every change answers with the new overview. The
+ * changing, withdrawing and deleting an item (a change may carry the owner's kind and keywords), deleting a rejected candidate, and the answer to the question after a changed draft. Every change answers with the new overview. The
  * request guard header is added by the app's interceptor.
  * It also holds the number of suggestions that wait for the owner, for the memory's place in the navigation and the start page: the
  * waiting candidates plus the shown guesses and supposed habits. Every overview that passes here sets the candidates, every list of
@@ -18,7 +18,9 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { kcBackgroundContext, KcSessionRestrictionService } from '@cogiart/common/core';
 import { finalize, MonoTypeOperatorFunction, Observable, tap } from 'rxjs';
 import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, LOOK_RECOUNT_INTERVAL_MS, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WAITING_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
+import { CORRECTIONS_SEGMENT } from '../../domain/constants/correction.constants';
 import { waitingSuggestions } from '../../domain/helpers/overview.helper';
+import { CorrectionAnswer } from '../../domain/models/memory/correction-answer.interface';
 import { MemoryChange } from '../../domain/models/memory/memory-change.interface';
 import { MemoryOverview } from '../../domain/models/memory/memory-overview.interface';
 import { MemorySearch } from '../../domain/models/memory/memory-search.interface';
@@ -118,6 +120,10 @@ export class MemoryService {
 
   deleteItem(itemId: string): Observable<MemoryOverview> {
     return this.http.delete<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}`).pipe(this.asCounted());
+  }
+
+  answerCorrection(runId: string, answer: CorrectionAnswer): Observable<MemoryOverview> {
+    return this.http.post<MemoryOverview>(`${MEMORY_PATH}/${CORRECTIONS_SEGMENT}/${runId}`, answer).pipe(this.asCounted());
   }
 
   /** Takes the number of waiting candidates from an overview another route answered with. */

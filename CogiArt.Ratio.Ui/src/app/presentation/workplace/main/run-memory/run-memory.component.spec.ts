@@ -227,4 +227,35 @@ describe('RunMemoryComponent', () => {
       expect(element.querySelector('a')).toBeNull();
     });
   });
+
+  it('asks after a changed draft only under the newest run, and says after the yes what holds and where to take it back', async () => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: [...ratioTestProviders(), provideRouter([])] }).compileComponents();
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    let refreshed = 0;
+    fixture.componentInstance.refresh.subscribe(() => refreshed++);
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, correction: { words: 'Ohne Gruss.', template: null } });
+    fixture.componentRef.setInput('runId', 'run');
+    fixture.detectChanges();
+    expect(element.querySelector('ratio-correction-card')).toBeNull();
+
+    fixture.componentRef.setInput('newest', true);
+    fixture.detectChanges();
+    http.expectOne('/api/memory').flush(memoryOverview());
+    (element.querySelector('.ratio-correction-yes') as HTMLButtonElement).click();
+    http.expectOne('/api/memory/corrections/run').flush(memoryOverview());
+    fixture.detectChanges();
+
+    expect(element.querySelector('ratio-correction-card')).toBeNull();
+    expect(element.querySelector('.ratio-run-memory-holds')?.textContent).toContain('ratio.correction.holds');
+    expect(element.querySelector('.ratio-run-memory-holds-open')).not.toBeNull();
+    expect(refreshed).toBe(1);
+
+    fixture.componentRef.setInput('linkable', false);
+    fixture.detectChanges();
+    expect(element.querySelector('.ratio-run-memory-holds-open')).toBeNull();
+    expect(element.textContent).toContain('ratio.correction.where');
+    http.verify();
+  });
 });

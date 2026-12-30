@@ -1,0 +1,31 @@
+.ratio-correction-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceXs);
+  padding: var(--spaceMd);
+  background: var(--backgroundColorSubCards);
+}
+
+.ratio-correction-words {
+  margin: 0;
+  font-size: var(--fontSizeCardHeader);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ratio-correction-label {
+  margin: 0;
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-correction-error {
+  margin: 0;
+  color: var(--colorInvalid);
+}
+
+.ratio-correction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spaceSm);
+}

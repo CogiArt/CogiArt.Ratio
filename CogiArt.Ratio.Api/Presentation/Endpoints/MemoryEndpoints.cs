@@ -2,6 +2,7 @@
 
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
+using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Habits;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
@@ -22,7 +23,7 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// command); <c>DELETE .../items/{id}</c> a withdrawn item. Every change answers with the new overview. No route calls a model and no
 /// route translates. This route is one of the two places that activate an item (<c>MemoryActivationGuardTests</c>); the owner's yes to a
 /// guess of the weekly reading (<c>POST .../long-turns/guesses/{id}/yes</c>) and to a supposed habit (<c>POST .../habits/{id}/yes</c>) stand
-/// here for that reason. The waiting number also names the shown guesses and habits, apart from the candidates.
+/// here for that reason, and so does the answer to the question after a change of a draft (<c>POST .../corrections/{runId}</c>). The waiting number also names the shown guesses and habits, apart from the candidates.
 /// </summary>
 public static class MemoryEndpoints
 {
@@ -39,6 +40,7 @@ public static class MemoryEndpoints
         RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Item, DeleteItemAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapPost(LongTurnRoutes.Yes, YesAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapPost(HabitRoutes.Yes, HabitYesAsync).WithWriteKind(KcWriteKind.Ordinary));
+        RunEndpointConventions.Owner(app.MapPost(CorrectionRoutes.Answer, AnswerCorrectionAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
 
@@ -133,6 +135,69 @@ public static class MemoryEndpoints
                 HabitId: habitId),
             cancellationToken);
         return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);
+    }
+
+    private static async Task<IResult> AnswerCorrectionAsync(
+        Guid runId, HttpContext http, IMemoryStore memory, DraftStepRecorder steps, OrchestrationRunStore runs, ICurrentOwnerId owner,
+        IOptions<JsonOptions> json, CancellationToken cancellationToken)
+    {
+        var input = await BoundedJsonBody.ReadAsync<CorrectionAnswerInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
+        if (input?.Answer is not { } answer || !Enum.IsDefined(answer) || (answer == CorrectionAnswer.ChangeRule) != input.ItemId.HasValue)
+        {
+            return RunEndpointConventions.BodyInvalid();
+        }
+
+        // Only under the newest run of its conversation the question stands; a window that still shows an older one is too late.
+        if (runs.Find(runId, owner.Value) is not { } run || runs.Conversation(owner.Value, run.ConversationId).LastOrDefault()?.Id != runId
+            || run.TakeCorrection() is not { } question)
+        {
+            return Results.NotFound();
+        }
+
+        var outcome = MemoryOutcome.NotFound;
+        try
+        {
+            outcome = await StoreCorrectionAsync(answer, input, question, memory, owner, cancellationToken);
+        }
+        finally
+        {
+            if (outcome != MemoryOutcome.Done)
+            {
+                run.ReturnCorrection(question);
+            }
+        }
+
+        if (outcome == MemoryOutcome.Done && answer != CorrectionAnswer.OnlyThisTime)
+        {
+            await steps.MadeRuleAsync(run);
+        }
+
+        return await AnswerAsync(outcome, memory, owner, cancellationToken);
+    }
+
+    private static async Task<MemoryOutcome> StoreCorrectionAsync(
+        CorrectionAnswer answer, CorrectionAnswerInput input, CorrectionQuestion question, IMemoryStore memory, ICurrentOwnerId owner,
+        CancellationToken cancellationToken) =>
+        answer switch
+        {
+            CorrectionAnswer.Remember => (await memory.ActivateItemAsync(
+                new MemoryActivation(
+                    owner.Value, MemoryKind.Rule, MemoryQuote.Normalize(input.Text ?? string.Empty), question.Words,
+                    KindOf(input.TextKind) == MessageSegmentKind.Speech ? MemoryItemOrigin.Proposed : MemoryItemOrigin.PastedByCommand,
+                    null, null, null, []),
+                cancellationToken)).Outcome,
+            CorrectionAnswer.ChangeRule => await ChangeRuleAsync(input, memory, owner, cancellationToken),
+            _ => MemoryOutcome.Done,
+        };
+
+    private static async Task<MemoryOutcome> ChangeRuleAsync(
+        CorrectionAnswerInput input, IMemoryStore memory, ICurrentOwnerId owner, CancellationToken cancellationToken)
+    {
+        var active = await memory.ActiveItemsAsync(owner.Value, cancellationToken);
+        return active.Any(item => item.Id == input.ItemId && !item.IsOwnerFact && !MemoryKinds.IsAnchored(item.Kind))
+            ? await memory.ChangeItemAsync(
+                owner.Value, input.ItemId!.Value, MemoryQuote.Normalize(input.Text ?? string.Empty), KindOf(input.TextKind), null, null, cancellationToken)
+            : MemoryOutcome.NotFound;
     }
 
     private static IResult VectorStatus(MemoryVectorStatus status, IEmbeddingModel model) =>

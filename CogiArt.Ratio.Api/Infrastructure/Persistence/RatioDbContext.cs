@@ -5,6 +5,7 @@ using CogiArt.Ratio.Api.Infrastructure.Persistence.Actions;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Memory;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.OpenItems;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Drafts;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Habits;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Promises;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Reading;
@@ -14,7 +15,7 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence;
 
 /// <summary>
 /// Ratio's database context: the library tables of the areas Ratio switches on (<see cref="Areas"/>: preferences, speech, LLM, Auth,
-/// McpClient, the linked side of AppLink and of the shared sign-in; the MCP server, Devices and the AppLink source stay off) and Ratio's own tables: memory (<see cref="MemoryModelConfiguration"/>), conversations, the record of actions, the list "Still open", the weekly reading and the promises.
+/// McpClient, the linked side of AppLink and of the shared sign-in; the MCP server, Devices and the AppLink source stay off) and Ratio's own tables: memory (<see cref="MemoryModelConfiguration"/>), conversations, the record of actions, the list "Still open", the weekly reading, the promises, the supposed habits and the steps on Dictor's drafts.
 /// </summary>
 /// <param name="options">Npgsql with snake_case names (<see cref="RatioDatabaseSetup"/> and <see cref="RatioDbContextFactory"/>)</param>
 public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : DbContext(options)
@@ -33,5 +34,6 @@ public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : D
         ReadingModelConfiguration.Apply(modelBuilder);
         PromiseModelConfiguration.Apply(modelBuilder);
         HabitModelConfiguration.Apply(modelBuilder);
+        DraftStepModelConfiguration.Apply(modelBuilder);
     }
 }

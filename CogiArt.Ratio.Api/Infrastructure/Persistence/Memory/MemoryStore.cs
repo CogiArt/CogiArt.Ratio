@@ -5,6 +5,7 @@ using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Drafts;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Habits;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Reading;
 using Microsoft.EntityFrameworkCore;
@@ -157,7 +158,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         var open = proposals.Where(candidate => candidate.Status == MemoryCandidateStatus.Waiting && candidate.OfferedInConversation == null);
         var free = dose == MemoryDose.Many
             ? 0
-            : MemoryLimits.OffersPerConversation - own.Count(candidate => candidate.OfferedInConversation == conversationId);
+            : MemoryLimits.OffersPerConversation - own.Count(candidate => candidate.OfferedInConversation == conversationId)
+                - await DraftStepCounts.AskedAsync(db, ownerId, conversationId, cancellationToken);
         var order = passProposalIds.ToList();
         var offered = await db.Set<MemoryCandidate>()
             .Where(candidate => candidate.OwnerId == ownerId && candidate.Status == MemoryCandidateStatus.Waiting && commandedIds.Contains(candidate.Id))
@@ -188,7 +190,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new MemoryOffer(offered, leftWithoutCard && dose != MemoryDose.Few ? dose : null);
+        // A question after a changed draft may have taken a place, so also one of few proposals can be left; it then gets the line.
+        return new MemoryOffer(offered, leftWithoutCard ? (dose == MemoryDose.Few ? MemoryDose.Normal : dose) : null);
     }
 
     private static MemoryDose DoseOf(IReadOnlyList<MemoryCandidate> own)

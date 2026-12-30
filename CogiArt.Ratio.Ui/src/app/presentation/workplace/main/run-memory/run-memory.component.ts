@@ -20,14 +20,20 @@
  * @param showDose - False for a run whose line or collecting card a newer run of the conversation shows
  * @param conversationId - The conversation the list on the memory page is for
  * @param linkable - False where the memory page cannot be opened from here; the sentence then names the page instead of asking
+ * @param runId - The run, for the answer to its question after a changed draft
+ * @param newest - True for the last run of the conversation; only there the question after a changed draft is shown
+ * @param question - That question, until it is answered
+ * @param holds - What holds from now on after a yes to it; the line stays with the way to take it back
  * @param decided - Emits after the owner answered a card, so the number is read again
  */
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, linkedSignal, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { CorrectionCardComponent } from '../correction-card/correction-card.component';
 import { MemoryContradictionComponent } from '../memory-contradiction/memory-contradiction.component';
 import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
+import { focusAfterRender } from '../../memory/focus-after-render.helper';
 import { DOSE_MANY, DOSE_NORMAL, ITEM_ACTIVE, MEMORY_CONVERSATION_PARAMETER, MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
 import { MEMORY_URL } from '../../../../domain/constants/app-paths.constants';
@@ -40,7 +46,7 @@ import { RunMemory } from '../../../../domain/models/memory/run-memory.interface
 
 @Component({
   selector: 'ratio-run-memory',
-  imports: [TranslateModule, RouterLink, MemoryCandidateCardComponent, MemoryItemCardComponent, MemoryContradictionComponent],
+  imports: [TranslateModule, RouterLink, MemoryCandidateCardComponent, MemoryItemCardComponent, MemoryContradictionComponent, CorrectionCardComponent],
   templateUrl: './run-memory.component.html',
   styleUrl: './run-memory.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,7 +63,12 @@ export class RunMemoryComponent {
   readonly conversationId = input<string | undefined>(undefined);
   readonly linkable = input(true);
   readonly decided = output<void>();
+  readonly runId = input('');
+  readonly newest = input(false);
   readonly memoryUrl = MEMORY_URL;
+  readonly holds = signal<string | null>(null);
+  private readonly corrected = signal(false);
+  readonly question = computed(() => (this.newest() && !this.corrected() ? (this.memory().correction ?? null) : null));
   readonly dose = computed(() => {
     const { dose, doseCount = 0 } = this.memory();
     if (!this.showDose() || doseCount === 0 || (dose !== DOSE_NORMAL && dose !== DOSE_MANY)) return null;
@@ -118,6 +129,22 @@ export class RunMemoryComponent {
     this.settled.update((settled) => [...settled, ...items]);
     this.refreshStored(overview);
     this.focusLine(hint.storedItemId);
+  }
+
+  holdNow(text: string): void {
+    this.holds.set(text);
+    this.settleCorrection('.ratio-run-memory-holds');
+  }
+
+  onlyOnce(): void {
+    this.declined.set(true);
+    this.settleCorrection('.ratio-run-memory-declined');
+  }
+
+  private settleCorrection(line: string): void {
+    this.corrected.set(true);
+    focusAfterRender(this.host.nativeElement, this.injector, line);
+    this.refresh.emit();
   }
 
   remember(text: string): void {

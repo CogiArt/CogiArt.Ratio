@@ -5,6 +5,7 @@ using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
+using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Memory;
 
@@ -34,6 +35,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private readonly List<CallNoticeView> _callNotices = [];
     private readonly List<CallLineView> _calls = [];
     private readonly List<DraftNoteView> _drafts = [];
+    private readonly List<DraftStepSeen> _draftSteps = [];
+    private CorrectionQuestion? _correction;
     private Dictionary<string, string?>? _names;
     private readonly CancellationTokenSource _cancellation = new();
     private IReadOnlyList<ConnectionNotice> _notices = [];
@@ -473,6 +476,52 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>Notes what the run saw of an order; the first of one order stands, unless only a later one brought a draft.</summary>
+    internal void NoteDraftStep(DraftStepSeen step)
+    {
+        lock (_sync)
+        {
+            var index = _draftSteps.FindIndex(seen => seen.OrderId == step.OrderId);
+            if (index < 0)
+            {
+                _draftSteps.Add(step);
+            }
+            else if (!_draftSteps[index].Ready && step.Ready)
+            {
+                _draftSteps[index] = step with { Revision = _draftSteps[index].Revision };
+            }
+        }
+    }
+
+    /// <summary>What the run saw of Dictor's orders; in memory only, and gone after a restart.</summary>
+    internal IReadOnlyList<DraftStepSeen> DraftSteps()
+    {
+        lock (_sync)
+        {
+            return _draftSteps.ToList();
+        }
+    }
+
+    /// <summary>Takes the question whether a change of a draft holds from now on, so only one answer gets it; null when there is none.</summary>
+    internal CorrectionQuestion? TakeCorrection()
+    {
+        lock (_sync)
+        {
+            var question = _correction;
+            _correction = null;
+            return question;
+        }
+    }
+
+    /// <summary>Puts the question back after an answer that was refused or failed.</summary>
+    internal void ReturnCorrection(CorrectionQuestion question)
+    {
+        lock (_sync)
+        {
+            _correction = question;
+        }
+    }
+
     /// <summary>True when an earlier call of this tool in the run ended with an unknown outcome (it may have run).</summary>
     /// <param name="app">The connection (app) name</param>
     /// <param name="tool">The tool's name in that app</param>
@@ -633,7 +682,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     }
 
     /// <param name="result">What the memory pass came to</param>
-    internal void FinishMemory(MemoryPassResult result)
+    /// <param name="correction">The question about a change of a draft, or null</param>
+    internal void FinishMemory(MemoryPassResult result, CorrectionQuestion? correction)
     {
         lock (_sync)
         {
@@ -651,6 +701,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             _incomplete = result.Incomplete;
             _commandDiscarded = result.CommandDiscarded;
             _leftToAboutMe = result.LeftToAboutMe ?? [];
+            _correction = correction;
         }
     }
 
@@ -790,7 +841,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             var from = Math.Clamp(after, 0, _messages.Count);
-            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped, _dose, SearchSentenceUsed: _searchSentenceUsed);
+            var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped, _dose, SearchSentenceUsed: _searchSentenceUsed, Correction: _correction);
             return new RunView(
                 Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId);
         }
