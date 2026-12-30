@@ -7,7 +7,19 @@
  * @param busy - True while a change is on its way
  * @param failed - True after a change failed
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { KcSectionHeaderComponent } from '@cogiart/common/frame';
@@ -26,6 +38,8 @@ import { uiLanguage } from '../../../shared/ui-language.helper';
 export class PromiseReadingComponent implements OnInit {
   private readonly service = inject(PromisesService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
   private readonly language = uiLanguage();
   private turn = 0;
 
@@ -47,7 +61,12 @@ export class PromiseReadingComponent implements OnInit {
     this.switchTo(on);
   }
 
-  switchTo(on: boolean): void {
+  /** The button goes away with the hint, so the focus moves to the switch once that can take it again. */
+  turnOff(): void {
+    this.switchTo(false, () => afterNextRender(() => this.box()?.nativeElement.focus(), { injector: this.injector }));
+  }
+
+  switchTo(on: boolean, done?: () => void): void {
     this.turn++;
     this.busy.set(true);
     this.failed.set(false);
@@ -58,6 +77,7 @@ export class PromiseReadingComponent implements OnInit {
         next: (state) => {
           this.busy.set(false);
           this.show(state);
+          done?.();
         },
         error: () => {
           this.busy.set(false);

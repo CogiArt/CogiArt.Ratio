@@ -13,11 +13,11 @@
 
   @if (state(); as state) {
     @if (state.halted) {
-      <p id="ratio-promise-halted" class="promise-error">{{ 'ratio.memory.promises.halted' | translate }}</p>
+      <p id="ratio-promise-halted" class="promise-text">{{ 'ratio.memory.promises.halted' | translate }}</p>
     }
 
     <div class="form-check form-switch" kcRefuseHeldKey>
-      <input class="form-check-input" type="checkbox" role="switch" id="ratio-promise-switch" [checked]="state.enabled" [disabled]="busy()"
+      <input #box class="form-check-input" type="checkbox" role="switch" id="ratio-promise-switch" [checked]="state.enabled" [disabled]="busy()"
              (change)="toggle($event)" />
       <label class="form-check-label" for="ratio-promise-switch">{{ 'ratio.memory.promises.switch' | translate }}</label>
     </div>
@@ -44,13 +44,11 @@
       }
     }
 
-    @if (state.enabled || state.lastRoundUtc) {
-      <p id="ratio-promise-zone" class="promise-small">{{ 'ratio.memory.promises.zone' | translate: { zone: state.timeZone } }}</p>
-    }
+    <p id="ratio-promise-zone" class="promise-small">{{ 'ratio.memory.promises.zone' | translate: { zone: state.timeZone } }}</p>
 
     @if (state.hint; as hint) {
-      <p id="ratio-promise-hint" class="promise-error">{{ 'ratio.memory.promises.hint' | translate: { total: hint.total, wrong: hint.wrong } }}</p>
-      <button type="button" id="ratio-promise-turn-off" class="btn btn-secondary btn-sm promise-turn-off" [disabled]="busy()" (click)="switchTo(false)">
+      <p id="ratio-promise-hint" class="promise-text">{{ 'ratio.memory.promises.hint' | translate: { total: hint.total, wrong: hint.wrong } }}</p>
+      <button type="button" id="ratio-promise-turn-off" class="btn btn-secondary btn-sm promise-turn-off" [disabled]="busy()" (click)="turnOff()">
         {{ 'ratio.memory.promises.turn-off' | translate }}
       </button>
     }

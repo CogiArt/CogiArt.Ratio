@@ -36,26 +36,26 @@
         <div class="promised-commands">
           @if (line.end === null) {
             <button type="button" class="btn btn-secondary btn-sm promised-done" [disabled]="busy()"
-                    [attr.aria-label]="('ratio.open-items.done' | translate) + ': ' + line.matter" (click)="decide(line, 'Done')">
+                    [attr.aria-label]="('ratio.open-items.done' | translate) + ': ' + line.matter" (click)="decide($event, line, 'Done')">
               {{ 'ratio.open-items.done' | translate }}
             </button>
             <button type="button" class="btn btn-secondary btn-sm promised-not-needed" [disabled]="busy()"
-                    [attr.aria-label]="('ratio.open-items.not-needed' | translate) + ': ' + line.matter" (click)="decide(line, 'NotNeeded')">
+                    [attr.aria-label]="('ratio.open-items.not-needed' | translate) + ': ' + line.matter" (click)="decide($event, line, 'NotNeeded')">
               {{ 'ratio.open-items.not-needed' | translate }}
             </button>
             <button type="button" class="btn btn-secondary btn-sm promised-no-promise" [disabled]="busy()"
-                    [attr.aria-label]="('ratio.promises.no-promise' | translate) + ': ' + line.matter" (click)="decide(line, 'NoPromise')">
+                    [attr.aria-label]="('ratio.promises.no-promise' | translate) + ': ' + line.matter" (click)="decide($event, line, 'NoPromise')">
               {{ 'ratio.promises.no-promise' | translate }}
             </button>
             @if (!line.kept) {
               <button type="button" class="btn btn-secondary btn-sm promised-keep" [disabled]="busy()" [attr.title]="'ratio.promises.keep-hint' | translate"
-                      [attr.aria-label]="('ratio.promises.keep' | translate) + ': ' + line.matter" (click)="decide(line, 'Keep')">
+                      [attr.aria-label]="('ratio.promises.keep' | translate) + ': ' + line.matter" (click)="decide($event, line, 'Keep')">
                 {{ 'ratio.promises.keep' | translate }}
               </button>
             }
           } @else {
             <button type="button" class="btn btn-secondary btn-sm promised-undo" [disabled]="busy()"
-                    [attr.aria-label]="('ratio.open-items.undo' | translate) + ': ' + line.matter" (click)="decide(line, 'Undo')">
+                    [attr.aria-label]="('ratio.open-items.undo' | translate) + ': ' + line.matter" (click)="decide($event, line, 'Undo')">
               {{ 'ratio.open-items.undo' | translate }}
             </button>
             <span class="promised-meta">{{ 'ratio.promises.undo-hint' | translate }}</span>

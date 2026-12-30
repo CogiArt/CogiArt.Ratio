@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CogiArt.Common.Api.Auth.Maintenance;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Tests.Reading;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -54,6 +55,27 @@ public class PromiseDataApiTests
         await bed.Bed.RestartAsync();
         (await ReadingBed.CountAsync("promises", "matter IS NULL")).ShouldBe(1);
         (await bed.DecideAsync(id, "Undo")).ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task More_than_ten_lines_ended_today_all_stay_until_the_next_day()
+    {
+        var matters = Enumerable.Range(0, PromiseLimits.EndedRowsKept + 2).Select(index => $"line {index}").ToArray();
+        await using var bed = await WithLinesAsync(matters);
+        var first = await bed.LineAsync(matters[0]);
+        foreach (var matter in matters)
+        {
+            await bed.DecideAsync(await bed.LineAsync(matter), "Done");
+        }
+
+        await bed.TidyAsync();
+
+        (await ReadingBed.CountAsync("promises", "matter IS NOT NULL")).ShouldBe(matters.Length);
+        (await bed.DecideAsync(first, "Undo")).ShouldBe(HttpStatusCode.OK);
+        await bed.DecideAsync(first, "Done");
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
+        await bed.TidyAsync();
+        (await ReadingBed.CountAsync("promises")).ShouldBe(PromiseLimits.EndedRowsKept);
     }
 
     [Test]

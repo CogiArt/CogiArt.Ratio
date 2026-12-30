@@ -102,10 +102,9 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
             {
                 row.LastRoundUtc = Now();
                 row.LastNotKept = 0;
-                row.LastLeft = waiting;
             }
 
-            row.LastLeft = Math.Max(0, row.LastLeft - 1);
+            row.LastLeft = waiting - 1;
         }, cancellationToken);
 
     public Task<bool> StoreAsync(

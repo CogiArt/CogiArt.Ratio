@@ -1261,6 +1261,10 @@ Code: `Application/Promises`, `Domain/Promises`,
 
 ## App frame (CogiArt.Common `frame`, submodule pinned `2084b0f`)
 
+- **A new writing route must be opened in the frame too.** The common surface that carries Ratio in its frame (the house app) lets
+  Ratio's writing routes through by a fixed list only; one that is missing answers 404 there, while it works when Ratio is opened on its
+  own and in every test here. So a new or renamed writing route that a page uses goes into that list as well, and the frame is
+  installed before Ratio. Missed on 2026-12-30 for `open-items/{id}/decision`, `memory/long-turns/*` and `promises/*`.
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
   `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with

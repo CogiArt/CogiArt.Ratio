@@ -12,7 +12,7 @@ const DECISION_URL = `${PROMISES_URL}/promise/decision`;
 
 describe('PromisedItemsComponent', () => {
   let fixture: ComponentFixture<PromisedItemsComponent>;
-  let counts: number[];
+  let counts: (number | null)[];
   let vanished: number;
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -83,6 +83,37 @@ describe('PromisedItemsComponent', () => {
     expect(vanished).toBe(1);
   });
 
+  it('ignores the second click of a double click and takes a key press', () => {
+    render(promiseLine());
+    const done = element().querySelector<HTMLButtonElement>('.promised-done')!;
+
+    done.dispatchEvent(new MouseEvent('click', { detail: 2 }));
+    http().expectNone(DECISION_URL);
+    done.dispatchEvent(new MouseEvent('click', { detail: 0 }));
+
+    http().expectOne(DECISION_URL);
+  });
+
+  it('keeps the group while reading again and moves the focus to its heading after a refused click', () => {
+    render(promiseLine());
+    const done = element().querySelector<HTMLButtonElement>('.promised-done')!;
+    done.focus();
+    done.click();
+    http().expectOne(DECISION_URL).flush(null, { status: 404, statusText: 'Not Found' });
+    expect(document.activeElement?.id).toBe('ratio-promised-title');
+    http().expectOne(PROMISES_URL).flush(promiseState());
+    fixture.detectChanges();
+
+    fixture.componentInstance.reload();
+    fixture.detectChanges();
+    expect(element().querySelector('.promised-error')).not.toBeNull();
+    http().expectOne(PROMISES_URL).flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(element().querySelector('.promised-error')).not.toBeNull();
+    expect(counts.at(-1)).toBeNull();
+  });
+
   it('takes an ended line back, says until when that goes, and counts only open ones', () => {
     render(promiseLine({ end: 'Done' }));
 
@@ -116,7 +147,7 @@ describe('PromisedItemsComponent', () => {
     create();
     http().expectOne(PROMISES_URL).flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
-    expect(counts).toEqual([]);
+    expect(counts).toEqual([null]);
 
     click('#ratio-promised-retry');
     http().expectOne(PROMISES_URL).flush(promiseState({ lines: [promiseLine()] }));

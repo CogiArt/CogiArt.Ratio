@@ -41,7 +41,8 @@ describe('PromiseReadingComponent', () => {
     for (const key of ['explanation', 'sensitive', 'limits', 'off-explanation']) {
       expect(element.textContent).toContain(`ratio.memory.promises.${key}`);
     }
-    expect(element.querySelector('#ratio-promise-since, #ratio-promise-last, #ratio-promise-zone, #ratio-promise-halted')).toBeNull();
+    expect(element.querySelector('#ratio-promise-since, #ratio-promise-last, #ratio-promise-halted')).toBeNull();
+    expect(element.querySelector('#ratio-promise-zone')).not.toBeNull();
     http.expectNone((request) => request.method !== 'GET');
   });
 
@@ -90,12 +91,16 @@ describe('PromiseReadingComponent', () => {
     expect(element.querySelector('#ratio-promise-not-kept, #ratio-promise-left, #ratio-promise-hint')).toBeNull();
   });
 
-  it('advises to switch off and switches off with the button', () => {
+  it('advises to switch off, switches off with the button and leaves the focus on the switch', async () => {
     const { fixture, http, element, toggle } = render(promiseState({ ...ON, hint: { total: 6, wrong: 3 } }));
 
+    document.body.appendChild(element);
     element.querySelector<HTMLButtonElement>('#ratio-promise-turn-off')!.click();
     http.expectOne({ method: 'POST', url: `${PROMISES_URL}/off` }).flush(promiseState());
     fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('ratio-promise-switch');
+    element.remove();
 
     expect(toggle().checked).toBe(false);
     expect(element.querySelector('#ratio-promise-hint')).toBeNull();

@@ -4,7 +4,7 @@
  * The group "Promised by you" in "Still open": the promises the daily search found, each with the owner's words and the way to their
  * conversation, ended ones with undo. It reads and writes on its own and shows nothing while there is no line. Matter and words are
  * shown as plain text.
- * @param openCount - The number of open promises, after every answer
+ * @param openCount - The number of open promises, after every answer; null when they could not be read
  * @param vanished - The group vanished after a click while the focus was in it
  */
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, output, signal, viewChild } from '@angular/core';
@@ -34,7 +34,7 @@ export class PromisedItemsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  readonly openCount = output<number>();
+  readonly openCount = output<number | null>();
   readonly vanished = output<void>();
 
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
@@ -52,16 +52,17 @@ export class PromisedItemsComponent {
     this.reload();
   }
 
+  /** An error shown stays until the lines were read, so the group does not vanish meanwhile. */
   reload(): void {
     if (this.busy()) return;
 
-    this.failed.set(false);
-    this.read();
+    this.read(true);
   }
 
   /** A refused click means the line may be gone, so the error stays and the lines are read anew. */
-  protected decide(line: PromiseLine, decision: PromiseDecision): void {
-    if (this.busy()) return;
+  protected decide(event: MouseEvent, line: PromiseLine, decision: PromiseDecision): void {
+    // The second click of a double click would hit the line that moved up. A key press counts no clicks.
+    if (this.busy() || event.detail > 1) return;
 
     this.turn++;
     this.busy.set(true);
@@ -73,6 +74,7 @@ export class PromisedItemsComponent {
         next: (state) => {
           this.busy.set(false);
           const held = this.focusIsHere();
+          this.failed.set(false);
           this.show(state);
           if (!held) return;
           if (state.lines.length === 0) this.vanished.emit();
@@ -81,7 +83,8 @@ export class PromisedItemsComponent {
         error: () => {
           this.busy.set(false);
           this.failed.set(true);
-          this.read();
+          if (this.focusIsHere()) this.heading()?.nativeElement.focus({ preventScroll: true });
+          this.read(false);
         },
       });
   }
@@ -98,17 +101,21 @@ export class PromisedItemsComponent {
     return formatDay(value, this.language());
   }
 
-  private read(): void {
+  private read(clearsError: boolean): void {
     const turn = ++this.turn;
     this.service
       .read()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (state) => {
-          if (turn === this.turn) this.show(state);
+          if (turn !== this.turn) return;
+          if (clearsError) this.failed.set(false);
+          this.show(state);
         },
         error: () => {
-          if (turn === this.turn) this.failed.set(true);
+          if (turn !== this.turn) return;
+          this.failed.set(true);
+          this.openCount.emit(null);
         },
       });
   }
