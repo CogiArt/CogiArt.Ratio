@@ -3,6 +3,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Habits;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
@@ -200,6 +201,8 @@ public class PromiseHelpRunApiTests
         sent.Select(ScriptedLlm.Describe).ShouldAllBe(text => !text.Contains("PREPARED-MARKER"));
         (await ReadingBed.CountAsync("memory_items")).ShouldBe(0);
         MemoryMeaningQuery.Of([[new MessageSegment(MessageSegmentKind.Pasted, Prepared)]]).Newest.ShouldBeEmpty();
+        // Without own words the question whether a changed draft holds from now on does not come (Pasted_words_alone_bring_no_question).
+        CorrectionWords.Of([new MessageSegment(MessageSegmentKind.Pasted, Prepared)]).ShouldBeEmpty();
     }
 
     private static async Task<JsonElement> HelpAsync(PromiseBed bed, Guid id, Guid? continued = null)
