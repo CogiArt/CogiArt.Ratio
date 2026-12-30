@@ -82,8 +82,9 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    `RunMessageView.Text`, all parts joined, carry heard text without naming it), `HeardSegmentsApiTests`, `HeardReadersTests`,
    `HeardMemoryPassTests`, `HeardCandidateColumnTests`.
    **Known limits:** the model is not told that a sentence was heard and takes a number in it as the owner's (a writing card still
-   shows the values); facts about the owner are not capped; the copy of a card in an earlier run keeps the quote and mark it had
-   when that pass ended.
+   shows the values); facts about the owner are not capped; a new card whose quote is typed stays unmarked although "this" in it may
+   point at heard words; a failed or invalid answer of the pass model discards everything silently, commands included, with or
+   without heard text.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
@@ -707,14 +708,16 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the always-on items and the anchored items selected by the owner's speech (see "Memory, stage 2"), never one of origin `PastedByCommand`; a proposal
   whose `replacesItemId` points at an unlisted item is discarded. **With heard text anywhere in the conversation the pass only
   proposes** (also when the heard message was cut from the input for length): nothing is stored or accepted, and an explicit command
-  there always ends visibly in the same run. Its card is offered at once whatever the dose (it counts into the two places of the
+  there ends visibly in the same run, with three exceptions: a text that is active already, a failed or invalid model answer, and a
+  fact about the owner that goes to "About me", where only that card's own offer shows it. Its card is offered at once whatever the dose (it counts into the two places of the
   conversation; the other proposals keep the dose); a waiting proposal with the same text, of this or another conversation, is
-  offered again instead of a second row; after a rejection or withdrawal a new card comes only when the command's quote stands in
+  offered again instead of a second row, with its mark and quote unchanged; after a rejection or withdrawal a new card comes only when the command's quote stands in
   typed or dictated speech of the newest message, else the pass says that it could not note it; a text that is active already stays
-  silent, as without heard text. **Heard mark of a proposal** (`memory_candidates.heard`, migration `MemoryCandidateHeard`, not null,
+  silent, as without heard text. Pasted cards are the exception to the rejection rule: a command about pasted text makes its card
+  also after a rejection. **Heard mark of a proposal** (`memory_candidates.heard`, migration `MemoryCandidateHeard`, not null,
   default false in the database so an older version still inserts): true when the quote of a `Proposed` candidate does not stand in
-  a speech segment of the newest message (a quote across both counts as heard); a later typed or dictated sentence that says the
-  same takes the mark off and becomes the quote, never the other way; pasted cards and items have no mark. Otherwise a command in speech is
+  a speech segment of the newest message (a quote across both counts as heard); the mark and quote of a waiting card never change;
+  pasted cards and items have no mark. Otherwise a command in speech is
   stored active at once (origin `OwnerCommand`); a command about pasted text becomes a card with the pasted text verbatim (empty above
   300 characters, origin `PastedByCommand`), offered at once; anything else becomes a waiting candidate. **Dose of the cards (2026-12-29,
   owner):** the offer step (`OfferAsync`, inside the owner lock) counts the conversation's proposals (origin `Proposed`, no owner fact, any

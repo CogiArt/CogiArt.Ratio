@@ -7,6 +7,10 @@ using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Tests.Integration;
 using CogiArt.Ratio.Tests.Orchestration;
+using CogiArt.Common.Api.AboutMe;
+using CogiArt.Common.Api.AppLink.Linked;
+using CogiArt.Common.Api.Llm.Providers;
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -104,25 +108,71 @@ public class HeardMemoryPassTests
         await CandidateCountAsync(1);
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task Typed_words_take_the_mark_off_a_waiting_heard_proposal(bool command)
+    [Test]
+    public async Task A_typed_command_offers_the_waiting_heard_card_again_with_its_mark_and_sentence()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         Script(bed, Entry("Rule", "Keep answers short.", "immer kurz sagt er", false));
         var waiting = (await PassAsync(bed, [[Heard("immer kurz sagt er")]])).Offered.ShouldHaveSingleItem();
-        waiting.Heard.ShouldBeTrue();
-        Script(bed, Entry("Rule", "Keep answers short.", "ja immer kurz", command));
+        Script(bed, Entry("Rule", "Keep answers short.", "merk dir das", true));
 
-        var result = await PassAsync(bed, [[Heard("immer kurz sagt er")], [Speech("ja immer kurz")]]);
+        var result = await PassAsync(bed, [[Heard("immer kurz sagt er")], [Speech("merk dir das")]]);
 
+        var offered = result.Offered.ShouldHaveSingleItem();
+        (offered.Id, offered.Heard, offered.OriginQuote).ShouldBe((waiting.Id, true, "immer kurz sagt er"));
         var card = await CandidateAsync(waiting.Id);
-        card.Heard.ShouldBeFalse();
-        card.OriginQuote.ShouldBe("ja immer kurz");
-        result.Offered.Select(offered => (offered.Id, offered.Heard, offered.OriginQuote))
-            .ShouldBe(command ? [(waiting.Id, false, "ja immer kurz")] : []);
-        (await OverviewAsync(bed)).Candidates.ShouldHaveSingleItem().Heard.ShouldBeFalse();
+        (card.Heard, card.OriginQuote).ShouldBe((true, "immer kurz sagt er"));
+        await CandidateCountAsync(1);
         await NoActiveItemAsync();
+    }
+
+    [Test]
+    public async Task A_failed_offer_of_a_waiting_card_ends_as_a_partial_result()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, Entry("Rule", "Keep answers short.", "bitte immer kurz", false));
+        await PassAsync(bed, [[Speech("bitte immer kurz")]]);
+        Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
+
+        var result = await PassWithFailingOfferAsync(bed, [[Heard("merk dir: kurz")]]);
+
+        result.Incomplete.ShouldBeTrue();
+        result.State.ShouldBe(RunMemoryState.Done);
+    }
+
+    [Test]
+    public async Task A_failed_offer_still_says_that_a_command_could_not_be_noted()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        Script(bed, Entry("Rule", "Keep answers short.", "bitte immer kurz", false));
+        var card = (await PassAsync(bed, [[Speech("bitte immer kurz")]])).Offered.ShouldHaveSingleItem();
+        await RejectAsync(bed, card.Id);
+        Script(bed, Entry("Rule", "Keep answers short.", "merk dir: kurz", true));
+
+        var result = await PassWithFailingOfferAsync(bed, [[Heard("merk dir: kurz")]]);
+
+        result.CommandDiscarded.ShouldBeTrue();
+        result.Incomplete.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Asking_again_adds_nothing_for_an_active_text()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedRuleAsync(bed, "Keep answers short.");
+
+        (await AskAgainAsync(bed, "Keep answers short.")).ShouldBeNull();
+        await CandidateCountAsync(0);
+    }
+
+    [Test]
+    public async Task Asking_again_gives_back_the_card_that_waits_with_that_text()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var first = await AskAgainAsync(bed, "Keep answers short.");
+
+        (await AskAgainAsync(bed, "keep answers  SHORT.")).ShouldNotBeNull().Id.ShouldBe(first!.Id);
+        await CandidateCountAsync(1);
     }
 
     [TestCase(true)]
@@ -343,6 +393,32 @@ public class HeardMemoryPassTests
         card.Origin.ShouldBe(MemoryCandidateOrigin.Proposed);
         card.Heard.ShouldBeTrue();
         await NoActiveItemAsync();
+    }
+
+    private static async Task<MemoryPassResult> PassWithFailingOfferAsync(
+        OrchestrationTestBed bed, IReadOnlyList<IReadOnlyList<MessageSegment>> messages)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var pass = new MemoryPass(
+            new ActivateThenFailMemoryStore(services.GetRequiredService<IMemoryStore>()), services.GetRequiredService<ILlmProviderFactory>(),
+            services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IAboutMeReader>(), services.GetRequiredService<AppLinkPairingService>(),
+            services.GetRequiredService<ILogger<MemoryPass>>());
+        return await pass.RunAsync(new MemoryPassRequest(SingleOwnerId.OwnerId, Conversation, messages), CancellationToken.None);
+    }
+
+    private static async Task<MemoryCandidate?> AskAgainAsync(OrchestrationTestBed bed, string text)
+    {
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var now = DateTime.UtcNow;
+        return await scope.ServiceProvider.GetRequiredService<IMemoryStore>().AskAgainAsync(
+            new MemoryCandidate
+            {
+                Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Rule, ProposedText = text, OriginQuote = "merk dir",
+                Origin = MemoryCandidateOrigin.Proposed, ConversationId = Conversation, Status = MemoryCandidateStatus.Waiting,
+                CreatedUtc = now, ExpiresUtc = now.AddDays(MemoryLimits.CandidateExpiryDays),
+            },
+            CancellationToken.None);
     }
 
     private static async Task ProposeAsync(OrchestrationTestBed bed, int count)

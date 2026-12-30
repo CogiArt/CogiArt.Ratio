@@ -72,7 +72,6 @@ public class HeardTextGuardTests
         "Application/Memory/MemoryCandidateView.cs",
         "Domain/Memory/MemoryCandidate.cs",
         "Infrastructure/Persistence/Memory/MemoryModelConfiguration.cs",
-        "Infrastructure/Persistence/Memory/MemoryStore.cs",
     ];
 
     [Test]

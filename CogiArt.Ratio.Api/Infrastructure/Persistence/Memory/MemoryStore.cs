@@ -116,26 +116,27 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return texts.Any(known => string.Equals(MemoryQuote.DuplicateKey(known), key, StringComparison.Ordinal));
     }
 
-    public Task<MemoryCandidate> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
-        locks.RunAsync(candidate.OwnerId, () => InsertCandidateAsync(candidate, cancellationToken), cancellationToken);
+    public Task<MemoryCandidate?> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
+        locks.RunAsync(candidate.OwnerId, () => AskAgainCoreAsync(candidate, cancellationToken), cancellationToken);
 
-    public Task MarkTypedAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken) =>
-        locks.RunAsync(ownerId, () => MarkTypedCoreAsync(ownerId, candidateId, quote, cancellationToken), cancellationToken);
-
-    private async Task<bool> MarkTypedCoreAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken)
+    private async Task<MemoryCandidate?> AskAgainCoreAsync(MemoryCandidate candidate, CancellationToken cancellationToken)
     {
-        ForgetUnchanged<MemoryCandidate>();
-        var candidate = await db.Set<MemoryCandidate>().SingleOrDefaultAsync(
-            row => row.Id == candidateId && row.OwnerId == ownerId && row.Status == MemoryCandidateStatus.Waiting && row.Heard, cancellationToken);
-        if (candidate is null)
+        await ExpireAsync(candidate.OwnerId, cancellationToken);
+        var activeTexts = await db.Set<MemoryItem>().AsNoTracking()
+            .Where(item => item.OwnerId == candidate.OwnerId && item.Status == MemoryItemStatus.Active)
+            .Select(item => item.Text)
+            .ToListAsync(cancellationToken);
+        if (activeTexts.Any(text => SameText(text, candidate.ProposedText)))
         {
-            return false;
+            return null;
         }
 
-        candidate.Heard = false;
-        candidate.OriginQuote = quote;
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+        var waiting = await db.Set<MemoryCandidate>().AsNoTracking()
+            .Where(row => row.OwnerId == candidate.OwnerId && row.Status == MemoryCandidateStatus.Waiting)
+            .OrderBy(row => row.CreatedUtc).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        return waiting.FirstOrDefault(row => SameText(row.ProposedText, candidate.ProposedText))
+            ?? await InsertCandidateAsync(candidate, cancellationToken);
     }
 
     public Task<MemoryOffer> OfferAsync(

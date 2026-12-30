@@ -45,9 +45,9 @@ public sealed class OrchestrationService(
     /// without text are dropped; the message needs one segment with text and at most <see cref="RatioOrchestrationOptions.MaxMessageChars"/>
     /// characters in all segments together. The first run's id is the conversation id; a continued run keeps the conversation of the
     /// run it continues. A closed run cannot be continued (answered like an unknown one). Refused while a run of the owner waits for a confirmation card; checked under the owner's work gate, which every
-    /// change to waiting happens under. The model gets speech, heard and unclassified text as they are and every other pasted segment wrapped (<see cref="PastedTextWrapper"/>);
-    /// heard text is a request of the owner and so does not mark the conversation as foreign,
+    /// change to waiting happens under. The model gets speech, heard and unclassified text as they are and every other pasted segment wrapped (<see cref="PastedTextWrapper"/>),
     /// so a request in the old shape (one unclassified segment, already trimmed) reaches the model exactly as before.
+    /// Heard text is a request of the owner and so does not mark the conversation as foreign.
     /// </summary>
     /// <param name="segments">The owner's segments in order</param>
     /// <param name="continueRunId">An earlier run whose conversation the model gets as history, or null</param>

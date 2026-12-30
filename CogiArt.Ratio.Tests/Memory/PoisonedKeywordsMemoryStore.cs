@@ -38,11 +38,8 @@ internal sealed class PoisonedKeywordsMemoryStore(IMemoryStore inner) : IMemoryS
     public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
         inner.AddCandidateAsync(candidate, cancellationToken);
 
-    public Task<MemoryCandidate> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
+    public Task<MemoryCandidate?> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
         inner.AskAgainAsync(candidate, cancellationToken);
-
-    public Task MarkTypedAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken) =>
-        inner.MarkTypedAsync(ownerId, candidateId, quote, cancellationToken);
 
     public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, IReadOnlyList<Guid> commandedIds, CancellationToken cancellationToken) =>
         inner.OfferAsync(ownerId, conversationId, passProposalIds, commandedIds, cancellationToken);

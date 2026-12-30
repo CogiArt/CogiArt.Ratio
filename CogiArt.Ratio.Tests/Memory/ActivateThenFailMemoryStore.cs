@@ -35,11 +35,8 @@ internal sealed class ActivateThenFailMemoryStore(IMemoryStore inner) : IMemoryS
     public Task<MemoryCandidate?> AddCandidateAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
         inner.AddCandidateAsync(candidate, cancellationToken);
 
-    public Task<MemoryCandidate> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
-        Task.FromException<MemoryCandidate>(new InvalidOperationException(Broken));
-
-    public Task MarkTypedAsync(int ownerId, Guid candidateId, string quote, CancellationToken cancellationToken) =>
-        Task.FromException(new InvalidOperationException(Broken));
+    public Task<MemoryCandidate?> AskAgainAsync(MemoryCandidate candidate, CancellationToken cancellationToken) =>
+        Task.FromException<MemoryCandidate?>(new InvalidOperationException(Broken));
 
     public Task<MemoryOffer> OfferAsync(int ownerId, Guid conversationId, IReadOnlyList<Guid> passProposalIds, IReadOnlyList<Guid> commandedIds, CancellationToken cancellationToken) =>
         Task.FromException<MemoryOffer>(new InvalidOperationException(Broken));

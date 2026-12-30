@@ -114,7 +114,7 @@ public sealed class MemoryPass(
             var offer = await memory.OfferAsync(request.OwnerId, request.ConversationId, proposals.Written, proposals.Asked, cancellationToken);
             return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose, LeftToAboutMe: leftToAboutMe);
         }
-        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Written.Count > 0 || leftToAboutMe.Count > 0)
+        catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Written.Count > 0 || proposals.Asked.Count > 0 || leftToAboutMe.Count > 0 || commandDiscarded)
         {
             logger.LogWarning("Memory pass: failed after storing ({ExceptionType})", exception.GetType().Name);
             return new MemoryPassResult(RunMemoryState.Done, cards, stored, capReached, mayContradict, Incomplete: true, CommandDiscarded: commandDiscarded, LeftToAboutMe: leftToAboutMe);
@@ -229,7 +229,6 @@ public sealed class MemoryPass(
 
         var key = MemoryQuote.DuplicateKey(entry.Text);
         var waiting = proposals.Waiting(key);
-        await MarkTypedAsync(request, input, entry, waiting, cancellationToken);
         var asks = AsksByCard(input, entry, proposals, key);
         if (asks && waiting is not null)
         {
@@ -289,7 +288,6 @@ public sealed class MemoryPass(
 
         var key = MemoryQuote.DuplicateKey(text);
         var waiting = proposals.Waiting(key);
-        await MarkTypedAsync(request, input, entry, waiting, cancellationToken);
         var asks = AsksByCard(input, entry, proposals, key);
         if (asks && waiting is not null)
         {
@@ -323,16 +321,6 @@ public sealed class MemoryPass(
     private static bool StandsTyped(MemoryPassInput input, MemoryPassEntry entry) =>
         input.CurrentTyped.Any(typed => MemoryQuote.Occurs(entry.Quote, typed, entry.AboutOwner ? MemoryLimits.FactQuoteMinChars : MemoryLimits.QuoteMinChars));
 
-    private async Task MarkTypedAsync(
-        MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, MemoryCandidate? waiting, CancellationToken cancellationToken)
-    {
-        if (waiting is { Heard: true } && StandsTyped(input, entry))
-        {
-            await memory.MarkTypedAsync(request.OwnerId, waiting.Id, entry.Quote, cancellationToken);
-            waiting.Heard = false;
-        }
-    }
-
     /// <param name="asks">The owner asked for a card: typed words bring one even for a text rejected or withdrawn before, heard words never</param>
     /// <returns>Whether a proposal was written</returns>
     private async Task<bool> ProposeAsync(MemoryCandidate candidate, bool asks, MemoryPassProposals proposals, CancellationToken cancellationToken)
@@ -344,7 +332,11 @@ public sealed class MemoryPass(
             return false;
         }
 
-        proposals.Wrote(proposal);
+        if (proposal.Id == candidate.Id)
+        {
+            proposals.Wrote(proposal);
+        }
+
         if (asks)
         {
             proposals.Asked.Add(proposal.Id);
