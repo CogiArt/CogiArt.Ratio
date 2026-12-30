@@ -71,7 +71,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    speech. Remembered items stand in the system prompt after the hard rules and never lift one. Guards: `MemoryPassInputGuardTests`,
    `MemoryActivationGuardTests`, `SystemPromptMemoryBlockTests`, `MemoryMigrationGuardTests` (no `vector` in the main context),
    `VectorMigrationGuardTests` (no extension created by Ratio anywhere; see "Memory, meaning search").
-   Heard text (conversation mode: sent without the owner having seen it, possibly another voice) is a request of the owner, but never his confirmed word. It is stored as Pasted with the mark `heard`, so every reader that does not name it treats it as foreign. It may steer the selection, the search sentence, the prefill of "About me" and the pass, which only proposes cards from it. It never activates, replaces or accepts an item, never answers a confirmation, never sends or deletes, and is left out of the weekly reading. A spoken yes never answers a card or a question of Ratio that would store, send or delete something.
+   Heard text (conversation mode: sent without the owner having seen it, possibly another voice) is a request of the owner, but never his confirmed word. It is stored as Pasted with the mark `heard`, so every reader that does not name it treats it as foreign. It may steer the selection, the search sentence, the prefill of "About me" and the pass, which only proposes cards from it. It never activates, replaces or accepts an item, never answers a confirmation, never sends or deletes, and is left out of the weekly reading. A spoken yes never answers a card or a question of Ratio that would store, send or delete something. The UI side is described under "Conversation mode".
    Where this rule and the memory and reading sections say the owner's speech, the selection, the search by meaning, the search
    sentence, the prefill, the pass input and the conversation list's first line also take heard text; the weekly reading, the direct
    command and the record of actions (where its values count as pasted) do not. A card from heard text is an ordinary proposal
@@ -88,12 +88,6 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
-   **Heard text** (conversation mode: sent without the owner having seen it, possibly another voice) is a request of the owner, but
-   never his confirmed word. It is stored as `Pasted` with the mark `heard`, so every reader that does not name it treats it as
-   foreign. It may steer the selection, the search sentence, the prefill of "About me" and the pass, which only proposes cards from
-   it. It never activates, replaces or accepts an item, never answers a confirmation, never sends or deletes, and is left out of the
-   weekly reading. A spoken yes never answers a card or a question of Ratio that would store, send or delete something. The UI side
-   is described under "Conversation mode"; the server side is the server's.
    **First of two further readers, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
    default, only the owner turns it on), a background reading sends the owner's own speech of answered runs from several
    conversations to the model of the memory pass, at most one reading in seven days (how often one message can go: "Weekly reading"). A message with any segment
