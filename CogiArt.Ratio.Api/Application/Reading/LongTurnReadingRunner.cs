@@ -218,9 +218,9 @@ public sealed class LongTurnReadingRunner(
                 proposals.Where(proposal => present.Contains(proposal.RunId)), GuessReader.Live(stored, evidence, present), active);
             var answer = await AskAsync(
                 reading, receiver, ReadingInstructions.SecondQuestion,
-                SecondQuestionCall.Question(GuessSentence.Of(matter.Turn, matter.Matter), message.Text, entries),
+                SecondQuestionCall.Question(GuessSentence.Of(matter.Turn, matter.Matter), [message.Text], entries),
                 ReadingLimits.SecondMaxOutputTokens, ReadingLimits.SecondTimeoutSeconds, cancellationToken);
-            switch (SecondQuestionCall.Read(answer, entries.Count))
+            switch (SecondQuestionCall.Read(answer, 1, entries.Count))
             {
                 case SecondVerdict.Clear:
                     proposals.Add(new GuessProposal(matter.Matter, matter.Turn, message.RunId, message.ConversationId));

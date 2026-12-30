@@ -29,6 +29,7 @@ public partial class FrameWriteRouteGuardTests
     [
         "DELETE /api/conversations/{id}",
         "DELETE /api/memory/candidates/{id}",
+        "DELETE /api/memory/habits",
         "DELETE /api/memory/items/{id}",
         "DELETE /api/memory/long-turns/guesses",
         "DELETE /api/speech/glossary/{id}",
@@ -36,6 +37,10 @@ public partial class FrameWriteRouteGuardTests
         "POST /api/app-link/sign-in/start",
         "POST /api/conversations/{id}/about-me",
         "POST /api/memory/candidates/{id}/decision",
+        "POST /api/memory/habits/off",
+        "POST /api/memory/habits/on",
+        "POST /api/memory/habits/{id}/no",
+        "POST /api/memory/habits/{id}/yes",
         "POST /api/memory/items/{id}/withdraw",
         "POST /api/memory/long-turns/guesses/{id}/no",
         "POST /api/memory/long-turns/guesses/{id}/yes",

@@ -1471,6 +1471,149 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("action_runs", (string)null);
                 });
 
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Habits.MemoryHabit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("DeclinedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("declined_utc");
+
+                    b.Property<DateTime>("FoundUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("found_utc");
+
+                    b.PrimitiveCollection<List<string>>("Keywords")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("keywords");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Missed")
+                        .HasColumnType("integer")
+                        .HasColumnName("missed");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Sentence")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("sentence");
+
+                    b.Property<string>("ShownSentence")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("shown_sentence");
+
+                    b.Property<DateTime?>("ShownUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("shown_utc");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_memory_habits");
+
+                    b.HasIndex("OwnerId", "State")
+                        .HasDatabaseName("ix_memory_habits_owner_id_state");
+
+                    b.ToTable("memory_habits", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_memory_habits_declined_is_bare", "state <> 'Declined' OR (shown_sentence IS NULL AND kind IS NULL AND cardinality(keywords) = 0 AND declined_utc IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_memory_habits_shown_has_sentence", "state <> 'Waiting' OR (shown_utc IS NULL) = (shown_sentence IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Habits.MemoryHabitEvidence", b =>
+                {
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("habit_id");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.HasKey("HabitId", "RunId")
+                        .HasName("pk_memory_habit_evidence");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_memory_habit_evidence_run_id");
+
+                    b.ToTable("memory_habit_evidence", (string)null);
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Habits.MemoryHabitSwitch", b =>
+                {
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTime?>("LastCompletedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_completed_utc");
+
+                    b.Property<int>("LastLeftOut")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_left_out");
+
+                    b.Property<int>("LastMessages")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_messages");
+
+                    b.Property<int>("LastNamed")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_named");
+
+                    b.Property<int>("LastNotKept")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_not_kept");
+
+                    b.Property<DateTime?>("LastRoundUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_round_utc");
+
+                    b.Property<DateTime?>("OwnerCreatedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owner_created_utc");
+
+                    b.Property<DateTime?>("SinceUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("since_utc");
+
+                    b.Property<DateTime?>("StoppedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stopped_utc");
+
+                    b.PrimitiveCollection<List<bool>>("WrongAnswers")
+                        .IsRequired()
+                        .HasColumnType("boolean[]")
+                        .HasColumnName("wrong_answers");
+
+                    b.HasKey("OwnerId")
+                        .HasName("pk_memory_habit_switches");
+
+                    b.ToTable("memory_habit_switches", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Memory.MemoryCandidate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2229,6 +2372,23 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_action_call_arguments_action_calls_call_id");
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Habits.MemoryHabitEvidence", b =>
+                {
+                    b.HasOne("CogiArt.Ratio.Api.Domain.Habits.MemoryHabit", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_memory_habit_evidence_memory_habits_habit_id");
+
+                    b.HasOne("CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations.ConversationRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_memory_habit_evidence_conversation_runs_run_id");
                 });
 
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Promises.Promise", b =>

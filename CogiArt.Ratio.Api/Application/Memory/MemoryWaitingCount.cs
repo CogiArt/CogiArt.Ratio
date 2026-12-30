@@ -7,4 +7,5 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// </summary>
 /// <param name="Count">The waiting candidates of the owner, the ones the memory page lists as waiting</param>
 /// <param name="Guesses">The guesses of the weekly reading that are shown</param>
-public sealed record MemoryWaitingCount(int Count, int Guesses = 0);
+/// <param name="Habits">The supposed habits that are shown</param>
+public sealed record MemoryWaitingCount(int Count, int Guesses = 0, int Habits = 0);
