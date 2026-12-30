@@ -1350,6 +1350,8 @@ Shipped off.
   tool switched off (`POST api/connections/{id}/switch-off`, `POST api/connections/tools/{id}/switch-off`, `ConnectionSwitchEndpoints`),
   after a question in the card, because switching on is not possible there; a call that waits for the owner's click then no longer runs;
   switching on, adding, name, address, token and delete stay on Ratio's own page, and the library's `PUT` routes are not passed on.
+  The question goes when a reading shows its connection or tool off already, a check gives the focus back to its command, and after a
+  switch-off the settings page makes the library's record card anew, because that card reads only once.
   Check and tool refresh of a switched off connection answer a shared page as a step of the own page (`FramedCheckGuard`). The card is
   `ratio-framed-connections-card`; tests `ConnectionSwitchApiTests` and `framed-connections-card.component.spec.ts`.
 - The deletion of the record of actions (`DELETE api/memory/record`) is closed there on purpose: inside a frame the memory page shows

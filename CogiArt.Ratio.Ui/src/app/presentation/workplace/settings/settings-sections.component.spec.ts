@@ -73,4 +73,27 @@ describe('the sections of the settings page', () => {
     expect(element().querySelector('input[type=password]')).toBeNull();
     opened.mockRestore();
   });
+
+  it('inside a frame reads the record of tool calls again after a switch-off', () => {
+    render(true);
+    const http = TestBed.inject(HttpTestingController);
+    const records = (): number => http.match((request) => request.method === 'GET' && request.url.includes('/mcp-client/audit')).length;
+    const press = (selector: string): void => {
+      element().querySelector<HTMLButtonElement>(`#ratio-framed-connections-card ${selector}`)!.click();
+      fixture.detectChanges();
+    };
+    http
+      .match((request) => request.method === 'GET' && request.url.endsWith('/mcp-client/connections'))
+      .forEach((request) => request.flush([{ id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok' }]));
+    fixture.detectChanges();
+    expect(records()).toBe(1);
+
+    press('.connection-off');
+    press('.switch-off-confirm');
+    expect(records()).toBe(0);
+    http.expectOne((request) => request.method === 'POST' && request.url.endsWith('/connections/c1/switch-off')).flush(null);
+    fixture.detectChanges();
+
+    expect(records()).toBe(1);
+  });
 });

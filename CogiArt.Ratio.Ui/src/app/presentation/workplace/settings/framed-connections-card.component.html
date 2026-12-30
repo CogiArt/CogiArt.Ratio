@@ -13,7 +13,7 @@
             }
             <span class="connection-commands">
               @if (connection.enabled) {
-                <button kcIconCommand type="button" class="connection-test" [disabled]="busy()" [label]="'mcp-client.test-label' | translate: { name: connection.name }" (click)="test(connection.id)">
+                <button kcIconCommand type="button" class="connection-test" [disabled]="busy()" [label]="'mcp-client.test-label' | translate: { name: connection.name }" (click)="test(connection.id, $event)">
                   <fa-icon [icon]="icons.test" aria-hidden="true" />
                 </button>
               }
@@ -55,7 +55,7 @@
                   }
                 </ul>
                 @if (connection.enabled) {
-                  <button kcIconCommand type="button" class="connection-refresh" [disabled]="busy()" [label]="'mcp-client.refresh-label' | translate" (click)="refresh(connection.id)">
+                  <button kcIconCommand type="button" class="connection-refresh" [disabled]="busy()" [label]="'mcp-client.refresh-label' | translate" (click)="refresh(connection.id, $event)">
                     <fa-icon [icon]="icons.refresh" aria-hidden="true" />
                   </button>
                 }
@@ -80,7 +80,7 @@
 
 <ng-template #question>
   @if (asking(); as asked) {
-    <div class="switch-off-question" role="group" aria-labelledby="ratio-switch-off-question" (keydown.escape)="keepOn($event)">
+    <div class="switch-off-question" role="group" aria-labelledby="ratio-switch-off-question">
       <p id="ratio-switch-off-question">{{ 'ratio.framed-connections.switch-off-question' | translate: { name: asked.name } }}</p>
       <button type="button" class="btn btn-primary btn-sm switch-off-confirm" [disabled]="busy()" (click)="switchOff()">
         {{ 'ratio.framed-connections.switch-off' | translate }}

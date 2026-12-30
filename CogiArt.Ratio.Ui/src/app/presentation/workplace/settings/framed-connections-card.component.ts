@@ -4,24 +4,27 @@
  * The connected apps as they show inside a frame around several apps: name, the status of the last check and whether it is off, without
  * any part of a token or an address. Here a connection is checked, its tools are shown and read again, and it or one tool is switched
  * off. Everything else (switching on, adding, name, address, token, delete) is done on Ratio's own page. A switched off connection is
- * not checked from here. Switching off asks first, in the card itself, because switching on again is not possible here. When the list cannot be read, the card holds only the sentence that says where it is managed.
+ * not checked from here. Switching off asks first, in the card itself, because switching on again is not possible here; the
+ * question goes when what it asks about turns out to be off already. The focus never falls back to the page: after a check it returns to
+ * its command. When the list cannot be read, the card holds only the sentence that says where it is managed.
  * @param connections - The connections; null before they are read and when reading failed
  * @param openId - The connection whose tools are shown, or null
  * @param tools - The tools of that connection; null while they are read
  * @param asking - The connection or tool the card asks about before it switches it off, or null
+ * @param switchedOff - Says that a connection or a tool was switched off
  * @param busy - A write is on its way, so no second one starts
  * @param failed - The last write was refused or did not arrive
  */
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, OnInit, afterNextRender, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, OnInit, afterNextRender, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KC_API_BASE, KcIconCommandDirective, safeWebAddress } from '@cogiart/common/core';
 import { KC_FRAME_OUTSIDE, KcOwnPageNoteComponent, KcSettingsCardComponent } from '@cogiart/common/frame';
 import { DataMcpClientService, MCP_CLIENT_ICONS, MCP_CLIENT_OTHER_STATUS_KEY, MCP_CLIENT_POLICY_KEYS, MCP_CLIENT_STATUS_KEYS, McpClientConnection, McpClientConnectionStatus, McpClientTool } from '@cogiart/common/mcp-client';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { TranslateModule } from '@ngx-translate/core';
-import { catchError, Observable, of } from 'rxjs';
+import { catchError, Observable, of, tap } from 'rxjs';
 import { connectionOffRoute, toolOffRoute } from '../../../domain/constants/connection-switch.constants';
 import { SwitchOffQuestion } from './switch-off-question.interface';
 
@@ -31,8 +34,10 @@ import { SwitchOffQuestion } from './switch-off-question.interface';
   templateUrl: './framed-connections-card.component.html',
   styleUrl: './framed-connections-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown.escape)': 'asking() && keepOn($event)' },
 })
 export class FramedConnectionsCardComponent implements OnInit {
+  readonly switchedOff = output();
   protected readonly icons = MCP_CLIENT_ICONS;
   protected readonly policyKeys = MCP_CLIENT_POLICY_KEYS;
   protected readonly connections = signal<readonly McpClientConnection[] | null>(null);
@@ -49,7 +54,8 @@ export class FramedConnectionsCardComponent implements OnInit {
   private readonly destroyed = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly window = inject(DOCUMENT).defaultView;
+  private readonly document = inject(DOCUMENT);
+  private readonly window = this.document.defaultView;
   private readonly origin = safeWebAddress(inject(KC_FRAME_OUTSIDE, { optional: true })?.ownAddress ?? null);
   /** Without a known address of the app there is nowhere to lead, so no command is shown. */
   protected readonly leads = this.origin !== null;
@@ -66,12 +72,12 @@ export class FramedConnectionsCardComponent implements OnInit {
     if (open !== null) this.readTools(open);
   }
 
-  protected test(connectionId: string): void {
-    this.write(this.data.test(connectionId));
+  protected test(connectionId: string, event: Event): void {
+    this.write(this.data.test(connectionId), event.currentTarget as HTMLElement);
   }
 
-  protected refresh(connectionId: string): void {
-    this.write(this.data.refreshTools(connectionId));
+  protected refresh(connectionId: string, event: Event): void {
+    this.write(this.data.refreshTools(connectionId), event.currentTarget as HTMLElement);
   }
 
   protected ask(id: string, name: string, route: string, event: Event): void {
@@ -93,28 +99,42 @@ export class FramedConnectionsCardComponent implements OnInit {
     const tools = this.host.querySelector('.switch-off-question')?.closest('[data-connection]')?.querySelector<HTMLElement>('.connection-tools');
     this.asking.set(null);
     this.focusNext(() => tools ?? null);
-    this.write(this.http.post(this.apiBase + asked.route, null));
+    this.write(this.http.post(this.apiBase + asked.route, null).pipe(tap(() => this.switchedOff.emit())));
   }
 
   private focusNext(find: () => HTMLElement | null): void {
     afterNextRender(() => find()?.focus(), { injector: this.injector });
   }
 
-  private write(request: Observable<unknown>): void {
+  /** A command that was disabled or is gone lost the focus to the page; the tools command of its connection stands in for a gone one. */
+  private holdFocus(command: HTMLElement): void {
+    const row = command.closest('[data-connection]');
+    this.focusNext(() => (this.document.activeElement !== this.document.body ? null : command.isConnected ? command : (row?.querySelector<HTMLElement>('.connection-tools') ?? null)));
+  }
+
+  private dropQuestion(isOff: (id: string) => boolean): void {
+    const asked = this.asking();
+    if (asked === null || !isOff(asked.id)) return;
+    this.asking.set(null);
+    this.holdFocus(asked.command);
+  }
+
+  private write(request: Observable<unknown>, command?: HTMLElement): void {
     if (this.busy()) return;
     this.busy.set(true);
     this.failed.set(false);
     request.pipe(takeUntilDestroyed(this.destroyed)).subscribe({
-      next: () => this.afterWrite(),
+      next: () => this.afterWrite(command),
       error: () => {
         this.failed.set(true);
-        this.afterWrite();
+        this.afterWrite(command);
       },
     });
   }
 
-  private afterWrite(): void {
+  private afterWrite(command?: HTMLElement): void {
     this.busy.set(false);
+    if (command) this.holdFocus(command);
     this.readConnections();
     const open = this.openId();
     if (open !== null) this.readTools(open);
@@ -127,7 +147,10 @@ export class FramedConnectionsCardComponent implements OnInit {
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyed),
       )
-      .subscribe((list) => this.connections.set(list));
+      .subscribe((list) => {
+        this.dropQuestion((id) => list?.some((connection) => connection.id === id && !connection.enabled) ?? false);
+        this.connections.set(list);
+      });
   }
 
   private readTools(connectionId: string): void {
@@ -138,7 +161,9 @@ export class FramedConnectionsCardComponent implements OnInit {
         takeUntilDestroyed(this.destroyed),
       )
       .subscribe((list) => {
-        if (this.openId() === connectionId) this.tools.set(list);
+        if (this.openId() !== connectionId) return;
+        this.dropQuestion((id) => list?.some((tool) => tool.id === id && tool.policy === 'Off') ?? false);
+        this.tools.set(list);
       });
   }
 

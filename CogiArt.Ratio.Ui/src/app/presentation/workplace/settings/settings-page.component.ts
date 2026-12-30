@@ -11,7 +11,7 @@
  * @param section - The section to bring into view when the page opens (a notice on the main page leads there, by the query parameter section of the route; an unknown name counts as none), or null
  */
 import { NgTemplateOutlet } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
 import { KC_FRAME_OUTSIDE, KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
@@ -59,6 +59,9 @@ export class SettingsPageComponent {
   private readonly aiFold = viewChild<KcSectionHeaderComponent>('aiFold');
   private readonly speechFold = viewChild<KcSectionHeaderComponent>('speechFold');
   private readonly scrollAgain = scrollToSection(Object.values(SETTINGS_SECTION_HEADING_IDS));
+
+  protected readonly switchOffs = signal(0);
+  protected readonly next = (count: number): number => count + 1;
 
   constructor() {
     afterRenderEffect(() => this.reveal());

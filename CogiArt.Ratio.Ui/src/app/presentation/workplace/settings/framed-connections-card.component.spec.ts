@@ -24,6 +24,8 @@ describe('the connections card inside a frame', () => {
     requests[0].flush(body as never);
     fixture.detectChanges();
   };
+  /** A browser takes the focus from a button that gets disabled; the test environment does not. */
+  const loseFocus = (): void => (document.activeElement as HTMLElement).blur();
   const connection = (enabled: boolean): unknown => [{ id: 'c1', name: 'Calendar', enabled, lastStatus: 'Ok' }];
   const tools = [{ id: 't1', name: 'list_events', title: null, policy: 'Allowed' }];
 
@@ -53,6 +55,68 @@ describe('the connections card inside a frame', () => {
 
     answer('POST', route);
     answer('GET', '/mcp-client/connections', connection(true));
+  });
+
+  it.each([
+    ['.connection-refresh', '/mcp-client/connections/c1/tools/refresh'],
+    ['.connection-test', '/mcp-client/connections/c1/test'],
+  ])('gives the focus back to %s, also with a question open, and Escape still closes it', (button, route) => {
+    render(true);
+    press('.connection-tools');
+    answer('GET', '/c1/tools', tools);
+    press('.connection-off');
+    press(button);
+    loseFocus();
+
+    answer('POST', route);
+    TestBed.tick();
+    answer('GET', '/mcp-client/connections', connection(true));
+
+    const command = element().querySelector(button)!;
+    expect(document.activeElement).toBe(command);
+    expect(element().querySelector('.switch-off-question')).not.toBeNull();
+    command.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(element().querySelector('.switch-off-question')).toBeNull();
+    expect(document.activeElement).toBe(element().querySelector('.connection-off'));
+  });
+
+  it('leaves the focus where the owner put it during a check', () => {
+    render(true);
+    press('.connection-test');
+    element().querySelector<HTMLElement>('.connection-tools')!.focus();
+
+    answer('POST', '/c1/test');
+    TestBed.tick();
+
+    expect(document.activeElement).toBe(element().querySelector('.connection-tools'));
+  });
+
+  it('drops the question when its connection turns out to be off already', () => {
+    render(true);
+    press('.connection-off');
+    press('.connection-test');
+    answer('POST', '/c1/test');
+
+    answer('GET', '/mcp-client/connections', connection(false));
+    TestBed.tick();
+
+    expect(element().querySelector('.switch-off-question')).toBeNull();
+    expect(document.activeElement).toBe(element().querySelector('.connection-tools'));
+  });
+
+  it('drops the question when its tool turns out to be off already', () => {
+    render(true);
+    press('.connection-tools');
+    answer('GET', '/c1/tools', tools);
+    press('.tool-off');
+    press('.connection-test');
+    answer('POST', '/c1/test');
+
+    answer('GET', '/c1/tools', [{ ...tools[0], policy: 'Off' }]);
+
+    expect(element().querySelector('.switch-off-question')).toBeNull();
   });
 
   it('asks before it switches a connection off, with the focus on cancel', () => {

@@ -28,9 +28,12 @@
         @if (!framed) {
           <kc-mcp-client-connections-card id="ratio-mcp-client-connections-card" class="container-setting-small border-right-card border-bottom-card" />
         } @else {
-          <ratio-framed-connections-card id="ratio-framed-connections-card" class="container-setting-small border-right-card border-bottom-card" />
+          <ratio-framed-connections-card id="ratio-framed-connections-card" (switchedOff)="switchOffs.update(next)" class="container-setting-small border-right-card border-bottom-card" />
         }
-        <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-setting-small border-right-card border-bottom-card" />
+        <!-- The library card reads only when it is made, so a switch-off makes it anew. -->
+        @for (round of [switchOffs()]; track round) {
+          <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-setting-small border-right-card border-bottom-card" />
+        }
       </div>
     </div>
   </section>
