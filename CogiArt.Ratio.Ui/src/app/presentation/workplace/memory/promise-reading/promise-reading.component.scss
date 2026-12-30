@@ -1,0 +1,25 @@
+.ratio-promise-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceSm);
+}
+
+.promise-text,
+.promise-small,
+.promise-error {
+  margin: 0;
+  color: var(--colorLabel);
+  overflow-wrap: anywhere;
+}
+
+.promise-small {
+  font-size: var(--fontSizeSmall);
+}
+
+.promise-error {
+  color: var(--colorInvalid);
+}
+
+.promise-turn-off {
+  align-self: flex-start;
+}

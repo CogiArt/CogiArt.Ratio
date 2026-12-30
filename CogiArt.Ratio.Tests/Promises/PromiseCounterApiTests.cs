@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using CogiArt.Ratio.Api.Application.Promises;
 using CogiArt.Ratio.Api.Application.Reading;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Tests.Orchestration;
 using Shouldly;
 
@@ -67,11 +68,29 @@ public class PromiseCounterApiTests
         bed.GuardRequests.Count.ShouldBe(Matters.Length * 3);
     }
 
-    private static async Task<PromiseBed> WithLinesAsync()
+    [Test]
+    public async Task Only_a_click_that_says_no_promise_can_stop_the_reading()
+    {
+        string[] eleven = ["w0", "d1", "d2", "d3", "d4", "d5", "d6", "w1", "w2", "w3", "w4"];
+        await using var bed = await WithLinesAsync(eleven);
+        var done = await bed.LineAsync("d1");
+        foreach (var matter in eleven)
+        {
+            (await bed.DecideAsync(await bed.LineAsync(matter), matter[0] == 'w' ? "NoPromise" : "Done")).ShouldBe(HttpStatusCode.OK);
+        }
+
+        (await bed.DecideAsync(done, "Undo")).ShouldBe(HttpStatusCode.OK);
+
+        var state = await bed.StateAsync();
+        state.GetProperty("enabled").GetBoolean().ShouldBeTrue();
+        state.GetProperty("hint").GetProperty("wrong").GetInt32().ShouldBe(PromiseLimits.HaltFromWrong);
+    }
+
+    private static async Task<PromiseBed> WithLinesAsync(string[]? matters = null)
     {
         var bed = await PromiseBed.StartAsync();
         await bed.SayAsync();
-        bed.Script(PromiseBed.Found(Matters));
+        bed.Script(PromiseBed.Found(matters ?? Matters));
         await bed.RoundAsync();
         return bed;
     }

@@ -10,6 +10,7 @@ import { AssistantModel } from '../../../domain/models/settings/assistant-model.
 import { ConversationOverview } from '../../../domain/models/conversations/conversation-overview.interface';
 import { conversation } from '../../../testing/conversation-fixtures.testing';
 import { memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
+import { PROMISES_URL, promiseState } from '../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { OverviewPageComponent } from './overview-page.component';
 
@@ -31,6 +32,7 @@ describe('OverviewPageComponent', () => {
     fixture.detectChanges();
     http().expectOne('/api/conversations').flush({ conversations, keptDays });
     http().expectOne('/api/memory').flush(memory);
+    http().expectOne(PROMISES_URL).flush(promiseState());
     fixture.detectChanges();
   }
 
@@ -161,6 +163,7 @@ describe('OverviewPageComponent', () => {
     http().expectOne('/api/conversations');
     http().expectOne('/api/memory');
     expect(http().match('/api/open-items')).toHaveLength(2);
+    http().expectOne(PROMISES_URL);
     expect(read).toHaveBeenCalledTimes(2);
   });
 });

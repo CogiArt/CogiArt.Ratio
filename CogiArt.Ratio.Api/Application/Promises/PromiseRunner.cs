@@ -100,32 +100,33 @@ public sealed class PromiseRunner(
 
         var round = waiting.Take(PromiseLimits.MessagesPerRound).ToList();
         var sent = 0;
+        var silent = 0;
         for (var index = 0; index < round.Count; index++)
         {
             var local = Local(Now());
-            if (local.Date != today || local.Hour >= PromiseLimits.DueBeforeHour)
+            if (local.Date != today || local.Hour >= PromiseLimits.DueBeforeHour || silent >= PromiseLimits.SilentCallsToEndRound)
             {
-                await WithStoreAsync(store => store.LeaveAsync(ownerId, round.Count - index, cancellationToken));
                 break;
             }
 
             var message = round[index];
             var receiver = await GateAsync(ownerId, since, llm, cancellationToken);
             if (!await WithStoreAsync(store => store.BeginTryAsync(
-                    ownerId, since, message.RunId, sent == 0, waiting.Count - round.Count, cancellationToken)))
+                    ownerId, since, message.RunId, sent == 0, waiting.Count - index, cancellationToken)))
             {
                 continue;
             }
 
             sent++;
-            await ReadAsync(ownerId, since, llm, receiver, message, cancellationToken);
+            silent = await ReadAsync(ownerId, since, llm, receiver, message, cancellationToken) ? 0 : silent + 1;
         }
 
         logger.LogInformation("Promises: round with {Messages} messages", sent);
         return ReadingAttempt.Completed;
     }
 
-    private async Task ReadAsync(
+    /// <returns>False when the finder call brought no content at all</returns>
+    private async Task<bool> ReadAsync(
         int ownerId, DateTime since, ConfiguredLlm first, ConfiguredLlm receiver, ReadingMessage message,
         CancellationToken cancellationToken)
     {
@@ -133,7 +134,7 @@ public sealed class PromiseRunner(
         var answer = await PromiseFindCall.AskAsync(model, receiver, message.SentUtc, zone, message.Text, cancellationToken);
         if (PromiseFindCall.Read(answer.Content, message.SentUtc, zone, message.Text) is not { } found)
         {
-            return;
+            return answer.Content is not null;
         }
 
         var kept = new List<Promise>();
@@ -167,6 +168,7 @@ public sealed class PromiseRunner(
 
         await WithStoreAsync(store => store.StoreAsync(
             ownerId, since, message.RunId, kept, found.Named - kept.Count, cancellationToken));
+        return true;
     }
 
     /// <summary>

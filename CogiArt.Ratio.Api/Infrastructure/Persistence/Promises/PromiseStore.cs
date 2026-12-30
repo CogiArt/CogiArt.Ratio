@@ -59,6 +59,7 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
             if (!enabled)
             {
                 row.SinceUtc = null;
+                row.LastLeft = 0;
             }
             else
             {
@@ -85,7 +86,7 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
         await db.Set<PromiseMessage>().AsNoTracking().Where(mark => mark.OwnerId == ownerId).ToListAsync(cancellationToken);
 
     public Task<bool> BeginTryAsync(
-        int ownerId, DateTime since, Guid runId, bool firstOfRound, int leftByCap, CancellationToken cancellationToken) =>
+        int ownerId, DateTime since, Guid runId, bool firstOfRound, int waiting, CancellationToken cancellationToken) =>
         OfRunAsync(ownerId, since, runId, async row =>
         {
             var mark = await db.Set<PromiseMessage>().SingleOrDefaultAsync(entry => entry.RunId == runId, cancellationToken);
@@ -101,8 +102,10 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
             {
                 row.LastRoundUtc = Now();
                 row.LastNotKept = 0;
-                row.LastLeft = leftByCap;
+                row.LastLeft = waiting;
             }
+
+            row.LastLeft = Math.Max(0, row.LastLeft - 1);
         }, cancellationToken);
 
     public Task<bool> StoreAsync(
@@ -111,20 +114,14 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
         {
             var open = await db.Set<Promise>().AsNoTracking()
                 .Where(line => line.OwnerId == ownerId && line.End == null)
-                .Select(line => line.Matter!)
+                .Select(line => new { line.Matter, line.DueOn })
                 .ToListAsync(cancellationToken);
-            var known = open.Select(MemoryQuote.DuplicateKey).ToHashSet(StringComparer.Ordinal);
-            db.AddRange(lines.Where(line => known.Add(MemoryQuote.DuplicateKey(line.Matter!))));
+            var known = open.Select(line => (MemoryQuote.DuplicateKey(line.Matter!), line.DueOn)).ToHashSet();
+            db.AddRange(lines.Where(line => known.Add((MemoryQuote.DuplicateKey(line.Matter!), line.DueOn))));
             var mark = await db.Set<PromiseMessage>().SingleAsync(entry => entry.RunId == runId, cancellationToken);
             mark.Read = true;
             row.LastNotKept += notKept;
         }, cancellationToken);
-
-    public Task LeaveAsync(int ownerId, int count, CancellationToken cancellationToken) =>
-        locks.RunAsync(ownerId, async () =>
-            await db.Set<PromiseSwitch>().Where(row => row.OwnerId == ownerId)
-                .ExecuteUpdateAsync(set => set.SetProperty(row => row.LastLeft, row => row.LastLeft + count), cancellationToken),
-            cancellationToken);
 
     public Task<PromiseOutcome> DecideAsync(
         int ownerId, Guid promiseId, PromiseDecision decision, CancellationToken cancellationToken) =>
@@ -142,20 +139,21 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
                 return PromiseOutcome.NotFound;
             }
 
-            var halted = await HaltAsync(ownerId, cancellationToken);
+            var halted = decision == PromiseDecision.NoPromise && await HaltAsync(ownerId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return halted ? PromiseOutcome.Halted : PromiseOutcome.Decided;
         }, cancellationToken);
 
     public async Task TidyAsync(CancellationToken cancellationToken)
     {
+        var today = StartOfToday();
         foreach (var ownerId in await db.Set<PromiseSwitch>().Select(row => row.OwnerId).ToListAsync(cancellationToken))
         {
             await locks.RunAsync(ownerId, async () =>
             {
                 await DeleteOfEarlierOwnerAsync(ownerId, cancellationToken);
                 var ended = db.Set<Promise>().Where(line => line.OwnerId == ownerId && line.End != null);
-                await ended.ExecuteUpdateAsync(
+                await ended.Where(line => line.EndedUtc < today).ExecuteUpdateAsync(
                     set => set.SetProperty(line => line.Matter, (string?)null)
                         .SetProperty(line => line.DueOn, (DateOnly?)null)
                         .SetProperty(line => line.RunId, (Guid?)null)
@@ -164,7 +162,7 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
                     cancellationToken);
                 var old = await ended.OrderByDescending(line => line.EndedUtc).ThenBy(line => line.Id)
                     .Skip(PromiseLimits.EndedRowsKept).Select(line => line.Id).ToListAsync(cancellationToken);
-                await db.Set<Promise>().Where(line => old.Contains(line.Id)).ExecuteDeleteAsync(cancellationToken);
+                await db.Set<Promise>().Where(line => old.Contains(line.Id) && line.EndedUtc < today).ExecuteDeleteAsync(cancellationToken);
                 return true;
             }, cancellationToken);
         }
@@ -215,6 +213,7 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
         }
 
         row.SinceUtc = null;
+        row.LastLeft = 0;
         row.StoppedByCounterUtc = Now();
         await db.SaveChangesAsync(cancellationToken);
         return true;
@@ -269,6 +268,14 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
         await db.Set<PromiseSwitch>().Where(entry => entry.OwnerId == ownerId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         db.ChangeTracker.Clear();
+    }
+
+    /// <summary>The start of the present local day; where midnight is skipped, one hour later.</summary>
+    private DateTime StartOfToday()
+    {
+        var zone = clock.LocalTimeZone;
+        var midnight = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(Now(), zone).Date, DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(midnight) ? midnight.AddHours(1) : midnight, zone);
     }
 
     private DateTime Now() => clock.GetUtcNow().UtcDateTime;

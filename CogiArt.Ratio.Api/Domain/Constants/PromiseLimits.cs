@@ -16,6 +16,7 @@ public static class PromiseLimits
     public const int DueFromHour = 7;
     public const int DueBeforeHour = 12;
     public const int MessagesPerRound = 40;
+    public const int SilentCallsToEndRound = 3;
     public const int MaxTries = 2;
     public const int CounterRows = 10;
     public const int HintFromWrong = 3;

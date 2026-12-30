@@ -31,6 +31,7 @@ public class PromiseDataApiTests
         await bed.PostAsync(PromiseBed.Base + "/off");
         (await bed.LinesAsync()).Count.ShouldBe(2);
 
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
         await bed.TidyAsync();
 
         (await ReadingBed.CountAsync("promises", "matter IS NULL AND run_id IS NULL AND quote_start IS NULL AND due_on IS NULL")).ShouldBe(2);
@@ -39,14 +40,20 @@ public class PromiseDataApiTests
     }
 
     [Test]
-    public async Task The_apps_daily_housekeeping_tidies_at_its_start()
+    public async Task The_tidy_at_a_start_of_the_app_leaves_a_line_of_today_and_clears_one_of_yesterday()
     {
         await using var bed = await WithLinesAsync("done");
-        await bed.DecideAsync(await bed.LineAsync("done"), "Done");
+        var id = await bed.LineAsync("done");
+        await bed.DecideAsync(id, "Done");
 
         await bed.Bed.RestartAsync();
 
+        (await bed.DecideAsync(id, "Undo")).ShouldBe(HttpStatusCode.OK);
+        await bed.DecideAsync(id, "Done");
+        bed.Clock.MoveTo(2, TimeSpan.FromMinutes(1));
+        await bed.Bed.RestartAsync();
         (await ReadingBed.CountAsync("promises", "matter IS NULL")).ShouldBe(1);
+        (await bed.DecideAsync(id, "Undo")).ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Test]
@@ -72,6 +79,7 @@ public class PromiseDataApiTests
             await bed.DecideAsync(await bed.LineAsync(matter), "Done");
         }
 
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
         await bed.TidyAsync();
 
         (await ReadingBed.CountAsync("promises")).ShouldBe(10);
@@ -86,6 +94,7 @@ public class PromiseDataApiTests
         bed.Script(PromiseBed.Found("open", "kept", "done", "tidied"));
         await bed.RoundAsync();
         await bed.DecideAsync(await bed.LineAsync("tidied"), "Done");
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
         await bed.TidyAsync();
         (await bed.DecideAsync(await bed.LineAsync("kept"), "Keep")).ShouldBe(HttpStatusCode.OK);
         await bed.DecideAsync(await bed.LineAsync("done"), "Done");

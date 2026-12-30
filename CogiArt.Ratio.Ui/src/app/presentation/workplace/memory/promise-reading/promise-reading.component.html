@@ -1,0 +1,62 @@
+<section id="ratio-promise-reading" class="ratio-promise-reading">
+  <kc-section-header [heading]="'ratio.memory.promises.title' | translate" />
+  <p class="promise-text">{{ 'ratio.memory.promises.explanation' | translate }}</p>
+  <p id="ratio-promise-sensitive" class="promise-text">{{ 'ratio.memory.promises.sensitive' | translate }}</p>
+  @if (state(); as state) {
+    <p id="ratio-promise-limits" class="promise-text">{{ 'ratio.memory.promises.limits' | translate: { measuredModel: state.measuredModel } }}</p>
+  }
+  <p class="promise-text">{{ 'ratio.memory.promises.off-explanation' | translate }}</p>
+
+  @if (loadFailed()) {
+    <p id="ratio-promise-load-error" class="promise-error" role="alert">{{ 'ratio.memory.promises.load-failed' | translate }}</p>
+  }
+
+  @if (state(); as state) {
+    @if (state.halted) {
+      <p id="ratio-promise-halted" class="promise-error">{{ 'ratio.memory.promises.halted' | translate }}</p>
+    }
+
+    <div class="form-check form-switch" kcRefuseHeldKey>
+      <input class="form-check-input" type="checkbox" role="switch" id="ratio-promise-switch" [checked]="state.enabled" [disabled]="busy()"
+             (change)="toggle($event)" />
+      <label class="form-check-label" for="ratio-promise-switch">{{ 'ratio.memory.promises.switch' | translate }}</label>
+    </div>
+
+    <p id="ratio-promise-receiver" class="promise-text">
+      @if (state.receiver; as receiver) {
+        {{ 'ratio.memory.weekly.receiver' | translate: { provider: receiver.provider, model: receiver.model } }}
+      } @else {
+        {{ 'ratio.memory.weekly.no-receiver' | translate }}
+      }
+    </p>
+
+    @if (state.enabled && since()) {
+      <p id="ratio-promise-since" class="promise-text">{{ 'ratio.memory.weekly.since' | translate: { date: since() } }}</p>
+    }
+
+    @if (lastRound()) {
+      <p id="ratio-promise-last" class="promise-text">{{ 'ratio.memory.promises.last' | translate: { date: lastRound() } }}</p>
+      @if (state.notKept > 0) {
+        <p id="ratio-promise-not-kept" class="promise-text">{{ 'ratio.memory.promises.not-kept' | translate: { count: state.notKept } }}</p>
+      }
+      @if (state.leftForNextDay > 0) {
+        <p id="ratio-promise-left" class="promise-text">{{ 'ratio.memory.promises.left' | translate: { count: state.leftForNextDay } }}</p>
+      }
+    }
+
+    @if (state.enabled || state.lastRoundUtc) {
+      <p id="ratio-promise-zone" class="promise-small">{{ 'ratio.memory.promises.zone' | translate: { zone: state.timeZone } }}</p>
+    }
+
+    @if (state.hint; as hint) {
+      <p id="ratio-promise-hint" class="promise-error">{{ 'ratio.memory.promises.hint' | translate: { total: hint.total, wrong: hint.wrong } }}</p>
+      <button type="button" id="ratio-promise-turn-off" class="btn btn-secondary btn-sm promise-turn-off" [disabled]="busy()" (click)="switchTo(false)">
+        {{ 'ratio.memory.promises.turn-off' | translate }}
+      </button>
+    }
+  }
+
+  @if (failed()) {
+    <p id="ratio-promise-error" class="promise-error" role="alert">{{ 'ratio.memory.error.failed' | translate }}</p>
+  }
+</section>

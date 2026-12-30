@@ -115,4 +115,6 @@
   } @else if (!failed()) {
     <p class="open-items-hint" role="status">{{ 'common.loading' | translate }}</p>
   }
+
+  <ratio-promised-items (openCount)="openPromises.set($event)" (vanished)="focusHeading()" />
 </section>

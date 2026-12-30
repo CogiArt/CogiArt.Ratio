@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { OpenItems } from '../../../../domain/models/open-items/open-items.interface';
 import { openItem, openItems } from '../../../../testing/open-item-fixtures.testing';
+import { promiseLine, PROMISES_URL, promiseState } from '../../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
 import { OpenItemsComponent } from './open-items.component';
 
@@ -22,8 +23,9 @@ describe('OpenItemsComponent', () => {
     fixture.detectChanges();
   }
 
-  function render(list: OpenItems): void {
+  function render(list: OpenItems, promises = promiseState()): void {
     create();
+    http().expectOne(PROMISES_URL).flush(promises);
     http().expectOne('/api/open-items').flush(list);
     fixture.detectChanges();
   }
@@ -89,6 +91,24 @@ describe('OpenItemsComponent', () => {
     element().querySelector<HTMLButtonElement>('.open-items-more')!.click();
     fixture.detectChanges();
     expect(element().querySelectorAll('.open-items-row')).toHaveLength(7);
+  });
+
+  it('does not say that nothing is open beside an open promise, and counts none into its own list', () => {
+    render(openItems(), promiseState({ lines: [promiseLine()] }));
+
+    expect(element().querySelector('.open-items-empty')).toBeNull();
+    expect(element().querySelectorAll('.promised-row')).toHaveLength(1);
+    expect(element().querySelectorAll('.open-items-row, .open-items-ended')).toHaveLength(0);
+  });
+
+  it('reads the promises again with its own list, also while a click is on its way', () => {
+    render(openItems({ open: [openItem()] }));
+    element().querySelector<HTMLButtonElement>('.open-items-done')!.click();
+
+    fixture.componentInstance.reload();
+
+    http().expectOne(PROMISES_URL);
+    http().expectNone('/api/open-items');
   });
 
   it('says that nothing is open only when an app was read', () => {

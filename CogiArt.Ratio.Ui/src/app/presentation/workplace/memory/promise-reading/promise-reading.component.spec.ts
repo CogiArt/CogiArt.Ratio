@@ -1,0 +1,117 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { PromiseState } from '../../../../domain/models/promises/promise-state.interface';
+import { PROMISES_URL, promiseState } from '../../../../testing/promise-fixtures.testing';
+import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
+import de from '../../../../../i18n/de.json';
+import en from '../../../../../i18n/en.json';
+import fr from '../../../../../i18n/fr.json';
+import it_ from '../../../../../i18n/it.json';
+import { PromiseReadingComponent } from './promise-reading.component';
+
+const ON = { enabled: true, sinceUtc: '2026-12-29T08:00:00Z' };
+const CATALOGUES: Readonly<Record<string, Readonly<Record<string, string>>>> = { de, en, fr, it: it_ };
+
+describe('PromiseReadingComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [PromiseReadingComponent], providers: [...ratioTestProviders()] });
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  function render(state: PromiseState | null = promiseState()) {
+    const fixture = TestBed.createComponent(PromiseReadingComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const request = http.expectOne({ method: 'GET', url: PROMISES_URL });
+    if (state) request.flush(state);
+    else request.flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = () => element.querySelector<HTMLInputElement>('#ratio-promise-switch')!;
+    return { fixture, http, element, toggle };
+  }
+
+  it('is off by default and says what it does, sensitive messages included, before anything is sent', () => {
+    const { element, toggle, http } = render();
+
+    expect(toggle().checked).toBe(false);
+    for (const key of ['explanation', 'sensitive', 'limits', 'off-explanation']) {
+      expect(element.textContent).toContain(`ratio.memory.promises.${key}`);
+    }
+    expect(element.querySelector('#ratio-promise-since, #ratio-promise-last, #ratio-promise-zone, #ratio-promise-halted')).toBeNull();
+    http.expectNone((request) => request.method !== 'GET');
+  });
+
+  it('shows no switch when the state cannot be read, and still says what is sent', () => {
+    const { element } = render(null);
+
+    expect(element.querySelector('#ratio-promise-switch')).toBeNull();
+    expect(element.querySelector('#ratio-promise-load-error')).not.toBeNull();
+    expect(element.querySelector('#ratio-promise-sensitive')).not.toBeNull();
+  });
+
+  it('switches on with the click and moves only on the answer', () => {
+    const { fixture, http, toggle } = render();
+
+    toggle().click();
+    expect(toggle().checked).toBe(false);
+    http.expectOne({ method: 'POST', url: `${PROMISES_URL}/on` }).flush(promiseState(ON));
+    fixture.detectChanges();
+
+    expect(toggle().checked).toBe(true);
+  });
+
+  it('keeps the switch and says so when the change failed', () => {
+    const { fixture, http, element, toggle } = render();
+
+    toggle().click();
+    http.expectOne(`${PROMISES_URL}/on`).flush(null, { status: 500, statusText: 'Server Error' });
+    http.expectOne(PROMISES_URL).flush(promiseState());
+    fixture.detectChanges();
+
+    expect(toggle().checked).toBe(false);
+    expect(element.querySelector('#ratio-promise-error')).not.toBeNull();
+  });
+
+  it('shows the last round with what was not kept and what is left', () => {
+    const { element } = render(promiseState({ ...ON, lastRoundUtc: '2026-12-30T07:05:00Z', notKept: 2, leftForNextDay: 3 }));
+
+    expect(element.querySelector('#ratio-promise-last')).not.toBeNull();
+    expect(element.querySelector('#ratio-promise-not-kept')).not.toBeNull();
+    expect(element.querySelector('#ratio-promise-left')).not.toBeNull();
+  });
+
+  it('says nothing about not kept or left while there is none', () => {
+    const { element } = render(promiseState({ ...ON, lastRoundUtc: '2026-12-30T07:05:00Z' }));
+
+    expect(element.querySelector('#ratio-promise-not-kept, #ratio-promise-left, #ratio-promise-hint')).toBeNull();
+  });
+
+  it('advises to switch off and switches off with the button', () => {
+    const { fixture, http, element, toggle } = render(promiseState({ ...ON, hint: { total: 6, wrong: 3 } }));
+
+    element.querySelector<HTMLButtonElement>('#ratio-promise-turn-off')!.click();
+    http.expectOne({ method: 'POST', url: `${PROMISES_URL}/off` }).flush(promiseState());
+    fixture.detectChanges();
+
+    expect(toggle().checked).toBe(false);
+    expect(element.querySelector('#ratio-promise-hint')).toBeNull();
+  });
+
+  it('says why it stopped after a halt', () => {
+    const { element, toggle } = render(promiseState({ halted: true }));
+
+    expect(toggle().checked).toBe(false);
+    expect(element.querySelector('#ratio-promise-halted')).not.toBeNull();
+  });
+
+  it.each(Object.keys(CATALOGUES))('has its sentences without digits in %s', (language) => {
+    const texts = Object.entries(CATALOGUES[language]).filter(([key]) => key.startsWith('ratio.memory.promises.') || key.startsWith('ratio.promises.'));
+
+    expect(texts.length).toBeGreaterThanOrEqual(20);
+    expect(texts.filter(([, text]) => text.trim() === '' || /\d/.test(text))).toEqual([]);
+  });
+});

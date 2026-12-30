@@ -32,11 +32,18 @@ public sealed class PromiseStateReader(IPromiseStore store, OrchestrationRunStor
             clock.LocalTimeZone.Id,
             switched?.LastRoundUtc,
             switched?.LastNotKept ?? 0,
-            switched?.LastLeft ?? 0,
+            LeftOfToday(switched),
             enabled && count.Wrong >= PromiseLimits.HintFromWrong ? count : null,
             switched?.StoppedByCounterUtc is not null,
             Views(ownerId, lines));
     }
+
+    /// <summary>What the last round left, as long as that round is of the present local day.</summary>
+    private int LeftOfToday(PromiseSwitch? switched) =>
+        switched?.LastRoundUtc is { } round && LocalDay(round) == LocalDay(clock.GetUtcNow().UtcDateTime) ? switched.LastLeft : 0;
+
+    private DateTime LocalDay(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), clock.LocalTimeZone).Date;
 
     private List<PromiseView> Views(int ownerId, IReadOnlyList<Promise> lines)
     {

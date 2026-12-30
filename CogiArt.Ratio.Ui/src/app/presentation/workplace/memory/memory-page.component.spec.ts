@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { GUESS_ID, GUESSES_URL, LONG_TURNS_URL, longTurnState, memoryGuess } from '../../../testing/long-turn-fixtures.testing';
 import { anchoredCandidate, anchoredItem, CANDIDATE_ID, ITEM_ID, kindCounts, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
+import { PROMISES_URL, promiseState } from '../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { MemoryPageComponent } from './memory-page.component';
 
@@ -20,6 +21,7 @@ describe('MemoryPageComponent', () => {
   function flushLongTurns(controller: HttpTestingController, guesses = [] as ReturnType<typeof memoryGuess>[]): void {
     controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
     controller.expectOne(GUESSES_URL).flush({ guesses });
+    controller.expectOne(PROMISES_URL).flush(promiseState());
   }
 
   function render(search: { state: string; modelAvailable: boolean } | null = { state: 'Ready', modelAvailable: true }, guesses = [] as ReturnType<typeof memoryGuess>[]) {

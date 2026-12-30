@@ -18,6 +18,7 @@ import { AppPaths } from '../../../domain/constants/app-paths.constants';
 import { MemoryGuess } from '../../../domain/models/memory/memory-guess.interface';
 import { GUESSES_URL, LONG_TURNS_URL, longTurnState, memoryGuess } from '../../../testing/long-turn-fixtures.testing';
 import { memoryCandidate, memoryOverview } from '../../../testing/memory-fixtures.testing';
+import { PROMISES_URL, promiseState } from '../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 
 import { typeInto } from '../../../testing/typing.testing';
@@ -57,6 +58,7 @@ describe('the leave question when the memory page changes its conversation', () 
     http.match('/api/memory/vectors').forEach((request) => request.flush({ state: 'Ready', modelAvailable: true }));
     http.match(LONG_TURNS_URL).forEach((request) => request.flush(longTurnState()));
     http.match(GUESSES_URL).forEach((request) => request.flush({ guesses }));
+    http.match(PROMISES_URL).forEach((request) => request.flush(promiseState()));
     http.match('/api/memory/record').forEach((request) => request.flush({ count: 0, keptDays: 400 }));
     http.match('/api/memory').forEach((request) => request.flush(memoryOverview([], [memoryCandidate({ conversationId: 'c1' })])));
     harness.detectChanges();

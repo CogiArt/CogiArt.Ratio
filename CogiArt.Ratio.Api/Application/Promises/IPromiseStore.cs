@@ -24,22 +24,26 @@ public interface IPromiseStore
 
     Task<IReadOnlyList<PromiseMessage>> MessagesAsync(int ownerId, CancellationToken cancellationToken);
 
-    /// <summary>Writes the try of a message before it is sent; the first of a round also sets the round's time and numbers.</summary>
+    /// <summary>
+    /// Writes the try of a message before it is sent and counts it off the messages left; the first of a round also sets the round's
+    /// time and numbers.
+    /// </summary>
+    /// <param name="waiting">The messages waiting before this one is sent, this one included</param>
     /// <returns>False, and nothing written, when the switch has another beginning or the run is gone</returns>
     Task<bool> BeginTryAsync(
-        int ownerId, DateTime since, Guid runId, bool firstOfRound, int leftByCap, CancellationToken cancellationToken);
+        int ownerId, DateTime since, Guid runId, bool firstOfRound, int waiting, CancellationToken cancellationToken);
 
     /// <summary>Stores the kept lines of one message and marks it read, in one transaction.</summary>
     /// <returns>False, and nothing stored, when the switch has another beginning or the run is gone</returns>
     Task<bool> StoreAsync(
         int ownerId, DateTime since, Guid runId, IReadOnlyList<Promise> lines, int notKept, CancellationToken cancellationToken);
 
-    /// <summary>Adds the messages the round did not reach in its hours.</summary>
-    Task LeaveAsync(int ownerId, int count, CancellationToken cancellationToken);
-
     /// <summary>The owner's click, counted in the same transaction.</summary>
     Task<PromiseOutcome> DecideAsync(int ownerId, Guid promiseId, PromiseDecision decision, CancellationToken cancellationToken);
 
-    /// <summary>Takes text, day, quote place and run from every ended line and keeps the newest ended ones only, switch on or off.</summary>
+    /// <summary>
+    /// Takes text, day, quote place and run from every line ended before the present local day and keeps the newest ended ones only,
+    /// switch on or off; a line ended today stays whole and can be taken back.
+    /// </summary>
     Task TidyAsync(CancellationToken cancellationToken);
 }

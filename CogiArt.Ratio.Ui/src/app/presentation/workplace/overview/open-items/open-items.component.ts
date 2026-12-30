@@ -3,7 +3,8 @@
 /**
  * The list "Still open" of the start page: what waits in Dictor and Auditus as they said themselves, with "Done" and "Not needed any
  * more" per line, below it what is no longer followed (with undo) and how each app was read. Texts of the apps are shown as plain text;
- * only Dictor's lines have a link, built by the server. A click here changes nothing in the other apps, and the page says so.
+ * only Dictor's lines have a link, built by the server. A click here changes nothing in the other apps. The owner's promises stand as a
+ * group of their own with their own call (<ratio-promised-items>); they are in none of this list's numbers.
  * @param ownRows - Ratio's own open things (conversations that wait or have to be checked), shown first and without buttons; null while they are not known
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
@@ -29,11 +30,13 @@ import { placeholderNumbers, shownText } from '../../../../domain/helpers/readab
 import { OpenItemSourceState } from '../../../../domain/models/open-items/open-item-source-state.interface';
 import { OpenItem } from '../../../../domain/models/open-items/open-item.interface';
 import { OpenItems } from '../../../../domain/models/open-items/open-items.interface';
+import { formatDay } from '../../../shared/format-day.helper';
 import { uiLanguage } from '../../../shared/ui-language.helper';
+import { PromisedItemsComponent } from './promised-items/promised-items.component';
 
 @Component({
   selector: 'ratio-open-items',
-  imports: [TranslateModule, KcOverviewListComponent],
+  imports: [TranslateModule, KcOverviewListComponent, PromisedItemsComponent],
   templateUrl: './open-items.component.html',
   styleUrl: './open-items.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +50,7 @@ export class OpenItemsComponent {
   readonly ownRows = input<readonly KcOverviewRow[] | null>([]);
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly promised = viewChild(PromisedItemsComponent);
   private turn = 0;
 
   protected readonly language = uiLanguage();
@@ -54,6 +58,7 @@ export class OpenItemsComponent {
   protected readonly failed = signal(false);
   protected readonly busy = signal(false);
   protected readonly showAll = signal(false);
+  protected readonly openPromises = signal<number | null>(null);
   protected readonly failedKey = OPEN_ITEMS_FAILED_KEY;
   protected readonly kindKeys = OPEN_ITEM_KIND_KEYS;
   protected readonly endKeys = OPEN_ITEM_END_KEYS;
@@ -66,7 +71,7 @@ export class OpenItemsComponent {
   protected readonly hiddenCount = computed(() => (this.list()?.open.length ?? 0) - this.rows().length);
   protected readonly nothingOpen = computed(() => {
     const list = this.list();
-    return list !== null && list.open.length === 0 && this.ownRows()?.length === 0 && list.sources.some((source) => source.state === OPEN_ITEM_READ) && !list.sources.some((source) => source.hasMore);
+    return list !== null && this.openPromises() === 0 && list.open.length === 0 && this.ownRows()?.length === 0 && list.sources.some((source) => source.state === OPEN_ITEM_READ) && !list.sources.some((source) => source.hasMore);
   });
 
   private readonly numbers = computed(() => {
@@ -80,6 +85,7 @@ export class OpenItemsComponent {
   }
 
   reload(): void {
+    this.promised()?.reload();
     if (this.busy()) return;
 
     const turn = ++this.turn;
@@ -118,6 +124,10 @@ export class OpenItemsComponent {
       });
   }
 
+  protected focusHeading(): void {
+    this.heading().nativeElement.focus({ preventScroll: true });
+  }
+
   protected title(item: OpenItem): string {
     return item.title === null ? this.translate.instant(OPEN_ITEM_UNTITLED_KEYS[item.source]) : this.shown(item, item.title);
   }
@@ -131,8 +141,7 @@ export class OpenItemsComponent {
   }
 
   protected day(value: string): string {
-    const day = value.includes('T') ? new Date(value) : new Date(`${value}T00:00:00`);
-    return new Intl.DateTimeFormat(this.language(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(day);
+    return formatDay(value, this.language());
   }
 
   protected sourceKey(source: OpenItemSourceState): string {

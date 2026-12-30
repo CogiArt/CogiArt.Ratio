@@ -73,8 +73,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    `VectorMigrationGuardTests` (no extension created by Ratio anywhere; see "Memory, meaning search").
    Heard text (conversation mode: sent without the owner having seen it, possibly another voice) is a request of the owner, but never his confirmed word. It is stored as Pasted with the mark `heard`, so every reader that does not name it treats it as foreign. It may steer the selection, the search sentence, the prefill of "About me" and the pass, which only proposes cards from it. It never activates, replaces or accepts an item, never answers a confirmation, never sends or deletes, and is left out of the weekly reading. A spoken yes never answers a card or a question of Ratio that would store, send or delete something. The UI side is described under "Conversation mode".
    Where this rule and the memory and reading sections say the owner's speech, the selection, the search by meaning, the search
-   sentence, the prefill, the pass input and the conversation list's first line also take heard text; the weekly reading, the direct
-   command and the record of actions (where its values count as pasted) do not. A card from heard text is an ordinary proposal
+   sentence, the prefill, the pass input and the conversation list's first line also take heard text; the weekly reading, the daily
+   reading for promises, the direct command and the record of actions (where its values count as pasted) do not. A card from heard text is an ordinary proposal
    (origin `Proposed`): kept by the owner's click it is his item like any other. A waiting card keeps `heard` when its sentence was
    only heard. Others in the room can query information this way: a heard request is answered, and reads that need no click run.
    Guards: `HeardTextGuardTests` (it lists files, not every reader: `AboutMeModelReader`, which gets the speech through the prefill
@@ -88,7 +88,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
-   **First of two further readers, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
+   **First of three further readers, by the owner's word of 2026-12-29: the weekly reading.** While the switch on the memory page is on (off by
    default, only the owner turns it on), a background reading sends the owner's own speech of answered runs from several
    conversations to the model of the memory pass, at most one reading in seven days (how often one message can go: "Weekly reading"). A message with any segment
    that is not `Speech` stays out whole; answers, tool results and drafts never enter; the second question, asked only when there is a candidate,
@@ -1174,7 +1174,7 @@ browser with stubbed answers, never with the real API behind it.
 
 ## Promises: the daily reading (2a, 2026-12-30)
 
-Server only so far: there is no card and no group in the UI yet. Code: `Application/Promises`, `Domain/Promises`,
+Code: `Application/Promises`, `Domain/Promises`,
 `Infrastructure/Persistence/Promises`, `PromiseEndpoints`.
 
 - **Switch** (`promise_switches`, off by default, its own consent; only the owner's route sets it). Routes: `GET api/promises` (state
@@ -1183,18 +1183,26 @@ Server only so far: there is no card and no group in the UI yet. Code: `Applicat
   local day that sends anything, not while a run is at work. Input only through `ReadingMessages` (answered runs, speech only, at most
   1,500 characters, flattened to one line), only messages after the switch was turned on, oldest first, at most 40. Before every call
   the switch, its beginning and the model are read anew; a change cancels the round. The try is written before the finder call; a
-  message gets a second try on a later local day only, never a third. No new message from 12:00, the begun one is finished.
+  message gets a second try on a later local day only, never a third. No new message from 12:00, the begun one is finished. Three
+  finder calls in a row without any content end the round (`PromiseLimits.SilentCallsToEndRound`); a failed call still counts as a
+  try, so an outage on two mornings costs at most the three messages that were tried on both. The messages left are written with the
+  first try, counted off with every try, set to 0 by switching off and by the halt, and shown on the day of the round only.
 - **Calls:** one system and one user message, the measured wordings (`PromiseInstructions`, hashes pinned), 4,000 output tokens, 120 s,
-  the model of the memory pass. The page names `PromiseLimits.MeasuredModel`, whatever model is set.
+  the model of the memory pass. The page names `PromiseLimits.MeasuredModel`, whatever model is set. Reading the answers is stricter
+  than what was measured: the matter is cut to ten words, a date counts only as `yyyy-MM-dd`, duplicate keys and cut-off answers are
+  refused.
 - **Lines** (`promises`): the matter (at most ten words), the day, the place of the quote in the message, never the words themselves. Kept
-  lines and the reading mark of a message are stored in one transaction; a matter that already stands open gets no second line. A line
+  lines and the reading mark of a message are stored in one transaction; a matter that already stands open with the same day gets no
+  second line, so the same matter said in two conversations hangs on the first one only. A line
   and its mark fall with the run (cascade: delete, retention expiry), except a kept line.
-- **Clicks and tidy:** done and not needed can be undone until the daily tidy; "no promise" loses text, day, quote place and run at
-  once. The tidy (`PromiseTidy`, run by `ConversationKeeper` at the start and once a day, switch on or off) does the same for every
-  ended line and keeps the newest ten ended ones.
+- **Clicks and tidy:** done and not needed can be undone at least until midnight (machine zone); "no promise" loses text, day, quote
+  place and run at once. The tidy (`PromiseTidy`, run by `ConversationKeeper` at the start and once a day, switch on or off) does the
+  same for every line ended before the current local day, and of those keeps only what is among the newest ten ended lines.
 - **Counter:** of the last ten lines the owner ended since the counter's beginning. From three "no promise" the state carries a hint
-  (while on); from five the reading stops in the click's own transaction and a round at work is cancelled. Only turning it on after
+  (while on); from five the reading stops in that "no promise" click's own transaction, no other click stops it, and a round at work is cancelled. Only turning it on after
   such a stop starts the counter anew.
+- **UI:** the card `ratio-promise-reading` on the memory page (the switch moves only on the server's answer) and the group
+  `ratio-promised-items` inside "Still open", with its own call and in none of that list's numbers.
 - **Guards and tests:** `PromiseIsolationGuardTests`, `PromiseMigrationGuardTests`, `PromiseWordingTests`, `PromiseCallTests`,
   `PromiseRoundApiTests`, `PromiseDataApiTests`, `PromiseCounterApiTests`.
 

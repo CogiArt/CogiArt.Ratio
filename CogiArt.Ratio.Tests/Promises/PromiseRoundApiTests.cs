@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Application.Promises;
 using CogiArt.Ratio.Api.Application.Reading;
 using CogiArt.Ratio.Api.Domain.Constants;
@@ -152,6 +153,7 @@ public class PromiseRoundApiTests
         bed.Requests[0].Message.ShouldEndWith("\nmessage 0");
         (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(1);
         bed.Clock.MoveTo(2, PromiseBed.Morning);
+        (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(0);
         (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
         bed.Requests[^1].Message.ShouldEndWith($"\nmessage {PromiseLimits.MessagesPerRound}");
         (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(0);
@@ -206,6 +208,7 @@ public class PromiseRoundApiTests
     {
         await using var bed = await PromiseBed.StartAsync();
         await bed.SayAsync();
+        await bed.SayAsync("second");
         using var stopping = new CancellationTokenSource();
         bed.Llm.PromiseStep = (_, _) =>
         {
@@ -213,6 +216,7 @@ public class PromiseRoundApiTests
             return Task.FromResult(ScriptedLlm.Text(PromiseBed.Found("Send the file")));
         };
         (await bed.Runner.RunAsync(bed.OwnerId, stopping.Token)).ShouldBe(ReadingAttempt.Cancelled);
+        (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(1);
         await bed.Bed.RestartAsync();
         bed.Script(PromiseBed.Found("Send the file"));
         bed.Clock.MoveTo(2, PromiseBed.Morning);
@@ -253,8 +257,19 @@ public class PromiseRoundApiTests
     {
         await using var bed = await PromiseBed.StartAsync();
         var heard = new { kind = "Heard", text = PromiseBed.Sentence };
-        await bed.SayAsync([heard]);
-        await bed.SayAsync([OrchestrationTestBed.Speech("typed beside it"), heard]);
+        Guid[] said =
+        [
+            await bed.SayAsync([heard]),
+            await bed.SayAsync([OrchestrationTestBed.Speech("typed beside it"), heard]),
+        ];
+        var runs = bed.Bed.Factory.Services.GetRequiredService<OrchestrationRunStore>()
+            .AllConversations(bed.OwnerId).SelectMany(conversation => conversation).ToList();
+        foreach (var id in said)
+        {
+            var run = runs.Single(entry => entry.Id == id);
+            run.Status.ShouldBe(OrchestrationRunStatus.Answered);
+            run.Answers().Count.ShouldBeGreaterThan(0);
+        }
 
         (await bed.RoundAsync()).ShouldBe(ReadingAttempt.NothingToRead);
         bed.Requests.ShouldBeEmpty();
@@ -262,6 +277,93 @@ public class PromiseRoundApiTests
         await bed.SayAsync(PromiseBed.Sentence);
         (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
         bed.FindRequests.ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Three_calls_in_a_row_without_an_answer_end_the_round_and_the_rest_counts_as_left()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await SayNumberedAsync(bed, 5);
+        bed.Llm.PromiseStep = (_, _) => throw new OperationCanceledException();
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.Requests.Count.ShouldBe(PromiseLimits.SilentCallsToEndRound);
+        (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(2);
+        await bed.PostAsync(PromiseBed.Base + "/off");
+        (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Failing_messages_that_are_not_three_in_a_row_hold_up_no_other()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await SayNumberedAsync(bed, 6);
+        var calls = 0;
+        bed.Llm.PromiseStep = (_, _) => ++calls % PromiseLimits.SilentCallsToEndRound == 0
+            ? Task.FromResult(ScriptedLlm.Text("unreadable"))
+            : throw new OperationCanceledException();
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.Requests.Count.ShouldBe(6);
+    }
+
+    [Test]
+    public async Task A_second_round_is_refused_while_one_is_at_work()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        ReadingAttempt? second = null;
+        bed.Llm.PromiseStep = async (_, _) =>
+        {
+            second = await bed.RoundAsync();
+            return ScriptedLlm.Text(PromiseBed.Found());
+        };
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        second.ShouldBe(ReadingAttempt.Busy);
+        bed.Requests.ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task Switching_off_over_the_route_during_a_call_stores_nothing_and_sends_nothing_more()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await SayNumberedAsync(bed, 2);
+        bed.Llm.PromiseStep = async (_, _) =>
+        {
+            (await bed.PostAsync(PromiseBed.Base + "/off")).IsSuccessStatusCode.ShouldBeTrue();
+            return ScriptedLlm.Text(PromiseBed.Found("Send the file"));
+        };
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Cancelled);
+
+        bed.Requests.ShouldHaveSingleItem();
+        (await ReadingBed.CountAsync("promises")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task The_same_matter_due_on_another_day_is_a_line_of_its_own()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        var lines = new[] { null, "2099-01-02", "2099-01-02" }
+            .Select(due => new { quote = PromiseBed.Quote, what = "call Anna", due });
+        bed.Script(JsonSerializer.Serialize(new { promises = lines }));
+
+        await bed.RoundAsync();
+
+        (await bed.LinesAsync()).Count.ShouldBe(2);
+    }
+
+    private static async Task SayNumberedAsync(PromiseBed bed, int count)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            await bed.SayAsync($"message {index}");
+        }
     }
 
     [Test]
