@@ -5,8 +5,8 @@
  * any part of a token or an address. Here a connection is checked, its tools are shown and read again, and it or one tool is switched
  * off. Everything else (switching on, adding, name, address, token, delete) is done on Ratio's own page. A switched off connection is
  * not checked from here. Switching off asks first, in the card itself, because switching on again is not possible here; the
- * question goes when what it asks about turns out to be off already. The focus never falls back to the page: after a check it returns to
- * its command. When the list cannot be read, the card holds only the sentence that says where it is managed.
+ * question goes when what it asks about turns out to be off already. After a check the focus returns to its command, or to the
+ * tools command of the connection when that one is gone. When the list cannot be read, the card holds only the sentence that says where it is managed.
  * @param connections - The connections; null before they are read and when reading failed
  * @param openId - The connection whose tools are shown, or null
  * @param tools - The tools of that connection; null while they are read
@@ -135,12 +135,12 @@ export class FramedConnectionsCardComponent implements OnInit {
   private afterWrite(command?: HTMLElement): void {
     this.busy.set(false);
     if (command) this.holdFocus(command);
-    this.readConnections();
+    this.readConnections(command);
     const open = this.openId();
-    if (open !== null) this.readTools(open);
+    if (open !== null) this.readTools(open, command);
   }
 
-  private readConnections(): void {
+  private readConnections(command?: HTMLElement): void {
     this.data
       .connections()
       .pipe(
@@ -150,10 +150,11 @@ export class FramedConnectionsCardComponent implements OnInit {
       .subscribe((list) => {
         this.dropQuestion((id) => list?.some((connection) => connection.id === id && !connection.enabled) ?? false);
         this.connections.set(list);
+        if (command) this.holdFocus(command);
       });
   }
 
-  private readTools(connectionId: string): void {
+  private readTools(connectionId: string, command?: HTMLElement): void {
     this.data
       .tools(connectionId)
       .pipe(
@@ -164,6 +165,7 @@ export class FramedConnectionsCardComponent implements OnInit {
         if (this.openId() !== connectionId) return;
         this.dropQuestion((id) => list?.some((tool) => tool.id === id && tool.policy === 'Off') ?? false);
         this.tools.set(list);
+        if (command) this.holdFocus(command);
       });
   }
 

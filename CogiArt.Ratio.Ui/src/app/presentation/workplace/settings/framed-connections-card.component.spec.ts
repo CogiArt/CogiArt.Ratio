@@ -82,6 +82,27 @@ describe('the connections card inside a frame', () => {
     expect(document.activeElement).toBe(element().querySelector('.connection-off'));
   });
 
+  it.each([
+    ['the list shows the connection off', '.connection-test', '/c1/test', false, tools],
+    ['the tools cannot be read', '.connection-refresh', '/c1/tools/refresh', true, null],
+  ])('gives the focus to the tools command when the command is gone because %s', (_, button, route, enabled, shown) => {
+    render(true);
+    press('.connection-tools');
+    answer('GET', '/c1/tools', tools);
+    element().querySelector<HTMLElement>(button)!.focus();
+    press(button);
+    answer('POST', route);
+    TestBed.tick();
+    expect(document.activeElement).toBe(element().querySelector(button));
+
+    answer('GET', '/mcp-client/connections', connection(enabled));
+    answer('GET', '/c1/tools', shown);
+    TestBed.tick();
+
+    expect(element().querySelector(button)).toBeNull();
+    expect(document.activeElement).toBe(element().querySelector('.connection-tools'));
+  });
+
   it('leaves the focus where the owner put it during a check', () => {
     render(true);
     press('.connection-test');
