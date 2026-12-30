@@ -34,6 +34,13 @@
     <span id="ratio-chat-notice" class="sr-only" role="status">{{ key | translate }}</span>
   }
 
+  @if (shellControls() && stateKey(); as key) {
+    <span kcBarStatus id="ratio-chat-conversation-state" class="ratio-conversation-line" role="status" [attr.title]="key | translate">{{ key | translate }}</span>
+  }
+  @if (shellControls() && noteKey(); as key) {
+    <span kcBarStatus id="ratio-chat-conversation-note" class="ratio-conversation-line" role="status" [attr.title]="key | translate">{{ key | translate }}</span>
+  }
+
   @if (conversationOffered()) {
     <ratio-conversation-control kcBarTrailing [pressed]="conversation.active()" [level]="conversation.level()" [hearing]="hearing()" (toggled)="toggleConversation()" />
   }
@@ -45,6 +52,7 @@
     class="form-control ratio-chat-input"
     [class.ratio-chat-input-line]="shellControls()"
     [class.ratio-chat-input-narrow]="blockFirst()"
+    [class.ratio-chat-input-talking]="shellControls() && (stateKey() !== null || noteKey() !== null)"
     [attr.title]="blockFirst() && noticeKey() ? (noticeKey()! | translate) : null"
     rows="1"
     kcBarGrow

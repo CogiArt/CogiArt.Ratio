@@ -1465,14 +1465,16 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   (`SpokenAnswerService.owed`), and as long as another window speaks (`OtherSpeakingService`; `speaking-ended` on the channel,
   forgotten after `OTHER_SPEAKING_TIMEOUT_MS`). Inside the client shell the bar follows its run only while the mode is on
   (`ConversationRunWatchService`); with the mode off it asks nothing more than before.
-- **Cards:** while a confirmation waits the microphone is closed and the state says "waiting for your click"; after the click the
+- **Cards:** while a confirmation waits the microphone is closed and the state says "waiting for click"; after the click the
   result is read and the microphone opens again. No file of the mode decides a card (`conversation-mode.guard.spec.ts`); a spoken
   yes is only text.
 - **Other windows** hear of the mode as of a recording (`ConversationPresenceService`, renewed before their timeout), so none
-  reads aloud into the microphone.
+  reads aloud into the microphone. A running mode that hears of a recording elsewhere (another mode or a dictation) ends itself
+  without cancelling the run: the later one wins. Same browser only (BroadcastChannel); Ianus and a browser do not hear each other.
 - **Escape and Stop** end voice and answer; the mode listens on; Escape folds and closes nothing meanwhile. The button ends the
   mode. A folded or locked composer, a hidden page, a sign-out, a language change, a started dictation and the library's time limits
-  end it; a window merely lying in front does not.
+  end it; a window merely lying in front does not. Chrome and Edge may call a fully covered page hidden, others do not: no end is promised
+  there. A minimised Ianus app window may stay "visible" for its page (wry only skips the resize), so no end is promised for it. By Ianus's code its bar stays on top while another program is used, so it listens on; folding it hides its page.
 - **Notice** before the first start on a device; only its version and the date are kept, through the
   library's preference store (`ConversationNoticeService`, Ratio's one key of its own there, `ratio.conversation-notice`; a wish for
   CogiArt.Common: add it to `KcStorageKey`; raise `CONVERSATION_NOTICE_VERSION` when its content changes). The mode itself is never stored.
@@ -1481,8 +1483,8 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
 - **Memory page:** a waiting proposal with `heard` (absent = false) says by its quote that it comes from a heard sentence; not on
   the card under a run and not on confirmed entries.
 - **Not in it:** reading sentence by sentence (later), any model download.
-- **Known limits:** two windows can both be switched on, and a dictation in another window is not noticed by a running mode, so it
-  can hear it; a run whose reads keep failing is let go after the retries. Never tried with a real microphone, speaker or Ianus.
+- **Known limits:** a run whose reads keep failing is let go after the retries. On the main page a card that expired stays as the
+  page shows it (it does not read a waiting run again), so the microphone stays closed until the owner clicks it or the mode ends. Never tried with a real microphone, speaker or Ianus.
 
 ## Start page "Conversations" (2026-12-23)
 

@@ -9,7 +9,7 @@ import { fakeSpeechOutput, speechOutputProvider } from '../../testing/fake-speec
 import { ratioTestProviders } from '../../testing/ratio-test-providers.testing';
 import { answeredRun, CARD_A, CARD_B, RUN_A, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { hostedShellHost } from '../../testing/shell-host.testing';
-import { POLL_INTERVAL_MS } from '../../domain/constants/run.constants';
+import { POLL_INTERVAL_MS, POLL_RETRIES } from '../../domain/constants/run.constants';
 import { OTHER_RECORDING_TIMEOUT_MS } from '../../domain/constants/voice.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { SpokenAnswerService } from './spoken-answer.service';
@@ -331,6 +331,66 @@ describe('SpokenAnswerService and the spoken conversation', () => {
     expect(service.owed()).toBe(true);
     begin(true);
     await vi.advanceTimersByTimeAsync(0);
+    expect(service.owed()).toBe(false);
+  });
+
+  const settled = (status: RunView['status'], extra: Partial<RunView> = {}): RunView => ({ ...answeredRun(RUN_A, 2), status, ...extra });
+
+  it.each([
+    ['was stopped, its card still listed', settled('Stopped', { pending: waitingRun(RUN_A, 2).pending, messages: [] })],
+    ['was stopped after a rejected or expired card', settled('Stopped', { messages: [] })],
+    ['was answered without a word', answeredRun(RUN_A, 2, '  ')],
+  ])('owes nothing any more once the run %s', async (_case, run) => {
+    setup();
+    service.prepare();
+    service.follow(RUN_A);
+    poll(run);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.owed()).toBe(false);
+  });
+
+  it('owes nothing when the voice was switched off meanwhile', async () => {
+    setup();
+    service.prepare();
+    service.follow(RUN_A);
+    output.enabled.set(false);
+    poll(answeredRun(RUN_A, 1, 'Late.'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.owed()).toBe(false);
+  });
+
+  it('owes nothing once the reads have failed to the end', () => {
+    setup();
+    service.prepare();
+    service.follow(RUN_A);
+    for (let attempt = 0; attempt <= POLL_RETRIES; attempt++) {
+      vi.advanceTimersByTime(attempt === 0 ? POLL_INTERVAL_MS : POLL_INTERVAL_MS * 2);
+      http.expectOne(URL).flush(null, { status: 500, statusText: 'Error' });
+    }
+
+    expect(service.owed()).toBe(false);
+  });
+
+  it('owes nothing when the browser refuses to read without a click', async () => {
+    setup();
+    output.readAutomatically.mockImplementation(() => Promise.resolve(false));
+    service.prepare();
+    service.conversationBegins();
+    service.follow(RUN_A);
+    poll(answeredRun(RUN_A, 1, 'Unread.'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.owed()).toBe(false);
+  });
+
+  it.each(['cleared', 'closed', 'signedOut'] as const)('owes nothing after another window says %s', (event) => {
+    setup();
+    service.prepare();
+    service.follow(RUN_A);
+    channel[event].next();
+
     expect(service.owed()).toBe(false);
   });
 

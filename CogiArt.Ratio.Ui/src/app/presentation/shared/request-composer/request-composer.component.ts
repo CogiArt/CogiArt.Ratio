@@ -66,6 +66,7 @@
  * @param segments - The closed segments of the message being written (the open draft follows them as speech); the remove button of each
  * names its block by kind and its number among the blocks of that kind (with shellControls a newly added pasted block is scrolled into view), and the input points to the list with aria-describedby while it exists
  */
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   KcBarButton,
@@ -161,7 +162,7 @@ export class RequestComposerComponent {
   readonly conversationActive = output<boolean>();
   private readonly noticeAsked = signal(false);
   private readonly endingHidden = signal(false);
-  private readonly endedByLock = signal(false);
+  private readonly ownEndingKey = signal<string | null>(null);
   private conversationWasActive = false;
   readonly busy = input(false);
   readonly working = input(false);
@@ -204,6 +205,12 @@ export class RequestComposerComponent {
     () => this.relay.connected() && (this.conversation.active() || (this.conversation.available() && this.front() && !this.locked())),
   );
   readonly noticeShown = computed(() => this.noticeAsked() && this.conversationOffered() && !this.conversation.active());
+  readonly stateKey = computed(() => {
+    const state = this.conversation.state();
+    return state === ConversationStates.OFF ? null : CONVERSATION_STATE_KEYS[state];
+  });
+  /** Why the mode did not start or ended, until the next send or start. */
+  readonly noteKey = computed(() => (this.endingHidden() ? null : (this.conversation.messageKey() ?? this.ownEndingKey())));
   readonly hearing = computed(
     () => this.conversation.state() === ConversationStates.LISTENING || this.conversation.state() === ConversationStates.UNDERSTANDING,
   );
@@ -221,6 +228,7 @@ export class RequestComposerComponent {
     const atWork = (): boolean => this.busy() || this.working() || this.speech.phase() !== 'idle' || this.conversation.active();
     reportLostByReload(() => this.hasText() || atWork());
     inject(DestroyRef).onDestroy(inject(KcPageHoldService).hold(atWork));
+    this.channel.recordingStarted.pipe(takeUntilDestroyed()).subscribe(() => this.endForOtherWindow());
     effect(() => {
       const host = this.conversationHost();
       untracked(() => this.relay.connect(host));
@@ -284,15 +292,27 @@ export class RequestComposerComponent {
 
   /** The library cannot see a folded dock and end() says nothing, so the composer says it like every other leaving. */
   private endForLock(): void {
-    this.endedByLock.set(true);
+    this.ownEndingKey.set(ConversationKeys.ENDED_AWAY);
     this.conversation.end();
+  }
+
+  /**
+   * Another window of this browser records or began a conversation of its own: the later one wins, so two never listen. The host is
+   * taken away for the end, so a running answer is not cancelled by it.
+   */
+  private endForOtherWindow(): void {
+    if (!this.conversation.active()) return;
+    this.ownEndingKey.set(ConversationKeys.ENDED_TAKEN);
+    this.relay.connect(null);
+    this.conversation.end();
+    this.relay.connect(this.conversationHost());
   }
 
   /** Must stay inside the owner's click: the library opens the audio there. */
   private beginConversation(): void {
     this.noticeAsked.set(false);
     this.endingHidden.set(false);
-    this.endedByLock.set(false);
+    this.ownEndingKey.set(null);
     if (this.conversation.start()) this.spokenAnswer?.conversationBegins();
   }
 
@@ -324,12 +344,12 @@ export class RequestComposerComponent {
     const lines: KcBarStatus[] = [];
     const state = this.conversation.state();
     const talking = state !== ConversationStates.OFF;
-    if (state !== ConversationStates.OFF) {
-      const word = text(CONVERSATION_STATE_KEYS[state]);
-      lines.push(line('conversation', 'ratio-chat-conversation-state', 'hint', word, { title: titled(word) }));
+    if (!inLine) {
+      const stateKey = this.stateKey();
+      const noteKey = this.noteKey();
+      if (stateKey) lines.push(line('conversation', 'ratio-chat-conversation-state', 'hint', text(stateKey)));
+      if (noteKey) lines.push(line('conversation-note', 'ratio-chat-conversation-note', 'hint', text(noteKey)));
     }
-    const ending = this.endingHidden() ? null : (this.conversation.messageKey() ?? (this.endedByLock() ? ConversationKeys.ENDED_AWAY : null));
-    if (ending) lines.push(line('conversation-note', 'ratio-chat-conversation-note', 'hint', text(ending), { title: titled(text(ending)) }));
     const activity = talking ? null : this.activityKey();
     if (activity) lines.push(line('working', 'ratio-chat-working', 'busy', text(activity), { title: titled(text(activity)) }));
     if (this.waiting() && !(talking && inLine)) lines.push(line('waiting', 'ratio-chat-decide-first', 'hint', text('ratio.chat.decide-first'), { quiet: true }));

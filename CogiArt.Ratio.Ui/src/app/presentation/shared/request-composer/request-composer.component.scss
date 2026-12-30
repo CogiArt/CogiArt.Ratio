@@ -36,6 +36,22 @@ textarea.form-control.kc-bar-field.ratio-chat-input.ratio-chat-input-line {
   box-shadow: 0 0 0 var(--borderWidthThin) var(--inputBorderColor);
 }
 
+// The state word and the end text of the spoken conversation in the one-line bar: level with the field (the bar's row aligns at the
+// bottom), and they give way before the field does.
+.ratio-conversation-line {
+  align-self: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fontSizeSmall);
+}
+
+textarea.form-control.kc-bar-field.ratio-chat-input.ratio-chat-input-talking {
+  min-inline-size: 5rem;
+}
+
 .ratio-chat-input:focus,
 .ratio-chat-input:disabled {
   border: none;

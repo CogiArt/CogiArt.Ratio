@@ -145,11 +145,16 @@ export class SpokenAnswerService {
     if (cards.length > 0) {
       cards.forEach((card) => this.announced.add(card.id));
       void this.say(spokenCards(cards, this.translate), true);
+      this.settle(run);
       return;
     }
 
     const answer = spokenAnswer(run, this.translate);
-    const handed = answer === null ? undefined : this.say(answer, false);
+    this.settle(run, answer === null ? undefined : this.say(answer, false));
+  }
+
+  /** Nothing is owed any more once the run is over (a run stopped with its card still listed included). */
+  private settle(run: RunView, handed?: Promise<unknown>): void {
     if (run.status === WORKING || run.status === AWAITING_CONFIRMATION) return;
 
     const generation = this.generation;

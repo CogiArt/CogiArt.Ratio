@@ -212,6 +212,20 @@ describe('the conversation button of the request composer', () => {
     fixture.componentInstance.speech.cancel();
   });
 
+  it('ends when another window takes the microphone, says so and leaves the running answer alone', () => {
+    setup();
+    start();
+    busy.set(true);
+    refresh();
+
+    channel.recordingStarted.next('another-window');
+    refresh();
+
+    expect(find(BUTTON)!.getAttribute('aria-pressed')).toBe('false');
+    expect(find(NOTE)!.textContent).toContain(ConversationKeys.ENDED_TAKEN);
+    expect(stopRun).not.toHaveBeenCalled();
+  });
+
   it('keeps the origin of heard words out of the field', () => {
     setup();
 
