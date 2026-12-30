@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using System.Collections.Concurrent;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Application.Reading;
@@ -23,49 +22,17 @@ namespace CogiArt.Ratio.Api.Application.Promises;
 public sealed class PromiseRunner(
     IServiceScopeFactory scopes, OrchestrationRunStore runs, ReadingModel model, TimeProvider clock, ILogger<PromiseRunner> logger)
 {
-    private readonly ConcurrentDictionary<int, CancellationTokenSource> _atWork = new();
+    private readonly ReadingGate _gate = new(model, logger);
 
     /// <summary>Ends the owner's round at work, if any: nothing more is sent and nothing more is stored.</summary>
     /// <param name="ownerId">The owner</param>
-    public void Cancel(int ownerId)
-    {
-        if (_atWork.TryGetValue(ownerId, out var source))
-        {
-            try
-            {
-                source.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-                logger.LogDebug("Promises: the round had already ended");
-            }
-        }
-    }
+    public void Cancel(int ownerId) => _gate.Cancel(ownerId);
 
     /// <summary>Runs a round for the owner when one is due.</summary>
     /// <param name="ownerId">The owner</param>
     /// <param name="stopping">Cancelled when the app stops</param>
-    public async Task<ReadingAttempt> RunAsync(int ownerId, CancellationToken stopping)
-    {
-        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(stopping);
-        if (!_atWork.TryAdd(ownerId, cancelled))
-        {
-            return ReadingAttempt.Busy;
-        }
-
-        try
-        {
-            return await RoundAsync(ownerId, cancelled.Token);
-        }
-        catch (OperationCanceledException) when (cancelled.IsCancellationRequested)
-        {
-            return ReadingAttempt.Cancelled;
-        }
-        finally
-        {
-            _atWork.TryRemove(ownerId, out _);
-        }
-    }
+    public Task<ReadingAttempt> RunAsync(int ownerId, CancellationToken stopping) =>
+        _gate.RunAsync(ownerId, token => RoundAsync(ownerId, token), stopping);
 
     private async Task<ReadingAttempt> RoundAsync(int ownerId, CancellationToken cancellationToken)
     {
@@ -140,13 +107,13 @@ public sealed class PromiseRunner(
         var kept = new List<Promise>();
         foreach (var line in found.Lines)
         {
-            var free = await PromiseGuardRounds.FreeEveryTimeAsync(
+            var free = await GuardRounds.FreeEveryTimeAsync(
+                PromiseLimits.GuardAsks,
                 async token =>
                 {
                     var now = await GateAsync(ownerId, since, first, token);
                     return IsPresent(ownerId, message.RunId)
-                        ? PromiseGuardCall.Read((await PromiseGuardCall.AskAsync(model, now, line, token)).Content)
-                        : PromiseGuardVerdict.Unclear;
+                        && PromiseGuardCall.Read((await PromiseGuardCall.AskAsync(model, now, line, token)).Content) == PromiseGuardVerdict.Free;
                 },
                 cancellationToken);
             if (free)
@@ -171,25 +138,11 @@ public sealed class PromiseRunner(
         return true;
     }
 
-    /// <summary>
-    /// Asked directly before every call: the switch with its beginning and the receiving model, both read anew. When the switch is off
-    /// or was set again, or another provider or model would answer than at the start, the round is cancelled.
-    /// </summary>
-    private async Task<ConfiguredLlm> GateAsync(int ownerId, DateTime since, ConfiguredLlm first, CancellationToken cancellationToken)
-    {
-        var switched = await WithStoreAsync(store => store.SwitchAsync(ownerId, cancellationToken));
-        var now = await model.ResolveAsync(cancellationToken);
-        if (switched?.SinceUtc != since || now is null || Receiver(now) != Receiver(first))
-        {
-            Cancel(ownerId);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return now!;
-    }
-
-    private static (string, string?, string?, string?, string) Receiver(ConfiguredLlm llm) =>
-        (llm.Provider.ProviderName, llm.ProviderName, llm.ProviderAddress, llm.LocalCandidateBaseUrl, llm.ApiModelId);
+    private Task<ConfiguredLlm> GateAsync(int ownerId, DateTime since, ConfiguredLlm first, CancellationToken cancellationToken) =>
+        _gate.PassAsync(
+            ownerId, since, first,
+            () => WithStoreAsync(async store => (await store.SwitchAsync(ownerId, cancellationToken))?.SinceUtc),
+            cancellationToken);
 
     /// <summary>Whether the run still exists: nothing of a deleted conversation is sent any more.</summary>
     private bool IsPresent(int ownerId, Guid runId) =>

@@ -18,4 +18,4 @@ namespace CogiArt.Ratio.Api.Application.Promises;
 /// <param name="Lines">Open lines and ended ones that can still be taken back, oldest first</param>
 public sealed record PromiseStateView(
     bool Enabled, DateTime? SinceUtc, ReadingReceiverView? Receiver, string MeasuredModel, string TimeZone, DateTime? LastRoundUtc,
-    int NotKept, int LeftForNextDay, PromiseCount? Hint, bool Halted, IReadOnlyList<PromiseView> Lines);
+    int NotKept, int LeftForNextDay, AnswerCount? Hint, bool Halted, IReadOnlyList<PromiseView> Lines);

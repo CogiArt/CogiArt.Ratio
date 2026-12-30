@@ -1,6 +1,5 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-using System.Collections.Concurrent;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Memory;
@@ -27,24 +26,11 @@ public sealed class LongTurnReadingRunner(
     IServiceScopeFactory scopes, OrchestrationRunStore runs, ReadingModel model, IConversationRetention retention, TimeProvider clock,
     ILogger<LongTurnReadingRunner> logger)
 {
-    private readonly ConcurrentDictionary<int, CancellationTokenSource> _atWork = new();
+    private readonly ReadingGate _gate = new(model, logger);
 
     /// <summary>Ends the owner's reading at work, if any: nothing more is sent and nothing of it is stored.</summary>
     /// <param name="ownerId">The owner</param>
-    public void Cancel(int ownerId)
-    {
-        if (_atWork.TryGetValue(ownerId, out var source))
-        {
-            try
-            {
-                source.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-                logger.LogDebug("Weekly reading: it had already ended");
-            }
-        }
-    }
+    public void Cancel(int ownerId) => _gate.Cancel(ownerId);
 
     /// <summary>Removes what outlived its time and shows waiting guesses.</summary>
     /// <param name="ownerId">The owner</param>
@@ -80,27 +66,8 @@ public sealed class LongTurnReadingRunner(
     /// <summary>Reads for the owner when the switch is on and no run is at work; whether it is due is not asked here.</summary>
     /// <param name="ownerId">The owner</param>
     /// <param name="stopping">Cancelled when the app stops</param>
-    public async Task<ReadingAttempt> RunAsync(int ownerId, CancellationToken stopping)
-    {
-        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(stopping);
-        if (!_atWork.TryAdd(ownerId, cancelled))
-        {
-            return ReadingAttempt.Busy;
-        }
-
-        try
-        {
-            return await ReadAsync(ownerId, cancelled.Token, stopping);
-        }
-        catch (OperationCanceledException) when (cancelled.IsCancellationRequested)
-        {
-            return ReadingAttempt.Cancelled;
-        }
-        finally
-        {
-            _atWork.TryRemove(ownerId, out _);
-        }
-    }
+    public Task<ReadingAttempt> RunAsync(int ownerId, CancellationToken stopping) =>
+        _gate.RunAsync(ownerId, token => ReadAsync(ownerId, token, stopping), stopping);
 
     private async Task<ReadingAttempt> ReadAsync(int ownerId, CancellationToken cancellationToken, CancellationToken stopping)
     {
@@ -276,26 +243,18 @@ public sealed class LongTurnReadingRunner(
         return proposals;
     }
 
-    /// <summary>
-    /// Asked directly before every call: the switch with its beginning and the receiving model, both read anew. When the switch is off
-    /// or was set again, or another provider or model would answer than at the start, the reading is cancelled. The call already
-    /// counted on the reading is taken off again when nothing is sent.
-    /// </summary>
+    /// <summary>Asks the gate; the call already counted on the reading is taken off again when nothing is sent.</summary>
     private async Task<ConfiguredLlm> GateAsync(MemoryReading reading, DateTime since, ConfiguredLlm first, CancellationToken cancellationToken)
     {
         var sent = false;
         try
         {
-            var switched = await WithStoreAsync(store => store.LongTurnSwitchAsync(reading.OwnerId, cancellationToken));
-            var now = await model.ResolveAsync(cancellationToken);
-            if (switched?.LongTurnsSinceUtc != since || now is null || Receiver(now) != Receiver(first))
-            {
-                Cancel(reading.OwnerId);
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
+            var receiver = await _gate.PassAsync(
+                reading.OwnerId, since, first,
+                () => WithStoreAsync(async store => (await store.LongTurnSwitchAsync(reading.OwnerId, cancellationToken))?.LongTurnsSinceUtc),
+                cancellationToken);
             sent = true;
-            return now!;
+            return receiver;
         }
         finally
         {
@@ -305,9 +264,6 @@ public sealed class LongTurnReadingRunner(
             }
         }
     }
-
-    private static (string, string?, string?, string?, string) Receiver(ConfiguredLlm llm) =>
-        (llm.Provider.ProviderName, llm.ProviderName, llm.ProviderAddress, llm.LocalCandidateBaseUrl, llm.ApiModelId);
 
     /// <summary>
     /// The entries of the second question, at most <see cref="ReadingLimits.EntriesMax"/>: the guesses of this reading, the stored
