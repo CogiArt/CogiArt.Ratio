@@ -23,6 +23,8 @@ internal sealed class HabitBed : IAsyncDisposable
     internal const string Shown = "Gewährt normalerweise 5 Prozent.";
     internal static readonly string[] FirstThree = ["m001", "m002", "m003"];
 
+    private Task _during = Task.CompletedTask;
+
     private HabitBed(OrchestrationTestBed bed, ShiftedClock clock) => (Bed, Clock) = (bed, clock);
 
     internal ShiftedClock Clock { get; }
@@ -71,7 +73,8 @@ internal sealed class HabitBed : IAsyncDisposable
             clock);
         bed.Llm.HabitStep = async (request, _) =>
         {
-            await (bed.During?.Invoke(request) ?? Task.CompletedTask);
+            bed._during = bed.During?.Invoke(request) ?? Task.CompletedTask;
+            await bed._during;
             return bed.Answer(request) is { } text ? ScriptedLlm.Text(text) : new LLMProviderResponse { Success = false };
         };
         for (var number = 1; number <= messages; number++)
@@ -138,7 +141,12 @@ internal sealed class HabitBed : IAsyncDisposable
 
     internal Task DeleteConversationAsync(Guid runId) => Bed.Client.DeleteAsync($"/api/conversations/{runId}");
 
-    public ValueTask DisposeAsync() => Bed.DisposeAsync();
+    /// <summary>A cancelled reading leaves its call at once; what the test does inside that call still has to end before the next test.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await _during;
+        await Bed.DisposeAsync();
+    }
 
     private string? Answer(LLMProviderRequest request) => request.SystemPrompt switch
     {

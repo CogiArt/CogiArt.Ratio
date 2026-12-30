@@ -96,7 +96,7 @@ public static class MemoryEndpoints
         CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<HabitYesInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
-        if (input is null || input.Kind is { } given && !Enum.IsDefined(given))
+        if (input is null || input.Kind is MemoryKind.Decision || input.Kind is { } given && !Enum.IsDefined(given))
         {
             return RunEndpointConventions.BodyInvalid();
         }

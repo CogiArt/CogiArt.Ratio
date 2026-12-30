@@ -166,8 +166,7 @@ public sealed class HabitStore(RatioDbContext db, TimeProvider clock, MemoryOwne
                 HabitAnswers.Note(row, refusal == HabitRefusal.NotRight);
             }
 
-            var halted = row.SinceUtc is not null
-                && (refusal == HabitRefusal.TooPrivate || row.WrongAnswers.Count(wrong => wrong) >= HabitLimits.HaltFromWrong);
+            var halted = refusal == HabitRefusal.TooPrivate || row.WrongAnswers.Count(wrong => wrong) >= HabitLimits.HaltFromWrong;
             if (halted)
             {
                 row.SinceUtc = null;
@@ -201,10 +200,13 @@ public sealed class HabitStore(RatioDbContext db, TimeProvider clock, MemoryOwne
             await locks.RunAsync(ownerId, async () =>
             {
                 await DeleteOfEarlierOwnerAsync(ownerId, cancellationToken);
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                await HabitRunLock.TakeAsync(db, ownerId, null, [], cancellationToken);
                 await db.Set<MemoryHabit>()
                     .Where(habit => habit.OwnerId == ownerId && habit.State == HabitState.Waiting
                         && db.Set<MemoryHabitEvidence>().Count(entry => entry.HabitId == habit.Id) < HabitLimits.EvidenceToStay)
                     .ExecuteDeleteAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
                 return true;
             }, cancellationToken);
         }

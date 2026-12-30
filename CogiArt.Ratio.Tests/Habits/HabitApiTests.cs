@@ -29,8 +29,8 @@ public class HabitApiTests
     public async Task It_is_off_until_the_owner_turns_it_on_and_no_other_switch_turns_it_on()
     {
         await using var bed = await HabitBed.StartAsync(on: false);
-        await bed.PostAsync(ReadingBed.Base + "/on");
-        await bed.PostAsync("/api/promises/on");
+        (await bed.PostAsync(ReadingBed.Base + "/on")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await bed.PostAsync("/api/promises/on")).StatusCode.ShouldBe(HttpStatusCode.OK);
 
         (await bed.GetAsync()).GetProperty("enabled").GetBoolean().ShouldBeFalse();
         (await bed.ReadAsync()).ShouldBe(ReadingAttempt.SwitchedOff);
@@ -112,7 +112,7 @@ public class HabitApiTests
     public async Task A_yes_that_finds_the_same_entry_changes_nothing()
     {
         await using var bed = await HabitBed.StartAsync(messages: 6);
-        bed.FindAnswer = HabitBed.Found((HabitBed.Sentence, HabitBed.FirstThree), (HabitBed.Sentence, ["m004", "m005", "m006"]));
+        bed.FindAnswer = HabitBed.Found((HabitBed.Sentence, HabitBed.FirstThree), ("Normally the owner takes off 5 percent.", ["m004", "m005", "m006"]));
         await bed.ReadAsync();
         await bed.ReadAsync();
         var ids = (await bed.ShownAsync()).Select(habit => habit.GetProperty("id").GetGuid()).ToList();
@@ -140,7 +140,7 @@ public class HabitApiTests
         bed.GuardAnswer = count => HabitBed.Clear(count).Replace(
             "\"relation\":\"none\",\"item\":null", "\"relation\":\"same\",\"item\":\"i01\"", StringComparison.Ordinal);
         await bed.SayAsync("Customer 4 gets 5 percent.");
-        bed.FindAnswer = HabitBed.Found(HabitBed.Sentence, "m002", "m003", "m004");
+        bed.FindAnswer = HabitBed.Found("Normally the owner takes off 5 percent.", "m002", "m003", "m004");
         (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
         bed.RequestsOf(HabitInstructions.Guard)[^1].Message.ShouldContain($"i01 (declined): {HabitBed.Sentence}");
         (await ReadingBed.CountAsync(Habits, "state = 'Waiting'")).ShouldBe(0);
@@ -280,20 +280,17 @@ public class HabitApiTests
         await bed.ReadAsync();
         (await ReadingBed.CountAsync(Habits, "missed = 1")).ShouldBe(1);
 
-        for (var number = 0; number < 22; number++)
-        {
-            await bed.SayAsync(new string('a', ReadingLimits.MessageMaxChars));
-        }
-
+        await FillAsync(bed, 440);
         await bed.ReadAsync();
         (await ReadingBed.CountAsync(Habits, "missed = 1")).ShouldBe(1);
-        (await bed.GetAsync()).GetProperty("lastReading").GetProperty("leftOut").GetInt32().ShouldBeGreaterThan(0);
+        (await bed.GetAsync()).GetProperty("lastReading").GetProperty("leftOut").GetInt32().ShouldBe(1);
     }
 
     [Test]
     public async Task A_second_miss_in_a_row_removes_the_habit_and_a_find_between_starts_anew()
     {
         await using var bed = await HabitBed.StartAsync();
+        bed.SentenceAnswer = "not shown";
         await bed.ReadAsync();
         bed.FindAnswer = HabitBed.Found();
         await bed.ReadAsync();
@@ -435,8 +432,12 @@ public class HabitApiTests
         {
             await ReadingBed.ExecuteAsync(
                 "INSERT INTO memory_items (id, owner_id, kind, text, origin_quote, origin, status, created_utc, changed_utc, review_utc, keywords, is_owner_fact) "
-                + $"VALUES (gen_random_uuid(), {bed.OwnerId}, '{kind}', '{kind} {origin}', 'q', '{origin}', 'Active', now(), now(), now(), '{{{{x}}}}', false)");
+                + $"VALUES (gen_random_uuid(), {bed.OwnerId}, '{kind}', '{kind} {origin}', 'q', '{origin}', 'Active', now(), now(), now(), ARRAY['x'], false)");
         }
+
+        await ReadingBed.ExecuteAsync(
+            "INSERT INTO memory_items (id, owner_id, kind, text, origin_quote, origin, status, created_utc, changed_utc, review_utc, keywords, is_owner_fact) "
+            + $"VALUES (gen_random_uuid(), {bed.OwnerId}, 'Preference', 'A fact', 'q', 'Proposed', 'Active', now(), now(), now(), ARRAY[]::text[], true)");
 
         await bed.ReadAsync();
 
@@ -535,8 +536,170 @@ public class HabitApiTests
         await bed.SayAsync("What do you know about my discounts?");
 
         bed.Bed.Llm.Requests.ShouldNotBeEmpty();
+        bed.Llm.Requests.ShouldNotBeEmpty();
         (bed.Bed.Llm.AllText + bed.Llm.AllText).ShouldNotContain("grants 5 percent");
         (bed.Bed.Llm.AllText + bed.Llm.AllText).ShouldNotContain(HabitBed.Shown);
+    }
+
+    [TestCase("Normally the owner grants 5 percent.")]
+    [TestCase("normally  the owner GRANTS 5 percent.")]
+    public async Task A_declined_sentence_does_not_come_back_even_when_the_guard_would_let_it_pass(string again)
+    {
+        await using var bed = await HabitBed.StartAsync();
+        await bed.NoAsync((await bed.ShowAsync()).GetProperty("id").GetGuid(), "NotWanted");
+        await bed.SayAsync("Customer 4 gets 5 percent.");
+        bed.FindAnswer = HabitBed.Found(again, "m002", "m003", "m004");
+        var before = bed.RequestsOf(HabitInstructions.Guard).Count;
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.RequestsOf(HabitInstructions.Guard).Count.ShouldBe(before);
+        (await ReadingBed.CountAsync(Habits, "state = 'Waiting'")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task The_fourth_not_right_counts_also_while_the_owner_has_switched_it_off()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        var id = (await bed.ShowAsync()).GetProperty("id").GetGuid();
+        await ReadingBed.ExecuteAsync($"UPDATE {Switches} SET wrong_answers = ARRAY[true,true,true]");
+        await bed.PostAsync(HabitBed.Base + "/off");
+
+        await bed.NoAsync(id, "NotRight");
+
+        (await bed.GetAsync()).GetProperty("stopped").GetBoolean().ShouldBeTrue();
+        await bed.PostAsync(HabitBed.Base + "/on");
+        (await bed.GetAsync()).GetProperty("answers").GetProperty("total").GetInt32().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task A_waiting_habit_that_no_longer_fits_into_a_reading_makes_room_for_the_same_one_on_new_messages()
+    {
+        await using var bed = await HabitBed.StartAsync(messages: 0);
+        var first = await bed.SayAsync("Customer 1 gets 5 percent.");
+        await bed.SayAsync("Customer 2 gets 5 percent.");
+        await bed.SayAsync("Customer 3 gets 5 percent.");
+        await bed.ReadAsync();
+        await FillAsync(bed, 495);
+        bed.FindAnswer = HabitBed.Found(HabitBed.Sentence, HabitBed.FirstThree);
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        (await bed.GetAsync()).GetProperty("lastReading").GetProperty("leftOut").GetInt32().ShouldBe(3);
+        (await ReadingBed.CountAsync(Habits, "state = 'Waiting' AND shown_utc IS NULL")).ShouldBe(1);
+        (await ReadingBed.CountAsync(Evidence)).ShouldBe(3);
+        (await ReadingBed.CountAsync(Evidence, $"run_id = '{first}'")).ShouldBe(0);
+        bed.RequestsOf(HabitInstructions.Guard)[^1].Message.ShouldNotContain("(waiting)");
+    }
+
+    [Test]
+    public async Task A_shown_habit_waits_for_the_answer_even_when_it_is_not_named_any_more()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        await bed.ShowAsync();
+        bed.FindAnswer = HabitBed.Found();
+
+        for (var reading = 0; reading <= HabitLimits.MissedToFall; reading++)
+        {
+            (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+        }
+
+        (await bed.ShownAsync()).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task After_an_unclear_answer_a_stored_habit_stays_as_it_was_and_unseen()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        await bed.ReadAsync();
+        bed.GuardAnswer = _ => null;
+        bed.FindAnswer = HabitBed.Found("Normally the owner says something else.", HabitBed.FirstThree);
+
+        await bed.ReadAsync();
+
+        (await ReadingBed.CountAsync(Habits, $"sentence = '{HabitBed.Sentence}' AND shown_utc IS NULL AND missed = 0")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task After_twenty_five_minutes_no_further_call_is_sent()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        bed.During = request =>
+        {
+            bed.Clock.MoveTo(0, DateTime.UtcNow.TimeOfDay + TimeSpan.FromMinutes(HabitLimits.ReadingMaxMinutes + 1));
+            return Task.CompletedTask;
+        };
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.Requests.ShouldHaveSingleItem();
+        (await ReadingBed.CountAsync(Habits)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task One_reading_adds_ten_new_habits_at_most()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        bed.FindAnswer = HabitBed.Found(Enumerable.Range(0, HabitLimits.NewPerReading + 2)
+            .Select(number => ($"Normally the owner does {(char)('A' + number)}.", HabitBed.FirstThree)).ToArray());
+
+        await bed.ReadAsync();
+
+        (await ReadingBed.CountAsync(Habits)).ShouldBe(HabitLimits.NewPerReading);
+        (await bed.GetAsync()).GetProperty("lastReading").GetProperty("notKept").GetInt32().ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Switched_off_during_the_last_call_nothing_is_stored()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        var asked = 0;
+        bed.During = request => request.SystemPrompt == HabitInstructions.Guard && ++asked == HabitLimits.GuardAsks
+            ? ReadingBed.ExecuteAsync($"UPDATE {Switches} SET since_utc = NULL")
+            : Task.CompletedTask;
+
+        (await bed.ReadAsync()).ShouldBe(ReadingAttempt.Cancelled);
+
+        asked.ShouldBe(HabitLimits.GuardAsks);
+        (await ReadingBed.CountAsync(Habits)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task A_pasted_edit_is_marked_as_pasted_and_a_decision_is_no_habit()
+    {
+        await using var bed = await HabitBed.StartAsync();
+        var id = (await bed.ShowAsync()).GetProperty("id").GetGuid();
+
+        (await bed.PostAsync($"{HabitBed.Base}/{id}/yes", new { kind = "Decision", keywords = new[] { "x" } }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await bed.PostAsync($"{HabitBed.Base}/{id}/yes", new { text = "From elsewhere.", textKind = "Pasted" }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await ReadingBed.CountAsync("memory_items", "origin = 'PastedByCommand'")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task A_failed_reading_counts_for_the_seven_days_of_the_service()
+    {
+        await using var bed = await HabitBed.StartAsync(messages: HabitLimits.NewMessagesToRead);
+        bed.FindAnswer = "no";
+
+        (await bed.ServiceAsync(1)).ShouldBe(ReadingAttempt.Failed);
+        (await bed.ServiceAsync(3)).ShouldBe(ReadingAttempt.NotDue);
+        (await bed.ServiceAsync(9)).ShouldBe(ReadingAttempt.Failed);
+
+        bed.Requests.Count.ShouldBe(2);
+    }
+
+    /// <summary>Fills a reading but for the given rest: 21 of the longest messages and one of the length.</summary>
+    private static async Task FillAsync(HabitBed bed, int last)
+    {
+        for (var number = 0; number < HabitLimits.MessagesMaxChars / ReadingLimits.MessageMaxChars; number++)
+        {
+            await bed.SayAsync(new string('a', ReadingLimits.MessageMaxChars));
+        }
+
+        await bed.SayAsync(new string('a', last));
     }
 
     [TestCase("{}")]

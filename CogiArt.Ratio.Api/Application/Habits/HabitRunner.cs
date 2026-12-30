@@ -131,10 +131,13 @@ public sealed class HabitRunner(
     private async Task<HabitReadingResult> CheckAsync(
         HabitRound reading, IReadOnlyList<ReadingMessage> sent, FoundHabits found, CancellationToken cancellationToken)
     {
+        var read = sent.Select(message => message.RunId).ToHashSet();
         var waiting = await WaitingAsync(reading.OwnerId, cancellationToken);
-        var matches = HabitMatch.Of(found.Habits, waiting);
+        var lost = waiting.Where(stored => stored.Habit.ShownUtc is null
+            && stored.Evidence.Count(entry => read.Contains(entry.RunId)) < HabitLimits.EvidenceShared).ToList();
+        var matches = HabitMatch.Of(found.Habits, waiting.Except(lost).ToList());
         var seen = new List<Guid>();
-        var dropped = new List<Guid>();
+        var dropped = lost.Select(stored => stored.Habit.Id).ToList();
         var again = new List<(HabitWithEvidence Stored, FoundHabit Found)>();
         foreach (var (habit, stored) in matches.Refound)
         {
@@ -144,7 +147,7 @@ public sealed class HabitRunner(
                 continue;
             }
 
-            switch (await GuardAsync(reading, habit, stored.Habit.Id, [], cancellationToken))
+            switch (await GuardAsync(reading, habit, [], [.. dropped, stored.Habit.Id], cancellationToken))
             {
                 case SecondVerdict.Clear:
                     again.Add((stored, habit));
@@ -161,7 +164,7 @@ public sealed class HabitRunner(
         var added = new List<FoundHabit>();
         foreach (var habit in matches.New.Take(HabitLimits.NewPerReading))
         {
-            if (await GuardAsync(reading, habit, null, added, cancellationToken) == SecondVerdict.Clear)
+            if (await GuardAsync(reading, habit, added, dropped, cancellationToken) == SecondVerdict.Clear)
             {
                 added.Add(habit);
             }
@@ -175,17 +178,22 @@ public sealed class HabitRunner(
             refound.Add(new RefoundHabit(stored.Habit.Id, habit, card));
         }
 
-        var read = sent.Select(message => message.RunId).ToHashSet();
         var missed = matches.NotNamed
-            .Where(stored => stored.Evidence.All(entry => read.Contains(entry.RunId)))
+            .Where(stored => stored.Habit.ShownUtc is null && stored.Evidence.All(entry => read.Contains(entry.RunId)))
             .Select(stored => stored.Habit.Id)
             .ToList();
         return new HabitReadingResult(added, refound, seen, missed, dropped, found.Named);
     }
 
-    /// <summary>Asks the guard up to three times; only three clear answers are clear. Without time left or evidence it is unclear.</summary>
+    /// <summary>
+    /// Asks the guard up to three times; only three clear answers are clear. Without time left or evidence it is unclear. A sentence that
+    /// stands already, also as declined, is not asked about.
+    /// </summary>
+    /// <param name="added">What this reading has let pass so far</param>
+    /// <param name="ignoredIds">Stored habits that do not count: the one asked about and those this reading removes</param>
     private async Task<SecondVerdict> GuardAsync(
-        HabitRound reading, FoundHabit habit, Guid? storedId, IReadOnlyList<FoundHabit> added, CancellationToken cancellationToken)
+        HabitRound reading, FoundHabit habit, IReadOnlyList<FoundHabit> added, IReadOnlyCollection<Guid> ignoredIds,
+        CancellationToken cancellationToken)
     {
         var verdict = SecondVerdict.Unclear;
         await GuardRounds.FreeEveryTimeAsync(
@@ -194,8 +202,15 @@ public sealed class HabitRunner(
             {
                 var active = await ActiveItemsAsync(reading.OwnerId, token);
                 var stored = (await WithStoreAsync(store => store.HabitsAsync(reading.OwnerId, token)))
-                    .Where(entry => entry.Habit.Id != storedId)
+                    .Where(entry => !ignoredIds.Contains(entry.Habit.Id))
                     .ToList();
+                if (added.Select(entry => entry.Sentence).Concat(stored.Select(entry => entry.Habit.Sentence))
+                    .Concat(active.Select(item => item.Text)).Any(sentence => HabitMatch.IsSame(sentence, habit.Sentence)))
+                {
+                    verdict = SecondVerdict.Same;
+                    return false;
+                }
+
                 var answer = await AskAsync(
                     reading, habit, HabitInstructions.Guard,
                     present =>

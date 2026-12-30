@@ -13,7 +13,7 @@ public static class HabitMessages
     public static IReadOnlyList<ReadingMessage> Fitting(IReadOnlyList<ReadingMessage> newestFirst)
     {
         var characters = 0;
-        return newestFirst.TakeWhile(message => (characters += message.Text.Length) <= HabitLimits.MessagesMaxChars).Reverse().ToList();
+        return newestFirst.Take(HabitLimits.MessagesMax).TakeWhile(message => (characters += message.Text.Length) <= HabitLimits.MessagesMaxChars).Reverse().ToList();
     }
 
     /// <summary>At most <see cref="HabitLimits.EvidenceMax"/> messages, the newest of every conversation before a second one of any.</summary>

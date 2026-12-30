@@ -4,7 +4,7 @@ namespace CogiArt.Ratio.Api.Application.Habits;
 
 /// <summary>
 /// The fixed instructions of the reading for habits. The first three are the measured wordings word for word; their hashes are pinned
-/// by <c>HabitWordingTests</c>. The fourth, which carries a sentence over into the owner's language, was not measured. Built with
+/// by <c>HabitCallTests</c>. The fourth, which carries a sentence over into the owner's language, was not measured. Built with
 /// explicit line feeds, so a checkout can never change what the model gets.
 /// </summary>
 public static class HabitInstructions

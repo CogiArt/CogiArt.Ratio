@@ -134,19 +134,54 @@ public class HabitCallTests
         var messages = Messages(5);
         var stored = Stored(messages[0], messages[1], messages[2]);
 
-        HabitMatch.Of([new FoundHabit("Other words.", [messages[1], messages[2], messages[3]])], [stored])
+        HabitMatch.Of([Habit("Other words.", messages[1], messages[2], messages[3])], [stored])
             .Refound.ShouldHaveSingleItem().Stored.ShouldBe(stored);
-        var apart = HabitMatch.Of([new FoundHabit(Sentence, [messages[2], messages[3], messages[4]])], [stored]);
+        var apart = HabitMatch.Of([Habit(Sentence, messages[2], messages[3], messages[4])], [stored]);
         apart.New.ShouldHaveSingleItem();
         apart.NotNamed.ShouldHaveSingleItem();
     }
 
+    [Test]
+    public void Of_two_habits_on_the_same_messages_each_finds_its_own_whatever_the_order()
+    {
+        var messages = Messages(3);
+        var (first, second) = (Stored("A.", messages), Stored("B.", messages));
+
+        var matches = HabitMatch.Of([Habit("B.", [.. messages]), Habit("A.", [.. messages])], [first, second]);
+
+        matches.New.ShouldBeEmpty();
+        matches.Refound.ShouldAllBe(pair => pair.Found.Sentence == pair.Stored.Habit.Sentence);
+        matches.Refound.Count.ShouldBe(2);
+    }
+
+    [Test]
+    public void A_habit_with_many_new_messages_is_still_told_by_the_old_ones_it_named()
+    {
+        var messages = Messages(12);
+        var stored = Stored(messages[0], messages[1], messages[2]);
+
+        var found = Read(messages, Enumerable.Range(1, 12).Select(number => $"m{number:000}").ToArray()).Habits.ShouldHaveSingleItem();
+
+        found.Messages.Count.ShouldBe(HabitLimits.EvidenceMax);
+        found.Messages.ShouldNotContain(messages[0]);
+        HabitMatch.Of([found], [stored]).Refound.ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public void Many_short_messages_stop_at_the_measured_number() =>
+        HabitMessages.Fitting(Messages(HabitLimits.MessagesMax + 5)).Count.ShouldBe(HabitLimits.MessagesMax);
+
+    private static FoundHabit Habit(string sentence, params ReadingMessage[] messages) =>
+        new(sentence, messages, messages.Select(message => message.RunId).ToHashSet());
+
     private static FoundHabits Read(IReadOnlyList<ReadingMessage> messages, params string[] ids) =>
         HabitFindCall.Read(HabitBed.Found(Sentence, ids), messages).ShouldNotBeNull();
 
-    private static HabitWithEvidence Stored(params ReadingMessage[] messages)
+    private static HabitWithEvidence Stored(params ReadingMessage[] messages) => Stored(Sentence, messages);
+
+    private static HabitWithEvidence Stored(string sentence, IEnumerable<ReadingMessage> messages)
     {
-        var habit = new MemoryHabit { Id = Guid.NewGuid(), Sentence = Sentence };
+        var habit = new MemoryHabit { Id = Guid.NewGuid(), Sentence = sentence };
         return new HabitWithEvidence(
             habit,
             messages.Select(message => new MemoryHabitEvidence

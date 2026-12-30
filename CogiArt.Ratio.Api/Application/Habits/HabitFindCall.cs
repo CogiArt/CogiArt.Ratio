@@ -63,10 +63,11 @@ public static class HabitFindCall
                 continue;
             }
 
-            var evidence = HabitMessages.Evidence(named.Select(id => byId[id!]));
+            var messagesNamed = named.Select(id => byId[id!]).ToList();
+            var evidence = HabitMessages.Evidence(messagesNamed);
             if (HabitMessages.AreEnough(evidence))
             {
-                found.Add(new FoundHabit(line, evidence));
+                found.Add(new FoundHabit(line, evidence, messagesNamed.Select(message => message.RunId).ToHashSet()));
             }
         }
 

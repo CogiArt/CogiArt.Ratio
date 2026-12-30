@@ -1239,23 +1239,28 @@ Shipped off; the page comes in the next step.
   last completed reading, not before the switch was turned on. A reading that sent something counts for seven days whatever became of it.
   A reading asks nothing more after 25 minutes. The two weekly readings normally do not overlap; if they do, each has a gate and tables
   of its own.
-- **Search:** one call over the newest usable messages up to 32,000 characters, listed oldest first; day 1 is the local day of the
+- **Search:** one call over the newest usable messages up to 32,000 characters and 310 messages, listed oldest first; day 1 is the local day of the
   oldest one sent. The page has to say how many were left out. An unreadable or cut answer ends the reading and stores nothing. A habit
   needs three messages from three conversations; at most eight are kept, the newest of every conversation first.
 - **Guard:** three calls for every new habit (at most ten) and for every stored one that is not shown yet and was named again; it is
   given all messages of the habit. Clear three times: kept. A stored one that is no longer clear is removed; after an unclear or missing
-  answer it stays as it was and is not shown.
-- **Found again** means at least two shared messages, told by code, never by the wording. Sentence and evidence of the later reading then
-  replace the stored ones together, so the sentence always belongs to its messages. A shown habit is not changed any more.
+  answer it stays as it was and is not shown. A sentence that stands already, declined ones included, is refused by code; the same habit
+  in **other words** is told only by the model's judgement, so a declined one can come back reworded.
+- **Found again** means at least two shared messages among all the answer named, told by code; the pair that shares most comes first, and
+  the wording only decides between equals. Sentence and evidence of the later reading then
+  replace the stored ones together, so the sentence always belongs to its messages. A shown habit is not changed any more and waits
+  for the owner's answer.
 - **Shown** are at most two in one reading, those with the most messages first. Before that one call carries the sentence over into the
   owner's UI language (English when none is stored; one line, at most 300 characters, the same digits; without a usable answer it is not
   shown this time) and one call proposes kind and keywords (unclear: the owner chooses). **Carrying the sentence over is not measured.**
-- **Goes away:** not named in two readings in a row, counted only when all its messages were among those sent; fewer than two messages
+- **Goes away:** not named in two readings in a row, counted only when all its messages were among those sent and only while it
+  is not shown; not shown and fewer than two of its messages fitting into a reading (it could not be found again and would block its own
+  successor); fewer than two messages
   left (trigger in the database, for waiting ones). A yes makes the item, removes the habit and notes the answer in one transaction.
   `NotRight` and `NotWanted` keep the English sentence alone, for the retention or 92 days, whichever is longer; `TooPrivate` keeps nothing,
-  so the same guess can come again. Delete all takes the declined ones too.
-- **Halt:** at the fourth `NotRight` among the last ten answers, and at once with `TooPrivate`, in the transaction of that click. Turning
-  it on again forgets the counted answers.
+  so the same guess can come again. An item made with pasted words is never sent to the guard, so its habit can be asked about again. Delete all takes the declined ones too.
+- **Halt:** at the fourth `NotRight` among the last ten answers, and at once with `TooPrivate`, in the transaction of that click,
+  also while the owner has switched it off. Turning it on again forgets the answers that stopped it.
 - **Storing** is one transaction under the owner lock, the runs locked before the evidence in the order of their ids; the switch must be on
   since the same moment, and evidence whose run is gone falls out. No lock is held while a call runs.
 - **Measured:** the wordings of search, guard and kind (hashes pinned) with invented sentences and `HabitLimits.MeasuredModel` only. The
