@@ -1,0 +1,73 @@
+<section id="ratio-habit-reading" class="ratio-habit-reading">
+  <kc-section-header [heading]="'ratio.memory.habits.reading.title' | translate" />
+  <p class="habit-text">{{ 'ratio.memory.habits.reading.explanation' | translate }}</p>
+  <p class="habit-text">{{ 'ratio.memory.habits.reading.along' | translate }}</p>
+  <p id="ratio-habit-sensitive" class="habit-text">{{ 'ratio.memory.habits.reading.sensitive' | translate }}</p>
+  @if (store.state(); as state) {
+    <p id="ratio-habit-limits" class="habit-text">{{ 'ratio.memory.habits.reading.limits' | translate: { measuredModel: state.measuredModel } }}</p>
+  }
+  <p class="habit-text">{{ 'ratio.memory.habits.reading.retention' | translate }}</p>
+  <p class="habit-text">{{ 'ratio.memory.habits.reading.off-explanation' | translate }}</p>
+
+  @if (store.failed()) {
+    <p id="ratio-habit-load-error" class="habit-error" role="alert">{{ 'ratio.memory.habits.reading.load-failed' | translate }}</p>
+  }
+
+  @if (store.state(); as state) {
+    @if (state.stopped) {
+      <p id="ratio-habit-stopped" class="habit-text" role="status">{{ 'ratio.memory.habits.reading.stopped' | translate }}</p>
+    }
+
+    <div class="form-check form-switch" kcRefuseHeldKey>
+      <input
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+        id="ratio-habit-switch"
+        [checked]="state.enabled"
+        [disabled]="busy()"
+        (change)="toggle($event)"
+      />
+      <label class="form-check-label" for="ratio-habit-switch">{{ 'ratio.memory.habits.reading.switch' | translate }}</label>
+    </div>
+
+    <p id="ratio-habit-receiver" class="habit-text">
+      @if (state.receiver; as receiver) {
+        {{ 'ratio.memory.weekly.receiver' | translate: { provider: receiver.provider, model: receiver.model } }}
+      } @else {
+        {{ 'ratio.memory.weekly.no-receiver' | translate }}
+      }
+    </p>
+
+    @if (state.enabled && since()) {
+      <p id="ratio-habit-since" class="habit-text">{{ 'ratio.memory.weekly.since' | translate: { date: since() } }}</p>
+    }
+
+    @if (last(); as reading) {
+      <p id="ratio-habit-last" [class]="reading.failed ? 'habit-error' : 'habit-text'">{{ reading.key | translate: { date: reading.date } }}</p>
+      @if (reading.leftOut > 0) {
+        <p id="ratio-habit-left-out" class="habit-text">{{ 'ratio.memory.habits.reading.left-out' | translate: { count: reading.leftOut } }}</p>
+      }
+    } @else if (state.enabled) {
+      <p id="ratio-habit-never" class="habit-text">{{ 'ratio.memory.weekly.never' | translate }}</p>
+    }
+
+    @if (state.waiting > 0) {
+      <p id="ratio-habit-waiting" class="habit-text">{{ 'ratio.memory.habits.reading.waiting' | translate: { count: state.waiting } }}</p>
+    }
+
+    @if (state.enabled || state.lastReading) {
+      <p id="ratio-habit-zone" class="habit-small">{{ 'ratio.memory.weekly.zone' | translate: { zone: state.timeZone } }}</p>
+    }
+
+    @if (total(state) > 0) {
+      <button id="ratio-habit-delete" type="button" class="btn btn-secondary btn-sm habit-delete" [disabled]="busy()" (click)="remove()">
+        {{ 'ratio.memory.habits.reading.delete' | translate }}
+      </button>
+    }
+  }
+
+  @if (failed()) {
+    <p id="ratio-habit-error" class="habit-error" role="alert">{{ 'ratio.memory.error.failed' | translate }}</p>
+  }
+</section>

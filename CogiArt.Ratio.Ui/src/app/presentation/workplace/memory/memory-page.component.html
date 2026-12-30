@@ -37,6 +37,7 @@
     }
   } @else {
     <ratio-memory-guesses (kept)="takeKept($event)" (missed)="loadOverview()" />
+    <ratio-memory-habits (kept)="takeKept($event)" (missed)="loadOverview()" />
 
     @if (overview(); as loaded) {
       @if (empty()) {
@@ -160,6 +161,8 @@
     }
 
     <ratio-weekly-reading />
+
+    <ratio-habit-reading />
 
     <ratio-promise-reading />
 

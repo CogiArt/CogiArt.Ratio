@@ -61,7 +61,7 @@ public class ReadingCallTests
     [Test]
     public void The_second_question_has_the_measured_shape() =>
         SecondQuestionCall.Question(
-                GuessSentence.Of(GuessTurn.HalfYear, "Radwechsel"), "Die Reifen.",
+                GuessSentence.Of(GuessTurn.HalfYear, "Radwechsel"), ["Die Reifen."],
                 [new SecondQuestionEntry("active", "A."), new SecondQuestionEntry("declined", "B.")])
             .ShouldBe("Sentence: Every half year: Radwechsel\n\nMessages:\n1. Die Reifen.\n\nStored entries:\ni01 (active): A.\ni02 (declined): B.");
 
@@ -81,7 +81,7 @@ public class ReadingCallTests
     [TestCase("no", SecondVerdict.Unclear)]
     [TestCase(null, SecondVerdict.Unclear)]
     public void The_second_answer_fails_closed(string? answer, SecondVerdict verdict) =>
-        SecondQuestionCall.Read(answer, 1).ShouldBe(verdict);
+        SecondQuestionCall.Read(answer, 1, 1).ShouldBe(verdict);
 
     [Test]
     public void The_sentence_names_turn_and_month()

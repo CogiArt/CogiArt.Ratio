@@ -1,0 +1,13 @@
+@if (store.gone()) {
+  <p id="ratio-memory-habit-gone" class="ratio-memory-habits-note" role="status">{{ 'ratio.memory.guesses.gone' | translate }}</p>
+}
+@if (store.habits().length > 0) {
+  <section id="ratio-memory-habits">
+    <kc-section-header [heading]="'ratio.memory.habits.title' | translate" />
+    <div class="card-grid">
+      @for (habit of store.habits(); track habit.id) {
+        <ratio-habit-card [habit]="habit" (kept)="kept.emit($event)" (missed)="missed.emit()" />
+      }
+    </div>
+  </section>
+}

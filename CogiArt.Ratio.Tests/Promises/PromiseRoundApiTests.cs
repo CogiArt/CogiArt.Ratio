@@ -307,6 +307,7 @@ public class PromiseRoundApiTests
     {
         await using var bed = await PromiseBed.StartAsync();
         var runId = await bed.SayAsync();
+        var changed = false;
         bed.Llm.PromiseStep = async (request, _) =>
         {
             if (request.SystemPrompt == PromiseInstructions.Find)
@@ -323,14 +324,17 @@ public class PromiseRoundApiTests
                     bed.Llm.ResolvedModelId = "other-model";
                     break;
                 default:
-                    (await bed.Bed.Client.DeleteAsync($"/api/conversations/{runId}")).IsSuccessStatusCode.ShouldBeTrue();
-                    break;
+                    changed = (await bed.Bed.Client.DeleteAsync($"/api/conversations/{runId}")).IsSuccessStatusCode;
+                    return ScriptedLlm.Text(PromiseBed.Free);
             }
 
+            changed = true;
             return ScriptedLlm.Text(PromiseBed.Free);
         };
 
         (await bed.RoundAsync()).ShouldBe(outcome);
+
+        changed.ShouldBeTrue();
 
         bed.GuardRequests.ShouldHaveSingleItem();
         (await ReadingBed.CountAsync("promises")).ShouldBe(0);

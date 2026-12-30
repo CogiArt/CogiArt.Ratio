@@ -21,6 +21,7 @@ public class HeardTextGuardTests
     [
         "Application/AboutMe/AboutMePrefillReader.cs",
         "Application/Actions/ActionRecorder.cs",
+        "Application/Habits/HabitStateReader.cs",
         "Application/Memory/IMemoryStore.cs",
         "Application/Memory/MemoryMeaningQuery.cs",
         "Application/Memory/MemoryMeaningRecall.cs",

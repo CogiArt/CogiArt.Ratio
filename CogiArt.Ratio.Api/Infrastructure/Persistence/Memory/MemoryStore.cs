@@ -5,6 +5,7 @@ using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Api.Infrastructure.Persistence.Habits;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Reading;
 using Microsoft.EntityFrameworkCore;
 
@@ -292,8 +293,9 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             replaced.SupersededById = stored.Id;
         }
 
-        await using var transaction = activation.GuessId is null ? null : await db.Database.BeginTransactionAsync(cancellationToken);
-        if (activation.GuessId is { } guessId && !await GuessActivation.TakeAsync(db, activation.OwnerId, guessId, cancellationToken))
+        await using var transaction = activation.GuessId is null && activation.HabitId is null ? null : await db.Database.BeginTransactionAsync(cancellationToken);
+        if (activation.GuessId is { } guessId && !await GuessActivation.TakeAsync(db, activation.OwnerId, guessId, cancellationToken)
+            || activation.HabitId is { } habitId && !await HabitActivation.TakeAsync(db, activation.OwnerId, habitId, cancellationToken))
         {
             db.ChangeTracker.Clear();
             return new MemoryActivationResult(MemoryOutcome.NotFound, null);

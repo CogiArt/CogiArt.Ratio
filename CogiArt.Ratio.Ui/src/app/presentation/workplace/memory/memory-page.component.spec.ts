@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+import { HABIT_ID, HABITS_URL, habitState, memoryHabit } from '../../../testing/habit-fixtures.testing';
 import { GUESS_ID, GUESSES_URL, LONG_TURNS_URL, longTurnState, memoryGuess } from '../../../testing/long-turn-fixtures.testing';
 import { anchoredCandidate, anchoredItem, CANDIDATE_ID, ITEM_ID, kindCounts, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { PROMISES_URL, promiseState } from '../../../testing/promise-fixtures.testing';
@@ -18,8 +19,9 @@ describe('MemoryPageComponent', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function flushLongTurns(controller: HttpTestingController, guesses = [] as ReturnType<typeof memoryGuess>[]): void {
+  function flushLongTurns(controller: HttpTestingController, guesses = [] as ReturnType<typeof memoryGuess>[], habits = [] as ReturnType<typeof memoryHabit>[]): void {
     controller.expectOne(LONG_TURNS_URL).flush(longTurnState());
+    controller.expectOne(HABITS_URL).flush(habitState({ habits }));
     controller.expectOne(GUESSES_URL).flush({ guesses });
     controller.expectOne(PROMISES_URL).flush(promiseState());
   }
@@ -418,6 +420,27 @@ describe('MemoryPageComponent', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('#ratio-memory-saved')?.textContent?.trim()).toBe('Kept: Every year: taxes');
+  });
+
+  it('shows what a yes to a habit made, and its card and its switch from one read', () => {
+    const fixture = TestBed.createComponent(MemoryPageComponent);
+    fixture.detectChanges();
+    const controller = TestBed.inject(HttpTestingController);
+    controller.match('/api/memory/vectors').forEach((request) => request.flush({ state: 'Ready', modelAvailable: true }));
+    controller.match('/api/memory/record').forEach((request) => request.flush({ count: 0, keptDays: 400 }));
+    controller.expectOne('/api/memory').flush(memoryOverview());
+    flushLongTurns(controller, [], [memoryHabit()]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('#ratio-habit-switch')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('.ratio-habit-yes')!.click();
+    controller.expectOne(`${HABITS_URL}/${HABIT_ID}/yes`).flush(memoryOverview([memoryItem({ text: 'Gewährt 5 Prozent.' })]));
+    controller.expectOne(HABITS_URL).flush(habitState());
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-active')?.textContent).toContain('Gewährt 5 Prozent.');
+    expect(element.querySelector('ratio-habit-card')).toBeNull();
   });
 
   it('reads the overview again when the yes meets a 404, for the answer may only have been lost', () => {

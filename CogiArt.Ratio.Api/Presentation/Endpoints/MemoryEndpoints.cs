@@ -2,6 +2,7 @@
 
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
+using CogiArt.Ratio.Api.Application.Habits;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Application.Reading;
@@ -20,8 +21,8 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <c>PUT .../items/{id}</c> change an active item's text; <c>POST .../items/{id}/withdraw</c> withdraw (also the undo of a direct
 /// command); <c>DELETE .../items/{id}</c> a withdrawn item. Every change answers with the new overview. No route calls a model and no
 /// route translates. This route is one of the two places that activate an item (<c>MemoryActivationGuardTests</c>); the owner's yes to a
-/// guess of the weekly reading (<c>POST .../long-turns/guesses/{id}/yes</c>) stands here for that reason. The waiting number also names
-/// the shown guesses, apart from the candidates.
+/// guess of the weekly reading (<c>POST .../long-turns/guesses/{id}/yes</c>) and to a supposed habit (<c>POST .../habits/{id}/yes</c>) stand
+/// here for that reason. The waiting number also names the shown guesses and habits, apart from the candidates.
 /// </summary>
 public static class MemoryEndpoints
 {
@@ -37,6 +38,7 @@ public static class MemoryEndpoints
         RunEndpointConventions.Owner(app.MapPost(MemoryRoutes.ItemWithdraw, WithdrawItemAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapDelete(MemoryRoutes.Item, DeleteItemAsync).WithWriteKind(KcWriteKind.Ordinary));
         RunEndpointConventions.Owner(app.MapPost(LongTurnRoutes.Yes, YesAsync).WithWriteKind(KcWriteKind.Ordinary));
+        RunEndpointConventions.Owner(app.MapPost(HabitRoutes.Yes, HabitYesAsync).WithWriteKind(KcWriteKind.Ordinary));
         return app;
     }
 
@@ -44,10 +46,11 @@ public static class MemoryEndpoints
         Results.Ok(await memory.OverviewAsync(owner.Value, cancellationToken));
 
     private static async Task<IResult> WaitingCountAsync(
-        IMemoryStore memory, GuessReader guesses, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
+        IMemoryStore memory, GuessReader guesses, HabitStateReader habits, ICurrentOwnerId owner, CancellationToken cancellationToken) =>
         Results.Ok(new MemoryWaitingCount(
             await memory.CountWaitingAsync(owner.Value, cancellationToken),
-            (await guesses.ShownAsync(owner.Value, cancellationToken)).Count));
+            (await guesses.ShownAsync(owner.Value, cancellationToken)).Count,
+            (await habits.ShownAsync(owner.Value, cancellationToken)).Count));
 
     private static async Task<IResult> YesAsync(
         Guid guessId, HttpContext http, IMemoryStore memory, GuessReader guesses, ICurrentOwnerId owner, IOptions<JsonOptions> json,
@@ -84,6 +87,50 @@ public static class MemoryEndpoints
                 null,
                 GuessKeywords.Of(matter),
                 guessId),
+            cancellationToken);
+        return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);
+    }
+
+    private static async Task<IResult> HabitYesAsync(
+        Guid habitId, HttpContext http, IMemoryStore memory, HabitStateReader habits, ICurrentOwnerId owner, IOptions<JsonOptions> json,
+        CancellationToken cancellationToken)
+    {
+        var input = await BoundedJsonBody.ReadAsync<HabitYesInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
+        if (input is null || input.Kind is MemoryKind.Decision || input.Kind is { } given && !Enum.IsDefined(given))
+        {
+            return RunEndpointConventions.BodyInvalid();
+        }
+
+        if (HasNullKeyword(input.Keywords))
+        {
+            return Problem(StatusCodes.Status400BadRequest, MemoryRoutes.KeywordsInvalidTitle, MemoryRoutes.KeywordsInvalidCode);
+        }
+
+        var habit = (await habits.ShownAsync(owner.Value, cancellationToken)).FirstOrDefault(row => row.Id == habitId);
+        if (habit is null)
+        {
+            return Results.NotFound();
+        }
+
+        if ((input.Kind ?? habit.Kind) is not { } kind)
+        {
+            return RunEndpointConventions.BodyInvalid();
+        }
+
+        var text = MemoryQuote.Normalize(input.Text ?? habit.Sentence);
+        var pasted = KindOf(input.TextKind) != MessageSegmentKind.Speech && !string.Equals(text, habit.Sentence, StringComparison.Ordinal);
+        var result = await memory.ActivateItemAsync(
+            new MemoryActivation(
+                owner.Value,
+                kind,
+                text,
+                ReadingQuote.Of(habit.Messages[0].Text),
+                pasted ? MemoryItemOrigin.PastedByCommand : MemoryItemOrigin.Proposed,
+                null,
+                null,
+                null,
+                MemoryKinds.IsAnchored(kind) ? input.Keywords?.OfType<string>().ToList() ?? habit.Keywords : [],
+                HabitId: habitId),
             cancellationToken);
         return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);
     }

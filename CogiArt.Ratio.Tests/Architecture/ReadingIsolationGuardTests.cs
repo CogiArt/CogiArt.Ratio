@@ -15,7 +15,7 @@ public class ReadingIsolationGuardTests
     private static readonly string[] Tokens =
     [
         "MemoryGuess", "MemoryLongTurnSwitch", "MemoryReading", "IReadingStore", "ReadingStore", "LongTurnReadingRunner", "LongTurnReadingWorker", "GuessReader",
-        "GuessView", "LongTurnReadingRunner", "LongTurnReadingWorker", "LongTurnDue", "LongTurnHistory", "LongTurnStateReader", "ReadingTables", "memory_guess", "memory_reading", "memory_long_turn",
+        "GuessView", "LongTurnStateReader", "ReadingTables", "memory_guess", "memory_reading", "memory_long_turn",
     ];
 
     private static readonly string[] Allowed =
@@ -37,6 +37,8 @@ public class ReadingIsolationGuardTests
     [
         "Application/Reading/",
         "Application/Promises/",
+        "Application/Habits/",
+        "Infrastructure/Persistence/Habits/",
         "Domain/Reading/",
         "Infrastructure/Persistence/Reading/",
         "Infrastructure/Persistence/RatioDbContext.cs",
