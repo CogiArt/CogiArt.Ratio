@@ -10,7 +10,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// Runs the memory pass of an answered run in the background (singleton, also the hosted service that ends the passes): only for a run
 /// whose memory part is Pending, after the run's work released the owner's work gate, in its own service scope, with its own caps
 /// (<see cref="MemoryPass"/>), never with the run's cancellation or budget. A pass that fails or is launched while the app stops notes
-/// nothing. On shutdown every pass is cancelled and awaited.
+/// nothing, and the run says that it could not check. On shutdown every pass is cancelled and awaited.
 /// </summary>
 /// <param name="scopes">Creates the scope of each pass</param>
 /// <param name="runs">The runs in memory (the owner's messages of the conversation)</param>
@@ -30,7 +30,7 @@ public sealed class MemoryPassRunner(IServiceScopeFactory scopes, OrchestrationR
 
         if (_stopping.IsCancellationRequested)
         {
-            state.MemoryNotNoted();
+            state.MemoryNotNoted(checkFailed: true);
             return;
         }
 
@@ -38,17 +38,18 @@ public sealed class MemoryPassRunner(IServiceScopeFactory scopes, OrchestrationR
         var task = Task.Run(async () =>
         {
             await started.Task;
+            MemoryPassResult? result = null;
             try
             {
                 var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, runs.ConversationOwnerMessages(state));
                 await using var scope = scopes.CreateAsyncScope();
-                var result = await scope.ServiceProvider.GetRequiredService<MemoryPass>().RunAsync(request, _stopping.Token);
+                result = await scope.ServiceProvider.GetRequiredService<MemoryPass>().RunAsync(request, _stopping.Token);
                 state.FinishMemory(result, await scope.ServiceProvider.GetRequiredService<CorrectionAsker>().AskAsync(state, result, _stopping.Token));
             }
             catch (Exception exception)
             {
                 logger.LogWarning("Memory pass of run {RunId} failed with {ExceptionType}", state.Id, exception.GetType().Name);
-                state.MemoryNotNoted();
+                state.MemoryNotNoted(checkFailed: result is null);
             }
             finally
             {

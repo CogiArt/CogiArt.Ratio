@@ -7,9 +7,9 @@
  * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. A waiting card that names an earlier entry which is still there shows that entry and asks one question, whether only the new one holds (under a run with the earlier sentence), and offers only the new one (the earlier one is withdrawn), keep both, and not the new one; its editor offers the first two in place of Save. When the named entry is gone, the card does not ask and whatever keeps the new one withdraws nothing. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
- * @param alongside - Under a run: further candidates of the same sentence; the card shows what each is remembered as, and one yes or no goes for all that is still open
+ * @param alongside - Under a run: further candidates of the same sentence; the card shows what each fact among them is remembered as, and one yes or no goes for all that is still open
  * @param changed - Emits the overview the server answered with after a decision
- * @param kept - Emits each text the moment the server has taken it (Keep or the owner's own text), also when a later part of the sentence then fails
+ * @param kept - Emits, the moment the server has taken it (Keep or the owner's own text), what the page may say: a fact's, a pasted command's or an edited text as stored; else the owner's sentence, never the English text; also when a later part of the sentence then fails
  * @param declined - Emits before changed when the owner said no
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
  * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page and a waiting proposal from a
@@ -42,6 +42,7 @@ import { concat, last, Observable, tap } from 'rxjs';
 import { HEARD_SEGMENT_MARK } from '../../../../domain/constants/heard.constants';
 import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CANDIDATE_WAITING, CHANGE, ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision } from '../../../../domain/constants/memory.constants';
 import { MemoryChange } from '../../../../domain/models/memory/memory-change.interface';
+import { KeptLine } from '../../../../domain/models/memory/kept-line.interface';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
@@ -74,7 +75,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly alongside = input<readonly MemoryCandidate[]>([]);
   readonly onPage = input(false);
   readonly changed = output<MemoryOverview>();
-  readonly kept = output<string>();
+  readonly kept = output<KeptLine>();
   readonly reloaded = output<MemoryOverview>();
   readonly refused = output<void>();
   readonly declined = output<void>();
@@ -107,7 +108,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   );
   private readonly answered = signal<readonly string[]>([]);
   private readonly open = computed(() => [this.candidate(), ...this.alongside()].filter((candidate) => !this.answered().includes(candidate.id)));
-  readonly storedAs = computed(() => this.open().filter((candidate) => candidate.proposedText.trim() && (candidate.isFact || this.alongside().length > 0)));
+  readonly storedAs = computed(() => this.open().filter((candidate) => candidate.proposedText.trim() && candidate.isFact));
   readonly pasted = computed(() => this.candidate().origin === ORIGIN_PASTED);
   readonly goesAlongKey = computed(() =>
     goesAlongKey(this.editing() ? [this.kindDraft()] : this.open().map((candidate) => candidate.kind)),
@@ -134,11 +135,11 @@ export class MemoryCandidateCardComponent implements OnInit {
   }
 
   accept(): void {
-    this.send(this.decideAll(ACCEPT, (candidate) => this.kept.emit(candidate.proposedText), this.lostEntry() ? { keepBoth: true } : null));
+    this.send(this.decideAll(ACCEPT, (candidate) => this.sayKept(candidate, candidate.proposedText), this.lostEntry() ? { keepBoth: true } : null));
   }
 
   keepBoth(): void {
-    this.send(this.decideAll(ACCEPT, (candidate) => this.kept.emit(candidate.proposedText), { keepBoth: true }));
+    this.send(this.decideAll(ACCEPT, (candidate) => this.sayKept(candidate, candidate.proposedText), { keepBoth: true }));
   }
 
   startEdit(): void {
@@ -194,7 +195,7 @@ export class MemoryCandidateCardComponent implements OnInit {
     const keeping = keepBoth || this.lostEntry() ? { keepBoth: true } : {};
     this.send(
       this.service.decide(this.candidate().id, CHANGE, this.draft(), { kind: this.kindDraft(), textKind: this.draftKind(), ...keywords, ...keeping }),
-      () => this.kept.emit(this.draft()),
+      () => this.sayKept(this.candidate(), this.draft()),
     );
   }
 
@@ -204,6 +205,12 @@ export class MemoryCandidateCardComponent implements OnInit {
 
   remove(): void {
     this.send(this.service.deleteCandidate(this.candidate().id));
+  }
+
+  /** Stored in English for the model unless it is a fact, pasted or written by the owner, so the owner's sentence is said instead. */
+  private sayKept(candidate: MemoryCandidate, stored: string): void {
+    const fromSentence = stored === candidate.proposedText && !candidate.isFact && candidate.origin !== ORIGIN_PASTED;
+    this.kept.emit({ text: fromSentence ? candidate.originQuote : stored, fromSentence });
   }
 
   // One after the other; a second try, also with the other answer, leaves out what the server has already taken.

@@ -19,8 +19,8 @@
   @if (from()) {
     <p class="ratio-memory-counts"><a id="ratio-memory-show-all" [routerLink]="memoryUrl">{{ 'ratio.memory.page.show-all' | translate }}</a></p>
     @if (overview()) {
-      @if (saved(); as text) {
-        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ 'ratio.memory.saved' | translate: { text } }}</p>
+      @if (saved(); as line) {
+        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ (line.fromSentence ? 'ratio.memory.saved-from' : 'ratio.memory.saved') | translate: { text: line.text } }}</p>
       }
       @if (ofConversation().length > 0) {
         <section id="ratio-memory-conversation">
@@ -44,8 +44,8 @@
         <p id="ratio-memory-empty" class="ratio-memory-empty">{{ 'ratio.memory.page.empty' | translate }}</p>
       }
 
-      @if (saved(); as text) {
-        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ 'ratio.memory.saved' | translate: { text } }}</p>
+      @if (saved(); as line) {
+        <p id="ratio-memory-saved" class="ratio-memory-counts" role="status">{{ (line.fromSentence ? 'ratio.memory.saved-from' : 'ratio.memory.saved') | translate: { text: line.text } }}</p>
       }
 
       @if (waiting().length > 0) {

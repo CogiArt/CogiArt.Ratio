@@ -17,7 +17,7 @@
  * @param keptShareByKind - For each kind its label key and kept share in whole percent, or null while nothing of that kind was proposed
  * @param from - The conversation whose waiting candidates alone are shown, or none for the whole page
  * @param errorKey - The i18n key of a failed load, or null
- * @param saved - What the proposal kept last says, or the newest item after a yes to a guess or a habit (the overview lists items oldest first), so
+ * @param saved - What the line says about the proposal kept last (its text, or the owner's sentence), or the newest item after a yes to a guess or a habit (the overview lists items oldest first), so
  * the page shows what is remembered now; null before
  * @param withdrawnOpen - Whether the withdrawn items are unfolded (closed when the page opens)
  * @param rejectedOpen - Whether the rejected and expired proposals are unfolded (closed when the page opens)
@@ -40,6 +40,7 @@ import { LongTurnStore } from '../../../application/memory/long-turn.store';
 import { CANDIDATE_REJECTED, CANDIDATE_WAITING, ITEM_ACTIVE, ITEM_WITHDRAWN, MEMORY_KIND_KEYS, PERCENT, VECTORS_READY } from '../../../domain/constants/memory.constants';
 import { MEMORY_URL } from '../../../domain/constants/app-paths.constants';
 import { memoryErrorKey } from '../../../application/memory/memory-error.helper';
+import { KeptLine } from '../../../domain/models/memory/kept-line.interface';
 import { MemoryOverview } from '../../../domain/models/memory/memory-overview.interface';
 import { MemoryService } from '../../../application/memory/memory.service';
 
@@ -62,7 +63,7 @@ export class MemoryPageComponent implements OnInit {
   readonly overview = signal<MemoryOverview | null>(null);
   readonly errorKey = signal<string | null>(null);
   readonly keywordsOnly = signal(false);
-  readonly saved = signal<string | null>(null);
+  readonly saved = signal<KeptLine | null>(null);
   readonly withdrawnOpen = signal(false);
   readonly rejectedOpen = signal(false);
   readonly waiting = computed(() => this.overview()?.candidates.filter((candidate) => candidate.status === CANDIDATE_WAITING) ?? []);
@@ -126,7 +127,8 @@ export class MemoryPageComponent implements OnInit {
   }
 
   takeKept(overview: MemoryOverview): void {
-    this.saved.set(overview.items.at(-1)?.text ?? null);
+    const text = overview.items.at(-1)?.text;
+    this.saved.set(text === undefined ? null : { text, fromSentence: false });
     this.take(overview);
   }
 }

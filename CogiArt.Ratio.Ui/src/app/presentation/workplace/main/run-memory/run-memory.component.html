@@ -4,6 +4,9 @@
 @if (memory().capReached) {
   <p class="ratio-run-memory-notice" role="alert">{{ 'ratio.memory.cap-reached' | translate }}</p>
 }
+@if (memory().checkFailed && showCheckFailed()) {
+  <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.check-failed' | translate }}</p>
+}
 @if (memory().commandDiscarded) {
   <p class="ratio-run-memory-notice" role="status">{{ 'ratio.memory.command-discarded' | translate }}</p>
 }
@@ -31,8 +34,8 @@
     }
   </section>
 }
-@for (text of saved(); track $index) {
-  <p class="ratio-run-memory-notice ratio-run-memory-saved" role="status">{{ 'ratio.memory.saved' | translate: { text } }}</p>
+@for (line of saved(); track $index) {
+  <p class="ratio-run-memory-notice ratio-run-memory-saved" role="status">{{ (line.fromSentence ? 'ratio.memory.saved-from' : 'ratio.memory.saved') | translate: { text: line.text } }}</p>
 }
 @if (declined()) {
   <p class="ratio-run-memory-notice ratio-run-memory-declined" role="status" tabindex="-1">{{ 'ratio.memory.declined' | translate }}</p>

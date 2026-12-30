@@ -14,7 +14,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// The memory pass after an answered run (scoped): one call of the model of the task <c>memory-pass</c> on the owner's own words only
 /// (<see cref="MemoryPassInputBuilder"/>), with its own timeout and output cap and without the run's history. No speech in the newest
 /// message (heard text counts for this): no call. With heard text anywhere in the conversation a command only proposes, like every other entry, and ends visibly: its card is offered whatever the dose, a waiting proposal of that text is offered again, and after a rejection or withdrawal only typed words bring a new card (heard words give NotNoted). An invalid output or a failed call notes nothing, and so does a pass in which a command entry was discarded (quote not in the speech
-/// or shorter than <see cref="MemoryLimits.QuoteMinChars"/>, unknown pasted marker) and nothing else was stored, offered or refused for a full memory: the state is then NotNoted (a discarded proposal stays silent). When something else was noted in the same pass, the state is Done and the result flags <c>CommandDiscarded</c>, so the owner is told that the command could not be noted (also in a partial result when the pass fails after the command was discarded); the flag is true in the NotNoted case too (the UI says nothing for that state itself). An entry survives only when its quote stands in the newest
+/// or shorter than <see cref="MemoryLimits.QuoteMinChars"/>, unknown pasted marker) and nothing else was stored, offered or refused for a full memory: the state is then NotNoted (a discarded proposal stays silent). When something else was noted in the same pass, the state is Done and the result flags <c>CommandDiscarded</c>, so the owner is told that the command could not be noted (also in a partial result when the pass fails after the command was discarded); the flag is true in the NotNoted case too (the UI says nothing for that state itself). A failed, timed out or invalid model call also flags <c>CheckFailed</c>, so the owner is told that nothing could be checked. An entry survives only when its quote stands in the newest
 /// speech and its replacement is an active item listed in the pass input (never one of pasted text); a one-off is never stored; a command about pasted text becomes a card with the
 /// pasted text verbatim (empty above <see cref="MemoryLimits.PastedVerbatimMaxChars"/>) and never names an item to replace (the model has not seen that text); a command in speech is stored active at once
 /// (the second of the two places that activate), also when it repeats a waiting candidate (which is accepted with it; when that card is gone by the write, the command is stored without it) or a rejected one
@@ -55,6 +55,7 @@ public sealed class MemoryPass(
         var capReached = false;
         var commandDiscarded = false;
         var found = false;
+        var checkFailed = false;
         try
         {
             if (input.HasSpeech)
@@ -63,6 +64,7 @@ public sealed class MemoryPass(
                 if (entries is null)
                 {
                     state = RunMemoryState.NotNoted;
+                    checkFailed = true;
                 }
                 else
                 {
@@ -115,7 +117,7 @@ public sealed class MemoryPass(
             }
 
             var offer = await memory.OfferAsync(request.OwnerId, request.ConversationId, proposals.Written, proposals.Asked, cancellationToken);
-            return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose, LeftToAboutMe: leftToAboutMe, Found: found);
+            return new MemoryPassResult(state, cards.Concat(offer.Cards.Select(candidate => MemoryCandidateView.Of(candidate, activeTexts, activeQuotes))).ToList(), stored, capReached, mayContradict, CommandDiscarded: commandDiscarded, Dose: offer.Dose, LeftToAboutMe: leftToAboutMe, Found: found, CheckFailed: checkFailed);
         }
         catch (Exception exception) when (stored.Count > 0 || cards.Count > 0 || proposals.Written.Count > 0 || proposals.Asked.Count > 0 || leftToAboutMe.Count > 0 || commandDiscarded)
         {

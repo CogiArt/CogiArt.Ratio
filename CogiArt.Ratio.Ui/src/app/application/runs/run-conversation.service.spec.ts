@@ -116,6 +116,7 @@ describe('the conversation of a page', () => {
       ['incomplete', { incomplete: true }],
       ['capReached', { capReached: true }],
       ['commandDiscarded', { commandDiscarded: true }],
+      ['checkFailed', { checkFailed: true }],
       ['selectionCapped', { selectionCapped: true }],
       ['pastedKeywordsSkipped', { pastedKeywordsSkipped: true }],
       ['searchSentenceUsed', { searchSentenceUsed: true }],
@@ -127,6 +128,20 @@ describe('the conversation of a page', () => {
       reload(memory);
 
       expect(live()).toBe(false);
+    });
+
+    it('holds the buttons when the line that nothing could be checked leaves a run above for a later one', () => {
+      conversation.append({ ...answeredRun(RUN_A, 1), memory: { ...EMPTY_RUN_MEMORY, state: MEMORY_NOT_NOTED, checkFailed: true } });
+      conversation.append(waitingRun(RUN_B, 2, CARD_B));
+      conversation.append(answeredRun('later', 3));
+      vi.advanceTimersByTime(CARD_HOLD_MS);
+      const waiting = () => conversation.runs()[1];
+      expect(conversation.canDecide(waiting())).toBe(true);
+
+      conversation.reloadMemory('later');
+      read('later').flush({ ...answeredRun('later', 3), messages: [], memory: { ...EMPTY_RUN_MEMORY, state: MEMORY_NOT_NOTED, checkFailed: true } });
+
+      expect(conversation.canDecide(waiting())).toBe(false);
     });
 
     it('holds the buttons when a contradiction hint appears under a stored item', () => {

@@ -84,8 +84,8 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    **Known limits:** the model is told that the newest message was spoken only to keep the answer short
    (`OrchestrationTexts.HeardAnswerInstruction`, last in the system prompt of that run, never stored); it still takes a number in it as
    the owner's (a writing card still shows the values); facts about the owner are not capped; a new card whose quote is typed stays unmarked although "this" in it may
-   point at heard words; a failed or invalid answer of the pass model discards everything silently, commands included, with or
-   without heard text.
+   point at heard words; a failed or invalid answer of the pass model discards everything, commands included, with or
+   without heard text; the run then only says that it could not check (`checkFailed`).
    **The keyword selection (stage 2) reads only the owner's speech; no item of pasted origin reaches the pass.** Guards:
    `MemorySelectionGuardTests` (the selection reads only speech segments and has exactly two callers), `MemoryPassInputGuardTests`
    (an item of origin `PastedByCommand` never reaches the pass input, of any kind).
@@ -760,7 +760,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   nothing else ends as `NotNoted`; a discarded proposal stays silent, and anything stored alongside keeps `Done`. The input lists the always-on items and the anchored items selected by the owner's speech (see "Memory, stage 2"), never one of origin `PastedByCommand`; a proposal
   whose `replacesItemId` points at an unlisted item is discarded. **With heard text anywhere in the conversation the pass only
   proposes** (also when the heard message was cut from the input for length): nothing is stored or accepted, and an explicit command
-  there ends visibly in the same run, with three exceptions: a text that is active already, a failed or invalid model answer, and a
+  there ends visibly in the same run, with three exceptions: a text that is active already, a failed or invalid model answer (no card; the run says that it could not check), and a
   fact about the owner that goes to "About me", where only that card's own offer shows it. Its card is offered at once whatever the dose (it counts into the two places of the
   conversation; the other proposals keep the dose); a waiting proposal with the same text, of this or another conversation, is
   offered again instead of a second row, with its mark and quote unchanged; after a rejection or withdrawal a new card comes only when the command's quote stands in
@@ -822,7 +822,7 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (about 60 s).
   `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
   names).
-- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded, dose, doseCount, searchSentenceUsed}`. `dose` is `Normal`, `Many` or null;
+- **Run view:** `memory: {state: None|Pending|Done|NotNoted|Unavailable, activeItems, offered, stored, capReached, commandDiscarded, checkFailed, dose, doseCount, searchSentenceUsed}`. `dose` is `Normal`, `Many` or null;
   `doseCount` is read anew by the same `CurrentAsync` read: for `Normal` the conversation's waiting proposals never shown as a card, for `Many`
   all its waiting candidates (the length of the list on the memory page); 0 shows nothing, an unavailable store keeps `dose` and sets `doseCount` to 0 (an older run's line stays hidden, and the run is read again). The conversation log
   shows the line or collecting card only under the newest run that has a `dose`, and reads that run again, once each, after an answered, lapsed or refused (409) card and when a later run's memory pass settles. Like the
@@ -831,7 +831,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   says `NotNoted` (it gets no pass). `commandDiscarded` is true when the owner's command could not be noted although the pass noted
   something else (state `Done`, also a partial result: the flag is set the moment a command is discarded, not at the end of the pass);
   it is also true in the `NotNoted` state (the UI says nothing for that state itself); the run view then shows
-  `ratio.memory.command-discarded`. The memory part of a run is a snapshot of ids; every view of a run (read, cancel and decision
+  `ratio.memory.command-discarded`. `checkFailed` (2026-12-30) is true when the pass of an answered run failed (model call failed,
+  timed out or invalid, or the pass threw) and noted nothing; the line `ratio.memory.check-failed` claims nothing about whether the
+  message held a command (rule 7). Not for a stopped or restored run, a discarded command or a partial pass. The UI shows it only under
+  the last run of a series of failures per conversation (`check-failed-line.helper.ts`). The memory part of a run is a snapshot of ids; every view of a run (read, cancel and decision
   route, all built through `ViewAsync`) brings it up to date through one owner-filtered, read-only store read
   (`IMemoryStore.CurrentAsync`, `RunMemoryCurrent`): offered cards only while they still wait and are not overdue (`ExpiresUtc <= now`
   is left out in the query; the read never runs the expiry UPDATE, expiry stays in the overview, the pass and the store's other calls,
@@ -840,13 +843,16 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   `replacesText` and `replacesQuote` only while the named item is active (as it reads now). While a run's memory state is `None` or
   `Pending` the store is not read at all (known limit): a run that waits for a confirmation or is still working returns the snapshot
   as is, so a withdrawn item stays listed there until the pass has finished. A failing read makes the part `Unavailable`: it keeps the
-  cap, incomplete and command-discarded flags, drops cards, items, `activeItems` and contradiction hints, and a warning is logged. A
+  cap, incomplete, command-discarded and check-failed flags, drops cards, items, `activeItems` and contradiction hints, and a warning is logged. A
   recovery-restricted session gets no memory part and no store read, also in the answer to its decline, and never reaches cancel.
   Guards: `MemoryRunViewCurrentTests`, `RestrictedSessionDecisionApiTests`, UI contract spec `main-page.memory-contract.spec.ts`. Active items under a run carry `originQuote`; a change proposal carries `replacesText` (the active
   item it would replace). The UI reads the run again every second while `Pending`, at most 90 times (longer than the pass timeout), retrying a failed read up to three times; after that it sets the UI-only state `Late`.
   **Under a run the owner sees memory lines only when there is something to tell** (2026-12-23): no line while the pass runs, for
-  `None`, `NotNoted` (also after a cancel or failure) or `Late`; cards, stored items, the full-memory, discarded-command,
-  unavailable and selection notices and the folded list of applied items stay.
+  `None`, `NotNoted` (also after a cancel; the one exception is `checkFailed`) or `Late`; cards, stored items, the full-memory,
+  discarded-command, unavailable and selection notices and the folded list of applied items stay.
+  **The line after Keep** (2026-12-30): after an unedited Keep of a proposal that is no fact and not pasted, it names the owner's
+  sentence, not the English text (`ratio.memory.saved-from`, once per sentence; it claims only that something was remembered from it); facts, pasted and edited texts are said as stored
+  (`ratio.memory.saved`). "This is how I remember it" stands under facts only.
 - **Origin of an edited text** (`textKind`, 2026-12-23): no bar stands behind the three memory editors (candidate, item, guess), so they are a second place
   that decides what counts as typed. `TypedEditTracker` and `isTypedEdit` read the input events (the inserted part must be what the
   event reports; a composition must keep the words around it; a delete must insert nothing; all else is pasted), a mirror of the

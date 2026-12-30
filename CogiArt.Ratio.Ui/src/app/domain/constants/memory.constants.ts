@@ -31,6 +31,7 @@ export const CANDIDATE_WAITING: MemoryCandidateStatus = 'Waiting';
 export const CANDIDATE_REJECTED: MemoryCandidateStatus = 'Rejected';
 export const CANDIDATE_EXPIRED: MemoryCandidateStatus = 'Expired';
 export const MEMORY_NONE: RunMemoryState = 'None';
+export const MEMORY_DONE: RunMemoryState = 'Done';
 export const MEMORY_PENDING: RunMemoryState = 'Pending';
 export const MEMORY_NOT_NOTED: RunMemoryState = 'NotNoted';
 export const MEMORY_UNAVAILABLE: RunMemoryState = 'Unavailable';
@@ -86,4 +87,4 @@ export const MEMORY_ERROR_FAILED_KEY = 'ratio.memory.error.failed';
 export const MEMORY_HTTP_NOT_FOUND = 404;
 export const MEMORY_HTTP_CONFLICT = 409;
 
-export const EMPTY_RUN_MEMORY: RunMemory = { state: 'None', activeItems: [], offered: [], stored: [], capReached: false, mayContradict: [], incomplete: false, commandDiscarded: false, selectionCapped: false, pastedKeywordsSkipped: false };
+export const EMPTY_RUN_MEMORY: RunMemory = { state: 'None', activeItems: [], offered: [], stored: [], capReached: false, mayContradict: [], incomplete: false, commandDiscarded: false, checkFailed: false, selectionCapped: false, pastedKeywordsSkipped: false };

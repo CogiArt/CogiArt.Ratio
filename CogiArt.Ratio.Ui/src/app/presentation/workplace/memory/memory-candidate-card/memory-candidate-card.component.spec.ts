@@ -73,6 +73,14 @@ describe('MemoryCandidateCardComponent', () => {
     expect(note(rendered.element)).toBe('ratio.memory.goes-along');
   });
 
+  it('never shows the English text of anything but a fact, also when the card holds several parts', () => {
+    const rendered = render(memoryCandidate(), false);
+    rendered.fixture.componentRef.setInput('alongside', [memoryCandidate({ id: 'two' }), memoryCandidate({ id: 'three', isFact: true })]);
+    rendered.fixture.detectChanges();
+
+    expect(rendered.element.querySelectorAll('.ratio-memory-stored-as').length).toBe(1);
+  });
+
   it('shows under a run, small, what a fact about the owner is stored as', () => {
     const fact = render(memoryCandidate({ isFact: true }), false);
     expect(fact.element.querySelector('.ratio-memory-stored-as')?.textContent).toContain('ratio.memory.stored-as');
@@ -81,12 +89,42 @@ describe('MemoryCandidateCardComponent', () => {
 
   it('hands on what is remembered after a yes', () => {
     const rendered = render(memoryCandidate(), false);
-    const kept: string[] = [];
-    rendered.fixture.componentInstance.kept.subscribe((text) => kept.push(text));
+    const kept: unknown[] = [];
+    rendered.fixture.componentInstance.kept.subscribe((line) => kept.push(line));
     (rendered.element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
     TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview());
 
-    expect(kept).toEqual(['Keep answers short.']);
+    expect(kept).toEqual([{ text: 'Antworte immer kurz.', fromSentence: true }]);
+  });
+
+  it.each([
+    ['a fact about the owner', { isFact: true }],
+    ['pasted text', { origin: 'PastedByCommand' as const }],
+  ])('hands on the stored text of %s after a yes', (_name, changes) => {
+    const rendered = render(memoryCandidate(changes), false);
+    const kept: unknown[] = [];
+    rendered.fixture.componentInstance.kept.subscribe((line) => kept.push(line));
+    (rendered.element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview());
+
+    expect(kept).toEqual([{ text: 'Keep answers short.', fromSentence: false }]);
+  });
+
+  it.each([
+    ['as written when the owner edited it', 'Kurz bitte.', { text: 'Kurz bitte.', fromSentence: false }],
+    ['as the sentence when the owner left the text as it was', null, { text: 'Antworte immer kurz.', fromSentence: true }],
+  ])('hands on a saved text %s', (_name, typed, line) => {
+    const rendered = render(memoryCandidate(), true);
+    const kept: unknown[] = [];
+    rendered.fixture.componentInstance.kept.subscribe((value) => kept.push(value));
+    (rendered.element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+    rendered.fixture.detectChanges();
+    if (typed) typeInto(rendered.element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement, typed);
+    rendered.fixture.detectChanges();
+    (rendered.element.querySelector('.ratio-memory-save') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController).expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview());
+
+    expect(kept).toEqual([line]);
   });
 
   it('says no to every part of the sentence, and after a lost connection only to what the server has not taken', () => {

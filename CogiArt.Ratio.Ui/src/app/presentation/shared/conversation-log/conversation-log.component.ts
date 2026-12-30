@@ -93,6 +93,7 @@ import { dictorOrderId, dictorOrderUrl, isLoopbackAddress, linkAddress } from '.
 import { withoutAllowedButNotRun } from '../../../domain/helpers/said-at-the-answer.helper';
 import { conversationNames, placeholderNumbers, shownText } from '../../../domain/helpers/readable-names.helper';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
+import { runsShowingCheckFailed } from '../../../application/runs/check-failed-line.helper';
 import { HEARD_SEGMENT_MARK } from '../../../domain/constants/heard.constants';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { FrameOrderJumpService } from '../../../application/shell/frame-order-jump.service';
@@ -158,6 +159,7 @@ export class ConversationLogComponent {
   private readonly placeholders = computed(() =>
     placeholderNumbers(this.conversation.runs().flatMap((run) => run.messages.map((message) => message.text))),
   );
+  protected readonly checkFailedRunIds = computed(() => runsShowingCheckFailed(this.conversation.runs()));
   protected readonly doseRunId = computed(() => [...this.conversation.runs()].reverse().find((run) => run.memory.dose)?.id);
   private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
   // A frame's chat window and the panel of the client cannot open a page of this app.

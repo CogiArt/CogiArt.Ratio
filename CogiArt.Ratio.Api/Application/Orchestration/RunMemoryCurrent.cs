@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// Brings the memory part of a run's view up to date: the run keeps only the ids of what its pass offered, stored and read; on every
 /// read the offered cards stay only while they still wait, the stored and read items only while they are still active (a stored item
 /// shows its current text), an offered card names the entry it replaces only while that entry is active
-/// (it shows it as it reads now), and a contradiction hint only while both its items are active (it shows the old one as it reads now), and the number of the line or collecting card is counted anew. Cap, incomplete and command-discarded flags stay as the pass left them. When the store cannot be read, <see cref="Unavailable"/> keeps those flags and drops what cannot be checked.
+/// (it shows it as it reads now), and a contradiction hint only while both its items are active (it shows the old one as it reads now), and the number of the line or collecting card is counted anew. Cap, incomplete, command-discarded and check-failed flags stay as the pass left them. When the store cannot be read, <see cref="Unavailable"/> keeps those flags and drops what cannot be checked.
 /// </summary>
 public static class RunMemoryCurrent
 {

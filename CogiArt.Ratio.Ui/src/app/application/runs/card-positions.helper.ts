@@ -3,7 +3,7 @@
 /**
  * Notices that a confirmation card may have moved under the owner's pointer. cardsMoved is true when cards were shown before and still
  * are, and an earlier card is gone or has something else above it (connection notices, earlier runs with every line of their memory
- * part and every note about a draft, earlier cards of its run; lines about calls stand above the cards, draft notes below them), or a
+ * part (the line that nothing could be checked only where it is shown) and every note about a draft, earlier cards of its run; lines about calls stand above the cards, draft notes below them), or a
  * run left the conversation or a run lost a note about a draft (a log scrolled to its end then moves its content, also for what
  * stands below a card). cardsAppeared is true when
  * a card is shown that was not shown before.
@@ -12,8 +12,10 @@
  */
 import { STOPPED } from '../../domain/constants/run.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
+import { runsShowingCheckFailed } from './check-failed-line.helper';
 
-const memoryLinesOf = ({ memory }: RunView): readonly unknown[] => [
+const memoryLinesOf = ({ memory }: RunView, checkFailedShown: boolean): readonly unknown[] => [
+  checkFailedShown,
   memory.state,
   memory.incomplete,
   memory.capReached,
@@ -34,19 +36,20 @@ const callsOf = (run: RunView): number => run.calls?.length ?? 0;
 
 const draftsOf = (run: RunView): number => run.drafts?.length ?? 0;
 
-const heightOf = (run: RunView): string =>
-  [run.id, run.messages.length, callsOf(run), run.callNotices.length, draftsOf(run), run.status === STOPPED, ...memoryLinesOf(run)].join();
+const heightOf = (run: RunView, checkFailedShown: boolean): string =>
+  [run.id, run.messages.length, callsOf(run), run.callNotices.length, draftsOf(run), run.status === STOPPED, ...memoryLinesOf(run, checkFailedShown)].join();
 
 function cardPositions(runs: readonly RunView[]): ReadonlyMap<string, string> {
   const positions = new Map<string, string>();
   let above = (runs.at(-1)?.notices.length ?? 0) + ';';
+  const checkFailedShown = runsShowingCheckFailed(runs);
   for (const run of runs) {
     let before = above + run.id + ':' + run.messages.length + ':' + callsOf(run);
     for (const pending of run.pending) {
       positions.set(pending.id, before);
       before += '|' + pending.id;
     }
-    above += heightOf(run) + ',' + run.pending.map((pending) => pending.id).join() + ';';
+    above += heightOf(run, checkFailedShown.has(run.id)) + ',' + run.pending.map((pending) => pending.id).join() + ';';
   }
   return positions;
 }

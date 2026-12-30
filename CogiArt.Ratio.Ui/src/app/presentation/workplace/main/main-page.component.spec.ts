@@ -1420,6 +1420,37 @@ describe('MainPageComponent', () => {
       expect(notices()).toEqual([]);
     });
 
+    describe('a pass that could not check', () => {
+      const failed = { state: 'NotNoted' as const, checkFailed: true };
+      const shownUnder = (...memories: Partial<RunView['memory']>[]) => {
+        const { fixture, element } = render();
+        fixture.componentInstance.runs.set(memories.map((memory, index) => ({ ...answeredRun(memory), id: `run-${index}` })));
+        fixture.detectChanges();
+        return Array.from(element.querySelectorAll('ratio-run-memory')).map((part) => part.textContent?.includes('ratio.memory.check-failed') ?? false);
+      };
+
+      it('says so under the run, although a run that noted nothing says nothing else', () => {
+        expect(shownUnder(failed)).toEqual([true]);
+        expect(shownUnder({ state: 'NotNoted' })).toEqual([false]);
+      });
+
+      it('says it once, under the last run of a series', () => {
+        expect(shownUnder(failed, failed, failed)).toEqual([false, false, true]);
+      });
+
+      it('keeps the earlier line while the newest pass still runs, and over runs without a pass result', () => {
+        expect(shownUnder(failed, { state: 'Pending' })).toEqual([true, false]);
+        expect(shownUnder(failed, { state: 'Late' }, { state: 'None' }, failed)).toEqual([false, false, false, true]);
+      });
+
+      it.each<[string, Partial<RunView['memory']>]>([
+        ['a pass that worked', { state: 'Done' }],
+        ['a discarded command', { state: 'NotNoted', commandDiscarded: true }],
+      ])('starts a new series after %s', (_name, between) => {
+        expect(shownUnder(failed, between, failed)).toEqual([true, false, true]);
+      });
+    });
+
     const HINT = { storedItemId: ITEM_ID, oldItemId: 'old', oldText: 'Address customers informally.', oldQuote: 'Kunden duzen.' };
     const OTHER_ID = '55555555-5555-5555-5555-555555555555';
 

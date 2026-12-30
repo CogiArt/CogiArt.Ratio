@@ -1,9 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel or a failure) or when it is late; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
+ * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel) or when it is late; a pass that failed says that it could not check; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
  * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active, which the owner can withdraw there; the hint goes once the stored item is undone; after a withdrawal, also one that found the earlier entry already gone, a status line stands in its place); the candidates offered
- * under the run, those of one sentence on one card (Keep, Change, Reject; a decided card leaves, and after a kept one a line with what is remembered stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones; a line when the model made a search sentence from the owner's last messages. Decided cards and
+ * under the run, those of one sentence on one card (Keep, Change, Reject; a decided card leaves, and after a kept one a line with what is remembered stays: the stored text, or for the owner's sentence that something was remembered from it, once per sentence); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones; a line when the model made a search sentence from the owner's last messages. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
  * overview the card reads again. When the conversation has too many proposals for cards, one line with the number of the others (Normal) or
  * one collecting card (Many) leads to its list on the memory page; only the run the conversation log chooses shows it, and at 0 it is gone.
@@ -18,6 +18,7 @@
  * @param lapse - Emits when a card lapsed because its replaced item changed
  * @param activity - Emits when the owner starts any action on a card or item of this run
  * @param showDose - False for a run whose line or collecting card a newer run of the conversation shows
+ * @param showCheckFailed - False for a run whose failed pass a later failed one of the conversation speaks for
  * @param conversationId - The conversation the list on the memory page is for
  * @param linkable - False where the memory page cannot be opened from here; the sentence then names the page instead of asking
  * @param runId - The run, for the answer to its question after a changed draft
@@ -39,6 +40,7 @@ import { MemoryContradiction } from '../../../../domain/models/memory/memory-con
 import { MEMORY_URL } from '../../../../domain/constants/app-paths.constants';
 import { cardKey, groupBySentence } from '../../../../domain/helpers/memory-candidate-groups.helper';
 import { joinKeywords } from '../../../../domain/helpers/memory-keywords.helper';
+import { KeptLine } from '../../../../domain/models/memory/kept-line.interface';
 import { MemoryItem } from '../../../../domain/models/memory/memory-item.interface';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
@@ -60,6 +62,7 @@ export class RunMemoryComponent {
   readonly lapse = output<void>();
   readonly activity = output<void>();
   readonly showDose = input(true);
+  readonly showCheckFailed = input(true);
   readonly conversationId = input<string | undefined>(undefined);
   readonly linkable = input(true);
   readonly decided = output<void>();
@@ -89,7 +92,7 @@ export class RunMemoryComponent {
   readonly cardKey = cardKey;
   readonly stored = linkedSignal(() => this.memory().stored);
   readonly kindKeys = MEMORY_KIND_KEYS;
-  readonly saved = signal<string[]>([]);
+  readonly saved = signal<KeptLine[]>([]);
   readonly declined = signal(false);
   readonly settled = signal<readonly string[]>([]);
   readonly alreadyGone = signal<readonly string[]>([]);
@@ -147,8 +150,9 @@ export class RunMemoryComponent {
     this.refresh.emit();
   }
 
-  remember(text: string): void {
-    this.saved.update((saved) => [...saved, text]);
+  /** Two parts of one sentence give the same line; it says nothing new the second time. */
+  remember(line: KeptLine): void {
+    this.saved.update((saved) => (line.fromSentence && saved.some((said) => said.fromSentence && said.text === line.text) ? saved : [...saved, line]));
   }
 
   dropCandidates(decided: readonly MemoryCandidate[]): void {

@@ -13,6 +13,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// item or written a waiting card or proposal: what is listed stays, the rest of the conversation was not checked. CommandDiscarded is true when a command entry was discarded as unusable, whether or not something else was noted in the same pass (state Done or NotNoted).
 /// LeftToAboutMe holds the owner's sentences that say a field of «About me» and got no card, because the house takes them there.
 /// Found is true when the model named anything lasting in the newest message, whatever became of it.
+/// CheckFailed is true when the model call of the pass failed, timed out or gave an invalid answer, so nothing of the newest message was noted; a partial pass says Incomplete instead.
 /// </summary>
 public sealed record MemoryPassResult(
     RunMemoryState State, IReadOnlyList<MemoryCandidateView> Offered, IReadOnlyList<MemoryItemView> Stored, bool CapReached,
@@ -21,4 +22,5 @@ public sealed record MemoryPassResult(
     bool CommandDiscarded = false,
     MemoryDose? Dose = null,
     IReadOnlyList<OwnerFactQuote>? LeftToAboutMe = null,
-    bool Found = false);
+    bool Found = false,
+    bool CheckFailed = false);

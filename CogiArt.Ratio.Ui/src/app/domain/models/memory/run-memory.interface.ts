@@ -16,6 +16,7 @@ export interface RunMemory {
   mayContradict: MemoryContradiction[];
   incomplete: boolean;
   commandDiscarded: boolean;
+  checkFailed: boolean;
   selectionCapped: boolean;
   pastedKeywordsSkipped: boolean;
   searchSentenceUsed?: boolean;

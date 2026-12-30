@@ -409,6 +409,20 @@ describe('MemoryPageComponent', () => {
     expect(active()).toEqual(['Kept now.']);
   });
 
+  it('says after a yes to a proposal that something from the owner’s sentence was remembered, never the English text', () => {
+    TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.saved': 'Kept: {{text}}', 'ratio.memory.saved-from': 'From: {{text}}' });
+    TestBed.inject(TranslateService).use('en');
+    const { fixture, element, controller } = render();
+    controller.expectOne('/api/memory').flush(memoryOverview([], [memoryCandidate()]));
+    fixture.detectChanges();
+
+    (element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
+    controller.expectOne(`/api/memory/candidates/${CANDIDATE_ID}/decision`).flush(memoryOverview([memoryItem()]));
+    fixture.detectChanges();
+
+    expect(element.querySelector('#ratio-memory-saved')?.textContent?.trim()).toBe('From: Antworte immer kurz.');
+  });
+
   it('says what a yes to a guess made, the newest item', () => {
     const { fixture, element, controller } = yesOnAGuess();
     TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.saved': 'Kept: {{text}}' });

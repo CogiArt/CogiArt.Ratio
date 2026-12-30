@@ -39,7 +39,7 @@ describe('RunMemoryComponent', () => {
     expect(element.querySelector('.ratio-run-memory-about-me')?.textContent).toContain('ratio.memory.about-me-hint');
   });
 
-  it('asks once for one sentence and shows what each part is remembered as; two sentences stay two questions', async () => {
+  it('asks once for one sentence and shows what a fact in it is remembered as; two sentences stay two questions', async () => {
     await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
     const fixture = TestBed.createComponent(RunMemoryComponent);
     const element = fixture.nativeElement as HTMLElement;
@@ -51,7 +51,7 @@ describe('RunMemoryComponent', () => {
     const cards = () => element.querySelectorAll('ratio-memory-candidate-card');
     expect(cards().length).toBe(2);
     expect(cards()[0].querySelectorAll('.ratio-memory-original').length).toBe(1);
-    expect(cards()[0].querySelectorAll('.ratio-memory-stored-as').length).toBe(2);
+    expect(cards()[0].querySelectorAll('.ratio-memory-stored-as').length).toBe(1);
     expect(cards()[1].querySelector('.ratio-memory-stored-as')).toBeNull();
 
     (cards()[0].querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
@@ -96,7 +96,7 @@ describe('RunMemoryComponent', () => {
 
   it('keeps showing what is remembered when a later part of the sentence fails and the owner then says no', async () => {
     await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
-    TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.saved': 'Kept: {{text}}', 'ratio.memory.stored-as': 'As: {{text}}' });
+    TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.saved': 'Kept: {{text}}', 'ratio.memory.saved-from': 'From: {{text}}', 'ratio.memory.stored-as': 'As: {{text}}' });
     TestBed.inject(TranslateService).use('en');
     const fixture = TestBed.createComponent(RunMemoryComponent);
     const element = fixture.nativeElement as HTMLElement;
@@ -111,14 +111,36 @@ describe('RunMemoryComponent', () => {
     http.expectOne('/api/memory/candidates/one/decision').flush(memoryOverview());
     http.expectOne('/api/memory/candidates/two/decision').error(new ProgressEvent('error'));
     fixture.detectChanges();
-    expect(lines('.ratio-run-memory-saved')).toEqual(['Kept: Keep answers short.']);
+    expect(lines('.ratio-run-memory-saved')).toEqual(['From: Antworte immer kurz.']);
     expect(lines('.ratio-memory-stored-as')).toEqual(['As: The owner likes it short.']);
 
     click('.ratio-memory-reject');
     http.expectOne('/api/memory/candidates/two/decision').flush(memoryOverview());
     fixture.detectChanges();
-    expect(lines('.ratio-run-memory-saved')).toEqual(['Kept: Keep answers short.']);
+    expect(lines('.ratio-run-memory-saved')).toEqual(['From: Antworte immer kurz.']);
     expect(element.querySelector('ratio-memory-candidate-card')).toBeNull();
+    http.verify();
+  });
+
+  it.each([
+    ['a fact and a rule', { isFact: true, proposedText: 'The owner likes it short.' }, ['From: Antworte immer kurz.', 'Kept: The owner likes it short.']],
+    ['two rules', { kind: 'Rule' as const, proposedText: 'Answer briefly.' }, ['From: Antworte immer kurz.']],
+  ])('says after a yes to one sentence holding %s what was remembered', async (_name, second, expected) => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
+    TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.saved': 'Kept: {{text}}', 'ratio.memory.saved-from': 'From: {{text}}' });
+    TestBed.inject(TranslateService).use('en');
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, offered: [memoryCandidate({ id: 'one' }), memoryCandidate({ id: 'two', ...second })] });
+    fixture.detectChanges();
+
+    (element.querySelector('.ratio-memory-accept') as HTMLButtonElement).click();
+    http.expectOne('/api/memory/candidates/one/decision').flush(memoryOverview());
+    http.expectOne('/api/memory/candidates/two/decision').flush(memoryOverview());
+    fixture.detectChanges();
+
+    expect([...element.querySelectorAll('.ratio-run-memory-saved')].map((line) => line.textContent?.trim())).toEqual(expected);
     http.verify();
   });
 

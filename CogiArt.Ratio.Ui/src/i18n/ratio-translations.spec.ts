@@ -81,6 +81,16 @@ describe('Ratio language files', () => {
   });
 
   it.each([
+    ['de', 'Ich konnte nicht prüfen, ob ich mir hier etwas merken soll; gemerkt habe ich nichts. War dir das wichtig, sag es bitte noch einmal.', 'Daraus habe ich mir etwas gemerkt: «{{text}}»'],
+    ['en', 'I could not check whether I should remember something here; I have not remembered anything. If it mattered to you, please say it again.', 'I remembered something from this: “{{text}}”'],
+    ['fr', 'Je n’ai pas pu vérifier si je devais retenir quelque chose ici ; je n’ai rien retenu. Si c’était important pour vous, veuillez le redire.', 'J’en ai retenu quelque chose : « {{text}} »'],
+    ['it', 'Non ho potuto controllare se qui dovevo ricordare qualcosa; non ho ricordato nulla. Se per te era importante, ripetilo per favore.', 'Da questo ho ricordato qualcosa: «{{text}}»'],
+  ])('%s says that nothing could be checked, and that something of a sentence was remembered', (language, failed, from) => {
+    expect(CATALOGUES[language]['ratio.memory.check-failed']).toBe(failed);
+    expect(CATALOGUES[language]['ratio.memory.saved-from']).toBe(from);
+  });
+
+  it.each([
     ['de', '1 bis 8, je 2 bis 40 Zeichen, durch Komma getrennt'],
     ['en', '1 to 8, each 2 to 40 characters, separated by commas'],
     ['fr', '1 à 8, chacun de 2 à 40 caractères, séparés par des virgules'],
