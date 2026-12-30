@@ -201,6 +201,8 @@
   "ratio.error.message-invalid": "The request is empty or too long.",
   "ratio.error.not-found": "This conversation or this call has expired. Start a new conversation.",
   "ratio.footer.source-code": "Source code (AGPL-3.0)",
+  "ratio.framed-connections.failed": "That did not work.",
+  "ratio.framed-connections.switch-off-label": "Switch off “{{name}}”",
   "ratio.memory.about-me-hint": "You enter your name and address for letters under ‹About me›.",
   "ratio.memory.accept": "Keep",
   "ratio.memory.action-for": "{{action}}: {{text}}",

@@ -26,3 +26,10 @@
   gap: var(--spaceXs);
   margin-inline-start: auto;
 }
+
+.connection-tool-list {
+  flex-basis: 100%;
+  margin: 0;
+  padding-inline-start: var(--spaceMd);
+  list-style: none;
+}

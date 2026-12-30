@@ -201,6 +201,8 @@
   "ratio.error.message-invalid": "La richiesta è vuota o troppo lunga.",
   "ratio.error.not-found": "Questa conversazione o questa chiamata è scaduta. Inizia una nuova conversazione.",
   "ratio.footer.source-code": "Codice sorgente (AGPL-3.0)",
+  "ratio.framed-connections.failed": "Non ha funzionato.",
+  "ratio.framed-connections.switch-off-label": "Disattiva «{{name}}»",
   "ratio.memory.about-me-hint": "Nome e indirizzo per le lettere li inserisci sotto ‹Su di me›.",
   "ratio.memory.accept": "Tieni",
   "ratio.memory.action-for": "{{action}}: {{text}}",

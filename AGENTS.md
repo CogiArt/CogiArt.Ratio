@@ -1274,6 +1274,11 @@ Code: `Application/Promises`, `Domain/Promises`,
   installed before Ratio. Missed on 2026-12-30 for `open-items/{id}/decision`, `memory/long-turns/*` and `promises/*`.
   `FrameWriteRouteGuardTests` holds every writing route marked `Ordinary` against two lists, passed on and left out on purpose, and fails
   for one in neither. It cannot see the list of the common surface: that one is still changed by hand.
+- **Connections from the common surface** (2026-12-30): there they can be checked, their tools read and shown, and a connection or one
+  tool switched off (`POST api/connections/{id}/switch-off`, `POST api/connections/tools/{id}/switch-off`, `ConnectionSwitchEndpoints`);
+  switching on, adding, name, address, token and delete stay on Ratio's own page, and the library's `PUT` routes are not passed on.
+  Check and tool refresh of a switched off connection answer a shared page as a step of the own page (`FramedCheckGuard`). The card is
+  `ratio-framed-connections-card`; tests `ConnectionSwitchApiTests` and `framed-connections-card.component.spec.ts`.
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
   `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with

@@ -52,7 +52,7 @@ describe('the sections of the settings page', () => {
     expect(element().querySelector('#ratio-settings-ai-body')!.hasAttribute('hidden')).toBe(true);
   });
 
-  it('inside a frame names the sections for what they hold and lists the connections read only', () => {
+  it('inside a frame names the sections for what they hold and lists the connections with the commands that can only switch off', () => {
     render(true);
     TestBed.inject(HttpTestingController)
       .match((request) => request.method === 'GET' && request.url.endsWith('/mcp-client/connections'))
@@ -66,9 +66,9 @@ describe('the sections of the settings page', () => {
     expect(card.querySelector('.connection-name')!.textContent).toBe('Calendar');
     expect(card.textContent).not.toContain('wxyz');
     expect(card.textContent).not.toContain('calendar.example');
-    expect(card.querySelectorAll('.connection-commands button').length).toBe(3);
+    expect(card.querySelectorAll('.connection-commands button').length).toBe(4);
     expect(card.querySelector('kc-own-page-note')).toBeNull();
-    card.querySelector<HTMLButtonElement>('.connection-test')!.click();
+    card.querySelector<HTMLButtonElement>('.connection-menu')!.click();
     expect(opened).toHaveBeenCalledWith('http://own.example/settings', '_blank', 'noopener,noreferrer');
     expect(element().querySelector('input[type=password]')).toBeNull();
     opened.mockRestore();

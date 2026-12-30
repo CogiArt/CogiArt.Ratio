@@ -40,7 +40,7 @@ public static class CommonEndpointSetup
         app.MapCogiArtCommonPreferences(RequireOwner);
         app.MapCogiArtCommonSpeech(RequireOwner);
         app.MapCogiArtCommonLlm(RequireOwner);
-        app.MapCogiArtCommonMcpClient();
+        app.MapCogiArtCommonMcpClient(FramedCheckGuard.Attach);
         app.MapCogiArtCommonAppLinkLinked(KcAuthOptions.DefaultSchemeName, KcAppLinkFreshSignIn.LibraryAuth, RequireOwner);
         app.MapCogiArtCommonSignInLinked((_, _) => { });
         app.MapCogiArtCommonOwnerNotices(RequireOwner);

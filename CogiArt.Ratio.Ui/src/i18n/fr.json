@@ -201,6 +201,8 @@
   "ratio.error.message-invalid": "La demande est vide ou trop longue.",
   "ratio.error.not-found": "Cette conversation ou cet appel a expiré. Commencez une nouvelle conversation.",
   "ratio.footer.source-code": "Code source (AGPL-3.0)",
+  "ratio.framed-connections.failed": "Cela n’a pas fonctionné.",
+  "ratio.framed-connections.switch-off-label": "Désactiver « {{name}} »",
   "ratio.memory.about-me-hint": "Vous saisissez votre nom et votre adresse pour les lettres sous ‹À propos de moi›.",
   "ratio.memory.accept": "Garder",
   "ratio.memory.action-for": "{{action}} : {{text}}",

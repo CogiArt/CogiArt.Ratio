@@ -103,6 +103,7 @@ app.MapRatioReadiness();
 OwnerConfirmationEndpoint.MapRatioOwnerConfirmation(app);
 app.MapRatioMemory();
 app.MapRatioLongTurns();
+app.MapRatioConnectionSwitches();
 app.MapRatioPromises();
 app.MapRatioActionRecord();
 app.MapRatioOpenItems();

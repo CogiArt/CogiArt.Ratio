@@ -11,23 +11,57 @@
             @if (!connection.enabled) {
               <span class="chip">{{ 'mcp-client.off' | translate }}</span>
             }
-            @if (leads) {
-              <span class="connection-commands">
-                <button kcIconCommand type="button" class="connection-test" [label]="'mcp-client.test-label' | translate: { name: connection.name }" (click)="openOwnPage()">
+            <span class="connection-commands">
+              @if (connection.enabled) {
+                <button kcIconCommand type="button" class="connection-test" [disabled]="busy()" [label]="'mcp-client.test-label' | translate: { name: connection.name }" (click)="test(connection.id)">
                   <fa-icon [icon]="icons.test" aria-hidden="true" />
                 </button>
-                <button kcIconCommand type="button" class="connection-tools" [label]="'mcp-client.tools-label' | translate: { name: connection.name }" (click)="openOwnPage()">
-                  <fa-icon [icon]="icons.tools" aria-hidden="true" />
+              }
+              <button kcIconCommand type="button" class="connection-tools" [attr.aria-expanded]="openId() === connection.id" [label]="'mcp-client.tools-label' | translate: { name: connection.name }" (click)="toggleTools(connection.id)">
+                <fa-icon [icon]="icons.tools" aria-hidden="true" />
+              </button>
+              @if (connection.enabled) {
+                <button kcIconCommand type="button" class="connection-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: connection.name }" (click)="switchOff(connection.id)">
+                  <fa-icon [icon]="icons.toggle" aria-hidden="true" />
                 </button>
+              }
+              @if (leads) {
                 <button kcIconCommand type="button" class="connection-menu" [label]="'mcp-client.more-label' | translate: { name: connection.name }" (click)="openOwnPage()">
                   <fa-icon [icon]="icons.more" aria-hidden="true" />
                 </button>
-              </span>
+              }
+            </span>
+            @if (openId() === connection.id) {
+              @if (tools(); as shown) {
+                <ul class="connection-tool-list">
+                  @for (tool of shown; track tool.id) {
+                    <li class="connection" [attr.data-tool]="tool.id">
+                      <span class="connection-name">{{ tool.title || tool.name }}</span>
+                      <span class="chip">{{ policyKeys[tool.policy] | translate }}</span>
+                      @if (tool.policy !== 'Off') {
+                        <span class="connection-commands">
+                          <button kcIconCommand type="button" class="tool-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: tool.title || tool.name }" (click)="switchToolOff(tool.id)">
+                            <fa-icon [icon]="icons.toggle" aria-hidden="true" />
+                          </button>
+                        </span>
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (connection.enabled) {
+                  <button kcIconCommand type="button" class="connection-refresh" [disabled]="busy()" [label]="'mcp-client.refresh-label' | translate" (click)="refresh(connection.id)">
+                    <fa-icon [icon]="icons.refresh" aria-hidden="true" />
+                  </button>
+                }
+              }
             }
           </li>
         }
       </ul>
     }
+  }
+  @if (failed()) {
+    <p role="alert" class="connection-failed">{{ 'ratio.framed-connections.failed' | translate }}</p>
   }
   @if (leads) {
     <button kcIconCommand type="button" id="ratio-framed-connections-add" [label]="'mcp-client.add.open' | translate" (click)="openOwnPage()">
