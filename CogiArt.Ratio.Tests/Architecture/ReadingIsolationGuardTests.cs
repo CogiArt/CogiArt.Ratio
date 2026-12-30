@@ -36,6 +36,7 @@ public class ReadingIsolationGuardTests
     private static readonly string[] NamespaceUsers =
     [
         "Application/Reading/",
+        "Application/Promises/",
         "Domain/Reading/",
         "Infrastructure/Persistence/Reading/",
         "Infrastructure/Persistence/RatioDbContext.cs",
