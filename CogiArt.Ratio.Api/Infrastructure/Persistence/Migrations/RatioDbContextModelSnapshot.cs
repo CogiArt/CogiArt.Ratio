@@ -1849,6 +1849,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_round_utc");
 
+                    b.Property<int>("LastUnanswered")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_unanswered");
+
                     b.Property<DateTime?>("OwnerCreatedUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("owner_created_utc");

@@ -3,7 +3,8 @@
 /**
  * The list "Still open" of the start page: what waits in Dictor and Auditus as they said themselves, with "Done" and "Not needed any
  * more" per line, below it what is no longer followed (with undo) and how each app was read. Texts of the apps are shown as plain text;
- * only Dictor's lines have a link, built by the server. A click here changes nothing in the other apps. The owner's promises stand as a
+ * only Dictor's lines have a link, built by the server. Inside a frame around several apps a plain click on it moves that page to the
+ * order; else it opens a new tab. A click here changes nothing in the other apps. The owner's promises stand as a
  * group of their own with their own call (<ratio-promised-items>); they are in none of this list's numbers.
  * @param ownRows - Ratio's own open things (conversations that wait or have to be checked), shown first and without buttons; null while they are not known
  */
@@ -12,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { KcOverviewListComponent, KcOverviewRow } from '@cogiart/common/overview';
 import { OpenItemsService } from '../../../../application/open-items/open-items.service';
+import { FrameOrderJumpService } from '../../../../application/shell/frame-order-jump.service';
 import {
   OPEN_ITEM_END_KEYS,
   OPEN_ITEM_KIND_KEYS,
@@ -25,6 +27,8 @@ import {
   OPEN_ITEMS_FIRST_ROWS,
   OpenItemDecision,
 } from '../../../../domain/constants/open-items.constants';
+import { DICTOR_ORDER_PATH_PREFIX, FRAME_DICTOR_BASE } from '../../../../domain/constants/run.constants';
+import { dictorOrderId } from '../../../../domain/helpers/dictor-order-url.helper';
 import { isOverdue } from '../../../../domain/helpers/open-items.helper';
 import { placeholderNumbers, shownText } from '../../../../domain/helpers/readable-names.helper';
 import { OpenItemSourceState } from '../../../../domain/models/open-items/open-item-source-state.interface';
@@ -43,6 +47,7 @@ import { PromisedItemsComponent } from './promised-items/promised-items.componen
 })
 export class OpenItemsComponent {
   private readonly service = inject(OpenItemsService);
+  private readonly frameJump = inject(FrameOrderJumpService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -122,6 +127,22 @@ export class OpenItemsComponent {
           this.failed.set(true);
         },
       });
+  }
+
+  /** The order a click moves the surrounding page to; null where the link stays as it is. */
+  protected jumpOrder(link: string): string | null {
+    return this.frameJump.offered() ? dictorOrderId(link) : null;
+  }
+
+  protected framePage(order: string): string {
+    return FRAME_DICTOR_BASE + DICTOR_ORDER_PATH_PREFIX + order;
+  }
+
+  /** A modified click stays the browser's; Enter on the link arrives here as a plain click. */
+  protected jump(event: MouseEvent, order: string): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    this.frameJump.open(order);
   }
 
   protected focusHeading(): void {

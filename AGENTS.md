@@ -1194,6 +1194,10 @@ Code: `Application/Promises`, `Domain/Promises`,
   finder calls in a row without any content end the round (`PromiseLimits.SilentCallsToEndRound`); a failed call still counts as a
   try, so an outage on two mornings costs at most the three messages that were tried on both. The messages left are written with the
   first try, counted off with every try, set to 0 by switching off and by the halt, and shown on the day of the round only.
+- **No usable answer** (`promise_switches.last_unanswered`, the card's `ratio-promise-unanswered`): messages of the last round whose
+  finder call brought no content or an unreadable answer, or with at least one guard call without content; each once, set to 0 with the
+  round's first try. It is only counted: nothing else changes (a message with a silent guard call keeps no such line and is marked
+  read, so it is not tried again). A guard answer that is there but not free or unclear is not counted.
 - **Calls:** one system and one user message, the measured wordings (`PromiseInstructions`, hashes pinned), 4,000 output tokens, 120 s,
   the model of the memory pass. The page names `PromiseLimits.MeasuredModel`, whatever model is set. Reading the answers is stricter
   than what was measured: the matter is cut to ten words, a date counts only as `yyyy-MM-dd`, duplicate keys and cut-off answers are
@@ -1274,6 +1278,8 @@ Code: `Application/Promises`, `Domain/Promises`,
   installed before Ratio. Missed on 2026-12-30 for `open-items/{id}/decision`, `memory/long-turns/*` and `promises/*`.
   `FrameWriteRouteGuardTests` holds every writing route marked `Ordinary` against two lists, passed on and left out on purpose, and fails
   for one in neither. It cannot see the list of the common surface: that one is still changed by hand.
+- The deletion of the record of actions (`DELETE api/memory/record`) is closed there on purpose: inside a frame the memory page shows
+  `ratio-action-record-own-page` in place of the button, with a link to Ratio's own memory page when the frame names `ownAddress`.
 - Used: `kc-app-frame` (shell; search, filter, bell and sign-out, see "Start page Conversations"; settings and profile pass
   `searchHidden`/`filterHidden`, so the head does not move; the logo links to the main page; sign-out is disabled while it runs),
   `kc-page-title` (main, memory, profile, settings), `kc-section-header` (settings and memory sections; withdrawn and rejected fold with
@@ -1619,7 +1625,7 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   leaves the row with its arguments named and "not compared".
 - Kept 400 days from the run's start (`ActionRecordLimits.RetentionDays`, not a shared setting; daily housekeeping). Deleting a
   conversation by hand removes its rows in the same transaction; a conversation that expires does not. "Delete the record" on the memory
-  page removes all (`DELETE api/memory/record`, `409` while a run works); `GET api/memory/record` gives `{count, keptDays}`. An owner
+  page removes all (`DELETE api/memory/record`, `409` while a run works; not inside a frame, see "App frame"); `GET api/memory/record` gives `{count, keptDays}`. An owner
   reset of the library deletes only its sign-in tables, so the record stays, like memory and conversations. A backup of the database
   includes it, so backups still hold deleted rows until they are replaced; the privacy text on the memory page says so.
 - **Nothing reads it** except that count and the deletion: no prompt, no memory pass, no selection, no view of rows
@@ -1662,6 +1668,8 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
 - The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
 - Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
   session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.
+  The link opens a new tab; inside a frame around several apps a plain click moves that page to the order instead
+  (`FrameOrderJumpService`, by the checked order id alone; an address `dictorOrderId` refuses keeps the new tab).
 
 ## Main page layout
 

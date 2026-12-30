@@ -28,7 +28,7 @@ public class PromiseMigrationGuardTests
         "promise_messages.run_id uuid", "promise_messages.tries integer",
         "promise_switches.counter_since_utc " + Time, "promise_switches.last_left integer", "promise_switches.last_not_kept integer",
         "promise_switches.last_round_utc " + Time, "promise_switches.owner_created_utc " + Time, "promise_switches.owner_id integer",
-        "promise_switches.since_utc " + Time, "promise_switches.stopped_by_counter_utc " + Time,
+        "promise_switches.since_utc " + Time, "promise_switches.stopped_by_counter_utc " + Time, "promise_switches.last_unanswered integer",
         "promises.due_on date", "promises.end character varying(20)", "promises.ended_utc " + Time, "promises.found_utc " + Time,
         "promises.id uuid", "promises.kept_utc " + Time, "promises.matter character varying(200)", "promises.owner_id integer",
         "promises.quote_length integer", "promises.quote_start integer", "promises.run_id uuid", "promises.said_utc " + Time,

@@ -3,6 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame';
 import { OpenItems } from '../../../../domain/models/open-items/open-items.interface';
 import { openItem, openItems } from '../../../../testing/open-item-fixtures.testing';
 import { promiseLine, PROMISES_URL, promiseState } from '../../../../testing/promise-fixtures.testing';
@@ -15,6 +16,8 @@ describe('OpenItemsComponent', () => {
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const http = (): HttpTestingController => TestBed.inject(HttpTestingController);
   const texts = (selector: string): string[] => [...element().querySelectorAll(selector)].map((node) => node.textContent?.trim() ?? '');
+
+  afterEach(() => vi.restoreAllMocks());
 
   function create(): void {
     TestBed.configureTestingModule({ imports: [OpenItemsComponent], providers: [...ratioTestProviders(), provideRouter([])] });
@@ -42,6 +45,72 @@ describe('OpenItemsComponent', () => {
 
     expect([...element().querySelectorAll('.open-items-row a')].map((link) => link.getAttribute('href'))).toEqual(['http://127.0.0.1:5090/orders/a']);
     expect(texts('.open-items-name')[1]).toBe('<a href="https://evil.example">Pay</a> https://evil.example');
+  });
+
+  const ORDER = '0123abcd-4567-89ef-0123-456789abcdef';
+  const ADDRESS = `https://ratio.example.org/orders/${ORDER}`;
+
+  function renderLink(framed: boolean): HTMLAnchorElement {
+    if (framed) {
+      TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { othersUnsaved: () => false } });
+    }
+    render(openItems({ open: [openItem({ link: ADDRESS })] }));
+    return element().querySelector<HTMLAnchorElement>('.open-items-row a')!;
+  }
+
+  /** Whether the component kept the browser from following the link; jsdom must not follow it either way. */
+  function press(link: HTMLAnchorElement, init: MouseEventInit = {}): boolean {
+    let prevented = false;
+    const after = (event: Event): void => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    document.addEventListener('click', after);
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    document.removeEventListener('click', after);
+    return prevented;
+  }
+
+  it('moves the surrounding page to the order on a plain click inside a frame', () => {
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+    const link = renderLink(true);
+
+    expect(link.getAttribute('href')).toBe(`/dictor/orders/${ORDER}`);
+    expect(link.hasAttribute('target')).toBe(false);
+    expect(link.classList).toContain('open-items-name');
+    expect(press(link)).toBe(true);
+    expect(push).toHaveBeenCalledExactlyOnceWith(null, '', `/dictor/orders/${ORDER}`);
+  });
+
+  it.each([{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }])(
+    'leaves the click %o to the browser inside a frame',
+    (init) => {
+      const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+
+      expect(press(renderLink(true), init)).toBe(false);
+      expect(push).not.toHaveBeenCalled();
+    },
+  );
+
+  it('stays and says so while another app of the frame holds unsaved input', () => {
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+    const toast = vi.fn();
+    TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { toast, othersUnsaved: () => true } });
+
+    expect(press(renderLink(false))).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledExactlyOnceWith({ kind: 'hint', text: 'ratio.draft.not-opened-unsaved' });
+  });
+
+  it('keeps the link to a new tab outside a frame', () => {
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+    const link = renderLink(false);
+
+    expect(link.getAttribute('href')).toBe(ADDRESS);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(press(link)).toBe(false);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('shows the names behind the placeholders for lines of Auditus only', () => {

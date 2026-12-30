@@ -34,9 +34,15 @@ public interface IPromiseStore
         int ownerId, DateTime since, Guid runId, bool firstOfRound, int waiting, CancellationToken cancellationToken);
 
     /// <summary>Stores the kept lines of one message and marks it read, in one transaction.</summary>
+    /// <param name="guardAnswered">False when a guard call about the message brought no content; the message is then counted</param>
     /// <returns>False, and nothing stored, when the switch has another beginning or the run is gone</returns>
     Task<bool> StoreAsync(
-        int ownerId, DateTime since, Guid runId, IReadOnlyList<Promise> lines, int notKept, CancellationToken cancellationToken);
+        int ownerId, DateTime since, Guid runId, IReadOnlyList<Promise> lines, int notKept, bool guardAnswered,
+        CancellationToken cancellationToken);
+
+    /// <summary>Counts a message whose finder call brought no usable answer; it is not marked read.</summary>
+    /// <returns>False, and nothing written, when the switch has another beginning or the run is gone</returns>
+    Task<bool> MarkUnansweredAsync(int ownerId, DateTime since, Guid runId, CancellationToken cancellationToken);
 
     /// <summary>The owner's click, counted in the same transaction.</summary>
     Task<PromiseOutcome> DecideAsync(int ownerId, Guid promiseId, PromiseDecision decision, CancellationToken cancellationToken);

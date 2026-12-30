@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
 import { NewConversationQuestionService } from '../../../shared/new-conversation-question.service';
 import { ActionRecordComponent } from './action-record.component';
@@ -35,6 +36,7 @@ describe('ActionRecordComponent', () => {
     expect(element.textContent).toContain('ratio.memory.record.privacy');
     expect(element.querySelector('#ratio-action-record-count')?.textContent).toContain('ratio.memory.record.count');
     expect(button()).not.toBeNull();
+    expect(element.querySelector('#ratio-action-record-own-page')).toBeNull();
   });
 
   it('offers nothing to delete while the record is empty', () => {
@@ -60,6 +62,43 @@ describe('ActionRecordComponent', () => {
     await Promise.resolve();
 
     http.expectNone({ method: 'DELETE', url: '/api/memory/record' });
+  });
+
+  describe('inside a frame around several apps', () => {
+    const framed = (ownAddress?: string): void => {
+      TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { ownAddress } });
+    };
+    const sentence = (element: HTMLElement) => element.querySelector('#ratio-action-record-own-page');
+
+    it('says where the record is deleted and leads there instead of offering the button', () => {
+      framed('http://own.example:5100');
+      const { element, button } = render(3);
+      const link = sentence(element)?.querySelector('a');
+
+      expect(button()).toBeNull();
+      expect(sentence(element)?.textContent).toContain('ratio.memory.record.own-page');
+      expect(link?.getAttribute('href')).toBe('http://own.example:5100/memory');
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link?.textContent).toContain('frame.own-page-open');
+    });
+
+    it.each([undefined, 'javascript:alert(1)//'])('shows the sentence alone for the address %s', (address) => {
+      framed(address);
+      const { element, button } = render(3);
+
+      expect(button()).toBeNull();
+      expect(sentence(element)).not.toBeNull();
+      expect(sentence(element)?.querySelector('a')).toBeNull();
+    });
+
+    it('shows neither while the record is empty', () => {
+      framed('http://own.example:5100');
+      const { element, button } = render(0);
+
+      expect(button()).toBeNull();
+      expect(sentence(element)).toBeNull();
+    });
   });
 
   it('says so when the deletion fails', async () => {
