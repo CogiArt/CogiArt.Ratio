@@ -1,0 +1,16 @@
+@if (offer(); as offer) {
+  <p class="offer-question" id="ratio-offer-question">{{ questionKey(offer) | translate: { day: day(offer), matter: offer.matter } }}</p>
+  <div class="offer-commands">
+    <button type="button" class="btn btn-secondary btn-sm" id="ratio-offer-yes" aria-describedby="ratio-offer-question" [disabled]="busy()"
+            (click)="accept(offer)">
+      {{ 'ratio.help.yes' | translate }}
+    </button>
+    <button type="button" class="btn btn-secondary btn-sm" id="ratio-offer-no" aria-describedby="ratio-offer-question" [disabled]="busy()"
+            (click)="decline($event, offer)">
+      {{ 'ratio.help.no' | translate }}
+    </button>
+  </div>
+}
+@if (failed()) {
+  <p class="offer-error" role="status">{{ 'ratio.memory.error.failed' | translate }}</p>
+}

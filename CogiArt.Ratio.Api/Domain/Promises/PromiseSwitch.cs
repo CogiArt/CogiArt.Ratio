@@ -22,6 +22,24 @@ public sealed class PromiseSwitch
 
     public DateTime? LastRoundUtc { get; set; }
 
+    /// <summary>Since when the offers of help are on; only while the reading is on.</summary>
+    public DateTime? OfferSinceUtc { get; set; }
+
+    public DateTime? OfferStoppedByCounterUtc { get; set; }
+
+    public DateTime? OfferCounterSinceUtc { get; set; }
+
+    /// <summary>When the last offer was made; it stays when its line is gone, so no second one follows that day.</summary>
+    public DateTime? LastOfferUtc { get; set; }
+
+    public Guid? LastOfferPromiseId { get; set; }
+
+    /// <summary>Runs started with help after a yes to the offer.</summary>
+    public int HelpedByOffer { get; set; }
+
+    /// <summary>Runs started with help from the button of a line.</summary>
+    public int HelpedByButton { get; set; }
+
     /// <summary>Lines of the last round that were named and not kept.</summary>
     public int LastNotKept { get; set; }
 

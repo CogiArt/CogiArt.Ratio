@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -50,12 +51,12 @@ internal sealed class PromiseBed : IAsyncDisposable
         }
     }
 
-    internal static async Task<PromiseBed> StartAsync(bool on = true, Action<IServiceCollection>? services = null)
+    internal static async Task<PromiseBed> StartAsync(bool on = true, Action<IServiceCollection>? services = null, bool peer = false)
     {
         var clock = new ShiftedClock();
         clock.MoveTo(1, Morning);
         var bed = new PromiseBed(
-            await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+            await OrchestrationTestBed.StartAsync(connectPeer: peer, services: collection =>
             {
                 collection.RemoveAll<TimeProvider>();
                 collection.AddSingleton<TimeProvider>(clock);
@@ -104,6 +105,35 @@ internal sealed class PromiseBed : IAsyncDisposable
 
     internal async Task<HttpStatusCode> DecideAsync(Guid id, string decision) =>
         (await PostAsync($"{Base}/{id}/decision", new { decision })).StatusCode;
+
+    /// <summary>A finder answer with one line for each matter, due so many days after the day the test clock shows.</summary>
+    internal string FoundDue(int inDays, params string[] matters)
+    {
+        var due = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime).AddDays(inDays).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return JsonSerializer.Serialize(new { promises = matters.Select(matter => new { quote = Quote, what = matter, due }) });
+    }
+
+    /// <summary>Says one message, reads it and turns the offers on; one line for each matter, due today.</summary>
+    internal async Task<Guid> OfferableAsync(params string[] matters)
+    {
+        var runId = await SayAsync();
+        Script(FoundDue(0, matters));
+        await RoundAsync();
+        (await PostAsync(Base + "/offers/on")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        return runId;
+    }
+
+    /// <summary>The matter of today's offer, or null.</summary>
+    internal async Task<string?> OfferAsync()
+    {
+        var response = await PostAsync(Base + "/offer");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var offer = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("offer");
+        return offer.ValueKind == JsonValueKind.Null ? null : offer.GetProperty("matter").GetString();
+    }
+
+    internal async Task<HttpStatusCode> AnswerAsync(Guid id, string answer) =>
+        (await PostAsync($"{Base}/{id}/offer", new { answer })).StatusCode;
 
     internal Task TidyAsync() => Bed.Factory.Services.GetRequiredService<PromiseTidy>().TidyAsync(CancellationToken.None);
 

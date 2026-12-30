@@ -9,7 +9,7 @@
         <ratio-past-conversation [conversationId]="id" />
       }
     }
-    <div id="ratio-conversation" class="ratio-conversation" [hidden]="view() !== 'current'">
+    <div #conversationArea id="ratio-conversation" class="ratio-conversation" tabindex="-1" [hidden]="view() !== 'current'">
       <kc-page-title class="ratio-main-title" [heading]="titleKey | translate" headingId="ratio-main-headline">
         <button
           kcPageTitleCommands
@@ -31,6 +31,12 @@
         <ratio-connection-notices [notices]="answerNotices()" (openSettings)="openSettings.emit($event)" />
       }
       <ratio-conversation-log [emptyKey]="hosted() ? hostedEmptyKey : emptyKey" />
+      @if (help.preview(); as preview) {
+        <ratio-help-preview [preview]="preview" [blocked]="helpBlocked()" [sending]="sendingHelp()" [shown]="visible() && view() === 'current'"
+                            (send)="sendHelp(preview)" (cancelled)="cancelHelp()" />
+      } @else if (help.gone()) {
+        <p id="ratio-help-gone" class="ratio-main-status" role="status">{{ 'ratio.help.gone' | translate }}</p>
+      }
     </div>
 
     @if (hosted()) {

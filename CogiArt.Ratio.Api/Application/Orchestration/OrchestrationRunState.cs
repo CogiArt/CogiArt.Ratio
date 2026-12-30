@@ -48,7 +48,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private readonly List<ForeignSource> _sources = [];
     private bool _pastedText;
     private bool _rememberedPastedText;
-    private const string OwnerTextSeparator = "\n\n";
+    internal const string OwnerTextSeparator = "\n\n";
     private IReadOnlyList<ActiveItemView>? _activeItems;
     private RunMemoryState _memoryState = RunMemoryState.None;
     private IReadOnlyList<MemoryCandidateView> _offered = [];
@@ -674,16 +674,25 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>
+    /// The fixed instruction that stands before this run's model message, with its separator, or null. It is for this run alone: the
+    /// copy of the history for a later run is without it, as a history rebuilt after a restart is.
+    /// </summary>
+    internal string? OpeningInstruction { get; init; }
+
     /// <summary>A copy of the model history, for a run that continues this one.</summary>
     internal List<LLMMessage> HistorySnapshot()
     {
         lock (_sync)
         {
             return _history
-                .Select(message => new LLMMessage { Role = message.Role, Content = message.Content })
+                .Select(message => new LLMMessage { Role = message.Role, Content = WithoutOpening(message.Content) })
                 .ToList();
         }
     }
+
+    private string WithoutOpening(string content) =>
+        OpeningInstruction is { } opening && content.StartsWith(opening, StringComparison.Ordinal) ? content[opening.Length..] : content;
 
     /// <summary>Takes the names another app gave beside an answer this run got; an empty list still marks the run as one with names.</summary>
     /// <param name="given">The entries as given</param>

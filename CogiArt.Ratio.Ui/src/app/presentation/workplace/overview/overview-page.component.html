@@ -61,7 +61,9 @@
   </kc-overview-tile>
 </kc-overview-grid>
 
-<ratio-open-items [ownRows]="openConversationRows()" />
+<ratio-promise-offer [hidden]="waiting() > 0" (dismissed)="openItems.focusHeading()" />
+
+<ratio-open-items #openItems [ownRows]="openConversationRows()" (promiseDecided)="reloadOffer()" />
 
 <kc-overview-grid wide>
   <kc-overview-tile class="tile-recent" [heading]="'ratio.overview.recent.title' | translate" [headingLink]="ratioUrl" [headingIcon]="icons.recent"

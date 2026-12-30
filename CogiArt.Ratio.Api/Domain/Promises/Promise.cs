@@ -33,4 +33,11 @@ public sealed class Promise
     public PromiseEnd? End { get; set; }
 
     public DateTime? EndedUtc { get; set; }
+
+    /// <summary>When Ratio asked whether to help with this line; a line is asked about once.</summary>
+    public DateTime? OfferedUtc { get; set; }
+
+    public PromiseOfferAnswer? OfferAnswer { get; set; }
+
+    public DateTime? OfferAnsweredUtc { get; set; }
 }

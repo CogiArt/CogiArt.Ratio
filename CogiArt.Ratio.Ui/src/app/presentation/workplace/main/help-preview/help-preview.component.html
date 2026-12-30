@@ -1,0 +1,15 @@
+<h2 #heading class="help-heading" id="ratio-help-heading" tabindex="-1">{{ 'ratio.help.preview-title' | translate }}</h2>
+<p class="help-text" id="ratio-help-text">{{ preview().text }}</p>
+<p class="help-line">{{ 'ratio.help.line' | translate }}</p>
+@if (blocked()) {
+  <p class="help-line" id="ratio-help-working" role="status">{{ 'ratio.help.working' | translate }}</p>
+}
+<div class="help-commands" kcRefuseHeldKey>
+  <button type="button" class="btn btn-primary btn-sm" id="ratio-help-send" aria-describedby="ratio-help-text" [disabled]="blocked()"
+          (click)="pressSend($event)">
+    {{ 'ratio.help.send' | translate }}
+  </button>
+  <button type="button" class="btn btn-secondary btn-sm" id="ratio-help-cancel" [disabled]="sending()" (click)="pressCancel($event)">
+    {{ 'ratio.help.cancel' | translate }}
+  </button>
+</div>

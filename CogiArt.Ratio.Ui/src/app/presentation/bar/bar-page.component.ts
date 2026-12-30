@@ -24,7 +24,7 @@
  * (ConversationChannelService, ids only). The conversation is forgotten when the panel starts a new one or the server no longer knows
  * it (404, the text stays); Escape and a closed panel count the answer as not shown. Hosted, the run to continue is taken from the
  * server's current conversation when the bar can take requests, when it becomes visible and after a new conversation started while a
- * request was on its way, so a reload keeps the conversation and bar and panel agree. A request refused because a card waits keeps the
+ * request was on its way, so a reload keeps the conversation and bar and panel agree. A run the main window announces is continued too. A request refused because a card waits keeps the
  * text and says so; hosted, the bar then has the shell show the panel with the waiting run (never a toggle, which could hide it) and
  * continues that run. The hint goes when panel or main page say the card no longer waits, when a new conversation starts and
  * when the bar is shown again. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
@@ -156,6 +156,7 @@ export class BarPageComponent implements OnInit {
     root.classList.add(BAR_PAGE_CLASS);
     this.destroyRef.onDestroy(() => root.classList.remove(BAR_PAGE_CLASS));
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.forgetConversation());
+    this.channel.accepted.pipe(takeUntilDestroyed()).subscribe(({ runId }) => this.continueRun(runId));
     this.channel.closed.pipe(takeUntilDestroyed()).subscribe(() => this.answerShown.set(false));
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
     merge(this.channel.cardSettled, this.channel.cleared)
@@ -353,6 +354,14 @@ export class BarPageComponent implements OnInit {
     this.answerShown.set(true);
     this.channel.announceCardWaiting();
     this.shell.sent(runId);
+  }
+
+  /** The main window started a run (help with a promise): the next request of this bar continues it. The bar does not read it aloud. */
+  private continueRun(runId: string): void {
+    if (!this.hosted()) return;
+    this.sends++;
+    this.lastRunId = runId;
+    if (this.talking) this.watch.follow(runId);
   }
 
   private takeCurrent(): void {

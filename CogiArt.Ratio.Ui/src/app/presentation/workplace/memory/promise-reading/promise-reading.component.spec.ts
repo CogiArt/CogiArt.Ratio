@@ -55,6 +55,27 @@ describe('PromiseReadingComponent', () => {
     expect(element.querySelector('#ratio-promise-sensitive')).not.toBeNull();
   });
 
+  it('lets the offers of help be switched only while the search is on, and only on the answer', () => {
+    const { fixture, http, element } = render(promiseState(ON));
+    const offers = () => element.querySelector<HTMLInputElement>('#ratio-promise-offers-switch')!;
+
+    expect(offers().checked).toBe(false);
+    offers().click();
+    expect(offers().checked).toBe(false);
+    http.expectOne({ method: 'POST', url: `${PROMISES_URL}/offers/on` }).flush(promiseState({ ...ON, offersEnabled: true, offerHint: { total: 4, wrong: 3 } }));
+    fixture.detectChanges();
+
+    expect(offers().checked).toBe(true);
+    expect(element.querySelector('#ratio-promise-offers-hint')).not.toBeNull();
+  });
+
+  it('keeps the offers switch locked while the search is off and says when the offers stopped', () => {
+    const { element } = render(promiseState({ offersHalted: true }));
+
+    expect(element.querySelector<HTMLInputElement>('#ratio-promise-offers-switch')!.disabled).toBe(true);
+    expect(element.querySelector('#ratio-promise-offers-halted')).not.toBeNull();
+  });
+
   it('switches on with the click and moves only on the answer', () => {
     const { fixture, http, toggle } = render();
 

@@ -6,7 +6,9 @@ namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
 /// The lines of the promises have no effect: only the reading for promises, its routes and the daily housekeeping name its types or
-/// tables, so no prompt builder, selection, search, pass or tool can reach them. The switch is set by the owner's route alone.
+/// tables, so no prompt builder, selection, search, pass or tool can reach them. The run routes name them only to check that a line the
+/// owner asks help with is open and to count that; no text of a line goes from there to the model. The switches are set by the owner's
+/// route alone.
 /// </summary>
 [TestFixture]
 public class PromiseIsolationGuardTests
@@ -26,6 +28,7 @@ public class PromiseIsolationGuardTests
         "Infrastructure/Persistence/Migrations/",
         "Infrastructure/Persistence/RatioDbContext.cs",
         "Presentation/Endpoints/PromiseEndpoints.cs",
+        "Presentation/Endpoints/RunEndpoints.cs",
         "Application/Orchestration/ConversationKeeper.cs",
     ];
 
@@ -48,5 +51,5 @@ public class PromiseIsolationGuardTests
 
     [Test]
     public void Only_the_owners_route_sets_the_switch_and_decides() =>
-        SourceTokenScan.ScanApi(["SetSwitchAsync", "PromiseDecision."], SwitchFiles).ShouldBeEmpty();
+        SourceTokenScan.ScanApi(["SetSwitchAsync", "SetOfferSwitchAsync", "DeclineOfferAsync", "PromiseDecision."], SwitchFiles).ShouldBeEmpty();
 }

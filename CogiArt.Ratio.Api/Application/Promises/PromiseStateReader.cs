@@ -24,6 +24,8 @@ public sealed class PromiseStateReader(IPromiseStore store, OrchestrationRunStor
         var llm = await model.ResolveAsync(cancellationToken);
         var enabled = switched?.SinceUtc is not null;
         var count = PromiseCount.Of(lines, switched?.CounterSinceUtc);
+        var offersEnabled = switched?.OfferSinceUtc is not null;
+        var offerCount = PromiseOfferCount.Of(lines, switched?.OfferCounterSinceUtc);
         return new PromiseStateView(
             enabled,
             switched?.SinceUtc,
@@ -36,7 +38,10 @@ public sealed class PromiseStateReader(IPromiseStore store, OrchestrationRunStor
             LeftOfToday(switched),
             enabled && count.Wrong >= PromiseLimits.HintFromWrong ? count : null,
             switched?.StoppedByCounterUtc is not null,
-            Views(ownerId, lines));
+            Views(ownerId, lines),
+            offersEnabled,
+            offersEnabled && offerCount.Wrong >= PromiseLimits.OfferSlowFromNo ? offerCount : null,
+            switched?.OfferStoppedByCounterUtc is not null);
     }
 
     /// <summary>What the last round left, as long as that round is of the present local day.</summary>

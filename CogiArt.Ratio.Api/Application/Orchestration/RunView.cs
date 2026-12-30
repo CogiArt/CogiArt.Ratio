@@ -21,6 +21,10 @@ public sealed record RunView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Names = null,
     bool AboutMeOffered = false)
 {
+    /// <summary>Only on the answer to a start: help with a line was asked for, but the line is not open, so the run has no instruction.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HelpDropped { get; init; }
+
     /// <returns>The same view with an empty memory part (state None), for a session that must not see the owner's memory</returns>
     public RunView WithoutMemory() => this with { Memory = new RunMemoryView(RunMemoryState.None, [], [], [], false, []), Names = null, AboutMeOffered = false };
 }

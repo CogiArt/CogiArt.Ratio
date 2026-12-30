@@ -3,6 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HelpRequestService } from '../../../../../application/promises/help-request.service';
 import { PromiseLine } from '../../../../../domain/models/promises/promise-line.interface';
 import { promiseLine, PROMISES_URL, promiseState } from '../../../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../../../testing/ratio-test-providers.testing';
@@ -25,7 +26,7 @@ describe('PromisedItemsComponent', () => {
   });
 
   function create(): void {
-    TestBed.configureTestingModule({ imports: [PromisedItemsComponent], providers: [...ratioTestProviders(), provideRouter([])] });
+    TestBed.configureTestingModule({ imports: [PromisedItemsComponent], providers: [...ratioTestProviders(), provideRouter([{ path: '**', children: [] }])] });
     fixture = TestBed.createComponent(PromisedItemsComponent);
     counts = [];
     vanished = 0;
@@ -46,6 +47,15 @@ describe('PromisedItemsComponent', () => {
 
     expect(element().textContent?.trim()).toBe('');
     expect(counts).toEqual([0]);
+  });
+
+  it('hands an open line over for help with its quiet button, and no ended one has the button', () => {
+    render(promiseLine(), promiseLine({ id: 'ended', end: 'Done' }));
+
+    expect(element().querySelectorAll('.promised-help')).toHaveLength(1);
+    click('.promised-help');
+
+    expect(TestBed.inject(HelpRequestService).preview()).toEqual({ promiseId: 'promise', text: 'ratio.help.prepared-quote' });
   });
 
   it('shows the matter and the words as plain text, with the way to the conversation', () => {

@@ -85,6 +85,25 @@ describe('the bar and the current conversation', () => {
     expect(submit().request.body.continueRunId).toBe(RUN_B);
   });
 
+  it('continues a run the main window announced', async () => {
+    await mount();
+    current(RUN_A);
+    channel.cleared.next();
+    channel.accepted.next({ runId: RUN_B, continuedRunId: null });
+
+    expect(submit().request.body.continueRunId).toBe(RUN_B);
+  });
+
+  it('keeps the announced run over an older current answer that arrives afterwards', async () => {
+    await mount();
+    const asked = http().expectOne(CURRENT_URL);
+    channel.accepted.next({ runId: RUN_B, continuedRunId: null });
+    asked.flush({ runIds: [RUN_A] });
+    refresh();
+
+    expect(submit().request.body.continueRunId).toBe(RUN_B);
+  });
+
   it('ignores a current answer that is older than the last request', async () => {
     await mount();
     const request = http().expectOne(CURRENT_URL);

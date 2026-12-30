@@ -23,6 +23,9 @@ export function promiseState(changes: Partial<PromiseState> = {}): PromiseState 
     hint: null,
     halted: false,
     lines: [],
+    offersEnabled: false,
+    offerHint: null,
+    offersHalted: false,
     ...changes,
   };
 }

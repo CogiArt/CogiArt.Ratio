@@ -4,6 +4,8 @@
  * The group "Promised by you" in "Still open": the promises the daily search found, each with the owner's words and the way to their
  * conversation, ended ones with undo. It reads and writes on its own and shows nothing while there is no line. Matter and words are
  * shown as plain text.
+ * An open line also has the quiet button that asks for help with it.
+ * @param decided - A click on a line was answered
  * @param openCount - The number of open promises, after every answer; null when they could not be read
  * @param vanished - The group vanished after a click while the focus was in it
  */
@@ -11,6 +13,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, out
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { HelpRequestService } from '../../../../../application/promises/help-request.service';
 import { PromisesService } from '../../../../../application/promises/promises.service';
 import { RATIO_URL } from '../../../../../domain/constants/app-paths.constants';
 import { CONVERSATION_PARAMETER } from '../../../../../domain/constants/conversation.constants';
@@ -33,6 +36,9 @@ export class PromisedItemsComponent {
   private readonly service = inject(PromisesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly help = inject(HelpRequestService);
+
+  readonly decided = output<void>();
 
   readonly openCount = output<number | null>();
   readonly vanished = output<void>();
@@ -76,6 +82,7 @@ export class PromisedItemsComponent {
           const held = this.focusIsHere();
           this.failed.set(false);
           this.show(state);
+          this.decided.emit();
           if (!held) return;
           if (state.lines.length === 0) this.vanished.emit();
           else this.heading()?.nativeElement.focus({ preventScroll: true });
@@ -87,6 +94,10 @@ export class PromisedItemsComponent {
           this.read(false);
         },
       });
+  }
+
+  protected askForHelp(line: PromiseLine): void {
+    this.help.ask({ promiseId: line.id, matter: line.matter, quote: line.quote });
   }
 
   protected conversationQuery(line: PromiseLine): Record<string, string | null> {

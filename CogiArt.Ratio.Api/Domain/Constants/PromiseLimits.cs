@@ -26,6 +26,13 @@ public static class PromiseLimits
     public const int LookIntervalMinutes = 60;
     public const int EndMaxLength = 20;
 
+    public const int OfferDueWithinDays = 3;
+    public const int OfferSaidAgoDays = 3;
+    public const int OfferSlowFromNo = 3;
+    public const int OfferHaltFromNo = 5;
+    public const int OfferSlowDays = 7;
+    public const int OfferAnswerMaxLength = 3;
+
     /// <summary>The only model the search was tried with; the page names it.</summary>
     public const string MeasuredModel = "qwen4-max";
 }

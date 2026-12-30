@@ -197,12 +197,12 @@ export class RunConversationService {
     return !moving && !this.busy() && !this.deciding() && run.status === AWAITING_CONFIRMATION;
   }
 
-  send(segments: RequestSegment[], accepted: (view: RunView) => void, refused?: () => void): void {
+  send(segments: RequestSegment[], accepted: (view: RunView) => void, refused?: () => void, helpWithPromiseId?: string): void {
     this.touch();
     const previous = this.runs().at(-1)?.id ?? null;
     this.lapsedRuns.set(new Set());
     this.track(
-      this.service.start(segments, previous),
+      this.service.start(segments, previous, previous === null ? helpWithPromiseId : undefined),
       (view) => {
         this.touch();
         this.append(view);

@@ -35,6 +35,10 @@
         </div>
         <div class="promised-commands">
           @if (line.end === null) {
+            <button type="button" class="btn btn-link btn-sm promised-help"
+                    [attr.aria-label]="('ratio.help.button' | translate) + ': ' + line.matter" (click)="askForHelp(line)">
+              {{ 'ratio.help.button' | translate }}
+            </button>
             <button type="button" class="btn btn-secondary btn-sm promised-done" [disabled]="busy()"
                     [attr.aria-label]="('ratio.open-items.done' | translate) + ': ' + line.matter" (click)="decide($event, line, 'Done')">
               {{ 'ratio.open-items.done' | translate }}

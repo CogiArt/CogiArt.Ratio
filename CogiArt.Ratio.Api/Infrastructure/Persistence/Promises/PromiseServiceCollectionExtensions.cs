@@ -14,6 +14,7 @@ public static class PromiseServiceCollectionExtensions
     {
         services.AddScoped<IPromiseStore, PromiseStore>();
         services.AddScoped<PromiseStateReader>();
+        services.AddScoped<PromiseOffers>();
         services.AddSingleton<PromiseTidy>();
         services.AddSingleton<PromiseRunner>();
         services.AddSingleton<PromiseWorker>();

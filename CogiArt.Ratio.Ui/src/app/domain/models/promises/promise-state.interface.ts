@@ -17,4 +17,7 @@ export interface PromiseState {
   readonly hint: PromiseHint | null;
   readonly halted: boolean;
   readonly lines: readonly PromiseLine[];
+  readonly offersEnabled: boolean;
+  readonly offerHint: PromiseHint | null;
+  readonly offersHalted: boolean;
 }

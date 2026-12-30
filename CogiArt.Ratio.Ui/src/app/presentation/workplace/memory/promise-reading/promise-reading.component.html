@@ -55,6 +55,19 @@
         {{ 'ratio.memory.promises.turn-off' | translate }}
       </button>
     }
+
+    <p id="ratio-promise-offers-explanation" class="promise-text">{{ 'ratio.memory.promises.offers-explanation' | translate }}</p>
+    @if (state.offersHalted) {
+      <p id="ratio-promise-offers-halted" class="promise-text">{{ 'ratio.memory.promises.offers-halted' | translate }}</p>
+    }
+    <div class="form-check form-switch" kcRefuseHeldKey>
+      <input class="form-check-input" type="checkbox" role="switch" id="ratio-promise-offers-switch" [checked]="state.offersEnabled"
+             [disabled]="busy() || !state.enabled" (change)="toggleOffers($event)" />
+      <label class="form-check-label" for="ratio-promise-offers-switch">{{ 'ratio.memory.promises.offers-switch' | translate }}</label>
+    </div>
+    @if (state.offerHint; as hint) {
+      <p id="ratio-promise-offers-hint" class="promise-text">{{ 'ratio.memory.promises.offers-hint' | translate: { total: hint.total, wrong: hint.wrong } }}</p>
+    }
   }
 
   @if (failed()) {

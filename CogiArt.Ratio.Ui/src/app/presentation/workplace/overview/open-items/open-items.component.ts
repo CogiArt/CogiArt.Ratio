@@ -7,9 +7,10 @@
  * inside that page, which a plain click moves there; inside the client shell a plain click asks the shell for the order, where the shell
  * offers that, and the link stays for a refused jump. A click here changes nothing in the other apps. The owner's promises stand as a
  * group of their own with their own call (<ratio-promised-items>); they are in none of this list's numbers.
+ * @param promiseDecided - A click on a line of the promises was answered
  * @param ownRows - Ratio's own open things (conversations that wait or have to be checked), shown first and without buttons; null while they are not known
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { KcShellHostService, KcShellRoleNames } from '@cogiart/common/core';
@@ -58,6 +59,7 @@ export class OpenItemsComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly ownRows = input<readonly KcOverviewRow[] | null>([]);
+  readonly promiseDecided = output<void>();
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly promised = viewChild(PromisedItemsComponent);
@@ -151,7 +153,7 @@ export class OpenItemsComponent {
     if (gone) event.preventDefault();
   }
 
-  protected focusHeading(): void {
+  focusHeading(): void {
     this.heading().nativeElement.focus({ preventScroll: true });
   }
 

@@ -1897,6 +1897,19 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("matter");
 
+                    b.Property<string>("OfferAnswer")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("offer_answer");
+
+                    b.Property<DateTime?>("OfferAnsweredUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("offer_answered_utc");
+
+                    b.Property<DateTime?>("OfferedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("offered_utc");
+
                     b.Property<int>("OwnerId")
                         .HasColumnType("integer")
                         .HasColumnName("owner_id");
@@ -1980,6 +1993,18 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("counter_since_utc");
 
+                    b.Property<int>("HelpedByButton")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("helped_by_button");
+
+                    b.Property<int>("HelpedByOffer")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("helped_by_offer");
+
                     b.Property<int>("LastLeft")
                         .HasColumnType("integer")
                         .HasColumnName("last_left");
@@ -1988,6 +2013,14 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("last_not_kept");
 
+                    b.Property<Guid?>("LastOfferPromiseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_offer_promise_id");
+
+                    b.Property<DateTime?>("LastOfferUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_offer_utc");
+
                     b.Property<DateTime?>("LastRoundUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_round_utc");
@@ -1995,6 +2028,18 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.Property<int>("LastUnanswered")
                         .HasColumnType("integer")
                         .HasColumnName("last_unanswered");
+
+                    b.Property<DateTime?>("OfferCounterSinceUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("offer_counter_since_utc");
+
+                    b.Property<DateTime?>("OfferSinceUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("offer_since_utc");
+
+                    b.Property<DateTime?>("OfferStoppedByCounterUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("offer_stopped_by_counter_utc");
 
                     b.Property<DateTime?>("OwnerCreatedUtc")
                         .HasColumnType("timestamp with time zone")

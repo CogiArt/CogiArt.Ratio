@@ -12,6 +12,7 @@ import { conversation } from '../../../testing/conversation-fixtures.testing';
 import { memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { PROMISES_URL, promiseState } from '../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
+import { hostedShellHost } from '../../../testing/shell-host.testing';
 import { OverviewPageComponent } from './overview-page.component';
 
 describe('OverviewPageComponent', () => {
@@ -33,6 +34,7 @@ describe('OverviewPageComponent', () => {
     http().expectOne('/api/conversations').flush({ conversations, keptDays });
     http().expectOne('/api/memory').flush(memory);
     http().expectOne(PROMISES_URL).flush(promiseState());
+    http().expectOne(`${PROMISES_URL}/offer`).flush({ offer: null });
     fixture.detectChanges();
   }
 
@@ -56,6 +58,29 @@ describe('OverviewPageComponent', () => {
     expect(numbers()).toEqual(['1', '2', '3', '1', 'ratio.overview.model.ready']);
     expect(element().textContent).toContain('Example model');
     expect(element().querySelector('.overview-start')).toBeNull();
+  });
+
+  it('keeps the offer out of sight while a confirmation waits', () => {
+    render([conversation({ id: 'a', status: 'AwaitingConfirmation', waitingApp: 'Dictor' })]);
+
+    expect(element().querySelector('ratio-promise-offer')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('asks for the offer inside the client shell as everywhere', () => {
+    TestBed.configureTestingModule({
+      imports: [OverviewPageComponent],
+      providers: [
+        ...ratioTestProviders(),
+        provideRouter([]),
+        hostedShellHost(),
+        { provide: AssistantModelService, useValue: { read: () => model() } },
+      ],
+    });
+    fixture = TestBed.createComponent(OverviewPageComponent);
+    fixture.detectChanges();
+
+    expect(element().querySelector('ratio-promise-offer')).not.toBeNull();
+    expect(http().expectOne(`${PROMISES_URL}/offer`).request.method).toBe('POST');
   });
 
   it('leads from the card headings to their pages', () => {

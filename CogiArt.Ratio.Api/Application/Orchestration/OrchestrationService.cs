@@ -51,7 +51,9 @@ public sealed class OrchestrationService(
     /// </summary>
     /// <param name="segments">The owner's segments in order</param>
     /// <param name="continueRunId">An earlier run whose conversation the model gets as history, or null</param>
-    public async Task<OrchestrationStart> StartAsync(IReadOnlyList<MessageSegment> segments, Guid? continueRunId)
+    /// <param name="helpWithOpenMatter">Puts <see cref="OrchestrationTexts.HelpInstruction"/> before this run's model message only</param>
+    public async Task<OrchestrationStart> StartAsync(
+        IReadOnlyList<MessageSegment> segments, Guid? continueRunId, bool helpWithOpenMatter = false)
     {
         var kept = segments.Where(segment => !string.IsNullOrWhiteSpace(segment.Text)).ToList();
         if (kept.Count == 0 || kept.Sum(segment => segment.Text.Length) > Settings.MaxMessageChars)
@@ -94,6 +96,7 @@ public sealed class OrchestrationService(
             var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, carried.Messages, Now())
             {
                 HistoryCut = previous?.HistoryCut == true || carried.Cut,
+                OpeningInstruction = helpWithOpenMatter ? OrchestrationTexts.HelpInstruction + OrchestrationRunState.OwnerTextSeparator : null,
             };
             state.ForeignContent = foreign;
             if (previous is not null)
@@ -102,7 +105,7 @@ public sealed class OrchestrationService(
             }
 
             state.AddOwnerMessage(kept);
-            state.NextMessage = PastedTextWrapper.ForModel(kept);
+            state.NextMessage = state.OpeningInstruction + PastedTextWrapper.ForModel(kept);
             store.Add(state);
             await archive.SaveAsync(state);
             runner.Launch(state, lease, (loop, cancellation) => loop.WorkAsync(state, cancellation));

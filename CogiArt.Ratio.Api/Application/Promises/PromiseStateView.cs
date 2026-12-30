@@ -17,6 +17,10 @@ namespace CogiArt.Ratio.Api.Application.Promises;
 /// <param name="Hint">The counter's numbers while it advises to switch off, or null</param>
 /// <param name="Halted">Whether the counter stopped the reading and it was not switched on again</param>
 /// <param name="Lines">Open lines and ended ones that can still be taken back, oldest first</param>
+/// <param name="OffersEnabled">The switch of the offers of help</param>
+/// <param name="OfferHint">The counter's numbers while offers come only once in seven days, or null</param>
+/// <param name="OffersHalted">Whether the counter stopped the offers and they were not switched on again</param>
 public sealed record PromiseStateView(
     bool Enabled, DateTime? SinceUtc, ReadingReceiverView? Receiver, string MeasuredModel, string TimeZone, DateTime? LastRoundUtc,
-    int NotKept, int Unanswered, int LeftForNextDay, AnswerCount? Hint, bool Halted, IReadOnlyList<PromiseView> Lines);
+    int NotKept, int Unanswered, int LeftForNextDay, AnswerCount? Hint, bool Halted, IReadOnlyList<PromiseView> Lines,
+    bool OffersEnabled, AnswerCount? OfferHint, bool OffersHalted);

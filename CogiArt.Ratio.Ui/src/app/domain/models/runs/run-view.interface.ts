@@ -27,4 +27,5 @@ export interface RunView {
   foreignContent?: boolean;
   drafts?: DraftNote[];
   names?: ReadableNames;
+  helpDropped?: boolean;
 }

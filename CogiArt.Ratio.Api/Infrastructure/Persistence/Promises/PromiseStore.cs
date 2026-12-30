@@ -60,6 +60,7 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
             {
                 row.SinceUtc = null;
                 row.LastLeft = 0;
+                row.OfferSinceUtc = null;
             }
             else
             {
@@ -153,6 +154,139 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
             return halted ? PromiseOutcome.Halted : PromiseOutcome.Decided;
         }, cancellationToken);
 
+    public Task<bool> SetOfferSwitchAsync(int ownerId, bool enabled, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, async () =>
+        {
+            var row = await RowOfOwnerAsync(ownerId, cancellationToken);
+            if (enabled && row?.SinceUtc is null)
+            {
+                return false;
+            }
+
+            if (row is null)
+            {
+                return true;
+            }
+
+            if (!enabled)
+            {
+                row.OfferSinceUtc = null;
+            }
+            else
+            {
+                if (row.OfferStoppedByCounterUtc is not null)
+                {
+                    row.OfferCounterSinceUtc = Now();
+                    row.OfferStoppedByCounterUtc = null;
+                }
+
+                row.OfferSinceUtc ??= Now();
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
+
+    public Task<bool> NoteOfferAsync(int ownerId, Guid promiseId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, async () =>
+        {
+            var row = await RowOfOwnerAsync(ownerId, cancellationToken);
+            var today = StartOfToday();
+            if (row?.OfferSinceUtc is null)
+            {
+                return false;
+            }
+
+            // Two windows that ask at once choose the same line: the second one gets today's line too, and nothing is written again.
+            if (row.LastOfferUtc >= today)
+            {
+                return row.LastOfferPromiseId == promiseId;
+            }
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            DateTime? now = Now();
+            var noted = await db.Set<Promise>()
+                .Where(line => line.Id == promiseId && line.OwnerId == ownerId && line.End == null && line.OfferedUtc == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(line => line.OfferedUtc, now), cancellationToken);
+            if (noted == 0)
+            {
+                return false;
+            }
+
+            row.LastOfferUtc = now;
+            row.LastOfferPromiseId = promiseId;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
+
+    public Task<PromiseOutcome> DeclineOfferAsync(int ownerId, Guid promiseId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, async () =>
+        {
+            var row = await RowOfOwnerAsync(ownerId, cancellationToken);
+            if (row?.OfferSinceUtc is null || row.LastOfferPromiseId != promiseId)
+            {
+                return PromiseOutcome.NotFound;
+            }
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            DateTime? now = Now();
+            var answered = await db.Set<Promise>()
+                .Where(line => line.Id == promiseId && line.OwnerId == ownerId && line.End == null && line.OfferAnswer == null)
+                .ExecuteUpdateAsync(
+                    set => set.SetProperty(line => line.OfferAnswer, PromiseOfferAnswer.No).SetProperty(line => line.OfferAnsweredUtc, now),
+                    cancellationToken);
+            if (answered == 0)
+            {
+                return PromiseOutcome.NotFound;
+            }
+
+            var lines = await db.Set<Promise>().AsNoTracking().Where(line => line.OwnerId == ownerId).ToListAsync(cancellationToken);
+            var halted = PromiseOfferCount.Of(lines, row.OfferCounterSinceUtc).Wrong >= PromiseLimits.OfferHaltFromNo;
+            if (halted)
+            {
+                row.OfferSinceUtc = null;
+                row.OfferStoppedByCounterUtc = now;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return halted ? PromiseOutcome.Halted : PromiseOutcome.Decided;
+        }, cancellationToken);
+
+    public Task NoteHelpAsync(int ownerId, Guid promiseId, CancellationToken cancellationToken) =>
+        locks.RunAsync(ownerId, async () =>
+        {
+            var row = await RowOfOwnerAsync(ownerId, cancellationToken);
+            if (row is null)
+            {
+                return false;
+            }
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            DateTime? now = Now();
+            // A use for today's still unanswered question is its yes, however the owner got there.
+            var yes = row.LastOfferPromiseId == promiseId && row.LastOfferUtc >= StartOfToday()
+                && await db.Set<Promise>()
+                    .Where(line => line.Id == promiseId && line.OwnerId == ownerId && line.OfferAnswer == null)
+                    .ExecuteUpdateAsync(
+                        set => set.SetProperty(line => line.OfferAnswer, PromiseOfferAnswer.Yes)
+                            .SetProperty(line => line.OfferAnsweredUtc, now),
+                        cancellationToken) == 1;
+            if (yes)
+            {
+                row.HelpedByOffer++;
+            }
+            else
+            {
+                row.HelpedByButton++;
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
+
     public async Task TidyAsync(CancellationToken cancellationToken)
     {
         var today = StartOfToday();
@@ -175,6 +309,14 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
                 return true;
             }, cancellationToken);
         }
+    }
+
+    /// <summary>The tracked switch row of the present owner, read afresh; the caller holds the owner lock.</summary>
+    private async Task<PromiseSwitch?> RowOfOwnerAsync(int ownerId, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        var row = await db.Set<PromiseSwitch>().SingleOrDefaultAsync(entry => entry.OwnerId == ownerId, cancellationToken);
+        return row is not null && IsOfOwner(row, await OwnerCreatedAsync(ownerId, cancellationToken)) ? row : null;
     }
 
     private Task<int> ApplyAsync(IQueryable<Promise> one, PromiseDecision decision, CancellationToken cancellationToken)
@@ -223,6 +365,7 @@ public sealed class PromiseStore(RatioDbContext db, TimeProvider clock, MemoryOw
 
         row.SinceUtc = null;
         row.LastLeft = 0;
+        row.OfferSinceUtc = null;
         row.StoppedByCounterUtc = Now();
         await db.SaveChangesAsync(cancellationToken);
         return true;

@@ -1,7 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Application service of Ratio's runs, the HTTP calls of the run routes: starts a run with the owner's message segments (speech and pasted, in order; optionally continuing the conversation of an earlier run),
+ * Application service of Ratio's runs, the HTTP calls of the run routes: starts a run with the owner's message segments (speech and pasted, in order; optionally continuing the conversation of an earlier run; a new one may name a line the owner wants help with),
  * reads a run from a message cursor on, names the runs of the current conversation and closes it, cancels a run and sends the owner's click on a confirmation card. Starting and deciding answer
  * at once with the run's view while the run works on in the background; the page polls with read. The request guard header is added
  * by the app's interceptor.
@@ -26,8 +26,9 @@ import { RunView } from '../../domain/models/runs/run-view.interface';
 export class RunsService {
   private readonly http = inject(HttpClient);
 
-  start(segments: RequestSegment[], continueRunId: string | null): Observable<RunView> {
-    return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId });
+  start(segments: RequestSegment[], continueRunId: string | null, helpWithPromiseId?: string): Observable<RunView> {
+    const help = helpWithPromiseId === undefined ? {} : { helpWithPromiseId };
+    return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId, ...help });
   }
 
   read(runId: string, after: number): Observable<RunView> {

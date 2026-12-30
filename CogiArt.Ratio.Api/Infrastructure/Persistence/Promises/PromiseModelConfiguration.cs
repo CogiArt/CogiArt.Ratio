@@ -32,6 +32,7 @@ internal static class PromiseModelConfiguration
             entity.Property(line => line.Id).ValueGeneratedNever();
             entity.Property(line => line.Matter).HasMaxLength(PromiseLimits.MatterMaxChars);
             entity.Property(line => line.End).HasConversion<string>().HasMaxLength(PromiseLimits.EndMaxLength);
+            entity.Property(line => line.OfferAnswer).HasConversion<string>().HasMaxLength(PromiseLimits.OfferAnswerMaxLength);
             entity.HasOne<ConversationRunRow>().WithMany().HasForeignKey(line => line.RunId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(line => new { line.OwnerId, line.End }).HasDatabaseName(PromiseTables.PromisesOwnerIndex);
             entity.HasIndex(line => line.RunId).HasDatabaseName(PromiseTables.PromisesRunIndex);
@@ -50,6 +51,8 @@ internal static class PromiseModelConfiguration
             entity.ToTable(PromiseTables.Switches);
             entity.HasKey(row => row.OwnerId);
             entity.Property(row => row.OwnerId).ValueGeneratedNever();
+            entity.Property(row => row.HelpedByOffer).HasDefaultValue(0);
+            entity.Property(row => row.HelpedByButton).HasDefaultValue(0);
         });
     }
 }

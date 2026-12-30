@@ -119,5 +119,5 @@
     <p class="open-items-hint" role="status">{{ 'common.loading' | translate }}</p>
   }
 
-  <ratio-promised-items (openCount)="openPromises.set($event)" (vanished)="focusHeading()" />
+  <ratio-promised-items (openCount)="openPromises.set($event)" (decided)="promiseDecided.emit()" (vanished)="focusHeading()" />
 </section>

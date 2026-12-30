@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
 /// The three tables of the promises hold exactly the listed columns, so no column for a message or a quote's words can come in unseen;
-/// the first migration only makes new tables and ties lines and reading marks to their run with a cascade, the later one adds one column.
+/// the first migration only makes new tables and ties lines and reading marks to their run with a cascade, the later ones add columns.
 /// </summary>
 [TestFixture]
 public class PromiseMigrationGuardTests
@@ -17,6 +17,7 @@ public class PromiseMigrationGuardTests
     private const string MigrationsFolder = "Infrastructure/Persistence/Migrations";
     private const string Pattern = "*_Promises.cs";
     private const string UnansweredPattern = "*_PromiseUnanswered.cs";
+    private const string OffersPattern = "*_PromiseOffers.cs";
     private const string Operation = "migrationBuilder.";
     private const string Time = "timestamp with time zone";
     private const string Cascade = "onDelete: ReferentialAction.Cascade";
@@ -37,7 +38,23 @@ public class PromiseMigrationGuardTests
         "promises.due_on date", "promises.end character varying(20)", "promises.ended_utc " + Time, "promises.found_utc " + Time,
         "promises.id uuid", "promises.kept_utc " + Time, "promises.matter character varying(200)", "promises.owner_id integer",
         "promises.quote_length integer", "promises.quote_start integer", "promises.run_id uuid", "promises.said_utc " + Time,
+        "promises.offered_utc " + Time, "promises.offer_answer character varying(3)", "promises.offer_answered_utc " + Time,
+        "promise_switches.offer_since_utc " + Time, "promise_switches.offer_stopped_by_counter_utc " + Time,
+        "promise_switches.offer_counter_since_utc " + Time, "promise_switches.last_offer_utc " + Time,
+        "promise_switches.last_offer_promise_id uuid", "promise_switches.helped_by_offer integer",
+        "promise_switches.helped_by_button integer",
     ];
+
+    [Test]
+    public void The_migration_of_the_offers_only_adds_columns_that_older_code_can_leave_out()
+    {
+        var up = UpOf(OffersPattern);
+        var operations = up.Split(Operation).Skip(1).ToList();
+
+        operations.Count.ShouldBe(10);
+        operations.ShouldAllBe(operation => operation.StartsWith("AddColumn<", StringComparison.Ordinal)
+            && (operation.Contains("nullable: true", StringComparison.Ordinal) || operation.Contains("defaultValue: 0", StringComparison.Ordinal)));
+    }
 
     [Test]
     public void The_three_tables_hold_exactly_the_listed_columns()

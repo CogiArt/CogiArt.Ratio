@@ -1259,6 +1259,47 @@ Code: `Application/Promises`, `Domain/Promises`,
 - **Guards and tests:** `PromiseIsolationGuardTests`, `PromiseMigrationGuardTests`, `PromiseWordingTests`, `PromiseCallTests`,
   `PromiseRoundApiTests`, `PromiseDataApiTests`, `PromiseCounterApiTests`.
 
+## Promises: the offer of help (2026-12-30)
+
+The program may offer help with an open promise. **No AI call is added:** the only one is the run the owner sends.
+
+- **Guaranteed:** the question, the button and the preview write and send nothing to a model; at most one question a day; a line is asked
+  about once; no question while a confirmation waits (nothing is noted then either). A conversation to check in an app, a proposal of the
+  memory and a shown guess (a number on the start page, no question card) do not count as a question.
+- **Switch** (`promise_switches.offer_since_utc`, off by default, owner route only, same owner row as the reading). It can only be turned
+  on while the reading is on (409 otherwise); turning the reading off, by the owner or by its counter, turns it off for good.
+- **Choice** (`PromiseOfferChoice`, code only; local days of the `TimeProvider`): the lines the page shows that are open and never
+  offered: first overdue or due within 3 days (earliest first), then without a day and said more than 3 days ago (oldest first). The
+  line offered today stays; `last_offer_utc` and `last_offer_promise_id` on the switch keep the day taken when the line is ended,
+  answered or deleted. Two requests at once get the same line and write it once.
+- **Routes:** `POST api/promises/offers/on`, `/off`, `POST api/promises/offer` (answers `{offer}` and notes it; no GET writes),
+  `POST api/promises/{id}/offer` `{"answer":"No"}` (only the last offered line, once, while it is open and the offers are on; anything
+  else than No is 400).
+- **Preview** (`HelpRequestService`, `ratio-help-preview`): Yes and the button «Hilf mir dabei» (on every open line, no switch) lead to
+  the conversation, which shows the text that would go out, built once and sent unchanged, with Send and Cancel. Cancel is neither yes
+  nor no. Nothing is closed before Send; a waiting card is asked about first; Send is locked while Ratio works, Cancel only while this preview's own send is on its way; the composer and its
+  unsent words are not touched; no heard word presses Send. It stays over page changes and goes with Cancel, an accepted run, a sign-out
+  or another line. The same in a browser and inside the client shell.
+- **Yes** is only the accepted run: if the line is today's question and unanswered, `NoteHelpAsync` answers it Yes and counts
+  `helped_by_offer` in one transaction, also when the owner used the button; everything else counts `helped_by_button`, also a yes after
+  midnight. A count that cannot be written is logged and the run arrives anyway.
+- **Counter:** of the last ten answers since its beginning. From three no, one question in seven days; at five no the offers stop in
+  that answer's transaction and the card says so. Turning them on again starts it anew. A deleted or tidied line takes its answer.
+- **The run:** `POST api/runs` takes `helpWithPromiseId`, only for a new conversation. For an open line of the present owner
+  `OrchestrationTexts.HelpInstruction` stands before that run's model message: not in the system prompt, not in the stored message, not
+  in the history a later run gets (`OrchestrationRunState.OpeningInstruction`); within the run its later rounds still see it. An id that
+  does not count (unknown, foreign, ended, deleted, or with `continueRunId`) starts a plain run, counts nothing and answers
+  `helpDropped: true`; a value that is no id at all makes the body invalid (400).
+- **Client shell:** the main page starts the run and announces it (`announceCleared`, `announceAccepted`), so the bar continues this
+  conversation and the chat window shows it; the main page does not speak there, and the bar reads only what it sent itself.
+- **The text** is `Pasted`: no memory, promise round, habits, weekly reading or meaning search reads it, and the conversation holds
+  foreign content. The owner's own words follow as an answer.
+- **Limits:** the text cannot be edited before sending. A preview lives in the window only and is lost on a reload. The language of the
+  text is the one shown when it was built.
+- **Guards:** `PromiseOfferChoiceTests`, `PromiseOfferApiTests`, `PromiseHelpRunApiTests` (the instruction word for word),
+  `PromiseIsolationGuardTests` (the run routes only check and count), `promise-offer.component.spec.ts`, `main-page.help.spec.ts`,
+  `bar-page.current.spec.ts`.
+
 ## Habits: the weekly reading over all kept conversations (2026-12-30)
 
 Code: `Application/Habits`, `Domain/Habits`, `Infrastructure/Persistence/Habits`, `HabitEndpoints`; the yes stands in `MemoryEndpoints`.

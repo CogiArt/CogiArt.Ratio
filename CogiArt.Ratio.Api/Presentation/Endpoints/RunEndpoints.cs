@@ -5,6 +5,7 @@ using CogiArt.Common.Api.Auth.Web;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Application.Promises;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Presentation.Constants;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,8 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// <c>POST api/conversations/{id}/about-me</c> reads what that conversation suggests for «About me» (a POST, because it may cost a
 /// model call); nothing of it is kept. Deciding on a
 /// waiting call is <see cref="OwnerConfirmationEndpoint"/>, nowhere else.
+/// A new conversation may ask for help with an open line (<c>helpWithPromiseId</c>):
+/// the run then gets a fixed instruction and its use is counted; any other id starts the run without it and says so (<c>helpDropped</c>).
 /// </summary>
 public static class RunEndpoints
 {
@@ -69,7 +72,8 @@ public static class RunEndpoints
     }
 
     private static async Task<IResult> StartAsync(
-        HttpContext http, OrchestrationService orchestration, IOptions<JsonOptions> json, CancellationToken cancellationToken)
+        HttpContext http, OrchestrationService orchestration, PromiseOffers offers, IPromiseStore promises, ICurrentOwnerId owner,
+        ILoggerFactory loggers, IOptions<JsonOptions> json, CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<RunInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
         if (input is null)
@@ -82,8 +86,34 @@ public static class RunEndpoints
             return RunEndpointConventions.BodyInvalid();
         }
 
-        var started = await orchestration.StartAsync(segments, input.ContinueRunId);
-        return started.View is { } view ? Results.Ok(view) : RunEndpointConventions.Refused(started.Refusal, started.WaitingRunId);
+        var help = input is { HelpWithPromiseId: { } promiseId, ContinueRunId: null }
+            && await offers.IsOpenAsync(owner.Value, promiseId, cancellationToken);
+        var started = await orchestration.StartAsync(segments, input.ContinueRunId, help);
+        if (started.View is not { } view)
+        {
+            return RunEndpointConventions.Refused(started.Refusal, started.WaitingRunId);
+        }
+
+        if (help)
+        {
+            await NoteHelpAsync(promises, owner.Value, input.HelpWithPromiseId!.Value, loggers);
+        }
+
+        return Results.Ok(view with { HelpDropped = input.HelpWithPromiseId is not null && !help });
+    }
+
+    /// <summary>The run has started: a count that cannot be written must not keep its view from the page.</summary>
+    private static async Task NoteHelpAsync(IPromiseStore promises, int ownerId, Guid promiseId, ILoggerFactory loggers)
+    {
+        try
+        {
+            await promises.NoteHelpAsync(ownerId, promiseId, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            loggers.CreateLogger(typeof(RunEndpoints).FullName!)
+                .LogWarning("A use of the help was not counted: {Failure}", exception.GetType().Name);
+        }
     }
 
     private static async Task<IResult> ReadAsync(Guid runId, int? after, HttpContext http, OrchestrationService orchestration)

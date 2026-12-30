@@ -47,6 +47,23 @@ public interface IPromiseStore
     /// <summary>The owner's click, counted in the same transaction.</summary>
     Task<PromiseOutcome> DecideAsync(int ownerId, Guid promiseId, PromiseDecision decision, CancellationToken cancellationToken);
 
+    /// <summary>Turns the offers of help on or off; turning on after the counter stopped them starts the counter anew.</summary>
+    /// <returns>False, and nothing written, when they are to be turned on while the reading is off</returns>
+    Task<bool> SetOfferSwitchAsync(int ownerId, bool enabled, CancellationToken cancellationToken);
+
+    /// <summary>Notes the offer of an open line that was never offered, unless one was made on this local day.</summary>
+    /// <returns>True when the line is today's offer now, noted by this call or an earlier one</returns>
+    Task<bool> NoteOfferAsync(int ownerId, Guid promiseId, CancellationToken cancellationToken);
+
+    /// <summary>The owner's no to the last offer, counted in the same transaction. A yes is noted only by a run.</summary>
+    Task<PromiseOutcome> DeclineOfferAsync(int ownerId, Guid promiseId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Counts a run started with help for a line: today's still unanswered offer is answered with yes and counted for the offer, anything
+    /// else counts for the button.
+    /// </summary>
+    Task NoteHelpAsync(int ownerId, Guid promiseId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Takes text, day, quote place and run from every line ended before the present local day and keeps the newest ended ones only,
     /// switch on or off; a line ended today stays whole and can be taken back.

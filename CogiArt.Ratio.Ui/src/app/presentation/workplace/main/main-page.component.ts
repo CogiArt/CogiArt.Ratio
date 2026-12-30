@@ -39,6 +39,11 @@
  * Inside the client shell the shell's bar is the only input: the page shows no request composer (so nothing on it can record), says so
  * while empty, shows the working indicator, the failure and a Cancel button itself, and takes over the current conversation when the
  * bar reports an accepted run or a waiting card while the window is visible (a hidden one reads when it becomes visible).
+ * A request for help with a line (HelpRequestService) shows, below the conversation, what would go out: nothing is closed or sent until
+ * the owner presses Send there, and the composer and its unsent words are not touched. Send asks first about a waiting card, then
+ * closes the shown conversation and starts a new run with the text as pasted and the line's id; a close that brings in a conversation
+ * of the server sends nothing and keeps the preview. No heard word presses that button. Inside the client shell the run is announced to
+ * the bar, so its next message continues this conversation, and this page reads nothing aloud.
  * @param runs - The runs of this conversation, oldest first
  * @param busy - True while a request or a cancel is on its way
  * @param decisions - The decision traces per run id, kept on the page because the run API returns only waiting cards
@@ -63,7 +68,21 @@
  */
 import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, output, untracked, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcBarDockComponent, KcBarDockContentDirective } from '@cogiart/common/bar';
@@ -76,6 +95,9 @@ import { merge } from 'rxjs';
 import { OpeningHoldService } from '../../../application/conversations/opening-hold.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
+import { HelpRequestService } from '../../../application/promises/help-request.service';
+import { PASTED } from '../../../domain/constants/run.constants';
+import { HelpPreview } from '../../../domain/models/promises/help-preview.interface';
 import { OtherSpeakingService } from '../../../application/speech/other-speaking.service';
 import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
 import { HEARD_SEGMENT_KIND } from '../../../domain/constants/heard.constants';
@@ -85,10 +107,12 @@ import { PANEL_EMPTY_KEY } from '../../../domain/constants/panel.constants';
 import { CHAT_EMPTY_KEY, CHAT_TITLE_KEY } from '../../../domain/constants/run.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
+import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { ConnectionNoticesComponent } from '../../shared/connection-notices/connection-notices.component';
 import { ConversationLogComponent } from '../../shared/conversation-log/conversation-log.component';
 import { NewConversationQuestionService } from '../../shared/new-conversation-question.service';
 import { RequestComposerComponent } from '../../shared/request-composer/request-composer.component';
+import { HelpPreviewComponent } from './help-preview/help-preview.component';
 import { ConversationListComponent } from '../conversations/conversation-list/conversation-list.component';
 import { PastConversationComponent } from '../conversations/past-conversation/past-conversation.component';
 import { ConversationView, CURRENT_CONVERSATION } from '../../../domain/constants/conversation.constants';
@@ -107,6 +131,7 @@ import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.
     KcBarDockContentDirective,
     ConversationListComponent,
     PastConversationComponent,
+    HelpPreviewComponent,
   ],
   providers: [RunConversationService, SpokenAnswerService],
   templateUrl: './main-page.component.html',
@@ -129,6 +154,11 @@ export class MainPageComponent {
   private wasHidden = false;
   private readonly otherSpeaking = inject(OtherSpeakingService);
   private stopAsked = false;
+  protected readonly help = inject(HelpRequestService);
+  private readonly conversationArea = viewChild.required<ElementRef<HTMLElement>>('conversationArea');
+  private askingForHelp = false;
+  /** True from the press of Send until its run was accepted or it came to nothing: Cancel is locked meanwhile. */
+  readonly sendingHelp = signal(false);
 
   readonly visible = input(true);
   readonly restores = input(false);
@@ -161,6 +191,7 @@ export class MainPageComponent {
   readonly answerNotices = computed(() => withoutSaidAtTheAnswer(this.notices(), this.runs().at(-1)));
   private readonly barDrawnOutside = inject(KC_FRAME_OUTSIDE, { optional: true })?.bar !== undefined;
   private wasBusy = false;
+  readonly helpBlocked = computed(() => this.busy() || this.openingHeld() || this.conversation.restoring() || this.working());
   readonly conversationHost: ConversationHost = {
     busy: computed(() => this.busy() || this.working() || (this.spoken.owed() && !this.waiting()) || this.otherSpeaking.active()),
     cardOpen: this.waiting,
@@ -170,13 +201,22 @@ export class MainPageComponent {
 
   constructor() {
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.conversation.forgetClosed());
+    // Closing and sending keep the page busy without a gap; once it is free again the send is over, whatever came of it.
+    effect(() => {
+      if (!this.busy()) untracked(() => this.sendingHelp.set(false));
+    });
+    // The page ends with the signed-in shell, and what the owner was about to send ends with it.
+    inject(DestroyRef).onDestroy(() => this.help.clear());
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => {
       this.conversation.reset();
+      this.help.clear();
       this.composer()?.speech.cancel();
       this.composer()?.clear();
       this.composer()?.endConversation();
       this.session.load().subscribe();
     });
+    // Inside the client shell the next send comes from the bar, which does not pass through this page.
+    this.channel.accepted.pipe(takeUntilDestroyed()).subscribe(() => this.help.forgetGone());
     merge(this.channel.accepted, this.channel.cardWaiting)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.takeFromBar());
@@ -256,29 +296,78 @@ export class MainPageComponent {
     this.deliver(segments, () => this.composer()?.clear());
   }
 
+  sendHelp(preview: HelpPreview): void {
+    if (this.helpBlocked() || this.askingForHelp) return;
+    if (!this.waiting()) {
+      this.closeForHelp(preview);
+      return;
+    }
+
+    this.askingForHelp = true;
+    void this.question.ask(this.injector).then((discard) => {
+      this.askingForHelp = false;
+      if (discard) this.closeForHelp(preview);
+    });
+  }
+
+  cancelHelp(): void {
+    if (this.sendingHelp()) return;
+    this.help.clear();
+    this.focusConversation();
+  }
+
+  /** Only a close that leaves no conversation behind goes on to send; one that finds a conversation shows it and keeps the preview. */
+  private closeForHelp(preview: HelpPreview): void {
+    if (this.help.preview() !== preview || this.helpBlocked()) return;
+    this.spoken.silence();
+    this.sendingHelp.set(true);
+    this.conversation.close([], () => {
+      this.log().follow();
+      this.channel.announceCleared();
+      if (this.help.preview() !== preview) return;
+      this.deliver(
+        [{ kind: PASTED, text: preview.text }],
+        (run) => {
+          this.help.sent(preview, run.helpDropped === true);
+          this.focusConversation();
+        },
+        preview.promiseId,
+      );
+    });
+  }
+
+  private focusConversation(): void {
+    this.conversationArea().nativeElement.focus();
+  }
+
   private sendHeard(turn: ConversationTurn): boolean {
     if (this.busy() || this.working() || this.waiting()) return false;
     this.deliver([{ kind: HEARD_SEGMENT_KIND, text: turn.text }]);
     return true;
   }
 
-  private deliver(segments: RequestSegment[], accepted?: () => void): void {
+  private deliver(segments: RequestSegment[], accepted?: (run: RunView) => void, helpWithPromiseId?: string): void {
     const continued = this.runs().at(-1)?.id ?? null;
+    // Inside the client shell this page never speaks.
+    const speaks = !this.hosted();
     this.stopAsked = false;
+    this.help.forgetGone();
     this.log().follow();
-    this.spoken.prepare();
+    if (speaks) this.spoken.prepare();
     this.conversation.send(
       segments,
       (run) => {
-        accepted?.();
+        accepted?.(run);
         // The request still counts as on its way inside this callback, and a cancel is refused until it is over.
         if (this.stopAsked) queueMicrotask(() => this.conversation.cancel());
-        else this.spoken.follow(run.id);
-        // A frame that draws the bar can show the conversation in a window of its own, which hears of the run from here.
-        if (this.barDrawnOutside) this.channel.announceAccepted(run.id, continued);
+        else if (speaks) this.spoken.follow(run.id);
+        // Another window can continue or show this conversation (the client's bar and chat window, or a frame that draws the bar):
+        // it hears of the run from here.
+        if (this.barDrawnOutside || this.hosted()) this.channel.announceAccepted(run.id, continued);
         if (this.view() !== 'current') this.showCurrent.emit();
       },
       () => this.spoken.silence(),
+      helpWithPromiseId,
     );
   }
 
