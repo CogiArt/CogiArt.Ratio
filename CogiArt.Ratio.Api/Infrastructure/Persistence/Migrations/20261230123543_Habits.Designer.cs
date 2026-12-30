@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(RatioDbContext))]
-    [Migration("20261230105607_Habits")]
+    [Migration("20261230123543_Habits")]
     partial class Habits
     {
         /// <inheritdoc />
@@ -1994,6 +1994,10 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LastRoundUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_round_utc");
+
+                    b.Property<int>("LastUnanswered")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_unanswered");
 
                     b.Property<DateTime?>("OwnerCreatedUtc")
                         .HasColumnType("timestamp with time zone")

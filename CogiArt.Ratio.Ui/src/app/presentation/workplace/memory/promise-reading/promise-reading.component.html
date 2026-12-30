@@ -36,6 +36,9 @@
 
     @if (lastRound()) {
       <p id="ratio-promise-last" class="promise-text">{{ 'ratio.memory.promises.last' | translate: { date: lastRound() } }}</p>
+      @if (state.unanswered > 0) {
+        <p id="ratio-promise-unanswered" class="promise-text">{{ 'ratio.memory.promises.unanswered' | translate: { count: state.unanswered } }}</p>
+      }
       @if (state.notKept > 0) {
         <p id="ratio-promise-not-kept" class="promise-text">{{ 'ratio.memory.promises.not-kept' | translate: { count: state.notKept } }}</p>
       }

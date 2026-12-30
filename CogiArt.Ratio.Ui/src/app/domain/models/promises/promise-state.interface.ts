@@ -12,6 +12,7 @@ export interface PromiseState {
   readonly timeZone: string;
   readonly lastRoundUtc: string | null;
   readonly notKept: number;
+  readonly unanswered: number;
   readonly leftForNextDay: number;
   readonly hint: PromiseHint | null;
   readonly halted: boolean;

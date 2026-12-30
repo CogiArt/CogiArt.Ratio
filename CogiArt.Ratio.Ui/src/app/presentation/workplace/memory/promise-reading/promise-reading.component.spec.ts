@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { PromiseState } from '../../../../domain/models/promises/promise-state.interface';
 import { PROMISES_URL, promiseState } from '../../../../testing/promise-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
@@ -85,10 +86,25 @@ describe('PromiseReadingComponent', () => {
     expect(element.querySelector('#ratio-promise-left')).not.toBeNull();
   });
 
+  it('says for how many messages the model gave no usable answer', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'ratio.memory.promises.unanswered': 'ratio.memory.promises.unanswered {{count}}' }, true);
+    translate.use('en');
+    const { element } = render(promiseState({ ...ON, lastRoundUtc: '2026-12-30T07:05:00Z', unanswered: 3, notKept: 1 }));
+    const said = element.querySelector('#ratio-promise-unanswered');
+
+    expect(said?.textContent?.trim()).toBe('ratio.memory.promises.unanswered 3');
+    expect(said?.previousElementSibling?.id).toBe('ratio-promise-last');
+    expect(said?.nextElementSibling?.id).toBe('ratio-promise-not-kept');
+    for (const catalogue of Object.values(CATALOGUES)) {
+      expect(catalogue['ratio.memory.promises.unanswered']).toContain('{{count}}');
+    }
+  });
+
   it('says nothing about not kept or left while there is none', () => {
     const { element } = render(promiseState({ ...ON, lastRoundUtc: '2026-12-30T07:05:00Z' }));
 
-    expect(element.querySelector('#ratio-promise-not-kept, #ratio-promise-left, #ratio-promise-hint')).toBeNull();
+    expect(element.querySelector('#ratio-promise-unanswered, #ratio-promise-not-kept, #ratio-promise-left, #ratio-promise-hint')).toBeNull();
   });
 
   it('advises to switch off, switches off with the button and leaves the focus on the switch', async () => {

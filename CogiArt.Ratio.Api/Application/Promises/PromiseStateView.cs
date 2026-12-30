@@ -12,10 +12,11 @@ namespace CogiArt.Ratio.Api.Application.Promises;
 /// <param name="TimeZone">The id of the zone the hours are reckoned in</param>
 /// <param name="LastRoundUtc">When the last round started, or null</param>
 /// <param name="NotKept">Lines of the last round that were named and not kept</param>
+/// <param name="Unanswered">Messages of the last round for which the model gave no usable answer</param>
 /// <param name="LeftForNextDay">Messages still waiting after a round of today, otherwise none</param>
 /// <param name="Hint">The counter's numbers while it advises to switch off, or null</param>
 /// <param name="Halted">Whether the counter stopped the reading and it was not switched on again</param>
 /// <param name="Lines">Open lines and ended ones that can still be taken back, oldest first</param>
 public sealed record PromiseStateView(
     bool Enabled, DateTime? SinceUtc, ReadingReceiverView? Receiver, string MeasuredModel, string TimeZone, DateTime? LastRoundUtc,
-    int NotKept, int LeftForNextDay, AnswerCount? Hint, bool Halted, IReadOnlyList<PromiseView> Lines);
+    int NotKept, int Unanswered, int LeftForNextDay, AnswerCount? Hint, bool Halted, IReadOnlyList<PromiseView> Lines);
