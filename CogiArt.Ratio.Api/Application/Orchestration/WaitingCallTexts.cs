@@ -24,10 +24,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="SourceDated">A source with the date its answer carried</param>
 /// <param name="SourcePasted">Pasted text as a source</param>
 /// <param name="SourceRemembered">Remembered pasted text as a source</param>
+/// <param name="WarningsTitle">The question for the official warnings</param>
+/// <param name="WarningsShown">Who shows the official text and where it does not go</param>
+/// <param name="WarningsHint">Where the owner allows the reading for good</param>
 public sealed record WaitingCallTexts(
     string Title, string Writes, string Reads, string EarlierCallMayHaveRun, string ForeignContent, string App, string Tool, string Text, string Arguments,
     string SearchTitle, string SearchSends, string WrittenByRatio, string EarlierSearch, string Sources, string SourceDated, string SourcePasted,
-    string SourceRemembered)
+    string SourceRemembered, string WarningsTitle, string WarningsShown, string WarningsHint)
 {
     private static readonly WaitingCallTexts English = new(
         "Allow this call?",
@@ -46,7 +49,10 @@ public sealed record WaitingCallTexts(
         "May contain content from {0}.",
         "{0} (dated {1})",
         "pasted text",
-        "remembered pasted text");
+        "remembered pasted text",
+        "May I read the severe-weather warnings for your place in Visus?",
+        "Ratio shows you the official text itself. It does not go to your AI provider. Nothing is changed.",
+        "If Ratio should not ask each time, set “Read severe-weather warnings” to “Allowed” on Ratio’s own page under Settings, Connected apps.");
 
     private static readonly Dictionary<string, WaitingCallTexts> ByLanguage = new(StringComparer.Ordinal)
     {
@@ -67,7 +73,10 @@ public sealed record WaitingCallTexts(
             "Kann Inhalte aus {0} enthalten.",
             "{0} (vom {1})",
             "eingefügtem Text",
-            "gemerktem eingefügtem Text"),
+            "gemerktem eingefügtem Text",
+            "Darf ich in Visus die Unwetterwarnungen für deinen Ort lesen?",
+            "Den amtlichen Text zeigt dir Ratio selbst. Er geht nicht an deinen KI-Anbieter. Geändert wird nichts.",
+            "Wenn Ratio nicht jedes Mal fragen soll, stell «Unwetterwarnungen lesen» auf Ratios eigener Seite unter Einstellungen, Verbundene Apps auf «Erlaubt»."),
         [UiLanguages.En] = English,
         [UiLanguages.Fr] = new(
             "Autoriser cet appel ?",
@@ -86,7 +95,10 @@ public sealed record WaitingCallTexts(
             "Peut reprendre des contenus venant de : {0}.",
             "{0} (du {1})",
             "texte collé",
-            "texte collé mémorisé"),
+            "texte collé mémorisé",
+            "Puis-je lire dans Visus les avertissements d’intempéries pour votre lieu ?",
+            "Ratio vous montre lui-même le texte officiel. Il n’est pas envoyé à votre fournisseur d’IA. Rien n’est modifié.",
+            "Si Ratio ne doit pas demander à chaque fois, réglez « Lire les avertissements d’intempéries » sur « Autorisé » sur la page de Ratio, sous Paramètres, Applications connectées."),
         [UiLanguages.It] = new(
             "Consentire questa chiamata?",
             "Con il tuo sì, Ratio passa una sola volta esattamente il contenuto qui sotto a questa app. L’app può scrivere con esso.",
@@ -104,7 +116,10 @@ public sealed record WaitingCallTexts(
             "Può contenere contenuti provenienti da: {0}.",
             "{0} (del {1})",
             "testo incollato",
-            "testo incollato memorizzato"),
+            "testo incollato memorizzato",
+            "Posso leggere in Visus le allerte meteo per il tuo luogo?",
+            "Il testo ufficiale te lo mostra Ratio stesso. Non va al tuo fornitore di IA. Non viene modificato nulla.",
+            "Se Ratio non deve chiedere ogni volta, imposta «Leggere le allerte meteo» su «Consentito» nella pagina di Ratio, in Impostazioni, App collegate."),
     };
 
     /// <param name="language">The UI language of the owner; null or unknown gives English</param>

@@ -2,6 +2,7 @@
 
 using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Common.Api.McpClient.Run;
 using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Drafts;
@@ -373,10 +374,24 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>
+    /// Takes the calls of a round. Their results, and those of <see cref="Resolve"/>, are the only way into the model's next message,
+    /// so what the model may not see of the official warnings is taken out here. A call of the warnings brings no text of another app
+    /// and so does not mark the conversation as foreign.
+    /// </summary>
     internal void BeginRound(List<RoundSlot> slots)
     {
+        slots.ForEach(Seal);
         _slots = slots;
-        ForeignContent = slots.Count > 0;
+        ForeignContent = slots.Any(slot => !Toolset.ReadsWarnings(slot.FunctionName));
+    }
+
+    private void Seal(RoundSlot slot)
+    {
+        if (slot.Result is { } result && Toolset.ReadsWarnings(slot.FunctionName))
+        {
+            slot.Result = ToolResultForModel.WithoutWarnings(slot.FunctionName, result);
+        }
     }
 
     internal void AddPending(PendingConfirmationView pending)
@@ -400,10 +415,15 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
-    /// <summary>Records a line about a call below the messages so far; a line that already stands there is not repeated.</summary>
+    /// <summary>
+    /// Records a line about a call below the messages so far; a line that already stands there is not repeated. A line of the official
+    /// warnings replaces an earlier one at the same place; a checked list (found or none) stays until another checked list replaces it, so
+    /// a later reading that fails stands beside it.
+    /// </summary>
     /// <param name="kind">What happened, or null for no line</param>
     /// <param name="app">The connection (app) name, empty when there is none</param>
-    internal void AddCallLine(CallLineKind? kind, string app, IReadOnlyList<SearchSource>? sources = null)
+    internal void AddCallLine(
+        CallLineKind? kind, string app, IReadOnlyList<SearchSource>? sources = null, OfficialWarnings? warnings = null)
     {
         if (kind is not { } known)
         {
@@ -412,12 +432,36 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
         lock (_sync)
         {
-            var line = new CallLineView(known, app, _messages.Count, sources);
+            var line = new CallLineView(known, app, _messages.Count, sources, warnings);
+            if (IsWarnings(known))
+            {
+                _calls.RemoveAll(earlier => IsWarnings(earlier.Kind) && earlier.AfterMessage == line.AfterMessage && earlier.App == app
+                    && (IsChecked(known) || !IsChecked(earlier.Kind)));
+            }
+
             if (!_calls.Contains(line))
             {
                 _calls.Add(line);
             }
         }
+    }
+
+    private static bool IsChecked(CallLineKind kind) => kind is CallLineKind.WarningsFound or CallLineKind.WarningsNone;
+
+    private static bool IsWarnings(CallLineKind kind) => kind is >= CallLineKind.WarningsFound and <= CallLineKind.WarningsNoPlace;
+
+    /// <summary>The line of a reading of the official warnings; a waiting or declined call gets none.</summary>
+    /// <param name="app">The connection (app) name</param>
+    /// <param name="result">The library's result, or null when an approved call brought none</param>
+    internal void AddWarningsLine(string app, McpClientCallResult? result)
+    {
+        if (result?.Outcome is McpClientCallOutcome.RequiresConfirmation or McpClientCallOutcome.Declined)
+        {
+            return;
+        }
+
+        var end = WarningsAnswer.Read(result);
+        AddCallLine(end.Line, app, warnings: end.Warnings);
     }
 
     /// <summary>Records a note about a draft in Dictor; the same note is not repeated.</summary>
@@ -529,6 +573,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         foreach (var slot in _slots.Where(slot => slot.PendingId == pendingId && slot.Result is null))
         {
             slot.Result = result(slot.FunctionName);
+            Seal(slot);
         }
 
         lock (_sync)

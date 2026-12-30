@@ -164,7 +164,17 @@ backups are deleted; they never go to a language model, to another app or into a
 `ratio-connect visus` works the same way: after one yes Ratio reads the forecast for the place chosen in Visus (`get_weather`) without
 asking. The tool takes no input, so nothing of a conversation reaches Visus, and it runs without a click also after foreign text. The name
 of the place and the forecast go to the provider of the language model chosen in Ratio and stay in the conversation until it is deleted.
-The search is asked for each time (see below). The connection counts as passing things on, so any tool with input a later Visus brings would ask again after foreign text.
+The search is asked for each time (see below).
+
+The same yes covers the official severe-weather warnings for that place (`get_warnings`, no input): Ratio shows the official text itself,
+and none of it goes to the provider of the language model. A connection made before the release that names this tool
+has not accepted it. When its token already has the scope `search`, one command is enough after both apps are upgraded, and the token
+stays valid: `ratio-owner --app-connection tools visus`. Ratio then asks before each reading of the warnings until the owner sets the tool
+to allowed on Ratio's page "Connected apps". An old connection with the scope `ask` needs the three commands of the search (next section).
+Way back to an older release: it does not show
+runs that hold a line of warnings; the data stays.
+
+The connection counts as passing things on, so any tool with input a later Visus brings would ask again after foreign text.
 
 First install the release of Visus that has the tool, let it start once and choose the place there on the overview; then the release of
 Ratio that names Visus, then run Ratio's `setup.sh` again. Way back: `ratio-connect visus --answer no`, before a rollback of either app.
@@ -186,11 +196,11 @@ ratio-owner --app-connection tools visus
 
 1. The first step ends the old connection and its token.
 2. The second step asks for a new yes and stores a new token with the right to search. **Here it normally ends with exit code 4 and "The
-   connection is not ready"**: the line before names `search_web` as a tool that stays off, because a new yes alone accepts no further
+   connection is not ready"**: the line before names `search_web` and `get_warnings` as tools that stay off, because a new yes alone accepts no further
    tool of a connection that was there before. Repeating this step does not help; go on with the third. When the lines before give another
    reason (Visus does not answer, the connection is switched off), solve that first.
-3. The third step accepts the search and sets it to "ask". The weather stays allowed without asking. It ends with exit code 4 when Visus
-   does not offer the search.
+3. The third step accepts the search and the warnings and sets both to "ask". The weather stays allowed without asking. It ends with exit code 4 when Visus
+   does not offer the search or the warnings.
 
 Do not put the change off: the new Visus does not renew the token of an old connection any more. Without these steps the weather ends too,
 when that token runs out.

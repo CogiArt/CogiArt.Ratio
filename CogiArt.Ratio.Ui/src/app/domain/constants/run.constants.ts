@@ -34,7 +34,8 @@ export type CallLineKind =
   'Looked' | 'NoAnswer' | 'NoAccess' | 'AnswerError' | 'NotAsked' | 'Withheld' | 'StillWorking' | 'NoSuchTool' | 'WriteFailed'
   | 'PartlyWithheld' | 'NotReached' | 'WeatherLooked' | 'NeedsAsk'
   | 'SearchFound' | 'SearchEmpty' | 'SearchDailyLimit' | 'SearchNoKey'
-  | 'SearchKeyRefused' | 'SearchServiceLimit' | 'SearchUnavailable' | 'SearchInvalid';
+  | 'SearchKeyRefused' | 'SearchServiceLimit' | 'SearchUnavailable' | 'SearchInvalid'
+  | 'WarningsFound' | 'WarningsNone' | 'WarningsFailed' | 'WarningsLoading' | 'WarningsNoPlace';
 export type RunMessageRole = 'Owner' | 'Assistant';
 export type ConfirmationDecision = 'Approve' | 'Decline';
 
@@ -154,7 +155,9 @@ export const LINK_DEFAULT_PORTS: Readonly<Record<string, string>> = { 'http:': '
 
 export const DICTOR_ORDER_PATH_PATTERN = /^\/orders\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export const SUCCESSFUL_CALL_LINES: ReadonlySet<CallLineKind> = new Set<CallLineKind>(['Looked', 'WeatherLooked', 'SearchFound']);
+export const SUCCESSFUL_CALL_LINES: ReadonlySet<CallLineKind> = new Set<CallLineKind>([
+  'Looked', 'WeatherLooked', 'SearchFound', 'WarningsFound', 'WarningsNone',
+]);
 
 export const WEB_ADDRESS_PATTERN = /^https?:\/\//i;
 
@@ -180,6 +183,11 @@ export const CALL_LINE_KEYS: Readonly<Record<CallLineKind, string>> = {
   SearchUnavailable: 'ratio.call-line.search-unavailable',
   SearchInvalid: 'ratio.call-line.search-invalid',
   NeedsAsk: 'ratio.call-line.needs-ask',
+  WarningsFound: 'ratio.call-line.warnings-found-many',
+  WarningsNone: 'ratio.call-line.warnings-none',
+  WarningsFailed: 'ratio.call-line.warnings-failed',
+  WarningsLoading: 'ratio.call-line.warnings-loading',
+  WarningsNoPlace: 'ratio.call-line.warnings-no-place',
 };
 
 export const CALL_NOTICE_KEYS: Readonly<Record<CallNoticeKind, string>> = {

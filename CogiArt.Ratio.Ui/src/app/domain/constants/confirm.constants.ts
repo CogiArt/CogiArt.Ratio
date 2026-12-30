@@ -1,6 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-export type ConfirmationTemplate = 'DictorDraft' | 'DictorSaveDraft' | 'DictorReviseDraft' | 'VisusSearch';
+export type ConfirmationTemplate = 'DictorDraft' | 'DictorSaveDraft' | 'DictorReviseDraft' | 'VisusSearch' | 'VisusWarnings';
 
 export const CONFIRMATION_TEMPLATE_KEYS: Readonly<Record<ConfirmationTemplate, { what: string; effect: string; content?: string }>> = {
   DictorDraft: {
@@ -22,9 +22,14 @@ export const CONFIRMATION_TEMPLATE_KEYS: Readonly<Record<ConfirmationTemplate, {
     what: 'ratio.confirm.plain.visus-search.what',
     effect: 'ratio.confirm.plain.visus-search.effect',
   },
+  VisusWarnings: {
+    what: 'ratio.confirm.plain.visus-warnings.what',
+    effect: 'ratio.confirm.plain.visus-warnings.effect',
+  },
 };
 
 export const SEARCH_TEMPLATE: ConfirmationTemplate = 'VisusSearch';
+export const WARNINGS_TEMPLATE: ConfirmationTemplate = 'VisusWarnings';
 export const APPROVE_KEY = 'ratio.confirm.approve';
 export const DECLINE_KEY = 'ratio.confirm.decline';
 export const SEARCH_APPROVE_KEY = 'ratio.confirm.search-approve';

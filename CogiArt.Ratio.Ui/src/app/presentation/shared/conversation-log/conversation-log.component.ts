@@ -47,7 +47,12 @@ import {
   SEARCH_DECLINE_KEY,
   SEARCH_EARLIER_KEY,
   SEARCH_TEMPLATE,
+  WARNINGS_TEMPLATE,
 } from '../../../domain/constants/confirm.constants';
+import { lineParams } from '../../../domain/helpers/official-warnings.helper';
+import { WARNING_LINES, WARNINGS_FOUND, WARNINGS_FOUND_ONE_KEY } from '../../../domain/constants/warnings.constants';
+import { uiLanguage } from '../ui-language.helper';
+import { OfficialWarningsComponent } from '../official-warnings/official-warnings.component';
 import { SearchSource } from '../../../domain/models/runs/search-source.interface';
 import {
   APPROVE,
@@ -97,9 +102,11 @@ import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-argument
 import { ConfirmPlainComponent } from '../confirm-plain/confirm-plain.component';
 import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.component';
 
+const FOREIGN_OUTWARD_REASON = 'ForeignContentOutward';
+
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, FaIconComponent, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent],
+  imports: [TranslateModule, DatePipe, FaIconComponent, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent, OfficialWarningsComponent],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -130,6 +137,8 @@ export class ConversationLogComponent {
   readonly expiryFormat = EXPIRY_TIME_FORMAT;
   readonly outcomeUnknown = OUTCOME_UNKNOWN;
   readonly successful = SUCCESSFUL_CALL_LINES;
+  readonly warningLines = WARNING_LINES;
+  private readonly language = uiLanguage();
   readonly linkAddress = linkAddress;
   private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly jumps = this.hosted() ? inject(KcItemJumpService) : null;
@@ -319,15 +328,19 @@ export class ConversationLogComponent {
   }
 
   callLineKey(line: CallLine): string {
-    return CALL_LINE_KEYS[line.kind];
+    return line.kind === WARNINGS_FOUND && line.warnings?.warnings.length === 1 ? WARNINGS_FOUND_ONE_KEY : CALL_LINE_KEYS[line.kind];
+  }
+
+  callLineParams(line: CallLine): Readonly<Record<string, string>> {
+    return lineParams(line, this.language());
   }
 
   approveKey(pending: PendingConfirmation): string {
-    return pending.plain?.template === SEARCH_TEMPLATE ? SEARCH_APPROVE_KEY : APPROVE_KEY;
+    return this.asksAQuestion(pending) ? SEARCH_APPROVE_KEY : APPROVE_KEY;
   }
 
   declineKey(pending: PendingConfirmation): string {
-    return pending.plain?.template === SEARCH_TEMPLATE ? SEARCH_DECLINE_KEY : DECLINE_KEY;
+    return this.asksAQuestion(pending) ? SEARCH_DECLINE_KEY : DECLINE_KEY;
   }
 
   earlierKey(pending: PendingConfirmation): string {
@@ -343,8 +356,8 @@ export class ConversationLogComponent {
   }
 
   confirmTitleKey(pending: PendingConfirmation): string {
-    if (pending.plain?.template === SEARCH_TEMPLATE) {
-      return CONFIRMATION_TEMPLATE_KEYS[SEARCH_TEMPLATE].what;
+    if (pending.plain && this.asksAQuestion(pending)) {
+      return CONFIRMATION_TEMPLATE_KEYS[pending.plain.template].what;
     }
 
     if (pending.reads) {
@@ -352,6 +365,21 @@ export class ConversationLogComponent {
     }
 
     return pending.plain ? 'ratio.confirm.title-plain' : 'ratio.confirm.title';
+  }
+
+  /** Nothing of a reading of the warnings is passed on, so its card names no sources. */
+  isWarnings(pending: PendingConfirmation): boolean {
+    return pending.plain?.template === WARNINGS_TEMPLATE;
+  }
+
+  /** Nothing of a reading of the warnings goes out, so its card never speaks of passing foreign text on. */
+  shownReason(pending: PendingConfirmation): PendingConfirmation['reason'] {
+    return this.isWarnings(pending) && pending.reason === FOREIGN_OUTWARD_REASON ? undefined : pending.reason;
+  }
+
+  /** A card whose title is the question itself, answered with yes or cancel. */
+  private asksAQuestion(pending: PendingConfirmation): boolean {
+    return pending.plain?.template === SEARCH_TEMPLATE || pending.plain?.template === WARNINGS_TEMPLATE;
   }
 
   callNoticeKey(notice: CallNotice): string {

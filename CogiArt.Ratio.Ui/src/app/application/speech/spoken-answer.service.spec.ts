@@ -8,6 +8,7 @@ import { conversationChannelProvider, fakeConversationChannel } from '../../test
 import { fakeSpeechOutput, speechOutputProvider } from '../../testing/fake-speech-output.testing';
 import { ratioTestProviders } from '../../testing/ratio-test-providers.testing';
 import { answeredRun, CARD_A, CARD_B, RUN_A, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
+import { warningLine } from '../../testing/warning-fixtures.testing';
 import { hostedShellHost } from '../../testing/shell-host.testing';
 import { POLL_INTERVAL_MS, POLL_RETRIES, POLL_TALK_INTERVAL_MS, POLL_TALK_LIMIT_MS } from '../../domain/constants/run.constants';
 import { OTHER_RECORDING_TIMEOUT_MS } from '../../domain/constants/voice.constants';
@@ -80,6 +81,41 @@ describe('SpokenAnswerService', () => {
     expect(output.spoken).toEqual(['Hello owner.']);
     expect(output.readAutomatically).not.toHaveBeenCalled();
     quiet();
+  });
+
+  it.each([false, true])('reads the warnings of a run that stopped without an answer (conversation mode: %s)', (talking) => {
+    setup();
+    service.watchConversation(() => talking);
+    send();
+
+    vi.advanceTimersByTime(talking ? POLL_TALK_INTERVAL_MS : POLL_INTERVAL_MS);
+    http.expectOne(URL).flush({
+      ...answeredRun(RUN_A, 1),
+      status: 'Stopped',
+      stopReason: 'ModelFailed',
+      messages: [{ role: 'Owner', text: 'q', segments: [] }],
+      calls: [warningLine('WarningsFailed')],
+    });
+
+    expect(output.said()).toEqual(['ratio.call-line.warnings-failed']);
+    quiet();
+  });
+
+  it('says new warnings before the announcement of a card, once only', () => {
+    setup();
+    send();
+    const calls = [warningLine('WarningsFailed')];
+
+    poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+    poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+
+    expect(output.spoken).toHaveLength(1);
+    expect(output.spoken[0].startsWith('ratio.call-line.warnings-failed ratio.voice.waiting')).toBe(true);
+    channel.cardSettled.next();
+    expect(output.stop).not.toHaveBeenCalled();
+    poll({ ...answeredRun(RUN_A, 1, 'Done.'), calls });
+
+    expect(output.said().slice(1)).toEqual(['Done.']);
   });
 
   it('does not ask for anything while spoken replies are off', () => {

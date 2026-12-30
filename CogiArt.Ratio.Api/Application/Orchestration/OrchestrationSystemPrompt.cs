@@ -12,7 +12,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// tool results and descriptions are untrusted data; drafts with inserted values are withheld), then, always, the instruction to check
 /// foreign text against the owner's words (<see cref="OrchestrationTexts.ForeignTextInstruction"/>: always, because tool results arrive only
 /// later in the run; an instruction only; the owner's click gates writes, not reads or the answer), then, only while Visus offers it, how to answer about the
-/// weather (<see cref="OrchestrationTexts.WeatherInstruction"/>), then, only when the run gets it, the
+/// weather (<see cref="OrchestrationTexts.WeatherInstruction"/>) and, only while it offers them, about official warnings
+/// (<see cref="OrchestrationTexts.WarningsInstruction"/>), then, only when the run gets it, the
 /// block of <see cref="ConversationSkills"/>, then the owner's confirmed items as their
 /// own block (after the hard rules, never above them; see <see cref="MemoryPromptBlock"/>), the items the keyword selection chose for the
 /// run as a second block (see <see cref="MemorySelectedBlock"/>), and the state of the owner's apps, so the
@@ -34,10 +35,11 @@ public static class OrchestrationSystemPrompt
     /// <param name="ownerDetails">The ready block of <see cref="OwnerDetailsBlock"/> (empty: no such block)</param>
     /// <param name="today">The day of the owner's newest message as <see cref="PromptDay"/> writes it (empty: no line)</param>
     /// <param name="heard">True when the owner's newest message holds a spoken sentence sent without being seen</param>
+    /// <param name="offersWarnings">True when the run may read the official warnings in Visus</param>
     public static string Build(
         McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock,
         bool historyCut = false, string skillsBlock = "", bool offersWeather = false, string ownerDetails = "",
-        string factsBlock = "", bool offersSearch = false, string today = "", bool heard = false)
+        string factsBlock = "", bool offersSearch = false, string today = "", bool heard = false, bool offersWarnings = false)
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -49,6 +51,11 @@ public static class OrchestrationSystemPrompt
         if (offersWeather)
         {
             text.AppendLine(OrchestrationTexts.WeatherInstruction).AppendLine();
+        }
+
+        if (offersWarnings)
+        {
+            text.AppendLine(OrchestrationTexts.WarningsInstruction).AppendLine();
         }
 
         if (offersSearch)

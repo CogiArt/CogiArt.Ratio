@@ -2,6 +2,16 @@
   <div class="ratio-confirm-content">{{ plain().text }}</div>
   <p class="ratio-confirm-effect">{{ keys().effect | translate }}</p>
   <p class="ratio-confirm-foreign">{{ 'ratio.confirm.written-by-ratio' | translate }}</p>
+} @else if (warnings()) {
+  <p class="ratio-confirm-effect">{{ keys().effect | translate }}</p>
+  <p class="ratio-confirm-hint">
+    {{ 'ratio.confirm.plain.visus-warnings.hint' | translate }}
+    @if (!framed) {
+      <a [routerLink]="settingsUrl" [queryParams]="toolsQuery">{{ 'ratio.settings.title' | translate }}</a>
+    } @else if (ownTools; as href) {
+      <a [href]="href" target="_blank" rel="noopener noreferrer">{{ 'frame.own-page-open' | translate }}</a>
+    }
+  </p>
 } @else {
   <p class="ratio-confirm-what">{{ keys().what | translate: { app: app() } }}</p>
   <p class="ratio-confirm-effect">{{ keys().effect | translate: { app: app() } }}</p>

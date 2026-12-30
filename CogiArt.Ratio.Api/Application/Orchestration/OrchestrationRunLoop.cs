@@ -96,7 +96,7 @@ public sealed class OrchestrationRunLoop(
             state.Prepare(
                 toolset,
                 OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock, toolset.OffersSearch,
-                    PromptDay.Of(state.StartedUtc, clock.LocalTimeZone), state.OwnerSegments.Any(segment => segment.Heard)), notices, selected.ActiveItems,
+                    PromptDay.Of(state.StartedUtc, clock.LocalTimeZone), state.OwnerSegments.Any(segment => segment.Heard), toolset.OffersWarnings), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped,
                 (selected.ActionTexts ?? ActionPromptTexts.None) with
                 {
@@ -157,7 +157,7 @@ public sealed class OrchestrationRunLoop(
                 result = job.Result;
                 NoteJob(state, functionName, pending.ConnectionName, job);
                 actions.JobEnded(state, pendingId, functionName, job);
-                if (job.Notice is null && CallNotices.OfDecision(pending, decision) is null)
+                if (job.Notice is null && CallNotices.OfDecision(pending, decision) is null && !state.Toolset.ReadsWarnings(functionName))
                 {
                     var withheld = AddLine(state, functionName, result.ConnectionName ?? pending.ConnectionName, result);
                     AddDraftNote(state, functionName, result, withheld);
@@ -202,6 +202,11 @@ public sealed class OrchestrationRunLoop(
     /// <summary>A call's result as the model gets it; a Dictor job tool's one also names its order or running job.</summary>
     private static JsonObject ForModel(string functionName, McpClientCallResult result, OrchestrationToolset toolset)
     {
+        if (toolset.ReadsWarnings(functionName))
+        {
+            return ToolResultForModel.WarningsShown(functionName);
+        }
+
         var forModel = ToolResultForModel.Of(functionName, result, toolset.OfDictor(functionName), toolset.SearchesOwn(functionName));
         return toolset.AnswersDictorJob(functionName) ? DictorOrderReference.Add(forModel, result) : forModel;
     }
@@ -511,6 +516,10 @@ public sealed class OrchestrationRunLoop(
         }
     }
 
+    /// <summary>
+    /// Runs one call of the model. A reading of the official warnings ends in a line of its own for every end that the program alone shows:
+    /// no notice, no line out of the generic path.
+    /// </summary>
     private async Task<RoundSlot> CallAsync(OrchestrationRunState state, McpClientRun run, LLMFunctionCall call, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -566,7 +575,7 @@ public sealed class OrchestrationRunLoop(
             state.AddPending(PendingConfirmationView.Of(pending) with
             {
                 EarlierCallMayHaveRun = state.HadUnknownOutcome(pending.ConnectionName, pending.ToolName),
-                Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments, state.Toolset.Searches(name)),
+                Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments, state.Toolset.Searches(name), state.Toolset.ReadsWarnings(name)),
                 Sources = state.Sources(),
                 Reads = state.Toolset.Reads(name),
             });
@@ -574,6 +583,14 @@ public sealed class OrchestrationRunLoop(
         }
 
         var (app, tool) = state.Toolset.TargetOf(name);
+        if (state.Toolset.ReadsWarnings(name))
+        {
+            state.AddWarningsLine(result.ConnectionName ?? app, result);
+            var shown = ForModel(name, result, state.Toolset);
+            await actions.GivenAsync(state, attempt, shown);
+            return new RoundSlot(name, null, shown);
+        }
+
         if (CallNotices.OfCall(app, tool, result, state.Toolset.Searches(name)) is { } notice)
         {
             state.AddCallNotice(notice);
