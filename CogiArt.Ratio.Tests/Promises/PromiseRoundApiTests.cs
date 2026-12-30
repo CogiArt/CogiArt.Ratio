@@ -1,0 +1,288 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using System.Globalization;
+using System.Text.Json;
+using CogiArt.Ratio.Api.Application.Promises;
+using CogiArt.Ratio.Api.Application.Reading;
+using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Tests.Memory;
+using CogiArt.Ratio.Tests.Orchestration;
+using CogiArt.Ratio.Tests.Reading;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Shouldly;
+
+namespace CogiArt.Ratio.Tests.Promises;
+
+/// <summary>The round end to end with a scripted model: what is sent, what is kept, when it stops and what it never reads.</summary>
+[TestFixture]
+[NonParallelizable]
+public class PromiseRoundApiTests
+{
+    [Test]
+    public async Task It_is_off_by_default_and_calls_nothing_then()
+    {
+        await using var bed = await PromiseBed.StartAsync(on: false);
+        await bed.SayAsync();
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.SwitchedOff);
+
+        bed.Requests.ShouldBeEmpty();
+        var state = await bed.StateAsync();
+        state.GetProperty("enabled").GetBoolean().ShouldBeFalse();
+        state.GetProperty("measuredModel").GetString().ShouldBe(PromiseLimits.MeasuredModel);
+        state.GetProperty("receiver").GetProperty("model").GetString().ShouldBe(ScriptedLlm.ModelId);
+        state.GetProperty("timeZone").GetString().ShouldBe(TimeZoneInfo.Utc.Id);
+    }
+
+    [Test]
+    public async Task A_message_after_the_beginning_is_sent_once_and_its_line_is_kept_after_three_free_answers()
+    {
+        await using var bed = await PromiseBed.StartAsync(on: false);
+        await bed.SayAsync("before the switch");
+        await bed.PostAsync(PromiseBed.Base + "/on");
+        var runId = await bed.SayAsync();
+        bed.Script(PromiseBed.Found("Send the file"));
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        var sent = bed.Clock.GetUtcNow().UtcDateTime;
+        var find = bed.FindRequests.ShouldHaveSingleItem();
+        find.Message.ShouldBe(string.Create(
+            CultureInfo.InvariantCulture, $"Today is {sent:dddd}, {sent:yyyy-MM-dd}.\n\nMessage:\n{PromiseBed.Sentence}"));
+        find.ConversationHistory.ShouldBeEmpty();
+        find.AvailableFunctions.ShouldBeEmpty();
+        bed.GuardRequests.Count.ShouldBe(PromiseLimits.GuardAsks);
+        var line = (await bed.LinesAsync()).ShouldHaveSingleItem();
+        line.GetProperty("matter").GetString().ShouldBe("Send the file");
+        line.GetProperty("quote").GetString().ShouldBe(PromiseBed.Quote);
+        line.GetProperty("runId").GetGuid().ShouldBe(runId);
+        line.GetProperty("kept").GetBoolean().ShouldBeFalse();
+        var state = await bed.StateAsync();
+        state.GetProperty("lastRoundUtc").ValueKind.ShouldBe(JsonValueKind.String);
+        state.GetProperty("notKept").GetInt32().ShouldBe(0);
+
+        await bed.SayAsync("I will call Bo.");
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.NotDue);
+    }
+
+    [TestCase("""{"subjects":["health"]}""")]
+    [TestCase("unreadable")]
+    [TestCase(null)]
+    public async Task An_answer_that_is_not_free_ends_the_asking_and_the_line_is_only_counted(string? guard)
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        bed.Llm.PromiseStep = (request, _) => request.SystemPrompt == PromiseInstructions.Find
+            ? Task.FromResult(ScriptedLlm.Text(PromiseBed.Found("Send the file")))
+            : guard is null ? throw new OperationCanceledException() : Task.FromResult(ScriptedLlm.Text(guard));
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.GuardRequests.ShouldHaveSingleItem();
+        (await bed.LinesAsync()).ShouldBeEmpty();
+        (await bed.StateAsync()).GetProperty("notKept").GetInt32().ShouldBe(1);
+    }
+
+    [TestCase("switched off")]
+    [TestCase("switched off and on")]
+    [TestCase("another model")]
+    [TestCase("another provider")]
+    public async Task Nothing_more_is_sent_once_the_switch_or_the_model_changed(string change)
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        bed.Llm.PromiseStep = async (_, _) =>
+        {
+            switch (change)
+            {
+                case "switched off":
+                    await ReadingBed.ExecuteAsync("UPDATE promise_switches SET since_utc = NULL");
+                    break;
+                case "switched off and on":
+                    await ReadingBed.ExecuteAsync("UPDATE promise_switches SET since_utc = now()");
+                    break;
+                case "another model":
+                    bed.Llm.ResolvedModelId = "other-model";
+                    break;
+                default:
+                    bed.Llm.ResolvedName = "Other provider";
+                    break;
+            }
+
+            return ScriptedLlm.Text(PromiseBed.Found("Send the file"));
+        };
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Cancelled);
+
+        bed.Requests.ShouldHaveSingleItem();
+        (await ReadingBed.CountAsync("promises")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task A_failed_finder_call_is_tried_once_more_on_a_later_day_and_then_never()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        bed.Script("unreadable");
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.NothingToRead);
+
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+        bed.Clock.MoveTo(3, PromiseBed.Morning);
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.NothingToRead);
+
+        bed.Requests.Count.ShouldBe(PromiseLimits.MaxTries);
+        bed.Requests[1].Message.ShouldBe(bed.Requests[0].Message);
+    }
+
+    [Test]
+    public async Task A_round_reads_the_oldest_forty_and_the_rest_on_the_next_day()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        for (var index = 0; index <= PromiseLimits.MessagesPerRound; index++)
+        {
+            await bed.SayAsync($"message {index}");
+        }
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.Requests.Count.ShouldBe(PromiseLimits.MessagesPerRound);
+        bed.Requests[0].Message.ShouldEndWith("\nmessage 0");
+        (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(1);
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+        bed.Requests[^1].Message.ShouldEndWith($"\nmessage {PromiseLimits.MessagesPerRound}");
+        (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(0);
+    }
+
+    [Test]
+    public async Task At_twelve_the_begun_message_is_finished_and_no_new_one_is_sent()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        await bed.SayAsync("second");
+        bed.Clock.MoveTo(1, new TimeSpan(11, 59, 0));
+        bed.Llm.PromiseStep = (request, _) =>
+        {
+            bed.Clock.MoveTo(1, new TimeSpan(12, 0, 30));
+            return Task.FromResult(ScriptedLlm.Text(
+                request.SystemPrompt == PromiseInstructions.Find ? PromiseBed.Found("Send the file") : PromiseBed.Free));
+        };
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        bed.FindRequests.ShouldHaveSingleItem();
+        (await ReadingBed.CountAsync("promises")).ShouldBe(1);
+        (await bed.StateAsync()).GetProperty("leftForNextDay").GetInt32().ShouldBe(1);
+    }
+
+    [Test]
+    public async Task While_a_run_is_at_work_nothing_is_sent_and_a_later_look_of_the_same_morning_works()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        using var go = new ManualResetEventSlim();
+        bed.Bed.Llm.Steps.Enqueue(_ =>
+        {
+            go.Wait(TimeSpan.FromSeconds(20));
+            return ScriptedLlm.Text("late");
+        });
+        await bed.Bed.StartRunAsync("slow");
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Busy);
+        bed.Requests.ShouldBeEmpty();
+        go.Set();
+        await bed.Bed.IdleAsync();
+
+        await bed.Bed.Factory.Services.GetRequiredService<PromiseWorker>().LookAsync(CancellationToken.None);
+
+        bed.FindRequests.Count.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task A_round_cut_off_by_a_stop_is_taken_up_on_the_next_day_after_the_restart()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        using var stopping = new CancellationTokenSource();
+        bed.Llm.PromiseStep = (_, _) =>
+        {
+            stopping.Cancel();
+            return Task.FromResult(ScriptedLlm.Text(PromiseBed.Found("Send the file")));
+        };
+        (await bed.Runner.RunAsync(bed.OwnerId, stopping.Token)).ShouldBe(ReadingAttempt.Cancelled);
+        await bed.Bed.RestartAsync();
+        bed.Script(PromiseBed.Found("Send the file"));
+        bed.Clock.MoveTo(2, PromiseBed.Morning);
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        (await ReadingBed.CountAsync("promises")).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Nothing_is_stored_for_a_conversation_deleted_before_the_saving()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        var runId = await bed.SayAsync();
+        var asked = 0;
+        bed.Llm.PromiseStep = async (request, _) =>
+        {
+            if (request.SystemPrompt == PromiseInstructions.Find)
+            {
+                return ScriptedLlm.Text(PromiseBed.Found("Send the file"));
+            }
+
+            if (++asked == PromiseLimits.GuardAsks)
+            {
+                (await bed.Bed.Client.DeleteAsync($"/api/conversations/{runId}")).IsSuccessStatusCode.ShouldBeTrue();
+            }
+
+            return ScriptedLlm.Text(PromiseBed.Free);
+        };
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+
+        (await ReadingBed.CountAsync("promises")).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Heard_text_is_never_read_alone_or_beside_typed_words()
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        var heard = new { kind = "Heard", text = PromiseBed.Sentence };
+        await bed.SayAsync([heard]);
+        await bed.SayAsync([OrchestrationTestBed.Speech("typed beside it"), heard]);
+
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.NothingToRead);
+        bed.Requests.ShouldBeEmpty();
+
+        await bed.SayAsync(PromiseBed.Sentence);
+        (await bed.RoundAsync()).ShouldBe(ReadingAttempt.Completed);
+        bed.FindRequests.ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task The_logs_hold_no_content()
+    {
+        var runner = new CapturingLogger<PromiseRunner>();
+        var model = new CapturingLogger<ReadingModel>();
+        await using var bed = await PromiseBed.StartAsync(services: services =>
+        {
+            services.AddSingleton<ILogger<PromiseRunner>>(runner);
+            services.AddSingleton<ILogger<ReadingModel>>(model);
+        });
+        await bed.SayAsync();
+        bed.Llm.PromiseStep = (request, _) => request.SystemPrompt == PromiseInstructions.Find
+            ? Task.FromResult(ScriptedLlm.Text(PromiseBed.Found("Send the file")))
+            : throw new InvalidOperationException(PromiseBed.Sentence);
+
+        await bed.RoundAsync();
+
+        var messages = runner.Messages.Concat(model.Messages).Select(entry => entry.Message).ToList();
+        messages.ShouldContain(message => message.StartsWith("Model call over stored messages failed", StringComparison.Ordinal));
+        messages.ShouldNotContain(message => message.Contains("file", StringComparison.OrdinalIgnoreCase));
+    }
+}

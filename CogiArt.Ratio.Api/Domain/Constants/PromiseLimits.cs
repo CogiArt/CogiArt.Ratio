@@ -15,4 +15,16 @@ public static class PromiseLimits
     public const int GuardAsks = 3;
     public const int DueFromHour = 7;
     public const int DueBeforeHour = 12;
+    public const int MessagesPerRound = 40;
+    public const int MaxTries = 2;
+    public const int CounterRows = 10;
+    public const int HintFromWrong = 3;
+    public const int HaltFromWrong = 5;
+    public const int EndedRowsKept = 10;
+    public const int FirstLookMinutes = 5;
+    public const int LookIntervalMinutes = 60;
+    public const int EndMaxLength = 20;
+
+    /// <summary>The only model the search was tried with; the page names it.</summary>
+    public const string MeasuredModel = "qwen4-max";
 }

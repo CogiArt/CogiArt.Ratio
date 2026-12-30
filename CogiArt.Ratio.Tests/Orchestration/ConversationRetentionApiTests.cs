@@ -5,6 +5,7 @@ using System.Text.Json;
 using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Application.Promises;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Actions;
 using CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations;
 using CogiArt.Ratio.Tests.Integration;
@@ -120,7 +121,8 @@ public class ConversationRetentionApiTests
         var clock = new RecordingTimerClock();
         using var keeper = new ConversationKeeper(
             bed.Factory.Services.GetRequiredService<IConversationArchive>(),
-            bed.Factory.Services.GetRequiredService<IActionRecordArchive>(), clock, NullLogger<ConversationKeeper>.Instance);
+            bed.Factory.Services.GetRequiredService<IActionRecordArchive>(), 
+            bed.Factory.Services.GetRequiredService<PromiseTidy>(), clock, NullLogger<ConversationKeeper>.Instance);
         await keeper.StartAsync(CancellationToken.None);
         await UntilAsync(() => Task.FromResult(clock.Period == ConversationKeeper.UnknownRetentionRetry));
 

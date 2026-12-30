@@ -12,6 +12,9 @@ internal sealed class ShiftedClock : TimeProvider
     public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + _shift;
 
     /// <summary>Moves to 00:30 of the day so many days ahead.</summary>
-    internal void MoveToNight(int daysAhead) =>
-        _shift = DateTime.UtcNow.Date.AddDays(daysAhead).AddMinutes(30) - DateTime.UtcNow;
+    internal void MoveToNight(int daysAhead) => MoveTo(daysAhead, TimeSpan.FromMinutes(30));
+
+    /// <summary>Moves to a time of the day so many days ahead.</summary>
+    internal void MoveTo(int daysAhead, TimeSpan time) =>
+        _shift = DateTime.UtcNow.Date.AddDays(daysAhead) + time - DateTime.UtcNow;
 }

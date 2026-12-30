@@ -1722,6 +1722,151 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("open_items", (string)null);
                 });
 
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Promises.Promise", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<string>("End")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("end");
+
+                    b.Property<DateTime?>("EndedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_utc");
+
+                    b.Property<DateTime>("FoundUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("found_utc");
+
+                    b.Property<DateTime?>("KeptUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kept_utc");
+
+                    b.Property<string>("Matter")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("matter");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<int?>("QuoteLength")
+                        .HasColumnType("integer")
+                        .HasColumnName("quote_length");
+
+                    b.Property<int?>("QuoteStart")
+                        .HasColumnType("integer")
+                        .HasColumnName("quote_start");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<DateTime>("SaidUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("said_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_promises");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_promises_run_id");
+
+                    b.HasIndex("OwnerId", "End")
+                        .HasDatabaseName("ix_promises_owner_id_end");
+
+                    b.ToTable("promises", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_promises_end_and_time", "(\"end\" IS NULL) = (ended_utc IS NULL)");
+
+                            t.HasCheckConstraint("ck_promises_no_promise_without_matter", "\"end\" IS DISTINCT FROM 'NoPromise' OR matter IS NULL");
+
+                            t.HasCheckConstraint("ck_promises_open_has_matter", "\"end\" IS NOT NULL OR matter IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_promises_open_has_run_or_kept", "\"end\" IS NOT NULL OR run_id IS NOT NULL OR kept_utc IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_promises_quote_place", "(quote_start IS NULL) = (quote_length IS NULL) AND (run_id IS NOT NULL OR quote_start IS NULL)");
+
+                            t.HasCheckConstraint("ck_promises_without_matter_is_bare", "matter IS NOT NULL OR (run_id IS NULL AND due_on IS NULL AND quote_start IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Promises.PromiseMessage", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<DateTime>("LastTriedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_tried_utc");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<bool>("Read")
+                        .HasColumnType("boolean")
+                        .HasColumnName("read");
+
+                    b.Property<int>("Tries")
+                        .HasColumnType("integer")
+                        .HasColumnName("tries");
+
+                    b.HasKey("RunId")
+                        .HasName("pk_promise_messages");
+
+                    b.ToTable("promise_messages", (string)null);
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Promises.PromiseSwitch", b =>
+                {
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTime?>("CounterSinceUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("counter_since_utc");
+
+                    b.Property<int>("LastLeft")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_left");
+
+                    b.Property<int>("LastNotKept")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_not_kept");
+
+                    b.Property<DateTime?>("LastRoundUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_round_utc");
+
+                    b.Property<DateTime?>("OwnerCreatedUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("owner_created_utc");
+
+                    b.Property<DateTime?>("SinceUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("since_utc");
+
+                    b.Property<DateTime?>("StoppedByCounterUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stopped_by_counter_utc");
+
+                    b.HasKey("OwnerId")
+                        .HasName("pk_promise_switches");
+
+                    b.ToTable("promise_switches", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryGuess", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2084,6 +2229,25 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_action_call_arguments_action_calls_call_id");
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Promises.Promise", b =>
+                {
+                    b.HasOne("CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations.ConversationRunRow", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_promises_conversation_runs_run_id");
+                });
+
+            modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Promises.PromiseMessage", b =>
+                {
+                    b.HasOne("CogiArt.Ratio.Api.Infrastructure.Persistence.Conversations.ConversationRunRow", null)
+                        .WithOne()
+                        .HasForeignKey("CogiArt.Ratio.Api.Domain.Promises.PromiseMessage", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_promise_messages_conversation_runs_run_id");
                 });
 
             modelBuilder.Entity("CogiArt.Ratio.Api.Domain.Reading.MemoryGuessEvidence", b =>

@@ -5,6 +5,7 @@ using System.Text.Json;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Application.Promises;
 using CogiArt.Ratio.Api.Application.Reading;
 using CogiArt.Ratio.Api.Domain.Constants;
 
@@ -55,6 +56,11 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
     internal Func<LLMProviderRequest, CancellationToken, Task<LLMProviderResponse>>? ReadingStep { get; set; }
 
     internal List<LLMProviderRequest> ReadingRequests { get; } = [];
+
+    /// <summary>The answers to the calls of the promises; by default nothing is found and every line is free. Such a call takes no step.</summary>
+    internal Func<LLMProviderRequest, CancellationToken, Task<LLMProviderResponse>>? PromiseStep { get; set; }
+
+    internal List<LLMProviderRequest> PromiseRequests { get; } = [];
 
     /// <summary>The answer to the call for a search sentence; null answers it without success. Such a call takes no step.</summary>
     internal Func<LLMProviderRequest, LLMProviderResponse>? SentenceStep { get; set; }
@@ -116,6 +122,17 @@ internal sealed class ScriptedLlm : ILLMProvider, ILlmProviderFactory
             }
 
             return ReadingStep?.Invoke(request, cancellationToken) ?? Task.FromResult(Text("{\"matters\":[]}"));
+        }
+
+        if (request.SystemPrompt is PromiseInstructions.Find or PromiseInstructions.Guard)
+        {
+            lock (PromiseRequests)
+            {
+                PromiseRequests.Add(request);
+            }
+
+            return PromiseStep?.Invoke(request, cancellationToken)
+                ?? Task.FromResult(Text(request.SystemPrompt == PromiseInstructions.Find ? "{\"promises\":[]}" : "{\"subjects\":[]}"));
         }
 
         if (request.SystemPrompt == AboutMeModelTexts.Instructions)

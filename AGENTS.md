@@ -102,6 +102,17 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    cannot read itself. Pasted text, answers and tool results stay out; a value read by the code wins; street and phone have no field;
    nothing is logged and nothing is stored: the values only fill empty fields of the card, and the owner saves there. The page says
    nothing is saved yet. Guard: `AboutMeModelReaderTests`.
+   **Third further reader, by the owner's word of 2026-12-29: the daily reading for promises.** While its own switch on the memory page is
+   on (off by default, only the owner turns it on, never implied by the weekly switch), at most one round a day sends the owner's own speech
+   of answered runs, one message per call and only messages sent after the switch was turned on, to the model of the memory pass. A message
+   with any segment that is not `Speech` stays out whole, so heard text (`heard`) and pasted text never enter; answers, tool results, drafts,
+   mails and confirmed memory never enter either. Before a line is stored, it is cut to its final wording and exactly that wording passes the
+   question on forbidden subjects (health, faith, politics, love life, origin, money troubles) several times; one answer that is not clearly
+   free, a missing or an unreadable one means the line is not kept. **The guard has missed its mark twice: on
+   2026-12-30 a single check let through 1, 1 and 5 of 56 sensitive lines (1 allowed), the repeated check 3 of 120 (2 allowed). No text may
+   say it holds.** The guard protects what is kept, not what
+   is sent, and the page says so. A line only appears under "Still open": no prompt, selection, search or pass reads it, the model never ends
+   or changes one, and only the owner's click does. It falls with its conversation unless the owner keeps it.
 7. **Memory code is language-blind.** Apart from the UI text files, no fixed language lists, no per-language branches, no language
    check in code. Recognising a command, a preference or a rule is the model's job in the pass; the pass writes every item in English
    (**one exception, owner decision 2026-12-29:** a fact about the owner is written in the language of the owner's own sentence, short and
@@ -1160,6 +1171,32 @@ browser with stubbed answers, never with the real API behind it.
   by the page. `guess-card` is the third memory editor under rule 6 (`textKind`, `rule6-speech-origin.guard.spec.ts`). The number
   at the navigation and on the start page is waiting candidates plus shown guesses. An untouched guess is no unsaved input; an
   edited matter or a chosen month is.
+
+## Promises: the daily reading (2a, 2026-12-30)
+
+Server only so far: there is no card and no group in the UI yet. Code: `Application/Promises`, `Domain/Promises`,
+`Infrastructure/Persistence/Promises`, `PromiseEndpoints`.
+
+- **Switch** (`promise_switches`, off by default, its own consent; only the owner's route sets it). Routes: `GET api/promises` (state
+  with the lines), `POST api/promises/on`, `/off`, `POST api/promises/{id}/decision` (`Done`, `NotNeeded`, `NoPromise`, `Keep`, `Undo`).
+- **Round** (`PromiseRunner`, hourly look of `PromiseWorker`): from 07:00 and before 12:00 in the machine's zone, at most one round a
+  local day that sends anything, not while a run is at work. Input only through `ReadingMessages` (answered runs, speech only, at most
+  1,500 characters, flattened to one line), only messages after the switch was turned on, oldest first, at most 40. Before every call
+  the switch, its beginning and the model are read anew; a change cancels the round. The try is written before the finder call; a
+  message gets a second try on a later local day only, never a third. No new message from 12:00, the begun one is finished.
+- **Calls:** one system and one user message, the measured wordings (`PromiseInstructions`, hashes pinned), 4,000 output tokens, 120 s,
+  the model of the memory pass. The page names `PromiseLimits.MeasuredModel`, whatever model is set.
+- **Lines** (`promises`): the matter (at most ten words), the day, the place of the quote in the message, never the words themselves. Kept
+  lines and the reading mark of a message are stored in one transaction; a matter that already stands open gets no second line. A line
+  and its mark fall with the run (cascade: delete, retention expiry), except a kept line.
+- **Clicks and tidy:** done and not needed can be undone until the daily tidy; "no promise" loses text, day, quote place and run at
+  once. The tidy (`PromiseTidy`, run by `ConversationKeeper` at the start and once a day, switch on or off) does the same for every
+  ended line and keeps the newest ten ended ones.
+- **Counter:** of the last ten lines the owner ended since the counter's beginning. From three "no promise" the state carries a hint
+  (while on); from five the reading stops in the click's own transaction and a round at work is cancelled. Only turning it on after
+  such a stop starts the counter anew.
+- **Guards and tests:** `PromiseIsolationGuardTests`, `PromiseMigrationGuardTests`, `PromiseWordingTests`, `PromiseCallTests`,
+  `PromiseRoundApiTests`, `PromiseDataApiTests`, `PromiseCounterApiTests`.
 
 ## Styling (the rule of Auditus and Dictor, owner 2026-12-13)
 

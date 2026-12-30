@@ -6,7 +6,7 @@ using CogiArt.Ratio.Api.Domain.Constants;
 namespace CogiArt.Ratio.Api.Application.Reading;
 
 /// <summary>
-/// The model calls of the reading: the model of the memory pass, the fixed instruction and one question, no tools and no history. A
+/// The model calls of the weekly reading and of the promises: the model of the memory pass, the fixed instruction and one question, no tools and no history. A
 /// failed, late or cut answer gives no content; it is never repaired. The provider's error text is never read.
 /// </summary>
 /// <param name="scopes">Creates the scope in which the model of the memory pass is resolved</param>
@@ -43,7 +43,7 @@ public sealed class ReadingModel(IServiceScopeFactory scopes, TimeProvider clock
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning("Weekly reading: model call failed ({ExceptionType})", exception.GetType().Name);
+            logger.LogWarning("Model call over stored messages failed ({ExceptionType})", exception.GetType().Name);
             return new ReadingCallAnswer(null, 0, 0);
         }
     }

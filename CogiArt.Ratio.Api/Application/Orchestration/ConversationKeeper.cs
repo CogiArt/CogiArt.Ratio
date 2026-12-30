@@ -1,17 +1,19 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using CogiArt.Ratio.Api.Application.Actions;
+using CogiArt.Ratio.Api.Application.Promises;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
 /// At the start deletes what expired, brings the stored conversations back and settles the rows of the record of actions that a restart
 /// interrupted, before any request is served; then once a day deletes what expired (conversations, and the record's rows after their
-/// own period) and stores what changed in the record without a run's work. While how long conversations live is not known, their
-/// deletion is tried again after <see cref="UnknownRetentionRetry"/>.
+/// own period), stores what changed in the record without a run's work and tidies the promises. While
+/// how long conversations live is not known, their deletion is tried again after <see cref="UnknownRetentionRetry"/>.
 /// </summary>
 public sealed class ConversationKeeper(
-    IConversationArchive archive, IActionRecordArchive record, TimeProvider clock, ILogger<ConversationKeeper> logger) : BackgroundService
+    IConversationArchive archive, IActionRecordArchive record, PromiseTidy promises, TimeProvider clock,
+    ILogger<ConversationKeeper> logger) : BackgroundService
 {
     public static readonly TimeSpan UnknownRetentionRetry = TimeSpan.FromMinutes(1);
 
@@ -28,6 +30,7 @@ public sealed class ConversationKeeper(
             await record.SettleInterruptedAsync(cancellationToken);
             await record.DeleteExpiredAsync(cancellationToken);
         });
+        await TryAsync(() => promises.TidyAsync(cancellationToken));
         await base.StartAsync(cancellationToken);
     }
 
@@ -54,6 +57,7 @@ public sealed class ConversationKeeper(
                 await record.SaveChangedAsync();
                 await record.DeleteExpiredAsync(stoppingToken);
             });
+            await TryAsync(() => promises.TidyAsync(stoppingToken));
         }
     }
 

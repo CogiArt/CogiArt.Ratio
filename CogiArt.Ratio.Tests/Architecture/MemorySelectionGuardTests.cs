@@ -59,6 +59,7 @@ public class MemorySelectionGuardTests
     [
         "MessageSegmentKind.Pasted", "MessageSegmentKind.Unclassified", "ToolResultForModel", "LLMMessage", "RunMessageRole.Assistant",
         "ActionRecord", "ActionCall", "ActionRun", "ActionEntry",
+        "Promise",
     ];
 
     private static string Source(string relative) => File.ReadAllText(Path.Combine(RepositoryPaths.ApiRoot(), relative));
