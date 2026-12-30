@@ -1,0 +1,18 @@
+<button
+  type="button"
+  id="ratio-chat-conversation"
+  kcIconCommand
+  [tone]="pressed() ? 'active' : 'default'"
+  [label]="labelKey | translate"
+  [attr.aria-pressed]="pressed()"
+  (click)="toggled.emit()"
+>
+  <fa-icon [icon]="icon" aria-hidden="true" />
+</button>
+@if (pressed() && hearing()) {
+  <span id="ratio-chat-conversation-level" class="ratio-conversation-level" aria-hidden="true">
+    @for (bar of bars; track bar) {
+      <span class="ratio-conversation-level-bar" [class.ratio-conversation-level-lit]="bar < level()"></span>
+    }
+  </span>
+}

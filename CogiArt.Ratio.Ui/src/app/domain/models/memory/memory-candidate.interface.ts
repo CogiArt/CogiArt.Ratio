@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { HEARD_SEGMENT_MARK } from '../../constants/heard.constants';
 import { MemoryCandidateOrigin, MemoryCandidateStatus, MemoryKind } from '../../constants/memory.constants';
 
 export interface MemoryCandidate {
@@ -17,4 +18,5 @@ export interface MemoryCandidate {
   createdUtc: string;
   expiresUtc: string;
   conversationId?: string;
+  [HEARD_SEGMENT_MARK]?: boolean;
 }

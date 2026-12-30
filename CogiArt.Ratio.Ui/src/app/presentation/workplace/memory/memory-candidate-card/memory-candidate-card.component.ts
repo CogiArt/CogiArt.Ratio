@@ -12,7 +12,8 @@
  * @param kept - Emits each text the moment the server has taken it (Keep or the owner's own text), also when a later part of the sentence then fails
  * @param declined - Emits before changed when the owner said no
  * @param reloaded - Emits the freshly read overview after a refusal because the replaced item changed
- * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page
+ * @param onPage - True on the memory page, where a full memory is shown without the pointer to that page and a waiting proposal from a
+ * heard sentence says so by its quote
  * @param earlier - The entry the card asks about, as last heard: null without one, when it is gone, and on a rejected or expired card
  * @param asks - True when there is such an entry
  * @param refused - Emits after any other refusal (HTTP 409), so a card under a run can read its run's memory part again
@@ -38,7 +39,8 @@ import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/fr
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { concat, last, Observable, tap } from 'rxjs';
-import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CHANGE, ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision } from '../../../../domain/constants/memory.constants';
+import { HEARD_SEGMENT_MARK } from '../../../../domain/constants/heard.constants';
+import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CANDIDATE_WAITING, CHANGE, ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision } from '../../../../domain/constants/memory.constants';
 import { MemoryChange } from '../../../../domain/models/memory/memory-change.interface';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
@@ -90,6 +92,7 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly refuseHeldEnter = refuseHeldEnter;
   readonly kinds = MEMORY_KINDS;
   readonly kindKeys = MEMORY_KIND_KEYS;
+  readonly heardQuote = computed(() => this.onPage() && this.candidate().status === CANDIDATE_WAITING && this.candidate()[HEARD_SEGMENT_MARK] === true);
   readonly rejected = computed(() => this.candidate().status === CANDIDATE_REJECTED || this.candidate().status === CANDIDATE_EXPIRED);
   readonly hasText = computed(() => this.candidate().proposedText.trim().length > 0);
   readonly kindKey = computed(() => (this.candidate().isFact ? OWNER_FACT_KEY : MEMORY_KIND_KEYS[this.candidate().kind]));

@@ -2,6 +2,10 @@
   display: block;
 }
 
+.ratio-bar-behind-notice {
+  display: none;
+}
+
 .ratio-chat-input:placeholder-shown {
   overflow: hidden;
   text-overflow: ellipsis;

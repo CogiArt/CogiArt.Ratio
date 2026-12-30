@@ -11,12 +11,14 @@
  * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
  * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. This service never decides a
- * confirmation.
+ * confirmation. owed is true from the send until the answer was handed to the voice (also while a card waits, and while a reading
+ * without a click is still starting); the spoken conversation keeps the microphone closed meanwhile. After conversationBegins the
+ * voice was stopped by the mode, so the next utterance is read without the audio of the send.
  * @param runId - The id of the run the send of this window started
  */
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcShellBridgeService, KcShellHostService, KcShellMessageType } from '@cogiart/common/core';
 import { SpeechOutputController } from '@cogiart/common/speech';
@@ -48,6 +50,9 @@ export class SpokenAnswerService {
   private armed = false;
   private primed = false;
   private announcing = false;
+  private generation = 0;
+  private readonly owedValue = signal(false);
+  readonly owed = this.owedValue.asReadonly();
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -71,12 +76,14 @@ export class SpokenAnswerService {
     effect(() => {
       const speaking = this.output.speaking();
       if (speaking && !spoke) untracked(() => this.channel.announceSpeaking());
+      if (!speaking && spoke) untracked(() => this.channel.announceSpeakingEnded());
       spoke = speaking;
     });
     destroyRef.onDestroy(() => {
       this.document.removeEventListener(VISIBILITY_EVENT, onVisibilityChange);
       leaveShell();
       this.silence();
+      if (spoke) this.channel.announceSpeakingEnded();
     });
   }
 
@@ -90,7 +97,12 @@ export class SpokenAnswerService {
     this.output.prepare();
     this.armed = this.output.enabled();
     this.primed = this.armed;
+    this.owedValue.set(this.armed);
     if (this.armed) this.output.refresh();
+  }
+
+  conversationBegins(): void {
+    this.primed = false;
   }
 
   follow(runId: string): void {
@@ -124,31 +136,40 @@ export class SpokenAnswerService {
     this.armed = false;
     this.primed = false;
     this.announcing = false;
+    this.generation++;
+    this.owedValue.set(false);
   }
 
   private hear(run: RunView): void {
     const cards = run.pending.filter((card) => !this.announced.has(card.id));
     if (cards.length > 0) {
       cards.forEach((card) => this.announced.add(card.id));
-      this.say(spokenCards(cards, this.translate), true);
+      void this.say(spokenCards(cards, this.translate), true);
       return;
     }
 
     const answer = spokenAnswer(run, this.translate);
-    if (answer !== null) this.say(answer, false);
+    const handed = answer === null ? undefined : this.say(answer, false);
+    if (run.status === WORKING || run.status === AWAITING_CONFIRMATION) return;
+
+    const generation = this.generation;
+    const settle = (): void => {
+      if (generation === this.generation) this.owedValue.set(false);
+    };
+    if (handed === undefined) settle();
+    else void handed.finally(settle);
   }
 
-  private say(words: string, announcement: boolean): void {
-    if (!this.output.enabled() || this.recordsHere() || this.otherRecordings.active()) return;
+  /** The promise of a reading that is still starting; undefined when the words were handed to the voice at once or dropped. */
+  private say(words: string, announcement: boolean): Promise<unknown> | undefined {
+    if (!this.output.enabled() || this.recordsHere() || this.otherRecordings.active()) return undefined;
     this.announcing = announcement;
-    if (!this.primed) {
-      void this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words);
-      return;
-    }
+    if (!this.primed) return this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words);
 
     this.primed = false;
     this.output.answer({ kind: 'begin' });
     this.output.answer({ kind: 'text', text: words });
     this.output.answer({ kind: 'end' });
+    return undefined;
   }
 }

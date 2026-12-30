@@ -255,3 +255,95 @@ describe('SpokenAnswerService', () => {
     quiet();
   });
 });
+
+describe('SpokenAnswerService and the spoken conversation', () => {
+  let output: ReturnType<typeof fakeSpeechOutput>;
+  let channel: ReturnType<typeof fakeConversationChannel>;
+  let service: SpokenAnswerService;
+  let http: HttpTestingController;
+
+  const setup = (spokenReplies = true): void => {
+    output = fakeSpeechOutput(spokenReplies);
+    channel = fakeConversationChannel();
+    TestBed.configureTestingModule({
+      providers: [
+        ...ratioTestProviders(),
+        SpokenAnswerService,
+        speechOutputProvider(output),
+        conversationChannelProvider(channel),
+        shellBridgeProvider(fakeShellBridge()),
+      ],
+    });
+    service = TestBed.inject(SpokenAnswerService);
+    http = TestBed.inject(HttpTestingController);
+  };
+  const poll = (run: RunView): void => {
+    vi.advanceTimersByTime(POLL_INTERVAL_MS);
+    http.expectOne(URL).flush(run);
+  };
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  it('owes the answer from the send until it was handed to the voice, also across a card', async () => {
+    setup();
+    service.prepare();
+    expect(service.owed()).toBe(true);
+    service.follow(RUN_A);
+    poll(waitingRun(RUN_A, 1));
+    expect(service.owed()).toBe(true);
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.owed()).toBe(false);
+  });
+
+  it('owes nothing when nothing is spoken, or when it is silenced or the run cannot be read', () => {
+    setup(false);
+    service.prepare();
+    expect(service.owed()).toBe(false);
+    TestBed.resetTestingModule();
+
+    setup();
+    service.prepare();
+    service.silence();
+    expect(service.owed()).toBe(false);
+    service.prepare();
+    service.follow(RUN_A);
+    vi.advanceTimersByTime(POLL_INTERVAL_MS);
+    http.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
+    expect(service.owed()).toBe(false);
+  });
+
+  it('owes a later answer until the reading without a click has really begun', async () => {
+    setup();
+    let begin: (value: boolean) => void = () => undefined;
+    output.readAutomatically.mockImplementation(() => new Promise<boolean>((resolve) => (begin = resolve)));
+    service.prepare();
+    service.conversationBegins();
+    service.follow(RUN_A);
+    poll(answeredRun(RUN_A, 1, 'Later.'));
+
+    expect(output.readAutomatically).toHaveBeenCalled();
+    expect(service.owed()).toBe(true);
+    begin(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.owed()).toBe(false);
+  });
+
+  it('tells the other windows when its voice stops again', () => {
+    setup();
+    output.speaking.set(true);
+    TestBed.tick();
+    expect(channel.announceSpeaking).toHaveBeenCalledTimes(1);
+    expect(channel.announceSpeakingEnded).not.toHaveBeenCalled();
+
+    output.speaking.set(false);
+    TestBed.tick();
+
+    expect(channel.announceSpeakingEnded).toHaveBeenCalledTimes(1);
+  });
+});

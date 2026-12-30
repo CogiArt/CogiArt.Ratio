@@ -1,5 +1,9 @@
+@if (noticeShown()) {
+  <ratio-conversation-notice [compact]="shellControls()" (accepted)="acceptNotice()" (dismissed)="dismissNotice()" />
+}
 <kc-bar
   #bar
+  [class.ratio-bar-behind-notice]="noticeShown() && shellControls()"
   [role]="role()"
   [roleName]="roleName() ?? ('ratio.role' | translate)"
   [roleSwitchable]="roleSwitchable()"
@@ -21,13 +25,17 @@
   (contentCommand)="run($event)"
   [canSend]="canSend()"
   [microphoneLocked]="locked() || busy()"
-  [busy]="working() || waiting()"
+  [busy]="stoppable()"
   (submitted)="send($event)"
-  (stopRequested)="stopRequested.emit()"
+  (stopRequested)="stop()"
   (dictated)="dictated($event)"
 >
   @if (noticeKey(); as key) {
     <span id="ratio-chat-notice" class="sr-only" role="status">{{ key | translate }}</span>
+  }
+
+  @if (conversationOffered()) {
+    <ratio-conversation-control kcBarTrailing [pressed]="conversation.active()" [level]="conversation.level()" [hearing]="hearing()" (toggled)="toggleConversation()" />
   }
 
   <label class="sr-only" for="ratio-chat-input">{{ 'ratio.chat.input-label' | translate }}</label>

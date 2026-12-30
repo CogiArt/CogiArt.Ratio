@@ -5,6 +5,9 @@
     }
     {{ candidate().originQuote }}
   </p>
+  @if (heardQuote()) {
+    <p class="ratio-memory-hint ratio-memory-heard">{{ 'ratio.memory.heard-quote' | translate }}</p>
+  }
   @if (editing()) {
     <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-kind-' + candidate().id">{{ 'ratio.memory.kind.label' | translate }}</label>
     <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-candidate-kind-' + candidate().id" (change)="onKind($event)">

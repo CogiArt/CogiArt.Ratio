@@ -31,6 +31,9 @@
  * drops a request on its way. A key still held from another window sends nothing (the library's field and the composer see to it).
  * The bar is the window that reads the answer of its own request aloud (SpokenAnswerService) when spoken replies are on; Escape,
  * fold, the role icon, a hidden answer, a hand-over and anything that ends the session stop it.
+ * Hosted, the bar also hosts the spoken conversation of its composer (conversationHost): a heard sentence is sent alone, the draft
+ * stays, and while the mode is on the page follows the run of the conversation (ConversationRunWatchService) to know when it works
+ * and when a card waits. A plain browser's /bar offers no conversation.
  * Hosted in a shell of contract 2 the bar also hands text over to the other apps' bars and takes theirs (BarHandOverService).
  * @param busy - True while the start request is on its way
  * @param errorKey - The i18n key of the last failure, or null
@@ -46,17 +49,21 @@ import { merge, takeUntil } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { DataAuthService, kcBarSignIn, SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
+import { ConversationHost, ConversationTurn } from '@cogiart/common/speech';
 import { TranslateModule } from '@ngx-translate/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { retryTransient } from '../../application/runs/retry-transient.helper';
+import { ConversationRunWatchService } from '../../application/runs/conversation-run-watch.service';
 import { runErrorKey, waitingRunIdOf } from '../../application/runs/run-error-key.helper';
 import { RunsService } from '../../application/runs/runs.service';
+import { OtherSpeakingService } from '../../application/speech/other-speaking.service';
 import { SpokenAnswerService } from '../../application/speech/spoken-answer.service';
 import { pageAccess } from '../../application/session/page-access.helper';
 import { ShellSignalService } from '../../application/shell/shell-signal.service';
 import { provideBarSpeechSettingsOpener } from '../../application/speech/provide-bar-speech-settings-opener';
 import { RATIO_URL } from '../../domain/constants/app-paths.constants';
 import { BAR_PAGE_CLASS, BarAccessState, PAGE_VISIBLE } from '../../domain/constants/bar-page.constants';
+import { HEARD_SEGMENT_KIND } from '../../domain/constants/heard.constants';
 import { AWAITING_CONFIRMATION, ERROR_CARD_WAITING_KEY, HTTP_NOT_FOUND, WORKING_KEY } from '../../domain/constants/run.constants';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
 import { RequestComposerComponent } from '../shared/request-composer/request-composer.component';
@@ -70,7 +77,7 @@ const CONVERSATION_EXPIRED_KEY = 'ratio.bar.expired';
 @Component({
   selector: 'ratio-bar-page',
   imports: [TranslateModule, RouterLink, RequestComposerComponent, BarAccessFrameComponent],
-  providers: [provideBarSpeechSettingsOpener(), BarHandOverService, SpokenAnswerService],
+  providers: [provideBarSpeechSettingsOpener(), BarHandOverService, SpokenAnswerService, ConversationRunWatchService],
   templateUrl: './bar-page.component.html',
   styleUrl: './bar-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,6 +96,10 @@ export class BarPageComponent implements OnInit {
   private readonly auth = inject(DataAuthService);
   private readonly channel = inject(ConversationChannelService);
   private readonly spoken = inject(SpokenAnswerService);
+  private readonly watch = inject(ConversationRunWatchService);
+  private readonly otherSpeaking = inject(OtherSpeakingService);
+  private talking = false;
+  private stopAsked = false;
   private lastRunId: string | null = null;
   private conversation = 0;
   private sends = 0;
@@ -123,6 +134,22 @@ export class BarPageComponent implements OnInit {
     const access = this.access();
     return access === BarAccessState.READY ? null : access;
   });
+
+  readonly conversationHost: ConversationHost | null = this.hosted()
+    ? {
+        busy: computed(
+          () =>
+            this.busy() ||
+            this.handOver.pending() ||
+            this.watch.working() ||
+            (this.spoken.owed() && !this.watch.cardOpen()) ||
+            this.otherSpeaking.active(),
+        ),
+        cardOpen: this.watch.cardOpen,
+        send: (turn) => this.sendHeard(turn),
+        stopRun: () => this.stopHeard(),
+      }
+    : null;
 
   constructor() {
     const root = this.document.documentElement;
@@ -213,9 +240,26 @@ export class BarPageComponent implements OnInit {
       return;
     }
 
+    this.start(segments, true);
+  }
+
+  onConversation(active: boolean): void {
+    this.talking = active;
+    if (!active) {
+      this.watch.stop();
+      return;
+    }
+
+    if (this.lastRunId !== null) this.watch.follow(this.lastRunId);
+    else this.takeCurrent();
+  }
+
+  /** typed: the segments come from the composer, which is then emptied and focused; a heard sentence leaves the field alone. */
+  private start(segments: RequestSegment[], typed: boolean): void {
     this.busy.set(true);
     this.errorKey.set(null);
     this.started.set(false);
+    this.stopAsked = false;
     const continued = this.hosted() ? this.lastRunId : null;
     const conversation = this.conversation;
     this.sends++;
@@ -225,8 +269,10 @@ export class BarPageComponent implements OnInit {
       .pipe(takeUntil(this.channel.signedOut), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (run) => {
-          this.composer().clear();
-          this.spoken.follow(run.id);
+          if (typed) this.composer().clear();
+          if (this.stopAsked) this.cancelRun(run.id);
+          else this.spoken.follow(run.id);
+          if (this.talking) this.watch.follow(run.id, run.status);
           this.sends++;
           this.handOver.runState(run.id, run.status);
           this.started.set(true);
@@ -238,7 +284,7 @@ export class BarPageComponent implements OnInit {
             this.answerShown.set(true);
             this.shell.sent(run.id);
           }
-          afterNextRender(() => this.composer().focus(), { injector: this.injector });
+          if (typed) afterNextRender(() => this.composer().focus(), { injector: this.injector });
         },
         error: (error: unknown) => {
           this.spoken.silence();
@@ -250,6 +296,25 @@ export class BarPageComponent implements OnInit {
           this.busy.set(false);
         },
       });
+  }
+
+  private sendHeard(turn: ConversationTurn): boolean {
+    if (!this.takesRequests() || this.busy() || this.handOver.pending() || this.watch.working() || this.watch.cardOpen()) return false;
+    this.start([{ kind: HEARD_SEGMENT_KIND, text: turn.text }], false);
+    return true;
+  }
+
+  private stopHeard(): void {
+    this.spoken.silence();
+    if (this.busy()) this.stopAsked = true;
+    else if (this.watch.working() && this.lastRunId !== null) this.cancelRun(this.lastRunId);
+  }
+
+  private cancelRun(runId: string): void {
+    this.service
+      .cancel(runId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => undefined });
   }
 
   private refreshSpeech(): void {
@@ -272,6 +337,7 @@ export class BarPageComponent implements OnInit {
     this.composer().clear();
     this.forgetConversation();
     this.busy.set(false);
+    this.composer().endConversation();
     this.errorKey.set(null);
     this.started.set(false);
     this.answerShown.set(false);
@@ -281,6 +347,7 @@ export class BarPageComponent implements OnInit {
   private showWaiting(runId: string, conversation: number): void {
     this.sends++;
     this.handOver.runState(runId, AWAITING_CONFIRMATION);
+    if (this.talking) this.watch.follow(runId, AWAITING_CONFIRMATION);
     if (conversation === this.conversation) this.lastRunId = runId;
     else this.takeCurrent();
     this.answerShown.set(true);
@@ -299,6 +366,7 @@ export class BarPageComponent implements OnInit {
         next: (runIds) => {
           if (conversation !== this.conversation || sends !== this.sends) return;
           this.lastRunId = runIds.at(-1) ?? null;
+          if (this.talking && this.lastRunId !== null && this.lastRunId !== this.watch.watched()) this.watch.follow(this.lastRunId);
           this.readRunState(conversation, sends);
         },
         error: () => undefined,
@@ -327,6 +395,7 @@ export class BarPageComponent implements OnInit {
   private forgetConversation(): void {
     this.lastRunId = null;
     this.conversation++;
+    this.watch.stop();
   }
 
   private followAccess(ready: boolean): void {

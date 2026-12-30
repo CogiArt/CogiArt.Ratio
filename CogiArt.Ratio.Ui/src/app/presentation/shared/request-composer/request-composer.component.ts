@@ -27,6 +27,14 @@
  * shellControls, whose window is one bar high, they stay one truncated line beside it.
  * With shellControls, while a closed block waits and nothing was typed, the block takes the space of the narrow field (its hint is the
  * field's title); typing or dictating restores the normal layout. There the pasted mark is a small symbol and the remove button a cross.
+ * With a conversationHost the bar also carries the button «Gespräch» (the library's KcConversationController, which reaches the host
+ * through ConversationHostRelayService), only where the app's own recognition is available and Ratio is in front. Before the first
+ * start on a device a notice stands above the bar (with shellControls in its place, one bar high). While the mode is on a state word
+ * stands with the hints, the other windows are told as of a recording, Escape and the stop button end voice and answer but fold and
+ * close nothing, and a locked composer ends the mode. Why the mode did not start or ended is a line until the next send. A heard
+ * sentence never passes through the field: draft and blocks stay as they are.
+ * @param conversationHost - What the page gives the spoken conversation; null (the default) shows no button
+ * @param conversationActive - Emits when the mode begins and ends
  * @param busy - True while a request or a cancel is on its way (locks the field and the remove buttons)
  * @param working - True while a run works in the background or a decision is on its way (locks the field and the send button)
  * @param waiting - True while a confirmation card waits (locks the field and the send button, shows the hint to decide first)
@@ -77,7 +85,17 @@ import {
   KcBarSubmission,
 } from '@cogiart/common/bar';
 import { KcPageHoldService, KcRefuseHeldKeyDirective } from '@cogiart/common/core';
-import { SpeechInputController, SpeechOutputController, SpeechSettingsRevisionService } from '@cogiart/common/speech';
+import {
+  ConversationHost,
+  ConversationKeys,
+  ConversationStates,
+  KC_CONVERSATION_HOST,
+  KcConversationController,
+  SpeechInputController,
+  SpeechOutputController,
+  SpeechSettingsRevisionService,
+} from '@cogiart/common/speech';
+import { KcFrontService } from '@cogiart/common/frame/outside';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   DICTATION_SEPARATOR,
@@ -90,10 +108,16 @@ import {
   SEND_HELD_KEY,
   TRAILING_WHITESPACE,
 } from '../../../domain/constants/run.constants';
+import { CONVERSATION_STATE_KEYS } from '../../../domain/constants/spoken-conversation.constants';
 import { SPOKEN_KEYS } from '../../../domain/constants/voice.constants';
 import { reportLostByReload } from '../../../application/shell/reload-on-chunk-error.helper';
 import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
 import { ConversationChannelService } from '../../../application/panel/conversation-channel.service';
+import { ConversationHostRelayService } from '../../../application/speech/conversation-host-relay.service';
+import { ConversationNoticeService } from '../../../application/speech/conversation-notice.service';
+import { ConversationPresenceService } from '../../../application/speech/conversation-presence.service';
+import { ConversationControlComponent } from '../conversation-control/conversation-control.component';
+import { ConversationNoticeComponent } from '../conversation-notice/conversation-notice.component';
 import { hasContent, liveRunsBefore, messageSegments, withForeign } from '../../../domain/helpers/composer-segments.helper';
 import { segmentKindOfOrigin } from '../../../domain/helpers/segment-kind-of-origin.helper';
 import { RequestSegment } from '../../../domain/models/runs/request-segment.interface';
@@ -102,8 +126,14 @@ const isMicrophoneOpen = (phase: string): boolean => phase === 'starting' || pha
 
 @Component({
   selector: 'ratio-request-composer',
-  imports: [TranslateModule, KcBarComponent, KcBarFieldDirective],
-  providers: [SpeechInputController],
+  imports: [TranslateModule, KcBarComponent, KcBarFieldDirective, ConversationControlComponent, ConversationNoticeComponent],
+  providers: [
+    SpeechInputController,
+    ConversationHostRelayService,
+    { provide: KC_CONVERSATION_HOST, useExisting: ConversationHostRelayService },
+    KcConversationController,
+    ConversationPresenceService,
+  ],
   templateUrl: './request-composer.component.html',
   styleUrl: './request-composer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -122,6 +152,17 @@ export class RequestComposerComponent {
   private readonly recorderId = crypto.randomUUID();
   private announcedPhase: string | null = null;
   private readonly text = kcBarTexts();
+  private readonly relay = inject(ConversationHostRelayService);
+  readonly conversation = inject(KcConversationController);
+  private readonly presence = inject(ConversationPresenceService);
+  private readonly conversationNotice = inject(ConversationNoticeService);
+  private readonly front = inject(KcFrontService).front;
+  readonly conversationHost = input<ConversationHost | null>(null);
+  readonly conversationActive = output<boolean>();
+  private readonly noticeAsked = signal(false);
+  private readonly endingHidden = signal(false);
+  private readonly endedByLock = signal(false);
+  private conversationWasActive = false;
   readonly busy = input(false);
   readonly working = input(false);
   readonly waiting = input(false);
@@ -159,6 +200,14 @@ export class RequestComposerComponent {
   readonly sendHeldKey = computed(() => (this.sendHeld() && this.hasText() ? SEND_HELD_KEY : null));
   readonly blockFirst = computed(() => this.shellControls() && this.segments().length > 0 && this.draft().length === 0);
   readonly canSend = computed(() => !this.busy() && !this.working() && !this.waiting() && this.hasText());
+  readonly conversationOffered = computed(
+    () => this.relay.connected() && (this.conversation.active() || (this.conversation.available() && this.front() && !this.locked())),
+  );
+  readonly noticeShown = computed(() => this.noticeAsked() && this.conversationOffered() && !this.conversation.active());
+  readonly hearing = computed(
+    () => this.conversation.state() === ConversationStates.LISTENING || this.conversation.state() === ConversationStates.UNDERSTANDING,
+  );
+  readonly stoppable = computed(() => this.working() || this.waiting() || (this.conversation.active() && this.relay.busy()));
   /** What stands beside the field, as the bar takes it: plain data in the language of the page. */
   readonly content = computed<KcBarContent>(() => ({
     status: this.statusLines(),
@@ -169,8 +218,20 @@ export class RequestComposerComponent {
 
   constructor() {
     const speechSettings = inject(SpeechSettingsRevisionService);
-    reportLostByReload(() => this.hasText() || this.busy() || this.working() || this.speech.phase() !== 'idle');
-    inject(DestroyRef).onDestroy(inject(KcPageHoldService).hold(() => this.busy() || this.working() || this.speech.phase() !== 'idle'));
+    const atWork = (): boolean => this.busy() || this.working() || this.speech.phase() !== 'idle' || this.conversation.active();
+    reportLostByReload(() => this.hasText() || atWork());
+    inject(DestroyRef).onDestroy(inject(KcPageHoldService).hold(atWork));
+    effect(() => {
+      const host = this.conversationHost();
+      untracked(() => this.relay.connect(host));
+    });
+    effect(() => {
+      const active = this.conversation.active();
+      untracked(() => this.conversationChanged(active));
+    });
+    effect(() => {
+      if (this.locked() && this.conversation.active()) untracked(() => this.endForLock());
+    });
     effect(() => {
       speechSettings.revision();
       untracked(() => this.speech.refresh());
@@ -187,6 +248,59 @@ export class RequestComposerComponent {
       });
     });
     inject(DestroyRef).onDestroy(() => this.announceRecording(null));
+  }
+
+  toggleConversation(): void {
+    if (this.conversation.active()) this.conversation.end();
+    else if (this.noticeAsked()) this.noticeAsked.set(false);
+    else if (!this.conversationNotice.read()) this.noticeAsked.set(true);
+    else this.beginConversation();
+  }
+
+  acceptNotice(): void {
+    this.conversationNotice.markRead();
+    this.beginConversation();
+  }
+
+  dismissNotice(): void {
+    this.noticeAsked.set(false);
+  }
+
+  endConversation(): void {
+    this.dismissNotice();
+    this.conversation.end();
+  }
+
+  stop(): void {
+    if (!this.conversation.active()) {
+      this.stopRequested.emit();
+      return;
+    }
+
+    const answering = this.relay.busy();
+    this.conversation.stopAnswer();
+    if (this.waiting() || !answering) this.stopRequested.emit();
+  }
+
+  /** The library cannot see a folded dock and end() says nothing, so the composer says it like every other leaving. */
+  private endForLock(): void {
+    this.endedByLock.set(true);
+    this.conversation.end();
+  }
+
+  /** Must stay inside the owner's click: the library opens the audio there. */
+  private beginConversation(): void {
+    this.noticeAsked.set(false);
+    this.endingHidden.set(false);
+    this.endedByLock.set(false);
+    if (this.conversation.start()) this.spokenAnswer?.conversationBegins();
+  }
+
+  private conversationChanged(active: boolean): void {
+    this.presence.show(active);
+    if (active === this.conversationWasActive) return;
+    this.conversationWasActive = active;
+    this.conversationActive.emit(active);
   }
 
   silenceVoice(): void {
@@ -208,9 +322,17 @@ export class RequestComposerComponent {
     const line = (key: string, id: string, kind: KcBarStatus['kind'], shown: string, extra: Partial<KcBarStatus> = {}): KcBarStatus => ({ key, id, kind, place, text: shown, ...extra });
     const titled = (shown: string) => (inLine ? shown : undefined);
     const lines: KcBarStatus[] = [];
-    const activity = this.activityKey();
+    const state = this.conversation.state();
+    const talking = state !== ConversationStates.OFF;
+    if (state !== ConversationStates.OFF) {
+      const word = text(CONVERSATION_STATE_KEYS[state]);
+      lines.push(line('conversation', 'ratio-chat-conversation-state', 'hint', word, { title: titled(word) }));
+    }
+    const ending = this.endingHidden() ? null : (this.conversation.messageKey() ?? (this.endedByLock() ? ConversationKeys.ENDED_AWAY : null));
+    if (ending) lines.push(line('conversation-note', 'ratio-chat-conversation-note', 'hint', text(ending), { title: titled(text(ending)) }));
+    const activity = talking ? null : this.activityKey();
     if (activity) lines.push(line('working', 'ratio-chat-working', 'busy', text(activity), { title: titled(text(activity)) }));
-    if (this.waiting()) lines.push(line('waiting', 'ratio-chat-decide-first', 'hint', text('ratio.chat.decide-first'), { quiet: true }));
+    if (this.waiting() && !(talking && inLine)) lines.push(line('waiting', 'ratio-chat-decide-first', 'hint', text('ratio.chat.decide-first'), { quiet: true }));
     const held = this.sendHeldKey();
     if (held) lines.push(line('held', 'ratio-chat-send-held', 'hint', text(held), { title: titled(text(held)) }));
     const error = this.errorKey();
@@ -252,10 +374,21 @@ export class RequestComposerComponent {
 
   run(command: KcBarCommand): void {
     if (command.kind === 'remove') this.removeSegment(Number(command.key));
-    else if (command.key === 'silence') this.silenceVoice();
+    else if (command.key === 'silence') this.stopVoice();
   }
 
+  private stopVoice(): void {
+    if (this.conversation.active()) this.conversation.stopAnswer();
+    else this.silenceVoice();
+  }
+
+  /** While the mode is on, Escape belongs to it (the library ends voice and answer): the page folds and closes nothing. */
   onEscape(): void {
+    if (this.conversation.active()) return;
+    if (this.noticeShown()) {
+      this.dismissNotice();
+      return;
+    }
     this.silenceVoice();
     this.escaped.emit();
   }
@@ -271,6 +404,7 @@ export class RequestComposerComponent {
     }
 
     this.sendHeld.set(false);
+    if (!this.conversation.active()) this.endingHidden.set(true);
     this.submitted.emit(segments);
   }
 

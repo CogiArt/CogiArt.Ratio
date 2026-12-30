@@ -8,6 +8,7 @@ describe('segmentKindOfOrigin', () => {
     [KcBarOrigin.TYPED, 'Speech'],
     [KcBarOrigin.DICTATED, 'Speech'],
     [KcBarOrigin.FOREIGN, 'Pasted'],
+    [KcBarOrigin.HEARD, 'Heard'],
   ])('maps the origin %s to %s', (origin, kind) => {
     expect(segmentKindOfOrigin(origin)).toBe(kind);
   });

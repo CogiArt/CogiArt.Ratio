@@ -30,6 +30,16 @@ describe('MemoryCandidateCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, changed, reloaded };
   }
 
+  it('says by the quote that a waiting proposal comes from a heard sentence, only on the page', () => {
+    const line = (element: HTMLElement) => element.querySelector('.ratio-memory-original + .ratio-memory-heard')?.textContent?.trim();
+
+    expect(line(render(memoryCandidate({ heard: true })).element)).toBe('ratio.memory.heard-quote');
+    expect(line(render(memoryCandidate({ heard: false })).element)).toBeUndefined();
+    expect(line(render(memoryCandidate()).element)).toBeUndefined();
+    expect(line(render(memoryCandidate({ heard: true }), false).element)).toBeUndefined();
+    expect(line(render(memoryCandidate({ heard: true, status: 'Rejected' })).element)).toBeUndefined();
+  });
+
   const note = (element: HTMLElement) => element.querySelector('.ratio-memory-goes-along')?.textContent?.trim();
 
   it('says on every proposal card under a run that it can go to the AI provider, not on the page', () => {

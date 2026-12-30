@@ -5,7 +5,8 @@
  * Authorization header, never names a token, never touches sessionStorage, IndexedDB or document.cookie, and never uses localStorage.
  * The one browser store is the preference store of CogiArt.Common (compiled into Ratio from the submodule, scanned here too), under
  * Ratio's prefix: the theme, the language and the speech input preferences of this device (microphone id and name, speech pause, talk
- * mode, the speech interruption switch) and which explanations are open. None of them is a secret or a session. The one file that
+ * mode, the speech interruption switch) and which explanations are open, and, as Ratio's one key of its own, that the notice before the
+ * first spoken conversation was read (the version of its text and the date). None of them is a secret or a session. The one file that
  * names the bearer header is the connection example of the MCP token card of CogiArt.Common: it builds the text the owner copies into
  * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. Three files of CogiArt.Common touch sessionStorage, for
  * this window and without a secret or a session: the reload after an update remembers which address was loaded again and when, so that it
@@ -16,6 +17,7 @@ import { readFileSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { RATIO_STORAGE_PREFIX } from './domain/constants/common.constants';
+import { CONVERSATION_NOTICE_STORAGE_NAME } from './domain/constants/spoken-conversation.constants';
 import { BUILD_OUTPUT_FOLDERS, collectFiles } from './testing/source-files.testing';
 
 const APP_ROOT = dirname(fileURLToPath(import.meta.url));
@@ -150,6 +152,13 @@ describe('cookie-only session', () => {
       .filter((file) => file.path !== PREFERENCE_STORE && LOCAL_STORAGE.test(file.source))
       .map((file) => file.path);
     expect(offenders).toEqual([]);
+  });
+
+  it('lets Ratio name exactly one key of its own for that store, the read notice of the spoken conversation', () => {
+    const own = files.filter((file) => file.path.startsWith('src/') && /\bas KcStorageKey\b/.test(file.source)).map((file) => file.path);
+
+    expect(own).toEqual(['src/app/application/speech/conversation-notice.service.ts']);
+    expect(CONVERSATION_NOTICE_STORAGE_NAME).toBe('conversation-notice');
   });
 
   it('stores only the language, the theme, the speech input preferences and the place of the input bar, under the ratio. prefix', () => {

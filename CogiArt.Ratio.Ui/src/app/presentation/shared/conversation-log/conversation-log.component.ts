@@ -28,6 +28,8 @@
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { FaIconComponent } from '@fortawesome/angular-fontawesome';
+import { faMicrophone } from '@fortawesome/free-solid-svg-icons';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
@@ -86,6 +88,7 @@ import { dictorOrderId, dictorOrderUrl, isLoopbackAddress, linkAddress } from '.
 import { withoutAllowedButNotRun } from '../../../domain/helpers/said-at-the-answer.helper';
 import { conversationNames, placeholderNumbers, shownText } from '../../../domain/helpers/readable-names.helper';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
+import { HEARD_SEGMENT_MARK } from '../../../domain/constants/heard.constants';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { FrameOrderJumpService } from '../../../application/shell/frame-order-jump.service';
 import { AboutMeOfferComponent } from '../about-me-offer/about-me-offer.component';
@@ -96,7 +99,7 @@ import { RunMemoryComponent } from '../../workplace/main/run-memory/run-memory.c
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent],
+  imports: [TranslateModule, DatePipe, FaIconComponent, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -119,6 +122,8 @@ export class ConversationLogComponent {
   readonly logId = input('ratio-chat-log');
   readonly appRole = KcBarRole.CONDUCT;
   readonly pasted = PASTED;
+  readonly heardMark = HEARD_SEGMENT_MARK;
+  readonly heardIcon = faMicrophone;
   readonly confirmReasonKeys = MCP_CLIENT_CONFIRM_REASON_KEYS;
   readonly ownerRole = OWNER_ROLE;
   readonly decline = DECLINE;

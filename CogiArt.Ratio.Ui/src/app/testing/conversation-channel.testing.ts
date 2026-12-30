@@ -22,6 +22,8 @@ export function fakeConversationChannel() {
     activity: new Subject<RunActivity>(),
     speaking: new Subject<void>(),
     announceSpeaking: vi.fn(),
+    speakingEnded: new Subject<void>(),
+    announceSpeakingEnded: vi.fn(),
     recordingStarted: new Subject<string>(),
     recordingEnded: new Subject<string>(),
     announceRecordingStarted: vi.fn(),
