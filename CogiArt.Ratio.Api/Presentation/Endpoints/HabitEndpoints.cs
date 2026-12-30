@@ -61,7 +61,7 @@ public static class HabitEndpoints
             return RunEndpointConventions.BodyInvalid();
         }
 
-        var outcome = await store.DeclineAsync(owner.Value, habitId, reason, cancellationToken);
+        var outcome = await store.RefuseHabitAsync(owner.Value, habitId, reason, cancellationToken);
         if (outcome == HabitOutcome.NotFound)
         {
             return Results.NotFound();
