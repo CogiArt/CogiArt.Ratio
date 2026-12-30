@@ -41,7 +41,8 @@ public static class OrchestrationTexts
 
     public const string HeardAnswerInstruction =
         "This message was spoken, and your answer may be read aloud: answer in at most three short sentences, without lists and without " +
-        "links. Not counted in this limit are naming a source, what the skill for getting to know the owner has you say, and what you have " +
+        "links. When something important does not fit, say that there is more. Not counted in this limit are a text the owner has you " +
+        "write (a letter, a mail, a list), naming a source, what the skill for getting to know the owner has you say, and what you have " +
         "to say about a call that waits for the owner's click. This never changes or weakens the hard rules or the check of foreign text above.";
 
     public const string HistoryCutNote =

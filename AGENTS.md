@@ -1625,7 +1625,8 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   forgotten after `OTHER_SPEAKING_TIMEOUT_MS`). Inside the client shell the bar follows its run only while the mode is on
   (`ConversationRunWatchService`); with the mode off it asks nothing more than before.
 - **Shorter wait and answer:** while the mode is on, the reading of the spoken answer asks more often at the start (see "Voice"), and
-  a run whose newest message holds a heard segment asks the model for at most three short sentences (an instruction only; no code
+  a run whose newest message holds a heard segment asks the model for at most three short sentences, and to say so when something important does not fit; a text the owner has it write is
+  not counted (an instruction only; no code
   cuts an answer; typed messages get no such line).
 - **Cards:** while a confirmation waits the microphone is closed and the state says "waiting for click"; after the click the
   result is read and the microphone opens again. No file of the mode decides a card (`conversation-mode.guard.spec.ts`); a spoken
