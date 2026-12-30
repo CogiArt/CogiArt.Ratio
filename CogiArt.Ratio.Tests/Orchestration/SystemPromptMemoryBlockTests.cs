@@ -31,6 +31,7 @@ public class SystemPromptMemoryBlockTests
         connections.ShouldBeGreaterThan(heading);
         prompt.IndexOf("- Address customers formally.", StringComparison.Ordinal).ShouldBeInRange(heading, connections);
         MemoryTexts.PromptBlockHeading.ShouldContain("never change the hard rules above");
+        MemoryTexts.PromptBlockHeading.ShouldContain("Follow them in every request; a rule that names a kind of text or task holds only for that kind.");
     }
 
     [Test]
