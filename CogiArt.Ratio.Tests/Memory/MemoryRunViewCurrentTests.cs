@@ -135,6 +135,36 @@ public class MemoryRunViewCurrentTests
         hint.GetProperty("oldText").GetString().ShouldBe("Address new customers formally.");
     }
 
+    [TestCase("withdraw", null, null)]
+    [TestCase("edit", "Address new customers formally.", "q")]
+    [TestCase("nothing", "Address customers formally.", "q")]
+    public async Task A_card_read_again_names_the_entry_it_replaces_only_while_that_entry_is_active_and_as_it_reads_now(
+        string meanwhile, string? expectedText, string? expectedQuote)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var old = await ActivateAsync(bed, "Address customers formally.");
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
+            "{\"kind\":\"Preference\",\"text\":\"Address customers informally.\",\"quote\":\"Kunden per Du\",\"replacesItemId\":\"" + old + "\",\"command\":false}")));
+        var run = Id(await bed.RunAsync("Kunden per Du."));
+        await bed.MemorySettledAsync(run);
+        await Task.Delay(20);
+        if (meanwhile == "withdraw")
+        {
+            (await bed.Client.PostAsync($"{Overview}/items/{old}/withdraw", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+        else if (meanwhile == "edit")
+        {
+            (await bed.Client.PutAsJsonAsync($"{Overview}/items/{old}", new { text = "Address new customers formally.", textKind = "Speech" }))
+                .StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        var card = (await bed.ReadAsync(run)).GetProperty("memory").GetProperty("offered").EnumerateArray().Single();
+
+        card.GetProperty("replacesItemId").GetGuid().ShouldBe(old);
+        card.GetProperty("replacesText").GetString().ShouldBe(expectedText);
+        card.GetProperty("replacesQuote").GetString().ShouldBe(expectedQuote);
+    }
+
     [Test]
     public async Task The_store_reads_only_the_named_owners_rows()
     {

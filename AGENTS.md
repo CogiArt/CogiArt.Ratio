@@ -726,8 +726,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
 - **Direct command:** a command never withdraws an item: a `replacesItemId` on a command is not executed, the old item stays active
   and the run view lists it under `mayContradict` (across the groups only under the keyword rule of "Memory, stage 2"). The hint
   under the stored item shows the old sentence, the old entry and then a button "Withdraw the earlier entry" (the item's existing
-  route); nothing has to be answered. It stands only while the stored item is active (gone after its Undo) and leaves when the
-  withdrawal answers 404 (the earlier entry is gone). Known limit: the withdrawal does not notice an edit of the earlier entry made
+  route); nothing has to be answered. It stands only while the stored item is active (gone after its Undo); when the
+  withdrawal answers 404 (the earlier entry is gone) a status line says so in its place. Known limit: the withdrawal does not notice an edit of the earlier entry made
   meanwhile in another window; it withdraws the entry as it reads then. A command that repeats a waiting PROPOSED
   candidate accepts it; a waiting pasted card stays untouched and a rejected card keeps its rejection. If the repeated card is gone,
   the command is stored as a new item; a duplicate of an active item stores nothing. A command that accepts a waiting proposal counts
@@ -746,8 +746,10 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   proposal lapses. The main page also keeps a per-run notice (`lapsedRuns`, text key
   `ratio.memory.error.replaced-changed`) until the owner starts a card or item action on that run, cancels it or sends a new
   message; a re-read when the page returns does not clear it. Known limit: a change card shows the text of the replaced item as it was
-  in the snapshot until the owner clicks; this is safe, because an edited or withdrawn item makes the card lapse on the first accept or
-  change attempt without `keepBoth`. A card the pass writes is dated at the moment the pass read the active items (before the model call), so an
+  in the snapshot until the run is read again or the owner clicks; this is safe, because an edited or withdrawn item makes the card
+  lapse on the first accept or change attempt without `keepBoth`. A read of the run drops the text of a replaced item that is gone,
+  so that card asks nothing and keeping sends `keepBoth`; an edited one is shown as it reads now and still asked about, "only the new
+  one" then lapses the card with the notice and "keep both" works. A card the pass writes is dated at the moment the pass read the active items (before the model call), so an
   item edited during the model call counts as changed after the card was made; the expiry shifts by at most the model call duration
   (about 60 s).
   `MessageSegmentKind` has `Pasted` as its zero value; it is never stored or sent as a number (runs live in memory only, JSON uses
@@ -766,7 +768,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   (`IMemoryStore.CurrentAsync`, `RunMemoryCurrent`): offered cards only while they still wait and are not overdue (`ExpiresUtc <= now`
   is left out in the query; the read never runs the expiry UPDATE, expiry stays in the overview, the pass and the store's other calls,
   so it cannot race with an expiry outside the lock), stored items only while still active (with their current text), `activeItems`
-  only while active (snapshot text), contradiction hints only while both items are active (the old item as it reads now). While a run's memory state is `None` or
+  only while active (snapshot text), contradiction hints only while both items are active (the old item as it reads now), and an offered card keeps
+  `replacesText` and `replacesQuote` only while the named item is active (as it reads now). While a run's memory state is `None` or
   `Pending` the store is not read at all (known limit): a run that waits for a confirmation or is still working returns the snapshot
   as is, so a withdrawn item stays listed there until the pass has finished. A failing read makes the part `Unavailable`: it keeps the
   cap, incomplete and command-discarded flags, drops cards, items, `activeItems` and contradiction hints, and a warning is logged. A

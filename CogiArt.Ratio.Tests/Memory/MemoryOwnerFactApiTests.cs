@@ -113,6 +113,20 @@ public class MemoryOwnerFactApiTests
         bed.PassLlm.PrefillRequests.ShouldBeEmpty();
     }
 
+    // The note knows only the card, which the text on what goes to the AI provider says in as many words.
+    [Test]
+    public async Task A_gender_confirmed_only_in_the_memory_goes_along_together_with_the_note_that_none_was_stated()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        await SeedFactAsync(bed, "The owner is a woman.", AboutOwnerField.Gender);
+
+        await bed.RunAsync("Write to Mrs Muster");
+
+        var prompt = bed.Llm.Requests[0].SystemPrompt;
+        prompt.ShouldContain("The owner is a woman.");
+        prompt.ShouldContain(AboutMePrompt.NeutralGenderSentence);
+    }
+
     [Test]
     public async Task Confirmed_facts_reach_every_run_and_never_more_than_twenty()
     {

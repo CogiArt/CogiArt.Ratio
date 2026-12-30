@@ -1495,16 +1495,24 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.ratio-run-memory-contradiction-withdrawn')).toBeNull();
     });
 
-    it('reads the run again and drops the hint when the earlier entry is already gone', () => {
+    it('says the earlier entry was already gone, moves the focus there and reads the run again', async () => {
       const { fixture, element } = renderHint();
+      document.body.appendChild(element);
       const controller = TestBed.inject(HttpTestingController);
 
       takeBack(element).click();
       controller.expectOne('/api/memory/items/old/withdraw').flush(null, { status: 404, statusText: 'Not Found' });
       fixture.detectChanges();
+      await fixture.whenStable();
 
+      const line = element.querySelector('.ratio-run-memory-contradiction-withdrawn') as HTMLElement;
       expect(element.querySelector('.ratio-run-memory-contradiction')).toBeNull();
-      controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`);
+      expect(line.textContent).toContain('ratio.memory.contradiction-already-gone');
+      expect(document.activeElement).toBe(line);
+      controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`).flush(answeredRun({ state: 'Done', stored: [memoryItem()] }));
+      fixture.detectChanges();
+      expect(element.querySelector('.ratio-run-memory-contradiction-withdrawn')?.textContent).toContain('ratio.memory.contradiction-already-gone');
+      element.remove();
     });
 
     it('drops the hint once the new entry is undone', () => {

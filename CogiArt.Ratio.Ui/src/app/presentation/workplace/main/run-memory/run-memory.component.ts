@@ -2,7 +2,7 @@
 
 /**
  * The memory part under one run, shown only when there is something to tell: nothing while the pass runs, when it noted nothing (also after a cancel or a failure) or when it is late; the memory full (a command was not saved), a command that could not be noted (also when something else was noted) or the
- * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active, which the owner can withdraw there; the hint goes once the stored item is undone or the earlier entry is found gone); the candidates offered
+ * memory not available as notices; the items stored by the owner's command in this run (Undo and Change, with a hint when one may contradict an item that stays active, which the owner can withdraw there; the hint goes once the stored item is undone; after a withdrawal, also one that found the earlier entry already gone, a status line stands in its place); the candidates offered
  * under the run, those of one sentence on one card (Keep, Change, Reject; a decided card leaves, and after a kept one a line with what is remembered stays); and, folded and only when a project or decision was among them, the items named by a keyword, each with its kind and the keywords that chose it, and apart from them those that only went along because they are close in meaning, with notices when more matched than fit and when pasted text named known ones; a line when the model made a search sentence from the owner's last messages. Decided cards and
  * undone items are kept here, so the run view needs no new read; a card whose replaced item changed meanwhile is refreshed from the
  * overview the card reads again. When the conversation has too many proposals for cards, one line with the number of the others (Normal) or
@@ -12,7 +12,7 @@
  * @param offeredCards - The same candidates by card
  * @param stored - The items stored by command, as the last overview showed them
  * @param settled - The stored items whose earlier entry the owner has withdrawn from the hint; kept here, because a new read drops the hint
- * @param gone - The earlier entries a withdrawal did not find
+ * @param alreadyGone - The stored items whose earlier entry a withdrawal from the hint did not find any more
  * @param refresh - Emits when a card was refused (HTTP 409), so the page reads this run's memory part again
  * @param lapsedNotice - True while the notice stays that a change card lapsed because its item changed; the page owns it per run
  * @param lapse - Emits when a card lapsed because its replaced item changed
@@ -81,7 +81,7 @@ export class RunMemoryComponent {
   readonly saved = signal<string[]>([]);
   readonly declined = signal(false);
   readonly settled = signal<readonly string[]>([]);
-  private readonly gone = signal<readonly string[]>([]);
+  readonly alreadyGone = signal<readonly string[]>([]);
   readonly itemGroups = computed(() => {
     const items = this.memory().activeItems;
     return [
@@ -98,19 +98,26 @@ export class RunMemoryComponent {
 
   contradiction(item: MemoryItem): MemoryContradiction | undefined {
     if (item.status !== ITEM_ACTIVE) return undefined;
-    return this.memory().mayContradict.find((entry) => entry.storedItemId === item.id && !this.gone().includes(entry.oldItemId));
+    return this.memory().mayContradict.find((entry) => entry.storedItemId === item.id);
   }
 
   leave(hint: MemoryContradiction): void {
-    this.gone.update((gone) => [...gone, hint.oldItemId]);
+    const items = this.storedNaming(hint.oldItemId);
+    this.alreadyGone.update((gone) => [...gone, ...items]);
+    this.focusLine(hint.storedItemId);
     this.refresh.emit();
   }
 
+  // Read before the run is read again, which drops the hints of a gone entry.
+  private storedNaming(oldItemId: string): string[] {
+    return this.memory().mayContradict.filter((entry) => entry.oldItemId === oldItemId).map((entry) => entry.storedItemId);
+  }
+
   settle(hint: MemoryContradiction, overview: MemoryOverview): void {
-    const items = this.memory().mayContradict.filter((entry) => entry.oldItemId === hint.oldItemId).map((entry) => entry.storedItemId);
+    const items = this.storedNaming(hint.oldItemId);
     this.settled.update((settled) => [...settled, ...items]);
     this.refreshStored(overview);
-    this.focusWithdrawn(hint.storedItemId);
+    this.focusLine(hint.storedItemId);
   }
 
   remember(text: string): void {
@@ -140,7 +147,7 @@ export class RunMemoryComponent {
   }
 
   // The button of the hint goes with it, so the focus moves to the line that replaces it, unless the owner is elsewhere by now.
-  private focusWithdrawn(itemId: string): void {
+  private focusLine(itemId: string): void {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
