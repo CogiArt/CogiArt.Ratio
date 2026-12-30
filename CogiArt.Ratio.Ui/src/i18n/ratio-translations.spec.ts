@@ -179,6 +179,15 @@ describe('Ratio language files', () => {
     }
   });
 
+  it.each(Object.keys(CATALOGUES))('names the buttons of a supposed habit in its texts as they are written on them (%s)', (language) => {
+    const text = (key: string) => CATALOGUES[language][`ratio.memory.habits.${key}`];
+
+    expect(text('no-reason.hint')).toContain(text('no-reason.too-private'));
+    for (const button of ['no-reason.not-right', 'no-reason.not-wanted', 'reading.delete']) {
+      expect(text('reading.off-explanation'), button).toContain(text(button));
+    }
+  });
+
   it('says before the weekly reading is switched on what the owner decided, word for word in German, also in the privacy text', () => {
     const explanation =
       'Ist das eingeschaltet, schickt Ratio höchstens einmal pro Woche deine eigenen Nachrichten, die du seit dem Einschalten geschrieben hast, noch einmal an das KI-Modell, das für das Gedächtnis eingestellt ist. Es sucht darin Dinge, die nach längerer Zeit wiederkommen, zum Beispiel jedes Jahr, und fragt dich, ob es sie sich merken darf. Damit es nichts doppelt fragt, gehen dann auch deine gespeicherten Projekte und frühere Vermutungen mit, ausser Einträgen aus eingefügtem Text. Eingefügter Text geht nicht mit, auch keine Antworten und keine Mails. Auch Nachrichten über Gesundheit, Glaube, Politik, Liebesleben, Herkunft oder Geldsorgen werden mitgeschickt; Ratio soll daraus aber keine Vermutung speichern. Gemerkt wird nur, was du bestätigst. Lehnst du etwas ab, behält Ratio das Stichwort 92 Tage, bei längerer Aufbewahrung so lange wie deine Gespräche, damit es nicht wieder fragt. Es bleibt auch, wenn du das Gespräch löschst. Mit «Alle Vermutungen löschen» geht es sofort weg.';
