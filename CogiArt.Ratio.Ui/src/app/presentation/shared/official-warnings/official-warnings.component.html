@@ -1,0 +1,39 @@
+@if (failed()) {
+  <ul class="ratio-warnings-channels">
+    <li><a href="https://www.meteoschweiz.admin.ch" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">meteoschweiz.admin.ch</a></li>
+    <li><a href="https://www.alert.swiss" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">alert.swiss</a></li>
+  </ul>
+} @else if (checked(); as view) {
+  @for (warning of view.warnings; track $index) {
+    @let content = shown(warning);
+    <article class="ratio-warning">
+      <h3 [attr.lang]="content.language">{{ content.text.event }}</h3>
+      @if (warning.possible) {
+        <p class="ratio-warning-possible">{{ 'ratio.warnings.possible' | translate }}</p>
+      }
+      <p class="ratio-warning-level">
+        @if (warning.level !== null) {
+          {{ 'ratio.warnings.level' | translate: { level: warning.level, colour: (colourKey(warning) | translate) } }}
+        } @else {
+          {{ 'ratio.warnings.level-missing' | translate }}
+        }
+      </p>
+      @if (warning.region) {
+        <p class="ratio-warning-region">{{ 'ratio.warnings.region' | translate: { region: warning.region } }}</p>
+      }
+      @if (heightKey(warning); as key) {
+        <p class="ratio-warning-height">{{ key | translate: { from: warning.altitudeM, to: warning.ceilingM } }}</p>
+      }
+      <p class="ratio-warning-valid">{{ 'ratio.warnings.valid' | translate: { from: time(warning.onsetUtc), to: time(warning.expiresUtc) } }}</p>
+      <p class="ratio-warning-issued">{{ 'ratio.warnings.issued' | translate: { time: time(warning.sentUtc) } }}</p>
+      <p class="ratio-warning-description" [attr.lang]="content.language">{{ content.text.description }}</p>
+    </article>
+  }
+  <p class="ratio-warnings-source">
+    @if (found()) {
+      <span class="ratio-warnings-stand">{{ 'ratio.warnings.stand' | translate: { time: time(view.checkedUtc) } }} · </span>
+    }
+    <a href="https://meteoalarm.org" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ 'ratio.warnings.source' | translate }}</a>
+    · {{ 'ratio.warnings.delay' | translate }}
+  </p>
+}

@@ -17,7 +17,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself;
 /// the app and tool behind every key, for the owner's notices about a call, its connection, known app and accepted argument names for the
 /// record of actions,
-/// which tool is the weather and which the search of a Visus connection, and Dictor's web address behind a <c>create_draft</c> tool, for the owner's note about the draft.
+/// which tool is the weather, which the warnings and which the search of a Visus connection, and Dictor's web address behind a <c>create_draft</c> tool, for the owner's note about the draft.
 /// </summary>
 public sealed class OrchestrationToolset
 {
@@ -32,6 +32,7 @@ public sealed class OrchestrationToolset
     private readonly HashSet<string> _weatherKeys;
     private readonly HashSet<string> _visusKeys;
     private readonly HashSet<string> _searchKeys;
+    private readonly HashSet<string> _warningKeys;
     private readonly HashSet<string> _ownKeys;
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
@@ -42,8 +43,9 @@ public sealed class OrchestrationToolset
         IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, HashSet<string> dictorKeys, HashSet<string> weatherKeys,
         Dictionary<string, string> jobWaitKeys,
         Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys, HashSet<string> visusKeys, HashSet<string> ownKeys,
-        HashSet<string> searchKeys, Dictionary<string, (Guid Connection, ActionKnownApp? App)> connections)
+        HashSet<string> searchKeys, Dictionary<string, (Guid Connection, ActionKnownApp? App)> connections, HashSet<string> warningKeys)
     {
+        _warningKeys = warningKeys;
         _connections = connections;
         _searchKeys = searchKeys;
         _ownKeys = ownKeys;
@@ -59,7 +61,7 @@ public sealed class OrchestrationToolset
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], [], [], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], [], [], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -104,6 +106,11 @@ public sealed class OrchestrationToolset
                 && string.Equals(tool.ToolName, VisusConnection.SearchWeb, StringComparison.Ordinal))
             .Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
+        var warningKeys = catalog.Tools
+            .Where(tool => apps.AppOf(tool.ConnectionId) == RatioKnownApps.Visus
+                && string.Equals(tool.ToolName, VisusConnection.GetWarnings, StringComparison.Ordinal))
+            .Select(tool => tool.ToolKey)
+            .ToHashSet(StringComparer.Ordinal);
         var ownKeys = catalog.Tools.Where(tool => apps.MadeOwn(tool.ConnectionId)).Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
         var draftTargets = catalog.Tools
@@ -118,7 +125,7 @@ public sealed class OrchestrationToolset
             connections[tool.ToolKey] = (tool.ConnectionId, RecordedApp(apps.AppOf(tool.ConnectionId)));
         }
 
-        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys, ownKeys, searchKeys, connections);
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys, ownKeys, searchKeys, connections, warningKeys);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -153,6 +160,12 @@ public sealed class OrchestrationToolset
 
     /// <summary>True when the offered tool is the weather of a Visus connection (by the server name, never the owner's label).</summary>
     public bool ReadsWeather(string functionName) => _weatherKeys.Contains(functionName);
+
+    /// <summary>True when the warnings of a Visus connection are offered.</summary>
+    public bool OffersWarnings => _warningKeys.Count > 0;
+
+    /// <summary>True when the offered tool is the warnings of a Visus connection (by the server name, never the owner's label).</summary>
+    public bool ReadsWarnings(string functionName) => _warningKeys.Contains(functionName);
 
     /// <summary>True when the offered tool is <c>create_draft</c> or <c>revise_draft</c> of a Dictor connection.</summary>
     public bool WritesDictorDraft(string functionName) =>

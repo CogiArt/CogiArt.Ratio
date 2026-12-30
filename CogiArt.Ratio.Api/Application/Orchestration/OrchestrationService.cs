@@ -327,7 +327,16 @@ public sealed class OrchestrationService(
     {
         var state = lease.State;
         var pending = lease.Pending;
-        if (CallNotices.OfDecision(pending, decision) is { } notice)
+        if (state.FunctionOf(pending.Id) is { } decided && state.Toolset.ReadsWarnings(decided))
+        {
+            if (decision.Approved)
+            {
+                state.AddWarningsLine(
+                    decision.Result?.ConnectionName ?? pending.ConnectionName,
+                    decision.Interruption == ConfirmationInterruption.None ? decision.Result : null);
+            }
+        }
+        else if (CallNotices.OfDecision(pending, decision) is { } notice)
         {
             state.AddCallNotice(notice);
         }

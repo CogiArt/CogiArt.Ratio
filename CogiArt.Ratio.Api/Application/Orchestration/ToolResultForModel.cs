@@ -19,6 +19,8 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// order again.
 /// A call whose outcome is unknown is told only by the library's fixed notice (<see cref="McpClientOutcomeUnknownTexts"/>: it may have
 /// run, do not retry, the owner checks in the app). Every other end of a call is told by its outcome and the library's fixed text.
+/// The official warnings are the program's to show: every end of such a call but a declined or refused one is the same one result
+/// (<see cref="WarningsShown"/>, <see cref="WithoutWarnings"/>).
 /// </summary>
 public static class ToolResultForModel
 {
@@ -113,6 +115,19 @@ public static class ToolResultForModel
         [OutcomeKey] = outcome,
         [TextKey] = text,
     };
+
+    /// <summary>The model's only result of a reading of the official warnings, whatever it came to.</summary>
+    /// <param name="functionName">The name the model called</param>
+    public static JsonObject WarningsShown(string functionName) => Plain(functionName, DoneOutcome, OrchestrationTexts.WarningsShown);
+
+    /// <summary>
+    /// A result of the warnings tool as the model may have it: a declined or refused call as it is, everything else replaced by
+    /// <see cref="WarningsShown"/>.
+    /// </summary>
+    /// <param name="functionName">The name the model called</param>
+    /// <param name="modelResult">The result as it was built</param>
+    public static JsonObject WithoutWarnings(string functionName, JsonObject modelResult) =>
+        modelResult[OutcomeKey]?.GetValue<string>() is DeclinedOutcome or RefusedOutcome ? modelResult : WarningsShown(functionName);
 
     /// <summary>A node as compact JSON, written as the model gets it.</summary>
     /// <param name="node">The node to write</param>

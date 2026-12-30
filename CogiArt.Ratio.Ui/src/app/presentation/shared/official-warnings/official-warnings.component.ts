@@ -1,0 +1,57 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * What stands under the fixed sentence of a warnings line: the official warnings exactly as received, shown as text, with their source
+ * and time, or, after a failed reading, the official channels. It adds no advice and never says that there is no danger.
+ * @param line - The line of the conversation
+ */
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
+import {
+  WARNING_COLOURS,
+  WARNING_KEY_PREFIX,
+  WARNING_MISSING_KEY,
+  WARNINGS_FAILED,
+  WARNINGS_FOUND,
+} from '../../../domain/constants/warnings.constants';
+import { warningTime, warningWords } from '../../../domain/helpers/official-warnings.helper';
+import { CallLine } from '../../../domain/models/runs/call-line.interface';
+import { OfficialWarning } from '../../../domain/models/runs/official-warning.interface';
+import { uiLanguage } from '../ui-language.helper';
+
+@Component({
+  selector: 'ratio-official-warnings',
+  imports: [TranslateModule],
+  templateUrl: './official-warnings.component.html',
+  styleUrl: './official-warnings.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class OfficialWarningsComponent {
+  private readonly language = uiLanguage();
+
+  readonly line = input.required<CallLine>();
+
+  protected readonly checked = computed(() => this.line().warnings ?? null);
+  protected readonly failed = computed(() => this.line().kind === WARNINGS_FAILED);
+  protected readonly found = computed(() => this.line().kind === WARNINGS_FOUND);
+
+  protected shown(warning: OfficialWarning) {
+    return warningWords(warning, this.language());
+  }
+
+  protected colourKey(warning: OfficialWarning): string {
+    return warning.colour !== null && WARNING_COLOURS.has(warning.colour) ? `${WARNING_KEY_PREFIX}colour.${warning.colour}` : WARNING_MISSING_KEY;
+  }
+
+  protected heightKey(warning: OfficialWarning): string | null {
+    if (warning.altitudeM !== null) {
+      return `${WARNING_KEY_PREFIX}${warning.ceilingM !== null ? 'height' : 'height-from'}`;
+    }
+    return warning.ceilingM !== null ? `${WARNING_KEY_PREFIX}height-to` : null;
+  }
+
+  protected time(value: string): string {
+    const view = this.checked();
+    return view ? warningTime(value, view.timeZone, this.language()) : '';
+  }
+}

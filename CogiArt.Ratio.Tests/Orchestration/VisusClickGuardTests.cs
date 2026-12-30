@@ -106,6 +106,19 @@ public class VisusClickGuardTests
         bed.Peer!.CalledTools.ShouldBeEmpty();
     }
 
+    [Test]
+    public async Task The_warnings_with_an_argument_are_not_read_without_a_click_and_the_refusal_keeps_its_words()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(
+            peerServerName: Visus, reachesOutside: true, peerReadTools: ["get_warnings"], peerReadSchema: FakeAppPeer.NoInputSchema);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(OrchestrationTestBed.Key("get_warnings"), new { filter = "Erfundenwil" }));
+
+        await bed.RunAsync("Warnings?");
+
+        bed.Peer!.CalledTools.ShouldBeEmpty();
+        bed.Llm.Requests[^1].Message.ShouldContain("Refused");
+    }
+
     private static Task<OrchestrationTestBed> StartAsync(string schema, bool reachesOutside) =>
         OrchestrationTestBed.StartAsync(
             peerServerName: Visus, reachesOutside: reachesOutside, peerReadTools: [Tool], peerReadSchema: schema);

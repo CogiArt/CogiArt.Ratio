@@ -6,7 +6,7 @@ namespace CogiArt.Ratio.Tests.Architecture;
 
 /// <summary>
 /// The question <c>ratio-connect visus</c> asks says what is read without asking, that the place and the forecast go to the provider of
-/// the language model, and that every search is asked for.
+/// the language model, that the warnings are read without asking and go to no provider, and that every search is asked for.
 /// </summary>
 [TestFixture]
 public class WeatherConnectQuestionTests
@@ -21,6 +21,8 @@ public class WeatherConnectQuestionTests
         question.ShouldContain("provider of the language model");
         question.ShouldContain("before EACH search");
         question.ShouldContain("search service");
+        question.ShouldContain("severe-weather warnings for that place WITHOUT asking you");
+        question.ShouldContain("shows you the official text itself; none of it goes to that provider");
     }
 
     [Test]

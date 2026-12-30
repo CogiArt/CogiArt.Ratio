@@ -24,7 +24,13 @@
   color: var(--colorLabel);
 }
 
-.ratio-confirm-foreign {
+.ratio-confirm-hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ratio-confirm-foreign,
+.ratio-confirm-hint {
   font-size: var(--fontSizeSmall);
   color: var(--colorLabel);
 }

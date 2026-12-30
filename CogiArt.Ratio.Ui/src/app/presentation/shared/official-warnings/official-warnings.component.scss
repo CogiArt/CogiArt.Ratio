@@ -1,0 +1,49 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spaceMd);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--colorInfo);
+}
+
+.ratio-warnings-channels {
+  margin: 0;
+}
+
+.ratio-warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space2xs);
+  padding-bottom: var(--spaceMd);
+  border-bottom: var(--borderWidthThin) solid var(--colorLine);
+
+  h3 {
+    margin: 0;
+    font-size: var(--fontSizeCardHeader);
+    font-weight: 600;
+  }
+}
+
+.ratio-warning-possible,
+.ratio-warning-level {
+  font-weight: 600;
+}
+
+.ratio-warning-issued,
+.ratio-warnings-source {
+  font-size: var(--fontSizeSmall);
+  color: var(--colorLabel);
+}
+
+.ratio-warning-description {
+  margin-top: var(--spaceXs);
+  white-space: pre-wrap;
+}

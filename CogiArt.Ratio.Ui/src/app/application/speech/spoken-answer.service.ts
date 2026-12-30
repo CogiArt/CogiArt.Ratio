@@ -204,7 +204,7 @@ export class SpokenAnswerService {
       return;
     }
 
-    const answer = spokenAnswer(run, this.translate);
+    const answer = spokenAnswer(run, this.translate, this.translator.currentLang || navigator.language);
     this.settle(run, answer === null ? undefined : this.say(answer, false));
   }
 
