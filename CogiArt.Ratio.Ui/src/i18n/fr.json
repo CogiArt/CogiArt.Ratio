@@ -13,7 +13,7 @@
   "ai-settings.sync-log.hint": "Une ligne par fournisseur et par mise à jour qui a changé quelque chose. Vous voyez ici les {{shown}} lignes les plus récentes ; Ratio garde les {{kept}} plus récentes.",
   "ai-settings.sync.skipped.budget-exhausted": "Budget du jour épuisé, non testé",
   "bar.grip-hint": "Faites glisser pour déplacer la barre",
-  "mcp-client.app.connection-hint": "Vous créez le jeton d’accès dans l’autre application (Dictor ou Auditus, sous Paramètres, Outils d’IA). Choisissez-y l’accès le plus restreint qui suffit.",
+  "mcp-client.app.connection-hint": "Vous créez la clé d’autorisation dans l’autre application (Dictor ou Auditus, sous Paramètres, Outils d’IA). Choisissez-y l’accès le plus restreint qui suffit.",
   "mcp-client.app.data-flow": "Ce qu’un outil d’une autre application renvoie (par exemple des messages d’Auditus), Ratio le transmet au modèle de langage que vous avez configuré pour Ratio. Un brouillon que Ratio crée dans Dictor va là-bas au modèle de langage de Dictor. Avec des modèles locaux, tout reste sur cet ordinateur. Ratio n’envoie, ne publie et ne supprime jamais rien en votre nom.",
   "mcp-client.app.data-flow-short": "Ce qu’une application connectée fournit est transmis au modèle de langage que vous avez configuré pour Ratio.",
   "mcp-client.app.intro": "Ici, vous connectez Ratio à vos autres applications sur cet ordinateur (Dictor, Auditus). Ratio peut alors utiliser les outils que vous autorisez ; tout ce qui écrit attend votre clic. Une connexion que vous ajoutez ici vous-même ne reçoit une saisie qu’après votre clic.",
