@@ -48,11 +48,24 @@ public static class WaitingCallConfirmation
         var named = sources.Connections
             .Select(source => source.Date is null
                 ? InvisibleText.Reveal(source.Connection)
-                : string.Format(CultureInfo.InvariantCulture, texts.SourceDated, InvisibleText.Reveal(source.Connection), source.Date))
+                : string.Format(CultureInfo.InvariantCulture, texts.SourceDated, InvisibleText.Reveal(source.Connection), DateOf(source.Date, texts)))
             .Concat(sources.PastedText ? [texts.SourcePasted] : [])
             .Concat(sources.RememberedPastedText ? [texts.SourceRemembered] : [])
             .ToList();
         return named.Count == 0 ? null : string.Format(CultureInfo.InvariantCulture, texts.Sources, string.Join(", ", named));
+    }
+
+    private static string DateOf(string stored, WaitingCallTexts texts)
+    {
+        var culture = CultureInfo.GetCultureInfo(texts.Culture);
+        if (DateOnly.TryParseExact(stored, ResultDate.DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            return day.ToString(texts.DayFormat, culture);
+        }
+
+        return DateTimeOffset.TryParse(stored, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var instant)
+            ? instant.ToLocalTime().ToString(texts.DayFormat, culture)
+            : stored;
     }
 
     private static string VersionOf(Guid runId, PendingConfirmationView pending) =>

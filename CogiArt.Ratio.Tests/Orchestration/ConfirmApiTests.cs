@@ -80,6 +80,26 @@ public class ConfirmApiTests
         bed.Peer!.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(0);
     }
 
+    [TestCase("de", "31.12.2026")]
+    [TestCase("en", "Dec 31, 2026")]
+    [TestCase("fr", "31 déc. 2026")]
+    [TestCase("it", "31 dic 2026")]
+    public void The_date_of_a_source_is_written_in_the_language_of_the_window(string language, string expected)
+    {
+        foreach (var stored in new[] { "2026-12-31", "2026-12-31T12:00:00Z" })
+        {
+            var pending = new PendingConfirmationView(
+                Guid.NewGuid(), "Visus", "search_web", null, "{}", DateTime.UnixEpoch,
+                Plain: new ConfirmationPlain(ConfirmationTemplate.VisusSearch, "words", null, null),
+                Sources: new CardSources([new ForeignSource("Auditus", stored)], false, false));
+
+            var text = WaitingCallConfirmation.Of(Guid.NewGuid(), pending, language).Text;
+
+            text.ShouldContain(expected);
+            text.ShouldNotContain("2026-12-31");
+        }
+    }
+
     [Test]
     public void The_version_stands_for_the_run_the_app_the_tool_and_every_argument()
     {
