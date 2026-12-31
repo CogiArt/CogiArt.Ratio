@@ -12,54 +12,39 @@
   </p>
 }
 
-<kc-overview-grid>
-  <kc-overview-tile class="tile-waiting" [heading]="'ratio.overview.waiting.title' | translate" [headingLink]="ratioUrl"
-                    [loading]="conversations() === null" loadingKey="common.loading" [errorKey]="conversationsErrorKey()"
-                    retryKey="ratio.overview.reload" (retry)="loadConversations()">
-    <kc-overview-figure [icon]="icons.waiting" tone="warning" [value]="count(waiting())" [calm]="waiting() === 0">
-      {{ 'ratio.overview.waiting.text' | translate }}
-    </kc-overview-figure>
-  </kc-overview-tile>
-
-  <kc-overview-tile class="tile-check" [heading]="'ratio.overview.check.title' | translate" [headingLink]="ratioUrl"
-                    [loading]="conversations() === null" loadingKey="common.loading" [errorKey]="conversationsErrorKey()"
-                    retryKey="ratio.overview.reload" (retry)="loadConversations()">
-    <kc-overview-figure [icon]="icons.check" tone="warning" [value]="count(toCheck())" [calm]="toCheck() === 0">
-      {{ 'ratio.overview.check.text' | translate }}
-    </kc-overview-figure>
-  </kc-overview-tile>
-
-  <kc-overview-tile class="tile-suggested" [heading]="'ratio.overview.suggested.title' | translate" [headingLink]="memoryUrl"
-                    [loading]="memory() === null" loadingKey="common.loading" [errorKey]="memoryErrorKey()"
-                    retryKey="ratio.overview.reload" (retry)="loadMemory()">
-    <kc-overview-figure [icon]="icons.suggestions" tone="warning" [value]="count(suggested())" [calm]="suggested() === 0">
-      {{ 'ratio.overview.suggested.text' | translate }}
-    </kc-overview-figure>
-  </kc-overview-tile>
-
-  <kc-overview-tile class="tile-remembered" [heading]="'ratio.overview.remembered.title' | translate" [headingLink]="memoryUrl"
-                    [loading]="memory() === null" loadingKey="common.loading" [errorKey]="memoryErrorKey()"
-                    retryKey="ratio.overview.reload" (retry)="loadMemory()">
-    <kc-overview-figure [icon]="icons.remembered" [value]="count(remembered())" [calm]="remembered() === 0">
-      {{ 'ratio.overview.remembered.text' | translate }}
-    </kc-overview-figure>
-  </kc-overview-tile>
-
-  <kc-overview-tile class="tile-model" [heading]="'ratio.overview.model.title' | translate" [headingLink]="settingsUrl" [headingQuery]="aiQuery"
-                    [loading]="model() === null" loadingKey="common.loading" [errorKey]="modelErrorKey()"
-                    retryKey="ratio.overview.reload" (retry)="loadModel()">
-    @if (model(); as assistant) {
-      <kc-overview-figure [icon]="icons.model" [tone]="assistant.configured ? 'info' : 'warning'"
-                          [value]="(assistant.configured ? 'ratio.overview.model.ready' : 'ratio.overview.model.missing') | translate">
-        @if (assistant.configured) {
-          {{ assistant.modelName }}
-        } @else {
-          {{ (ownSettings ? 'ratio.overview.model.next' : 'ratio.overview.model.next-house') | translate }}
-        }
-      </kc-overview-figure>
+@if (waitingShown() || toCheck() > 0 || suggestedShown() || modelAbove()) {
+  <kc-overview-grid>
+    @if (waitingShown()) {
+      <kc-overview-tile class="tile-waiting" [heading]="'ratio.overview.waiting.title' | translate" [headingLink]="ratioUrl"
+                        [errorKey]="conversationsErrorKey()" retryKey="ratio.overview.reload" (retry)="loadConversations()">
+        <kc-overview-figure [icon]="icons.waiting" tone="warning" [value]="count(waiting())">
+          {{ 'ratio.overview.waiting.text' | translate }}
+        </kc-overview-figure>
+      </kc-overview-tile>
     }
-  </kc-overview-tile>
-</kc-overview-grid>
+
+    @if (toCheck() > 0) {
+      <kc-overview-tile class="tile-check" [heading]="'ratio.overview.check.title' | translate" [headingLink]="ratioUrl">
+        <kc-overview-figure [icon]="icons.check" tone="warning" [value]="count(toCheck())">
+          {{ 'ratio.overview.check.text' | translate }}
+        </kc-overview-figure>
+      </kc-overview-tile>
+    }
+
+    @if (suggestedShown()) {
+      <kc-overview-tile class="tile-suggested" [heading]="'ratio.overview.suggested.title' | translate" [headingLink]="memoryUrl"
+                        [errorKey]="memoryErrorKey()" retryKey="ratio.overview.reload" (retry)="loadMemory()">
+        <kc-overview-figure [icon]="icons.suggestions" tone="warning" [value]="count(suggested())">
+          {{ 'ratio.overview.suggested.text' | translate }}
+        </kc-overview-figure>
+      </kc-overview-tile>
+    }
+
+    @if (modelAbove()) {
+      <ng-container [ngTemplateOutlet]="modelTile" />
+    }
+  </kc-overview-grid>
+}
 
 <ratio-promise-offer [hidden]="waiting() > 0" (dismissed)="openItems.focusHeading()" />
 
@@ -76,13 +61,46 @@
     }
   </kc-overview-tile>
 
-  <kc-overview-tile class="tile-suggestions" [heading]="'ratio.overview.suggestions.title' | translate" [headingLink]="memoryUrl"
-                    [headingIcon]="icons.suggestions" [loading]="memory() === null" loadingKey="common.loading" [errorKey]="memoryErrorKey()"
+  @if (suggestionsShown()) {
+    <kc-overview-tile class="tile-suggestions" [heading]="'ratio.overview.suggestions.title' | translate" [headingLink]="memoryUrl"
+                      [headingIcon]="icons.suggestions" [loading]="memory() === null" loadingKey="common.loading" [errorKey]="memoryErrorKey()"
+                      retryKey="ratio.overview.reload" (retry)="loadMemory()">
+      @if (suggestionRows().length === 0) {
+        <p class="list-empty">{{ 'ratio.overview.suggestions.guesses' | translate }}</p>
+      } @else {
+        <kc-overview-list [rows]="suggestionRows()" />
+      }
+    </kc-overview-tile>
+  }
+</kc-overview-grid>
+
+<kc-overview-grid>
+  <kc-overview-tile class="tile-remembered" [heading]="'ratio.overview.remembered.title' | translate" [headingLink]="memoryUrl"
+                    [loading]="memory() === null" loadingKey="common.loading" [errorKey]="memoryErrorKey()"
                     retryKey="ratio.overview.reload" (retry)="loadMemory()">
-    @if (suggestionRows().length === 0) {
-      <p class="list-empty">{{ (guessed() > 0 ? 'ratio.overview.suggestions.guesses' : 'ratio.overview.suggestions.empty') | translate }}</p>
-    } @else {
-      <kc-overview-list [rows]="suggestionRows()" />
+    <kc-overview-figure [icon]="icons.remembered" [value]="count(remembered())" [calm]="remembered() === 0">
+      {{ 'ratio.overview.remembered.text' | translate }}
+    </kc-overview-figure>
+  </kc-overview-tile>
+
+  @if (!modelAbove()) {
+    <ng-container [ngTemplateOutlet]="modelTile" />
+  }
+</kc-overview-grid>
+
+<ng-template #modelTile>
+  <kc-overview-tile class="tile-model" [heading]="'ratio.overview.model.title' | translate" [headingLink]="settingsUrl" [headingQuery]="aiQuery"
+                    [loading]="model() === null" loadingKey="common.loading" [errorKey]="modelErrorKey()"
+                    retryKey="ratio.overview.reload" (retry)="loadModel()">
+    @if (model(); as assistant) {
+      <kc-overview-figure [icon]="icons.model" [tone]="assistant.configured ? 'info' : 'warning'"
+                          [value]="(assistant.configured ? 'ratio.overview.model.ready' : 'ratio.overview.model.missing') | translate">
+        @if (assistant.configured) {
+          {{ assistant.modelName }}
+        } @else {
+          {{ (ownSettings ? 'ratio.overview.model.next' : 'ratio.overview.model.next-house') | translate }}
+        }
+      </kc-overview-figure>
     }
   </kc-overview-tile>
-</kc-overview-grid>
+</ng-template>

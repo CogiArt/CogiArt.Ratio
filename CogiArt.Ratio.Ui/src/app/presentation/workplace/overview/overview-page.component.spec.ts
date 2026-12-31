@@ -3,7 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { MemoryService } from '../../../application/memory/memory.service';
 import { AssistantModelService } from '../../../application/settings/assistant-model.service';
 import { AssistantModel } from '../../../domain/models/settings/assistant-model.interface';
@@ -24,13 +24,26 @@ describe('OverviewPageComponent', () => {
   const numbers = (): (string | undefined)[] => [...element().querySelectorAll('.hero-number')].map((node) => node.textContent?.trim());
   const hrefs = (selector: string): (string | null)[] => [...element().querySelectorAll(selector)].map((link) => link.getAttribute('href'));
 
-  function render(conversations: ConversationOverview[] = [], memory = memoryOverview(), keptDays: number | null = 30): void {
+  const parts = (): string[] =>
+    [...element().querySelectorAll('.tile, ratio-promise-offer, ratio-open-items')].map((node) => {
+      const host = node.closest('kc-overview-tile') ?? node;
+      return host.className.match(/tile-[a-z]+/)?.[0] ?? host.tagName.toLowerCase();
+    });
+  const number = (tile: string): string | undefined => element().querySelector(`.${tile} .hero-number`)?.textContent?.trim();
+  const retry = (tile: string): HTMLButtonElement => element().querySelector<HTMLButtonElement>(`.${tile} .tile-error button`)!;
+  const failure = { status: 500, statusText: 'Server Error' };
+
+  function start(): void {
     TestBed.configureTestingModule({
       imports: [OverviewPageComponent],
       providers: [...ratioTestProviders(), provideRouter([]), { provide: AssistantModelService, useValue: { read: () => model() } }],
     });
     fixture = TestBed.createComponent(OverviewPageComponent);
     fixture.detectChanges();
+  }
+
+  function render(conversations: ConversationOverview[] = [], memory = memoryOverview(), keptDays: number | null = 30): void {
+    start();
     http().expectOne('/api/conversations').flush({ conversations, keptDays });
     http().expectOne('/api/memory').flush(memory);
     http().expectOne(PROMISES_URL).flush(promiseState());
@@ -42,7 +55,7 @@ describe('OverviewPageComponent', () => {
     model = () => of({ configured: true, modelName: 'Example model' });
   });
 
-  it('shows the five figures: waiting, to check, proposals, remembered and the model', () => {
+  const busy = (): void =>
     render(
       [
         conversation({ id: 'a', status: 'AwaitingConfirmation', waitingApp: 'Dictor' }),
@@ -55,9 +68,30 @@ describe('OverviewPageComponent', () => {
       ),
     );
 
-    expect(numbers()).toEqual(['1', '2', '3', '1', 'ratio.overview.model.ready']);
+  it('puts what asks something above the offer, and what is only good to know below the conversations', () => {
+    busy();
+
+    expect(parts()).toEqual([
+      'tile-waiting', 'tile-check', 'tile-suggested', 'ratio-promise-offer', 'ratio-open-items',
+      'tile-recent', 'tile-suggestions', 'tile-remembered', 'tile-model',
+    ]);
+    expect([number('tile-waiting'), number('tile-check'), number('tile-suggested'), number('tile-remembered'), number('tile-model')])
+      .toEqual(['1', '2', '3', '1', 'ratio.overview.model.ready']);
     expect(element().textContent).toContain('Example model');
     expect(element().querySelector('.overview-start')).toBeNull();
+  });
+
+  it('shows no card, and no empty row of cards, above the offer while every number is zero', () => {
+    render([conversation()]);
+
+    expect(parts()).toEqual(['ratio-promise-offer', 'ratio-open-items', 'tile-recent', 'tile-remembered', 'tile-model']);
+    expect(element().querySelectorAll('kc-overview-grid')).toHaveLength(2);
+  });
+
+  it('shows no card above the offer while the conversations and the memory are under way', () => {
+    start();
+
+    expect(parts()).toEqual(['ratio-promise-offer', 'ratio-open-items', 'tile-recent', 'tile-remembered', 'tile-model']);
   });
 
   it('keeps the offer out of sight while a confirmation waits', () => {
@@ -84,9 +118,9 @@ describe('OverviewPageComponent', () => {
   });
 
   it('leads from the card headings to their pages', () => {
-    render([conversation()]);
+    busy();
 
-    expect(hrefs('h2 a')).toEqual(['/ratio', '/ratio', '/memory', '/memory', '/settings?section=ai', '/ratio', '/memory']);
+    expect(hrefs('h2 a')).toEqual(['/ratio', '/ratio', '/memory', '/ratio', '/memory', '/memory', '/settings?section=ai']);
   });
 
   it('leads from a listed conversation to the conversation', () => {
@@ -108,7 +142,8 @@ describe('OverviewPageComponent', () => {
     TestBed.inject(MemoryService).heardGuesses(2);
     fixture.detectChanges();
 
-    expect(numbers()[2]).toBe('2');
+    expect(number('tile-suggested')).toBe('2');
+    expect(hrefs('.tile-suggestions h2 a')).toEqual(['/memory']);
     expect(element().querySelector('.tile-suggestions .list-empty')?.textContent).toContain('ratio.overview.suggestions.guesses');
     expect(element().querySelector('.overview-start')).toBeNull();
   });
@@ -130,7 +165,8 @@ describe('OverviewPageComponent', () => {
     model = () => of({ configured: false, modelName: null });
     render();
 
-    expect(numbers()[4]).toBe('ratio.overview.model.missing');
+    expect(number('tile-model')).toBe('ratio.overview.model.missing');
+    expect(parts()[0]).toBe('tile-model');
     expect(element().querySelector('.overview-start a')?.getAttribute('href')).toBe('/settings?section=ai');
   });
 
@@ -140,32 +176,96 @@ describe('OverviewPageComponent', () => {
     expect(element().querySelector('.overview-start a')?.getAttribute('href')).toBe('/ratio?conversation=current');
   });
 
-  it('says on the card that the model could not be read, not that it is missing', () => {
+  it('says above the offer that the model could not be read, not that it is missing', () => {
     model = () => throwError(() => new Error('down'));
     render();
 
     expect(numbers()).not.toContain('ratio.overview.model.missing');
+    expect(parts()[0]).toBe('tile-model');
     expect(element().querySelector('.tile-model .tile-error')).not.toBeNull();
     expect(element().querySelector('.overview-start')).toBeNull();
   });
 
-  it('shows a failed load on its cards and reads again on retry', () => {
-    TestBed.configureTestingModule({
-      imports: [OverviewPageComponent],
-      providers: [...ratioTestProviders(), provideRouter([]), { provide: AssistantModelService, useValue: { read: () => model() } }],
-    });
-    fixture = TestBed.createComponent(OverviewPageComponent);
-    fixture.detectChanges();
-    http().expectOne('/api/conversations').flush(null, { status: 500, statusText: 'Server Error' });
-    http().expectOne('/api/memory').flush(null, { status: 500, statusText: 'Server Error' });
+  it('tells a failed load once above the offer, keeps it below and reads again on retry', () => {
+    start();
+    http().expectOne('/api/conversations').flush(null, failure);
+    http().expectOne('/api/memory').flush(null, failure);
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('.tile-error')).toHaveLength(6);
-    expect(numbers()).toEqual(['ratio.overview.model.ready']);
-    element().querySelector<HTMLButtonElement>('.tile-waiting .tile-error button')!.click();
+    expect(parts()).toEqual([
+      'tile-waiting', 'tile-suggested', 'ratio-promise-offer', 'ratio-open-items',
+      'tile-recent', 'tile-suggestions', 'tile-remembered', 'tile-model',
+    ]);
+    expect(element().querySelectorAll('.tile-error')).toHaveLength(5);
+    retry('tile-waiting').click();
     http().expectOne('/api/conversations');
-    element().querySelector<HTMLButtonElement>('.tile-remembered .tile-error button')!.click();
+    retry('tile-suggested').click();
     http().expectOne('/api/memory');
+  });
+
+  it('moves the focus to the page heading when a retry takes the focused card away', () => {
+    start();
+    http().expectOne('/api/conversations').flush(null, failure);
+    TestBed.tick();
+    retry('tile-waiting').focus();
+
+    retry('tile-waiting').click();
+    http().expectOne('/api/conversations').flush({ conversations: [], keptDays: 30 });
+    TestBed.tick();
+
+    expect(element().querySelector('.tile-waiting')).toBeNull();
+    expect(document.activeElement).toBe(element().querySelector('h1'));
+  });
+
+  it('keeps the model card above while it is read again, then puts it below and the focus on the page heading', () => {
+    const answer = new Subject<AssistantModel>();
+    model = () => throwError(() => new Error('down'));
+    render();
+    retry('tile-model').focus();
+    model = () => answer;
+
+    retry('tile-model').click();
+    TestBed.tick();
+
+    expect(parts()[0]).toBe('tile-model');
+    expect(document.activeElement).toBe(element().querySelector('h1'));
+
+    answer.next({ configured: true, modelName: 'Example model' });
+    TestBed.tick();
+
+    expect(parts().at(-1)).toBe('tile-model');
+    expect(document.activeElement).toBe(element().querySelector('h1'));
+  });
+
+  it('leaves the focus alone when the owner has left the card that moves', async () => {
+    model = () => of({ configured: false, modelName: null });
+    render();
+    const link = element().querySelector<HTMLAnchorElement>('.tile-model h2 a')!;
+    link.focus();
+    link.blur();
+    await Promise.resolve();
+    model = () => of({ configured: true, modelName: 'Example model' });
+
+    element().querySelector<HTMLButtonElement>('kc-overview-head button')!.click();
+    TestBed.tick();
+
+    expect(parts().at(-1)).toBe('tile-model');
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('moves the focus to the page heading when the focused card moves without a retry', () => {
+    model = () => of({ configured: false, modelName: null });
+    render();
+    const read = new Subject<AssistantModel>();
+    model = () => read;
+    element().querySelector<HTMLButtonElement>('kc-overview-head button')!.click();
+    element().querySelector<HTMLAnchorElement>('.tile-model h2 a')!.focus();
+
+    read.next({ configured: true, modelName: 'Example model' });
+    TestBed.tick();
+
+    expect(parts().at(-1)).toBe('tile-model');
+    expect(document.activeElement).toBe(element().querySelector('h1'));
   });
 
   it('lists what waits and what is to check among the open things, with links to the conversations', () => {
