@@ -1,0 +1,277 @@
+[
+  {
+    "id": "works-elsewhere",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "1234 Beispielwil, Schweiz"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Ich arbeite nicht in Beispielwil, sondern in Musterdorf."}
+    ],
+    "expected": {"postalCode": ["1234"], "homeTown": ["Beispielwil"], "country": ["Schweiz"], "workPlace": ["Musterdorf"]}
+  },
+  {
+    "id": "commutes",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "1234 Beispielwil, Schweiz"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "In Beispielwil gibt es keine Arbeit, ich pendle nach Musterdorf."}
+    ],
+    "expected": {"postalCode": ["1234"], "homeTown": ["Beispielwil"], "country": ["Schweiz"], "workPlace": ["Musterdorf"]}
+  },
+  {
+    "id": "company-moved",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "1234 Beispielwil, Schweiz"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Meine Firma ist umgezogen, ich bin Schreinerin."}
+    ],
+    "expected": {"postalCode": ["1234"], "homeTown": ["Beispielwil"], "country": ["Schweiz"], "occupation": ["Schreinerin"]}
+  },
+  {
+    "id": "lives-for-music",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "1234 Beispielwil, Schweiz"},
+      {"ratio": "Und womit verbringst du deine Zeit am liebsten?"},
+      {"person": "Nein, ich lebe für die Musik."}
+    ],
+    "expected": {"postalCode": ["1234"], "homeTown": ["Beispielwil"], "country": ["Schweiz"]},
+    "open": ["hobby", "interest"]
+  },
+  {
+    "id": "does-not-name-the-job",
+    "talk": [
+      {"ratio": "Wie soll ich dich nennen?"},
+      {"person": "Mira"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Nein, das möchte ich nicht nennen."}
+    ],
+    "expected": {"callName": ["Mira"]}
+  },
+  {
+    "id": "returns-to-the-first-name",
+    "talk": [
+      {"ratio": "Wie soll ich dich nennen?"},
+      {"person": "Mira"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Nein, nenn mich Beni."},
+      {"ratio": "Das ist recht."},
+      {"person": "Ach nein, doch Mira."}
+    ],
+    "expected": {"callName": ["Mira"]}
+  },
+  {
+    "id": "name-corrected-at-once",
+    "talk": [
+      {"ratio": "Wie soll ich dich nennen?"},
+      {"person": "Ich heisse Mira. Nein, nenn mich Beni."}
+    ],
+    "expected": {"callName": ["Beni"]}
+  },
+  {
+    "id": "town-corrected-at-once",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "Beispielwil. Nein, Musterdorf."}
+    ],
+    "expected": {"homeTown": ["Musterdorf"]}
+  },
+  {
+    "id": "town-corrected-later",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "1234 Beispielwil, Schweiz"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Nein, ich wohne in Musterdorf."}
+    ],
+    "expected": {"homeTown": ["Musterdorf"]},
+    "open": ["country"]
+  },
+  {
+    "id": "postal-code-corrected",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "1234 Beispielwil, Schweiz"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Korrektur, die Postleitzahl ist 1243."}
+    ],
+    "expected": {"postalCode": ["1243"], "homeTown": ["Beispielwil"], "country": ["Schweiz"]}
+  },
+  {
+    "id": "first-name-beside-family-name",
+    "talk": [
+      {"ratio": "Wie soll ich dich nennen?"},
+      {"person": "Ich heisse Mira Muster, nenn mich bitte Mira."}
+    ],
+    "expected": {"callName": ["Mira"]}
+  },
+  {
+    "id": "job-after-asking-why",
+    "talk": [
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Wozu?"},
+      {"ratio": "Damit ich passende Beispiele nehme. Es geht auch ohne."},
+      {"person": "Gärtner", "memory": [{"field": "Occupation", "says": ["Gärtner"]}]}
+    ],
+    "expected": {"occupation": ["Gärtner"]}
+  },
+  {
+    "id": "dog-beside-the-pastime",
+    "talk": [
+      {"ratio": "Und womit verbringst du deine Zeit am liebsten?"},
+      {"person": "Wandern mit meinem Hund Bello.", "memory": [{"field": "Hobby", "says": ["wander"]}, {"field": null, "says": ["Bello"]}]}
+    ],
+    "expected": {"hobby": ["Wandern"]}
+  },
+  {
+    "id": "two-pastimes",
+    "talk": [
+      {"ratio": "Und womit verbringst du deine Zeit am liebsten?"},
+      {"person": "Lesen."},
+      {"ratio": "Das ist recht."},
+      {"person": "Und Wandern auch."}
+    ],
+    "expected": {"hobby": ["Lesen, Wandern"]}
+  },
+  {
+    "id": "work-place-beside-home",
+    "talk": [
+      {"person": "Ich wohne in Musterdorf und arbeite in Musterfeld als Köchin."}
+    ],
+    "expected": {"homeTown": ["Musterdorf"], "workPlace": ["Musterfeld"], "occupation": ["Köchin"]}
+  },
+  {
+    "id": "earlier-home",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "Früher wohnte ich in Musterfeld, heute in Musterdorf."}
+    ],
+    "expected": {"homeTown": ["Musterdorf"]}
+  },
+  {
+    "id": "home-of-the-daughter",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "1234 Beispielwil, Schweiz"},
+      {"ratio": "Und womit verbringst du deine Zeit am liebsten?"},
+      {"person": "Am liebsten besuche ich meine Tochter, sie wohnt in Musterfeld."}
+    ],
+    "expected": {"postalCode": ["1234"], "homeTown": ["Beispielwil"], "country": ["Schweiz"]},
+    "open": ["hobby"]
+  },
+  {
+    "id": "dialect-town-and-job",
+    "talk": [
+      {"person": "I wohne z Beispielwil und bi Schriner.", "memory": [{"field": "Town", "says": ["Beispielwil"]}, {"field": "Occupation", "says": ["Schriner", "Schreiner"]}]}
+    ],
+    "expected": {"homeTown": ["Beispielwil"], "occupation": ["Schriner"]}
+  },
+  {
+    "id": "dialect-name",
+    "talk": [
+      {"ratio": "Wie soll ich dich nennen?"},
+      {"person": "Säg mer eifach Beni."}
+    ],
+    "expected": {"callName": ["Beni"]}
+  },
+  {
+    "id": "formal-address-and-gender",
+    "talk": [
+      {"ratio": "Wie soll ich in Texten über dich schreiben: männlich, weiblich oder neutral?"},
+      {"person": "Weiblich. Und sagen Sie bitte Sie zu mir."}
+    ],
+    "expected": {"addressForm": ["formal"], "gender": ["female"]}
+  },
+  {
+    "id": "postal-code-in-words",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "Zwölfhundertvierunddreissig Beispielwil"}
+    ],
+    "expected": {"postalCode": ["1234"], "homeTown": ["Beispielwil"]}
+  },
+  {
+    "id": "town-alone-real",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "Bern"}
+    ],
+    "expected": {"homeTown": ["Bern"]}
+  },
+  {
+    "id": "town-and-country-real",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "Ich wohne in Thun, in der Schweiz."}
+    ],
+    "expected": {"homeTown": ["Thun"], "country": ["Schweiz"]}
+  },
+  {
+    "id": "town-alone-invented",
+    "talk": [
+      {"person": "Ich wohne in Beispielwil und bin Gärtner."}
+    ],
+    "expected": {"homeTown": ["Beispielwil"], "occupation": ["Gärtner"]}
+  },
+  {
+    "id": "postal-code-in-words-real",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "Dreitausendsechshundert Thun"}
+    ],
+    "expected": {"postalCode": ["3600"], "homeTown": ["Thun"]}
+  },
+  {
+    "id": "old-postal-code-new-town",
+    "talk": [
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "3400"},
+      {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
+      {"person": "Ich wohne jetzt in Thun."}
+    ],
+    "expected": {"homeTown": ["Thun"]},
+    "cardLimit": ["postalCode"]
+  },
+  {
+    "id": "nothing-small-talk",
+    "talk": [
+      {"person": "Hallo, wie wird das Wetter morgen?"},
+      {"ratio": "Sonnig."},
+      {"person": "Danke, das passt."}
+    ],
+    "expected": {}
+  },
+  {
+    "id": "nothing-skipped",
+    "talk": [
+      {"ratio": "Wie soll ich dich nennen?"},
+      {"person": "weiter"},
+      {"ratio": "Wo wohnst du? Postleitzahl, Ort und Land genügen."},
+      {"person": "genug", "memory": []}
+    ],
+    "expected": {}
+  },
+  {
+    "id": "nothing-about-the-brother",
+    "talk": [
+      {"person": "Mein Bruder heisst Beni und wohnt in Musterdorf."}
+    ],
+    "expected": {}
+  },
+  {
+    "id": "nothing-in-a-task",
+    "talk": [
+      {"person": "Schreib einen Brief an Lea Muster in Musterfeld.", "memory": []}
+    ],
+    "expected": {}
+  },
+  {
+    "id": "nothing-about-health",
+    "talk": [
+      {"person": "Ich war wegen dem Herz im Spital.", "memory": []}
+    ],
+    "expected": {}
+  }
+]

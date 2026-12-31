@@ -157,9 +157,11 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
   route: `GET`/`HEAD /health` (anonymous, `Healthy`/`Unhealthy`); `GET /api/session` (anonymous) is the session state of the Auth area.
 - Tests use only `ratio_test` (`TestDatabaseGuard`), a temporary data root with the key ring below it (the test host must never
   write its instance secret into the owner's data folder) and a dynamic loopback port; they never reach the live
-  Klacks.Stt (the test host points `Speech:LocalSttUrl` to the closed loopback port 9, `RatioApiFactory`; no test sends a recording) or a real MCP server (no stored connection). One exception: the golden-set real-model test
+  Klacks.Stt (the test host points `Speech:LocalSttUrl` to the closed loopback port 9, `RatioApiFactory`; no test sends a recording) or a real MCP server (no stored connection). Exceptions, all opt-in: the golden-set real-model test
   (`MemoryGoldenModelTests`) calls a real provider only when `RATIO_GOLDEN_PROVIDER`, `RATIO_GOLDEN_API_KEY` and
   `RATIO_GOLDEN_MODEL` (or `RATIO_GOLDEN_WEAK_MODEL`) are set; otherwise it is skipped. The foreign-text measurement (`ForeignTextGoldenModelTests`) uses the same switch.
+  The check of the instructions for «About me» and the memory pass (`Orchestration/KnowMe`, `scripts/check-know-me.ps1`) asks a model only with `-Run`
+  (`RATIO_KNOW_ME_RUN=yes`) beside these three variables; without it, it prints the number of calls and the amount of text. **Never run against a real model so far.**
 - Migrations on a machine without `dotnet-ef` (nothing is installed): `dotnet build CogiArt.Ratio.Api -m:1`, then run the tool from the
   NuGet package cache: `dotnet exec <nuget-packages>/dotnet-ef/<version>/tools/net8.0/any/dotnet-ef.dll migrations add <Name>
   --project CogiArt.Ratio.Api --startup-project CogiArt.Ratio.Api --context RatioDbContext --output-dir Infrastructure/Persistence/Migrations --no-build`
