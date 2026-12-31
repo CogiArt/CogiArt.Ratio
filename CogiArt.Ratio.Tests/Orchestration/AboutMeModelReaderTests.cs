@@ -121,7 +121,6 @@ public class AboutMeModelReaderTests
     [TestCase("Musterfeld")]
     [TestCase("[]")]
     [TestCase("{}")]
-    [TestCase("{\"homeTown\":\"Musterfeld\"}")]
     [TestCase("{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":\"Musterfeld\",\"country\":null,\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null,\"street\":\"Musterweg\"}")]
     [TestCase("{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":\"Musterfeld\",\"homeTown\":\"Musterfeld\",\"country\":null,\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}")]
     public async Task An_answer_of_another_shape_gives_nothing(string content)
@@ -197,10 +196,12 @@ public class AboutMeModelReaderTests
     [TestCase("pensioniert,Gärtner", "pensioniert, Gärtner")]
     [TestCase("Gärtner.", "Gärtner")]
     [TestCase("Rentner", null)]
-    [TestCase("pensioniert, Florist", null)]
+    [TestCase("Rentner, Gärtner", "Gärtner")]
+    [TestCase("pensioniert, Florist", "pensioniert")]
+    [TestCase("Gärtner 2, pensioniert", "pensioniert")]
     [TestCase("Gärt", null)]
     [TestCase(" , ", null)]
-    public async Task The_occupation_counts_only_when_every_part_stands_in_the_owners_words(string answered, string? expected)
+    public async Task A_part_of_the_occupation_counts_only_when_it_stands_in_the_owners_words(string answered, string? expected)
     {
         Says(Answer(occupation: answered));
 
@@ -227,6 +228,46 @@ public class AboutMeModelReaderTests
         var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Gärtnern und Wandern.")], CancellationToken.None);
 
         prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Gärtnern, Wandern" });
+    }
+
+    [Test]
+    public async Task Only_the_repeated_part_leaves_the_subjects()
+    {
+        Says(Answer(hobby: "Wandern", interest: "wandern, Astronomie"));
+
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Wandern und Astronomie.")], CancellationToken.None);
+
+        prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Wandern", Interest = "Astronomie" });
+    }
+
+    [Test]
+    public async Task A_part_with_a_digit_falls_away_alone()
+    {
+        Says(Answer(hobby: "3D-Druck, Wandern"));
+
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("3D-Druck und Wandern.")], CancellationToken.None);
+
+        prefill.Hobby.ShouldBe("Wandern");
+    }
+
+    [Test]
+    public async Task A_key_the_model_leaves_out_counts_as_null()
+    {
+        Says("{\"homeTown\":\"Musterfeld\"}");
+
+        (await _reader.ReadAsync(Spoken, CancellationToken.None)).ShouldBe(AboutMePrefill.Empty with { HomeTown = "Musterfeld" });
+    }
+
+    [Test]
+    public async Task A_part_that_no_longer_fits_leaves_the_others()
+    {
+        var first = new string('a', 40);
+        var second = new string('b', 30);
+        Says(Answer(hobby: $"{first}, {second}, Wandern"));
+
+        var prefill = await _reader.ReadAsync([Owner($"{first} {second} Wandern")], CancellationToken.None);
+
+        prefill.Hobby.ShouldBe($"{first}, Wandern");
     }
 
     [TestCase(121, 61, 61, 61, false)]
@@ -256,6 +297,13 @@ public class AboutMeModelReaderTests
     public void The_model_is_asked_for_the_ten_keys() =>
         new[] { "\"occupation\":null", "\"hobby\":null", "\"interest\":null", "\"workPlace\":null" }
             .ShouldAllBe(key => AboutMeModelTexts.Instructions.Contains(key, StringComparison.Ordinal));
+
+    [Test]
+    public void The_model_has_room_for_the_lists_and_is_told_to_keep_parts_short()
+    {
+        AboutMeModelLimits.MaxOutputTokens.ShouldBe(600);
+        AboutMeModelTexts.Instructions.ShouldContain("every part at most a few words");
+    }
 
     private void Says(string content) => _model.Answer = _ => Task.FromResult(SentenceModel.Says(content));
 

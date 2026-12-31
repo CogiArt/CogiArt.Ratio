@@ -170,6 +170,24 @@ public class AboutMePrefillApiTests
         done.GetProperty("aboutMeOffered").GetBoolean().ShouldBe(offered);
     }
 
+    [Test]
+    public async Task The_click_hands_over_the_job_of_an_answered_question()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Was machst du beruflich, oder was hast du früher gemacht?"));
+        var asking = await bed.RunAsync("Hallo");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Womit kann ich helfen?"));
+        var done = await bed.RunAsync("Zzgärtner.", Id(asking));
+        bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text(
+            "{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":null,\"country\":null,"
+            + "\"occupation\":\"Zzgärtner\",\"hobby\":null,\"interest\":null,\"workPlace\":null}");
+
+        var body = await PrefillAsync(bed, (await bed.ReadAsync(Id(done))).GetProperty("conversationId").GetGuid());
+
+        Values(body).ShouldBe(["occupation=Zzgärtner"]);
+        bed.PassLlm.PrefillRequests.ShouldHaveSingleItem();
+    }
+
     [TestCase("Zzanderswil", false)]
     [TestCase("Zzbeispielwil", true)]
     public async Task The_postal_code_is_suggested_only_while_the_house_holds_no_other_town(string stored, bool suggested)

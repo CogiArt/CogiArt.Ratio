@@ -7,10 +7,11 @@ using CogiArt.Common.Api.AboutMe;
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
-/// Reads the model's answer strictly: one JSON object with exactly the ten fields, else nothing of it counts. Each value is checked
+/// Reads the model's answer strictly: one JSON object with no key but the ten fields and none twice, else nothing of it counts; a
+/// key left out counts as null. Each value is checked
 /// alone and dropped when it is no choice of the card, no postal code of four or five digits, too long, or a name, town or country
-/// the owner never said. Occupation, pastimes, subjects and work place are lists divided by commas: each part must stand in the
-/// owner's words as whole words, else the field is dropped; a subject that repeats a pastime drops the subjects.
+/// the owner never said. Occupation, pastimes, subjects and work place are lists divided by commas: a part that does not stand in the
+/// owner's words as whole words, holds a digit or no longer fits the field is dropped alone, and so is a subject that repeats a pastime.
 /// </summary>
 public static partial class AboutMeModelAnswer
 {
@@ -44,12 +45,13 @@ public static partial class AboutMeModelAnswer
         {
             using var document = JsonDocument.Parse(Unfenced(content ?? string.Empty), Strict);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.EnumerateObject().Select(field => field.Name).Order().SequenceEqual(Keys.Order()))
+            if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Any(field => !Keys.Contains(field.Name)))
             {
                 return AboutMePrefill.Empty;
             }
 
-            string? Value(string key) => root.GetProperty(key) is { ValueKind: JsonValueKind.String } value ? value.GetString()!.Trim() : null;
+            string? Value(string key) =>
+                root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : null;
             string? Choice(string key, string[] choices) => Value(key) is { } value && choices.Contains(value) ? value : null;
             string? Said(string key, AboutMeKind kind) =>
                 Value(key) is { Length: > 0 } value && value.Length <= AboutMeKinds.MaxLength(kind) && !NoName().IsMatch(value)
@@ -67,7 +69,7 @@ public static partial class AboutMeModelAnswer
                 Said(CountryKey, AboutMeKind.Country),
                 InTheirWords(OccupationKey, AboutMeKind.Occupation),
                 hobby,
-                Repeats(hobby, interest) ? null : interest,
+                Without(interest, hobby),
                 InTheirWords(WorkPlaceKey, AboutMeKind.WorkPlace));
         }
         catch (JsonException)
@@ -78,19 +80,33 @@ public static partial class AboutMeModelAnswer
 
     private static string? Listed(string value, string said, int maxLength)
     {
-        var parts = Parts(value);
-        var joined = string.Join(PartJoin, parts);
-        return parts.Length > 0 && joined.Length <= maxLength && !NoName().IsMatch(joined)
-            && parts.All(part => Regex.IsMatch(said, WordStart + Regex.Escape(part) + WordEnd, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-            ? joined
-            : null;
+        var kept = string.Empty;
+        foreach (var part in Parts(value))
+        {
+            var joined = kept.Length == 0 ? part : kept + PartJoin + part;
+            if (joined.Length <= maxLength && !NoName().IsMatch(part)
+                && Regex.IsMatch(said, WordStart + Regex.Escape(part) + WordEnd, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            {
+                kept = joined;
+            }
+        }
+
+        return kept.Length > 0 ? kept : null;
     }
 
     private static string[] Parts(string value) => value.Split(PartSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(part => part.TrimEnd(FullStop)).Where(part => part.Length > 0).ToArray();
 
-    private static bool Repeats(string? pastimes, string? subjects) =>
-        pastimes is not null && subjects is not null && Parts(pastimes).Intersect(Parts(subjects), StringComparer.OrdinalIgnoreCase).Any();
+    private static string? Without(string? subjects, string? pastimes)
+    {
+        if (subjects is null || pastimes is null)
+        {
+            return subjects;
+        }
+
+        var left = string.Join(PartJoin, Parts(subjects).Where(part => !Parts(pastimes).Contains(part, StringComparer.OrdinalIgnoreCase)));
+        return left.Length > 0 ? left : null;
+    }
 
     private static string Unfenced(string content)
     {

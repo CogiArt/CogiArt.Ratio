@@ -8,7 +8,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
 /// Whether the card at the end of a conversation is worth showing: the pre-fill has a value for a field «About me» holds nothing in,
-/// or the question about job or pastime was answered and one of its two fields is still empty (the model reads them on the click).
+/// or the question about the job was answered while the job is empty, or the one about pastimes while pastimes and subjects are both
+/// empty (the model reads them on the click). An answer after which Ratio stops asking does not count.
 /// The postal code is not looked at, since Ratio never reads the stored one.
 /// </summary>
 public static class AboutMeOffer
@@ -23,16 +24,20 @@ public static class AboutMeOffer
         return fits ? prefill : prefill with { PostalCode = null };
     }
 
-    /// <summary>The fields the answered questions about job and pastime are about.</summary>
+    /// <summary>For each answered question about job or pastime, the fields that must all be empty for it to count.</summary>
     /// <param name="messages">The messages of the conversation, oldest first</param>
-    public static IEnumerable<AboutMeKind> Answered(IReadOnlyList<RunMessageView> messages) => Enumerable.Range(0, messages.Count)
-        .Where(index => AboutMePrefillReader.Answers(AboutMePrefillReader.Speech(messages[index])))
+    public static IEnumerable<AboutMeKind[]> Answered(IReadOnlyList<RunMessageView> messages) => Enumerable.Range(0, messages.Count)
+        .Where(index => AboutMePrefillReader.Answers(AboutMePrefillReader.Speech(messages[index])) && !StopsAsking(messages, index))
         .SelectMany(index => AboutMePrefillReader.AskedBefore(messages, index)?.Kind switch
         {
-            AboutMeKind.Occupation => new[] { AboutMeKind.Occupation, AboutMeKind.WorkPlace },
-            AboutMeKind.Hobby => [AboutMeKind.Hobby, AboutMeKind.Interest],
+            AboutMeKind.Occupation => new AboutMeKind[][] { [AboutMeKind.Occupation] },
+            AboutMeKind.Hobby => [[AboutMeKind.Hobby, AboutMeKind.Interest]],
             _ => [],
         });
+
+    private static bool StopsAsking(IReadOnlyList<RunMessageView> messages, int answer) =>
+        messages.Skip(answer + 1).FirstOrDefault(message => message.Role == RunMessageRole.Assistant)?.Text
+            .Contains(OnboardingQuestions.Stopping, StringComparison.Ordinal) == true;
 
     /// <summary>Whether the conversation says something for a field the house holds nothing in: a value the code reads, a sentence the
     /// memory pass left to «About me» or an answered question about job or pastime, both of which the model reads on the click.</summary>
@@ -44,7 +49,7 @@ public static class AboutMeOffer
         IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts, IReadOnlyList<OwnerFactQuote> left, AboutMeDetails details) =>
         Adds(AboutMePrefillReader.Read(messages, facts), details)
         || (!details.Unreachable
-            && (left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)) || Answered(messages).Any(kind => details.Of(kind) is null)));
+            && (left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)) || Answered(messages).Any(fields => fields.All(kind => details.Of(kind) is null))));
 
     /// <param name="prefill">What the conversation says</param>
     /// <param name="details">What the house holds</param>

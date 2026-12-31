@@ -31,16 +31,51 @@ public class AboutMeOfferTests
     [TestCase("Nein, danke.")]
     [TestCase("Das möchte ich nicht sagen.")]
     [TestCase("Wozu?")]
+    [TestCase("Das reicht.")]
+    [TestCase("Nächste Frage.")]
+    [TestCase("Das ist privat.")]
+    [TestCase("Das geht dich nichts an.")]
+    [TestCase("Das geht Sie nichts an.")]
+    [TestCase("Überspringen wir.")]
+    [TestCase("Genug Fragen.")]
+    [TestCase("Hör auf.")]
+    [TestCase("Schluss.")]
+    [TestCase("Rien.")]
+    [TestCase("Niente.")]
     public void A_skipped_or_declined_question_does_not(string answer) => Offered(JobQuestion, answer).ShouldBeFalse();
 
-    [TestCase(AboutMeKind.Occupation, AboutMeKind.WorkPlace, JobQuestion)]
-    [TestCase(AboutMeKind.Hobby, AboutMeKind.Interest, PastimeQuestion)]
-    public void One_empty_field_of_the_question_is_enough(AboutMeKind first, AboutMeKind second, string question)
+    [Test]
+    public void A_long_run_of_skipping_words_is_read_at_once()
     {
-        Offered(question, "Zzwort", first).ShouldBeTrue();
-        Offered(question, "Zzwort", second).ShouldBeTrue();
-        Offered(question, "Zzwort", first, second).ShouldBeFalse();
+        var answer = "ja" + string.Concat(Enumerable.Repeat(" danke", 26)) + " Zzwort";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        Offered(JobQuestion, answer).ShouldBeTrue();
+
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(2));
     }
+
+    [Test]
+    public void The_question_about_the_job_offers_only_while_the_job_is_empty()
+    {
+        Offered(JobQuestion, "Zzwort", AboutMeKind.WorkPlace).ShouldBeTrue();
+        Offered(JobQuestion, "Zzwort", AboutMeKind.Occupation).ShouldBeFalse();
+    }
+
+    [Test]
+    public void The_question_about_pastimes_offers_only_while_pastimes_and_subjects_are_empty()
+    {
+        Offered(PastimeQuestion, "Zzwort").ShouldBeTrue();
+        Offered(PastimeQuestion, "Zzwort", AboutMeKind.Hobby).ShouldBeFalse();
+        Offered(PastimeQuestion, "Zzwort", AboutMeKind.Interest).ShouldBeFalse();
+    }
+
+    [TestCase(JobQuestion, "Das ist ein grosser Verlust. Die Fragen lassen wir. Womit kann ich helfen?")]
+    [TestCase(FormalJobQuestion, "Die Fragen lassen wir. Womit kann ich Ihnen helfen?")]
+    public void An_answer_after_which_the_questions_stop_offers_nothing(string question, string reply) =>
+        AboutMeOffer.Adds(
+            [.. Conversation(question, "Zzschweres"), new(RunMessageRole.Assistant, reply, [])], [], [],
+            new AboutMeDetails(new Dictionary<AboutMeKind, IReadOnlyList<string>>())).ShouldBeFalse();
 
     [Test]
     public void A_house_that_cannot_be_asked_offers_nothing() =>

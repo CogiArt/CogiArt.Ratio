@@ -286,6 +286,7 @@ public class AboutMePrefillReaderTests
 
         OnboardingQuestions.Current.ShouldNotBeEmpty();
         OnboardingQuestions.Current.ShouldAllBe(question => guide.Contains(question.Fragment, StringComparison.Ordinal));
+        guide.ShouldContain(OnboardingQuestions.Stopping);
         OnboardingQuestions.Earlier.ShouldAllBe(question => !guide.Contains(question.Fragment, StringComparison.Ordinal));
         var numbered = System.Text.RegularExpressions.Regex.Matches(guide, @"^   (\d)\. «(.+)»\r?$", System.Text.RegularExpressions.RegexOptions.Multiline)
             .Select(match => match.Groups[2].Value).ToList();

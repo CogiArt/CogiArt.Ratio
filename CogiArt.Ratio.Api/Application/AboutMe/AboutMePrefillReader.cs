@@ -333,7 +333,7 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"\b(?:nicht|nie|kein\w*|nein|not|never|no|pas|jamais|non)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Negation();
 
-    [GeneratedRegex(@"^(?:(?:weiter|genug|nein|nee|stopp?|halt|überspringen|später|egal|privat|geheim|nichts|ja|ok|okay|danke|bitte|skip|next|enough|thanks|thank you|suivant|assez|merci|avanti|basta|grazie)(?:\s+(?:davon|damit|bitte|danke))?[\s.!]*)+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?:(?:weiter|genug fragen|genug|das reicht|nächste frage|das ist privat|das geht (?:dich|sie) nichts an|hör auf|schluss|rien|niente|nein|nee|stopp?|halt|überspringen wir|überspringen|später|egal|privat|geheim|nichts|ja|ok|okay|danke|bitte|skip|next|enough|thanks|thank you|suivant|assez|merci|avanti|basta|grazie)(?:\s+(?:davon|damit|bitte|danke))?[\s.!]*)+$", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking)]
     private static partial Regex Declining();
 
     [GeneratedRegex(@"\s+")]

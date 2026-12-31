@@ -33,6 +33,9 @@ public static class OnboardingQuestions
     public static IReadOnlyList<OnboardingQuestion> All { get; } = [.. Current, .. Earlier];
 
     // Asked after those or as a follow-up: their answers belong to no field, but the getting to know is not over.
+    /// <summary>The words with which Ratio stops asking after something hard.</summary>
+    public const string Stopping = "Die Fragen lassen wir";
+
     private static readonly string[] Further = ["Welcher Kanton?", "Welcher Bundesstaat?", "Worauf soll ich achten"];
 
     public static bool StillAsks(string message) =>

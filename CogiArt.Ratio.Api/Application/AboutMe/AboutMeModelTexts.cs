@@ -28,7 +28,7 @@ public static class AboutMeModelTexts
         "- workPlace: the town the owner works in, the name alone, never an employer, a street or a building.\n" +
         "\n" +
         "For occupation, hobby, interest and workPlace use only words of the owner, as few as possible, and divide several parts " +
-        "with commas. Every part must stand in the messages exactly as you write it. Leave out, as null, whatever tells about " +
+        "with commas, every part at most a few words. Every part must stand in the messages exactly as you write it. Leave out, as null, whatever tells about " +
         "health, faith, politics, love life, origin, money or other people.\n" +
         "\n" +
         "Take only what the owner clearly says about themselves. Never guess, never complete from your own knowledge, never derive one " +

@@ -6,7 +6,7 @@ namespace CogiArt.Ratio.Api.Domain.Constants;
 public static class AboutMeModelLimits
 {
     public const int MaxInputChars = 12_000;
-    public const int MaxOutputTokens = 300;
+    public const int MaxOutputTokens = 600;
     public const double Temperature = 0;
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 }

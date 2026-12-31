@@ -167,11 +167,7 @@ public sealed class OrchestrationService(
 
         var messages = ConversationWords.Messages(runs);
         var facts = await ConversationWords.FactsAsync(runs, memory, owner.Value, conversationId, cancellationToken);
-        var prefill = AboutMePrefillReader.Read(messages, facts);
-        if (!prefill.IsComplete)
-        {
-            prefill = AboutMePrefillReader.Read(messages, facts, await aboutMeModel.ReadAsync(messages, cancellationToken));
-        }
+        var prefill = AboutMePrefillReader.Read(messages, facts, await aboutMeModel.ReadAsync(messages, cancellationToken));
 
         return await FittingAsync(prefill, cancellationToken);
     }
