@@ -2,7 +2,7 @@
 
 State: Ratio is installed with the server scripts of CogiArt.Common (`common/CogiArt.Common/deploy/server`, README there), which
 bring the unit, the Caddy site, the release switch with rollback, the nightly backup and the restore. CI rehearses this on a
-throwaway Ubuntu machine with the real Ratio (`deploy/test/rehearsal.sh`). Nothing has been installed on a real server.
+throwaway Ubuntu machine with the real Ratio (`deploy/test/rehearsal.sh`).
 
 **Ratio calls only apps on this computer.** On a server it reaches none until its administrator names them (below). The rehearsal checks that a memory entry comes through upgrade,
 backup, restore and rollback.
@@ -199,8 +199,9 @@ ratio-owner --app-connection tools visus
    connection is not ready"**: the line before names `search_web` and `get_warnings` as tools that stay off, because a new yes alone accepts no further
    tool of a connection that was there before. Repeating this step does not help; go on with the third. When the lines before give another
    reason (Visus does not answer, the connection is switched off), solve that first.
-3. The third step accepts the search and the warnings and sets both to "ask". The weather stays allowed without asking. It ends with exit code 4 when Visus
-   does not offer the search or the warnings.
+3. The third step accepts the search and the warnings and sets both to "ask". It ends with exit code 4 when Visus
+   does not offer the search or the warnings, and when it names `get_weather`: a tool whose description Visus changed since it was
+   accepted stays off until the owner accepts it on Ratio's page "Connected apps". An unchanged weather stays allowed without asking.
 
 Do not put the change off: the new Visus does not renew the token of an old connection any more. Without these steps the weather ends too,
 when that token runs out.
@@ -236,7 +237,7 @@ the archive's SHA-256.
 
 Upgrade: `ratio-install-release` with the next archive and the sum of its build run. Before anything is switched it asks
 the new release whether it opens the key ring and the stored secrets (`--check-key-ring`). It installs the app only. Back:
-`ratio-install-release --rollback`. Backup and restore: `ratio-backup`, `ratio-restore <dump> --identity <key> [--files]`.
+`ratio-install-release --rollback`. Backup and restore: `ratio-backup`, `ratio-restore <dump> --identity <key> --files`.
 
 **After an upgrade run setup once more** when `deploy/app.conf` or `deploy/server` changed (a new release says so at the end of its
 installation, once the installed script is new enough; on a server set up before that, run it anyway):
