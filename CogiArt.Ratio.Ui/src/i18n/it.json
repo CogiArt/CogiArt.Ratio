@@ -358,7 +358,7 @@
   "ratio.memory.page.empty": "Ratio non ha ancora memorizzato nulla.",
   "ratio.memory.page.expired": "Scadute",
   "ratio.memory.page.facts": "Le informazioni su di te che hai confermato vanno al tuo fornitore di IA con ogni messaggio a Ratio, al massimo 20. Se la stessa cosa è già sotto ‹Su di me›, vale quella.",
-  "ratio.memory.page.intro": "Qui c’è quello che Ratio ricorda su tua richiesta. Vale solo ciò che accetti. La tua frase è scritta in grande; la versione che riceve il modello linguistico è in «Maggiori dettagli».",
+  "ratio.memory.page.intro": "Qui c’è quello che Ratio ricorda su tua richiesta. Vale solo ciò che accetti. La tua frase è scritta in grande; la versione che riceve il modello linguistico è in «Maggiori dettagli». Per le informazioni su di te, la versione salvata è scritta in grande e la tua frase sotto.",
   "ratio.memory.page.kept-share": "Tenuto il {{percent}} % delle proposte concluse",
   "ratio.memory.page.kept-share-doses-label": "Quota di proposte accettate in base al loro numero nella conversazione",
   "ratio.memory.page.kept-share-kind": "{{kind}}: {{percent}} % tenute",

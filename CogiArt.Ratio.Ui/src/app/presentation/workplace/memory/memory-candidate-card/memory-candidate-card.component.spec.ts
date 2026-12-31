@@ -30,6 +30,31 @@ describe('MemoryCandidateCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, changed, reloaded };
   }
 
+  describe('a proposed fact about the owner', () => {
+    const sentence = 'Ich bin Gärtner und koche gern.';
+    const fact = (proposedText = 'Kocht gern') => memoryCandidate({ isFact: true, proposedText, originQuote: sentence });
+
+    it('leads with the proposed text on the page and keeps the sentence in the folded part', () => {
+      const { element } = render(fact());
+
+      expect(element.querySelector('.ratio-memory-original')?.textContent?.trim()).toBe('Kocht gern');
+      expect(element.querySelector('details .ratio-memory-version .ratio-memory-quote')?.textContent?.trim()).toBe(sentence);
+      expect(element.querySelector('.ratio-memory-card')?.getAttribute('aria-label')).toBe('Kocht gern');
+    });
+
+    it('keeps the sentence large while the text is still to be written', () => {
+      const { element } = render(fact(''));
+
+      expect(element.querySelector('.ratio-memory-original')?.textContent).toContain(sentence);
+    });
+
+    it('keeps the sentence alone under a run', () => {
+      const { element } = render(fact(), false);
+
+      expect(element.querySelector('.ratio-memory-original')?.textContent).toBe(sentence);
+    });
+  });
+
   // The paragraph keeps its white space, so a blank from the template would show as an indent of the first line.
   it('starts the quote under a run without a blank', () => {
     const candidate = memoryCandidate();

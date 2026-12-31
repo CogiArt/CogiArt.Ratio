@@ -137,6 +137,15 @@ describe('OverviewPageComponent', () => {
     expect(element().querySelector('.tile-suggestions .row-title')?.textContent?.trim()).toBe('Antworte immer kurz.');
   });
 
+  it('names a proposed fact about the owner by its stored text, so two of one sentence differ', () => {
+    render([], memoryOverview([], [
+      memoryCandidate({ id: 'one', isFact: true, proposedText: 'Ist Gärtner' }),
+      memoryCandidate({ id: 'two', isFact: true, proposedText: 'Kocht gern' }),
+    ]));
+
+    expect([...element().querySelectorAll('.tile-suggestions .row-title')].map((title) => title.textContent?.trim()).sort()).toEqual(['Ist Gärtner', 'Kocht gern']);
+  });
+
   it('adds the shown guesses of the weekly reading to the proposals and says where they are', () => {
     render();
     TestBed.inject(MemoryService).heardGuesses(2);

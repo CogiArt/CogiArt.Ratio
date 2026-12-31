@@ -1,7 +1,19 @@
-@let cardLabel = onPage() ? ('ratio.memory.version' | translate) + ' ' + item().text : item().originQuote;
+@let factLeads = !!item().isFact && !editing();
+@let cardLabel = item().isFact ? item().text : onPage() ? ('ratio.memory.version' | translate) + ' ' + item().text : item().originQuote;
 
 <ng-template #body>
-  <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ item().originQuote }}</p>
+  @if (factLeads) {
+    <p class="ratio-memory-original ratio-memory-text">{{ item().text }}</p>
+    <details class="ratio-memory-more">
+      <summary>{{ 'ratio.memory.more' | translate }}</summary>
+      <p class="ratio-memory-version">
+        <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
+        <span class="ratio-memory-quote">{{ item().originQuote }}</span>
+      </p>
+    </details>
+  } @else {
+    <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ item().originQuote }}</p>
+  }
   @if (editing()) {
     <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-kind-' + cardId()">{{ 'ratio.memory.kind.label' | translate }}</label>
     <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-item-kind-' + cardId()" (change)="onKind($event)">
@@ -47,7 +59,7 @@
     ></textarea>
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-item-count-' + cardId()">{{ draft().length }} / {{ maxChars }}</p>
     <p class="ratio-memory-hint" [attr.id]="'ratio-memory-item-hint-' + cardId()">{{ (item().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
-  } @else if (onPage()) {
+  } @else if (onPage() && !factLeads) {
     <details class="ratio-memory-more">
       <summary>{{ 'ratio.memory.more' | translate }}</summary>
       <p class="ratio-memory-version">

@@ -26,6 +26,35 @@ describe('MemoryItemCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
+  describe('a fact about the owner', () => {
+    const sentence = 'Ich bin Gärtner und koche gern.';
+    const fact = () => memoryItem({ isFact: true, text: 'Kocht gern', originQuote: sentence });
+    const texts = (element: HTMLElement) => ({
+      lead: element.querySelector('.ratio-memory-original')?.textContent?.trim(),
+      quote: element.querySelector('.ratio-memory-version .ratio-memory-quote')?.textContent?.trim(),
+      name: element.querySelector('.ratio-memory-card')?.getAttribute('aria-label'),
+    });
+
+    it.each([
+      ['on the page', false],
+      ['under a run', true],
+    ])('leads with the stored text %s and keeps the sentence in the folded part', (_, undo) => {
+      const { element } = render(fact(), undo);
+
+      expect(texts(element)).toEqual({ lead: 'Kocht gern', quote: sentence, name: 'Kocht gern' });
+      expect(element.querySelector('details .ratio-memory-version .ratio-memory-original-label')?.textContent).toBe('ratio.memory.original');
+    });
+
+    it('shows the sentence large again while the text is edited', () => {
+      const { fixture, element } = render(fact());
+      (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(element.querySelector('.ratio-memory-original')?.textContent).toContain(sentence);
+      expect((element.querySelector('.ratio-memory-edit') as HTMLTextAreaElement).value).toBe('Kocht gern');
+    });
+  });
+
   it('says on the card after a command that the entry can go to the AI provider with every message, not on the page', () => {
     expect(render(memoryItem(), true).element.querySelector('.ratio-memory-goes-along')?.textContent).toContain('ratio.memory.goes-along');
     expect(render(memoryItem()).element.querySelector('.ratio-memory-goes-along')).toBeNull();

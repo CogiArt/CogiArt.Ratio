@@ -3,7 +3,8 @@
 /**
  * A memory candidate as a card. Under a run it shows only the owner's sentence with the buttons yes and no (a pasted command also its
  * pasted text; Change only when the entry cannot be kept as it is) and says that it can go to the AI provider, for a project or decision that the owner's sentence goes too. On the memory page it shows the kind, the English text for the model, folded (or, for a
- * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it, and the owner's
+ * pasted command whose text was too long, the request to write it), always the owner's original sentence beside it (a fact about the owner, stored in the owner's language,
+ * leads with its text and folds the sentence in; its editor shows the sentence again), and the owner's
  * buttons Keep, Change (an editor whose text is stored exactly as written; opened by the button it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Reject; a rejected or expired candidate offers only Delete. A waiting card that names an earlier entry which is still there shows that entry and asks one question, whether only the new one holds (under a run with the earlier sentence), and offers only the new one (the earlier one is withdrawn), keep both, and not the new one; its editor offers the first two in place of Save. When the named entry is gone, the card does not ask and whatever keeps the new one withdraws nothing. The
  * card sends the decision itself and emits the new overview; a refusal shows its text on the card, and when the item a change proposal replaces changed meanwhile the proposal lapses on the server (Expired): the card says so, reads the overview again and emits it as reloaded, and the parent then drops it from its waiting cards (the memory page lists it as expired).
  * @param candidate - The candidate shown
@@ -31,7 +32,7 @@
  * @param canSave - True when the text is not empty and an anchored kind has one to eight valid keywords
  * @param busy - True while a decision is on its way
  * @param errorKey - The i18n key of the last refusal, or null
- * @param cardLabel - The accessible name of the card and part of the name of each of its buttons (built in the template): on the memory page the proposed text, marked as the version for the model, else the owner's sentence
+ * @param cardLabel - The accessible name of the card and part of the name of each of its buttons (built in the template): on the memory page the proposed text (marked as the version for the model unless it is a fact about the owner), else the owner's sentence
  */
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal } from '@angular/core';

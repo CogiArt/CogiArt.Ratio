@@ -2,7 +2,8 @@
 
 /**
  * A stored memory item as a card, used under a run (items stored by the owner's command) and on the memory page: the kind, the stored
- * text, always the owner's original sentence beside it, since when it applies; an active item offers Change (an
+ * text, always the owner's original sentence beside it (a fact about the owner, stored in the owner's language, leads with the
+ * stored text and folds the sentence in; its editor shows the sentence again), since when it applies; an active item offers Change (an
  * editor whose text is stored exactly as written; it takes the focus, Escape or Cancel closes it and gives the focus back to Change) and Withdraw (labelled Undo under a run), a withdrawn item offers Delete. The card
  * sends the change itself and emits the new overview; a refusal shows its text on the card.
  * @param item - The item shown
@@ -21,7 +22,7 @@
  * @param canSave - True when the text is not empty and an anchored kind has one to eight valid keywords
  * @param busy - True while a change is on its way
  * @param errorKey - The i18n key of the last refusal, or null
- * @param cardLabel - The accessible name of the card and part of the name of each of its buttons (built in the template): on the memory page the stored text, marked as the version for the model, under a run the owner's sentence
+ * @param cardLabel - The accessible name of the card and part of the name of each of its buttons (built in the template): the stored text of a fact about the owner; else on the memory page the stored text, marked as the version for the model, and under a run the owner's sentence
  */
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, output, signal } from '@angular/core';

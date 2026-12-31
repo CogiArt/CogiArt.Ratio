@@ -358,7 +358,7 @@
   "ratio.memory.page.empty": "Ratio has not remembered anything yet.",
   "ratio.memory.page.expired": "Expired",
   "ratio.memory.page.facts": "Confirmed details about you go to your AI provider with every message to Ratio, 20 at most. If the same already stands under ‹About me›, that one counts.",
-  "ratio.memory.page.intro": "This is what Ratio remembers because you asked. Only what you accept applies. Your sentence is shown large; the version the language model gets is under «More about this».",
+  "ratio.memory.page.intro": "This is what Ratio remembers because you asked. Only what you accept applies. Your sentence is shown large; the version the language model gets is under «More about this». For details about you, the stored version is shown large and your sentence below it.",
   "ratio.memory.page.kept-share": "Kept {{percent}} % of the closed proposals",
   "ratio.memory.page.kept-share-doses-label": "Share of kept proposals by their number in a conversation",
   "ratio.memory.page.kept-share-kind": "{{kind}}: {{percent}} % kept",

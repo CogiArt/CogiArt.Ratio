@@ -1,7 +1,12 @@
-@let cardLabel = onPage() && hasText() ? ('ratio.memory.version' | translate) + ' ' + candidate().proposedText.trim() : candidate().originQuote;
+@let factLeads = onPage() && !!candidate().isFact && hasText() && !editing();
+@let cardLabel = onPage() && hasText() ? (candidate().isFact ? '' : ('ratio.memory.version' | translate) + ' ') + candidate().proposedText.trim() : candidate().originQuote;
 
 <ng-template #body>
-  <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ candidate().originQuote }}</p>
+  @if (factLeads) {
+    <p class="ratio-memory-original ratio-memory-text">{{ candidate().proposedText }}</p>
+  } @else {
+    <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ candidate().originQuote }}</p>
+  }
   @if (heardQuote()) {
     <p class="ratio-memory-hint ratio-memory-heard">{{ 'ratio.memory.heard-quote' | translate }}</p>
   }
@@ -54,8 +59,13 @@
     <details class="ratio-memory-more">
       <summary>{{ 'ratio.memory.more' | translate }}</summary>
       <p class="ratio-memory-version">
-        <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;
-        <span class="ratio-memory-text">{{ candidate().proposedText }}</span>
+        @if (factLeads) {
+          <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
+          <span class="ratio-memory-quote">{{ candidate().originQuote }}</span>
+        } @else {
+          <span class="ratio-memory-version-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;
+          <span class="ratio-memory-text">{{ candidate().proposedText }}</span>
+        }
       </p>
     </details>
   } @else if (hasText() && pasted()) {

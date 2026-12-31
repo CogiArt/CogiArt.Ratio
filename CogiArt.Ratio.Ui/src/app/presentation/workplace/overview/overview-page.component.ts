@@ -7,7 +7,7 @@
  * conversations is told on the waiting card alone), and the card of the model while none is set up or it could not be read. Below them
  * stand today's offer of help (ratio-promise-offer), hidden while a conversation waits for the owner's yes, and the list "Still open"
  * (ratio-open-items), then the latest conversations and the waiting proposals (the latter only while there is a proposal or a shown
- * guess, or the memory could not be read; a proposal is named by the owner's own sentence), each row leading to its item, and last the cards of the remembered items and of a ready
+ * guess, or the memory could not be read; a proposal is named by the owner's own sentence, a fact about the owner by its proposed text), each row leading to its item, and last the cards of the remembered items and of a ready
  * model. The number of proposals also holds the shown guesses of the weekly reading, which have no rows here. While nothing is there,
  * a line above names the next step: the AI access, else a question. The conversations are the ones the frame keeps loaded (the server
  * holds them in memory only, so there is no chart over days); each card shows its own loading, error and retry. When the focused
@@ -274,7 +274,7 @@ export class OverviewPageComponent {
       id: candidate.id,
       icon: OVERVIEW_ICONS.suggestions,
       iconLabel: this.translate.instant(MEMORY_KIND_KEYS[candidate.kind]),
-      title: candidate.originQuote,
+      title: (candidate.isFact && candidate.proposedText.trim()) || candidate.originQuote,
       time: this.timeOf(candidate.createdUtc),
       path: MEMORY_URL,
     };
