@@ -201,7 +201,7 @@ export class BarPageComponent implements OnInit {
   }
 
   onEscape(): void {
-    this.spoken.silence();
+    this.spoken.silenceByPerson();
     this.answerShown.set(false);
     this.shell.escape();
   }
@@ -236,7 +236,7 @@ export class BarPageComponent implements OnInit {
     }
 
     if (this.handOver.routeSend()) {
-      this.spoken.silence();
+      this.spoken.silenceByPerson();
       this.errorKey.set(null);
       return;
     }
@@ -306,7 +306,7 @@ export class BarPageComponent implements OnInit {
   }
 
   private stopHeard(): void {
-    this.spoken.silence();
+    this.spoken.silenceByPerson();
     if (this.busy()) this.stopAsked = true;
     else if (this.watch.working() && this.lastRunId !== null) this.cancelRun(this.lastRunId);
   }

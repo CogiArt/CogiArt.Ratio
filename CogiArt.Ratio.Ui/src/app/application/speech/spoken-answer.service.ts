@@ -14,8 +14,8 @@
  * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. While an official warning is
  * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. An announcement added this way
  * is said to its end even when its card is settled meanwhile, and the answer comes after it. A warning counts as said only when it was
- * played to its end: one that was not heard is marked (UnheardWarningsService) and read again with the later words, one that was stopped
- * is read again without a mark. This service never decides a
+ * played to its end: one that was not is read again with the later words and marked (UnheardWarningsService), unless the person
+ * ended the voice. Who ended it is said where it happens (silenceByPerson, stoppedByPerson); an end nobody claims marks. This service never decides a
  * confirmation. owed is true from the send until the answer was handed to the voice (also while a card waits, and while a reading
  * without a click is still starting); the spoken conversation keeps the microphone closed meanwhile. After conversationBegins the
  * voice was stopped by the mode, so the next utterance is read without the audio of the send.
@@ -68,7 +68,8 @@ export class SpokenAnswerService {
   private readonly saidWarnings = new Set<string>();
   /** Those handed to the voice whose end is not known yet. */
   private readonly warningsUnderway = new Set<string>();
-  private readonly missedWarnings = new Set<string>();
+  /** Who ended what is read now. */
+  private ending = { byPerson: false };
   private readonly translate: Translate = (key, params) => this.translator.instant(key, params) as string;
   private following: Subscription | null = null;
   private armed = false;
@@ -92,7 +93,10 @@ export class SpokenAnswerService {
     const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
       if (message.type === KcShellMessageType.FOLDED) this.silence();
     });
-    merge(this.channel.signedOut, this.channel.cleared, this.channel.closed, this.channel.speaking, this.channel.recordingStarted)
+    merge(this.channel.signedOut, this.channel.cleared, this.channel.recordingStarted)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.silenceByPerson());
+    merge(this.channel.closed, this.channel.speaking)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.silence());
     this.channel.cardSettled.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -120,6 +124,7 @@ export class SpokenAnswerService {
   }
 
   prepare(): void {
+    this.stoppedByPerson();
     this.drop();
     this.output.prepare();
     this.armed = this.output.enabled();
@@ -129,6 +134,7 @@ export class SpokenAnswerService {
   }
 
   conversationBegins(): void {
+    this.stoppedByPerson();
     this.primed = false;
   }
 
@@ -182,6 +188,18 @@ export class SpokenAnswerService {
       });
   }
 
+  /** The person ended the voice: a stop, a new question, a new conversation. Every other end calls silence. */
+  silenceByPerson(): void {
+    this.stoppedByPerson();
+    this.silence();
+  }
+
+  /** For a voice the library stops itself on a command of the person: called in the same step, it counts for what was read until now. */
+  stoppedByPerson(): void {
+    this.ending.byPerson = true;
+    this.ending = { byPerson: false };
+  }
+
   silence(): void {
     this.drop();
     this.output.stop();
@@ -193,7 +211,6 @@ export class SpokenAnswerService {
     this.announced.clear();
     this.saidWarnings.clear();
     this.warningsUnderway.clear();
-    this.missedWarnings.clear();
     this.armed = false;
     this.primed = false;
     this.announcing = false;
@@ -228,40 +245,31 @@ export class SpokenAnswerService {
     if (lines.length === 0) return undefined;
     const ids = lines.map(warningLineId);
     if (!this.audible()) {
-      if (this.output.enabled()) this.miss(run.id, ids);
+      if (this.output.enabled()) this.unheard.missed(run.id);
       return undefined;
     }
     const handed = this.say(spokenWarnings(lines, this.translate, this.language()).join(' '), false);
     this.warning = true;
     ids.forEach((id) => this.warningsUnderway.add(id));
     const generation = this.generation;
+    const ending = this.ending;
     void this.output.whenHeard().then((heard) => {
       if (heard === 'played') this.unheard.played(run.id);
       if (generation === this.generation) {
         ids.forEach((id) => this.warningsUnderway.delete(id));
         if (heard === 'played') ids.forEach((id) => this.saidWarnings.add(id));
       }
-      if (heard === 'unheard') this.miss(run.id, generation === this.generation ? ids : []);
+      // A recording of this window stops the voice in the library, before anything here can say so.
+      const endedByPerson = heard === 'stopped' && (ending.byPerson || this.recordsHere());
+      if (heard !== 'played' && !endedByPerson) this.unheard.missed(run.id);
     });
     return handed;
   }
 
-  private miss(runId: string, ids: readonly string[]): void {
-    ids.forEach((id) => this.missedWarnings.add(id));
-    this.unheard.missed(runId);
-  }
-
-  /** What was missed and is no longer marked was read by the button meanwhile; while the button reads, nothing is added. */
+  /** Without what the button read or is reading; what is said next then follows that reading. */
   private unsaid(run: RunView): readonly CallLine[] {
-    if (this.unheard.reading(run.id)) {
-      this.warning = true;
-      return [];
-    }
-    if (!this.unheard.runs().has(run.id)) {
-      this.missedWarnings.forEach((id) => this.saidWarnings.add(id));
-      this.missedWarnings.clear();
-    }
-    return unsaidWarningLines(run, new Set([...this.saidWarnings, ...this.warningsUnderway]));
+    if (this.unheard.reading(run.id)) this.warning = true;
+    return unsaidWarningLines(run, new Set([...this.saidWarnings, ...this.warningsUnderway, ...this.unheard.readByButton(run.id)]));
   }
 
   private language(): string {

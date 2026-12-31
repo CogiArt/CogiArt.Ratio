@@ -271,8 +271,10 @@ export class RequestComposerComponent {
   }
 
   toggleConversation(): void {
-    if (this.conversation.active()) this.conversation.end();
-    else if (this.noticeAsked()) this.noticeAsked.set(false);
+    if (this.conversation.active()) {
+      this.conversation.end();
+      this.spokenAnswer?.stoppedByPerson();
+    } else if (this.noticeAsked()) this.noticeAsked.set(false);
     else if (!this.conversationNotice.read()) this.noticeAsked.set(true);
     else this.beginConversation();
   }
@@ -304,7 +306,7 @@ export class RequestComposerComponent {
     }
 
     const answering = this.relay.busy();
-    this.conversation.stopAnswer();
+    this.stopConversationAnswer();
     if (this.waiting() || !answering) this.stopRequested.emit();
   }
 
@@ -347,8 +349,9 @@ export class RequestComposerComponent {
     this.conversationActive.emit(active);
   }
 
+  /** Only on a command of the person or when their recording begins. */
   silenceVoice(): void {
-    if (this.spokenAnswer) this.spokenAnswer.silence();
+    if (this.spokenAnswer) this.spokenAnswer.silenceByPerson();
     else this.voice.stop();
   }
 
@@ -421,8 +424,13 @@ export class RequestComposerComponent {
     else if (command.key === 'silence') this.stopVoice();
   }
 
+  private stopConversationAnswer(): void {
+    this.conversation.stopAnswer();
+    this.spokenAnswer?.stoppedByPerson();
+  }
+
   private stopVoice(): void {
-    if (this.conversation.active()) this.conversation.stopAnswer();
+    if (this.conversation.active()) this.stopConversationAnswer();
     else this.silenceVoice();
   }
 
@@ -496,7 +504,8 @@ export class RequestComposerComponent {
 
   /** Puts the closed segments of a text from elsewhere behind the owner's words. */
   receive(received: readonly RequestSegment[]): void {
-    this.silenceVoice();
+    if (this.spokenAnswer) this.spokenAnswer.silence();
+    else this.voice.stop();
     this.field().awaitEnterRelease();
     this.segments.update((segments) => [...messageSegments(segments, this.field().takeSubmission()), ...received]);
     this.draft.set('');

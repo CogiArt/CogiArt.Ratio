@@ -21,6 +21,7 @@ import { beforeInput, inputEvent } from '../testing/input-events.testing';
 import { ratioTestProviders } from '../testing/ratio-test-providers.testing';
 import { composerOf } from '../testing/request-composer.testing';
 import { answeredRun, RUN_A, waitingRun, workingRun } from '../testing/run-fixtures.testing';
+import { warningLine } from '../testing/warning-fixtures.testing';
 import { BarPageComponent } from './bar/bar-page.component';
 import { MainPageComponent } from './workplace/main/main-page.component';
 
@@ -93,6 +94,42 @@ describe.each([
     tickPolls(answeredRun(RUN_A, 1, 'Here you go.'));
 
     expect(output.said()).toEqual([]);
+  });
+
+  describe('while a warning is read', () => {
+    const readWarning = (): void => {
+      let stopped: (heard: 'stopped') => void = () => undefined;
+      output.whenHeard.mockReturnValue(new Promise((resolve) => (stopped = resolve)));
+      output.stop.mockImplementation(() => stopped('stopped'));
+      send();
+      tickPolls({ ...waitingRun(RUN_A, 1), calls: [warningLine('WarningsFailed')] });
+      output.speaking.set(true);
+      refresh();
+    };
+
+    it.each<[string, () => void]>([
+      ['the button that stops the voice', () => (element.querySelector('#ratio-chat-voice-stop') as HTMLButtonElement).click()],
+      ['Escape', () => composerOf(fixture).onEscape()],
+      ['a recording', () => void composerOf(fixture).speech.toggle()],
+    ])('does not mark it as unheard when the person ends it by %s', async (_way, end) => {
+      readWarning();
+
+      end();
+      refresh();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(output.stop).toHaveBeenCalled();
+      expect(channel.announceWarningUnheard).not.toHaveBeenCalled();
+    });
+
+    it('marks it as unheard when the page goes away', async () => {
+      readWarning();
+
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+    });
   });
 
   it('stops the voice and drops the answer when a recording begins', () => {

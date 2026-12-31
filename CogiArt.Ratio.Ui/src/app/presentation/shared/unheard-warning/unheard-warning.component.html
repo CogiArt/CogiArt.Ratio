@@ -2,7 +2,7 @@
   <p class="ratio-unheard">
     <span>{{ keys.warningUnheard | translate }}</span>
     @if (unheard.readable()) {
-      <button type="button" class="btn btn-secondary" [disabled]="unheard.microphoneOpen() && !unheard.reading(run().id)" (click)="unheard.toggle(run())">{{ (unheard.reading(run().id) ? keys.stop : keys.readWarning) | translate }}</button>
+      <button type="button" class="btn btn-secondary" [disabled]="unheard.microphoneOpen() && !unheard.reading(run().id)" (click)="unheard.toggle(run)">{{ (unheard.reading(run().id) ? keys.stop : keys.readWarning) | translate }}</button>
     }
   </p>
 }

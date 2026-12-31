@@ -57,7 +57,7 @@ describe('the conversation button of the request composer', () => {
     escaped = vi.fn<() => void>();
     sent = vi.fn<() => void>();
     conversationEnds = vi.fn<() => void>();
-    const answers = { watchRecording: vi.fn(), watchConversation: (asked: () => boolean) => (talks = asked), silence: vi.fn(), conversationBegins: vi.fn(), conversationEnds };
+    const answers = { watchRecording: vi.fn(), watchConversation: (asked: () => boolean) => (talks = asked), silenceByPerson: vi.fn(), stoppedByPerson: vi.fn(), conversationBegins: vi.fn(), conversationEnds };
     const host: ConversationHost = { busy, cardOpen, send: () => true, stopRun };
     TestBed.configureTestingModule({
       imports: [RequestComposerComponent],

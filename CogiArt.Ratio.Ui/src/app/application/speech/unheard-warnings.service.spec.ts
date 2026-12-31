@@ -116,7 +116,7 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
   it('reads only the warning in the click itself, tells the other windows, and forgets it once it was played', async () => {
     channel.warningUnheard.next(RUN_A);
 
-    service.toggle(run);
+    service.toggle(() => run);
     expect(synthesised).toEqual([FAILED]);
     expect(service.reading(RUN_A)).toBe(true);
     TestBed.tick();
@@ -132,16 +132,28 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
     expect(channel.announceSpeakingEnded).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the hint when a further warning came to the run while the button read the first', async () => {
+    channel.warningUnheard.next(RUN_A);
+    let shown = run;
+    service.toggle(() => shown);
+    shown = { ...run, calls: [...run.calls, warningLine('WarningsNone', [], 2)] };
+    end?.('played');
+    await settle();
+
+    expect(service.shown(RUN_A)).toBe(true);
+    expect(channel.announceWarningPlayed).not.toHaveBeenCalled();
+  });
+
   it('keeps the hint when the reading was not heard or was stopped by a second click', async () => {
     channel.warningUnheard.next(RUN_A);
-    service.toggle(run);
+    service.toggle(() => run);
     end?.('unheard');
     voice.stop();
     await settle();
     expect(service.shown(RUN_A)).toBe(true);
 
-    service.toggle(run);
-    service.toggle(run);
+    service.toggle(() => run);
+    service.toggle(() => run);
     await settle();
     expect(service.reading(RUN_A)).toBe(false);
     expect(service.shown(RUN_A)).toBe(true);
@@ -156,7 +168,7 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
     ['the panel was closed', () => channel.closed.next()],
   ])('stops its reading when %s', async (_name, happens) => {
     channel.warningUnheard.next(RUN_A);
-    service.toggle(run);
+    service.toggle(() => run);
     TestBed.tick();
 
     happens();
@@ -180,20 +192,20 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
   it('never speaks into an open microphone, in another window or in this one', () => {
     channel.warningUnheard.next(RUN_A);
     channel.recordingStarted.next(RECORDER);
-    service.toggle(run);
+    service.toggle(() => run);
     channel.recordingEnded.next(RECORDER);
     service.watchRecording(() => true);
-    service.toggle(run);
+    service.toggle(() => run);
     expect(synthesised).toEqual([]);
 
     service.watchRecording(() => false);
-    service.toggle(run);
+    service.toggle(() => run);
     expect(synthesised).toEqual([FAILED]);
   });
 
   it('tells the other windows that it stopped when the window is closed while it reads', () => {
     channel.warningUnheard.next(RUN_A);
-    service.toggle(run);
+    service.toggle(() => run);
     TestBed.tick();
 
     window.dispatchEvent(new Event('pagehide'));

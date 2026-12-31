@@ -8,7 +8,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { ratioTestProviders } from '../../testing/ratio-test-providers.testing';
-import { answeredRun, CARD_A, CARD_B, RUN_A, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
+import { answeredRun, CARD_A, CARD_B, RUN_A, RUN_B, waitingRun, workingRun } from '../../testing/run-fixtures.testing';
 import { officialWarning, warningLine } from '../../testing/warning-fixtures.testing';
 import { POLL_INTERVAL_MS } from '../../domain/constants/run.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
@@ -294,6 +294,7 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
     it('are neither marked nor counted as read when the person stops the voice', async () => {
       await sendAndWait();
       TestBed.inject(SpeechOutputController).stop();
+      service.stoppedByPerson();
       await settle();
 
       expect(unheard.runs().size).toBe(0);
@@ -301,6 +302,105 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
       await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
       await hearToTheEnd();
       expect(heard()).toBe(`${WARNINGS} ${ANSWER}`);
+    });
+
+    it.each<[string, () => void]>([
+      ['a stop of the person', () => service.silenceByPerson()],
+      ['the next question', () => service.prepare()],
+      ['a recording in another window', () => channel.recordingStarted.next('11111111-1111-4111-8111-111111111111')],
+      ['a new conversation', () => channel.cleared.next()],
+      ['a sign-out', () => channel.signedOut.next()],
+      [
+        'a recording that begins here, which stops the voice itself',
+        () => {
+          service.watchRecording(() => true);
+          TestBed.inject(SpeechOutputController).stop();
+        },
+      ],
+    ])('are not marked after %s', async (_name, end) => {
+      await warningIsRead();
+      end();
+      await settle();
+
+      expect(unheard.runs().size).toBe(0);
+    });
+
+    it.each<[string, () => void]>([
+      ['another window speaks', () => channel.speaking.next()],
+      ['the panel is closed', () => channel.closed.next()],
+      ['the page leaves the conversation', () => service.silence()],
+      ['the voice stops because the app is no longer in front', () => TestBed.inject(SpeechOutputController).stop()],
+      ['the warning of another run is read by its button', () => unheard.toggle(() => ({ ...answeredRun(RUN_B, 1, ANSWER), calls }))],
+    ])('are marked when %s while they are read', async (_name, end) => {
+      await warningIsRead();
+      end();
+      await settle();
+
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+      expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+    });
+
+    it('are marked when the button of another run cuts off the answer that begins with them', async () => {
+      service.prepare();
+      service.follow(RUN_A);
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      unheard.toggle(() => ({ ...answeredRun(RUN_B, 1, ANSWER), calls }));
+      await settle();
+
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+    });
+
+    it('are marked when the run can no longer be asked for while they are read', async () => {
+      await warningIsRead();
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      http.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
+      await settle();
+
+      expect(playback.current()).toBeUndefined();
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+    });
+
+    it('are not covered by an earlier stop of the person', async () => {
+      await warningIsRead();
+      service.stoppedByPerson();
+      await sendAndWait();
+      channel.speaking.next();
+      await settle();
+
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+    });
+
+    describe('while the button reads the first one and the answer brings a second one', () => {
+      const LATER = 'The later warnings.';
+      const later = warningLine('WarningsFailed', null, 2);
+      const secondComes = async (): Promise<void> => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', { 'ratio.call-line.warnings-failed': LATER }, true);
+        await sendAndWait();
+        playback.block();
+        await settle();
+        unheard.toggle(() => ({ ...waitingRun(RUN_A, 1, CARD_A), calls }));
+        await settle();
+        await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls: [...calls, later] });
+      };
+
+      it('reads the second one, then the answer', async () => {
+        await secondComes();
+        await hearToTheEnd();
+
+        expect(heard()).toBe(`${WARNINGS} ${LATER} ${ANSWER}`);
+        expect(unheard.runs().size).toBe(0);
+      });
+
+      it('leaves the run marked when the second one is not heard', async () => {
+        await secondComes();
+        while (!heard().includes(ON_SCREEN)) await endPiece();
+        playback.block();
+        await settle();
+
+        expect(heard()).toBe(WARNINGS);
+        expect(unheard.runs().has(RUN_A)).toBe(true);
+      });
     });
 
     it('are read once when they were heard before the answer', async () => {
@@ -319,7 +419,7 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
       await sendAndWait();
       playback.block();
       await settle();
-      unheard.toggle(run);
+      unheard.toggle(() => run);
       await settle();
       await hearToTheEnd();
       expect(heard()).toBe(WARNINGS);
@@ -334,7 +434,7 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
       await sendAndWait();
       playback.block();
       await settle();
-      unheard.toggle({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+      unheard.toggle(() => ({ ...waitingRun(RUN_A, 1, CARD_A), calls }));
       await settle();
       await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
       await hearToTheEnd();

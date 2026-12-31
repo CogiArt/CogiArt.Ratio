@@ -223,6 +223,29 @@ describe('SpokenAnswerService', () => {
     quiet();
   });
 
+  it.each<[string, () => void]>([
+    [
+      'the hosted window is hidden',
+      () => {
+        visibility = 'hidden';
+        document.dispatchEvent(new Event('visibilitychange'));
+      },
+    ],
+    ['the shell folds the bar', () => bridge.post({ type: 'folded' } as never)],
+  ])('marks a warning that is read when %s', async (_name, end) => {
+    setup(true);
+    let stopped: (heard: 'stopped') => void = () => undefined;
+    output.whenHeard.mockReturnValue(new Promise((resolve) => (stopped = resolve)));
+    output.stop.mockImplementation(() => stopped('stopped'));
+    send();
+    poll({ ...waitingRun(RUN_A, 1, CARD_A), calls: [warningLine('WarningsFailed')] });
+
+    end();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+  });
+
   it('says nothing while the recording of this window is not idle', () => {
     setup();
     let recording = true;

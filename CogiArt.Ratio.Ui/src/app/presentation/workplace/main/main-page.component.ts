@@ -319,7 +319,7 @@ export class MainPageComponent {
   /** Only a close that leaves no conversation behind goes on to send; one that finds a conversation shows it and keeps the preview. */
   private closeForHelp(preview: HelpPreview): void {
     if (this.help.preview() !== preview || this.helpBlocked()) return;
-    this.spoken.silence();
+    this.spoken.silenceByPerson();
     this.sendingHelp.set(true);
     this.conversation.close([], () => {
       this.log().follow();
@@ -372,21 +372,21 @@ export class MainPageComponent {
   }
 
   private stopHeard(): void {
-    this.spoken.silence();
+    this.spoken.silenceByPerson();
     if (this.busy()) this.stopAsked = true;
     else if (this.working()) this.conversation.cancel();
   }
 
   cancel(): void {
     if (this.openingHeld()) return;
-    this.spoken.silence();
+    this.spoken.silenceByPerson();
     this.conversation.cancel();
   }
 
   /** A deleted conversation leaves this page and the other windows at once. */
   forget(conversationId: string): void {
     if (!this.runs().some((run) => run.id === conversationId)) return;
-    this.spoken.silence();
+    this.spoken.silenceByPerson();
     this.conversation.reset();
     this.channel.announceCleared();
   }
@@ -409,7 +409,7 @@ export class MainPageComponent {
   }
 
   private closeConversation(): void {
-    this.spoken.silence();
+    this.spoken.silenceByPerson();
     this.conversation.close([], () => {
       this.log().follow();
       this.channel.announceCleared();
