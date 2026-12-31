@@ -2,7 +2,8 @@
 
 /**
  * Stand-in for the voice of CogiArt.Common (SpeechOutputController) in specs: nothing is synthesised or played, what the app asked
- * the voice to say is recorded (an answer in one piece per utterance, a read text) and stop calls are counted.
+ * the voice to say is recorded (an answer in one piece per utterance, a read text) and stop calls are counted. Nothing ever speaks, so
+ * nothing can be added to it.
  */
 import { signal } from '@angular/core';
 import { SpeechAnswerEvent, SpeechOutputController } from '@cogiart/common/speech';
@@ -29,6 +30,7 @@ export function fakeSpeechOutput(spokenReplies = true) {
       if (event.kind === 'text') buffer += event.text;
       if (event.kind === 'end') spoken.push(buffer);
     }),
+    append: vi.fn(() => false),
     readAutomatically: vi.fn((_key: string, text: string) => {
       read.push(text);
       return Promise.resolve(true);

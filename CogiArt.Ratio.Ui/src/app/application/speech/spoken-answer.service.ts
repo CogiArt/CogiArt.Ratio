@@ -11,7 +11,8 @@
  * voice and drops the run: a new send, a recording (here or in another window), leaving, sign-out, a new conversation, a closed
  * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
- * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. This service never decides a
+ * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. While an official warning is
+ * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. This service never decides a
  * confirmation. owed is true from the send until the answer was handed to the voice (also while a card waits, and while a reading
  * without a click is still starting); the spoken conversation keeps the microphone closed meanwhile. After conversationBegins the
  * voice was stopped by the mode, so the next utterance is read without the audio of the send.
@@ -63,6 +64,9 @@ export class SpokenAnswerService {
   private armed = false;
   private primed = false;
   private announcing = false;
+  /** The voice was given an official warning; what is said next must not cut it off. */
+  private warning = false;
+  private starting: Promise<unknown> | undefined;
   private quick = false;
   private generation = 0;
   private readonly owedValue = signal(false);
@@ -194,6 +198,7 @@ export class SpokenAnswerService {
     this.armed = false;
     this.primed = false;
     this.announcing = false;
+    this.warning = false;
     this.generation++;
     this.owedValue.set(false);
   }
@@ -220,6 +225,7 @@ export class SpokenAnswerService {
     lines.forEach((line) => this.saidWarnings.add(warningLineId(line)));
     const words = [...spokenWarnings(lines, this.translate, this.language()), spokenCards(cards, this.translate)];
     void this.say(words.join(' '), lines.length === 0);
+    if (lines.length > 0) this.warning = true;
   }
 
   private language(): string {
@@ -245,8 +251,11 @@ export class SpokenAnswerService {
   /** The promise of a reading that is still starting; undefined when the words were handed to the voice at once or dropped. */
   private say(words: string, announcement: boolean): Promise<unknown> | undefined {
     if (!this.audible()) return undefined;
+    if (this.warning && this.output.append(words)) return this.starting;
+    this.warning = false;
     this.announcing = announcement;
-    if (!this.primed) return this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words);
+    this.starting = undefined;
+    if (!this.primed) return (this.starting = this.output.readAutomatically(SPOKEN_ANSWER_READ_KEY, words));
 
     this.primed = false;
     this.output.answer({ kind: 'begin' });
