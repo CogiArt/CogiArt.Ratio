@@ -91,14 +91,22 @@ The owner sets the time at the house (5, 30, 92, 180 or 365 days); Ratio takes i
 deletes conversations again that are older than what that release knows:** older than 92 days for a release with the fixed 92, older
 than 5 days for one with the fixed 5, at its start or its next daily run. Take a backup first if the longer time was in use.
 
-### Taking an upgrade back after joining
+### Taking an upgrade back together with its database
 
-`ratio-install-release --rollback` to a release from before the house is refused. It switches the program and leaves the database,
-and the older release does not start with an owner that has no authenticator of its own ("The server mode needs an authenticator for
-the existing owner"). The newer release keeps running, and nobody gets in without the house.
+`ratio-install-release --rollback` switches the program and leaves the database. When the older release does not start with the newer
+database, the newer one keeps running. To go back anyway, the database of before the upgrade has to come back with the program. The
+server scripts have no command for this; it is done by hand, as root.
 
-To go back anyway, the database of before the upgrade has to come back with the program. The server scripts have no command for
-this; by hand, as root:
+**Check first.** While Ratio signs in at the house, this works only for a release that lists `way-back` in the `RELEASE_COMMANDS` of its own
+`deploy/app.conf`. An older one is refused, but only at the last command, when the database has already been exchanged and Ratio stands
+still. The release `--rollback` leads to has to print a line here; when nothing comes, do not go on:
+
+```sh
+grep -E '^RELEASE_COMMANDS=(.* )?way-back( |$)' "$(cat /opt/ratio/previous)/deploy/app.conf"
+```
+
+CI plays these commands with Dictor, not with Ratio (the delivery rehearsal of the house). Ratio's database uses the extension `vector`, so it also
+needs the extra steps marked `DB_EXTENSIONS=vector` in the server scripts' README ("Going back").
 
 ```sh
 ls -l /var/backups/kc/ratio/ratio-pre-deploy-*.dump.age   # take the one written by the upgrade that is undone
@@ -118,8 +126,7 @@ ratio-install-release --rollback
 
 Delete the key file again. The database that was in use stays as `ratio_newer`; drop it when it is no longer needed, and before the
 next time, because the name has to be free. Files in the data folder are not taken back. What happened since the upgrade is gone,
-the link to the house included: Ratio is then as before the upgrade and opens its setup only with the link root shows. An app with a
-database extension needs the extra steps of the server scripts' README ("Going back").
+a link to the house made since then included: nobody signs in to Ratio until it is joined again.
 
 Forward again: `ratio-install-release --rollback` once more, then `ratio-join-house`.
 
