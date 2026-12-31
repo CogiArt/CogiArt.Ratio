@@ -173,7 +173,12 @@ public class ConversationSkillsTests
     {
         ConversationSkillsTexts.OfferMarks.ShouldAllBe(mark => ConversationSkills.Texts[0].Contains(mark, StringComparison.Ordinal));
         ConversationSkills.HoldsOffer("Ich habe höchstens fünf kurze Fragen.").ShouldBeTrue();
-        ConversationSkills.HoldsOffer("Ein paar kurze Fragen, Höchstens fünf, helfen mir.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Dazu habe ich höchstens fünf kurze Fragen, wenn es Ihnen recht ist.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Ein paar kurze Fragen, höchstens fünf, helfen mir.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Ich möchte dich kennenlernen, damit ich dir wirklich nützen kann.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Ich möchte Sie kennenlernen, damit ich Ihnen wirklich nützen kann.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Das dauert höchstens fünf Minuten.").ShouldBeFalse();
+        ConversationSkills.HoldsOffer("Entwurf: «Ich möchte dich kennenlernen.»").ShouldBeFalse();
         ConversationSkills.HoldsOffer("Guten Tag. Womit kann ich helfen?").ShouldBeFalse();
     }
 

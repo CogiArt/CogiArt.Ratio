@@ -43,7 +43,7 @@ public sealed class MemoryPassRunner(IServiceScopeFactory scopes, OrchestrationR
             try
             {
                 var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, runs.ConversationOwnerMessages(state),
-                    GettingToKnow.AnsweredFields(ConversationWords.Messages(runs.ConversationThrough(state).OrderBy(run => run.Sequence).ToList())));
+                    GettingToKnow.AskedFields(ConversationWords.Messages(runs.ConversationThrough(state).OrderBy(run => run.Sequence).ToList())));
                 await using var scope = scopes.CreateAsyncScope();
                 result = await scope.ServiceProvider.GetRequiredService<MemoryPass>().RunAsync(request, _stopping.Token);
                 state.FinishMemory(result, await scope.ServiceProvider.GetRequiredService<CorrectionAsker>().AskAsync(state, result, _stopping.Token));

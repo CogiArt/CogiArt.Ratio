@@ -27,7 +27,7 @@ public class ConversationSkillsApiTests
 {
     private const string SkillsKey = RatioOrchestrationOptions.SectionName + ":" + nameof(RatioOrchestrationOptions.ConversationSkills);
     private const string HistoryKey = RatioOrchestrationOptions.SectionName + ":" + nameof(RatioOrchestrationOptions.MaxHistoryMessages);
-    private const string Offer = "Ein paar kurze Fragen, höchstens fünf, helfen mir. Darf ich fragen?";
+    private const string Offer = "Dazu habe ich höchstens fünf kurze Fragen. Darf ich fragen?";
     private static readonly Dictionary<string, string?> On = new() { [SkillsKey] = "true" };
 
     [Test]
@@ -79,6 +79,7 @@ public class ConversationSkillsApiTests
         await HouseLink.AddAsync(paired);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Wo wohnst du? Postleitzahl, Ort und Land genügen."));
         var asked = (await bed.RunAsync("Hallo.")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Danke. Wenn dich an meiner Art etwas stört, sag es einfach."));
         var answered = await bed.RunAsync("Zzbeispielwil", asked);
 
         Prompt(bed, 0).ShouldContain(ConversationSkillsTexts.NoAboutMeButton);

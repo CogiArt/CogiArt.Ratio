@@ -31,8 +31,11 @@ public static class ConversationSkillsTexts
         "im Protokoll der Aktionen; was auf der Seite «Gedächtnis» steht, bleibt und wird dort gelöscht, " +
         "ausser offenen Vermutungen aus diesem Gespräch: Sie verschwinden mit ihm, eine vermutete Gewohnheit erst, wenn weniger als zwei ihrer Nachrichten übrig sind.";
 
-    /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
-    public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Ich möchte dich kennenlernen"];
+    /// <summary>Words of the offer in the first skill that Ratio says nowhere else; one of them in a message of Ratio counts as the offer.</summary>
+    public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf kurze Fragen", "kennenlernen, damit ich dir wirklich nützen kann"];
+
+    /// <summary>The same, not in the skill word for word: with «Sie», and of an earlier skill, which stored conversations still hold.</summary>
+    public static readonly IReadOnlyList<string> OtherOfferMarks = ["kennenlernen, damit ich Ihnen wirklich nützen kann", "Ein paar kurze Fragen, höchstens fünf"];
 
     /// <summary>Words of the closing message in the first skill, the same with «du» and with «Sie».</summary>
     public const string ClosingMark = "an meiner Art";

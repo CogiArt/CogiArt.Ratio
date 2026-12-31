@@ -363,6 +363,14 @@ public class AboutMePrefillReaderTests
         AboutMePrefillReader.Read([Assistant(NameQuestion), Owner(answer)], [], model).CallName.ShouldBe(expected);
     }
 
+    [TestCase(AboutOwnerField.Occupation)]
+    [TestCase(AboutOwnerField.Hobby)]
+    public void A_sentence_left_for_job_or_pastime_is_no_town(AboutOwnerField field)
+    {
+        AboutMePrefillReader.Read([Assistant(TownQuestion), Owner("Beispielwil"), Owner("Gärtner")], [new(field, "Gärtner")])
+            .ShouldBe(AboutMePrefill.Empty with { HomeTown = "Beispielwil" });
+    }
+
     [Test]
     public void Job_pastime_subject_and_work_place_come_from_the_model_alone()
     {

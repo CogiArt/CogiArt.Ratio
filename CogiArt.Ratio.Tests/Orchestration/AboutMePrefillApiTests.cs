@@ -31,6 +31,8 @@ public class AboutMePrefillApiTests
     private const string NameQuestion = "Wie heisst du mit Vor- und Nachnamen, und wie soll ich dich nennen?";
     private const string TownQuestion = "Wo wohnst du? Postleitzahl, Ort und Land genügen.";
 
+    private const string Closing = "Danke. Wenn dich an meiner Art etwas stört, sag es einfach.";
+
     private static string PathOf(Guid conversation) => $"/api/conversations/{conversation}/about-me";
 
     [Test]
@@ -132,7 +134,7 @@ public class AboutMePrefillApiTests
         });
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
         var asking = await bed.RunAsync("Hallo");
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Closing));
         var done = await bed.RunAsync("Zzbeispielwil", asking.GetProperty("id").GetGuid());
 
         asking.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
@@ -147,7 +149,7 @@ public class AboutMePrefillApiTests
         var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Worauf soll ich achten, wenn ich dir antworte? Zum Beispiel: kurz halten."));
         var fifth = await bed.RunAsync("Zzbeispielwil", conversation);
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Ich habe: Zzbeispielwil. Womit kann ich helfen?"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Closing));
 
         var end = await bed.RunAsync("kurz halten", fifth.GetProperty("id").GetGuid());
 
@@ -155,30 +157,23 @@ public class AboutMePrefillApiTests
         end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
     }
 
-    [TestCase("Wozu der Ort?")]
-    [TestCase("Zzbeispielwil. Wozu der Ort?")]
-    public async Task It_is_not_offered_after_the_reply_to_a_question_of_the_person_and_comes_at_the_end(string counterQuestion)
+    [TestCase("genug", Closing)]
+    [TestCase("Können wir aufhören?", Closing)]
+    public async Task It_is_not_offered_after_the_reply_to_a_question_of_the_person_and_comes_with_the_closing_words(string last, string closing)
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
-        var last = Id(await bed.RunAsync("Hallo"));
+        var run = await bed.RunAsync("Hallo");
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
-        last = Id(await bed.RunAsync("Zzmira", last));
-        foreach (var asked in new[] { counterQuestion, "Wer liest mit?" })
-        {
-            bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Für Ort und Datum oben im Brief. Es geht auch ohne."));
-            var replied = await bed.RunAsync(asked, last);
-            replied.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
-            last = Id(replied);
-        }
+        run = await bed.RunAsync("Zzmira", Id(run));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Für Ort und Datum oben im Brief. Es geht auch ohne."));
+        run = await bed.RunAsync("wofür brauchst du das", Id(run));
+        run.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(closing));
 
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gern. Womit kann ich helfen?"));
-        var end = await bed.RunAsync("genug", last);
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Sonnig."));
-        var later = await bed.RunAsync("Wie wird das Wetter?", Id(end));
+        run = await bed.RunAsync(last, Id(run));
 
-        end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
-        later.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+        run.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
     }
 
     [Test]
@@ -196,18 +191,23 @@ public class AboutMePrefillApiTests
     }
 
     [Test]
-    public async Task It_is_offered_with_the_closing_words_also_when_the_person_ends_with_a_question()
+    public async Task Without_the_closing_words_it_is_offered_at_the_third_reply_and_not_at_a_yes_in_between()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
-        var last = Id(await bed.RunAsync("Hallo"));
+        var run = await bed.RunAsync("Hallo");
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
-        last = Id(await bed.RunAsync("Zzmira", last));
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Danke, Zzmira. Wenn dich an meiner Art etwas stört, sag es einfach."));
-
-        var end = await bed.RunAsync("Können wir aufhören?", last);
-
-        end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+        run = await bed.RunAsync("Zzmira", Id(run));
+        foreach (var (said, reply, offered) in new[]
+        {
+            ("Wer bist du?", "Ich bin ein Programm. Soll ich dir das Wetter von heute sagen?", false), ("ja", "Sonnig.", false),
+            ("genug", "Womit kann ich helfen?", true),
+        })
+        {
+            bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(reply));
+            run = await bed.RunAsync(said, Id(run));
+            run.GetProperty("aboutMeOffered").GetBoolean().ShouldBe(offered, said);
+        }
     }
 
     [TestCase("Zzgärtner.", true)]
@@ -218,7 +218,7 @@ public class AboutMePrefillApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Was machst du beruflich, oder was hast du früher gemacht?"));
         var asking = await bed.RunAsync("Hallo");
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Womit kann ich helfen?"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Closing));
 
         var done = await bed.RunAsync(answer, Id(asking));
 
@@ -231,7 +231,7 @@ public class AboutMePrefillApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Was machst du beruflich, oder was hast du früher gemacht?"));
         var asking = await bed.RunAsync("Hallo");
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Womit kann ich helfen?"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Closing));
         var done = await bed.RunAsync("Zzgärtner.", Id(asking));
         bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text(
             "{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":null,\"country\":null,"
@@ -244,7 +244,7 @@ public class AboutMePrefillApiTests
     }
 
     [Test]
-    public async Task It_is_not_offered_at_the_reply_that_stops_the_questions_and_may_return_later()
+    public async Task It_is_not_offered_at_the_reply_that_stops_the_questions_nor_later()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Was machst du beruflich, oder was hast du früher gemacht?"));
@@ -257,8 +257,8 @@ public class AboutMePrefillApiTests
 
         run.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gern."));
-        run = await bed.RunAsync("Danke.", Id(run));
-        run.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+        run = await bed.RunAsync("Wie wird das Wetter?", Id(run));
+        run.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
     }
 
     [TestCase("Zzanderswil", false)]
@@ -300,9 +300,9 @@ public class AboutMePrefillApiTests
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
         var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Closing));
         var answered = (await bed.RunAsync("Zzbeispielwil", conversation)).GetProperty("id").GetGuid();
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Closing));
         var corrected = (await bed.RunAsync(said, answered)).GetProperty("id").GetGuid();
         (await bed.ReadAsync(corrected)).GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
 
@@ -404,7 +404,7 @@ public class AboutMePrefillApiTests
         var conversation = (await bed.RunAsync("Hallo")).GetProperty("id").GetGuid();
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
         var named = (await bed.RunAsync("Zzmira", conversation)).GetProperty("id").GetGuid();
-        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gut."));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Closing));
         await bed.RunAsync("Zzbeispielwil", named);
         return conversation;
     }

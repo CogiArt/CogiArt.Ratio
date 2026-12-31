@@ -49,7 +49,7 @@ public static class AboutMeOffer
         IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts, IReadOnlyList<OwnerFactQuote> left, AboutMeDetails details) =>
         Adds(AboutMePrefillReader.Read(messages, facts), details)
         || (!details.Unreachable
-            && (left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)) || Answered(messages).Any(fields => fields.All(kind => details.Of(kind) is null))));
+            && (left.Any(fact => AboutOwnerFields.Empty(details, fact.Field)) || Answered(messages).Any(fields => fields.All(kind => details.Of(kind) is null))));
 
     /// <param name="prefill">What the conversation says</param>
     /// <param name="details">What the house holds</param>

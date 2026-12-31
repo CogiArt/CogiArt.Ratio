@@ -118,14 +118,16 @@ public class MemoryOwnerFactApiTests
     private const string JobQuestion = "Was machst du beruflich, oder was hast du früher gemacht?";
     private const string PastimeQuestion = "Und womit verbringst du deine Zeit am liebsten?";
 
-    [TestCase(JobQuestion, null, true, false, 0)]
-    [TestCase(PastimeQuestion, null, true, false, 0)]
-    [TestCase(JobQuestion, "Wozu?", true, false, 0)]
-    [TestCase(JobQuestion, null, true, true, 1)]
-    [TestCase(JobQuestion, null, false, false, 1)]
-    [TestCase("Womit kann ich helfen?", null, true, false, 1)]
-    public async Task What_answers_the_question_about_job_or_pastime_gets_no_card_while_about_me_takes_it(
-        string question, string? counterQuestion, bool paired, bool command, int cards)
+    [TestCase(JobQuestion, null, "Occupation", true, false, 0)]
+    [TestCase(PastimeQuestion, null, "Hobby", true, false, 0)]
+    [TestCase(JobQuestion, "Wozu?", "Occupation", true, false, 0)]
+    [TestCase(JobQuestion, null, "Occupation", true, true, 1)]
+    [TestCase(JobQuestion, null, "Occupation", false, false, 1)]
+    [TestCase(JobQuestion, null, "Hobby", true, false, 1)]
+    [TestCase(JobQuestion, null, null, true, false, 1)]
+    [TestCase("Womit kann ich helfen?", null, "Occupation", true, false, 1)]
+    public async Task A_job_or_pastime_the_getting_to_know_asked_for_gets_no_card_while_about_me_takes_it(
+        string question, string? counterQuestion, string? field, bool paired, bool command, int cards)
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
         {
@@ -142,7 +144,7 @@ public class MemoryOwnerFactApiTests
         }
 
         await bed.MemorySettledAsync(last);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("Zzarbeitet im Garten.", "Ich arbeite im Garten", command)])));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("Zzarbeitet im Garten.", "Ich arbeite im Garten", command, field)])));
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Danke."));
 
         var view = await bed.MemorySettledAsync(Id(await bed.RunAsync("Ich arbeite im Garten.", last)));
@@ -163,11 +165,44 @@ public class MemoryOwnerFactApiTests
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(JobQuestion));
         var asked = Id(await bed.RunAsync("Hallo"));
         await bed.MemorySettledAsync(asked);
-        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("Zzarbeitet im Garten.", "Ich arbeite im Garten", false)])));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("Zzarbeitet seit 1990 im Garten.", "Ich arbeite im Garten", false, "Occupation")])));
 
         var view = await bed.MemorySettledAsync(Id(await bed.RunAsync("Ich arbeite im Garten.", asked)));
 
         view.GetProperty("memory").GetProperty("offered").GetArrayLength().ShouldBe(1);
+        await using var context = TestDatabase.CreateContext();
+        var stored = context.Set<MemoryCandidate>().Single();
+        stored.AboutField.ShouldBeNull();
+        stored.ProposedText.ShouldBe("Zzarbeitet seit 1990 im Garten.");
+    }
+
+    [Test]
+    public async Task What_is_said_beside_the_pastime_keeps_its_card_and_the_button_comes_until_about_me_holds_the_pastime()
+    {
+        const string said = "Wandern mit meinem Hund Zzbello";
+        var reader = new PastimeReader();
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+        {
+            collection.RemoveAll<IAboutMeReader>();
+            collection.AddScoped<IAboutMeReader>(_ => reader);
+        });
+        await HouseLink.AddAsync(true);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(PastimeQuestion));
+        var last = Id(await bed.RunAsync("Hallo"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Damit ich passende Beispiele nehme. Es geht auch ohne."));
+        last = Id(await bed.RunAsync("Wozu?", last));
+        await bed.MemorySettledAsync(last);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("Wandert gern.", said, false, "Hobby"), Fact("Hat einen Hund namens Zzbello.", said, false)])));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Danke. Wenn dich an meiner Art etwas stört, sag es einfach."));
+
+        var view = await bed.MemorySettledAsync(Id(await bed.RunAsync(said, last)));
+
+        view.GetProperty("memory").GetProperty("offered").EnumerateArray().ShouldHaveSingleItem().GetRawText().ShouldContain("Zzbello");
+        view.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+        await bed.Client.PostAsync($"/api/conversations/{view.GetProperty("conversationId").GetGuid()}/about-me", null);
+        bed.PassLlm.PrefillRequests.ShouldHaveSingleItem().Message.ShouldContain($"[answer to the question about Hobby] {said}");
+        reader.Pastime = "Wandern";
+        (await bed.ReadAsync(Id(view))).GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
     }
 
     // The note knows only the card, which the text on what goes to the AI provider says in as many words.

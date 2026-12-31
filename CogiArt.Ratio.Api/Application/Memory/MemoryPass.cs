@@ -89,14 +89,13 @@ public sealed class MemoryPass(
 
                     var seen = activeKeys.Concat(known.Keys).ToHashSet();
                     var details = entries.Any(entry => entry.AboutOwner) ? await aboutMe.ReadAsync(fresh: false, cancellationToken) : AboutMeDetails.Empty;
-                    var answersEmpty = request.AnsweredFields is { Count: > 0 } answered && answered.All(kind => details.Of(kind) is null);
-                    var houseTakes = entries.Any(entry => entry.AboutField is not null || (entry.AboutOwner && answersEmpty)) && !details.Unreachable && await pairing.IsPairedAsync(cancellationToken);
+                    var houseTakes = entries.Any(entry => entry.AboutField is not null) && !details.Unreachable && await pairing.IsPairedAsync(cancellationToken);
                     var discarded = 0;
                     var noted = false;
                     foreach (var entry in entries)
                     {
                         var outcome = entry.AboutOwner
-                            ? await ProposeFactAsync(request, input, entry, readUtc, details, seen, proposals, houseTakes ? leftToAboutMe : null, answersEmpty, cancellationToken)
+                            ? await ProposeFactAsync(request, input, entry, readUtc, details, seen, proposals, houseTakes ? leftToAboutMe : null, cancellationToken)
                             : await ApplyAsync(request, input, entry, readUtc, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
                         discarded += outcome is EntryOutcome.Ignored or EntryOutcome.DiscardedCommand ? 1 : 0;
                         capReached |= outcome == EntryOutcome.CapReached;
@@ -286,11 +285,18 @@ public sealed class MemoryPass(
     }
 
     /// <param name="leftToAboutMe">Takes the sentences that say a field of «About me» in place of a card; null while the house does not</param>
-    /// <param name="answersEmpty">Whether the message answers the question about job or pastime while «About me» holds none: the card takes it</param>
     private async Task<EntryOutcome> ProposeFactAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, AboutMeDetails details, HashSet<string> seen,
-        MemoryPassProposals proposals, List<OwnerFactQuote>? leftToAboutMe, bool answersEmpty, CancellationToken cancellationToken)
+        MemoryPassProposals proposals, List<OwnerFactQuote>? leftToAboutMe, CancellationToken cancellationToken)
     {
+        // Job and pastime are left to «About me» only while the getting to know asks for them; else they are facts without a field.
+        if (entry.AboutField is AboutOwnerField.Occupation or AboutOwnerField.Hobby
+            && (leftToAboutMe is null || entry.Command || request.AskedFields?.Contains(entry.AboutField.Value) != true
+                || !AboutOwnerFields.Empty(details, entry.AboutField.Value)))
+        {
+            entry = entry with { AboutField = null };
+        }
+
         var text = entry.AboutField is null ? entry.Text : MemoryFactText.WithoutDigits(entry.Text);
         if (!MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech, MemoryLimits.FactQuoteMinChars) || AboutOwnerFields.AtHouse(details, entry.AboutField)
             || MemoryFactText.HasPhoneNumber(entry.Text) || text.Length == 0)
@@ -315,11 +321,6 @@ public sealed class MemoryPass(
         if (leftToAboutMe is not null && entry.AboutField is { } field)
         {
             leftToAboutMe.Add(new OwnerFactQuote(field, entry.Quote));
-            return EntryOutcome.Noted;
-        }
-
-        if (leftToAboutMe is not null && answersEmpty && !entry.Command)
-        {
             return EntryOutcome.Noted;
         }
 

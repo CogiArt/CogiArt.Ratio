@@ -21,4 +21,15 @@ public static class AboutOwnerFields
         AboutOwnerField.Country => details.Of(AboutMeKind.Country) is not null,
         _ => false,
     };
+
+    /// <summary>Whether the card of "About me" would show what a sentence says: job and pastime stay facts of their own (<see cref="AtHouse"/>
+    /// is false for them), but the card suggests them only while the house holds none.</summary>
+    /// <param name="details">What the reader of the house gave</param>
+    /// <param name="field">What the sentence says</param>
+    public static bool Empty(AboutMeDetails details, AboutOwnerField field) => field switch
+    {
+        AboutOwnerField.Occupation => details.Of(AboutMeKind.Occupation) is null,
+        AboutOwnerField.Hobby => details.Of(AboutMeKind.Hobby) is null && details.Of(AboutMeKind.Interest) is null,
+        _ => !AtHouse(details, field),
+    };
 }

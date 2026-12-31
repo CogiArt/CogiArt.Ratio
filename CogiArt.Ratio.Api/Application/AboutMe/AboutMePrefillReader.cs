@@ -269,6 +269,12 @@ public static partial class AboutMePrefillReader
         OwnerFactQuote fact, IReadOnlyList<(int Message, string Text)> sentences, AboutMeValues found)
     {
         var unread = new List<(AboutMeKind, int)>();
+        // Job and pastime come from the model alone.
+        if (fact.Field is AboutOwnerField.Occupation or AboutOwnerField.Hobby)
+        {
+            return unread;
+        }
+
         var kind = fact.Field switch
         {
             AboutOwnerField.Name => AboutMeKind.CallName,

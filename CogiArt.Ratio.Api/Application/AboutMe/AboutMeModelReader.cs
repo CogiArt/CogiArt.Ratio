@@ -1,8 +1,11 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Llm.Providers;
+using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
 
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
@@ -20,10 +23,12 @@ public sealed class AboutMeModelReader(ILlmProviderFactory llms, TimeProvider cl
     private const char LineBreak = '\n';
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
+    /// <param name="facts">Sentences the memory pass assigned to a field: one about job or pastime marks its message as the answer to that
+    /// question, also when the owner asked something back in between</param>
     /// <param name="cancellationToken">The request's end</param>
-    public async Task<AboutMePrefill> ReadAsync(IReadOnlyList<RunMessageView> messages, CancellationToken cancellationToken)
+    public async Task<AboutMePrefill> ReadAsync(IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts, CancellationToken cancellationToken)
     {
-        var input = Input(messages);
+        var input = Input(messages, facts);
         if (input.Length == 0)
         {
             return AboutMePrefill.Empty;
@@ -69,10 +74,11 @@ public sealed class AboutMeModelReader(ILlmProviderFactory llms, TimeProvider cl
     }
 
     // Answers to the fixed questions first, then the newest: a message that does not fit is left out whole, and only that one.
-    private static string Input(IReadOnlyList<RunMessageView> messages)
+    private static string Input(IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts)
     {
         var candidates = messages
-            .Select((message, index) => (Index: index, Asked: AboutMePrefillReader.AskedBefore(messages, index)?.Kind, Speech: AboutMePrefillReader.Speech(message)))
+            .Select((message, index) => (Index: index, Speech: AboutMePrefillReader.Speech(message)))
+            .Select(line => (line.Index, Asked: AboutMePrefillReader.AskedBefore(messages, line.Index)?.Kind ?? Assigned(facts, line.Speech), line.Speech))
             .Where(line => !string.IsNullOrWhiteSpace(line.Speech))
             .OrderByDescending(line => line.Asked is not null).ThenByDescending(line => line.Index);
         var left = AboutMeModelLimits.MaxInputChars;
@@ -88,5 +94,16 @@ public sealed class AboutMeModelReader(ILlmProviderFactory llms, TimeProvider cl
         }
 
         return string.Join(LineBreak, lines.Values);
+    }
+
+    private static AboutMeKind? Assigned(IReadOnlyList<OwnerFactQuote> facts, string speech)
+    {
+        var said = MemoryQuote.Normalize(speech);
+        return facts.Where(fact => MemoryQuote.Occurs(fact.Quote, said, MemoryLimits.FactQuoteMinChars)).Select(fact => fact.Field switch
+        {
+            AboutOwnerField.Occupation => AboutMeKind.Occupation,
+            AboutOwnerField.Hobby => AboutMeKind.Hobby,
+            _ => (AboutMeKind?)null,
+        }).FirstOrDefault(kind => kind is not null);
     }
 }
