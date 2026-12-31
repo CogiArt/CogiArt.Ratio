@@ -29,7 +29,7 @@ Kann Ratio die Einträge nicht sicher voneinander trennen, fehlt die ganze Antwo
 
 ## Eine Notiz öffnen, die Ratio gelesen hat
 
-Hat Ratio für eine Antwort eine Notiz in Auditus gelesen, steht darunter «Ratio hat eine Notiz in Auditus gelesen.» mit einem Knopf zu dieser Notiz (bei mehreren höchstens drei). In «Noch offen» auf der Startseite führt eine Zeile aus Auditus ebenfalls zur Notiz.
+Hat Ratio für eine Antwort eine Notiz in Auditus gelesen, steht darunter «Ratio hat eine Notiz in Auditus gelesen.» mit einem Knopf zu dieser Notiz. Sind es mehrere (höchstens drei), steht einmal «Ratio hat N Notizen in Auditus gelesen.» und darunter ein nummerierter Knopf je Notiz, in der Reihenfolge, in der Ratio sie gelesen hat. In «Noch offen» auf der Startseite führt eine Zeile aus Auditus ebenfalls zur Notiz.
 
 ## Der Entwurf ist fertig, aber Ratio zeigt ihn nicht
 

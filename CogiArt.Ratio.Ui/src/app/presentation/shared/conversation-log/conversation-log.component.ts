@@ -7,7 +7,8 @@
  * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), below a run's cards, for a draft Dictor wrote, exactly one of: inside the
  * client shell a button that switches to Dictor and shows the order (where the shell can, in the chat panel by its own marker), in a browser in the local mode a link to a
  * loopback Dictor, else the sentence to look in Dictor (also while the mode is unknown, after a refused jump and without an address);
- * for a note of Auditus the run read, a fixed sentence with the button or the link of the same ways, and nothing where there is none;
+ * for a note of Auditus the run read, a fixed sentence with the button or the link of the same ways (for several notes one sentence
+ * with their number and a numbered button each), and nothing where there is none;
  * a change of which one is shown holds the card buttons.
  * Also that Dictor asked back, the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * The line or collecting card for the conversation's further proposals shows only under the newest run that has it; after an answered, lapsed or refused card that run is read again.
@@ -341,6 +342,10 @@ export class ConversationLogComponent {
 
     const url = auditusNoteUrl(note.url);
     return url !== null && isLoopbackAddress(url) ? url : null;
+  }
+
+  anyNoteWay(notes: readonly ReadNote[]): boolean {
+    return notes.some((note) => this.noteId(note) !== null || this.noteUrl(note) !== null);
   }
 
   openInAuditus(id: string): void {

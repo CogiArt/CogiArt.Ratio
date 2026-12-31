@@ -154,7 +154,10 @@ export const FRAME_DICTOR_BASE = '/dictor';
 export const AUDITUS_NOTE_PATH_PREFIX = '/notes/';
 export const FRAME_AUDITUS_BASE = '/auditus';
 export const AUDITUS_NOTE_PATH_PATTERN = /^\/notes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const NOTE_KEYS = { title: 'ratio.note.title', button: 'ratio.note.switch', link: 'ratio.note.link' } as const;
+export const NOTE_KEYS = {
+  one: { title: 'ratio.note.title', button: 'ratio.note.switch', link: 'ratio.note.link' },
+  several: { title: 'ratio.note.title-many', button: 'ratio.note.switch-numbered', link: 'ratio.note.link-numbered' },
+} as const;
 export const FRAME_CHAT_NOTE_PAGE = 'note';
 export const FRAME_CHAT_ORDER_PAGE = 'order';
 export const DRAFT_NOT_OPENED_KEY = 'ratio.draft.not-opened-unsaved';

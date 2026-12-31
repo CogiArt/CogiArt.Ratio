@@ -137,16 +137,25 @@
       }
     }
 
-    @for (note of run.readNotes ?? []; track note.url) {
+    @let notes = run.readNotes ?? [];
+    @let words = notes.length > 1 ? noteKeys.several : noteKeys.one;
+    @if (notes.length > 1 && anyNoteWay(notes)) {
+      <p class="ratio-draft-title ratio-note-title">{{ words.title | translate: { count: notes.length } }}</p>
+    }
+    @for (note of notes; track note.url; let index = $index) {
       @if (noteId(note); as id) {
-        <p class="ratio-draft-title ratio-note-title">{{ noteKeys.title | translate }}</p>
+        @if (notes.length === 1) {
+          <p class="ratio-draft-title ratio-note-title">{{ words.title | translate }}</p>
+        }
         <p>
-          <button type="button" class="btn btn-secondary ratio-note-jump" (click)="openInAuditus(id)">{{ noteKeys.button | translate }}</button>
+          <button type="button" class="btn btn-secondary ratio-note-jump" (click)="openInAuditus(id)">{{ words.button | translate: { number: index + 1 } }}</button>
         </p>
       } @else if (noteUrl(note); as url) {
-        <p class="ratio-draft-title ratio-note-title">{{ noteKeys.title | translate }}</p>
+        @if (notes.length === 1) {
+          <p class="ratio-draft-title ratio-note-title">{{ words.title | translate }}</p>
+        }
         <p>
-          <a class="btn btn-secondary ratio-note-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ noteKeys.link | translate: { address: linkAddress(url) } }}</a>
+          <a class="btn btn-secondary ratio-note-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ words.link | translate: { number: index + 1, address: linkAddress(url) } }}</a>
         </p>
       }
     }
