@@ -289,4 +289,48 @@ describe('the connections card inside a frame', () => {
     expect(test.getAttribute('aria-disabled')).toBeNull();
   });
 
+
+  const fail = (end: string): void => {
+    http.expectOne((request) => request.method === 'GET' && request.url.endsWith(end)).flush(null, { status: 500, statusText: 'Server Error' });
+    TestBed.tick();
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+  const heading = (): HTMLElement => element().querySelector<HTMLElement>('.card-head .container-header')!;
+
+  it('gives the focus to the heading when the list cannot be read after a check', () => {
+    render(true);
+    element().querySelector<HTMLElement>('.connection-test')!.focus();
+    press('.connection-test');
+    answer('POST', '/c1/test');
+
+    fail('/mcp-client/connections');
+
+    expect(element().querySelector('.connection-test')).toBeNull();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('gives the focus to the heading when the list cannot be read after a switch-off', () => {
+    render(true);
+    press('.connection-off');
+    press('.switch-off-confirm');
+    answer('POST', '/connections/c1/switch-off');
+    TestBed.tick();
+
+    fail('/mcp-client/connections');
+
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('takes no focus when the first reading of the list fails', () => {
+    TestBed.configureTestingModule({ imports: [FramedConnectionsCardComponent], providers: [...ratioTestProviders()] });
+    fixture = TestBed.createComponent(FramedConnectionsCardComponent);
+    document.body.append(element());
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    fail('/mcp-client/connections');
+
+    expect(document.activeElement).toBe(document.body);
+  });
 });

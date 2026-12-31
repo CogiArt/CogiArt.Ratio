@@ -8,7 +8,8 @@
  * the focus and Escape still reaches the card. Switching off asks first, in the card itself, because switching on again is not possible here; the
  * question goes when what it asks about turns out to be off already. Opening or closing tools keeps the pressed command where it
  * was, also when a list above it closes. After a check the focus returns to its command, or to the
- * tools command of the connection when that one is gone. When the list cannot be read, the card holds only the sentence that says where it is managed.
+ * tools command of the connection when that one is gone. When the list cannot be read, the card holds only the sentence that says where it is managed, and a focus that was in the card
+ * goes to its heading.
  * @param connections - The connections; null before they are read and when reading failed
  * @param openId - The connection whose tools are shown, or null
  * @param tools - The tools of that connection; null while they are read
@@ -31,6 +32,7 @@ import { connectionOffRoute, toolOffRoute } from '../../../domain/constants/conn
 import { KeptPlace } from './kept-place.interface';
 import { SwitchOffQuestion } from './switch-off-question.interface';
 
+const CARD_HEADING = '.card-head .container-header';
 const SCROLLING_OVERFLOWS: readonly string[] = ['auto', 'scroll'];
 
 @Component({
@@ -140,6 +142,13 @@ export class FramedConnectionsCardComponent implements OnInit {
     return this.document.documentElement;
   }
 
+  /** The heading of the card stays when its rows are gone. */
+  private heading(): HTMLElement | null {
+    const heading = this.host.querySelector<HTMLElement>(CARD_HEADING);
+    if (heading !== null) heading.tabIndex = -1;
+    return heading;
+  }
+
   private focusNext(find: () => HTMLElement | null): void {
     afterNextRender(() => find()?.focus(), { injector: this.injector });
   }
@@ -186,9 +195,12 @@ export class FramedConnectionsCardComponent implements OnInit {
         takeUntilDestroyed(this.destroyed),
       )
       .subscribe((list) => {
+        const held = list === null && this.host.contains(this.document.activeElement);
+        if (list === null) this.asking.set(null);
         this.dropQuestion((id) => list?.some((connection) => connection.id === id && !connection.enabled) ?? false);
         this.connections.set(list);
         if (command) this.holdFocus(command);
+        if (held) this.focusNext(() => (this.document.activeElement === this.document.body ? this.heading() : null));
       });
   }
 
