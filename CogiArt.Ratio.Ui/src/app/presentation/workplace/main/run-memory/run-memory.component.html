@@ -35,7 +35,7 @@
   </section>
 }
 @for (line of saved(); track $index) {
-  <p class="ratio-run-memory-notice ratio-run-memory-saved" role="status">{{ (line.fromSentence ? 'ratio.memory.saved-from' : 'ratio.memory.saved') | translate: { text: line.text } }}</p>
+  <p class="ratio-run-memory-notice ratio-run-memory-saved" role="status" tabindex="-1">{{ (line.fromSentence ? 'ratio.memory.saved-from' : 'ratio.memory.saved') | translate: { text: line.text } }}</p>
 }
 @if (declined()) {
   <p class="ratio-run-memory-notice ratio-run-memory-declined" role="status" tabindex="-1">{{ 'ratio.memory.declined' | translate }}</p>
@@ -43,7 +43,7 @@
 @for (card of offeredCards(); track cardKey(card)) {
   <section class="ratio-run-memory-section">
     <h3 class="ratio-run-memory-title">{{ 'ratio.memory.candidate.title' | translate }}</h3>
-    <ratio-memory-candidate-card [candidate]="card[0]" [alongside]="card.slice(1)" (changed)="dropCandidates(card); decided.emit()" (kept)="remember($event)" (declined)="declined.set(true)" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
+    <ratio-memory-candidate-card [candidate]="card[0]" [alongside]="card.slice(1)" (changed)="dropCandidates(card); decided.emit()" (kept)="remember($event)" (declined)="decline()" (reloaded)="refreshOffered($event)" (refused)="refresh.emit()" (lapsed)="lapse.emit()" (started)="activity.emit()" />
   </section>
 }
 @if (question(); as question) {

@@ -60,7 +60,7 @@
 .promised-quote {
   margin: 0;
   padding-left: var(--spaceSm);
-  border-left: var(--spaceXs) solid var(--colorLine);
+  border-left: var(--spaceXs) solid var(--cardBorderColor);
   white-space: pre-wrap;
 }
 
@@ -83,4 +83,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spaceSm);
+}
+
+/* The link style of this button colours it in the link blue on hover and focus, which cannot be read on the dark card. */
+.promised-help:hover,
+.promised-help:focus,
+.promised-help:focus-visible {
+  color: var(--colorHeadline);
 }

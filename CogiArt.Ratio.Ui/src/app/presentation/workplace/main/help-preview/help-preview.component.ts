@@ -8,7 +8,7 @@
  * @param sending - True while this preview's own send is on its way: Cancel is locked
  * @param shown - False while the conversation is not on screen; a preview takes the focus once, when it is first seen
  * @param send - The owner said Send
- * @param cancelled - The owner said Cancel
+ * @param cancelled - The owner said Cancel; Escape inside the preview says the same
  */
 import { afterNextRender, ChangeDetectionStrategy, Component, effect, ElementRef, inject, Injector, input, output, viewChild } from '@angular/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
@@ -21,6 +21,7 @@ import { HelpPreview } from '../../../../domain/models/promises/help-preview.int
   templateUrl: './help-preview.component.html',
   styleUrl: './help-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown.escape)': 'onEscape($event)' },
 })
 export class HelpPreviewComponent {
   private readonly injector = inject(Injector);
@@ -41,6 +42,14 @@ export class HelpPreviewComponent {
       this.focused = preview;
       afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.injector });
     });
+  }
+
+  protected onEscape(event: Event): void {
+    const { isComposing, repeat } = event as KeyboardEvent;
+    if (this.sending() || isComposing || repeat) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.cancelled.emit();
   }
 
   // The second click of a double click (on Yes, or on one of these) is no press of its own. A key press counts no clicks.

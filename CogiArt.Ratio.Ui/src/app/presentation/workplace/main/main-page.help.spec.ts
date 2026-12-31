@@ -132,6 +132,29 @@ describe('MainPageComponent help with a line', () => {
     expect(document.activeElement?.id).toBe('ratio-conversation');
   });
 
+  it('takes Escape inside the preview for Cancel', async () => {
+    await mount();
+    fixture.componentInstance.runs.set([answeredRun(RUN_A, 1)]);
+    await ask();
+
+    find('#ratio-help-heading')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+
+    expect(preview()).toBeNull();
+    expect(document.activeElement?.id).toBe('ratio-conversation');
+    http().expectNone(RUNS_URL);
+  });
+
+  it('keeps the preview on an Escape that ends a composition', async () => {
+    await mount();
+    await ask();
+
+    find('#ratio-help-heading')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }));
+    await settle();
+
+    expect(preview()).not.toBeNull();
+  });
+
   it('asks about a waiting card first and leaves everything when the owner says no', async () => {
     await mount();
     fixture.componentInstance.runs.set([waitingRun(RUN_A, 1)]);
@@ -189,6 +212,7 @@ describe('MainPageComponent help with a line', () => {
     await press();
     cancel().click();
     fixture.componentInstance.cancelHelp();
+    find('#ratio-help-heading')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();
 
     expect(cancel().disabled).toBe(true);

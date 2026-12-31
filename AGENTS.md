@@ -1283,7 +1283,7 @@ The program may offer help with an open promise. **No AI call is added:** the on
   else than No is 400).
 - **Preview** (`HelpRequestService`, `ratio-help-preview`): Yes and the button «Hilf mir dabei» (on every open line, no switch) lead to
   the conversation, which shows the text that would go out, built once and sent unchanged, with Send and Cancel. Cancel is neither yes
-  nor no. Nothing is closed before Send; a waiting card is asked about first; Send is locked while Ratio works, Cancel only while this preview's own send is on its way; the composer and its
+  nor no; Escape inside the preview is Cancel. Nothing is closed before Send; a waiting card is asked about first; Send is locked while Ratio works, Cancel only while this preview's own send is on its way; the composer and its
   unsent words are not touched; no heard word presses Send. It stays over page changes and goes with Cancel, an accepted run, a sign-out
   or another line. The same in a browser and inside the client shell.
 - **Yes** is only the accepted run: if the line is today's question and unanswered, `NoteHelpAsync` answers it Yes and counts

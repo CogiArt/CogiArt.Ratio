@@ -30,6 +30,14 @@ describe('MemoryCandidateCardComponent', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement, changed, reloaded };
   }
 
+  // The paragraph keeps its white space, so a blank from the template would show as an indent of the first line.
+  it('starts the quote under a run without a blank', () => {
+    const candidate = memoryCandidate();
+    const { element } = render(candidate, false);
+
+    expect(element.querySelector('.ratio-memory-original')?.textContent).toBe(candidate.originQuote);
+  });
+
   it('says by the quote that a waiting proposal comes from a heard sentence, only on the page', () => {
     const line = (element: HTMLElement) => element.querySelector('.ratio-memory-original + .ratio-memory-heard')?.textContent?.trim();
 

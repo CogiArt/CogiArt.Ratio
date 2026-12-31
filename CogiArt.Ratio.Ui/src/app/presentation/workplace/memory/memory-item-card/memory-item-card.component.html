@@ -1,10 +1,5 @@
 <ng-template #body>
-  <p class="ratio-memory-original">
-    @if (onPage()) {
-      <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
-    }
-    {{ item().originQuote }}
-  </p>
+  <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ item().originQuote }}</p>
   @if (editing()) {
     <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-kind-' + item().id">{{ 'ratio.memory.kind.label' | translate }}</label>
     <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-item-kind-' + item().id" (change)="onKind($event)">
