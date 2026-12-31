@@ -269,6 +269,7 @@
   "ratio.memory.dose.more-place": "I could remember {{count}} more things. You will find them on the “Memory” page.",
   "ratio.memory.dose.more-place-one": "I could remember one more thing. You will find it on the “Memory” page.",
   "ratio.memory.edit-label": "Text of the item",
+  "ratio.memory.error.changed-meanwhile": "Not withdrawn: this entry has been changed in the meantime. Pressing again withdraws the new version.",
   "ratio.memory.error.duplicate": "This item already applies.",
   "ratio.memory.error.failed": "That did not work. Please try again.",
   "ratio.memory.error.full": "My memory is full. Which item can go? Withdraw or shorten it on the Memory page, then try again.",

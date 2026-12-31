@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { anchoredItem, ITEM_ID, memoryItem, memoryOverview } from '../../../../testing/memory-fixtures.testing';
+import { expectWithdraw } from '../../../../testing/expect-withdraw.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
 import { MemoryItemCardComponent } from './memory-item-card.component';
 import { typeInto } from '../../../../testing/typing.testing';
@@ -59,7 +60,7 @@ describe('MemoryItemCardComponent', () => {
     expect(withdraw.textContent).toContain('ratio.memory.undo');
     withdraw.click();
 
-    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}/withdraw`);
+    const request = expectWithdraw(ITEM_ID);
     expect(request.request.method).toBe('POST');
     request.flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
   });
@@ -92,10 +93,28 @@ describe('MemoryItemCardComponent', () => {
     expect(render(memoryItem({ status: 'Withdrawn' })).element.querySelector('.ratio-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Version for the model: Address customers formally.');
   });
 
+  it('does not withdraw an entry that reads differently by now, shows it and withdraws it on the next press', () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.changed.subscribe((overview) => fixture.componentRef.setInput('item', overview.items[0]));
+    const press = () => (element.querySelector('.ratio-memory-withdraw') as HTMLButtonElement).click();
+    const edited = memoryItem({ text: 'Address customers by first name.' });
+    const controller = TestBed.inject(HttpTestingController);
+
+    press();
+    controller.expectOne('/api/memory').flush(memoryOverview([edited]));
+    fixture.detectChanges();
+    controller.expectNone(`/api/memory/items/${ITEM_ID}/withdraw`);
+    expect(element.querySelector('.ratio-memory-error')?.textContent).toContain('ratio.memory.error.changed-meanwhile');
+    expect(element.querySelector('.ratio-memory-text')?.textContent).toContain('Address customers by first name.');
+
+    press();
+    expectWithdraw(ITEM_ID, [edited]).flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
+  });
+
   it('cancels the pending request when the card is destroyed', () => {
     const { fixture, element } = render(memoryItem(), true);
     (element.querySelector('.ratio-memory-withdraw') as HTMLButtonElement).click();
-    const request = TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}/withdraw`);
+    const request = expectWithdraw(ITEM_ID);
 
     fixture.destroy();
 
@@ -112,7 +131,7 @@ describe('MemoryItemCardComponent', () => {
     fixture.componentInstance.refused.subscribe(() => refused++);
     (element.querySelector('.ratio-memory-withdraw') as HTMLButtonElement).click();
 
-    TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}/withdraw`).flush({ code: 'NotAllowed' }, { status, statusText: 'Error' });
+    expectWithdraw(ITEM_ID).flush({ code: 'NotAllowed' }, { status, statusText: 'Error' });
     expect(refused).toBe(reports);
   });
 

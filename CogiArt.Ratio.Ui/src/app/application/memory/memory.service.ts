@@ -16,9 +16,10 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { kcBackgroundContext, KcSessionRestrictionService } from '@cogiart/common/core';
-import { finalize, MonoTypeOperatorFunction, Observable, tap } from 'rxjs';
-import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEMS_SEGMENT, LOOK_RECOUNT_INTERVAL_MS, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WAITING_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
+import { finalize, MonoTypeOperatorFunction, Observable, switchMap, tap, throwError } from 'rxjs';
+import { CANDIDATES_SEGMENT, DECISION_SEGMENT, ITEM_ACTIVE, ITEMS_SEGMENT, LOOK_RECOUNT_INTERVAL_MS, MEMORY_PATH, MemoryDecision, VECTORS_SEGMENT, WAITING_SEGMENT, WITHDRAW_SEGMENT } from '../../domain/constants/memory.constants';
 import { CORRECTIONS_SEGMENT } from '../../domain/constants/correction.constants';
+import { MemoryItemChangedError } from './memory-item-changed.error';
 import { waitingSuggestions } from '../../domain/helpers/overview.helper';
 import { CorrectionAnswer } from '../../domain/models/memory/correction-answer.interface';
 import { MemoryChange } from '../../domain/models/memory/memory-change.interface';
@@ -114,8 +115,15 @@ export class MemoryService {
     return this.http.put<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}`, { text, ...change }).pipe(this.asCounted());
   }
 
-  withdrawItem(itemId: string): Observable<MemoryOverview> {
-    return this.http.post<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}/${WITHDRAW_SEGMENT}`, {}).pipe(this.asCounted());
+  /** Looks first, so that an entry changed in another window is not withdrawn unseen (MemoryItemChangedError). */
+  withdrawItem(itemId: string, shownText: string): Observable<MemoryOverview> {
+    return this.overview().pipe(
+      switchMap((overview) =>
+        overview.items.some((item) => item.id === itemId && item.status === ITEM_ACTIVE && item.text !== shownText)
+          ? throwError(() => new MemoryItemChangedError(overview))
+          : this.http.post<MemoryOverview>(`${MEMORY_PATH}/${ITEMS_SEGMENT}/${itemId}/${WITHDRAW_SEGMENT}`, {}).pipe(this.asCounted()),
+      ),
+    );
   }
 
   deleteItem(itemId: string): Observable<MemoryOverview> {

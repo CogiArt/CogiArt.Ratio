@@ -33,6 +33,7 @@ import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind } from '../../../../domain/constants/memory.constants';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
+import { MemoryItemChangedError } from '../../../../application/memory/memory-item-changed.error';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryItem } from '../../../../domain/models/memory/memory-item.interface';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
@@ -146,7 +147,7 @@ export class MemoryItemCardComponent {
   }
 
   withdraw(): void {
-    this.send(this.service.withdrawItem(this.item().id));
+    this.send(this.service.withdrawItem(this.item().id, this.item().text));
   }
 
   remove(): void {
@@ -166,6 +167,9 @@ export class MemoryItemCardComponent {
       error: (error: unknown) => {
         this.busy.set(false);
         this.errorKey.set(memoryCardErrorKey(error, this.onPage()));
+        if (error instanceof MemoryItemChangedError) {
+          this.changed.emit(error.overview);
+        }
         if (isRefusal(error)) {
           this.refused.emit();
         }

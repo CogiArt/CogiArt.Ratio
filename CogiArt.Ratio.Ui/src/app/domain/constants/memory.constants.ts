@@ -83,6 +83,7 @@ export const MEMORY_ERROR_KEYS: Readonly<Record<MemoryProblemCode, string>> = {
 
 export const MEMORY_ERROR_FULL_ON_PAGE_KEY = 'ratio.memory.error.full-on-page';
 export const MEMORY_ERROR_NOT_FOUND_KEY = 'ratio.memory.error.not-found';
+export const MEMORY_ERROR_CHANGED_KEY = 'ratio.memory.error.changed-meanwhile';
 export const MEMORY_ERROR_FAILED_KEY = 'ratio.memory.error.failed';
 export const MEMORY_HTTP_NOT_FOUND = 404;
 export const MEMORY_HTTP_CONFLICT = 409;

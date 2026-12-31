@@ -269,6 +269,7 @@
   "ratio.memory.dose.more-place": "Potrei ricordarmi altre {{count}} cose. Le trovi nella pagina «Memoria».",
   "ratio.memory.dose.more-place-one": "Potrei ricordarmi un’altra cosa. La trovi nella pagina «Memoria».",
   "ratio.memory.edit-label": "Testo dell’indicazione",
+  "ratio.memory.error.changed-meanwhile": "Non ritirata: questa voce è stata modificata nel frattempo. Premendo di nuovo si ritira la nuova versione.",
   "ratio.memory.error.duplicate": "Questa indicazione vale già.",
   "ratio.memory.error.failed": "Non ha funzionato. Riprova.",
   "ratio.memory.error.full": "La mia memoria è piena. Quale voce può andare? Ritirala o accorciala nella pagina Memoria, poi riprova.",

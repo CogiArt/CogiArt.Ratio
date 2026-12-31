@@ -29,7 +29,7 @@
           {{ (alreadyGone().includes(item.id) ? 'ratio.memory.contradiction-already-gone' : 'ratio.memory.contradiction-withdrawn') | translate }}
         </p>
       } @else if (contradiction(item); as old) {
-        <ratio-memory-contradiction [hint]="old" (withdrawn)="settle(old, $event)" (missing)="leave(old)" (started)="activity.emit()" />
+        <ratio-memory-contradiction [hint]="old" (withdrawn)="settle(old, $event)" (missing)="leave(old)" (outdated)="refresh.emit()" (started)="activity.emit()" />
       }
     }
   </section>

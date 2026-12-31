@@ -806,8 +806,8 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   and the run view lists it under `mayContradict` (across the groups only under the keyword rule of "Memory, stage 2"). The hint
   under the stored item shows the old sentence, the old entry and then a button "Withdraw the earlier entry" (the item's existing
   route); nothing has to be answered. It stands only while the stored item is active (gone after its Undo); when the
-  withdrawal answers 404 (the earlier entry is gone) a status line says so in its place. Known limit: the withdrawal does not notice an edit of the earlier entry made
-  meanwhile in another window; it withdraws the entry as it reads then. A command that repeats a waiting PROPOSED
+  withdrawal answers 404 (the earlier entry is gone) a status line says so in its place. Before every withdrawal the UI reads the overview: an active entry whose text differs from
+  the shown one is not withdrawn, the card says so and the next press withdraws the new version (an edit between that look and the withdrawal, or of the kind or keywords alone, goes unnoticed). A command that repeats a waiting PROPOSED
   candidate accepts it; a waiting pasted card stays untouched and a rejected card keeps its rejection. If the repeated card is gone,
   the command is stored as a new item; a duplicate of an active item stores nothing. A command that accepts a waiting proposal counts
   neither as proposed nor as kept (candidates whose linked item has origin `OwnerCommand` are left out of the counts, design 7.5).

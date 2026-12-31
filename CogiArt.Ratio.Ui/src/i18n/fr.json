@@ -269,6 +269,7 @@
   "ratio.memory.dose.more-place": "Je pourrais retenir encore {{count}} choses. Vous les trouverez sur la page « Mémoire ».",
   "ratio.memory.dose.more-place-one": "Je pourrais retenir encore une chose. Vous la trouverez sur la page « Mémoire ».",
   "ratio.memory.edit-label": "Texte de la consigne",
+  "ratio.memory.error.changed-meanwhile": "Non retiré : cette entrée a été modifiée entre-temps. Appuyez de nouveau pour retirer la nouvelle version.",
   "ratio.memory.error.duplicate": "Cette consigne s’applique déjà.",
   "ratio.memory.error.failed": "Cela n’a pas fonctionné. Réessayez.",
   "ratio.memory.error.full": "Ma mémoire est pleine. Quelle consigne peut partir ? Retirez-la ou raccourcissez-la sur la page Mémoire, puis réessayez.",

@@ -16,6 +16,7 @@ import { EMPTY_RUN_MEMORY, MEMORY_POLL_LIMIT } from '../../../domain/constants/m
 import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { activeItem, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../../testing/memory-fixtures.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
+import { expectWithdraw } from '../../../testing/expect-withdraw.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { beforeInput, inputEvent, pasteEvent } from '../../../testing/input-events.testing';
 import { MainPageComponent } from './main-page.component';
@@ -1504,7 +1505,7 @@ describe('MainPageComponent', () => {
       takeBack(element).click();
       fixture.detectChanges();
       expect(takeBack(element).disabled).toBe(true);
-      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(memoryOverview([memoryItem(), memoryItem({ id: OTHER_ID })]));
+      expectWithdraw('old').flush(memoryOverview([memoryItem(), memoryItem({ id: OTHER_ID })]));
       fixture.detectChanges();
 
       expect(takeBack(element)).toBeNull();
@@ -1514,11 +1515,25 @@ describe('MainPageComponent', () => {
       expect(element.querySelector('.ratio-run-memory-contradiction-withdrawn')?.textContent).toContain('ratio.memory.contradiction-withdrawn');
     });
 
+    it('does not take back an earlier entry that reads differently by now and reads the run again', () => {
+      const { fixture, element } = renderHint();
+      const controller = TestBed.inject(HttpTestingController);
+
+      takeBack(element).click();
+      controller.expectOne('/api/memory').flush(memoryOverview([memoryItem({ id: 'old', text: 'Address customers by first name.' })]));
+      fixture.detectChanges();
+
+      controller.expectNone('/api/memory/items/old/withdraw');
+      controller.expectOne((request) => request.url === `/api/runs/${RUN_ID}`);
+      expect(element.querySelector('.ratio-run-memory-contradiction .ratio-memory-error')?.textContent).toContain('ratio.memory.error.changed-meanwhile');
+      expect(takeBack(element).disabled).toBe(false);
+    });
+
     it('shows the error text when taking it back fails and keeps the button', () => {
       const { fixture, element } = renderHint();
 
       takeBack(element).click();
-      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(null, { status: 500, statusText: 'Server Error' });
+      expectWithdraw('old').flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
       expect(element.querySelector('.ratio-run-memory-contradiction .ratio-memory-error')?.textContent).toContain('ratio.memory.error.failed');
@@ -1532,7 +1547,7 @@ describe('MainPageComponent', () => {
       const controller = TestBed.inject(HttpTestingController);
 
       takeBack(element).click();
-      controller.expectOne('/api/memory/items/old/withdraw').flush(null, { status: 404, statusText: 'Not Found' });
+      expectWithdraw('old').flush(null, { status: 404, statusText: 'Not Found' });
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -1550,7 +1565,7 @@ describe('MainPageComponent', () => {
       const { fixture, element } = renderHint();
 
       (element.querySelector('.ratio-memory-withdraw') as HTMLButtonElement).click();
-      TestBed.inject(HttpTestingController).expectOne(`/api/memory/items/${ITEM_ID}/withdraw`).flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
+      expectWithdraw(ITEM_ID).flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
       fixture.detectChanges();
 
       expect(element.querySelector('.ratio-run-memory-contradiction')).toBeNull();
@@ -1561,7 +1576,7 @@ describe('MainPageComponent', () => {
       document.body.appendChild(element);
 
       takeBack(element).click();
-      TestBed.inject(HttpTestingController).expectOne('/api/memory/items/old/withdraw').flush(memoryOverview([memoryItem()]));
+      expectWithdraw('old').flush(memoryOverview([memoryItem()]));
       fixture.detectChanges();
       await fixture.whenStable();
 

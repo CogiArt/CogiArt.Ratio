@@ -269,6 +269,7 @@
   "ratio.memory.dose.more-place": "Ich könnte mir noch {{count}} weitere Dinge merken. Du findest sie auf der Seite «Gedächtnis».",
   "ratio.memory.dose.more-place-one": "Ich könnte mir noch etwas merken. Du findest es auf der Seite «Gedächtnis».",
   "ratio.memory.edit-label": "Text der Vorgabe",
+  "ratio.memory.error.changed-meanwhile": "Nicht zurückgenommen: Dieser Eintrag wurde inzwischen geändert. Nochmals drücken nimmt die neue Fassung zurück.",
   "ratio.memory.error.duplicate": "Diese Vorgabe gilt schon.",
   "ratio.memory.error.failed": "Das hat nicht geklappt. Versuch es noch einmal.",
   "ratio.memory.error.full": "Mein Gedächtnis ist voll. Welche Vorgabe kann weg? Nimm sie auf der Seite Gedächtnis zurück oder kürze sie, dann versuch es noch einmal.",
