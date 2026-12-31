@@ -64,7 +64,8 @@ systemctl start postgresql
 # install <app> <host> <archive>: setup, release and an access list that lets this machine in.
 install_app() {
   local deploy="$work/$1/deploy"
-  bash "$deploy/server/setup.sh" "$deploy/app.conf" "$2" > "$work/$1-setup.log" 2>&1 || { cat "$work/$1-setup.log" >&2; fail "setup of $1"; }
+  # A package mirror that stops answering would hold the run for hours and leave no log.
+  timeout --kill-after=30 600 bash "$deploy/server/setup.sh" "$deploy/app.conf" "$2" > "$work/$1-setup.log" 2>&1 || { cat "$work/$1-setup.log" >&2; fail "setup of $1"; }
   timers_rest "$1"
   "$1-install-release" "$3" "$(sha256sum "$3" | cut -d' ' -f1)" || fail "install of $1"
   printf '@%s_owner remote_ip 127.0.0.1/32 ::1/128\nhandle @%s_owner {\n\timport %s_upstream\n}\n' "$1" "$1" "$1" > "/etc/caddy/$1-allowlist.caddy"
