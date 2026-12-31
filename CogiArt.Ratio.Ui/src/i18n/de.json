@@ -605,7 +605,7 @@
   "ratio.warnings.colour.orange": "orange",
   "ratio.warnings.colour.red": "rot",
   "ratio.warnings.colour.yellow": "gelb",
-  "ratio.warnings.delay": "Die Angaben können verspätet sein.",
+  "ratio.warnings.delay": "Zeitverzögerungen zwischen dieser Seite und www.meteoalarm.org sind möglich. Die aktuellsten Warninformationen, wie sie die beteiligten nationalen Wetter- und Hydrologiedienste veröffentlichen, findest du auf www.meteoalarm.org.",
   "ratio.warnings.height": "Höhenbereich laut Quelle: {{from}} bis {{to}} m",
   "ratio.warnings.height-from": "Höhenbereich laut Quelle: ab {{from}} m",
   "ratio.warnings.height-to": "Höhenbereich laut Quelle: bis {{to}} m",

@@ -605,7 +605,7 @@
   "ratio.warnings.colour.orange": "orange",
   "ratio.warnings.colour.red": "red",
   "ratio.warnings.colour.yellow": "yellow",
-  "ratio.warnings.delay": "The information may be delayed.",
+  "ratio.warnings.delay": "Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.",
   "ratio.warnings.height": "Height range according to the source: {{from}} to {{to}} m",
   "ratio.warnings.height-from": "Height range according to the source: from {{from}} m",
   "ratio.warnings.height-to": "Height range according to the source: up to {{to}} m",

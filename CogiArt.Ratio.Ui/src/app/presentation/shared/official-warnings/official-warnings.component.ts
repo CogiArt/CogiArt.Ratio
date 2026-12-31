@@ -2,13 +2,15 @@
 
 /**
  * What stands under the fixed sentence of a warnings line: the official warnings exactly as received, shown as text, with their source
- * and time, or, after a failed reading, the official channels. It adds no advice and never says that there is no danger.
+ * and time and the notice MeteoAlarm prescribes, or, after a failed reading, the official channels. It adds no advice and never says that there is no danger.
  * @param line - The line of the conversation
  */
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   WARNING_COLOURS,
+  WARNING_DISCLAIMER,
+  WARNING_DISCLAIMER_LANGUAGE,
   WARNING_KEY_PREFIX,
   WARNING_MISSING_KEY,
   WARNINGS_FAILED,
@@ -31,6 +33,9 @@ export class OfficialWarningsComponent {
 
   readonly line = input.required<CallLine>();
 
+  protected readonly disclaimer = WARNING_DISCLAIMER;
+  protected readonly disclaimerLanguage = WARNING_DISCLAIMER_LANGUAGE;
+  protected readonly translated = computed(() => this.language().split('-')[0] !== WARNING_DISCLAIMER_LANGUAGE);
   protected readonly checked = computed(() => this.line().warnings ?? null);
   protected readonly failed = computed(() => this.line().kind === WARNINGS_FAILED);
   protected readonly found = computed(() => this.line().kind === WARNINGS_FOUND);

@@ -19,6 +19,11 @@ export const WARNING_LINES: ReadonlySet<CallLineKind> = new Set<CallLineKind>([
 export const WARNINGS_FOUND_ONE_KEY = 'ratio.call-line.warnings-found-one';
 export const WARNING_COLOURS: ReadonlySet<string> = new Set(['green', 'yellow', 'orange', 'red']);
 export const WARNING_FALLBACK_LANGUAGE = 'en';
+/** The words MeteoAlarm prescribes (its terms, section 5). They exist in English only and must not be changed. */
+export const WARNING_DISCLAIMER =
+  'Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information ' +
+  'as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.';
+export const WARNING_DISCLAIMER_LANGUAGE = 'en';
 export const WARNING_KEY_PREFIX = 'ratio.warnings.';
 export const WARNING_MISSING_KEY = 'ratio.warnings.missing';
 

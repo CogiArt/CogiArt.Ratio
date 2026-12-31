@@ -34,7 +34,9 @@ p {
 }
 
 .ratio-warning-issued,
-.ratio-warnings-source {
+.ratio-warnings-source,
+.ratio-warnings-prescribed,
+.ratio-warnings-delay {
   font-size: var(--fontSizeSmall);
   color: var(--colorLabel);
 }

@@ -34,6 +34,9 @@
       <span class="ratio-warnings-stand">{{ 'ratio.warnings.stand' | translate: { time: time(view.checkedUtc) } }} · </span>
     }
     <a href="https://meteoalarm.org" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ 'ratio.warnings.source' | translate }}</a>
-    · {{ 'ratio.warnings.delay' | translate }}
   </p>
+  <p class="ratio-warnings-prescribed" [attr.lang]="disclaimerLanguage">{{ disclaimer }}</p>
+  @if (translated()) {
+    <p class="ratio-warnings-delay">{{ 'ratio.warnings.delay' | translate }}</p>
+  }
 }

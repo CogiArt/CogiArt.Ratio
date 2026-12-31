@@ -605,7 +605,7 @@
   "ratio.warnings.colour.orange": "orange",
   "ratio.warnings.colour.red": "rouge",
   "ratio.warnings.colour.yellow": "jaune",
-  "ratio.warnings.delay": "Les informations peuvent être en retard.",
+  "ratio.warnings.delay": "Des décalages entre ce site et le site www.meteoalarm.org sont possibles. Pour les informations de vigilance les plus récentes, telles que publiées par les services météorologiques et hydrologiques nationaux participants, veuillez consulter www.meteoalarm.org.",
   "ratio.warnings.height": "Plage d’altitude selon la source : de {{from}} à {{to}} m",
   "ratio.warnings.height-from": "Plage d’altitude selon la source : à partir de {{from}} m",
   "ratio.warnings.height-to": "Plage d’altitude selon la source : jusqu’à {{to}} m",

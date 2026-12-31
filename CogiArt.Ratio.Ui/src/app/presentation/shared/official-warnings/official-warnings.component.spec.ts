@@ -3,9 +3,18 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import de from '../../../../i18n/de.json';
+import en from '../../../../i18n/en.json';
 import { CallLine } from '../../../domain/models/runs/call-line.interface';
 import { officialWarning, WARNING_DESCRIPTION, warningLine } from '../../../testing/warning-fixtures.testing';
 import { OfficialWarningsComponent } from './official-warnings.component';
+
+/** The words MeteoAlarm prescribes on its page of terms, section 5 (last updated 15 March 2024, read on 31 December 2026). */
+const PRESCRIBED =
+  'Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information ' +
+  'as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.';
+const TRANSLATION =
+  'Zeitverzögerungen zwischen dieser Seite und www.meteoalarm.org sind möglich. Die aktuellsten Warninformationen, wie sie die ' +
+  'beteiligten nationalen Wetter- und Hydrologiedienste veröffentlichen, findest du auf www.meteoalarm.org.';
 
 describe('the official warnings under their line', () => {
   function render(line: CallLine, language = 'de'): HTMLElement {
@@ -38,8 +47,27 @@ describe('the official warnings under their line', () => {
     expect(text(element, '.ratio-warning-valid')).toContain('03.01., 00:00');
     expect(text(element, '.ratio-warning-issued')).toContain('30.12., 11:00');
     expect(text(element, '.ratio-warnings-stand')).toContain('30.12., 19:11');
-    expect(text(element, '.ratio-warnings-source')).toContain(de['ratio.warnings.delay']);
+    expect(text(element, '.ratio-warnings-source')).toContain('MeteoSchweiz via MeteoAlarm');
     expect(links(element)).toEqual(['https://meteoalarm.org']);
+  });
+
+  it.each([
+    ['a warning', warningLine('WarningsFound', [officialWarning()])],
+    ['an empty list', warningLine('WarningsNone', [])],
+  ])('shows the prescribed notice word for word and marked as English, with its translation below, for %s', (_name, line) => {
+    const element = render(line);
+
+    expect(text(element, '.ratio-warnings-prescribed')).toBe(PRESCRIBED);
+    expect(element.querySelector('.ratio-warnings-prescribed')?.getAttribute('lang')).toBe('en');
+    expect(text(element, '.ratio-warnings-prescribed + .ratio-warnings-delay')).toBe(TRANSLATION);
+  });
+
+  it('shows the prescribed notice once on an English page', () => {
+    const element = render(warningLine('WarningsNone', []), 'en');
+
+    expect(text(element, '.ratio-warnings-prescribed')).toBe(PRESCRIBED);
+    expect(element.querySelector('.ratio-warnings-delay')).toBeNull();
+    expect(en['ratio.warnings.delay']).toBe(PRESCRIBED);
   });
 
   it('takes English when the language of the page has no words, and the first language when there is no English', () => {

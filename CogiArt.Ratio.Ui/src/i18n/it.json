@@ -605,7 +605,7 @@
   "ratio.warnings.colour.orange": "arancione",
   "ratio.warnings.colour.red": "rosso",
   "ratio.warnings.colour.yellow": "giallo",
-  "ratio.warnings.delay": "Le indicazioni possono essere in ritardo.",
+  "ratio.warnings.delay": "Sono possibili ritardi tra questo sito e il sito www.meteoalarm.org. Per le informazioni di allerta più aggiornate, pubblicate dai servizi meteorologici e idrologici nazionali partecipanti, consulta www.meteoalarm.org.",
   "ratio.warnings.height": "Fascia di altitudine secondo la fonte: da {{from}} a {{to}} m",
   "ratio.warnings.height-from": "Fascia di altitudine secondo la fonte: da {{from}} m",
   "ratio.warnings.height-to": "Fascia di altitudine secondo la fonte: fino a {{to}} m",
