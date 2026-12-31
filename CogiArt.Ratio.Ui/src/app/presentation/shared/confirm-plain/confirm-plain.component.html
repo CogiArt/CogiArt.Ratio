@@ -29,6 +29,9 @@
   <p class="ratio-confirm-foreign">{{ 'ratio.confirm.written-by-ratio' | translate }}</p>
   <div class="ratio-confirm-content">{{ expanded() ? plain().text : preview().shown }}</div>
   @if (preview().hidden > 0) {
+    @if (!expanded()) {
+      <p class="ratio-confirm-cut">{{ 'ratio.confirm.arguments-cut' | translate: { count: length() } }}</p>
+    }
     <button type="button" class="btn btn-secondary ratio-confirm-more" [attr.aria-expanded]="expanded()" (click)="toggle()">
       {{ (expanded() ? 'ratio.confirm.less' : 'ratio.confirm.more') | translate: { count: preview().hidden } }}
     </button>

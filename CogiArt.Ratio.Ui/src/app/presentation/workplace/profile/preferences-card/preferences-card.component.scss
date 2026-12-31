@@ -2,6 +2,15 @@
   display: block;
 }
 
+.ratio-preferences-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ratio-preferences-label {
+  color: var(--colorLabel);
+}
+
 .ratio-preferences-error {
   color: var(--colorInvalid);
 }

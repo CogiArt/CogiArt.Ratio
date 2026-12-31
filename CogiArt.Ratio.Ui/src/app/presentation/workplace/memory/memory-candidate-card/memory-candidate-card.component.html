@@ -1,3 +1,5 @@
+@let cardLabel = onPage() && hasText() ? ('ratio.memory.version' | translate) + ' ' + candidate().proposedText.trim() : candidate().originQuote;
+
 <ng-template #body>
   <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ candidate().originQuote }}</p>
   @if (heardQuote()) {
@@ -38,7 +40,7 @@
       rows="2"
       [attr.id]="'ratio-memory-candidate-edit-' + candidate().id"
       [attr.maxlength]="maxChars"
-      [attr.aria-describedby]="'ratio-memory-candidate-count-' + candidate().id"
+      [attr.aria-describedby]="'ratio-memory-candidate-count-' + candidate().id + ' ratio-memory-candidate-hint-' + candidate().id"
       [value]="draft()"
       (beforeinput)="edits.beforeInput($event)"
       (compositionstart)="edits.compositionStart($event, draft())"
@@ -47,7 +49,7 @@
       (keydown)="refuseHeldEnter($event)"
     ></textarea>
     <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
-    <p class="ratio-memory-hint">{{ (candidate().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
+    <p class="ratio-memory-hint" [attr.id]="'ratio-memory-candidate-hint-' + candidate().id">{{ (candidate().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
   } @else if (hasText() && onPage()) {
     <details class="ratio-memory-more">
       <summary>{{ 'ratio.memory.more' | translate }}</summary>
@@ -91,38 +93,38 @@
   <div class="ratio-memory-actions" kcRefuseHeldKey>
     @if (rejected()) {
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-delete" [disabled]="busy()" (click)="remove()"
-        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.delete' | translate), text: cardLabel() }"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.delete' | translate), text: cardLabel }"
       >
         {{ 'ratio.memory.delete' | translate }}
       </button>
     } @else if (editing()) {
       <button type="button" class="btn btn-primary btn-sm ratio-memory-save" [disabled]="busy() || !canSave()" (click)="save()"
-        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ((asks() ? 'ratio.memory.replace.only-new' : 'ratio.memory.save') | translate), text: cardLabel() }"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ((asks() ? 'ratio.memory.replace.only-new' : 'ratio.memory.save') | translate), text: cardLabel }"
       >
         {{ (asks() ? 'ratio.memory.replace.only-new' : 'ratio.memory.save') | translate }}
       </button>
       @if (asks()) {
         <button type="button" class="btn btn-secondary btn-sm ratio-memory-save-both" [disabled]="busy() || !canSave()" (click)="save(true)"
-          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.replace.keep-both' | translate), text: cardLabel() }"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.replace.keep-both' | translate), text: cardLabel }"
         >
           {{ 'ratio.memory.replace.keep-both' | translate }}
         </button>
       }
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-cancel" [disabled]="busy()" (click)="closeEdit()"
-        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.cancel-edit' | translate), text: cardLabel() }"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.cancel-edit' | translate), text: cardLabel }"
       >
         {{ 'ratio.memory.cancel-edit' | translate }}
       </button>
     } @else {
       @if (hasText() && !needsKeywords()) {
         <button type="button" class="btn btn-primary btn-sm ratio-memory-accept" [disabled]="busy() || openingHeld()" (click)="accept()"
-          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (acceptKey() | translate), text: cardLabel() }"
+          [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (acceptKey() | translate), text: cardLabel }"
         >
           {{ acceptKey() | translate }}
         </button>
         @if (asks()) {
           <button type="button" class="btn btn-secondary btn-sm ratio-memory-keep-both" [disabled]="busy() || openingHeld()" (click)="keepBoth()"
-            [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.replace.keep-both' | translate), text: cardLabel() }"
+            [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.replace.keep-both' | translate), text: cardLabel }"
           >
             {{ 'ratio.memory.replace.keep-both' | translate }}
           </button>
@@ -130,13 +132,13 @@
       }
       @if (onPage() || needsKeywords() || !hasText()) {
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-change" [disabled]="busy()" (click)="openEdit()"
-        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.change' | translate), text: cardLabel() }"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: ('ratio.memory.change' | translate), text: cardLabel }"
       >
         {{ 'ratio.memory.change' | translate }}
       </button>
       }
       <button type="button" class="btn btn-secondary btn-sm ratio-memory-reject" [disabled]="busy() || openingHeld()" (click)="reject()"
-        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (rejectKey() | translate), text: cardLabel() }"
+        [attr.aria-label]="'ratio.memory.action-for' | translate: { action: (rejectKey() | translate), text: cardLabel }"
       >
         {{ rejectKey() | translate }}
       </button>
@@ -149,7 +151,7 @@
     class="ratio-memory-card"
     role="group"
     [heading]="kindKey() | translate"
-    [attr.aria-label]="cardLabel()"
+    [attr.aria-label]="cardLabel"
     [attr.id]="'ratio-memory-candidate-' + candidate().id"
   >
     <kc-icon-book-open kcNoteCardIcon />
@@ -162,7 +164,7 @@
     </div>
   </kc-note-card>
 } @else {
-  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel()" [attr.id]="'ratio-memory-candidate-' + candidate().id">
+  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel" [attr.id]="'ratio-memory-candidate-' + candidate().id">
     <ng-container *ngTemplateOutlet="body" />
     <ng-container *ngTemplateOutlet="actions" />
   </article>

@@ -69,6 +69,7 @@ describe('MemoryItemCardComponent', () => {
     translate.setTranslation('en', {
       'ratio.memory.action-for': '{{action}}: {{text}}',
       'ratio.memory.change': 'Change',
+      'ratio.memory.version': 'Version for the model:',
       'ratio.memory.withdraw': 'Withdraw',
       'ratio.memory.undo': 'Undo',
       'ratio.memory.delete': 'Delete',
@@ -80,15 +81,15 @@ describe('MemoryItemCardComponent', () => {
     const card = element.querySelector('.ratio-memory-card') as HTMLElement;
 
     expect(card.getAttribute('role')).toBe('group');
-    expect(card.getAttribute('aria-label')).toBe('Address customers formally.');
+    expect(card.getAttribute('aria-label')).toBe('Version for the model: Address customers formally.');
     const labels = () => Array.from(element.querySelectorAll('button')).map((button) => button.getAttribute('aria-label'));
-    expect(labels()).toEqual(['Change: Address customers formally.', 'Withdraw: Address customers formally.']);
+    expect(labels()).toEqual(['Change: Version for the model: Address customers formally.', 'Withdraw: Version for the model: Address customers formally.']);
 
     (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(labels()).toEqual(['Save: Address customers formally.', 'Cancel: Address customers formally.']);
+    expect(labels()).toEqual(['Save: Version for the model: Address customers formally.', 'Cancel: Version for the model: Address customers formally.']);
     expect(render(memoryItem(), true).element.querySelector('.ratio-memory-withdraw')?.getAttribute('aria-label')).toBe('Undo: Kunden immer per Sie.');
-    expect(render(memoryItem({ status: 'Withdrawn' })).element.querySelector('.ratio-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Address customers formally.');
+    expect(render(memoryItem({ status: 'Withdrawn' })).element.querySelector('.ratio-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Version for the model: Address customers formally.');
   });
 
   it('cancels the pending request when the card is destroyed', () => {
@@ -208,6 +209,8 @@ describe('MemoryItemCardComponent', () => {
     expect(counter.textContent?.trim()).toBe('27 / 300');
     expect(edit.getAttribute('maxlength')).toBe('300');
     expect(edit.getAttribute('aria-describedby')).toContain(counter.id);
+    const hint = element.querySelector(`#${edit.getAttribute('aria-describedby')!.split(' ')[1]}`);
+    expect(hint?.textContent).toBe('ratio.memory.text-hint');
     typeInto(edit, 'Short.');
     fixture.detectChanges();
     expect(counter.textContent?.trim()).toBe('6 / 300');

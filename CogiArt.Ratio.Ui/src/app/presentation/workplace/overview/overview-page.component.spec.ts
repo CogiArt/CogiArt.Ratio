@@ -134,7 +134,7 @@ describe('OverviewPageComponent', () => {
     render([], memoryOverview([], [memoryCandidate()]));
 
     expect(hrefs('.tile-suggestions li a')).toEqual(['/memory']);
-    expect(element().querySelector('.tile-suggestions .row-title')?.textContent?.trim()).toBe('Keep answers short.');
+    expect(element().querySelector('.tile-suggestions .row-title')?.textContent?.trim()).toBe('Antworte immer kurz.');
   });
 
   it('adds the shown guesses of the weekly reading to the proposals and says where they are', () => {

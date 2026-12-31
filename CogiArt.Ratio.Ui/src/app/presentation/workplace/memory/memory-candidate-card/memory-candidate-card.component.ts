@@ -31,7 +31,7 @@
  * @param canSave - True when the text is not empty and an anchored kind has one to eight valid keywords
  * @param busy - True while a decision is on its way
  * @param errorKey - The i18n key of the last refusal, or null
- * @param cardLabel - The accessible name of the card and part of the name of each of its buttons: the proposed text, or the owner's sentence when there is none
+ * @param cardLabel - The accessible name of the card and part of the name of each of its buttons (built in the template): on the memory page the proposed text, marked as the version for the model, else the owner's sentence
  */
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal } from '@angular/core';
@@ -118,7 +118,6 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly goesAlongKey = computed(() =>
     goesAlongKey(this.editing() ? [this.kindDraft()] : this.open().map((candidate) => candidate.kind)),
   );
-  readonly cardLabel = computed(() => (this.onPage() && this.candidate().proposedText.trim()) || this.candidate().originQuote);
   private readonly named = computed(() => {
     const { replacesItemId, replacesText, replacesQuote } = this.candidate();
     // What was heard may be older than the card, so it only takes an entry away and never says how one reads.

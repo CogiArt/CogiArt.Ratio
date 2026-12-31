@@ -2,7 +2,7 @@
 
 /**
  * The exact stored arguments of a waiting call, never parsed or cut in the page: a box of limited height. While the box hides a part,
- * it says so and offers to show all; the measure is taken from the rendered box, again when its text or the width of the log changes and
+ * it says that the text goes on and how long it is, and offers to show all; the measure is taken from the rendered box, again when its text or the width of the log changes and
  * when the Details around it are opened. No size observer of its own: the log keeps the only one. Showing all counts only once the
  * opened box was rendered and stood for the hold time of a card, so a double or held press that shuts it again counts for nothing; a
  * held key does nothing on the button. A new text starts over.
@@ -51,6 +51,7 @@ export class ConfirmArgumentsComponent {
   private onFirstRender = true;
 
   readonly text = input.required<string>();
+  readonly length = computed(() => Array.from(this.text()).length);
   readonly availableWidth = input(0);
   readonly pendingId = input('');
   readonly resized = output<void>();

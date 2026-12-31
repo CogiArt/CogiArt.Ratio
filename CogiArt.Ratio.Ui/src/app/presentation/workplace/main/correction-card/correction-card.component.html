@@ -8,7 +8,7 @@
       }
     </select>
   }
-  <label class="ratio-correction-label" [attr.for]="'ratio-correction-text-' + runId()">{{ 'ratio.memory.edit-label' | translate }}</label>
+  <label class="ratio-correction-label" [attr.for]="'ratio-correction-text-' + runId()">{{ (changing() ? 'ratio.memory.version' : 'ratio.memory.edit-label') | translate }}</label>
   <textarea
     class="form-control ratio-correction-text"
     rows="2"

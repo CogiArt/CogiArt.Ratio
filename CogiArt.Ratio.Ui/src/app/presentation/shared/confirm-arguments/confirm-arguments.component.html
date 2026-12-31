@@ -1,7 +1,7 @@
 <pre #box class="ratio-confirm-arguments" [class.ratio-confirm-arguments-all]="expanded()">{{ text() }}</pre>
 @if (cut()) {
   @if (!expanded()) {
-    <p class="ratio-confirm-arguments-cut">{{ 'ratio.confirm.arguments-cut' | translate }}</p>
+    <p class="ratio-confirm-arguments-cut">{{ 'ratio.confirm.arguments-cut' | translate: { count: length() } }}</p>
   }
   <button type="button" class="btn btn-secondary ratio-confirm-arguments-more" kcRefuseHeldKey [attr.aria-expanded]="expanded()" (click)="toggle()">
     {{ (expanded() ? 'ratio.confirm.less' : 'ratio.confirm.arguments-more') | translate }}

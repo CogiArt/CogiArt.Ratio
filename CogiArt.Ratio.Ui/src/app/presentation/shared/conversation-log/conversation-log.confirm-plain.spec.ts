@@ -85,13 +85,29 @@ describe('the plain confirmation card', () => {
     const { find, approve, show } = render({ plain: plain(text) });
     expect(find('.ratio-confirm-content')?.textContent).not.toContain('END');
     expect(find('.ratio-confirm-more')?.textContent).toContain('ratio.confirm.more');
+    expect(find('.ratio-confirm-cut')?.textContent).toBe('ratio.confirm.arguments-cut');
     expect(approve().disabled).toBe(false);
 
     find<HTMLButtonElement>('.ratio-confirm-more')!.click();
     show();
 
     expect(find('.ratio-confirm-content')?.textContent).toBe(text);
+    expect(find('.ratio-confirm-cut')).toBeNull();
     expect(approve().disabled).toBe(true);
+  });
+
+  it('says nothing of a rest under a content that is shown whole', () => {
+    expect(render({ plain: plain('Dear team') }).find('.ratio-confirm-cut')).toBeNull();
+  });
+
+  it('names the whole length of a content that goes on', () => {
+    const { find, show } = render({ plain: plain('😀'.repeat(603)) });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'ratio.confirm.arguments-cut': 'The text goes on: {{count}} characters.' });
+    translate.use('en');
+    show();
+
+    expect(find('.ratio-confirm-cut')?.textContent).toBe('The text goes on: 603 characters.');
   });
 
   it('holds the buttons when Details is opened', () => {

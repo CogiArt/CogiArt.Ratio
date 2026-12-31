@@ -35,6 +35,11 @@
   color: var(--colorLabel);
 }
 
+.ratio-confirm-cut {
+  margin: 0;
+  font-weight: 600;
+}
+
 .ratio-confirm-values {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

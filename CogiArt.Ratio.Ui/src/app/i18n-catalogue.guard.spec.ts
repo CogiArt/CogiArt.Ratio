@@ -90,6 +90,14 @@ describe('i18n catalogue', () => {
     expect(problems).toEqual([]);
   });
 
+  it.each(LANGUAGES)('says in %s that an earlier, a replacing or a chosen entry is the version for the model', (language) => {
+    const texts = catalogue(language) as Record<string, string>;
+    const version = texts['ratio.memory.version'].replace(/\s*:$/, '').toLowerCase();
+    for (const key of ['ratio.memory.replace.entry', 'ratio.memory.superseded-by', 'ratio.correction.which']) {
+      expect(texts[key].toLowerCase()).toContain(version);
+    }
+  });
+
   it('knows every key the code uses', () => {
     // The words of the library's connection card, used again by the list that shows the connections inside a frame.
     const library = JSON.parse(readFileSync(join(UI_ROOT, LIBRARY_CONNECTIONS), 'utf8')) as Catalogue;

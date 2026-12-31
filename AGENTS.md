@@ -864,6 +864,9 @@ Design: `docs/specs/2026-12-19-memory-preferences-and-rules-design.md`; plan: `d
   **The line after Keep** (2026-12-30): after an unedited Keep of a proposal that is no fact and not pasted, it names the owner's
   sentence, not the English text (`ratio.memory.saved-from`, once per sentence; it claims only that something was remembered from it); facts, pasted and edited texts are said as stored
   (`ratio.memory.saved`). "This is how I remember it" stands under facts only.
+  **Stored text is always marked** (2026-12-31): wherever a stored text stands (earlier entry, replaced by, the hint on a contradiction,
+  the rule list and its field after "Change rule", the preferences on the profile, the accessible names on the memory page) it is called the
+  version for the model (`ratio.memory.version`); the overview names a proposal by the owner's sentence instead.
 - **Origin of an edited text** (`textKind`, 2026-12-23): no bar stands behind the three memory editors (candidate, item, guess), so they are a second place
   that decides what counts as typed. `TypedEditTracker` and `isTypedEdit` read the input events (the inserted part must be what the
   event reports; a composition must keep the words around it; a delete must insert nothing; all else is pasted), a mirror of the
@@ -1911,7 +1914,7 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
     check the templates.** A sentence must hold in every case the arguments cannot tell apart: `revise_draft` is a new text for a
     word-for-word draft, a change request, or the answer to Dictor's question (maybe with no draft yet).
   - **The arguments box** (`ratio-confirm-arguments`, both card kinds; arguments can be up to 64 KiB) is at most 24rem high. The
-    whole stored string is in the page; while the box hides a part the card says so and offers "Show all" (measured from the rendered
+    whole stored string is in the page; while the box hides a part the card says that the text goes on, names its whole length (also under a shortened content in plain words) and offers "Show all" (measured from the rendered
     box, again when closed Details open). Showing all or the appearing button holds the buttons like every card move.
   - **Allow rests on a card without plain words until its argument box stopped cutting** (2026-12-24, decided by the lead, to be
     presented to the owner; replaces "Allow stays enabled, no hold for unread content" of 2026-12-23): Allow does nothing while the

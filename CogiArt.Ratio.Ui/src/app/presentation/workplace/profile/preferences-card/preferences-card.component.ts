@@ -1,8 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The owner's preferences on the profile: the active memory items of the kind preference, to read; they are changed on the memory
- * page, to which the card links.
+ * The owner's preferences on the profile: the active memory items of the kind preference, to read, each with the
+ * owner's own sentence and the version for the model; they are changed on the memory page, to which the card links.
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';

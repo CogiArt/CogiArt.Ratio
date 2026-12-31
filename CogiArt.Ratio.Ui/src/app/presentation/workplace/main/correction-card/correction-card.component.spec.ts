@@ -27,6 +27,7 @@ describe('CorrectionCardComponent', () => {
 
   const element = () => fixture.nativeElement as HTMLElement;
   const field = () => element().querySelector('.ratio-correction-text') as HTMLTextAreaElement;
+  const fieldLabel = () => field().labels?.[0]?.textContent?.trim();
   const button = (name: string) => element().querySelector<HTMLButtonElement>(`.ratio-correction-${name}`);
   const click = (name: string) => {
     button(name)?.click();
@@ -103,8 +104,10 @@ describe('CorrectionCardComponent', () => {
 
   it('changes a rule only when its text is another, and Escape goes back to the words', async () => {
     await open([memoryItem()]);
+    expect(fieldLabel()).toBe('ratio.memory.edit-label');
     click('change');
     expect(field().value).toBe('Address customers formally.');
+    expect(fieldLabel()).toBe('ratio.memory.version');
     expect(element().querySelector('.ratio-correction-words')?.textContent).toBe(WORDS);
     expect(button('save')?.disabled).toBe(true);
 

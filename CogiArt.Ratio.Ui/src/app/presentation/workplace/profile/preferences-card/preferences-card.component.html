@@ -7,7 +7,10 @@
     } @else {
       <ul class="ratio-preferences-list">
         @for (preference of preferences(); track preference.id) {
-          <li>{{ preference.text }}</li>
+          <li>
+            <p class="ratio-preferences-line"><span class="ratio-preferences-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;{{ preference.originQuote }}</p>
+            <p class="ratio-preferences-line"><span class="ratio-preferences-label">{{ 'ratio.memory.version' | translate }}</span>&ngsp;{{ preference.text }}</p>
+          </li>
         }
       </ul>
     }

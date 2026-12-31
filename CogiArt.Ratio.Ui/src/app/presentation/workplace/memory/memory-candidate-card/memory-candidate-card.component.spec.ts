@@ -395,6 +395,7 @@ describe('MemoryCandidateCardComponent', () => {
       'ratio.memory.reject': 'Reject',
       'ratio.memory.delete': 'Delete',
       'ratio.memory.save': 'Save',
+      'ratio.memory.version': 'Version for the model:',
       'ratio.memory.cancel-edit': 'Cancel',
     });
     await firstValueFrom(translate.use('en'));
@@ -402,22 +403,22 @@ describe('MemoryCandidateCardComponent', () => {
     const card = element.querySelector('.ratio-memory-card') as HTMLElement;
 
     expect(card.getAttribute('role')).toBe('group');
-    expect(card.getAttribute('aria-label')).toBe('Keep answers short.');
+    expect(card.getAttribute('aria-label')).toBe('Version for the model: Keep answers short.');
     const labels = () => Array.from(element.querySelectorAll('button')).map((button) => button.getAttribute('aria-label'));
-    expect(labels()).toEqual(['Keep: Keep answers short.', 'Change: Keep answers short.', 'Reject: Keep answers short.']);
+    expect(labels()).toEqual(['Keep', 'Change', 'Reject'].map((action) => `${action}: Version for the model: Keep answers short.`));
 
     (element.querySelector('.ratio-memory-change') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(labels()).toEqual(['Save: Keep answers short.', 'Cancel: Keep answers short.']);
+    expect(labels()).toEqual(['Save: Version for the model: Keep answers short.', 'Cancel: Version for the model: Keep answers short.']);
   });
 
   it('names a rejected card and its delete button', async () => {
     const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('en', { 'ratio.memory.action-for': '{{action}}: {{text}}', 'ratio.memory.delete': 'Delete' });
+    translate.setTranslation('en', { 'ratio.memory.action-for': '{{action}}: {{text}}', 'ratio.memory.delete': 'Delete', 'ratio.memory.version': 'Version for the model:' });
     await firstValueFrom(translate.use('en'));
     const { element } = render(memoryCandidate({ status: 'Rejected' }));
 
-    expect(element.querySelector('.ratio-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Keep answers short.');
+    expect(element.querySelector('.ratio-memory-delete')?.getAttribute('aria-label')).toBe('Delete: Version for the model: Keep answers short.');
   });
 
   it('shows the full-memory text with the pointer under a run and the text without it on the memory page', () => {
@@ -473,6 +474,8 @@ describe('MemoryCandidateCardComponent', () => {
     expect(counter.textContent?.trim()).toBe('19 / 300');
     expect(edit.getAttribute('maxlength')).toBe('300');
     expect(edit.getAttribute('aria-describedby')).toContain(counter.id);
+    const hint = element.querySelector(`#${edit.getAttribute('aria-describedby')!.split(' ')[1]}`);
+    expect(hint?.textContent).toBe('ratio.memory.text-hint');
     typeInto(edit, 'Short.');
     fixture.detectChanges();
     expect(counter.textContent?.trim()).toBe('6 / 300');
