@@ -15,7 +15,8 @@
  * mounted and only its content is hidden while the memory or the settings show in the router outlet, so the owner's unsent words and a
  * running run survive a visit to another page. Its input bar stays on every page, with room below the content (barSpace), not in the
  * client shell. A request from outside the shell to open the settings at a section (the speech hint of the library's
- * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page. The frame
+ * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page; with the
+ * owner still signed in after it, the page stays and a message says that it did not work. The frame
  * shows the open security notices above every page and is the same inside the client shell; only the main page then leaves out its request input.
  * Where the owner signs in at the house, profile and settings in the rail lead to its shared pages, the frame names Ratio's own sections to
  * it, and the rail shows the owner's picture from there.
@@ -59,12 +60,14 @@ import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 import { SOURCE_CODE_URL } from '../../../domain/constants/source-code.constants';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
+import { ToastService } from '../../toast/toast.service';
 import { AttentionPanelComponent } from './attention-panel/attention-panel.component';
 import { FRAME_SETTINGS_SECTIONS } from './settings-sections.constants';
 import { MEMORY_PAGE_ID, SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
 
 const PATH_END = /[?#]/;
 const SIGNED_IN: SessionStateName = 'SignedIn';
+const SIGN_OUT_FAILED_KEY = 'ratio.sign-out.failed';
 
 @Component({
   selector: 'ratio-shell',
@@ -82,8 +85,10 @@ export class ShellComponent {
   private readonly session = inject(SessionStateService);
   private readonly channel = inject(ConversationChannelService);
   private readonly memory = inject(MemoryService);
+  private readonly toast = inject(ToastService);
+  private readonly translate = inject(TranslateService);
   private readonly texts = toSignal<Record<string, string>>(
-    inject(TranslateService).stream([
+    this.translate.stream([
       SHELL_APP_NAME_KEY,
       SHELL_SOURCE_LABEL_KEY,
       SEARCH_PLACEHOLDER_KEY,
@@ -277,7 +282,11 @@ export class ShellComponent {
     this.session
       .signOut()
       .pipe(finalize(() => this.signingOut.set(false)))
-      .subscribe(() => {
+      .subscribe((after) => {
+        if (after?.state === SIGNED_IN) {
+          this.toast.showError(this.translate.instant(SIGN_OUT_FAILED_KEY));
+          return;
+        }
         if (this.session.state()?.state !== SIGNED_IN) {
           this.forget();
           this.channel.announceSignedOut();

@@ -563,6 +563,7 @@
   "ratio.settings.section.speech": "Sprache",
   "ratio.settings.section.speech-framed": "Mikrofontest und Stimme",
   "ratio.settings.title": "Einstellungen",
+  "ratio.sign-out.failed": "Das Abmelden hat nicht geklappt. Versuche es erneut.",
   "ratio.stop.cancelled": "Die Anfrage wurde abgebrochen. Ratio führt keine weiteren Schritte aus.",
   "ratio.stop.interrupted": "Abgebrochen, bitte neu stellen. Ratio wurde neu gestartet; prüfe zuerst, was schon erledigt wurde.",
   "ratio.stop.model-failed": "Ratio hat abgebrochen: Das Sprachmodell gab keine brauchbare Antwort. Prüfe zuerst, was schon erledigt wurde, bevor du etwas erneut verlangst. Das Modell findest du unter Einstellungen, KI.",

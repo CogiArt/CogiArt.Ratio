@@ -563,6 +563,7 @@
   "ratio.settings.section.speech": "Speech",
   "ratio.settings.section.speech-framed": "Microphone test and voice",
   "ratio.settings.title": "Settings",
+  "ratio.sign-out.failed": "Signing out did not work. Try again.",
   "ratio.stop.cancelled": "The request was cancelled. Ratio takes no further steps.",
   "ratio.stop.interrupted": "Interrupted, please ask again. Ratio was restarted; check first what was already done.",
   "ratio.stop.model-failed": "Ratio stopped: the language model gave no usable answer. Check what has already been done before you ask for anything again. You find the model under Settings, AI.",

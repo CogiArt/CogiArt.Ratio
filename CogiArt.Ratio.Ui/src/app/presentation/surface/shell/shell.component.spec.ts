@@ -4,19 +4,23 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { SessionStateName } from '@cogiart/common/auth';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
 import { KcAppFrameComponent } from '@cogiart/common/frame';
+import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { READINESS_RECHECK_MS } from '../../../domain/constants/run.constants';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
 import { fakeShellBridge, shellBridgeProvider } from '../../../testing/fake-shell-bridge.testing';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
-import { FakeSessionState } from '../../../testing/fake-session-state.testing';
+import { FakeSessionState, sessionState } from '../../../testing/fake-session-state.testing';
 import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
 import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
+import { ToastService } from '../../toast/toast.service';
 import { ShellComponent } from './shell.component';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 
@@ -454,6 +458,35 @@ describe('ShellComponent', () => {
   });
 
   describe('sign-out', () => {
+    const signOutWith = async (answer: SessionStateName | null) => {
+      const session = new FakeSessionState('SignedIn');
+      const app = await mountRatioApp(session, '/memory');
+      flushMemory();
+      vi.spyOn(session, 'signOut').mockImplementation(() => {
+        session.state.set(answer === null ? null : sessionState(answer));
+        return of(session.state());
+      });
+      const showError = vi.spyOn(TestBed.inject(ToastService), 'showError');
+      const navigate = vi.spyOn(app.router, 'navigateByUrl').mockResolvedValue(true);
+      (app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement).click();
+      return { showError, navigate, button: app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement };
+    };
+
+    it('says so and stays on the page when the owner is still signed in afterwards', async () => {
+      const { showError, navigate, button } = await signOutWith('SignedIn');
+
+      expect(showError).toHaveBeenCalledExactlyOnceWith(TestBed.inject(TranslateService).instant('ratio.sign-out.failed'));
+      expect(navigate).not.toHaveBeenCalled();
+      expect(button.disabled).toBe(false);
+    });
+
+    it.each<SessionStateName | null>(['SignedOut', null])('says nothing itself and leads to the sign-in when the state is %s', async (answer) => {
+      const { showError, navigate } = await signOutWith(answer);
+
+      expect(showError).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith('/login');
+    });
+
     it('disables the button while the sign-out runs', async () => {
       const app = await signedIn();
       const shell = app.fixture.debugElement.query(By.directive(ShellComponent)).componentInstance as { signingOut: WritableSignal<boolean> };
