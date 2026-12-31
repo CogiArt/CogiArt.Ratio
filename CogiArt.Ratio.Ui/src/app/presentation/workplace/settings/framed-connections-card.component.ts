@@ -4,7 +4,8 @@
  * The connected apps as they show inside a frame around several apps: name, the status of the last check and whether it is off, without
  * any part of a token or an address. Here a connection is checked, its tools are shown and read again, and it or one tool is switched
  * off. Everything else (switching on, adding, name, address, token, delete) is done on Ratio's own page. A switched off connection is
- * not checked from here. Switching off asks first, in the card itself, because switching on again is not possible here; the
+ * not checked from here. While a write is on its way the commands only say that they are unavailable, so the pressed one keeps
+ * the focus and Escape still reaches the card. Switching off asks first, in the card itself, because switching on again is not possible here; the
  * question goes when what it asks about turns out to be off already. Opening or closing tools keeps the pressed command where it
  * was, also when a list above it closes. After a check the focus returns to its command, or to the
  * tools command of the connection when that one is gone. When the list cannot be read, the card holds only the sentence that says where it is managed.
@@ -87,6 +88,7 @@ export class FramedConnectionsCardComponent implements OnInit {
   }
 
   protected ask(id: string, name: string, route: string, event: Event): void {
+    if (this.busy()) return;
     this.asking.set({ id, name, route, command: event.currentTarget as HTMLElement });
     this.focusNext(() => this.host.querySelector('.switch-off-cancel'));
   }
@@ -142,7 +144,7 @@ export class FramedConnectionsCardComponent implements OnInit {
     afterNextRender(() => find()?.focus(), { injector: this.injector });
   }
 
-  /** A command that was disabled or is gone lost the focus to the page; the tools command of its connection stands in for a gone one. */
+  /** A command that is gone lost the focus to the page; the tools command of its connection stands in for a gone one. */
   private holdFocus(command: HTMLElement): void {
     const row = command.closest('[data-connection]');
     this.focusNext(() => (this.document.activeElement !== this.document.body ? null : command.isConnected ? command : (row?.querySelector<HTMLElement>('.connection-tools') ?? null)));

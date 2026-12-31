@@ -13,7 +13,7 @@
             }
             <span class="connection-commands">
               @if (connection.enabled) {
-                <button kcIconCommand type="button" class="connection-test" [disabled]="busy()" [label]="'mcp-client.test-label' | translate: { name: connection.name }" (click)="test(connection.id, $event)">
+                <button kcIconCommand type="button" class="connection-test" [attr.aria-disabled]="busy() || null" [label]="'mcp-client.test-label' | translate: { name: connection.name }" (click)="test(connection.id, $event)">
                   <fa-icon [icon]="icons.test" aria-hidden="true" />
                 </button>
               }
@@ -21,7 +21,7 @@
                 <fa-icon [icon]="icons.tools" aria-hidden="true" />
               </button>
               @if (connection.enabled) {
-                <button kcIconCommand type="button" class="connection-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: connection.name }" (click)="ask(connection.id, connection.name, connectionOffRoute(connection.id), $event)">
+                <button kcIconCommand type="button" class="connection-off" [attr.aria-disabled]="busy() || null" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: connection.name }" (click)="ask(connection.id, connection.name, connectionOffRoute(connection.id), $event)">
                   <fa-icon [icon]="icons.toggle" aria-hidden="true" />
                 </button>
               }
@@ -43,7 +43,7 @@
                       <span class="chip">{{ policyKeys[tool.policy] | translate }}</span>
                       @if (tool.policy !== 'Off') {
                         <span class="connection-commands">
-                          <button kcIconCommand type="button" class="tool-off" [disabled]="busy()" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: tool.title || tool.name }" (click)="ask(tool.id, tool.title || tool.name, toolOffRoute(tool.id), $event)">
+                          <button kcIconCommand type="button" class="tool-off" [attr.aria-disabled]="busy() || null" [label]="'ratio.framed-connections.switch-off-label' | translate: { name: tool.title || tool.name }" (click)="ask(tool.id, tool.title || tool.name, toolOffRoute(tool.id), $event)">
                             <fa-icon [icon]="icons.toggle" aria-hidden="true" />
                           </button>
                         </span>
@@ -55,7 +55,7 @@
                   }
                 </ul>
                 @if (connection.enabled) {
-                  <button kcIconCommand type="button" class="connection-refresh" [disabled]="busy()" [label]="'mcp-client.refresh-label' | translate" (click)="refresh(connection.id, $event)">
+                  <button kcIconCommand type="button" class="connection-refresh" [attr.aria-disabled]="busy() || null" [label]="'mcp-client.refresh-label' | translate" (click)="refresh(connection.id, $event)">
                     <fa-icon [icon]="icons.refresh" aria-hidden="true" />
                   </button>
                 }

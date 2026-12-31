@@ -259,4 +259,34 @@ describe('the connections card inside a frame', () => {
     area.remove();
   });
 
+
+  it('keeps the commands reachable during a check, so Escape still closes the question, and starts no second write', () => {
+    render(true);
+    press('.connection-tools');
+    answer('GET', '/c1/tools', tools);
+    press('.connection-off');
+    const test = element().querySelector<HTMLButtonElement>('.connection-test')!;
+    test.focus();
+    press('.connection-test');
+
+    for (const selector of ['.connection-test', '.connection-off', '.connection-refresh', '.tool-off']) {
+      const command = element().querySelector<HTMLButtonElement>(selector)!;
+      expect(command.disabled, selector).toBe(false);
+      expect(command.getAttribute('aria-disabled'), selector).toBe('true');
+    }
+    test.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(element().querySelector('.switch-off-question')).toBeNull();
+    press('.connection-off');
+    press('.tool-off');
+    press('.connection-refresh');
+    press('.connection-test');
+
+    expect(element().querySelector('.switch-off-question')).toBeNull();
+    answer('POST', '/c1/test');
+    http.expectNone((request) => request.method === 'POST');
+    expect(test.getAttribute('aria-disabled')).toBeNull();
+  });
+
 });
