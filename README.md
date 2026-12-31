@@ -74,9 +74,9 @@ Auditus.
 ### 4. Dictor und Auditus verbinden
 
 Die andere App muss laufen. In Ratio unter **Einstellungen** › **Verbundene Apps** › „Verbindung hinzufügen“ brauchst du die
-**Adresse des Werkzeug-Servers** und einen Zugriffstoken, den du in der anderen App anlegst:
+**Adresse des Werkzeug-Servers** und einen Zugangsschlüssel, den du in der anderen App anlegst:
 
-| App | Adresse des Werkzeug-Servers | Wo der Token entsteht |
+| App | Adresse des Werkzeug-Servers | Wo der Zugangsschlüssel entsteht |
 | --- | --- | --- |
 | Dictor | `http://127.0.0.1:5090/mcp` | Einstellungen › „Externe KI-Werkzeuge (MCP)“, dort die Zeile „Für Fachleute: andere KI-Werkzeuge verbinden“ aufklappen |
 | Auditus | `http://127.0.0.1:5080/mcp` | Seite „Einstellungen“: externe KI-Werkzeuge zuerst einschalten, dann einen Token anlegen |
@@ -176,6 +176,6 @@ Das Skript startet ein Dictor auf Port 5193 (Datenbank `dictor_e2e_ratio`), ein 
 gespieltes Sprachmodell (`scripts/e2e/fake-llm-server.mjs`, ohne echten Anbieter und ohne Schlüssel). Geprüft werden: Lesen
 (`list_drafts`), Schreiben mit Karte, Erlauben und Warten auf den Dictor-Auftrag, „Namen zuletzt“ (ein Entwurf mit eingesetzten echten
 Namen erreicht das Modell nur als fester Hinweis, in der Liste fehlt nur dieser Eintrag), Abbrechen (Karte offen, Schreiben unterwegs, Warten auf den Auftrag) und ein falscher
-bzw. widerrufener Zugriffstoken. Voraussetzungen wie oben, dazu Node.js und eine ausgecheckte CogiArt.Dictor-Arbeitskopie neben Ratio.
+bzw. widerrufener Zugangsschlüssel. Voraussetzungen wie oben, dazu Node.js und eine ausgecheckte CogiArt.Dictor-Arbeitskopie neben Ratio.
 
 Konventionen für Code und Agenten: `AGENTS.md`. Lizenz: AGPL-3.0-only (`LICENSE`).
