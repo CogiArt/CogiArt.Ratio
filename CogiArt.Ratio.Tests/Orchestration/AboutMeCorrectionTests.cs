@@ -2,6 +2,7 @@
 
 using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Orchestration;
+using CogiArt.Ratio.Api.Domain.Memory;
 using Shouldly;
 
 namespace CogiArt.Ratio.Tests.Orchestration;
@@ -283,6 +284,31 @@ public class AboutMeCorrectionTests
             [], model);
 
         (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe(("3604", "Thun", "Schweiz"));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_postal_code_said_without_a_town_does_not_stand_beside_a_later_town(bool leftByTheMemoryPass)
+    {
+        const string later = "Ich wohne jetzt in Thun.";
+        OwnerFactQuote[] facts = leftByTheMemoryPass ? [new(AboutOwnerField.Town, later)] : [];
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("3400"), Assistant(JobQuestion), Owner(later)], facts, AboutMePrefill.Empty with { HomeTown = "Thun" });
+
+        (prefill.PostalCode, prefill.HomeTown).ShouldBe((null, "Thun"));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_postal_code_said_before_its_town_stands_beside_it_when_the_model_names_both(bool askedAgain)
+    {
+        var model = AboutMePrefill.Empty with { PostalCode = "3400", HomeTown = "Beispielwil" };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("3400"), Assistant(askedAgain ? TownQuestion : "Und der Ort?"), Owner("Beispielwil")], [], model);
+
+        (prefill.PostalCode, prefill.HomeTown).ShouldBe(("3400", "Beispielwil"));
     }
 
     [Test]

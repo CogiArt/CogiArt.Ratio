@@ -71,13 +71,13 @@ internal sealed partial class AboutMeCorrections
             };
         }
 
-        // The same town: a part the model leaves out stays, a new postal code replaces only the old one.
+        // The same town: a part the model leaves out stays, but no postal code said without a town; a new one replaces only the old one.
         var withdrawn = _withdrawn.ContainsKey(AboutMeKind.HomeTown);
         var newCode = withdrawn || _found.PostalCode.Count == 0 ? model.PostalCode : Said(model.PostalCode);
         return model with
         {
             HomeTown = town,
-            PostalCode = newCode ?? (withdrawn ? null : Single(_found.PostalCode)),
+            PostalCode = newCode ?? (withdrawn || !_found.PostalCodeWithTown ? null : Single(_found.PostalCode)),
             Country = country ?? Single(_found.Country),
         };
     }
