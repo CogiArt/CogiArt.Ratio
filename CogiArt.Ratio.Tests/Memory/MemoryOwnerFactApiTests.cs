@@ -115,6 +115,61 @@ public class MemoryOwnerFactApiTests
         bed.PassLlm.PrefillRequests.ShouldBeEmpty();
     }
 
+    private const string JobQuestion = "Was machst du beruflich, oder was hast du früher gemacht?";
+    private const string PastimeQuestion = "Und womit verbringst du deine Zeit am liebsten?";
+
+    [TestCase(JobQuestion, null, true, false, 0)]
+    [TestCase(PastimeQuestion, null, true, false, 0)]
+    [TestCase(JobQuestion, "Wozu?", true, false, 0)]
+    [TestCase(JobQuestion, null, true, true, 1)]
+    [TestCase(JobQuestion, null, false, false, 1)]
+    [TestCase("Womit kann ich helfen?", null, true, false, 1)]
+    public async Task What_answers_the_question_about_job_or_pastime_gets_no_card_while_about_me_takes_it(
+        string question, string? counterQuestion, bool paired, bool command, int cards)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+        {
+            collection.RemoveAll<IAboutMeReader>();
+            collection.AddScoped<IAboutMeReader>(_ => new EmptyHouseReader(false));
+        });
+        await HouseLink.AddAsync(paired);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(question));
+        var last = Id(await bed.RunAsync("Hallo"));
+        if (counterQuestion is not null)
+        {
+            bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Damit ich passende Beispiele nehme. Es geht auch ohne."));
+            last = Id(await bed.RunAsync(counterQuestion, last));
+        }
+
+        await bed.MemorySettledAsync(last);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("Zzarbeitet im Garten.", "Ich arbeite im Garten", command)])));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Danke."));
+
+        var view = await bed.MemorySettledAsync(Id(await bed.RunAsync("Ich arbeite im Garten.", last)));
+
+        view.GetProperty("memory").GetProperty("offered").GetArrayLength().ShouldBe(cards);
+        view.GetProperty("memory").GetProperty("state").GetString().ShouldBe("Done");
+    }
+
+    [Test]
+    public async Task An_answer_about_the_job_is_proposed_when_about_me_holds_another_one()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false, services: collection =>
+        {
+            collection.RemoveAll<IAboutMeReader>();
+            collection.AddScoped<IAboutMeReader, EveryDetailReader>();
+        });
+        await HouseLink.AddAsync(true);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(JobQuestion));
+        var asked = Id(await bed.RunAsync("Hallo"));
+        await bed.MemorySettledAsync(asked);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output([Fact("Zzarbeitet im Garten.", "Ich arbeite im Garten", false)])));
+
+        var view = await bed.MemorySettledAsync(Id(await bed.RunAsync("Ich arbeite im Garten.", asked)));
+
+        view.GetProperty("memory").GetProperty("offered").GetArrayLength().ShouldBe(1);
+    }
+
     // The note knows only the card, which the text on what goes to the AI provider says in as many words.
     [Test]
     public async Task A_gender_confirmed_only_in_the_memory_goes_along_together_with_the_note_that_none_was_stated()
