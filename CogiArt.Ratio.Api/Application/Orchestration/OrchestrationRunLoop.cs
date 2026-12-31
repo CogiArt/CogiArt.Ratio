@@ -241,7 +241,7 @@ public sealed class OrchestrationRunLoop(
         }
 
         var conversation = runs.Conversation(state.OwnerId, state.ConversationId);
-        var offerSeen = conversation.SelectMany(run => run.Answers()).Any(ConversationSkills.HoldsOffer);
+        var offerSeen = runs.AllConversations(state.OwnerId).SelectMany(held => held).SelectMany(run => run.Answers()).Any(ConversationSkills.HoldsOffer);
         var paired = await pairing.IsPairedAsync(cancellationToken);
         var button = paired && await OffersAboutMeAsync(state, conversation, details, cancellationToken);
         return ConversationSkills.Build(offerSeen, llm?.ProviderName, Settings.EmergencyNumbers, retention.Days, paired, button);

@@ -155,6 +155,61 @@ public class AboutMePrefillApiTests
         end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
     }
 
+    [TestCase("Wozu der Ort?")]
+    [TestCase("Zzbeispielwil. Wozu der Ort?")]
+    public async Task It_is_not_offered_after_the_reply_to_a_question_of_the_person_and_comes_at_the_end(string counterQuestion)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
+        var last = Id(await bed.RunAsync("Hallo"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        last = Id(await bed.RunAsync("Zzmira", last));
+        foreach (var asked in new[] { counterQuestion, "Wer liest mit?" })
+        {
+            bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Für Ort und Datum oben im Brief. Es geht auch ohne."));
+            var replied = await bed.RunAsync(asked, last);
+            replied.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+            last = Id(replied);
+        }
+
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gern. Womit kann ich helfen?"));
+        var end = await bed.RunAsync("genug", last);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Sonnig."));
+        var later = await bed.RunAsync("Wie wird das Wetter?", Id(end));
+
+        end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+        later.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task It_is_not_offered_when_the_run_with_the_answer_failed_and_Ratios_question_is_still_the_last_message()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        var asked = Id(await bed.RunAsync("Hallo"));
+        bed.Llm.Steps.Enqueue(_ => throw new InvalidOperationException());
+
+        var failed = await bed.RunAsync("Zzbeispielwil", asked);
+
+        failed.GetProperty("messages").EnumerateArray().Count(message => message.GetProperty("role").GetString() == "Assistant").ShouldBe(0);
+        failed.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task It_is_offered_with_the_closing_words_also_when_the_person_ends_with_a_question()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(NameQuestion));
+        var last = Id(await bed.RunAsync("Hallo"));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(TownQuestion));
+        last = Id(await bed.RunAsync("Zzmira", last));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Danke, Zzmira. Wenn dich an meiner Art etwas stört, sag es einfach."));
+
+        var end = await bed.RunAsync("Können wir aufhören?", last);
+
+        end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+    }
+
     [TestCase("Zzgärtner.", true)]
     [TestCase("weiter", false)]
     [TestCase("Nein, das möchte ich nicht sagen.", false)]

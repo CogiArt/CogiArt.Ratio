@@ -17,7 +17,7 @@ public static class ConversationSkillsTexts
 
     public const string StateHeading = "Stand (vom Programm):";
     public const string OfferOpen = "- Kennenlernen offen: ja";
-    public const string OfferSeen = "- Kennenlernen offen: nein (das Angebot steht schon in diesem Gespräch)";
+    public const string OfferSeen = "- Kennenlernen offen: nein (es wurde schon angeboten)";
     public const string NoFreeQuestion = "- Frage frei: nein";
     public const string NoForeignText = "- Fremder Text im Gespräch: nein";
     public const string Provider = "- KI-Dienst: ";
@@ -33,6 +33,9 @@ public static class ConversationSkillsTexts
 
     /// <summary>Words of the offer in the first skill; one of them in a message of Ratio counts as the offer.</summary>
     public static readonly IReadOnlyList<string> OfferMarks = ["höchstens fünf", "Ich möchte dich kennenlernen"];
+
+    /// <summary>Words of the closing message in the first skill, the same with «du» and with «Sie».</summary>
+    public const string ClosingMark = "an meiner Art";
 
     private const string RetentionKnown = "- Merken: Dieses Gespräch wird {0} Tage nach der letzten Nachricht gelöscht. ";
 

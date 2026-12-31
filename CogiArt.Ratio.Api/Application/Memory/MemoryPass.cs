@@ -23,7 +23,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// proposals of the conversation are offered at the end, also when nothing was noted, in the order the pass named them and by the dose of the conversation. A card the pass writes is dated at the moment the pass read the
 /// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made. The five pass kinds are mapped
 /// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid for a listed item of the same group (always-on or anchored), and for one of the other group only when a keyword connects the two (<see cref="MemoryCrossGroupHint"/>); a fact about the owner is always only a proposal (also when the model calls it a command), is never proposed when "About me" already
-/// holds its field, gets no card at all while Ratio is paired with the house and reaches it (its sentence is then left to the card for "About me"), and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
+/// holds its field, gets no card at all while Ratio is paired with the house and reaches it (its sentence is then left to the card for "About me"; so is an answer to the question about job or pastime unless it is a command), and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
 /// their content; the keywords of a
 /// project or decision are cleaned with <see cref="MemoryKeywords"/>, an anchored entry without a pasted marker whose keywords clean to nothing takes the longer words of the owner's sentence
 /// (<see cref="MemoryKeywords.OfWords"/>) and is dropped alone only when there are none either, and a card made from pasted text has none.
@@ -89,13 +89,14 @@ public sealed class MemoryPass(
 
                     var seen = activeKeys.Concat(known.Keys).ToHashSet();
                     var details = entries.Any(entry => entry.AboutOwner) ? await aboutMe.ReadAsync(fresh: false, cancellationToken) : AboutMeDetails.Empty;
-                    var houseTakes = entries.Any(entry => entry.AboutField is not null) && !details.Unreachable && await pairing.IsPairedAsync(cancellationToken);
+                    var answersEmpty = request.AnsweredFields is { Count: > 0 } answered && answered.All(kind => details.Of(kind) is null);
+                    var houseTakes = entries.Any(entry => entry.AboutField is not null || (entry.AboutOwner && answersEmpty)) && !details.Unreachable && await pairing.IsPairedAsync(cancellationToken);
                     var discarded = 0;
                     var noted = false;
                     foreach (var entry in entries)
                     {
                         var outcome = entry.AboutOwner
-                            ? await ProposeFactAsync(request, input, entry, readUtc, details, seen, proposals, houseTakes ? leftToAboutMe : null, cancellationToken)
+                            ? await ProposeFactAsync(request, input, entry, readUtc, details, seen, proposals, houseTakes ? leftToAboutMe : null, answersEmpty, cancellationToken)
                             : await ApplyAsync(request, input, entry, readUtc, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
                         discarded += outcome is EntryOutcome.Ignored or EntryOutcome.DiscardedCommand ? 1 : 0;
                         capReached |= outcome == EntryOutcome.CapReached;
@@ -285,9 +286,10 @@ public sealed class MemoryPass(
     }
 
     /// <param name="leftToAboutMe">Takes the sentences that say a field of «About me» in place of a card; null while the house does not</param>
+    /// <param name="answersEmpty">Whether the message answers the question about job or pastime while «About me» holds none: the card takes it</param>
     private async Task<EntryOutcome> ProposeFactAsync(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, AboutMeDetails details, HashSet<string> seen,
-        MemoryPassProposals proposals, List<OwnerFactQuote>? leftToAboutMe, CancellationToken cancellationToken)
+        MemoryPassProposals proposals, List<OwnerFactQuote>? leftToAboutMe, bool answersEmpty, CancellationToken cancellationToken)
     {
         var text = entry.AboutField is null ? entry.Text : MemoryFactText.WithoutDigits(entry.Text);
         if (!MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech, MemoryLimits.FactQuoteMinChars) || AboutOwnerFields.AtHouse(details, entry.AboutField)
@@ -313,6 +315,11 @@ public sealed class MemoryPass(
         if (leftToAboutMe is not null && entry.AboutField is { } field)
         {
             leftToAboutMe.Add(new OwnerFactQuote(field, entry.Quote));
+            return EntryOutcome.Noted;
+        }
+
+        if (leftToAboutMe is not null && answersEmpty && !entry.Command)
+        {
             return EntryOutcome.Noted;
         }
 

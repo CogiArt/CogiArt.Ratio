@@ -140,6 +140,7 @@ public class ConversationSkillsTests
             "stimmt; gespeichert ist es erst, wenn du auf Speichern klickst. Wenn dich an meiner Art etwas stört, sag es einfach. Du kannst " +
             "mich jetzt alles fragen, zum Beispiel nach dem Wetter.\n");
         skill.ShouldContain(ConversationSkillsTexts.AboutMeButton[2..]);
+        skill[skill.IndexOf("> Danke", StringComparison.Ordinal)..].ShouldContain(ConversationSkillsTexts.ClosingMark);
         OnboardingQuestions.StillAsks(skill[skill.IndexOf("> Danke", StringComparison.Ordinal)..skill.IndexOf("nach dem Wetter.", StringComparison.Ordinal)])
             .ShouldBeFalse();
     }
