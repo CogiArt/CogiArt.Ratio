@@ -13,9 +13,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
 /// nothing; two different values leave the field empty. So does an assigned sentence that gives no value in a message after the one
 /// that gave the value (a correction that cannot be read), for the town with postal code and country. What a model read from the same
-/// words only fills a field the code found nothing for; occupation, pastimes, subjects and work place come from the model alone. The
-/// name to be called starts with a capital letter. A later correction is handled by <see cref="AboutMeCorrections"/>. What the
-/// house would refuse to save is not suggested, for the place as a whole.
+/// words comes first (<see cref="AboutMeCorrections"/>); occupation, pastimes, subjects and work place come from it alone. The name to
+/// be called starts with a capital letter. What the house would refuse to save is not suggested, for the place as a whole.
 /// </summary>
 public static partial class AboutMePrefillReader
 {
@@ -90,7 +89,7 @@ public static partial class AboutMePrefillReader
             oneTown && found.PostalCode.Count == 1 ? found.PostalCode.First() : null,
             Only(found, found.HomeTown, AboutMeKind.HomeTown),
             oneTown ? Only(found, found.Country, AboutMeKind.Country) : null);
-        return Saveable(model is null || corrections is null ? byCode : corrections.Apply(Filled(byCode, model, found, oneTown), model));
+        return Saveable(model is null || corrections is null ? byCode : corrections.Apply(byCode, model));
     }
 
     // Checked by the house's own rules, so that one refused value never stops the card from saving.
@@ -129,23 +128,6 @@ public static partial class AboutMePrefillReader
     /// <summary>The fixed question the message at the index answers, or null.</summary>
     internal static OnboardingQuestion? AskedBefore(IReadOnlyList<RunMessageView> messages, int index) => index > 0 ? Asked(messages[index - 1]) : null;
 
-    // The three parts of a place belong together: two towns, or a part that differs, and the model's place is left out whole.
-    private static AboutMePrefill Filled(AboutMePrefill read, AboutMePrefill model, AboutMeValues found, bool oneTown)
-    {
-        var place = oneTown && Agree(read.PostalCode, model.PostalCode) && Agree(read.HomeTown, model.HomeTown) && Agree(read.Country, model.Country);
-        return new AboutMePrefill(
-            read.CallName ?? Gap(found.CallName, model.CallName),
-            read.AddressForm ?? Gap(found.AddressForm, model.AddressForm),
-            read.Gender ?? Gap(found.Gender, model.Gender),
-            read.PostalCode ?? (place ? Gap(found.PostalCode, model.PostalCode) : null),
-            read.HomeTown ?? (place ? Gap(found.HomeTown, model.HomeTown) : null),
-            read.Country ?? (place ? Gap(found.Country, model.Country) : null),
-            model.Occupation,
-            model.Hobby,
-            model.Interest,
-            model.WorkPlace);
-    }
-
     private static string? Unevasive(string? value) => value is not null && Evasive.Contains(value.Split(' ')[0]) ? null : value;
 
     private static string? Capitalised(string? name) => name is { Length: > 0 } ? char.ToUpperInvariant(name[0]) + name[1..] : name;
@@ -156,11 +138,6 @@ public static partial class AboutMePrefillReader
         .SelectMany(sentence => sentence.Split([',', ';'], StringSplitOptions.TrimEntries))
         .Select(part => part.TrimEnd('.', '!').Trim())
         .Any(part => part.Length > 0 && !Negation().IsMatch(part) && !Declining().IsMatch(part));
-
-    private static string? Gap(HashSet<string> values, string? model) => values.Count == 0 ? model : null;
-
-    private static bool Agree(string? read, string? model) =>
-        read is null || model is null || string.Equals(read, model, StringComparison.OrdinalIgnoreCase);
 
     private static string? Only(AboutMeValues found, HashSet<string> values, AboutMeKind kind) =>
         !found.Disputed.Contains(kind) && values.Count == 1 && values.First().Length <= AboutMeKinds.MaxLength(kind) ? values.First() : null;

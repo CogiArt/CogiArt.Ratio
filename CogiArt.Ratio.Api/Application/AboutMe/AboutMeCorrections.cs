@@ -7,11 +7,10 @@ using CogiArt.Ratio.Api.Application.Orchestration;
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
-/// What a conversation says later than the values the code read. A name or town the model gives that differs from the code's and
-/// stands in a later message replaces it, with or without a signal word. A value a message takes back is disputed: its field
-/// takes the model's new value or stays empty. The code never reads the new value itself, so without the model's answer only
-/// what a signal word or the old value beside a «not» takes back goes; a new value said plainly stays unseen. Way of writing
-/// and address form are no words of the person, so there the model's value counts, also against the code's.
+/// Puts what the code read and what the model read together. The model's value counts, for a name or town only when it stands in the
+/// person's words, in whichever message; without one the code's value stays, unless a message took it back: then the field is empty.
+/// What takes a value back is a signal word, the old value beside a «not», or a word for another way of writing or address.
+/// Postal code, town and country go together: a new town never stands beside an old postal code or country.
 /// </summary>
 internal sealed partial class AboutMeCorrections
 {
@@ -31,60 +30,68 @@ internal sealed partial class AboutMeCorrections
         }
     }
 
-    /// <summary>Puts the model's value, or nothing, in every field the conversation corrected.</summary>
-    /// <param name="prefill">What code and model gave so far</param>
+    /// <summary>The model's value where it counts, else the code's; occupation, pastimes, subjects and work place are the model's alone.</summary>
+    /// <param name="read">What the code read, without the disputed fields</param>
     /// <param name="model">What the model read</param>
-    public AboutMePrefill Apply(AboutMePrefill prefill, AboutMePrefill model)
+    public AboutMePrefill Apply(AboutMePrefill read, AboutMePrefill model)
     {
-        // A new postal code for the same town changes nothing else about the place.
-        var postalCodeOnly = model is { PostalCode: { } newCode, HomeTown: { } same } && _found.PostalCode.Count > 0
-            && !_found.PostalCode.Contains(newCode) && _found.HomeTown.Contains(same) && SaidFrom(AboutMeKind.HomeTown, newCode);
-
-        if (Superseded(AboutMeKind.CallName, _found.CallName, model.CallName))
+        // «neutral» is read as nothing to fill in; the model alone does not overrule it, only a later word does.
+        var staysNeutral = _found.Gender.Contains(AboutMePrefillReader.Neutral) && !_withdrawn.ContainsKey(AboutMeKind.Gender);
+        return Place(read, model) with
         {
-            prefill = prefill with { CallName = Newer(AboutMeKind.CallName, _found.CallName, model.CallName) };
-        }
-
-        prefill = prefill with
-        {
-            AddressForm = Chosen(AboutMeKind.AddressForm, prefill.AddressForm, model.AddressForm),
-            // «neutral» is read as nothing to fill in; the model alone does not overrule it, only a later word does.
-            Gender = Chosen(AboutMeKind.Gender, prefill.Gender,
-                _found.Gender.Contains(AboutMePrefillReader.Neutral) && !_withdrawn.ContainsKey(AboutMeKind.Gender) ? null : model.Gender),
-        };
-
-        if (postalCodeOnly)
-        {
-            var keptCountry = model.Country ?? (_found.Country.Count == 1 ? _found.Country.First() : null);
-            return prefill with { PostalCode = model.PostalCode, HomeTown = model.HomeTown, Country = keptCountry };
-        }
-
-        if (!Superseded(AboutMeKind.HomeTown, _found.HomeTown, model.HomeTown))
-        {
-            return prefill;
-        }
-
-        // The three parts of a place go together: a new town never stands beside the old postal code.
-        var town = Newer(AboutMeKind.HomeTown, _found.HomeTown, model.HomeTown);
-        return prefill with
-        {
-            HomeTown = town,
-            PostalCode = town is null || (model.PostalCode is { } code && _found.PostalCode.Contains(code)) ? null : model.PostalCode,
-            Country = town is null || model.Country is not { } country || (_found.Country.Contains(country) && !SaidFrom(AboutMeKind.HomeTown, country))
-                ? null
-                : country,
+            CallName = Said(model.CallName) ?? read.CallName,
+            AddressForm = model.AddressForm ?? read.AddressForm,
+            Gender = staysNeutral ? null : model.Gender ?? read.Gender,
         };
     }
 
-    private string? Chosen(AboutMeKind kind, string? read, string? model) =>
-        model ?? (_withdrawn.ContainsKey(kind) ? null : read);
+    // The model's answer with the place that counts.
+    private AboutMePrefill Place(AboutMePrefill read, AboutMePrefill model)
+    {
+        var country = Said(model.Country);
+        if (Said(model.HomeTown) is not { } town)
+        {
+            var fills = model.HomeTown is null && _found.HomeTown.Count <= 1 && !_found.Disputed.Contains(AboutMeKind.HomeTown)
+                && Agree(read.PostalCode, model.PostalCode) && Agree(read.Country, country);
+            return model with
+            {
+                HomeTown = read.HomeTown,
+                PostalCode = read.PostalCode ?? (fills ? model.PostalCode : null),
+                Country = read.Country ?? (fills ? country : null),
+            };
+        }
 
-    // Name and town are words of the person, so a later one shows itself.
-    private bool Superseded(AboutMeKind kind, HashSet<string> read, string? model) =>
-        _withdrawn.ContainsKey(kind) || (read.Count > 0 && model is not null && !read.Contains(model) && SaidFrom(kind, model));
+        if (_found.HomeTown.Count > 1 || (_found.HomeTown.Count == 1 && !_found.HomeTown.Contains(town)))
+        {
+            return model with
+            {
+                HomeTown = town,
+                PostalCode = Current(_found.PostalCode, model.PostalCode),
+                Country = Current(_found.Country, country),
+            };
+        }
 
-    private string? Newer(AboutMeKind kind, HashSet<string> read, string? model) =>
-        model is not null && !read.Contains(model) && SaidFrom(kind, model) ? model : null;
+        // The same town: a part the model leaves out stays, a new postal code replaces only the old one.
+        var withdrawn = _withdrawn.ContainsKey(AboutMeKind.HomeTown);
+        var newCode = withdrawn || _found.PostalCode.Count == 0 ? model.PostalCode : Said(model.PostalCode);
+        return model with
+        {
+            HomeTown = town,
+            PostalCode = newCode ?? (withdrawn ? null : Single(_found.PostalCode)),
+            Country = country ?? Single(_found.Country),
+        };
+    }
+
+    private string? Said(string? value) => value is not null && _messages.Any(message => Says(AboutMePrefillReader.Speech(message), value)) ? value : null;
+
+    // Beside a new town a part read with the old one counts only when it was said again.
+    private string? Current(HashSet<string> read, string? value) =>
+        value is null || (read.Contains(value) && !SaidFrom(AboutMeKind.HomeTown, value)) ? null : value;
+
+    private static string? Single(HashSet<string> values) => values.Count == 1 ? values.First() : null;
+
+    private static bool Agree(string? read, string? model) =>
+        read is null || model is null || string.Equals(read, model, StringComparison.OrdinalIgnoreCase);
 
     // In the words from the withdrawal on, else in those after the message the code first read.
     private bool SaidFrom(AboutMeKind kind, string value) => _messages
@@ -107,7 +114,6 @@ internal sealed partial class AboutMeCorrections
             return;
         }
 
-
         if (TownWords().IsMatch(speech))
         {
             named.Add(AboutMeKind.HomeTown);
@@ -117,7 +123,6 @@ internal sealed partial class AboutMeCorrections
         {
             named.Add(AboutMeKind.CallName);
         }
-
 
         // «Nein, ich meinte …» names no field: said right after a value it means that one.
         if (named.Count == 0 && genders.Count == 0 && objects)
@@ -175,5 +180,4 @@ internal sealed partial class AboutMeCorrections
 
     [GeneratedRegex(@"\b(?:heisse|heiße|nenn\w*|genannt|name)\b", RegexOptions.IgnoreCase)]
     private static partial Regex NameWords();
-
 }

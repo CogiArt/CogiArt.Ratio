@@ -329,7 +329,7 @@ public class AboutMePrefillApiTests
         await bed.ReadAsync(Id(last));
         bed.PassLlm.PrefillRequests.ShouldBeEmpty();
         bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text(
-            "{\"callName\":\"Zzmuster\",\"addressForm\":null,\"gender\":null,\"postalCode\":\"3097\",\"homeTown\":\"Zzmusterfeld\",\"country\":\"Schweiz\",\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}");
+            "{\"callName\":\"Zzmira\",\"addressForm\":null,\"gender\":null,\"postalCode\":\"3097\",\"homeTown\":\"Zzmusterfeld\",\"country\":\"Schweiz\",\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}");
 
         var body = await PrefillAsync(bed, conversation);
 

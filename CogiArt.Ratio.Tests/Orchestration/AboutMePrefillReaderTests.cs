@@ -332,7 +332,7 @@ public class AboutMePrefillReaderTests
     }
 
     [Test]
-    public void The_model_fills_only_what_the_code_found_nothing_for()
+    public void What_the_model_names_beside_the_persons_words_only_fills_a_gap()
     {
         var model = new AboutMePrefill("Lea", "informal", "male", "4321", "Beispielwil", "Schweiz");
 
@@ -343,15 +343,19 @@ public class AboutMePrefillReaderTests
     }
 
     [Test]
-    public void The_model_does_not_settle_a_contradiction()
+    public void Of_two_answers_the_one_the_model_names_counts_and_without_the_model_none()
     {
         var model = new AboutMePrefill("Lea", null, null, "1234", "Musterdorf", "Schweiz");
 
-        var prefill = AboutMePrefillReader.Read(
-            [Assistant(NameQuestion), Owner("Mira"), Assistant(NameQuestion), Owner("Lea"),
-             Assistant(TownQuestion), Owner("Beispielwil"), Assistant(TownQuestion), Owner("Musterdorf")], [], model);
+        RunMessageView[] messages =
+        [
+            Assistant(NameQuestion), Owner("Mira"), Assistant(NameQuestion), Owner("Lea"),
+            Assistant(TownQuestion), Owner("Beispielwil"), Assistant(TownQuestion), Owner("Musterdorf"),
+        ];
 
-        prefill.ShouldBe(AboutMePrefill.Empty);
+        AboutMePrefillReader.Read(messages, [], model).ShouldBe(new AboutMePrefill("Lea", null, null, "1234", "Musterdorf", null));
+        AboutMePrefillReader.Read(messages, [], AboutMePrefill.Empty).ShouldBe(AboutMePrefill.Empty);
+        AboutMePrefillReader.Read(messages, []).ShouldBe(AboutMePrefill.Empty);
     }
 
     [TestCase("nenn mich mira", "Mira")]

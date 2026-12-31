@@ -42,13 +42,56 @@ public class AboutMeCorrectionTests
     }
 
     [Test]
-    public void The_model_repeating_the_withdrawn_town_gives_nothing()
+    public void The_town_the_model_names_counts_also_when_it_repeats_a_withdrawn_one()
     {
         var model = AboutMePrefill.Empty with { PostalCode = "3400", HomeTown = "Beispielwil", Country = "Schweiz" };
 
         var prefill = AboutMePrefillReader.Read(Town("Nein, ich wohne in Thun."), [], model);
 
-        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, null, null));
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe(("3400", "Beispielwil", "Schweiz"));
+    }
+
+    [TestCase("Ich arbeite nicht in Beispielwil, sondern in Thun.")]
+    [TestCase("In Beispielwil gibt es keine Arbeit, ich pendle nach Thun.")]
+    [TestCase("Meine Firma ist umgezogen, ich bin Schreinerin.")]
+    [TestCase("Nein, ich lebe für die Musik.")]
+    [TestCase("Nein, das möchte ich nicht nennen.")]
+    public void An_answer_that_only_sounds_like_a_correction_empties_nothing_the_model_names(string answer)
+    {
+        var model = AboutMePrefill.Empty with { CallName = "Mira", PostalCode = "3400", HomeTown = "Beispielwil", Country = "Schweiz" };
+
+        var prefill = AboutMePrefillReader.Read([Assistant(NameQuestion), Owner("Mira"), .. Town(answer)], [], model);
+
+        prefill.ShouldBe(model);
+    }
+
+    [Test]
+    public void The_name_the_person_returns_to_counts()
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(JobQuestion), Owner("Nein, nenn mich Beni."), Assistant("Gut."), Owner("Ach nein, doch Mira.")],
+            [], AboutMePrefill.Empty with { CallName = "Mira" });
+
+        prefill.CallName.ShouldBe("Mira");
+    }
+
+    [Test]
+    public void A_correction_within_the_same_message_counts()
+    {
+        AboutMePrefillReader.Read([Assistant(NameQuestion), Owner("Ich heisse Mira. Nein, nenn mich Beni.")], [], AboutMePrefill.Empty with { CallName = "Beni" })
+            .CallName.ShouldBe("Beni");
+        AboutMePrefillReader.Read([Assistant(TownQuestion), Owner("3400 Beispielwil. Nein, Thun.")], [], AboutMePrefill.Empty with { PostalCode = "3400", HomeTown = "Thun" })
+            .ShouldBe(AboutMePrefill.Empty with { HomeTown = "Thun" });
+    }
+
+    [Test]
+    public void A_name_or_town_the_person_never_said_does_not_replace_the_read_one()
+    {
+        var model = AboutMePrefill.Empty with { CallName = "Lea", HomeTown = "Musterdorf", Country = "Italien" };
+
+        var prefill = AboutMePrefillReader.Read([Assistant(NameQuestion), Owner("Mira"), .. Town("Gärtner")], [], model);
+
+        prefill.ShouldBe(new AboutMePrefill("Mira", null, null, "3400", "Beispielwil", "Schweiz"));
     }
 
     [Test]
