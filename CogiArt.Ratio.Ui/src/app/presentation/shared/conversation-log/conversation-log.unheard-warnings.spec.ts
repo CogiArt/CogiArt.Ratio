@@ -1,13 +1,15 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { SpeechHeard, SpeechOutputController } from '@cogiart/common/speech';
 import { TranslateService } from '@ngx-translate/core';
 import de from '../../../../i18n/de.json';
 import en from '../../../../i18n/en.json';
 import fr from '../../../../i18n/fr.json';
 import it_ from '../../../../i18n/it.json';
+import { SpokenAnswerService } from '../../../application/speech/spoken-answer.service';
 import { UnheardWarningsService } from '../../../application/speech/unheard-warnings.service';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
@@ -15,18 +17,19 @@ import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-sp
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { answeredRun, CARD_A, RUN_A, RUN_B, waitingRun } from '../../../testing/run-fixtures.testing';
 import { OTHER_RECORDING_TIMEOUT_MS } from '../../../domain/constants/voice.constants';
+import { hostedShellHost } from '../../../testing/shell-host.testing';
 import { officialWarning, warningLine } from '../../../testing/warning-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
 describe('a warning nobody heard, in the conversation', () => {
   const calls = [warningLine('WarningsFailed'), warningLine('WarningsFound', [officialWarning()])];
 
-  function render(spokenReplies = true) {
+  function render(spokenReplies = true, providers: Provider[] = []) {
     const channel = fakeConversationChannel();
     const output = fakeSpeechOutput(spokenReplies);
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent],
-      providers: [...ratioTestProviders(), provideRouter([]), RunConversationService, conversationChannelProvider(channel), speechOutputProvider(output)],
+      providers: [...ratioTestProviders(), provideRouter([]), RunConversationService, conversationChannelProvider(channel), speechOutputProvider(output), ...providers],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', de);
@@ -172,6 +175,70 @@ describe('a warning nobody heard, in the conversation', () => {
     conversation.reset();
     show();
     expect(output.stop).toHaveBeenCalledTimes(1);
+  });
+
+  describe('when a further warning comes to a run whose warning the button read', () => {
+    const before = { ...waitingRun(RUN_A, 1, CARD_A), calls: [warningLine('WarningsFailed')] };
+    const after = { ...answeredRun(RUN_A, 1, 'See above.'), calls: [...before.calls, warningLine('WarningsNone', [], 1)] };
+
+    const clicked = (...providers: Provider[]) => {
+      const view = render(true, providers);
+      const { channel, conversation, element, output, show } = view;
+      let end: (heard: SpeechHeard) => void = () => undefined;
+      const voice = TestBed.inject(SpeechOutputController) as unknown as { read: (key: string) => void };
+      voice.read = (key) => output.readingKey.set(key);
+      output.whenHeard.mockReturnValue(new Promise((resolve) => (end = resolve)));
+      conversation.append(before);
+      channel.warningUnheard.next(RUN_A);
+      show();
+      button(element)?.click();
+      show();
+      const played = async (): Promise<void> => {
+        output.readingKey.set(null);
+        end('played');
+        await Promise.resolve();
+        await Promise.resolve();
+        show();
+      };
+      return { ...view, played };
+    };
+
+    it('goes on reading the first one and keeps the hint', async () => {
+      const { channel, conversation, element, output, played, show } = clicked();
+      conversation.runs.set([after]);
+      show();
+      expect(output.stop).not.toHaveBeenCalled();
+
+      await played();
+      expect(hints(element)).toHaveLength(1);
+      expect(channel.announceWarningPlayed).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Provider[]]>([
+      ['the chat window', []],
+      ['the main window of the client, which never speaks by itself', [{ provide: SpokenAnswerService, useValue: {} }, hostedShellHost()]],
+    ])('marks the later one that comes after the reading, in %s', async (_window, providers) => {
+      const { channel, conversation, element, played, show } = clicked(...providers);
+      await played();
+      expect(hints(element)).toEqual([]);
+
+      conversation.runs.set([after]);
+      show();
+      show();
+
+      expect(hints(element)).toHaveLength(1);
+      expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+    });
+
+    it('leaves the later one to the page that reads its answers itself', async () => {
+      const { conversation, element, played, show } = clicked({ provide: SpokenAnswerService, useValue: {} });
+      await played();
+      conversation.runs.set([after]);
+      show();
+      show();
+
+      expect(hints(element)).toEqual([]);
+    });
   });
 
   it('has its words in four languages', () => {

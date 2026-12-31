@@ -25,12 +25,13 @@
  * becomes a link, an image or markup); the owner's text and pasted segments stay as written. In an answer of Ratio a placeholder of
  * another app is shown as the name Ratio was given for it, else as a numbered word (readable-names.helper); the stored and spoken
  * text keeps the placeholder.
- * Under a warning that was not heard stands a quiet line that offers to read it; its coming and going holds the card buttons.
+ * Under a warning that was not heard stands a quiet line that offers to read it; its coming and going holds the card buttons, and
+ * the reading ends when its run leaves the log.
  * @param emptyKey - The i18n key of the text shown while there is no run
  * @param logId - Id of the log element; a second log on the same page gets its own
  */
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, viewChildren } from '@angular/core';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faMicrophone } from '@fortawesome/free-solid-svg-icons';
 import { Router } from '@angular/router';
@@ -233,6 +234,7 @@ export class ConversationLogComponent {
       const hinted = this.hints() !== this.shownHints;
       this.shownHints = this.hints();
       const grew = count > this.shownItems || hinted;
+      this.stopReadingOfGone(runs);
       this.shownItems = count;
       const cards = runs.flatMap((run) => run.pending.map((pending) => pending.id));
       const appeared = cards.some((id) => !this.shownCards.includes(id));
@@ -256,6 +258,7 @@ export class ConversationLogComponent {
     });
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => this.watchSize(destroyRef));
+    destroyRef.onDestroy(() => this.stopReadingOfGone([]));
   }
 
   shown(text: string): string {
@@ -474,6 +477,11 @@ export class ConversationLogComponent {
   distinctTitle(pending: PendingConfirmation): string | null {
     const title = pending.title?.trim() ?? '';
     return title.length > 0 && title !== pending.toolName ? title : null;
+  }
+
+  private stopReadingOfGone(runs: readonly RunView[]): void {
+    const gone = this.shownRuns.filter((run) => !runs.some((existing) => existing.id === run.id));
+    if (untracked(() => gone.some((run) => this.unheardWarnings.reading(run.id)))) this.unheardWarnings.stopReading();
   }
 
   private watchSize(destroyRef: DestroyRef): void {

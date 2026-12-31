@@ -109,6 +109,12 @@ export class UnheardWarningsService {
     if (this.output.readingKey()?.startsWith(UNHEARD_WARNING_READ_KEY)) this.output.stop();
   }
 
+  /** The window that reads the answers follows no run any more once the button of another one spoke, so a warning that comes later is marked. */
+  noteLater(run: RunView): void {
+    const read = this.readByButton(run.id);
+    if (read.size > 0 && unsaidWarningLines(run, read).length > 0) this.missed(run.id);
+  }
+
   private mark(runId: string): void {
     this.unheard.update((runs) => (runs.has(runId) ? runs : new Set([...runs, runId])));
   }
