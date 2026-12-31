@@ -405,7 +405,7 @@ public sealed class OrchestrationService(
         {
             var facts = view.Memory.State == RunMemoryState.Pending ? [] : await ConversationWords.FactsAsync(runs, memory, owner.Value, conversationId, cancellationToken);
             var left = ConversationWords.LeftToAboutMe(runs);
-            return (left.Count > 0 || AboutMePrefillReader.Read(messages, facts) != AboutMePrefill.Empty)
+            return (left.Count > 0 || AboutMePrefillReader.Read(messages, facts) != AboutMePrefill.Empty || AboutMeOffer.Answered(messages).Any())
                 && AboutMeOffer.Adds(messages, facts, left, await aboutMe.ReadAsync(fresh: false, cancellationToken));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

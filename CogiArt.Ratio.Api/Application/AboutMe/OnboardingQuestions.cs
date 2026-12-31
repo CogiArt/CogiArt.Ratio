@@ -18,6 +18,8 @@ public static class OnboardingQuestions
         new(AboutMeKind.CallName, "ie darf ich Sie nennen?"),
         new(AboutMeKind.Gender, "männlich, weiblich oder neutral"),
         new(AboutMeKind.HomeTown, "Postleitzahl, Ort und Land genügen"),
+        new(AboutMeKind.Occupation, "beruflich, oder was ha"),
+        new(AboutMeKind.Hobby, "Zeit am liebsten?"),
     ];
 
     /// <summary>Those only earlier guides asked.</summary>
@@ -31,8 +33,7 @@ public static class OnboardingQuestions
     public static IReadOnlyList<OnboardingQuestion> All { get; } = [.. Current, .. Earlier];
 
     // Asked after those or as a follow-up: their answers belong to no field, but the getting to know is not over.
-    private static readonly string[] Further =
-        ["beruflich, oder was ha", "Zeit am liebsten?", "Welcher Kanton?", "Welcher Bundesstaat?", "Worauf soll ich achten"];
+    private static readonly string[] Further = ["Welcher Kanton?", "Welcher Bundesstaat?", "Worauf soll ich achten"];
 
     public static bool StillAsks(string message) =>
         All.Select(question => question.Fragment).Concat(Further).Any(fragment => message.Contains(fragment, StringComparison.Ordinal));

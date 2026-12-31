@@ -155,6 +155,21 @@ public class AboutMePrefillApiTests
         end.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
     }
 
+    [TestCase("Zzgärtner.", true)]
+    [TestCase("weiter", false)]
+    [TestCase("Nein, das möchte ich nicht sagen.", false)]
+    public async Task It_is_offered_again_for_an_answered_question_whose_field_is_still_empty(string answer, bool offered)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Was machst du beruflich, oder was hast du früher gemacht?"));
+        var asking = await bed.RunAsync("Hallo");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Womit kann ich helfen?"));
+
+        var done = await bed.RunAsync(answer, Id(asking));
+
+        done.GetProperty("aboutMeOffered").GetBoolean().ShouldBe(offered);
+    }
+
     [TestCase("Zzanderswil", false)]
     [TestCase("Zzbeispielwil", true)]
     public async Task The_postal_code_is_suggested_only_while_the_house_holds_no_other_town(string stored, bool suggested)
@@ -223,7 +238,7 @@ public class AboutMePrefillApiTests
         await bed.ReadAsync(Id(last));
         bed.PassLlm.PrefillRequests.ShouldBeEmpty();
         bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text(
-            "{\"callName\":\"Zzmuster\",\"addressForm\":null,\"gender\":null,\"postalCode\":\"3097\",\"homeTown\":\"Zzmusterfeld\",\"country\":\"Schweiz\"}");
+            "{\"callName\":\"Zzmuster\",\"addressForm\":null,\"gender\":null,\"postalCode\":\"3097\",\"homeTown\":\"Zzmusterfeld\",\"country\":\"Schweiz\",\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}");
 
         var body = await PrefillAsync(bed, conversation);
 
@@ -237,7 +252,7 @@ public class AboutMePrefillApiTests
     }
 
     [Test]
-    public async Task With_every_field_read_by_code_no_model_is_asked()
+    public async Task The_model_is_asked_once_also_when_the_code_read_all_it_can()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         var conversation = Guid.Empty;
@@ -254,7 +269,7 @@ public class AboutMePrefillApiTests
 
         Values(await PrefillAsync(bed, (await bed.ReadAsync(conversation)).GetProperty("conversationId").GetGuid())).Count.ShouldBe(6);
 
-        bed.PassLlm.PrefillRequests.ShouldBeEmpty();
+        bed.PassLlm.PrefillRequests.ShouldHaveSingleItem();
     }
 
     private static Guid Id(JsonElement run) => run.GetProperty("id").GetGuid();

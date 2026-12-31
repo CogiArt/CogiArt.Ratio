@@ -13,7 +13,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
 /// nothing; two different values leave the field empty. So does an assigned sentence that gives no value in a message after the one
 /// that gave the value (a correction that cannot be read), for the town with postal code and country. What a model read from the same
-/// words only fills a field the code found nothing for.
+/// words only fills a field the code found nothing for; occupation, pastimes, subjects and work place come from the model alone. The
+/// name to be called starts with a capital letter.
 /// </summary>
 public static partial class AboutMePrefillReader
 {
@@ -94,13 +95,26 @@ public static partial class AboutMePrefillReader
     {
         var place = oneTown && Agree(read.PostalCode, model.PostalCode) && Agree(read.HomeTown, model.HomeTown) && Agree(read.Country, model.Country);
         return new AboutMePrefill(
-            read.CallName ?? Gap(found.CallName, model.CallName),
+            read.CallName ?? Capitalised(Gap(found.CallName, model.CallName)),
             read.AddressForm ?? Gap(found.AddressForm, model.AddressForm),
             read.Gender ?? Gap(found.Gender, model.Gender),
             read.PostalCode ?? (place ? Gap(found.PostalCode, model.PostalCode) : null),
             read.HomeTown ?? (place ? Gap(found.HomeTown, model.HomeTown) : null),
-            read.Country ?? (place ? Gap(found.Country, model.Country) : null));
+            read.Country ?? (place ? Gap(found.Country, model.Country) : null),
+            model.Occupation,
+            model.Hobby,
+            model.Interest,
+            model.WorkPlace);
     }
+
+    private static string? Capitalised(string? name) => name is { Length: > 0 } ? char.ToUpperInvariant(name[0]) + name[1..] : name;
+
+    /// <summary>Whether an answer says anything: a part of it that is no question, no negation and no word that only skips or ends.</summary>
+    internal static bool Answers(string speech) => SentenceEnd().Split(speech)
+        .Where(sentence => !sentence.TrimEnd().EndsWith('?'))
+        .SelectMany(sentence => sentence.Split([',', ';'], StringSplitOptions.TrimEntries))
+        .Select(part => part.TrimEnd('.', '!').Trim())
+        .Any(part => part.Length > 0 && !Negation().IsMatch(part) && !Declining().IsMatch(part));
 
     private static string? Gap(HashSet<string> values, string? model) => values.Count == 0 ? model : null;
 
@@ -318,6 +332,9 @@ public static partial class AboutMePrefillReader
 
     [GeneratedRegex(@"\b(?:nicht|nie|kein\w*|nein|not|never|no|pas|jamais|non)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Negation();
+
+    [GeneratedRegex(@"^(?:(?:weiter|genug|nein|nee|stopp?|halt|überspringen|später|egal|privat|geheim|nichts|ja|ok|okay|danke|bitte|skip|next|enough|thanks|thank you|suivant|assez|merci|avanti|basta|grazie)(?:\s+(?:davon|damit|bitte|danke))?[\s.!]*)+$", RegexOptions.IgnoreCase)]
+    private static partial Regex Declining();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

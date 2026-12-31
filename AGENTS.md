@@ -693,6 +693,14 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   prompt is dropped when the run ends (`RunPromptLifetimeTests`). The model's answers can repeat a detail and are kept as answers are.
 - The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
   Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
+- What a conversation suggests for the card (`AboutMePrefill`, on the owner's click): `callName`, `addressForm`, `gender`,
+  `postalCode`, `homeTown`, `country` and, from the one model call alone, `occupation`, `hobby`, `interest` and `workPlace` (text or
+  null, at most the library's `AboutMeKinds.MaxLength`; several parts divided by commas). Each part of the last four must stand in the
+  owner's words as whole words, else the field is dropped, and so is a value with a digit; a subject that repeats a pastime drops the
+  subjects. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. The name to
+  be called starts with a capital letter. The offer also stands when the question about job (`occupation`, `workPlace`) or pastime
+  (`hobby`, `interest`) was answered and one of its two fields is empty (`AboutMeOffer`; a question, a negation or a word that skips
+  or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
 
 ## Internet search (Visus, `search_web`)
 

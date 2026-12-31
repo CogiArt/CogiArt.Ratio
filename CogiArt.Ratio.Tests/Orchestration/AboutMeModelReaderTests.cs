@@ -122,8 +122,8 @@ public class AboutMeModelReaderTests
     [TestCase("[]")]
     [TestCase("{}")]
     [TestCase("{\"homeTown\":\"Musterfeld\"}")]
-    [TestCase("{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":\"Musterfeld\",\"country\":null,\"street\":\"Musterweg\"}")]
-    [TestCase("{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":\"Musterfeld\",\"homeTown\":\"Musterfeld\",\"country\":null}")]
+    [TestCase("{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":\"Musterfeld\",\"country\":null,\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null,\"street\":\"Musterweg\"}")]
+    [TestCase("{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":\"Musterfeld\",\"homeTown\":\"Musterfeld\",\"country\":null,\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}")]
     public async Task An_answer_of_another_shape_gives_nothing(string content)
     {
         Says(content);
@@ -134,7 +134,7 @@ public class AboutMeModelReaderTests
     [Test]
     public async Task A_value_that_is_no_value_of_its_field_falls_away_alone()
     {
-        Says("{\"callName\":\"Invented\",\"addressForm\":\"du\",\"gender\":7,\"postalCode\":\"30 97\",\"homeTown\":\"Musterfeld\",\"country\":\"Schweiz 3097\"}");
+        Says("{\"callName\":\"Invented\",\"addressForm\":\"du\",\"gender\":7,\"postalCode\":\"30 97\",\"homeTown\":\"Musterfeld\",\"country\":\"Schweiz 3097\",\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}");
 
         (await _reader.ReadAsync(Spoken, CancellationToken.None)).ShouldBe(new AboutMePrefill(null, null, null, null, "Musterfeld", null));
     }
@@ -189,10 +189,80 @@ public class AboutMeModelReaderTests
         await Should.ThrowAsync<OperationCanceledException>(() => _reader.ReadAsync(Spoken, request.Token));
     }
 
+    private const string JobQuestion = "Was machst du beruflich, oder was hast du früher gemacht?";
+    private const string PastimeQuestion = "Und womit verbringen Sie Ihre Zeit am liebsten?";
+    private const string Retired = "Ich bin pensioniert, früher war ich Gärtner.";
+
+    [TestCase("pensioniert, früher war ich Gärtner", "pensioniert, früher war ich Gärtner")]
+    [TestCase("pensioniert,Gärtner", "pensioniert, Gärtner")]
+    [TestCase("Gärtner.", "Gärtner")]
+    [TestCase("Rentner", null)]
+    [TestCase("pensioniert, Florist", null)]
+    [TestCase("Gärt", null)]
+    [TestCase(" , ", null)]
+    public async Task The_occupation_counts_only_when_every_part_stands_in_the_owners_words(string answered, string? expected)
+    {
+        Says(Answer(occupation: answered));
+
+        (await _reader.ReadAsync([Assistant(JobQuestion), Owner(Retired)], CancellationToken.None)).Occupation.ShouldBe(expected);
+    }
+
+    [Test]
+    public async Task Pastimes_subjects_and_the_work_place_are_read_in_the_owners_words()
+    {
+        Says(Answer(hobby: "Gärtnern, Wandern", interest: "Astronomie", workPlace: "Musterfeld"));
+
+        var prefill = await _reader.ReadAsync(
+            [Assistant(PastimeQuestion), Owner("Gärtnern und Wandern, und ich lese viel über Astronomie. Gearbeitet habe ich in Musterfeld.")],
+            CancellationToken.None);
+
+        prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Gärtnern, Wandern", Interest = "Astronomie", WorkPlace = "Musterfeld" });
+    }
+
+    [Test]
+    public async Task The_same_words_are_never_both_a_pastime_and_a_subject()
+    {
+        Says(Answer(hobby: "Gärtnern, Wandern", interest: "wandern"));
+
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Gärtnern und Wandern.")], CancellationToken.None);
+
+        prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Gärtnern, Wandern" });
+    }
+
+    [TestCase(121, 61, 61, 61, false)]
+    [TestCase(120, 60, 60, 60, true)]
+    public async Task A_value_longer_than_its_field_falls_away(int occupation, int hobby, int interest, int workPlace, bool kept)
+    {
+        var said = new[] { new string('a', occupation), new string('b', hobby), new string('c', interest), new string('d', workPlace) };
+        Says(Answer(occupation: said[0], hobby: said[1], interest: said[2], workPlace: said[3]));
+
+        var prefill = await _reader.ReadAsync([Owner(string.Join(' ', said))], CancellationToken.None);
+
+        new[] { prefill.Occupation, prefill.Hobby, prefill.Interest, prefill.WorkPlace }.ShouldAllBe(value => (value != null) == kept);
+    }
+
+    [Test]
+    public async Task The_answers_to_the_questions_about_job_and_pastime_are_marked()
+    {
+        Says(Answer());
+
+        await _reader.ReadAsync([Assistant(JobQuestion), Owner("Gärtner"), Assistant(PastimeQuestion), Owner("Wandern")], CancellationToken.None);
+
+        _model.Requests.ShouldHaveSingleItem().Message.ShouldBe(
+            "[answer to the question about Occupation] Gärtner\n[answer to the question about Hobby] Wandern");
+    }
+
+    [Test]
+    public void The_model_is_asked_for_the_ten_keys() =>
+        new[] { "\"occupation\":null", "\"hobby\":null", "\"interest\":null", "\"workPlace\":null" }
+            .ShouldAllBe(key => AboutMeModelTexts.Instructions.Contains(key, StringComparison.Ordinal));
+
     private void Says(string content) => _model.Answer = _ => Task.FromResult(SentenceModel.Says(content));
 
-    private static string Answer(string? callName = null, string? postalCode = null, string? homeTown = null, string? country = null) =>
-        $"{{\"callName\":{Json(callName)},\"addressForm\":null,\"gender\":null,\"postalCode\":{Json(postalCode)},\"homeTown\":{Json(homeTown)},\"country\":{Json(country)}}}";
+    private static string Answer(
+        string? callName = null, string? postalCode = null, string? homeTown = null, string? country = null,
+        string? occupation = null, string? hobby = null, string? interest = null, string? workPlace = null) =>
+        $"{{\"callName\":{Json(callName)},\"addressForm\":null,\"gender\":null,\"postalCode\":{Json(postalCode)},\"homeTown\":{Json(homeTown)},\"country\":{Json(country)},\"occupation\":{Json(occupation)},\"hobby\":{Json(hobby)},\"interest\":{Json(interest)},\"workPlace\":{Json(workPlace)}}}";
 
     private static string Json(string? value) => value is null ? "null" : $"\"{value}\"";
 

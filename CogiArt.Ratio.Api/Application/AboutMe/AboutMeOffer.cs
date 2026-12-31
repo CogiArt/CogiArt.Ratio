@@ -7,7 +7,8 @@ using CogiArt.Ratio.Api.Application.Orchestration;
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
-/// Whether the card at the end of a conversation is worth showing: the pre-fill has a value for a field «About me» holds nothing in.
+/// Whether the card at the end of a conversation is worth showing: the pre-fill has a value for a field «About me» holds nothing in,
+/// or the question about job or pastime was answered and one of its two fields is still empty (the model reads them on the click).
 /// The postal code is not looked at, since Ratio never reads the stored one.
 /// </summary>
 public static class AboutMeOffer
@@ -22,8 +23,19 @@ public static class AboutMeOffer
         return fits ? prefill : prefill with { PostalCode = null };
     }
 
-    /// <summary>Whether the conversation says something for a field the house holds nothing in: a value the code reads, or a sentence the
-    /// memory pass left to «About me», which the model reads on the click.</summary>
+    /// <summary>The fields the answered questions about job and pastime are about.</summary>
+    /// <param name="messages">The messages of the conversation, oldest first</param>
+    public static IEnumerable<AboutMeKind> Answered(IReadOnlyList<RunMessageView> messages) => Enumerable.Range(0, messages.Count)
+        .Where(index => AboutMePrefillReader.Answers(AboutMePrefillReader.Speech(messages[index])))
+        .SelectMany(index => AboutMePrefillReader.AskedBefore(messages, index)?.Kind switch
+        {
+            AboutMeKind.Occupation => new[] { AboutMeKind.Occupation, AboutMeKind.WorkPlace },
+            AboutMeKind.Hobby => [AboutMeKind.Hobby, AboutMeKind.Interest],
+            _ => [],
+        });
+
+    /// <summary>Whether the conversation says something for a field the house holds nothing in: a value the code reads, a sentence the
+    /// memory pass left to «About me» or an answered question about job or pastime, both of which the model reads on the click.</summary>
     /// <param name="messages">The messages of the conversation, oldest first</param>
     /// <param name="facts">The sentences the memory pass assigned to a field</param>
     /// <param name="left">Those of them left to «About me»</param>
@@ -31,7 +43,8 @@ public static class AboutMeOffer
     public static bool Adds(
         IReadOnlyList<RunMessageView> messages, IReadOnlyList<OwnerFactQuote> facts, IReadOnlyList<OwnerFactQuote> left, AboutMeDetails details) =>
         Adds(AboutMePrefillReader.Read(messages, facts), details)
-        || (!details.Unreachable && left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)));
+        || (!details.Unreachable
+            && (left.Any(fact => !AboutOwnerFields.AtHouse(details, fact.Field)) || Answered(messages).Any(kind => details.Of(kind) is null)));
 
     /// <param name="prefill">What the conversation says</param>
     /// <param name="details">What the house holds</param>

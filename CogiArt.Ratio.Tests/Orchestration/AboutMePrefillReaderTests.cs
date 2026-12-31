@@ -353,6 +353,23 @@ public class AboutMePrefillReaderTests
         prefill.ShouldBe(AboutMePrefill.Empty);
     }
 
+    [TestCase("nenn mich mira", "Mira")]
+    [TestCase("nenn mich Mira", "Mira")]
+    public void The_name_to_be_called_starts_with_a_capital_letter(string answer, string expected)
+    {
+        var model = AboutMePrefill.Empty with { CallName = "mira" };
+
+        AboutMePrefillReader.Read([Assistant(NameQuestion), Owner(answer)], [], model).CallName.ShouldBe(expected);
+    }
+
+    [Test]
+    public void Job_pastime_subject_and_work_place_come_from_the_model_alone()
+    {
+        var model = AboutMePrefill.Empty with { Occupation = "Gärtner", Hobby = "Wandern", Interest = "Astronomie", WorkPlace = "Musterfeld" };
+
+        AboutMePrefillReader.Read([Owner("Hallo")], [], model).ShouldBe(model);
+    }
+
     private static AboutMePrefill Read(params RunMessageView[] messages) => AboutMePrefillReader.Read(messages, []);
 
     private static RunMessageView Owner(string text) =>
