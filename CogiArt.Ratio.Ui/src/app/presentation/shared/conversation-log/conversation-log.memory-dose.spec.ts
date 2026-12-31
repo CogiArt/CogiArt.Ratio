@@ -17,6 +17,7 @@ import { PANEL_URL } from '../../../domain/constants/app-paths.constants';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { RunMemory } from '../../../domain/models/memory/run-memory.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { hostedShellHost } from '../../../testing/shell-host.testing';
 import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
@@ -34,7 +35,7 @@ describe('the further proposals of a conversation in the log', () => {
   function show(...runs: RunView[]): string[] {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), RunConversationService],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), provideRouter([]), RunConversationService],
     });
     const fixture = TestBed.createComponent(ConversationLogComponent);
     const conversation = TestBed.inject(RunConversationService);

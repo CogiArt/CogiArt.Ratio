@@ -35,6 +35,8 @@ describe('ConversationChannelService', () => {
     service.cardSettled.subscribe(() => heard.push('card-settled'));
     service.speaking.subscribe(() => heard.push('speaking'));
     service.recordingStarted.subscribe((id) => heard.push(['recording-started', id]));
+    service.warningUnheard.subscribe((id) => heard.push(['warning-unheard', id]));
+    service.warningPlayed.subscribe((id) => heard.push(['warning-played', id]));
     service.recordingEnded.subscribe((id) => heard.push(['recording-ended', id]));
   });
 
@@ -86,7 +88,20 @@ describe('ConversationChannelService', () => {
     expect(heard).toEqual(['speaking', ['recording-started', RUN], ['recording-ended', RUN]]);
   });
 
+  it('posts and reports whether a warning was heard, with the run id and nothing else', () => {
+    service.announceWarningUnheard(RUN);
+    service.announceWarningPlayed(RUN);
+    expect(channel.posted).toEqual([{ type: 'warning-unheard', runId: RUN }, { type: 'warning-played', runId: RUN }]);
+
+    channel.messages.next({ type: 'warning-unheard', runId: RUN });
+    channel.messages.next({ type: 'warning-played', runId: RUN });
+    expect(heard).toEqual([['warning-unheard', RUN], ['warning-played', RUN]]);
+  });
+
   it.each([
+    { type: 'warning-unheard' },
+    { type: 'warning-unheard', runId: 'x' },
+    { type: 'warning-played', runId: 7 },
     { type: 'recording-started' },
     { type: 'recording-started', recorderId: 'x' },
     { type: 'recording-ended', recorderId: 7 },

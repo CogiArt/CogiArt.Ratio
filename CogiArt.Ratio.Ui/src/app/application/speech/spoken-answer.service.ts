@@ -13,7 +13,9 @@
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
  * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. While an official warning is
  * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. An announcement added this way
- * is said to its end even when its card is settled meanwhile, and the answer comes after it. This service never decides a
+ * is said to its end even when its card is settled meanwhile, and the answer comes after it. A warning counts as said only when it was
+ * played to its end: one that was not heard is marked (UnheardWarningsService) and read again with the later words, one that was stopped
+ * is read again without a mark. This service never decides a
  * confirmation. owed is true from the send until the answer was handed to the voice (also while a card waits, and while a reading
  * without a click is still starting); the spoken conversation keeps the microphone closed meanwhile. After conversationBegins the
  * voice was stopped by the mode, so the next utterance is read without the audio of the send.
@@ -21,7 +23,7 @@
  */
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcShellBridgeService, KcShellHostService, KcShellMessageType } from '@cogiart/common/core';
 import { SpeechOutputController } from '@cogiart/common/speech';
@@ -37,15 +39,17 @@ import {
   WORKING,
 } from '../../domain/constants/run.constants';
 import { SPOKEN_ANSWER_READ_KEY } from '../../domain/constants/voice.constants';
-import { spokenAnswer, spokenCards, spokenWarnings, Translate, unsaidWarningLines, warningLineId } from '../../domain/helpers/spoken-words.helper';
+import { endsWithWords, spokenAnswer, spokenCards, spokenWarnings, Translate, unsaidWarningLines, warningLineId } from '../../domain/helpers/spoken-words.helper';
+import { CallLine } from '../../domain/models/runs/call-line.interface';
 import { PendingConfirmation } from '../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { RunsService } from '../runs/runs.service';
 import { OtherRecordingsService } from './other-recordings.service';
+import { UnheardWarningsService } from './unheard-warnings.service';
+import { VoiceAnnouncementService } from './voice-announcement.service';
 
 const VISIBILITY_EVENT = 'visibilitychange';
-const PAGE_HIDE_EVENT = 'pagehide';
 const HIDDEN_STATE: DocumentVisibilityState = 'hidden';
 
 @Injectable()
@@ -59,7 +63,12 @@ export class SpokenAnswerService {
   private recordsHere: () => boolean = () => false;
   private talksHere: () => boolean = () => false;
   private readonly announced = new Set<string>();
+  private readonly unheard = inject(UnheardWarningsService);
+  /** The warnings lines that were played to their end. */
   private readonly saidWarnings = new Set<string>();
+  /** Those handed to the voice whose end is not known yet. */
+  private readonly warningsUnderway = new Set<string>();
+  private readonly missedWarnings = new Set<string>();
   private readonly translate: Translate = (key, params) => this.translator.instant(key, params) as string;
   private following: Subscription | null = null;
   private armed = false;
@@ -74,18 +83,12 @@ export class SpokenAnswerService {
   readonly owed = this.owedValue.asReadonly();
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
+    inject(VoiceAnnouncementService);
     const hosted = inject(KcShellHostService).isHosted;
     const onVisibilityChange = (): void => {
       if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.silence();
     };
     this.document.addEventListener(VISIBILITY_EVENT, onVisibilityChange);
-    const view = this.document.defaultView;
-    // A window that is closed stops its voice without telling; the others would keep their microphone shut.
-    const onPageHide = (): void => {
-      if (this.output.speaking()) this.channel.announceSpeakingEnded();
-    };
-    view?.addEventListener(PAGE_HIDE_EVENT, onPageHide);
     const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
       if (message.type === KcShellMessageType.FOLDED) this.silence();
     });
@@ -97,25 +100,18 @@ export class SpokenAnswerService {
       this.announcing = false;
       this.output.stop();
     });
-    let spoke = false;
-    effect(() => {
-      const speaking = this.output.speaking();
-      if (speaking && !spoke) untracked(() => this.channel.announceSpeaking());
-      if (!speaking && spoke) untracked(() => this.channel.announceSpeakingEnded());
-      spoke = speaking;
-    });
-    destroyRef.onDestroy(() => {
+    inject(DestroyRef).onDestroy(() => {
       this.document.removeEventListener(VISIBILITY_EVENT, onVisibilityChange);
-      view?.removeEventListener(PAGE_HIDE_EVENT, onPageHide);
       leaveShell();
+      this.unheard.watchRecording(() => false);
       this.silence();
-      if (spoke) this.channel.announceSpeakingEnded();
     });
   }
 
   /** The composer of the page tells how to ask whether its recording is idle. */
   watchRecording(records: () => boolean): void {
     this.recordsHere = records;
+    this.unheard.watchRecording(records);
   }
 
   /** The composer tells how to ask whether its spoken conversation runs. */
@@ -196,6 +192,8 @@ export class SpokenAnswerService {
     this.following = null;
     this.announced.clear();
     this.saidWarnings.clear();
+    this.warningsUnderway.clear();
+    this.missedWarnings.clear();
     this.armed = false;
     this.primed = false;
     this.announcing = false;
@@ -213,20 +211,57 @@ export class SpokenAnswerService {
       return;
     }
 
-    const answer = spokenAnswer(run, this.translate, this.language(), this.saidWarnings);
-    this.settle(run, answer === null ? undefined : this.say(answer, false));
+    const handed = endsWithWords(run) ? this.sayWarnings(run) : undefined;
+    const answer = spokenAnswer(run, this.translate, this.language(), new Set((run.calls ?? []).map(warningLineId)));
+    this.settle(run, answer === null ? handed : (this.say(answer, false) ?? handed));
   }
 
-  /**
-   * The official warnings not said yet stand before the cards. Such words are not stopped when a card is settled, because they are not
-   * said a second time.
-   */
+  /** The official warnings not said yet stand before the cards. Such words are not stopped when a card is settled. */
   private sayCards(run: RunView, cards: readonly PendingConfirmation[]): void {
-    const lines = this.audible() ? unsaidWarningLines(run, this.saidWarnings) : [];
-    lines.forEach((line) => this.saidWarnings.add(warningLineId(line)));
-    const words = [...spokenWarnings(lines, this.translate, this.language()), spokenCards(cards, this.translate)];
-    void this.say(words.join(' '), lines.length === 0);
-    if (lines.length > 0) this.warning = true;
+    void this.sayWarnings(run);
+    void this.say(spokenCards(cards, this.translate), true);
+  }
+
+  /** Handed over on their own, before the other words, so their end is known whatever becomes of the words after them. */
+  private sayWarnings(run: RunView): Promise<unknown> | undefined {
+    const lines = this.unsaid(run);
+    if (lines.length === 0) return undefined;
+    const ids = lines.map(warningLineId);
+    if (!this.audible()) {
+      if (this.output.enabled()) this.miss(run.id, ids);
+      return undefined;
+    }
+    const handed = this.say(spokenWarnings(lines, this.translate, this.language()).join(' '), false);
+    this.warning = true;
+    ids.forEach((id) => this.warningsUnderway.add(id));
+    const generation = this.generation;
+    void this.output.whenHeard().then((heard) => {
+      if (heard === 'played') this.unheard.played(run.id);
+      if (generation === this.generation) {
+        ids.forEach((id) => this.warningsUnderway.delete(id));
+        if (heard === 'played') ids.forEach((id) => this.saidWarnings.add(id));
+      }
+      if (heard === 'unheard') this.miss(run.id, generation === this.generation ? ids : []);
+    });
+    return handed;
+  }
+
+  private miss(runId: string, ids: readonly string[]): void {
+    ids.forEach((id) => this.missedWarnings.add(id));
+    this.unheard.missed(runId);
+  }
+
+  /** What was missed and is no longer marked was read by the button meanwhile; while the button reads, nothing is added. */
+  private unsaid(run: RunView): readonly CallLine[] {
+    if (this.unheard.reading(run.id)) {
+      this.warning = true;
+      return [];
+    }
+    if (!this.unheard.runs().has(run.id)) {
+      this.missedWarnings.forEach((id) => this.saidWarnings.add(id));
+      this.missedWarnings.clear();
+    }
+    return unsaidWarningLines(run, new Set([...this.saidWarnings, ...this.warningsUnderway]));
   }
 
   private language(): string {

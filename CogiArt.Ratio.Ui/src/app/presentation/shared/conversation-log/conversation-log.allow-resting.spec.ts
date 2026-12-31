@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { APPROVE, CARD_HOLD_MS, DECLINE } from '../../../domain/constants/run.constants';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { CARD_A, CARD_B, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-arguments.component';
@@ -45,7 +46,7 @@ describe('Allow rests while the arguments of a generic card are not all shown', 
   function render(cards: Partial<PendingConfirmation>[] = [{}]) {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), RunConversationService],
     });
     const fixture = TestBed.createComponent(ConversationLogComponent);
     const element = fixture.nativeElement as HTMLElement;

@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { answeredRun, CARD_A, CARD_B, CURRENT_URL, RUN_A, RUN_B, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
@@ -24,7 +25,7 @@ describe('the scrolling of the conversation', () => {
   function render() {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), RunConversationService],
     });
     const fixture = TestBed.createComponent(ConversationLogComponent);
     const conversation = TestBed.inject(RunConversationService);

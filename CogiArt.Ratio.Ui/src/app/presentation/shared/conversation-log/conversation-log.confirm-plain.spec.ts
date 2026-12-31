@@ -8,6 +8,7 @@ import { RunConversationService } from '../../../application/runs/run-conversati
 import { CARD_HOLD_MS } from '../../../domain/constants/run.constants';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
 import de from '../../../../i18n/de.json';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { CARD_A, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
@@ -20,7 +21,7 @@ describe('the plain confirmation card', () => {
   function render(card: Partial<PendingConfirmation>, texts: Record<string, string> = { 'ratio.confirm.sources': 'sources: {{sources}}.' }) {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), RunConversationService],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', texts);

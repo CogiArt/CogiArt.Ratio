@@ -9,6 +9,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import de from '../../../../i18n/de.json';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { ConfirmationPlain } from '../../../domain/models/runs/confirmation-plain.interface';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { answeredRun, CARD_A, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { officialWarning, warningLine } from '../../../testing/warning-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
@@ -22,6 +23,7 @@ describe('the official warnings in the conversation', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        speechOutputProvider(fakeSpeechOutput()),
         provideRouter([]),
         RunConversationService,
         ...(frame ? [{ provide: KC_FRAME_OUTSIDE, useValue: frame }] : []),

@@ -52,8 +52,12 @@ export function spokenWarnings(lines: readonly CallLine[], translate: Translate,
 }
 
 /** A run that stopped without an answer still says how a reading of the warnings ended; a cancelled one says nothing. */
+export function endsWithWords(run: RunView): boolean {
+  return run.status === ANSWERED || (run.status === STOPPED && run.stopReason !== 'Cancelled');
+}
+
 export function spokenAnswer(run: RunView, translate: Translate, language: string, said: ReadonlySet<string> = new Set()): string | null {
-  if (run.status !== ANSWERED && (run.status !== STOPPED || run.stopReason === 'Cancelled')) return null;
+  if (!endsWithWords(run)) return null;
   const words = spokenWarnings(unsaidWarningLines(run, said), translate, language);
   const text = run.status === ANSWERED ? [...run.messages].reverse().find((message) => message.role === ASSISTANT_ROLE)?.text.trim() : undefined;
   if (text) words.push(...(run.foreignContent !== false ? [translate(SPOKEN_KEYS.foreign), text] : [text]));

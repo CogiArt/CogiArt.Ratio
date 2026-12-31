@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { CallLineKind } from '../../../domain/constants/run.constants';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { answeredRun, CARD_A, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
@@ -14,7 +15,7 @@ describe('the lines about calls in the conversation', () => {
   function render() {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), RunConversationService],
     });
     const fixture = TestBed.createComponent(ConversationLogComponent);
     const conversation = TestBed.inject(RunConversationService);

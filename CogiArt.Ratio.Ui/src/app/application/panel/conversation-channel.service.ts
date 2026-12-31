@@ -9,7 +9,8 @@
  * empties itself at once (the event only, no content). A sign-in or setup is announced the same way so the other windows read the
  * session state again, and panel and main page say when a card they showed no longer waits (event only; the bar drops its hint about
  * it), and a window that starts to read aloud says so, so the others stop their voice, and says when it stopped again (the events only). A window that records says when the
- * recording begins and ends (with a random id of its recorder, never content), so no window speaks into that microphone. Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
+ * recording begins and ends (with a random id of its recorder, never content), so no window speaks into that microphone. A window says of which run a warning was to be read aloud but
+ * not heard, and when it was played after all (the run id only). Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
 import { filter, map, Observable } from 'rxjs';
@@ -27,10 +28,15 @@ import {
   SIGNED_OUT_MESSAGE,
   SPEAKING_ENDED_MESSAGE,
   SPEAKING_MESSAGE,
+  WARNING_PLAYED_MESSAGE,
+  WARNING_UNHEARD_MESSAGE,
 } from '../../domain/constants/panel.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
 import { RunActivity } from '../../domain/models/panel/run-activity.interface';
 import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/conversation-broadcast.channel';
+
+const RECORDER_FIELD = 'recorderId';
+const RUN_FIELD = 'runId';
 
 const fieldsOf = (data: unknown): Record<string, unknown> => (typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {});
 const isRunId = (value: unknown): value is string => typeof value === 'string' && RUN_ID_PATTERN.test(value);
@@ -46,9 +52,10 @@ function runActivity(data: unknown): RunActivity | null {
   return type === RUN_ACTIVITY_MESSAGE && isRunId(runId) && typeof open === 'boolean' ? { runId, open } : null;
 }
 
-function recorderId(type: string, data: unknown): string | null {
+function idOf(type: string, field: string, data: unknown): string | null {
   const fields = fieldsOf(data);
-  return fields['type'] === type && isRunId(fields['recorderId']) ? fields['recorderId'] : null;
+  const id = fields[field];
+  return fields['type'] === type && isRunId(id) ? id : null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -69,8 +76,11 @@ export class ConversationChannelService {
   readonly speaking: Observable<void> = this.event(SPEAKING_MESSAGE);
   readonly speakingEnded: Observable<void> = this.event(SPEAKING_ENDED_MESSAGE);
 
-  readonly recordingStarted: Observable<string> = this.recorders(RECORDING_STARTED_MESSAGE);
-  readonly recordingEnded: Observable<string> = this.recorders(RECORDING_ENDED_MESSAGE);
+  readonly recordingStarted: Observable<string> = this.ids(RECORDING_STARTED_MESSAGE, RECORDER_FIELD);
+  readonly recordingEnded: Observable<string> = this.ids(RECORDING_ENDED_MESSAGE, RECORDER_FIELD);
+
+  readonly warningUnheard: Observable<string> = this.ids(WARNING_UNHEARD_MESSAGE, RUN_FIELD);
+  readonly warningPlayed: Observable<string> = this.ids(WARNING_PLAYED_MESSAGE, RUN_FIELD);
 
   readonly activity: Observable<RunActivity> = this.channel.messages.pipe(
     map(runActivity),
@@ -125,9 +135,17 @@ export class ConversationChannelService {
     this.channel.post({ type: CARD_WAITING_MESSAGE });
   }
 
-  private recorders(type: string): Observable<string> {
+  announceWarningUnheard(runId: string): void {
+    this.channel.post({ type: WARNING_UNHEARD_MESSAGE, runId });
+  }
+
+  announceWarningPlayed(runId: string): void {
+    this.channel.post({ type: WARNING_PLAYED_MESSAGE, runId });
+  }
+
+  private ids(type: string, field: string): Observable<string> {
     return this.channel.messages.pipe(
-      map((data) => recorderId(type, data)),
+      map((data) => idOf(type, field, data)),
       filter((id) => id !== null),
     );
   }

@@ -11,6 +11,7 @@ import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { FakeSessionState, sessionState } from '../../../testing/fake-session-state.testing';
 import { answeredRun, CARD_A, RUN_A, RUN_B, waitingRun } from '../../../testing/run-fixtures.testing';
 import { hostedShellHost } from '../../../testing/shell-host.testing';
@@ -40,7 +41,7 @@ describe('the notes about drafts in Dictor', () => {
   function render(run: RunView, providers: Provider[] = []) {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService, { provide: SessionStateService, useValue: session }, ...providers],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), RunConversationService, { provide: SessionStateService, useValue: session }, ...providers],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', { 'ratio.draft.open': 'open ({{address}})' }, true);

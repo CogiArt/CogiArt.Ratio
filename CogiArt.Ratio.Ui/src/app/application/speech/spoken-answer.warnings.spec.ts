@@ -3,7 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DataSpeechService, SpeechOutputController, SpeechPlaybackQueueService } from '@cogiart/common/speech';
+import { DataSpeechService, SpeechHeard, SpeechOutputController, SpeechPlaybackQueueService } from '@cogiart/common/speech';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
@@ -13,6 +13,7 @@ import { officialWarning, warningLine } from '../../testing/warning-fixtures.tes
 import { POLL_INTERVAL_MS } from '../../domain/constants/run.constants';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 import { SpokenAnswerService } from './spoken-answer.service';
+import { UnheardWarningsService } from './unheard-warnings.service';
 
 const URL = `/api/runs/${RUN_A}?after=0`;
 const FOUND = 'There are 2 warnings.';
@@ -21,6 +22,11 @@ const STORM = 'Storm, level 4.';
 const ON_SCREEN = 'The official text is on the screen.';
 const WARNINGS = [FOUND, SNOW, STORM, ON_SCREEN].join(' ');
 const ANSWER = 'All done.';
+
+interface Piece {
+  readonly sentence: string;
+  readonly done?: (heard: SpeechHeard) => void;
+}
 
 /**
  * Plays nothing: a piece (the voice joins short sentences) counts as heard only when the spec lets it end, and a stop drops the one that
@@ -31,8 +37,9 @@ function fakePlayback() {
   const pending = signal(0);
   const synthesised: string[] = [];
   const heard: string[] = [];
-  let current: string | undefined;
-  let waiting: string[] = [];
+  let current: Piece | undefined;
+  let waiting: Piece[] = [];
+  let blocked: (() => void) | null = null;
   let idle: (() => void) | null = null;
   let opening: Promise<boolean> = Promise.resolve(true);
   const sync = (): void => {
@@ -42,12 +49,20 @@ function fakePlayback() {
   return {
     synthesised,
     heard,
-    current: () => current,
+    current: () => current?.sentence,
+    /** The browser keeps the audio closed: nothing that was handed over is ever heard. */
+    block: (): void => {
+      const open = [current, ...waiting];
+      open.forEach((piece) => piece?.done?.('unheard'));
+      blocked?.();
+    },
     openWith: (answer: Promise<boolean>) => (opening = answer),
     endPiece: (): void => {
-      if (current !== undefined) heard.push(current);
+      const ended = current;
+      if (ended !== undefined) heard.push(ended.sentence);
       current = waiting.shift();
       sync();
+      ended?.done?.('played');
       if (current === undefined) idle?.();
     },
     queue: {
@@ -56,19 +71,22 @@ function fakePlayback() {
       dropped: signal(0),
       keepOpen: () => undefined,
       onIdle: (handler: (() => void) | null) => (idle = handler),
+      onBlocked: (handler: (() => void) | null) => (blocked = handler),
       prime: () => true,
       primeRunning: () => opening,
-      enqueue: () => {
-        const sentence = synthesised[synthesised.length - 1];
-        if (current === undefined) current = sentence;
-        else waiting.push(sentence);
+      enqueue: (_wav: ArrayBuffer, done?: Piece['done']) => {
+        const piece: Piece = { sentence: synthesised[synthesised.length - 1], done };
+        if (current === undefined) current = piece;
+        else waiting.push(piece);
         sync();
         return Promise.resolve();
       },
       stop: () => {
+        const dropped = [current, ...waiting];
         current = undefined;
         waiting = [];
         sync();
+        dropped.forEach((piece) => piece?.done?.('stopped'));
       },
     },
   };
@@ -222,6 +240,121 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
     } else {
       expect(playback.synthesised).toEqual([]);
     }
+  });
+
+  describe('that nobody heard', () => {
+    let unheard: UnheardWarningsService;
+    beforeEach(() => (unheard = TestBed.inject(UnheardWarningsService)));
+
+    const sendAndWait = async (): Promise<void> => {
+      service.prepare();
+      service.follow(RUN_A);
+      await poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+    };
+
+    it('are marked when the audio stays closed, and the later answer reads them as well', async () => {
+      await sendAndWait();
+      playback.block();
+      await settle();
+
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+      expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+      await hearToTheEnd();
+
+      expect(heard()).toBe(`${WARNINGS} ${ANSWER}`);
+      expect(unheard.runs().has(RUN_A)).toBe(false);
+      expect(channel.announceWarningPlayed).toHaveBeenCalledExactlyOnceWith(RUN_A);
+    });
+
+    it('are marked when they stand in the answer and the audio stays closed', async () => {
+      service.prepare();
+      service.follow(RUN_A);
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      playback.block();
+      await settle();
+
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+      expect(service.owed()).toBe(false);
+    });
+
+    it('are not marked when the warnings were read and only the answer after them was cut off', async () => {
+      service.prepare();
+      service.follow(RUN_A);
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      while (playback.current() !== undefined && !playback.current()?.includes(ANSWER)) await endPiece();
+      playback.block();
+      await settle();
+
+      expect(heard()).toBe(WARNINGS);
+      expect(unheard.runs().size).toBe(0);
+    });
+
+    it('are neither marked nor counted as read when the person stops the voice', async () => {
+      await sendAndWait();
+      TestBed.inject(SpeechOutputController).stop();
+      await settle();
+
+      expect(unheard.runs().size).toBe(0);
+      expect(channel.announceWarningUnheard).not.toHaveBeenCalled();
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      await hearToTheEnd();
+      expect(heard()).toBe(`${WARNINGS} ${ANSWER}`);
+    });
+
+    it('are read once when they were heard before the answer', async () => {
+      await sendAndWait();
+      await hearToTheEnd();
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      await hearToTheEnd();
+
+      expect(heard().split(FOUND)).toHaveLength(2);
+      expect(heard().endsWith(ANSWER)).toBe(true);
+      expect(unheard.runs().size).toBe(0);
+    });
+
+    it('are not read again by the answer when the person had them read by the button meanwhile', async () => {
+      const run = { ...waitingRun(RUN_A, 1, CARD_A), calls };
+      await sendAndWait();
+      playback.block();
+      await settle();
+      unheard.toggle(run);
+      await settle();
+      await hearToTheEnd();
+      expect(heard()).toBe(WARNINGS);
+      expect(unheard.runs().size).toBe(0);
+
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      await hearToTheEnd();
+      expect(heard()).toBe(`${WARNINGS} ${ANSWER}`);
+    });
+
+    it('are said once, then the answer, when the answer comes while the button reads them', async () => {
+      await sendAndWait();
+      playback.block();
+      await settle();
+      unheard.toggle({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+      await settle();
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      await hearToTheEnd();
+
+      expect(heard()).toBe(`${WARNINGS} ${ANSWER}`);
+      expect(unheard.runs().size).toBe(0);
+    });
+
+    it('are marked when another window recorded as they were to be said', async () => {
+      channel.recordingStarted.next('11111111-1111-4111-8111-111111111111');
+      await sendAndWait();
+      expect(playback.synthesised).toEqual([]);
+      expect(unheard.runs().has(RUN_A)).toBe(true);
+
+      channel.recordingEnded.next('11111111-1111-4111-8111-111111111111');
+      await poll({ ...answeredRun(RUN_A, 1, ANSWER), calls });
+      await hearToTheEnd();
+      expect(heard()).toBe(`${WARNINGS} ${ANSWER}`);
+      expect(unheard.runs().size).toBe(0);
+    });
   });
 
   it('replaces an ordinary announcement by the answer, as before', async () => {

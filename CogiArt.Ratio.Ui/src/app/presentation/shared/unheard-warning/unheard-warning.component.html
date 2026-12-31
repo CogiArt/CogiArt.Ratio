@@ -1,0 +1,8 @@
+@if (unheard.shown(run().id)) {
+  <p class="ratio-unheard">
+    <span>{{ keys.warningUnheard | translate }}</span>
+    @if (unheard.readable()) {
+      <button type="button" class="btn btn-secondary" (click)="unheard.toggle(run())">{{ (unheard.reading(run().id) ? keys.stop : keys.readWarning) | translate }}</button>
+    }
+  </p>
+}

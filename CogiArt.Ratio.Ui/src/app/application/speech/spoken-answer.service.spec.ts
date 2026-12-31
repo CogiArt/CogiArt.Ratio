@@ -106,11 +106,13 @@ describe('SpokenAnswerService', () => {
     send();
     const calls = [warningLine('WarningsFailed')];
 
+    output.append.mockReturnValueOnce(true);
     poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
     poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
 
-    expect(output.spoken).toHaveLength(1);
-    expect(output.spoken[0].startsWith('ratio.call-line.warnings-failed ratio.voice.waiting')).toBe(true);
+    expect(output.spoken).toEqual(['ratio.call-line.warnings-failed']);
+    expect(output.append).toHaveBeenCalledTimes(1);
+    expect(output.append.mock.calls[0][0].startsWith('ratio.voice.waiting')).toBe(true);
     channel.cardSettled.next();
     expect(output.stop).not.toHaveBeenCalled();
     poll({ ...answeredRun(RUN_A, 1, 'Done.'), calls });

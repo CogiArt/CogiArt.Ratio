@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { answeredRun, RUN_A } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
@@ -25,7 +26,7 @@ describe('the formatting of the conversation', () => {
   function render(run: RunView): HTMLElement {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), RunConversationService],
     });
     const fixture = TestBed.createComponent(ConversationLogComponent);
     TestBed.inject(RunConversationService).append(run);

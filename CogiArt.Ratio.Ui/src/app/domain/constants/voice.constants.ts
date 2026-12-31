@@ -18,6 +18,10 @@ export const SPOKEN_KEYS = {
   decideOnScreen: 'ratio.voice.decide-on-screen',
   foreign: 'ratio.voice.foreign',
   stop: 'ratio.voice.stop',
+  readWarning: 'ratio.voice.read-warning',
+  warningUnheard: 'ratio.voice.warning-unheard',
 } as const;
 
 export const SPOKEN_ANSWER_READ_KEY = 'ratio-spoken-answer';
+/** The run id follows it. */
+export const UNHEARD_WARNING_READ_KEY = 'ratio-unheard-warning:';

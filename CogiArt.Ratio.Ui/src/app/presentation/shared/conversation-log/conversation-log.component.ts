@@ -25,6 +25,7 @@
  * becomes a link, an image or markup); the owner's text and pasted segments stay as written. In an answer of Ratio a placeholder of
  * another app is shown as the name Ratio was given for it, else as a numbered word (readable-names.helper); the stored and spoken
  * text keeps the placeholder.
+ * Under a warning that was not heard stands a quiet line that offers to read it; its coming and going holds the card buttons.
  * @param emptyKey - The i18n key of the text shown while there is no run
  * @param logId - Id of the log element; a second log on the same page gets its own
  */
@@ -55,6 +56,8 @@ import { lineParams } from '../../../domain/helpers/official-warnings.helper';
 import { WARNING_LINES, WARNINGS_FOUND, WARNINGS_FOUND_ONE_KEY } from '../../../domain/constants/warnings.constants';
 import { uiLanguage } from '../ui-language.helper';
 import { OfficialWarningsComponent } from '../official-warnings/official-warnings.component';
+import { UnheardWarningComponent } from '../unheard-warning/unheard-warning.component';
+import { UnheardWarningsService } from '../../../application/speech/unheard-warnings.service';
 import { SearchSource } from '../../../domain/models/runs/search-source.interface';
 import {
   APPROVE,
@@ -112,7 +115,7 @@ const FOREIGN_OUTWARD_REASON = 'ForeignContentOutward';
 
 @Component({
   selector: 'ratio-conversation-log',
-  imports: [TranslateModule, DatePipe, FaIconComponent, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent, OfficialWarningsComponent],
+  imports: [TranslateModule, DatePipe, FaIconComponent, NgTemplateOutlet, ConfirmPlainComponent, RunMemoryComponent, KcRefuseHeldKeyDirective, CardSourcesComponent, ConfirmArgumentsComponent, KcMarkdownComponent, KcChatLineComponent, AboutMeOfferComponent, OfficialWarningsComponent, UnheardWarningComponent],
   templateUrl: './conversation-log.component.html',
   styleUrl: './conversation-log.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -155,6 +158,12 @@ export class ConversationLogComponent {
   readonly restricted = inject(KcSessionRestrictionService).restricted;
   private shownRestricted = this.restricted();
   private readonly refusedJumps = signal<ReadonlySet<string>>(new Set());
+  private readonly unheardWarnings = inject(UnheardWarningsService);
+  private shownHints = '';
+  private readonly hints = computed(() => {
+    const runs = this.conversation.runs().filter((run) => this.lastWarningLine(run) && this.unheardWarnings.shown(run.id));
+    return runs.map((run) => `${run.id}:${this.unheardWarnings.readable()}`).join();
+  });
   private shownDrafts: ReadonlyMap<string, string> = new Map();
   private readonly draftForms = computed(
     (): ReadonlyMap<string, string> =>
@@ -221,12 +230,14 @@ export class ConversationLogComponent {
     afterRenderEffect(() => {
       const runs = this.conversation.runs();
       const count = this.itemCount();
-      const grew = count > this.shownItems;
+      const hinted = this.hints() !== this.shownHints;
+      this.shownHints = this.hints();
+      const grew = count > this.shownItems || hinted;
       this.shownItems = count;
       const cards = runs.flatMap((run) => run.pending.map((pending) => pending.id));
       const appeared = cards.some((id) => !this.shownCards.includes(id));
       const aimed = cards.some((id) => this.shownCards.includes(id));
-      const pushed = cards.length > 0 && cardsMoved(this.shownRuns, runs);
+      const pushed = cards.length > 0 && (hinted || cardsMoved(this.shownRuns, runs));
       this.shownCards = cards;
       this.shownRuns = runs;
       const forms = this.draftForms();
@@ -234,7 +245,7 @@ export class ConversationLogComponent {
       this.shownDrafts = forms;
       const restrictionChanged = this.restricted() !== this.shownRestricted;
       this.shownRestricted = this.restricted();
-      if ((swapped || restrictionChanged) && this.conversation.waiting()) {
+      if ((swapped || restrictionChanged || hinted) && this.conversation.waiting()) {
         this.conversation.holdCards();
       }
       if ((appeared && !aimed) || (pushed && this.followEnd)) {
@@ -374,6 +385,10 @@ export class ConversationLogComponent {
   /** The lines after a message; a kind this version of the page does not know has no sentence and is left out. */
   linesAt(run: RunView, position: number): readonly CallLine[] {
     return (run.calls ?? []).filter((line) => line.afterMessage === position && Object.hasOwn(CALL_LINE_KEYS, line.kind));
+  }
+
+  lastWarningLine(run: RunView): CallLine | undefined {
+    return run.calls?.filter((line) => WARNING_LINES.has(line.kind)).at(-1);
   }
 
   callLineKey(line: CallLine): string {

@@ -39,6 +39,9 @@
         <p class="ratio-call-line" [class.ratio-call-line-failed]="!successful.has(line.kind)">{{ callLineKey(line) | translate: callLineParams(line) }}</p>
         @if (warningLines.has(line.kind)) {
           <ratio-official-warnings [line]="line" />
+          @if (line === lastWarningLine(run)) {
+            <ratio-unheard-warning [run]="run" />
+          }
         }
         @if (sourcesOf(line); as sources) {
           @if (sources.length > 0) {

@@ -13,6 +13,7 @@ const APP_ROOT = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(APP_ROOT, '..', '..');
 const SPEAKING_FILES: readonly string[] = [
   'src/app/application/speech/spoken-answer.service.ts',
+  'src/app/application/speech/unheard-warnings.service.ts',
   'src/app/domain/helpers/spoken-words.helper.ts',
   'src/app/domain/constants/voice.constants.ts',
 ];

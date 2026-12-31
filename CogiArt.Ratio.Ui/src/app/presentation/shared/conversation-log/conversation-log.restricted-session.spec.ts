@@ -9,6 +9,7 @@ import { RunConversationService } from '../../../application/runs/run-conversati
 import { APPROVE, CARD_HOLD_MS, DECLINE } from '../../../domain/constants/run.constants';
 import { ConfirmationPlain } from '../../../domain/models/runs/confirmation-plain.interface';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { fakeArgumentsLayout } from '../../../testing/arguments-layout.testing';
 import { CARD_A, RUN_A, waitingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
@@ -33,7 +34,7 @@ describe('The confirmation card in a restricted session', () => {
   function render(restricted: boolean, card: Partial<PendingConfirmation> = {}) {
     TestBed.configureTestingModule({
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
-      providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService],
+      providers: [provideHttpClient(), provideHttpClientTesting(), speechOutputProvider(fakeSpeechOutput()), RunConversationService],
     });
     const restriction = TestBed.inject(KcSessionRestrictionService);
     restriction.set(restricted);

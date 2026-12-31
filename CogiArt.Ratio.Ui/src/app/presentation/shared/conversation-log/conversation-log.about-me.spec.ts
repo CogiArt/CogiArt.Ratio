@@ -8,6 +8,7 @@ import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { TranslateModule } from '@ngx-translate/core';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
+import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { answeredRun, RUN_A, RUN_B, workingRun } from '../../../testing/run-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
@@ -21,6 +22,7 @@ describe('the card for About me below the conversation', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        speechOutputProvider(fakeSpeechOutput()),
         RunConversationService,
         { provide: KC_FRAME_OUTSIDE, useValue: { suggestAboutMe: vi.fn() } },
       ],
