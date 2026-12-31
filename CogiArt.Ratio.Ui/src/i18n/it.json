@@ -387,6 +387,7 @@
   "ratio.memory.promises.offers-explanation": "Al massimo una volta al giorno Ratio può chiedere nella pagina iniziale se deve aiutare con una promessa aperta. Viene scelta senza IA. Nulla viene inviato finché non lo invii tu.",
   "ratio.memory.promises.offers-halted": "Per ora Ratio non chiede più, perché hai scelto più volte «Meglio di no». Puoi riattivare la domanda.",
   "ratio.memory.promises.offers-hint": "Delle tue ultime {{total}} risposte, {{wrong}} erano «Meglio di no». Perciò Ratio chiede al massimo una volta in sette giorni.",
+  "ratio.memory.promises.offers-need-search": "Funziona solo se la ricerca delle promesse è attivata.",
   "ratio.memory.promises.offers-switch": "Chiedimi se Ratio deve aiutare con una promessa",
   "ratio.memory.promises.sensitive": "Vengono inviati anche i messaggi su salute, fede, politica, vita sentimentale, origine o preoccupazioni di denaro. Ratio non deve conservarne nulla: ogni riga trovata viene prima controllata più volte. Nel farlo Ratio può non accorgersi di qualcosa di delicato. Puoi togliere subito ogni riga. Il suo testo viene cancellato al riordino quotidiano del giorno successivo, subito con «Non era una promessa».",
   "ratio.memory.promises.switch": "Cercare promesse nei miei messaggi al massimo una volta al giorno",

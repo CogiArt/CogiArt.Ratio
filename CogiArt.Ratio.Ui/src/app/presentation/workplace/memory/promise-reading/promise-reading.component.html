@@ -62,9 +62,13 @@
     }
     <div class="form-check form-switch" kcRefuseHeldKey>
       <input class="form-check-input" type="checkbox" role="switch" id="ratio-promise-offers-switch" [checked]="state.offersEnabled"
-             [disabled]="busy() || !state.enabled" (change)="toggleOffers($event)" />
+             [disabled]="busy() || !state.enabled" [attr.aria-describedby]="state.enabled ? null : 'ratio-promise-offers-need-search'"
+             (change)="toggleOffers($event)" />
       <label class="form-check-label" for="ratio-promise-offers-switch">{{ 'ratio.memory.promises.offers-switch' | translate }}</label>
     </div>
+    @if (!state.enabled) {
+      <p id="ratio-promise-offers-need-search" class="promise-small">{{ 'ratio.memory.promises.offers-need-search' | translate }}</p>
+    }
     @if (state.offerHint; as hint) {
       <p id="ratio-promise-offers-hint" class="promise-text">{{ 'ratio.memory.promises.offers-hint' | translate: { total: hint.total, wrong: hint.wrong } }}</p>
     }

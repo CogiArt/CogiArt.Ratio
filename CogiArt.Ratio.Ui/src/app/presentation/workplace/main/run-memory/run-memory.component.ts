@@ -69,6 +69,7 @@ export class RunMemoryComponent {
   readonly runId = input('');
   readonly newest = input(false);
   readonly memoryUrl = MEMORY_URL;
+  private answerLine: '.ratio-run-memory-saved' | '.ratio-run-memory-declined' | null = null;
   readonly holds = signal<string | null>(null);
   private readonly corrected = signal(false);
   readonly question = computed(() => (this.newest() && !this.corrected() ? (this.memory().correction ?? null) : null));
@@ -150,12 +151,19 @@ export class RunMemoryComponent {
     this.refresh.emit();
   }
 
+  decline(): void {
+    this.declined.set(true);
+    this.answerLine = '.ratio-run-memory-declined';
+  }
+
   /** Two parts of one sentence give the same line; it says nothing new the second time. */
   remember(line: KeptLine): void {
+    this.answerLine = '.ratio-run-memory-saved';
     this.saved.update((saved) => (line.fromSentence && saved.some((said) => said.fromSentence && said.text === line.text) ? saved : [...saved, line]));
   }
 
   dropCandidates(decided: readonly MemoryCandidate[]): void {
+    this.focusAnswer(decided[0].id);
     this.offered.update((candidates) => candidates.filter((candidate) => !decided.includes(candidate)));
   }
 
@@ -175,6 +183,18 @@ export class RunMemoryComponent {
         return fresh ? [fresh] : [];
       }),
     );
+  }
+
+  // The buttons of an answered card go with it, so the focus moves to the line that says what became of it. A pressed button is disabled
+  // while its answer is on its way and has lost the focus to the body by then; a focus anywhere else is the owner's and stays.
+  private focusAnswer(cardId: string): void {
+    const line = this.answerLine;
+    this.answerLine = null;
+    const host = this.host.nativeElement;
+    const active = document.activeElement;
+    const card = host.querySelector(`#ratio-memory-candidate-${cardId}`);
+    if (!line || (active && active !== document.body && !card?.contains(active))) return;
+    afterNextRender(() => [...host.querySelectorAll<HTMLElement>(line)].at(-1)?.focus(), { injector: this.injector });
   }
 
   // The button of the hint goes with it, so the focus moves to the line that replaces it, unless the owner is elsewhere by now.

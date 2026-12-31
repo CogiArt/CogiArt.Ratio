@@ -2,7 +2,7 @@
   @if (changing()) {
     <p class="ratio-correction-words">{{ question().words }}</p>
     <label class="ratio-correction-label" [attr.for]="'ratio-correction-rule-' + runId()">{{ 'ratio.correction.which' | translate }}</label>
-    <select class="form-control ratio-correction-rule" [attr.id]="'ratio-correction-rule-' + runId()" (change)="onRule($event)">
+    <select class="form-select ratio-correction-rule" [attr.id]="'ratio-correction-rule-' + runId()" (change)="onRule($event)">
       @for (rule of rules(); track rule.id) {
         <option [value]="rule.id" [selected]="rule.id === ruleId()">{{ rule.text }}</option>
       }

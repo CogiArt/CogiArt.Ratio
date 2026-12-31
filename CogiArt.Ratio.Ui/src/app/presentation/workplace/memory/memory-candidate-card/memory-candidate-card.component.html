@@ -1,10 +1,5 @@
 <ng-template #body>
-  <p class="ratio-memory-original">
-    @if (onPage()) {
-      <span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;
-    }
-    {{ candidate().originQuote }}
-  </p>
+  <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ candidate().originQuote }}</p>
   @if (heardQuote()) {
     <p class="ratio-memory-hint ratio-memory-heard">{{ 'ratio.memory.heard-quote' | translate }}</p>
   }

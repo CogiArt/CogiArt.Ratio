@@ -67,6 +67,47 @@ describe('RunMemoryComponent', () => {
     http.verify();
   });
 
+  it.each([
+    ['.ratio-memory-accept', '.ratio-run-memory-saved'],
+    ['.ratio-memory-reject', '.ratio-run-memory-declined'],
+  ])('moves the focus from %s to the line that stands for the card', async (button, line) => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(element);
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, offered: [memoryCandidate({ id: 'one' })] });
+    fixture.detectChanges();
+
+    element.querySelector<HTMLButtonElement>(button)!.focus();
+    element.querySelector<HTMLButtonElement>(button)!.click();
+    TestBed.inject(HttpTestingController).expectOne('/api/memory/candidates/one/decision').flush(memoryOverview());
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(element.querySelector(line));
+    element.remove();
+  });
+
+  it('leaves the focus where the owner has put it meanwhile', async () => {
+    await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
+    const fixture = TestBed.createComponent(RunMemoryComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    const elsewhere = document.createElement('input');
+    document.body.append(element, elsewhere);
+    fixture.componentRef.setInput('memory', { ...EMPTY_RUN_MEMORY, offered: [memoryCandidate({ id: 'one' })] });
+    fixture.detectChanges();
+
+    element.querySelector<HTMLButtonElement>('.ratio-memory-accept')!.click();
+    elsewhere.focus();
+    TestBed.inject(HttpTestingController).expectOne('/api/memory/candidates/one/decision').flush(memoryOverview());
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(elsewhere);
+    element.remove();
+    elsewhere.remove();
+  });
+
   it('keeps the refusal on the card when the run is read again without the part already kept, and on no other card', async () => {
     await TestBed.configureTestingModule({ imports: [RunMemoryComponent, TranslateModule.forRoot()], providers: ratioTestProviders() }).compileComponents();
     const fixture = TestBed.createComponent(RunMemoryComponent);
