@@ -10,9 +10,9 @@ namespace CogiArt.Ratio.Api.Application.Promises;
 
 /// <summary>
 /// The daily round of one owner (singleton, a scope of its own for every database step): the owner's new usable messages, oldest
-/// first, one finder call each, then the guard for every named line, then one storing step per message. A try is written before its
-/// finder call. Directly before every call the switch, its beginning and the model are read anew; a change cancels the round.
-/// <see cref="Cancel"/> ends a round at work.
+/// first, one finder call each, then the guard for the named lines up to the cap per message, then one storing step per message. A try
+/// is written before its finder call. Directly before every call the switch, its beginning and the model are read anew; a change cancels
+/// the round. <see cref="Cancel"/> ends a round at work.
 /// </summary>
 /// <param name="scopes">Creates the scope of each database step</param>
 /// <param name="runs">The runs in memory</param>
@@ -107,7 +107,7 @@ public sealed class PromiseRunner(
 
         var kept = new List<Promise>();
         var guardAnswered = true;
-        foreach (var line in found.Lines)
+        foreach (var line in found.Lines.Take(PromiseLimits.LinesPerMessage))
         {
             var free = await GuardRounds.FreeEveryTimeAsync(
                 PromiseLimits.GuardAsks,

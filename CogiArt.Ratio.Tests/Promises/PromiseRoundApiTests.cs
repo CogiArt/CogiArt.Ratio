@@ -472,6 +472,24 @@ public class PromiseRoundApiTests
         (await bed.LinesAsync()).Count.ShouldBe(2);
     }
 
+    [TestCase(12)]
+    [TestCase(PromiseLimits.LinesPerMessage)]
+    public async Task Only_the_first_lines_of_one_message_are_asked_about_and_the_rest_counts_as_not_kept(int named)
+    {
+        await using var bed = await PromiseBed.StartAsync();
+        await bed.SayAsync();
+        var matters = Enumerable.Range(1, named).Select(number => $"Matter {number:00}").ToArray();
+        bed.Script(PromiseBed.Found(matters));
+
+        await bed.RoundAsync();
+
+        var asked = matters.Take(PromiseLimits.LinesPerMessage).ToArray();
+        bed.GuardRequests.Select(request => request.Message).ShouldBe(asked.SelectMany(matter =>
+            Enumerable.Repeat(PromiseGuardCall.Question(matter, PromiseBed.Quote), PromiseLimits.GuardAsks)));
+        (await bed.LinesAsync()).Select(line => line.GetProperty("matter").GetString()).ShouldBe(asked, ignoreOrder: true);
+        (await bed.StateAsync()).GetProperty("notKept").GetInt32().ShouldBe(named - asked.Length);
+    }
+
     private static async Task<int> UnansweredAsync(PromiseBed bed) =>
         (await bed.StateAsync()).GetProperty("unanswered").GetInt32();
 

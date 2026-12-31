@@ -8,6 +8,7 @@ using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.Promises;
 using CogiArt.Ratio.Api.Application.Reading;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Tests.Orchestration;
 using CogiArt.Ratio.Tests.Reading;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,6 +93,21 @@ internal sealed class PromiseBed : IAsyncDisposable
     }
 
     internal Task<ReadingAttempt> RoundAsync() => Runner.RunAsync(OwnerId, CancellationToken.None);
+
+    /// <summary>One line for each matter after one round: said in as many messages as the cap on the lines of one message needs.</summary>
+    internal async Task ReadLinesAsync(string[] matters)
+    {
+        var messages = matters.Chunk(PromiseLimits.LinesPerMessage).ToList();
+        foreach (var _ in messages)
+        {
+            await SayAsync();
+        }
+
+        var next = 0;
+        Llm.PromiseStep = (request, _) => Task.FromResult(
+            ScriptedLlm.Text(request.SystemPrompt == PromiseInstructions.Find ? Found(messages[next++]) : Free));
+        await RoundAsync();
+    }
 
     internal Task<HttpResponseMessage> PostAsync(string path, object? body = null) =>
         Bed.Client.PostAsync(path, body is null ? null : JsonContent.Create(body));

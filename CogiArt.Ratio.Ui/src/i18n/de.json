@@ -389,7 +389,7 @@
   "ratio.memory.promises.offers-hint": "Von deinen letzten {{total}} Antworten waren {{wrong}} «Lieber nicht». Ratio fragt darum höchstens einmal in sieben Tagen.",
   "ratio.memory.promises.offers-need-search": "Geht nur, wenn die Suche nach Zusagen eingeschaltet ist.",
   "ratio.memory.promises.offers-switch": "Mich fragen, ob Ratio bei einer Zusage helfen soll",
-  "ratio.memory.promises.sensitive": "Auch Nachrichten über Gesundheit, Glaube, Politik, Liebesleben, Herkunft oder Geldsorgen werden mitgeschickt. Behalten soll Ratio daraus nichts: Jede gefundene Zeile wird vorher mehrmals geprüft. Dabei kann Ratio etwas Heikles übersehen. Du kannst jede Zeile sofort wegnehmen; ihr Text wird beim täglichen Aufräumen am nächsten Tag gelöscht, bei «Das war keine Zusage» sofort.",
+  "ratio.memory.promises.sensitive": "Auch Nachrichten über Gesundheit, Glaube, Politik, Liebesleben, Herkunft oder Geldsorgen werden mitgeschickt. Behalten soll Ratio daraus nichts: Ratio behält nur Zeilen, die vorher mehrmals geprüft wurden. Dabei kann Ratio etwas Heikles übersehen. Du kannst jede Zeile sofort wegnehmen; ihr Text wird beim täglichen Aufräumen am nächsten Tag gelöscht, bei «Das war keine Zusage» sofort.",
   "ratio.memory.promises.switch": "Höchstens einmal am Tag in meinen Nachrichten nach Zusagen suchen",
   "ratio.memory.promises.title": "Tägliche Suche nach Zusagen",
   "ratio.memory.promises.turn-off": "Suche ausschalten",

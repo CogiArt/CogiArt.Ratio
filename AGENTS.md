@@ -1259,7 +1259,8 @@ Code: `Application/Promises`, `Domain/Promises`,
 - **Calls:** one system and one user message, the measured wordings (`PromiseInstructions`, hashes pinned), 4,000 output tokens, 120 s,
   the model of the memory pass. The page names `PromiseLimits.MeasuredModel`, whatever model is set. Reading the answers is stricter
   than what was measured: the matter is cut to ten words, a date counts only as `yyyy-MM-dd`, duplicate keys and cut-off answers are
-  refused.
+  refused. Of one finder answer only the first ten lines are asked about and can be kept (`PromiseLimits.LinesPerMessage`); the rest
+  count as not kept.
 - **Lines** (`promises`): the matter (at most ten words), the day, the place of the quote in the message, never the words themselves. Kept
   lines and the reading mark of a message are stored in one transaction; a matter that already stands open with the same day gets no
   second line, so the same matter said in two conversations hangs on the first one only. A line

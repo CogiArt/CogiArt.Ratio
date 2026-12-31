@@ -89,9 +89,7 @@ public class PromiseCounterApiTests
     private static async Task<PromiseBed> WithLinesAsync(string[]? matters = null)
     {
         var bed = await PromiseBed.StartAsync();
-        await bed.SayAsync();
-        bed.Script(PromiseBed.Found(matters ?? Matters));
-        await bed.RoundAsync();
+        await bed.ReadLinesAsync(matters ?? Matters);
         return bed;
     }
 

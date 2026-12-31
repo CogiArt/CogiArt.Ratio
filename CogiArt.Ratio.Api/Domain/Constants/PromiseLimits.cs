@@ -13,6 +13,10 @@ public static class PromiseLimits
     public const int MatterMaxWords = 10;
     public const int MatterMaxChars = 200;
     public const int GuardAsks = 3;
+
+    /// <summary>Only stops an outlier; the most seen in one message in the measurement was 5 (494 messages).</summary>
+    public const int LinesPerMessage = 10;
+
     public const int DueFromHour = 7;
     public const int DueBeforeHour = 12;
     public const int MessagesPerRound = 40;

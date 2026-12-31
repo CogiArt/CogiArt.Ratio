@@ -168,9 +168,7 @@ public class PromiseDataApiTests
     private static async Task<PromiseBed> WithLinesAsync(params string[] matters)
     {
         var bed = await PromiseBed.StartAsync();
-        await bed.SayAsync();
-        bed.Script(PromiseBed.Found(matters));
-        await bed.RoundAsync();
+        await bed.ReadLinesAsync(matters);
         return bed;
     }
 }

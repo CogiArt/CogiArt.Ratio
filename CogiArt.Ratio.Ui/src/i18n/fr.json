@@ -389,7 +389,7 @@
   "ratio.memory.promises.offers-hint": "Parmi vos {{total}} dernières réponses, {{wrong}} étaient « Plutôt pas ». Ratio demande donc au plus une fois en sept jours.",
   "ratio.memory.promises.offers-need-search": "Possible seulement si la recherche de promesses est activée.",
   "ratio.memory.promises.offers-switch": "Me demander si Ratio doit aider pour une promesse",
-  "ratio.memory.promises.sensitive": "Les messages sur la santé, la foi, la politique, la vie amoureuse, l’origine ou les soucis d’argent sont envoyés eux aussi. Ratio ne doit rien en garder : chaque ligne trouvée est d’abord vérifiée plusieurs fois. Ratio peut alors laisser passer quelque chose de sensible. Vous pouvez retirer chaque ligne tout de suite. Son texte est effacé au rangement quotidien du jour suivant, et tout de suite avec « Ce n’était pas une promesse ».",
+  "ratio.memory.promises.sensitive": "Les messages sur la santé, la foi, la politique, la vie amoureuse, l’origine ou les soucis d’argent sont envoyés eux aussi. Ratio ne doit rien en garder : Ratio ne garde que les lignes qui ont d’abord été vérifiées plusieurs fois. Ratio peut alors laisser passer quelque chose de sensible. Vous pouvez retirer chaque ligne tout de suite. Son texte est effacé au rangement quotidien du jour suivant, et tout de suite avec « Ce n’était pas une promesse ».",
   "ratio.memory.promises.switch": "Chercher des promesses dans mes messages au plus une fois par jour",
   "ratio.memory.promises.title": "Recherche quotidienne des promesses",
   "ratio.memory.promises.turn-off": "Désactiver la recherche",
