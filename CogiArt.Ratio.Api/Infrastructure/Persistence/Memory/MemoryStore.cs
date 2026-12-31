@@ -584,7 +584,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         };
         return new MemoryDoseCounts(
             dose, min, max, byStatus.Values.Sum(),
-            byStatus.GetValueOrDefault(MemoryCandidateStatus.Accepted) + byStatus.GetValueOrDefault(MemoryCandidateStatus.Changed));
+            byStatus.GetValueOrDefault(MemoryCandidateStatus.Accepted) + byStatus.GetValueOrDefault(MemoryCandidateStatus.Changed),
+            byStatus.GetValueOrDefault(MemoryCandidateStatus.Rejected), byStatus.GetValueOrDefault(MemoryCandidateStatus.Expired));
     }
 
     private static IReadOnlyList<string>? ValidKeywords(MemoryKind kind, IReadOnlyList<string>? given, IReadOnlyList<string> stored)

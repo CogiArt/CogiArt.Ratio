@@ -113,10 +113,10 @@ describe('Ratio language files', () => {
   });
 
   it.each([
-    ['de', 'Vorgeschlagen {{proposed}}, übernommen {{kept}}, abgelehnt {{rejected}}, abgelaufen {{expired}}', 'Du hast {{percent}} % der Vorschläge übernommen', '{{kind}}: {{percent}} % übernommen'],
-    ['en', 'Proposed {{proposed}}, kept {{kept}}, rejected {{rejected}}, expired {{expired}}', 'Kept {{percent}} % of the proposals', '{{kind}}: {{percent}} % kept'],
-    ['fr', 'Proposées {{proposed}}, conservées {{kept}}, refusées {{rejected}}, expirées {{expired}}', '{{percent}} % des propositions conservées', '{{kind}} : {{percent}} % conservées'],
-    ['it', 'Proposte {{proposed}}, tenute {{kept}}, rifiutate {{rejected}}, scadute {{expired}}', 'Tenuto il {{percent}} % delle proposte', '{{kind}}: {{percent}} % tenute'],
+    ['de', 'Vorgeschlagen {{proposed}}, übernommen {{kept}}, abgelehnt {{rejected}}, abgelaufen {{expired}}', 'Du hast {{percent}} % der abgeschlossenen Vorschläge übernommen', '{{kind}}: {{percent}} % übernommen'],
+    ['en', 'Proposed {{proposed}}, kept {{kept}}, rejected {{rejected}}, expired {{expired}}', 'Kept {{percent}} % of the closed proposals', '{{kind}}: {{percent}} % kept'],
+    ['fr', 'Proposées {{proposed}}, conservées {{kept}}, refusées {{rejected}}, expirées {{expired}}', '{{percent}} % des propositions closes conservées', '{{kind}} : {{percent}} % conservées'],
+    ['it', 'Proposte {{proposed}}, tenute {{kept}}, rifiutate {{rejected}}, scadute {{expired}}', 'Tenuto il {{percent}} % delle proposte concluse', '{{kind}}: {{percent}} % tenute'],
   ])('%s says kept the same way in the counts, the total share and the per-kind share', (language, counts, share, kindShare) => {
     const catalogue = CATALOGUES[language];
 

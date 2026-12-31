@@ -1098,8 +1098,9 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   candidates whose item came from a direct command are left out, as in stage 1). A candidate counts under the kind the pass
   PROPOSED (`MemoryCandidate.Kind`), also when the owner kept it under another kind, because the share measures the pass. The total
   counts are the sums of the rows. The stage-1 limit that deleting an item lowers the counts holds unchanged.
-- **Counts per dose:** `countsByDose` has one row per state (`Few`, `Normal`, `Many`, with `min`, `max` from `MemoryLimits`, proposed, kept) over the
-  same proposals that carry a stored `dose`; rows handed out before it are left out. The numbers area of the page shows the kept share per row.
+- **Counts per dose:** `countsByDose` has one row per state (`Few`, `Normal`, `Many`, with `min`, `max` from `MemoryLimits`, proposed, kept, rejected, expired) over the
+  same proposals that carry a stored `dose`; rows handed out before it are left out. The numbers area of the page shows the kept share per row. Every
+  kept share is kept divided by closed (kept, rejected, expired); a waiting proposal is left out.
 - **UI** (thin, on the style rework's tokens, global classes and icon vocabulary; style guards unchanged): kind labels for all four
   kinds in de, en, fr, it (also under a run); candidate and item cards show the keywords of an anchored kind as one line; the
   Change form has a kind choice (four kinds) and one keyword field (comma or line separated; `splitKeywords` splits, the API

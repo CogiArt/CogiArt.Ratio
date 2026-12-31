@@ -87,7 +87,7 @@ describe('MemoryPageComponent', () => {
   });
 
   describe('share of kept proposals', () => {
-    async function renderWithCounts(proposed: number, kept: number) {
+    async function renderWithCounts(proposed: number, kept: number, rejected = proposed - kept) {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('en', {
         'ratio.memory.page.kept-share': 'Kept {{percent}} % of the proposals',
@@ -95,13 +95,21 @@ describe('MemoryPageComponent', () => {
       });
       await firstValueFrom(translate.use('en'));
       const { fixture, element, controller } = render();
-      controller.expectOne('/api/memory').flush({ ...memoryOverview(), counts: { proposed, kept, rejected: 0, expired: 0 } });
+      controller.expectOne('/api/memory').flush({ ...memoryOverview(), counts: { proposed, kept, rejected, expired: 0 } });
       fixture.detectChanges();
       return element.querySelector('#ratio-memory-kept-share')?.textContent?.trim();
     }
 
-    it('shows kept divided by proposed as a rounded percentage', async () => {
+    it('shows kept divided by closed proposals as a rounded percentage', async () => {
       expect(await renderWithCounts(3, 1)).toBe('Kept 33 % of the proposals');
+    });
+
+    it('leaves proposals that still wait out of the share', async () => {
+      expect(await renderWithCounts(6, 1, 1)).toBe('Kept 50 % of the proposals');
+    });
+
+    it('gives no share while every proposal still waits', async () => {
+      expect(await renderWithCounts(3, 0, 0)).toBe('No proposals yet');
     });
 
     it('shows the full share when every proposal was kept', async () => {
@@ -171,7 +179,7 @@ describe('MemoryPageComponent', () => {
     }
 
     it('shows one line per kind with the rounded share and the empty text for a kind without proposals', async () => {
-      const lines = await renderWithKinds({ Preference: { proposed: 3, kept: 1 }, Project: { proposed: 2, kept: 2, rejected: 0 }, Decision: { proposed: 4, kept: 1, rejected: 3 } });
+      const lines = await renderWithKinds({ Preference: { proposed: 5, kept: 1, expired: 2 }, Project: { proposed: 2, kept: 2, rejected: 0 }, Decision: { proposed: 4, kept: 1, rejected: 3 } });
 
       expect(lines).toEqual(['Preference: 33 % kept', 'Rule: No proposals yet', 'Project: 100 % kept', 'Decision: 25 % kept']);
     });
@@ -252,11 +260,11 @@ describe('MemoryPageComponent', () => {
     const { fixture, element, controller } = render();
     controller.expectOne('/api/memory').flush({
       ...memoryOverview(),
-      counts: { proposed: 5, kept: 2, rejected: 0, expired: 0 },
+      counts: { proposed: 7, kept: 2, rejected: 2, expired: 1 },
       countsByDose: [
-        { dose: 'Few', min: 1, max: 2, proposed: 2, kept: 1 },
-        { dose: 'Normal', min: 3, max: 5, proposed: 3, kept: 1 },
-        { dose: 'Many', min: 6, max: null, proposed: 0, kept: 0 },
+        { dose: 'Few', min: 1, max: 2, proposed: 3, kept: 1, rejected: 1, expired: 0 },
+        { dose: 'Normal', min: 3, max: 5, proposed: 4, kept: 1, rejected: 1, expired: 1 },
+        { dose: 'Many', min: 6, max: null, proposed: 0, kept: 0, rejected: 0, expired: 0 },
       ],
     });
     fixture.detectChanges();

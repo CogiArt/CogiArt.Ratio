@@ -191,7 +191,7 @@ public class MemoryDoseStoreTests
     }
 
     [Test]
-    public async Task The_overview_counts_proposed_and_kept_per_state_and_leaves_rows_without_a_state_out()
+    public async Task The_overview_counts_proposals_by_their_end_per_state_and_leaves_rows_without_a_state_out()
     {
         var few = await AddManyAsync(2);
         await OfferAsync(few);
@@ -200,15 +200,16 @@ public class MemoryDoseStoreTests
         var normal = await AddManyAsync(3, "normal");
         await OfferAsync(normal);
         await KeepAsync(normal[2]);
+        await Store().RejectCandidateAsync(Owner, normal[1], CancellationToken.None);
         await AddAsync("Never handed out.", conversation: Guid.NewGuid());
 
         var counts = (await Store().OverviewAsync(Owner, CancellationToken.None)).CountsByDose;
 
         counts.ShouldBe(
         [
-            new MemoryDoseCounts(MemoryDose.Few, 1, MemoryLimits.DoseFewMax, 2, 1),
-            new MemoryDoseCounts(MemoryDose.Normal, MemoryLimits.DoseFewMax + 1, MemoryLimits.DoseNormalMax, 3, 1),
-            new MemoryDoseCounts(MemoryDose.Many, MemoryLimits.DoseNormalMax + 1, null, 0, 0),
+            new MemoryDoseCounts(MemoryDose.Few, 1, MemoryLimits.DoseFewMax, 2, 1, 0, 0),
+            new MemoryDoseCounts(MemoryDose.Normal, MemoryLimits.DoseFewMax + 1, MemoryLimits.DoseNormalMax, 3, 1, 1, 0),
+            new MemoryDoseCounts(MemoryDose.Many, MemoryLimits.DoseNormalMax + 1, null, 0, 0, 0, 0),
         ]);
     }
 

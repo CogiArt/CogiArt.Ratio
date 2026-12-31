@@ -8,4 +8,6 @@ export interface MemoryDoseCounts {
   max: number | null;
   proposed: number;
   kept: number;
+  rejected: number;
+  expired: number;
 }
