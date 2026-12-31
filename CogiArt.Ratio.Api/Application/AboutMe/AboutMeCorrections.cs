@@ -35,6 +35,10 @@ internal sealed partial class AboutMeCorrections
     /// <param name="model">What the model read</param>
     public AboutMePrefill Apply(AboutMePrefill prefill, AboutMePrefill model)
     {
+        // A new postal code for the same town changes nothing else about the place.
+        var postalCodeOnly = model is { PostalCode: { } newCode, HomeTown: { } same } && _found.PostalCode.Count > 0
+            && !_found.PostalCode.Contains(newCode) && _found.HomeTown.Contains(same) && SaidFrom(AboutMeKind.HomeTown, newCode);
+
         if (Superseded(AboutMeKind.CallName, _found.CallName, model.CallName))
         {
             prefill = prefill with { CallName = Newer(AboutMeKind.CallName, _found.CallName, model.CallName, spoken: true) };
@@ -48,6 +52,11 @@ internal sealed partial class AboutMeCorrections
         if (Superseded(AboutMeKind.Gender, _found.Gender, model.Gender))
         {
             prefill = prefill with { Gender = Newer(AboutMeKind.Gender, _found.Gender, model.Gender, spoken: false) };
+        }
+
+        if (postalCodeOnly)
+        {
+            return prefill with { PostalCode = model.PostalCode, HomeTown = model.HomeTown, Country = model.Country };
         }
 
         if (!Superseded(AboutMeKind.HomeTown, _found.HomeTown, model.HomeTown))
@@ -90,6 +99,10 @@ internal sealed partial class AboutMeCorrections
 
     private void Read(int index, string speech)
     {
+        // A word for another form than the one read takes that one back, with or without a signal word.
+        var genders = AboutMePrefillReader.GendersNamed(speech).ToList();
+        WithdrawForm(index, AboutMeKind.Gender, _found.Gender, genders);
+        WithdrawForm(index, AboutMeKind.AddressForm, _found.AddressForm, AboutMePrefillReader.AddressFormsNamed(speech));
         var objects = Objection().IsMatch(speech);
         var marked = objects || Marker().IsMatch(speech);
         var named = Kinds()
@@ -111,23 +124,30 @@ internal sealed partial class AboutMeCorrections
             named.Add(AboutMeKind.CallName);
         }
 
-        if (GenderWords().IsMatch(speech))
-        {
-            named.Add(AboutMeKind.Gender);
-        }
-
-        if (AddressWords().IsMatch(speech))
-        {
-            named.Add(AboutMeKind.AddressForm);
-        }
 
         // «Nein, ich meinte …» names no field: said right after a value it means that one.
-        if (named.Count == 0 && objects)
+        if (named.Count == 0 && genders.Count == 0 && objects)
         {
             named.AddRange(Kinds().Where(kind => _found.FirstGiven(kind) is { } given && given == SpokenBefore(index)));
         }
 
-        foreach (var kind in named.Where(kind => _found.FirstGiven(kind) < index))
+        foreach (var kind in named)
+        {
+            Withdraw(index, kind);
+        }
+    }
+
+    private void WithdrawForm(int index, AboutMeKind kind, HashSet<string> read, IEnumerable<string> named)
+    {
+        if (named.Any(form => !read.Contains(form)))
+        {
+            Withdraw(index, kind);
+        }
+    }
+
+    private void Withdraw(int index, AboutMeKind kind)
+    {
+        if (_found.FirstGiven(kind) < index)
         {
             _found.Dispute(kind, index);
             _withdrawn.TryAdd(kind, index);
@@ -162,9 +182,4 @@ internal sealed partial class AboutMeCorrections
     [GeneratedRegex(@"\b(?:heisse|heiße|nenn\w*|genannt|name)\b", RegexOptions.IgnoreCase)]
     private static partial Regex NameWords();
 
-    [GeneratedRegex(@"\b(?:männlich|weiblich|divers\w*|neutral)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex GenderWords();
-
-    [GeneratedRegex(@"\b(?:duz|siez)\w*", RegexOptions.IgnoreCase)]
-    private static partial Regex AddressWords();
 }

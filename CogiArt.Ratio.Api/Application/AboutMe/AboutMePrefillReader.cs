@@ -300,12 +300,33 @@ public static partial class AboutMePrefillReader
         }
     }
 
-    private static void Gender(string word, AboutMeValues found) => found.Gender.Add(word.ToLowerInvariant() switch
+    private static void Gender(string word, AboutMeValues found) => found.Gender.Add(GenderOf(word));
+
+    private static string GenderOf(string word) => word.ToLowerInvariant() switch
     {
         "männlich" or "mann" or "male" => Male,
         "weiblich" or "frau" or "female" => Female,
         _ => Diverse,
-    });
+    };
+
+    /// <summary>The ways of writing about the person that the words name by their own word, «neutral» among them.</summary>
+    internal static IEnumerable<string> GendersNamed(string speech) => GenderWord().Matches(speech)
+        .Select(match => NeutralWord().IsMatch(match.Value) ? Neutral : GenderOf(match.Value));
+
+    /// <summary>The address forms the words ask for with «duzen» or «siezen»; «Hör auf zu siezen» asks for the other one.</summary>
+    internal static IEnumerable<string> AddressFormsNamed(string speech)
+    {
+        var stopping = Stopping().IsMatch(speech);
+        if (InformalVerb().IsMatch(speech))
+        {
+            yield return stopping ? Formal : Informal;
+        }
+
+        if (FormalVerb().IsMatch(speech))
+        {
+            yield return stopping ? Informal : Formal;
+        }
+    }
 
     // «1234 Town, Country» in any of its parts; a part that is neither, or a second town, leaves the whole place unread.
     private static void Place(string text, AboutMeValues found)
@@ -415,6 +436,10 @@ public static partial class AboutMePrefillReader
 
     [GeneratedRegex(@"^(?:(?:ja|gern|gerne|passt|klar|okay|ok|das ist recht)\b[\s,.!]*)+$", RegexOptions.IgnoreCase)]
     private static partial Regex BareYes();
+
+    // Whole words only: «der männliche Typ» and «diverse Sachen» name no way of writing.
+    [GeneratedRegex(@"\b(?:männlich|weiblich|divers|neutral)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex GenderWord();
 
     [GeneratedRegex(@"\bneutral", RegexOptions.IgnoreCase)]
     private static partial Regex NeutralWord();
