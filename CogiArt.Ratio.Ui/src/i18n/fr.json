@@ -466,6 +466,7 @@
   "ratio.notice.disabled": "La connexion {{app}} est désactivée.",
   "ratio.notice.needs-attention": "La connexion {{app}} demande votre attention : vérifiez-la sous Paramètres, Applications connectées.",
   "ratio.notice.no-model": "Pour commencer : configurez un modèle d’IA sous Paramètres, IA. Sans modèle prêt, Ratio ne répond pas.",
+  "ratio.notice.no-model-house": "Pour commencer : choisissez un modèle d’IA par défaut dans les paramètres communs. Sans modèle prêt, Ratio ne répond pas.",
   "ratio.notice.no-usable-tools": "Vous n’avez encore autorisé aucun outil de {{app}}.",
   "ratio.notice.not-connected": "{{app}} n’est pas connecté. Si vous avez {{app}}, vous pouvez le connecter sous Paramètres, Applications connectées.",
   "ratio.notice.not-reachable": "{{app}} n’a pas répondu la dernière fois. Si {{app}} n’est pas lancé, démarrez-le. Ratio le vérifie à nouveau à votre prochaine demande.",

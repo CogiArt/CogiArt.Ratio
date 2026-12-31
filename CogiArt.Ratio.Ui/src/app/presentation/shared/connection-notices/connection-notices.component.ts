@@ -2,7 +2,8 @@
 
 /**
  * The notices about missing connections or a missing model, a missing model first, because without it nothing answers. Where the page can
- * lead to the settings each has a button that names the section that fixes it; elsewhere the text stands alone.
+ * lead to the settings each has a button that names the section that fixes it; elsewhere the text stands alone. Where the owner signs in for
+ * all apps the missing model names the shared settings, because the default model is chosen there.
  * @param notices - The notices of the newest run
  * @param linkable - True where the button may be offered (not in a window of the client shell that must not leave its page)
  * @param openSettings - Emits the settings section a button opens
@@ -11,8 +12,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
+import { kcSessionKind, KcSessionKindValue } from '@cogiart/common/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { FIRST_NOTICE_KIND, NOTICE_KEYS, NoticeSection, NOTICE_LINK_KEYS, NOTICE_SECTIONS } from '../../../domain/constants/run.constants';
+import { FIRST_NOTICE_KIND, NO_MODEL_AT_HOUSE_KEY, NOTICE_KEYS, NoticeSection, NOTICE_LINK_KEYS, NOTICE_SECTIONS } from '../../../domain/constants/run.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
 
@@ -49,6 +51,6 @@ export class ConnectionNoticesComponent {
   }
 
   noticeKey(notice: ConnectionNotice): string {
-    return NOTICE_KEYS[notice.kind];
+    return notice.kind === FIRST_NOTICE_KIND && kcSessionKind() !== KcSessionKindValue.OWN ? NO_MODEL_AT_HOUSE_KEY : NOTICE_KEYS[notice.kind];
   }
 }

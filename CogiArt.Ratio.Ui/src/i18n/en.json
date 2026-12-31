@@ -466,6 +466,7 @@
   "ratio.notice.disabled": "The connection {{app}} is switched off.",
   "ratio.notice.needs-attention": "The connection {{app}} needs your attention: check it under Settings, Connected apps.",
   "ratio.notice.no-model": "First of all: set up an AI model, under Settings, AI. Without a ready model Ratio does not answer.",
+  "ratio.notice.no-model-house": "First of all: choose a default AI model in the shared settings. Without a ready model Ratio does not answer.",
   "ratio.notice.no-usable-tools": "You have not allowed any tool of {{app}} yet.",
   "ratio.notice.not-connected": "{{app}} is not connected. If you have {{app}}, you can connect it under Settings, Connected apps.",
   "ratio.notice.not-reachable": "{{app}} did not answer the last time. If {{app}} is not running, start it. Ratio checks it again with your next request.",

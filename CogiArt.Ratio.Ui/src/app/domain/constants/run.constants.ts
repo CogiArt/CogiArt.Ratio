@@ -109,6 +109,8 @@ export const NOTICE_KEYS: Readonly<Record<ConnectionNoticeKind, string>> = {
   NotReachable: 'ratio.notice.not-reachable',
 };
 
+export const NO_MODEL_AT_HOUSE_KEY = 'ratio.notice.no-model-house';
+
 export type NoticeSection = Exclude<SettingsSection, 'app-link' | 'speech'>;
 
 export const NOTICE_SECTIONS: Readonly<Record<ConnectionNoticeKind, NoticeSection>> = {

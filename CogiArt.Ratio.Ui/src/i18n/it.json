@@ -466,6 +466,7 @@
   "ratio.notice.disabled": "La connessione {{app}} è disattivata.",
   "ratio.notice.needs-attention": "La connessione {{app}} richiede la tua attenzione: controllala in Impostazioni, App collegate.",
   "ratio.notice.no-model": "Per prima cosa: configura un modello di IA in Impostazioni, IA. Senza un modello pronto, Ratio non risponde.",
+  "ratio.notice.no-model-house": "Per prima cosa: scegli un modello di IA predefinito nelle impostazioni comuni. Senza un modello pronto, Ratio non risponde.",
   "ratio.notice.no-usable-tools": "Non hai ancora consentito nessuno strumento di {{app}}.",
   "ratio.notice.not-connected": "{{app}} non è collegato. Se hai {{app}}, puoi collegarlo in Impostazioni, App collegate.",
   "ratio.notice.not-reachable": "{{app}} non ha risposto l’ultima volta. Se {{app}} non è in esecuzione, avvialo. Ratio lo ricontrolla alla tua prossima richiesta.",
