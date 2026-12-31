@@ -12,7 +12,8 @@
  * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
  * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. While an official warning is
- * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. This service never decides a
+ * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. An announcement added this way
+ * is said to its end even when its card is settled meanwhile, and the answer comes after it. This service never decides a
  * confirmation. owed is true from the send until the answer was handed to the voice (also while a card waits, and while a reading
  * without a click is still starting); the spoken conversation keeps the microphone closed meanwhile. After conversationBegins the
  * voice was stopped by the mode, so the next utterance is read without the audio of the send.
