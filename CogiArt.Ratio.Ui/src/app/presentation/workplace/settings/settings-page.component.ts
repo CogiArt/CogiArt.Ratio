@@ -11,7 +11,7 @@
  * @param section - The section to bring into view when the page opens (a notice on the main page leads there, by the query parameter section of the route; an unknown name counts as none), or null
  */
 import { NgTemplateOutlet } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
 import { KC_FRAME_OUTSIDE, KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
@@ -61,9 +61,12 @@ export class SettingsPageComponent {
   private readonly scrollAgain = scrollToSection(Object.values(SETTINGS_SECTION_HEADING_IDS));
 
   private readonly record = viewChild(KcMcpClientAuditCardComponent);
+  private readonly ownConnections = viewChild(KcMcpClientConnectionsCardComponent);
+  private listRead: unknown = null;
 
   constructor() {
     afterRenderEffect(() => this.reveal());
+    effect(() => this.followOwnConnections());
   }
 
   /** Opens the named section and brings it into view: when the page opens, when another one is named, and again once the AI cards have their height. */
@@ -78,6 +81,15 @@ export class SettingsPageComponent {
    */
   protected readRecordAgain(): void {
     this.record()?.['reload']();
+  }
+
+  /** On Ratio's own page the library's connections card reads its list again after each of its writes; the record follows it. */
+  private followOwnConnections(): void {
+    const page = this.ownConnections()?.['page'];
+    if (!page?.connectionsAnswered()) return;
+    const list = page.connections();
+    if (this.listRead !== null && this.listRead !== list) untracked(() => this.readRecordAgain());
+    this.listRead = list;
   }
 
   private reveal(): void {

@@ -1490,8 +1490,13 @@ make an item active. No model call, nothing leaves the computer until a rule is 
   tool switched off (`POST api/connections/{id}/switch-off`, `POST api/connections/tools/{id}/switch-off`, `ConnectionSwitchEndpoints`),
   after a question in the card, because switching on is not possible there; a call that waits for the owner's click then no longer runs;
   switching on, adding, name, address, token and delete stay on Ratio's own page, and the library's `PUT` routes are not passed on.
-  The question goes when a reading shows its connection or tool off already, a check gives the focus back to its command, and after a
-  switch-off the settings page makes the library's record card anew, because that card reads only once.
+  The question goes when a reading shows its connection or tool off already. While a write is on its way the commands are only marked
+  unavailable (`aria-disabled`), so the pressed one keeps the focus and Escape still closes an open question. A list that cannot be read
+  leaves the focus on the card heading, and opening or closing tools keeps the pressed command in its place.
+  After every check, tool refresh and switch-off, and on Ratio's own page whenever the library's connections card has read its list
+  again, the settings page asks the library's record card to read again, so its rows, filter and page stay. The card offers no public
+  way for that: the page calls its protected `reload` (and reads the connections card's protected `page`) by bracket access, which the
+  build checks by name. Replace it when the library offers one.
   Check and tool refresh of a switched off connection answer a shared page as a step of the own page (`FramedCheckGuard`). The card is
   `ratio-framed-connections-card`; tests `ConnectionSwitchApiTests` and `framed-connections-card.component.spec.ts`.
 - The deletion of the record of actions (`DELETE api/memory/record`) is closed there on purpose: inside a frame the memory page shows

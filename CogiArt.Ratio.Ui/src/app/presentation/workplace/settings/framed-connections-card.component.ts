@@ -14,7 +14,7 @@
  * @param openId - The connection whose tools are shown, or null
  * @param tools - The tools of that connection; null while they are read
  * @param asking - The connection or tool the card asks about before it switches it off, or null
- * @param switchedOff - Says that a connection or a tool was switched off
+ * @param written - Says that a check, a reading of tools or a switch-off was answered, well or not
  * @param busy - A write is on its way, so no second one starts
  * @param failed - The last write was refused or did not arrive
  */
@@ -27,7 +27,7 @@ import { KC_FRAME_OUTSIDE, KcOwnPageNoteComponent, KcSettingsCardComponent } fro
 import { DataMcpClientService, MCP_CLIENT_ICONS, MCP_CLIENT_OTHER_STATUS_KEY, MCP_CLIENT_POLICY_KEYS, MCP_CLIENT_STATUS_KEYS, McpClientConnection, McpClientConnectionStatus, McpClientTool } from '@cogiart/common/mcp-client';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { TranslateModule } from '@ngx-translate/core';
-import { catchError, Observable, of, tap } from 'rxjs';
+import { catchError, Observable, of } from 'rxjs';
 import { connectionOffRoute, toolOffRoute } from '../../../domain/constants/connection-switch.constants';
 import { KeptPlace } from './kept-place.interface';
 import { SwitchOffQuestion } from './switch-off-question.interface';
@@ -44,7 +44,7 @@ const SCROLLING_OVERFLOWS: readonly string[] = ['auto', 'scroll'];
   host: { '(keydown.escape)': 'asking() && keepOn($event)' },
 })
 export class FramedConnectionsCardComponent implements OnInit {
-  readonly switchedOff = output();
+  readonly written = output();
   protected readonly icons = MCP_CLIENT_ICONS;
   protected readonly policyKeys = MCP_CLIENT_POLICY_KEYS;
   protected readonly connections = signal<readonly McpClientConnection[] | null>(null);
@@ -109,7 +109,7 @@ export class FramedConnectionsCardComponent implements OnInit {
     const tools = this.host.querySelector('.switch-off-question')?.closest('[data-connection]')?.querySelector<HTMLElement>('.connection-tools');
     this.asking.set(null);
     this.focusNext(() => tools ?? null);
-    this.write(this.http.post(this.apiBase + asked.route, null).pipe(tap(() => this.switchedOff.emit())));
+    this.write(this.http.post(this.apiBase + asked.route, null));
   }
 
   /** A list that closes above the pressed command moves it, so the page scrolls by as much once the rows are drawn. */
@@ -181,6 +181,7 @@ export class FramedConnectionsCardComponent implements OnInit {
 
   private afterWrite(command?: HTMLElement): void {
     this.busy.set(false);
+    this.written.emit();
     if (command) this.holdFocus(command);
     this.readConnections(command);
     const open = this.openId();

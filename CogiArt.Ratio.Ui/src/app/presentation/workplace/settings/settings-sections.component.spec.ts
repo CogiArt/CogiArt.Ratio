@@ -125,4 +125,42 @@ describe('the sections of the settings page', () => {
     expect(element().querySelector('kc-mcp-client-audit-card')).toBe(record);
   });
 
+
+  const check = (status: number): void => {
+    TestBed.inject(HttpTestingController)
+      .expectOne((request) => request.method === 'POST' && request.url.endsWith('/c1/test'))
+      .flush({ status: 'Ok', durationMs: 1 }, { status, statusText: 'x' });
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+
+  it.each([[200], [500]])('inside a frame reads the record of tool calls again after a check answered with %s', (status) => {
+    render(true);
+    listRead();
+    expect(records()).toBe(1);
+
+    press('#ratio-framed-connections-card .connection-test');
+    expect(records()).toBe(0);
+    check(status);
+
+    expect(records()).toBe(1);
+  });
+
+  it('on its own page reads the record of tool calls again after a check', () => {
+    render(false);
+    TestBed.inject(HttpTestingController)
+      .match((request) => request.url.endsWith('/mcp-client/settings'))
+      .forEach((request) => request.flush({ allowedHttpsHosts: [], callDeadlineSeconds: 30, maxToolCallsPerRun: 20, maxConnections: 10, plainHttpAllowed: true }));
+    listRead();
+    expect(records()).toBe(1);
+    const record = element().querySelector('kc-mcp-client-audit-card');
+
+    press('kc-mcp-client-connections-card .connection-test');
+    expect(records()).toBe(0);
+    check(200);
+    listRead();
+
+    expect(records()).toBe(1);
+    expect(element().querySelector('kc-mcp-client-audit-card')).toBe(record);
+  });
 });

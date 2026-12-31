@@ -28,7 +28,7 @@
         @if (!framed) {
           <kc-mcp-client-connections-card id="ratio-mcp-client-connections-card" class="container-setting-small border-right-card border-bottom-card" />
         } @else {
-          <ratio-framed-connections-card id="ratio-framed-connections-card" (switchedOff)="readRecordAgain()" class="container-setting-small border-right-card border-bottom-card" />
+          <ratio-framed-connections-card id="ratio-framed-connections-card" (written)="readRecordAgain()" class="container-setting-small border-right-card border-bottom-card" />
         }
         <kc-mcp-client-audit-card id="ratio-mcp-client-audit-card" class="container-setting-small border-right-card border-bottom-card" />
       </div>
