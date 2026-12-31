@@ -608,12 +608,8 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
         return staysInGroup || others.Count(item => MemoryKinds.IsAnchored(item.Kind)) < MemoryLimits.AnchoredMaxActive;
     }
 
-    private static bool FitsFacts(IReadOnlyList<MemoryItem> others, string entry)
-    {
-        var facts = others.Where(item => item.IsOwnerFact).ToList();
-        return facts.Count < MemoryLimits.OwnerFactsMaxItems
-            && facts.Sum(item => MemoryPromptBlock.Entry(item).Length) + entry.Length + MemoryLimits.OwnerFactsLineOverhead * (facts.Count + 1) <= MemoryLimits.OwnerFactsBlockMaxChars;
-    }
+    private static bool FitsFacts(IReadOnlyList<MemoryItem> others, string entry) =>
+        MemoryFactsBlock.Fits([.. others.Where(item => item.IsOwnerFact).Select(MemoryPromptBlock.Entry), entry]);
 
     private static bool IsValidText(string text) => text.Length > 0 && text.Length <= MemoryLimits.ItemMaxChars;
 

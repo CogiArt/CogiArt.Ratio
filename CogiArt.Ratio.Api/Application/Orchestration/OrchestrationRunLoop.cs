@@ -293,7 +293,7 @@ public sealed class OrchestrationRunLoop(
         try
         {
             var always = items.Where(item => !MemoryKinds.IsAnchored(item.Kind) && !item.IsOwnerFact).ToList();
-            var facts = MemoryFactsBlock.Build(items.Where(item => item.IsOwnerFact && !AboutOwnerFields.AtHouse(details, item.AboutField)).ToList());
+            var facts = MemoryFactsBlock.Build(items.Where(item => item.IsOwnerFact && !AboutOwnerFields.AtHouse(details, item.AboutField)).ToList(), clock.LocalTimeZone);
             var everything = items.Count <= MemoryLimits.SendAllMaxItems
                 ? MemorySendAll.Build(
                     items, MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SendAllMaxItems).Matches,

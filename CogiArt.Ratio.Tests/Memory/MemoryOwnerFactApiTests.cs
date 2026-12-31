@@ -1,11 +1,13 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Globalization;
 using System.Text.Json;
 using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.Core;
 using CogiArt.Ratio.Api.Application.Memory;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
+using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Tests.Integration;
 using CogiArt.Ratio.Tests.Orchestration;
 using Microsoft.Extensions.Logging;
@@ -170,12 +172,59 @@ public class MemoryOwnerFactApiTests
         var long_ = Enumerable.Range(0, MemoryLimits.OwnerFactsMaxItems)
             .Select(_ => new MemoryItem { Text = new string('x', MemoryLimits.ItemMaxChars) }).ToList();
 
-        var block = MemoryFactsBlock.Build(many);
+        var block = MemoryFactsBlock.Build(many, TimeZoneInfo.Utc);
         block.Included.Count.ShouldBe(MemoryLimits.OwnerFactsMaxItems);
         block.Text.ShouldNotContain("Fact 04.");
         block.Text.ShouldContain("Fact 24.");
-        MemoryFactsBlock.Build(long_).Text.Length.ShouldBeLessThanOrEqualTo(MemoryLimits.OwnerFactsBlockMaxChars + MemoryTexts.FactsBlockHeading.Length + 1);
-        MemoryFactsBlock.Build([]).Text.ShouldBeEmpty();
+        MemoryFactsBlock.Build(long_, TimeZoneInfo.Utc).Text.Length.ShouldBeLessThanOrEqualTo(MemoryLimits.OwnerFactsBlockMaxChars + MemoryTexts.FactsBlockHeading.Length + 1);
+        MemoryFactsBlock.Build([], TimeZoneInfo.Utc).Text.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void A_fact_carries_the_day_it_was_said_in_the_owners_zone()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone("plus-one", TimeSpan.FromHours(1), null, null);
+        var fact = new MemoryItem { Text = "Hat morgen Sitzung.", CreatedUtc = new DateTime(2026, 12, 30, 23, 30, 0, DateTimeKind.Utc) };
+
+        MemoryFactsBlock.Build([fact], zone).Text.ShouldEndWith("\n- Hat morgen Sitzung. (said on 2026-12-31)\n");
+    }
+
+    [Test]
+    public void The_dates_push_no_fact_out_that_filled_the_block_without_them()
+    {
+        const int limitWithoutDates = 6_000;
+        const int lineWithoutDate = limitWithoutDates / MemoryLimits.OwnerFactsMaxItems;
+        var facts = Enumerable.Range(0, MemoryLimits.OwnerFactsMaxItems)
+            .Select(index => new MemoryItem { Text = $"{index:00}" + new string('x', lineWithoutDate - 5) }).ToList();
+        facts.Sum(fact => string.Format(CultureInfo.InvariantCulture, MemoryTexts.PromptBlockLine, fact.Text).Length + 1).ShouldBe(limitWithoutDates);
+
+        var block = MemoryFactsBlock.Build(facts, TimeZoneInfo.Utc);
+
+        block.Included.Count.ShouldBe(facts.Count);
+        block.Text.Length.ShouldBe(MemoryTexts.FactsBlockHeading.Length + 1 + MemoryLimits.OwnerFactsBlockMaxChars);
+        MemoryFactsBlock.Fits(facts.Select(fact => fact.Text).ToList()).ShouldBeTrue();
+        MemoryFactsBlock.Fits([.. facts.Skip(1).Select(fact => fact.Text), facts[0].Text + "x"]).ShouldBeFalse();
+        (MemoryLimits.SendAllMaxChars - MemoryLimits.OwnerFactsDatesMaxChars).ShouldBe(MemoryLimits.BlockMaxChars + MemoryLimits.SelectedBlockMaxChars);
+    }
+
+    [Test]
+    public async Task A_full_block_of_facts_stays_whole_and_a_fact_can_still_be_edited()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        for (var index = 0; index < MemoryLimits.OwnerFactsMaxItems; index++)
+        {
+            (await SeedFactAsync(bed, $"{index:00}" + new string('x', 295), null)).ShouldBe(MemoryOutcome.Done);
+        }
+
+        await bed.RunAsync("Something unrelated");
+
+        var prompt = bed.Llm.Requests[^1].SystemPrompt;
+        prompt.Split("(said on ").Length.ShouldBe(MemoryLimits.OwnerFactsMaxItems + 1);
+        await using var scope = bed.Factory.Services.CreateAsyncScope();
+        var memory = scope.ServiceProvider.GetRequiredService<IMemoryStore>();
+        var first = (await memory.ActiveItemsAsync(SingleOwnerId.OwnerId, CancellationToken.None))[0];
+        (await memory.ChangeItemAsync(SingleOwnerId.OwnerId, first.Id, "ab" + new string('y', 295), MessageSegmentKind.Speech, null, null, CancellationToken.None))
+            .ShouldBe(MemoryOutcome.Done);
     }
 
     [Test]

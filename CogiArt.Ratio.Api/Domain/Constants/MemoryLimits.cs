@@ -6,7 +6,7 @@ namespace CogiArt.Ratio.Api.Domain.Constants;
 /// The caps and durations of the memory: an item's text, a quote (with its minimum length), the items block of the system prompt, the expiry of an unanswered
 /// candidate, the review date of an item, the offers per conversation, the most proposals of one conversation that still count as few (all cards) and as normal (cards and a line; above it one collecting card), and the pass's own caps (entries, rejections shown, input,
 /// output, time), and the stage-2 caps of keywords (count, length, prefix match), of a keyword that connects entries of the two groups, of the selected anchored items in a run and in the pass, of the selected block (of the keyword selection, and of a run with an offer by meaning) and
-/// of the source quote shown in it, and of active anchored items. A pasted text is taken over word for word as a card's text up to <see cref="PastedVerbatimMaxChars"/>.
+/// of the source quote shown in it, and of active anchored items. The days written on the facts about the owner have room of their own in both caps that count them, so nothing that fitted without them falls out. A pasted text is taken over word for word as a card's text up to <see cref="PastedVerbatimMaxChars"/>.
 /// </summary>
 public static class MemoryLimits
 {
@@ -33,10 +33,11 @@ public static class MemoryLimits
     public const int KeywordPrefixMinChars = 4;
     public const int ContradictionKeywordMinChars = 4;
     public const int OwnerFactsMaxItems = 20;
-    public const int OwnerFactsBlockMaxChars = 6_000;
-    public const int OwnerFactsLineOverhead = 3;
+    public const int OwnerFactDateChars = 21;
+    public const int OwnerFactsDatesMaxChars = OwnerFactsMaxItems * OwnerFactDateChars;
+    public const int OwnerFactsBlockMaxChars = 6_000 + OwnerFactsDatesMaxChars;
     public const int SendAllMaxItems = 20;
-    public const int SendAllMaxChars = BlockMaxChars + SelectedBlockMaxChars;
+    public const int SendAllMaxChars = BlockMaxChars + SelectedBlockMaxChars + OwnerFactsDatesMaxChars;
     public const int SelectedMaxItems = 6;
     public const int SelectedBlockMaxChars = 3_600;
     public const int OfferBlockMaxChars = 7_306;
