@@ -1,0 +1,183 @@
+// Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
+
+using CogiArt.Ratio.Api.Application.AboutMe;
+using CogiArt.Ratio.Api.Application.Orchestration;
+using Shouldly;
+
+namespace CogiArt.Ratio.Tests.Orchestration;
+
+/// <summary>
+/// A later correction, values the card could not save and evasive answers. All names and places are invented.
+/// </summary>
+[TestFixture]
+public class AboutMeCorrectionTests
+{
+    private const string NameQuestion = "Wie soll ich dich nennen?";
+    private const string GenderQuestion = "Wie soll ich in Texten über dich schreiben: männlich, weiblich oder neutral?";
+    private const string TownQuestion = "Wo wohnst du? Postleitzahl, Ort und Land genügen.";
+    private const string JobQuestion = "Was machst du beruflich, oder was hast du früher gemacht?";
+
+    [TestCase("Nein, ich wohne in Thun.")]
+    [TestCase("Nein, ich meinte Thun.")]
+    [TestCase("Ich wohne nicht in Beispielwil, sondern in Thun.")]
+    [TestCase("Nein, Thun.")]
+    public void A_corrected_town_is_the_one_the_model_read_from_the_correction(string correction)
+    {
+        var model = AboutMePrefill.Empty with { HomeTown = "Thun" };
+
+        var prefill = AboutMePrefillReader.Read(Town(correction), [], model);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, "Thun", null));
+    }
+
+    [TestCase("Nein, ich wohne in Thun.")]
+    [TestCase("Nein, ich meinte Thun.")]
+    [TestCase("Ich wohne nicht mehr in Beispielwil.")]
+    [TestCase("Das stimmt nicht.")]
+    public void A_withdrawn_town_does_not_stay_without_the_model(string correction)
+    {
+        var prefill = AboutMePrefillReader.Read(Town(correction), [], AboutMePrefill.Empty);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, null, null));
+    }
+
+    [Test]
+    public void The_model_repeating_the_withdrawn_town_gives_nothing()
+    {
+        var model = AboutMePrefill.Empty with { PostalCode = "3400", HomeTown = "Beispielwil", Country = "Schweiz" };
+
+        var prefill = AboutMePrefillReader.Read(Town("Nein, ich wohne in Thun."), [], model);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, null, null));
+    }
+
+    [Test]
+    public void A_corrected_name_is_the_one_the_model_read_and_the_town_stays()
+    {
+        var model = AboutMePrefill.Empty with { CallName = "Beni" };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(TownQuestion), Owner("Beispielwil"), Assistant(JobQuestion), Owner("Nein, nenn mich Beni.")],
+            [], model);
+
+        (prefill.CallName, prefill.HomeTown).ShouldBe(("Beni", "Beispielwil"));
+    }
+
+    [Test]
+    public void A_corrected_gender_is_the_one_the_model_read()
+    {
+        var model = AboutMePrefill.Empty with { Gender = "male" };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(GenderQuestion), Owner("weiblich"), Assistant(TownQuestion), Owner("Nein, ich meinte männlich.")], [], model);
+
+        prefill.Gender.ShouldBe("male");
+    }
+
+    [TestCase("Nein, lieber nicht")]
+    [TestCase("Nein, keine Lust")]
+    [TestCase("Nein, Gärtner")]
+    public void A_no_to_a_later_question_withdraws_nothing(string answer)
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("Beispielwil"), Assistant(JobQuestion), Owner(answer)], [], AboutMePrefill.Empty);
+
+        prefill.HomeTown.ShouldBe("Beispielwil");
+    }
+
+    [TestCase("Soll ich dir die Nachrichten vorlesen?", "Nein, erzähl mir lieber einen Witz.")]
+    [TestCase("Soll ich dir die Nachrichten vorlesen?", "Nein, das ist alles.")]
+    [TestCase("Was machst du beruflich, oder was hast du früher gemacht?", "Ich bin nicht mehr Lehrer, sondern Gärtner.")]
+    [TestCase("Was machst du beruflich, oder was hast du früher gemacht?", "Ich war Lehrer in Beispielwil. Jetzt arbeite ich nicht mehr.")]
+    public void An_ordinary_later_answer_leaves_the_place(string asked, string answer)
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("3400 Beispielwil, Schweiz"), Assistant(asked), Owner(answer)], [], AboutMePrefill.Empty);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe(("3400", "Beispielwil", "Schweiz"));
+    }
+
+    [Test]
+    public void A_late_objection_to_something_else_leaves_the_place()
+    {
+        var prefill = AboutMePrefillReader.Read(
+            [.. Town("Gärtner"), Assistant("Morgen regnet es."), Owner("Das stimmt nicht.")], [], AboutMePrefill.Empty);
+
+        prefill.HomeTown.ShouldBe("Beispielwil");
+    }
+
+    [TestCase("Nein, ich wohne in Thun.", null)]
+    [TestCase("Nein, ich wohne in Thun in der Schweiz.", "Schweiz")]
+    public void Beside_a_new_town_the_old_postal_code_never_stands_and_the_old_country_only_when_said_again(string correction, string? country)
+    {
+        var model = AboutMePrefill.Empty with { PostalCode = "3400", HomeTown = "Thun", Country = "Schweiz" };
+
+        var prefill = AboutMePrefillReader.Read(Town(correction), [], model);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, "Thun", country));
+    }
+
+    [Test]
+    public void A_corrected_name_from_the_model_is_capitalised()
+    {
+        var model = AboutMePrefill.Empty with { CallName = "beni" };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(JobQuestion), Owner("nein, nenn mich beni")], [], model);
+
+        prefill.CallName.ShouldBe("Beni");
+    }
+
+    [Test]
+    public void Two_work_places_are_joined_so_that_the_card_can_save_them()
+    {
+        var answer = "{\"workPlace\":\"Musterfeld, Musterdorf\"}";
+
+        AboutMeModelAnswer.Read(answer, "Ich arbeite in Musterfeld und in Musterdorf.").WorkPlace.ShouldBe("Musterfeld / Musterdorf");
+    }
+
+    [Test]
+    public void A_value_the_house_would_refuse_is_not_suggested()
+    {
+        var model = AboutMePrefill.Empty with { HomeTown = "Beispielwil, Schweiz", PostalCode = "1234" };
+
+        var prefill = AboutMePrefillReader.Read([Owner("Ich bin aus Beispielwil, Schweiz")], [], model);
+
+        (prefill.PostalCode, prefill.HomeTown).ShouldBe((null, null));
+    }
+
+    [TestCase("Nö")]
+    [TestCase("Jo")]
+    [TestCase("Sicher")]
+    [TestCase("Vielleicht")]
+    [TestCase("Nix")]
+    public void An_evasive_answer_is_no_name(string answer)
+    {
+        AboutMePrefillReader.Read([Assistant(NameQuestion), Owner(answer)], []).CallName.ShouldBeNull();
+    }
+
+    [Test]
+    public void A_short_name_asked_for_by_words_stays()
+    {
+        AboutMePrefillReader.Read([Assistant(NameQuestion), Owner("Nenn mich Jo")], []).CallName.ShouldBe("Jo");
+    }
+
+    [TestCase("Irgendwo bei Bern")]
+    [TestCase("Hier")]
+    [TestCase("Daheim")]
+    [TestCase("Unterschiedlich")]
+    public void An_evasive_answer_is_no_town(string answer)
+    {
+        var model = AboutMePrefill.Empty with { HomeTown = answer };
+
+        AboutMePrefillReader.Read([Assistant(TownQuestion), Owner(answer)], [], model).HomeTown.ShouldBeNull();
+    }
+
+    private static RunMessageView[] Town(string correction) =>
+        [Assistant(TownQuestion), Owner("3400 Beispielwil, Schweiz"), Assistant(JobQuestion), Owner(correction)];
+
+    private static RunMessageView Owner(string text) =>
+        new(RunMessageRole.Owner, text, [new MessageSegment(MessageSegmentKind.Speech, text)]);
+
+    private static RunMessageView Assistant(string text) => new(RunMessageRole.Assistant, text, []);
+}

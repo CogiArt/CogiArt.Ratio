@@ -14,7 +14,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// nothing; two different values leave the field empty. So does an assigned sentence that gives no value in a message after the one
 /// that gave the value (a correction that cannot be read), for the town with postal code and country. What a model read from the same
 /// words only fills a field the code found nothing for; occupation, pastimes, subjects and work place come from the model alone. The
-/// name to be called starts with a capital letter.
+/// name to be called starts with a capital letter. A later correction is handled by <see cref="AboutMeCorrections"/>. What the
+/// house would refuse to save is not suggested, for the place as a whole.
 /// </summary>
 public static partial class AboutMePrefillReader
 {
@@ -37,6 +38,12 @@ public static partial class AboutMePrefillReader
         "Ja", "Nein", "Gern", "Gerne", "Klar", "Okay", "Ok", "Gut", "Du", "Sie", "Weiter", "Genug", "Hallo", "Danke", "Passt", "Egal", "Später",
         "Frau", "Herr", "Stopp", "Stop", "Halt", "Abbrechen", "Abbruch", "Warum", "Wozu", "Wieso", "Weshalb", "Was", "Wie", "Wer", "Wo",
         "Nichts", "Niemand", "Privat", "Geheim", "Kein", "Keine", "Keinen", "Moment", "Nee", "Herrn", "Überspringen",
+    };
+
+    // Answers that avoid the question: no bare name and no town, though «Nenn mich Jo» stays a name.
+    private static readonly HashSet<string> Evasive = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Nö", "Jo", "Sicher", "Vielleicht", "Nix", "Irgendwo", "Hier", "Daheim", "Unterschiedlich",
     };
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
@@ -69,6 +76,10 @@ public static partial class AboutMePrefillReader
             found.Dispute(kind, message);
         }
 
+        // Only where the model is asked: the offer of the card, read without it, must not vanish for a correction the model can read.
+        var corrections = model is null ? null : new AboutMeCorrections(messages, found);
+        model = model is null ? null : model with { CallName = Capitalised(Unevasive(model.CallName)), HomeTown = Unevasive(model.HomeTown) };
+
         // Two towns: the postal code and the country may belong to either.
         var oneTown = found.HomeTown.Count <= 1 && !found.Disputed.Contains(AboutMeKind.HomeTown);
         var gender = Only(found, found.Gender, AboutMeKind.Gender);
@@ -79,8 +90,36 @@ public static partial class AboutMePrefillReader
             oneTown && found.PostalCode.Count == 1 ? found.PostalCode.First() : null,
             Only(found, found.HomeTown, AboutMeKind.HomeTown),
             oneTown ? Only(found, found.Country, AboutMeKind.Country) : null);
-        return model is null ? byCode : Filled(byCode, model, found, oneTown);
+        return Saveable(model is null || corrections is null ? byCode : corrections.Apply(Filled(byCode, model, found, oneTown), model));
     }
+
+    // Checked by the house's own rules, so that one refused value never stops the card from saving.
+    private static AboutMePrefill Saveable(AboutMePrefill prefill)
+    {
+        static string? Kept(AboutMeKind kind, string? value) => AboutMeRules.Clean(kind, value) is { Length: > 0 } kept ? kept : null;
+
+        // The postal code needs no check: code and model give four or five digits only.
+        var placeRefused = new[]
+        {
+            (Kind: AboutMeKind.HomeTown, Value: prefill.HomeTown),
+            (Kind: AboutMeKind.Country, Value: prefill.Country),
+        }.Any(part => part.Value is not null && Kept(part.Kind, part.Value) is null);
+
+        return new AboutMePrefill(
+            Kept(AboutMeKind.CallName, prefill.CallName),
+            Kept(AboutMeKind.AddressForm, prefill.AddressForm),
+            Kept(AboutMeKind.Gender, prefill.Gender),
+            placeRefused ? null : prefill.PostalCode,
+            placeRefused ? null : Kept(AboutMeKind.HomeTown, prefill.HomeTown),
+            placeRefused ? null : Kept(AboutMeKind.Country, prefill.Country),
+            Kept(AboutMeKind.Occupation, prefill.Occupation),
+            Kept(AboutMeKind.Hobby, prefill.Hobby),
+            Kept(AboutMeKind.Interest, prefill.Interest),
+            Kept(AboutMeKind.WorkPlace, prefill.WorkPlace));
+    }
+
+    /// <summary>The sentences of the words that hold a negation.</summary>
+    internal static IEnumerable<string> Negated(string speech) => SentenceEnd().Split(speech).Where(sentence => Negation().IsMatch(sentence));
 
     /// <summary>The owner's own words of a message: speech and heard segments alone, empty for a message of Ratio.</summary>
     internal static string Speech(RunMessageView message) => message.Role != RunMessageRole.Owner
@@ -95,7 +134,7 @@ public static partial class AboutMePrefillReader
     {
         var place = oneTown && Agree(read.PostalCode, model.PostalCode) && Agree(read.HomeTown, model.HomeTown) && Agree(read.Country, model.Country);
         return new AboutMePrefill(
-            read.CallName ?? Capitalised(Gap(found.CallName, model.CallName)),
+            read.CallName ?? Gap(found.CallName, model.CallName),
             read.AddressForm ?? Gap(found.AddressForm, model.AddressForm),
             read.Gender ?? Gap(found.Gender, model.Gender),
             read.PostalCode ?? (place ? Gap(found.PostalCode, model.PostalCode) : null),
@@ -106,6 +145,8 @@ public static partial class AboutMePrefillReader
             model.Interest,
             model.WorkPlace);
     }
+
+    private static string? Unevasive(string? value) => value is not null && Evasive.Contains(value.Split(' ')[0]) ? null : value;
 
     private static string? Capitalised(string? name) => name is { Length: > 0 } ? char.ToUpperInvariant(name[0]) + name[1..] : name;
 
@@ -161,7 +202,7 @@ public static partial class AboutMePrefillReader
                 {
                     Name(own.Groups["name"].Value, found);
                 }
-                else if (OneName().IsMatch(first))
+                else if (OneName().IsMatch(first) && !Evasive.Contains(first))
                 {
                     Name(first, found);
                 }
@@ -274,7 +315,7 @@ public static partial class AboutMePrefillReader
         {
             var match = PlacePart().Match(part);
             var name = match.Groups["town"].Value;
-            if (!match.Success || (name.Length > 0 && NoNames.Contains(name.Split(' ')[0])))
+            if (!match.Success || (name.Length > 0 && (NoNames.Contains(name.Split(' ')[0]) || Evasive.Contains(name.Split(' ')[0]))))
             {
                 return;
             }

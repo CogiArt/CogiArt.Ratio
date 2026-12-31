@@ -53,6 +53,10 @@ internal sealed class AboutMeValues
         return true;
     }
 
+    /// <summary>The position of the first message that gave the field a value, or null.</summary>
+    /// <param name="kind">The field</param>
+    public int? FirstGiven(AboutMeKind kind) => _given.TryGetValue(kind, out var first) ? first : null;
+
     /// <summary>A sentence without a value disputes its field only when it was said after the value: in a later message.</summary>
     /// <param name="kind">The field</param>
     /// <param name="message">The position of the sentence's message</param>

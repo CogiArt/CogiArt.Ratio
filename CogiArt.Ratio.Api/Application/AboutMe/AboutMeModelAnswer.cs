@@ -11,7 +11,7 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// key left out counts as null. Each value is checked
 /// alone and dropped when it is no choice of the card, no postal code of four or five digits, too long, or a name, town or country
 /// the owner never said. Occupation, pastimes, subjects and work place are lists divided by commas: a part that does not stand in the
-/// owner's words as whole words, holds a digit or no longer fits the field is dropped alone, and so is a subject that repeats a pastime.
+/// owner's words as whole words, holds a digit or no longer fits the field is dropped alone, and so is a subject that repeats a pastime. Several work places are joined by a slash, since the house takes no comma in a place.
 /// </summary>
 public static partial class AboutMeModelAnswer
 {
@@ -27,6 +27,7 @@ public static partial class AboutMeModelAnswer
     private const string WorkPlaceKey = "workPlace";
     private const char PartSeparator = ',';
     private const string PartJoin = ", ";
+    private const string PlaceJoin = " / ";
     private const char FullStop = '.';
     private const string WordStart = @"(?<![\p{L}\p{N}])";
     private const string WordEnd = @"(?![\p{L}\p{N}])";
@@ -56,7 +57,8 @@ public static partial class AboutMeModelAnswer
             string? Said(string key, AboutMeKind kind) =>
                 Value(key) is { Length: > 0 } value && value.Length <= AboutMeKinds.MaxLength(kind) && !NoName().IsMatch(value)
                 && said.Contains(value, StringComparison.OrdinalIgnoreCase) ? value : null;
-            string? InTheirWords(string key, AboutMeKind kind) => Value(key) is { } value ? Listed(value, said, AboutMeKinds.MaxLength(kind)) : null;
+            string? InTheirWords(string key, AboutMeKind kind, string join = PartJoin) =>
+                Value(key) is { } value ? Listed(value, said, AboutMeKinds.MaxLength(kind), join) : null;
             var hobby = InTheirWords(HobbyKey, AboutMeKind.Hobby);
             var interest = InTheirWords(InterestKey, AboutMeKind.Interest);
 
@@ -70,7 +72,7 @@ public static partial class AboutMeModelAnswer
                 InTheirWords(OccupationKey, AboutMeKind.Occupation),
                 hobby,
                 Without(interest, hobby),
-                InTheirWords(WorkPlaceKey, AboutMeKind.WorkPlace));
+                InTheirWords(WorkPlaceKey, AboutMeKind.WorkPlace, PlaceJoin));
         }
         catch (JsonException)
         {
@@ -78,12 +80,12 @@ public static partial class AboutMeModelAnswer
         }
     }
 
-    private static string? Listed(string value, string said, int maxLength)
+    private static string? Listed(string value, string said, int maxLength, string join)
     {
         var kept = string.Empty;
         foreach (var part in Parts(value))
         {
-            var joined = kept.Length == 0 ? part : kept + PartJoin + part;
+            var joined = kept.Length == 0 ? part : kept + join + part;
             if (joined.Length <= maxLength && !NoName().IsMatch(part)
                 && Regex.IsMatch(said, WordStart + Regex.Escape(part) + WordEnd, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
             {

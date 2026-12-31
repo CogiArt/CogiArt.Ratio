@@ -32,7 +32,7 @@ public static class AboutMeModelTexts
         "health, faith, politics, love life, origin, money or other people.\n" +
         "\n" +
         "Take only what the owner clearly says about themselves. Never guess, never complete from your own knowledge, never derive one " +
-        "field from another. When the owner contradicts themselves, declines or is unclear, the field is null. Never give a street, a " +
+        "field from another. When the owner corrects something said earlier, the later words count and the earlier value is never given. When the owner contradicts themselves without correcting, declines or is unclear, the field is null. Never give a street, a " +
         "house number or a phone number.\n" +
         "Answer with JSON only, no other text, with exactly these ten keys, each a string or null: " +
         "{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":null,\"country\":null," +
