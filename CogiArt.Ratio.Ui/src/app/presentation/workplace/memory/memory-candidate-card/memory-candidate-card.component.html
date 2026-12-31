@@ -6,41 +6,41 @@
     <p class="ratio-memory-hint ratio-memory-heard">{{ 'ratio.memory.heard-quote' | translate }}</p>
   }
   @if (editing()) {
-    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-kind-' + candidate().id">{{ 'ratio.memory.kind.label' | translate }}</label>
-    <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-candidate-kind-' + candidate().id" (change)="onKind($event)">
+    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-kind-' + cardId()">{{ 'ratio.memory.kind.label' | translate }}</label>
+    <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-candidate-kind-' + cardId()" (change)="onKind($event)">
       @for (kind of kinds; track kind) {
         <option [value]="kind" [selected]="kind === kindDraft()">{{ kindKeys[kind] | translate }}</option>
       }
     </select>
     @if (anchoredDraft()) {
-      <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-keywords-' + candidate().id">{{ 'ratio.memory.keywords.label' | translate }}</label>
+      <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-keywords-' + cardId()">{{ 'ratio.memory.keywords.label' | translate }}</label>
       <textarea
         class="form-control ratio-memory-keywords"
         rows="2"
         required
-        [attr.id]="'ratio-memory-candidate-keywords-' + candidate().id"
+        [attr.id]="'ratio-memory-candidate-keywords-' + cardId()"
         [attr.aria-invalid]="keywordsInvalid() ? 'true' : null"
         [attr.aria-describedby]="
           'ratio-memory-candidate-keywords-hint-' +
-          candidate().id +
-          (keywordsProblem() ? ' ratio-memory-candidate-keywords-problem-' + candidate().id : '') +
-          (keywordsRefused() ? ' ratio-memory-candidate-error-' + candidate().id : '')
+          cardId() +
+          (keywordsProblem() ? ' ratio-memory-candidate-keywords-problem-' + cardId() : '') +
+          (keywordsRefused() ? ' ratio-memory-candidate-error-' + cardId() : '')
         "
         [value]="keywordsDraft()"
         (input)="onKeywords($event)"
       ></textarea>
-      <p class="ratio-memory-hint" [attr.id]="'ratio-memory-candidate-keywords-hint-' + candidate().id">{{ 'ratio.memory.keywords.hint' | translate }}</p>
+      <p class="ratio-memory-hint" [attr.id]="'ratio-memory-candidate-keywords-hint-' + cardId()">{{ 'ratio.memory.keywords.hint' | translate }}</p>
       @if (keywordsProblem(); as problemKey) {
-        <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-keywords-problem-' + candidate().id">{{ problemKey | translate }}</p>
+        <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-keywords-problem-' + cardId()">{{ problemKey | translate }}</p>
       }
     }
-    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-edit-' + candidate().id">{{ 'ratio.memory.edit-label' | translate }}</label>
+    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-candidate-edit-' + cardId()">{{ 'ratio.memory.edit-label' | translate }}</label>
     <textarea
       class="form-control ratio-memory-edit"
       rows="2"
-      [attr.id]="'ratio-memory-candidate-edit-' + candidate().id"
+      [attr.id]="'ratio-memory-candidate-edit-' + cardId()"
       [attr.maxlength]="maxChars"
-      [attr.aria-describedby]="'ratio-memory-candidate-count-' + candidate().id + ' ratio-memory-candidate-hint-' + candidate().id"
+      [attr.aria-describedby]="'ratio-memory-candidate-count-' + cardId() + ' ratio-memory-candidate-hint-' + cardId()"
       [value]="draft()"
       (beforeinput)="edits.beforeInput($event)"
       (compositionstart)="edits.compositionStart($event, draft())"
@@ -48,8 +48,8 @@
       (input)="onDraft($event)"
       (keydown)="refuseHeldEnter($event)"
     ></textarea>
-    <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + candidate().id">{{ draft().length }} / {{ maxChars }}</p>
-    <p class="ratio-memory-hint" [attr.id]="'ratio-memory-candidate-hint-' + candidate().id">{{ (candidate().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
+    <p class="ratio-memory-counter" [attr.id]="'ratio-memory-candidate-count-' + cardId()">{{ draft().length }} / {{ maxChars }}</p>
+    <p class="ratio-memory-hint" [attr.id]="'ratio-memory-candidate-hint-' + cardId()">{{ (candidate().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
   } @else if (hasText() && onPage()) {
     <details class="ratio-memory-more">
       <summary>{{ 'ratio.memory.more' | translate }}</summary>
@@ -85,7 +85,7 @@
     </div>
   }
   @if (errorKey(); as key) {
-    <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-error-' + candidate().id">{{ key | translate }}</p>
+    <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-candidate-error-' + cardId()">{{ key | translate }}</p>
   }
 </ng-template>
 
@@ -152,7 +152,7 @@
     role="group"
     [heading]="kindKey() | translate"
     [attr.aria-label]="cardLabel"
-    [attr.id]="'ratio-memory-candidate-' + candidate().id"
+    [attr.id]="'ratio-memory-candidate-' + cardId()"
   >
     <kc-icon-book-open kcNoteCardIcon />
     <span kcNoteCardMeta class="ratio-memory-dates">{{ 'ratio.memory.said' | translate: { date: saidOn() } }}</span>
@@ -164,7 +164,7 @@
     </div>
   </kc-note-card>
 } @else {
-  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel" [attr.id]="'ratio-memory-candidate-' + candidate().id">
+  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel" [attr.id]="'ratio-memory-candidate-' + cardId()">
     <ng-container *ngTemplateOutlet="body" />
     <ng-container *ngTemplateOutlet="actions" />
   </article>

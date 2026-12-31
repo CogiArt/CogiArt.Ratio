@@ -35,7 +35,7 @@ import { MemoryContradictionComponent } from '../memory-contradiction/memory-con
 import { MemoryCandidateCardComponent } from '../../memory/memory-candidate-card/memory-candidate-card.component';
 import { MemoryItemCardComponent } from '../../memory/memory-item-card/memory-item-card.component';
 import { focusAfterRender } from '../../memory/focus-after-render.helper';
-import { DOSE_MANY, DOSE_NORMAL, ITEM_ACTIVE, MEMORY_CONVERSATION_PARAMETER, MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE } from '../../../../domain/constants/memory.constants';
+import { DOSE_MANY, DOSE_NORMAL, ITEM_ACTIVE, MEMORY_CONVERSATION_PARAMETER, MEMORY_KIND_KEYS, MEMORY_UNAVAILABLE, RUN_CARD_ID_PREFIX } from '../../../../domain/constants/memory.constants';
 import { MemoryContradiction } from '../../../../domain/models/memory/memory-contradiction.interface';
 import { MEMORY_URL } from '../../../../domain/constants/app-paths.constants';
 import { cardKey, groupBySentence } from '../../../../domain/helpers/memory-candidate-groups.helper';
@@ -192,7 +192,7 @@ export class RunMemoryComponent {
     this.answerLine = null;
     const host = this.host.nativeElement;
     const active = document.activeElement;
-    const card = host.querySelector(`#ratio-memory-candidate-${cardId}`);
+    const card = host.querySelector(`#ratio-memory-candidate-${RUN_CARD_ID_PREFIX}${cardId}`);
     if (!line || (active && active !== document.body && !card?.contains(active))) return;
     afterNextRender(() => [...host.querySelectorAll<HTMLElement>(line)].at(-1)?.focus(), { injector: this.injector });
   }

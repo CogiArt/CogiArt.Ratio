@@ -50,6 +50,7 @@ export const DECISION_SEGMENT = 'decision';
 export const ITEMS_SEGMENT = 'items';
 export const WITHDRAW_SEGMENT = 'withdraw';
 export const PROBLEM_CODE_FIELD = 'code';
+export const RUN_CARD_ID_PREFIX = 'run-';
 export const PREFERENCE_KIND: MemoryKind = 'Preference';
 export const OWNER_FACT_KEY = 'ratio.memory.kind.owner-fact';
 export const MEMORY_KINDS: readonly MemoryKind[] = ['Preference', 'Rule', 'Project', 'Decision'];

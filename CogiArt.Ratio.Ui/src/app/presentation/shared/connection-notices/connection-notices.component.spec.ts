@@ -20,6 +20,7 @@ describe('ConnectionNoticesComponent', () => {
     fixture.componentRef.setInput('warningSign', true);
     fixture.detectChanges();
     expect(sign()?.getAttribute('aria-hidden')).toBe('true');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#ratio-notices')).toBeNull();
   });
 
   it.each([

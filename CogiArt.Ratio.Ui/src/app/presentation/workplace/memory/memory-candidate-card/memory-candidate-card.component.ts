@@ -41,7 +41,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { concat, last, Observable, tap } from 'rxjs';
 import { HEARD_SEGMENT_MARK } from '../../../../domain/constants/heard.constants';
-import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CANDIDATE_WAITING, CHANGE, ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision } from '../../../../domain/constants/memory.constants';
+import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CANDIDATE_WAITING, CHANGE, ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision, RUN_CARD_ID_PREFIX } from '../../../../domain/constants/memory.constants';
 import { MemoryChange } from '../../../../domain/models/memory/memory-change.interface';
 import { KeptLine } from '../../../../domain/models/memory/kept-line.interface';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
@@ -77,6 +77,8 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly candidate = input.required<MemoryCandidate>();
   readonly alongside = input<readonly MemoryCandidate[]>([]);
   readonly onPage = input(false);
+  /** The page and a run under it can show the same entry at once, so their element ids differ. */
+  readonly cardId = computed(() => (this.onPage() ? '' : RUN_CARD_ID_PREFIX) + this.candidate().id);
   readonly changed = output<MemoryOverview>();
   readonly kept = output<KeptLine>();
   readonly reloaded = output<MemoryOverview>();

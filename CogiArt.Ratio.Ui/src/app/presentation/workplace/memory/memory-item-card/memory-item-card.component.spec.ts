@@ -576,4 +576,19 @@ describe('MemoryItemCardComponent', () => {
     expect(read('.ratio-memory-version')).toBe('ratio.memory.version Address customers formally.');
     expect(read('.ratio-memory-original')).toMatch(/^ratio\.memory\.original \S/);
   });
+
+  it('shares no id with the same card on the memory page, which can stand in the document at the same time', () => {
+    const ids = (onPage: boolean): string[] => {
+      const fixture = TestBed.createComponent(MemoryItemCardComponent);
+      fixture.componentRef.setInput('item', memoryItem());
+      fixture.componentRef.setInput('onPage', onPage);
+      fixture.componentInstance.startEdit();
+      fixture.detectChanges();
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[id]')).map((node) => node.id);
+    };
+
+    const onPage = ids(true);
+    expect(onPage.length).toBeGreaterThan(0);
+    expect(ids(false).filter((id) => onPage.includes(id))).toEqual([]);
+  });
 });

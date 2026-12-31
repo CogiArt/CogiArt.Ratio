@@ -1,5 +1,5 @@
 @if (notices().length > 0) {
-  <ul id="ratio-notices" class="ratio-notices" role="status">
+  <ul [attr.id]="warningSign() ? 'ratio-attention-notices' : 'ratio-notices'" class="ratio-notices" role="status">
     @for (notice of ordered(); track $index) {
       <li class="ratio-notice">
         <span class="ratio-notice-text">

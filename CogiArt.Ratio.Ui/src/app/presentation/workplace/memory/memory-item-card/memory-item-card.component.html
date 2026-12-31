@@ -3,41 +3,41 @@
 <ng-template #body>
   <p class="ratio-memory-original">@if (onPage()) {<span class="ratio-memory-original-label">{{ 'ratio.memory.original' | translate }}</span>&ngsp;}{{ item().originQuote }}</p>
   @if (editing()) {
-    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-kind-' + item().id">{{ 'ratio.memory.kind.label' | translate }}</label>
-    <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-item-kind-' + item().id" (change)="onKind($event)">
+    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-kind-' + cardId()">{{ 'ratio.memory.kind.label' | translate }}</label>
+    <select class="form-control ratio-memory-kind-choice" [attr.id]="'ratio-memory-item-kind-' + cardId()" (change)="onKind($event)">
       @for (kind of kinds; track kind) {
         <option [value]="kind" [selected]="kind === kindDraft()">{{ kindKeys[kind] | translate }}</option>
       }
     </select>
     @if (anchoredDraft()) {
-      <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-keywords-' + item().id">{{ 'ratio.memory.keywords.label' | translate }}</label>
+      <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-keywords-' + cardId()">{{ 'ratio.memory.keywords.label' | translate }}</label>
       <textarea
         class="form-control ratio-memory-keywords"
         rows="2"
         required
-        [attr.id]="'ratio-memory-item-keywords-' + item().id"
+        [attr.id]="'ratio-memory-item-keywords-' + cardId()"
         [attr.aria-invalid]="keywordsInvalid() ? 'true' : null"
         [attr.aria-describedby]="
           'ratio-memory-item-keywords-hint-' +
-          item().id +
-          (keywordsProblem() ? ' ratio-memory-item-keywords-problem-' + item().id : '') +
-          (keywordsRefused() ? ' ratio-memory-item-error-' + item().id : '')
+          cardId() +
+          (keywordsProblem() ? ' ratio-memory-item-keywords-problem-' + cardId() : '') +
+          (keywordsRefused() ? ' ratio-memory-item-error-' + cardId() : '')
         "
         [value]="keywordsDraft()"
         (input)="onKeywords($event)"
       ></textarea>
-      <p class="ratio-memory-hint" [attr.id]="'ratio-memory-item-keywords-hint-' + item().id">{{ 'ratio.memory.keywords.hint' | translate }}</p>
+      <p class="ratio-memory-hint" [attr.id]="'ratio-memory-item-keywords-hint-' + cardId()">{{ 'ratio.memory.keywords.hint' | translate }}</p>
       @if (keywordsProblem(); as problemKey) {
-        <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-item-keywords-problem-' + item().id">{{ problemKey | translate }}</p>
+        <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-item-keywords-problem-' + cardId()">{{ problemKey | translate }}</p>
       }
     }
-    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-edit-' + item().id">{{ 'ratio.memory.edit-label' | translate }}</label>
+    <label class="ratio-memory-edit-label" [attr.for]="'ratio-memory-item-edit-' + cardId()">{{ 'ratio.memory.edit-label' | translate }}</label>
     <textarea
       class="form-control ratio-memory-edit"
       rows="2"
-      [attr.id]="'ratio-memory-item-edit-' + item().id"
+      [attr.id]="'ratio-memory-item-edit-' + cardId()"
       [attr.maxlength]="maxChars"
-      [attr.aria-describedby]="'ratio-memory-item-count-' + item().id + ' ratio-memory-item-hint-' + item().id"
+      [attr.aria-describedby]="'ratio-memory-item-count-' + cardId() + ' ratio-memory-item-hint-' + cardId()"
       [value]="draft()"
       (beforeinput)="edits.beforeInput($event)"
       (compositionstart)="edits.compositionStart($event, draft())"
@@ -45,8 +45,8 @@
       (input)="onDraft($event)"
       (keydown)="refuseHeldEnter($event)"
     ></textarea>
-    <p class="ratio-memory-counter" [attr.id]="'ratio-memory-item-count-' + item().id">{{ draft().length }} / {{ maxChars }}</p>
-    <p class="ratio-memory-hint" [attr.id]="'ratio-memory-item-hint-' + item().id">{{ (item().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
+    <p class="ratio-memory-counter" [attr.id]="'ratio-memory-item-count-' + cardId()">{{ draft().length }} / {{ maxChars }}</p>
+    <p class="ratio-memory-hint" [attr.id]="'ratio-memory-item-hint-' + cardId()">{{ (item().isFact ? 'ratio.memory.text-hint-fact' : 'ratio.memory.text-hint') | translate }}</p>
   } @else if (onPage()) {
     <details class="ratio-memory-more">
       <summary>{{ 'ratio.memory.more' | translate }}</summary>
@@ -69,7 +69,7 @@
     <p class="ratio-memory-dates">{{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }}</p>
   }
   @if (errorKey(); as key) {
-    <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-item-error-' + item().id">{{ key | translate }}</p>
+    <p class="ratio-memory-error" role="alert" [attr.id]="'ratio-memory-item-error-' + cardId()">{{ key | translate }}</p>
   }
 </ng-template>
 
@@ -114,7 +114,7 @@
     role="group"
     [heading]="kindKey() | translate"
     [attr.aria-label]="cardLabel"
-    [attr.id]="'ratio-memory-item-' + item().id"
+    [attr.id]="'ratio-memory-item-' + cardId()"
   >
     <kc-icon-book-open kcNoteCardIcon />
     <span kcNoteCardMeta class="ratio-memory-dates">{{ 'ratio.memory.created' | translate: { date: dateOf(item().createdUtc) } }}</span>
@@ -126,7 +126,7 @@
     </div>
   </kc-note-card>
 } @else {
-  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel" [attr.id]="'ratio-memory-item-' + item().id">
+  <article class="ratio-memory-card card-outline" role="group" [attr.aria-label]="cardLabel" [attr.id]="'ratio-memory-item-' + cardId()">
     <ng-container *ngTemplateOutlet="body" />
     <ng-container *ngTemplateOutlet="actions" />
   </article>

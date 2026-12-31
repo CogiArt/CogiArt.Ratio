@@ -30,7 +30,7 @@ import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/fr
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
-import { ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind } from '../../../../domain/constants/memory.constants';
+import { ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, RUN_CARD_ID_PREFIX } from '../../../../domain/constants/memory.constants';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
 import { MemoryItemChangedError } from '../../../../application/memory/memory-item-changed.error';
@@ -65,6 +65,8 @@ export class MemoryItemCardComponent {
   readonly item = input.required<MemoryItem>();
   readonly undo = input(false);
   readonly onPage = input(false);
+  /** The page and a run under it can show the same entry at once, so their element ids differ. */
+  readonly cardId = computed(() => (this.onPage() ? '' : RUN_CARD_ID_PREFIX) + this.item().id);
   readonly changed = output<MemoryOverview>();
   readonly refused = output<void>();
   readonly started = output<void>();
