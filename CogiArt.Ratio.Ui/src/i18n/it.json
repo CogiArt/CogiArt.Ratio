@@ -411,6 +411,7 @@
   "ratio.memory.replace.only-new": "Solo la nuova voce",
   "ratio.memory.replace.question": "Prima hai detto: «{{earlier}}» Vale ormai solo la nuova voce?",
   "ratio.memory.replace.question-short": "Vale ormai solo la nuova voce?",
+  "ratio.memory.said": "Detto il {{date}}",
   "ratio.memory.save": "Salva",
   "ratio.memory.saved": "Lo ricordo: {{text}}",
   "ratio.memory.saved-from": "Da questo ho ricordato qualcosa: «{{text}}»",

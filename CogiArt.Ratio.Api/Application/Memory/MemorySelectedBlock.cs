@@ -19,7 +19,8 @@ public static class MemorySelectedBlock
 
     /// <param name="matches">The ranked matches from the selection</param>
     /// <param name="maxLineChars">The most runes all lines together may take, the heading not counted</param>
-    public static MemorySelectedBlockResult Build(IReadOnlyList<MemorySelectionMatch> matches, int maxLineChars)
+    /// <param name="zone">The zone the source date is read in, the one of the prompt's own day; null reads it in UTC</param>
+    public static MemorySelectedBlockResult Build(IReadOnlyList<MemorySelectionMatch> matches, int maxLineChars, TimeZoneInfo? zone = null)
     {
         var lines = new StringBuilder();
         var included = new List<MemorySelectionMatch>();
@@ -27,7 +28,7 @@ public static class MemorySelectedBlock
         var runes = 0;
         foreach (var match in matches)
         {
-            var line = Line(match.Item);
+            var line = Line(match.Item, zone ?? TimeZoneInfo.Utc);
             var lineRunes = MemoryRunes.Count(line);
             if (runes + lineRunes > maxLineChars)
             {
@@ -49,7 +50,7 @@ public static class MemorySelectedBlock
         return new MemorySelectedBlockResult(text, included, capped);
     }
 
-    private static string Line(MemoryItem item)
+    private static string Line(MemoryItem item, TimeZoneInfo zone)
     {
         var quote = MemoryQuote.Normalize(item.OriginQuote);
         if (MemoryRunes.Count(quote) > MemoryLimits.SourceQuoteMaxChars)
@@ -58,7 +59,7 @@ public static class MemorySelectedBlock
         }
 
         var format = MemoryOrigins.IsPasted(item.Origin) ? MemoryTexts.SelectedBlockPastedLine : MemoryTexts.SelectedBlockLine;
-        var date = item.CreatedUtc.ToString(MemoryTexts.SourceDateFormat, CultureInfo.InvariantCulture);
+        var date = TimeZoneInfo.ConvertTimeFromUtc(item.CreatedUtc, zone).ToString(MemoryTexts.SourceDateFormat, CultureInfo.InvariantCulture);
         return string.Format(CultureInfo.InvariantCulture, format, item.Kind, MemoryQuote.Normalize(item.Text), date, quote) + LineBreak;
     }
 }

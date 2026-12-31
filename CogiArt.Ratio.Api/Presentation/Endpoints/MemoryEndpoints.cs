@@ -87,7 +87,7 @@ public static class MemoryEndpoints
                 null,
                 null,
                 null,
-                GuessKeywords.Of(matter),
+                MemoryKeywords.OfWords(matter),
                 guessId),
             cancellationToken);
         return await AnswerAsync(result.Outcome, memory, owner, cancellationToken);

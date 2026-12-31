@@ -153,6 +153,7 @@
     [attr.id]="'ratio-memory-candidate-' + candidate().id"
   >
     <kc-icon-book-open kcNoteCardIcon />
+    <span kcNoteCardMeta class="ratio-memory-dates">{{ 'ratio.memory.said' | translate: { date: saidOn() } }}</span>
     <div class="ratio-memory-body">
       <ng-container *ngTemplateOutlet="body" />
     </div>

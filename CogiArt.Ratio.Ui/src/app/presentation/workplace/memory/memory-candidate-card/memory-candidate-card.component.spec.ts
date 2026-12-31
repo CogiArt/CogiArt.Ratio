@@ -48,6 +48,14 @@ describe('MemoryCandidateCardComponent', () => {
     expect(line(render(memoryCandidate({ heard: true, status: 'Rejected' })).element)).toBeUndefined();
   });
 
+  it('shows on the page the day the sentence was said, since a waiting card can be weeks old', () => {
+    TestBed.inject(TranslateService).setTranslation('en', { 'ratio.memory.said': 'Said on {{date}}' }, true);
+    TestBed.inject(TranslateService).use('en');
+
+    expect(render(memoryCandidate({ createdUtc: '2026-12-19T10:00:00Z' })).element.querySelector('.ratio-memory-dates')?.textContent).toMatch(/^Said on .*2026$/);
+    expect(render(memoryCandidate(), false).element.querySelector('.ratio-memory-dates')).toBeNull();
+  });
+
   const note = (element: HTMLElement) => element.querySelector('.ratio-memory-goes-along')?.textContent?.trim();
 
   it('says on every proposal card under a run that it can go to the AI provider, not on the page', () => {

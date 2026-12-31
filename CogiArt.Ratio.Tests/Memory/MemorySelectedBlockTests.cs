@@ -24,6 +24,16 @@ public class MemorySelectedBlockTests
         new(new MemoryItem { Id = Guid.NewGuid(), Kind = kind, Text = text, OriginQuote = quote, Origin = origin, CreatedUtc = Created }, true, 1d, ["k"]);
 
     [Test]
+    public void The_source_date_is_the_day_in_the_owners_zone()
+    {
+        var match = Match(MemoryKind.Project, "T", "quote");
+        match.Item.CreatedUtc = new DateTime(2026, 12, 30, 23, 30, 0, DateTimeKind.Utc);
+        var zone = TimeZoneInfo.CreateCustomTimeZone("plus-one", TimeSpan.FromHours(1), null, null);
+
+        MemorySelectedBlock.Build([match], MemoryLimits.SelectedBlockMaxChars, zone).Text.ShouldContain("on 2026-12-31:");
+    }
+
+    [Test]
     public void Empty_without_matches()
     {
         var result = MemorySelectedBlock.Build([], MemoryLimits.SelectedBlockMaxChars);

@@ -12,6 +12,15 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// </summary>
 public static class MemoryKeywords
 {
+    /// <summary>
+    /// The keywords of a text nobody gave any for: the whole text and each of its words long enough to match as the start of a longer
+    /// one (no stop words, no language), cleaned like all others.
+    /// </summary>
+    /// <param name="text">The matter of a guess, or the owner's sentence</param>
+    public static IReadOnlyList<string> OfWords(string text) =>
+        Clean(new[] { text }.Concat(
+            MemoryQuote.Normalize(text).Split(' ').Where(word => MemoryRunes.Count(word) >= MemoryLimits.KeywordPrefixMinChars)));
+
     /// <param name="keywords">Keywords from the pass or the owner; null elements are skipped (the routes refuse them before)</param>
     public static IReadOnlyList<string> Clean(IEnumerable<string?>? keywords)
     {

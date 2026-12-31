@@ -411,6 +411,7 @@
   "ratio.memory.replace.only-new": "Nur das Neue",
   "ratio.memory.replace.question": "Früher hast du gesagt: «{{earlier}}» Gilt nur noch das Neue?",
   "ratio.memory.replace.question-short": "Gilt nur noch das Neue?",
+  "ratio.memory.said": "Gesagt am {{date}}",
   "ratio.memory.save": "Speichern",
   "ratio.memory.saved": "Das merke ich mir: {{text}}",
   "ratio.memory.saved-from": "Daraus habe ich mir etwas gemerkt: «{{text}}»",

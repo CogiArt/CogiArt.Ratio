@@ -297,7 +297,7 @@ public sealed class OrchestrationRunLoop(
             var everything = items.Count <= MemoryLimits.SendAllMaxItems
                 ? MemorySendAll.Build(
                     items, MemorySelection.Select(items, runs.ConversationOwnerMessages(state), MemoryLimits.SendAllMaxItems).Matches,
-                    always.Sum(item => MemoryPromptBlock.Entry(item).Length) + facts.Text.Length)
+                    always.Sum(item => MemoryPromptBlock.Entry(item).Length) + facts.Text.Length, clock.LocalTimeZone)
                 : null;
             var (block, capped, sentenceUsed) = everything is null
                 ? await SelectAsync(state, items, llm, cancellationToken)
@@ -338,7 +338,7 @@ public sealed class OrchestrationRunLoop(
                 cancellationToken)
             : ([], [], false);
         var selection = MemorySelectionMerge.WithMeaning(byKeyword, first, second, items, MemoryLimits.SelectedMaxItems);
-        var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.OfferBlockMaxChars);
+        var block = MemorySelectedBlock.Build(selection.Matches, MemoryLimits.OfferBlockMaxChars, clock.LocalTimeZone);
         return (block, selection.Capped || block.Capped, sentenceUsed);
     }
 

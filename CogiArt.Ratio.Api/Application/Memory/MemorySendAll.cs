@@ -15,8 +15,9 @@ public static class MemorySendAll
     /// <param name="items">All active items of the owner</param>
     /// <param name="named">The items the owner's words name by keyword</param>
     /// <param name="otherChars">The characters the other memory blocks of the prompt take</param>
+    /// <param name="zone">The zone the source dates are read in</param>
     /// <returns>The block with the named items first, or null when the limits do not allow sending all</returns>
-    public static MemorySelectedBlockResult? Build(IReadOnlyList<MemoryItem> items, IReadOnlyList<MemorySelectionMatch> named, int otherChars)
+    public static MemorySelectedBlockResult? Build(IReadOnlyList<MemoryItem> items, IReadOnlyList<MemorySelectionMatch> named, int otherChars, TimeZoneInfo zone)
     {
         if (items.Count > MemoryLimits.SendAllMaxItems)
         {
@@ -29,7 +30,7 @@ public static class MemorySendAll
                 .OrderByDescending(item => item.ChangedUtc)
                 .Select(item => new MemorySelectionMatch(item, false, 0, [])))
             .ToList();
-        var block = MemorySelectedBlock.Build(matches, int.MaxValue);
+        var block = MemorySelectedBlock.Build(matches, int.MaxValue, zone);
         return otherChars + block.Text.Length > MemoryLimits.SendAllMaxChars ? null : block;
     }
 }

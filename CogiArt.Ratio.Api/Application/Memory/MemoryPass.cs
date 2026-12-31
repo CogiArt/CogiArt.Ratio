@@ -25,7 +25,8 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid for a listed item of the same group (always-on or anchored), and for one of the other group only when a keyword connects the two (<see cref="MemoryCrossGroupHint"/>); a fact about the owner is always only a proposal (also when the model calls it a command), is never proposed when "About me" already
 /// holds its field, gets no card at all while Ratio is paired with the house and reaches it (its sentence is then left to the card for "About me"), and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
 /// their content; the keywords of a
-/// project or decision are cleaned with <see cref="MemoryKeywords"/>, an anchored entry without a pasted marker whose keywords clean to nothing is dropped alone, and a card made from pasted text has none.
+/// project or decision are cleaned with <see cref="MemoryKeywords"/>, an anchored entry without a pasted marker whose keywords clean to nothing takes the longer words of the owner's sentence
+/// (<see cref="MemoryKeywords.OfWords"/>) and is dropped alone only when there are none either, and a card made from pasted text has none.
 /// </summary>
 /// <param name="memory">The owner's memory</param>
 /// <param name="llms">Resolves the model of the pass</param>
@@ -229,7 +230,11 @@ public sealed class MemoryPass(
 
         if (MemoryKinds.IsAnchored(kind) && keywords.Count == 0)
         {
-            return Dropped(entry);
+            keywords = MemoryKeywords.OfWords(entry.Quote);
+            if (keywords.Count == 0)
+            {
+                return Dropped(entry);
+            }
         }
 
         var key = MemoryQuote.DuplicateKey(entry.Text);

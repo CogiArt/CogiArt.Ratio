@@ -23,6 +23,7 @@
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
  * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
+ * @param saidOn - The day the owner said the sentence, shown on the page, where a card can wait for weeks
  * @param needsKeywords - True for a project or decision without keywords: Keep would be refused, so the owner writes keywords first; a pasted command's card opens its editor at once
  * @param keywordsProblem - The i18n key of the keyword limit the draft breaks (more than eight, or a keyword that is too short, too long or without a letter or digit), or null
  * @param keywordsRefused - True when the last refusal was KeywordsInvalid
@@ -53,6 +54,8 @@ import { PASTED, RequestSegmentKind } from '../../../../domain/constants/run.con
 import { TypedEditTracker } from '../../../../domain/helpers/typed-edit-tracker';
 import { TYPED_EDIT_KIND } from '../../../../domain/helpers/typed-edit.helper';
 import { refuseHeldEnter } from '../../../shared/held-key.helper';
+import { uiLanguage } from '../../../shared/ui-language.helper';
+import { formatSourceDate } from '../../../../domain/helpers/source-date.helper';
 import { focusAfterRender } from '../focus-after-render.helper';
 import { goesAlongKey } from '../goes-along.helper';
 
@@ -98,6 +101,8 @@ export class MemoryCandidateCardComponent implements OnInit {
   readonly hasText = computed(() => this.candidate().proposedText.trim().length > 0);
   readonly kindKey = computed(() => (this.candidate().isFact ? OWNER_FACT_KEY : MEMORY_KIND_KEYS[this.candidate().kind]));
   readonly keywordLine = computed(() => joinKeywords(this.candidate().keywords));
+  private readonly language = uiLanguage();
+  readonly saidOn = computed(() => formatSourceDate(this.candidate().createdUtc, this.language()));
   readonly needsKeywords = computed(() => isAnchoredKind(this.candidate().kind) && this.candidate().keywords.length === 0);
   readonly anchoredDraft = computed(() => isAnchoredKind(this.kindDraft()));
   readonly keywordsProblem = computed(() => (this.anchoredDraft() ? keywordsProblemKey(splitKeywords(this.keywordsDraft())) : null));

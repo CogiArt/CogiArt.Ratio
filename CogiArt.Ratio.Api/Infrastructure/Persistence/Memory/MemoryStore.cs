@@ -274,7 +274,7 @@ public sealed class MemoryStore(RatioDbContext db, TimeProvider clock, MemoryOwn
             OriginQuote = quote,
             Origin = activation.Origin,
             Status = MemoryItemStatus.Active,
-            CreatedUtc = now,
+            CreatedUtc = candidate is not null && string.Equals(candidate.OriginQuote.Trim(), quote, StringComparison.Ordinal) ? candidate.CreatedUtc : now,
             ChangedUtc = now,
             ReviewUtc = now.AddDays(MemoryLimits.ReviewAfterDays),
             CandidateId = candidate?.Id,

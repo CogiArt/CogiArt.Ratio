@@ -694,7 +694,7 @@ public class MemoryPassTests
 
     [TestCase("X")]
     [TestCase("")]
-    public async Task An_anchored_proposal_whose_keywords_clean_to_nothing_is_dropped_alone(string keyword)
+    public async Task An_anchored_proposal_whose_keywords_clean_to_nothing_takes_the_words_of_the_sentence(string keyword)
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         string[] keywords = keyword.Length == 0 ? [] : [keyword];
@@ -704,12 +704,27 @@ public class MemoryPassTests
 
         var result = await PassAsync(bed, [[Speech("Atlas ist fuer die Spitex. Antworte mir bitte kurz.")]]);
 
-        result.Offered.Select(card => card.ProposedText).ShouldBe(["Keep answers short."]);
-        await CountsAsync(items: 0, candidates: 1);
+        result.Offered.Select(card => card.ProposedText).ShouldContain("Atlas is for Spitex Zurich.");
+        await CountsAsync(items: 0, candidates: 2);
+        await using var context = TestDatabase.CreateContext();
+        (await context.Set<MemoryCandidate>().SingleAsync(candidate => candidate.Kind == MemoryKind.Project))
+            .Keywords.ShouldBe(["Atlas ist fuer die Spitex", "Atlas", "fuer", "Spitex"]);
     }
 
     [Test]
-    public async Task An_anchored_command_whose_keywords_clean_to_nothing_is_reported_as_not_noted()
+    public async Task An_anchored_proposal_without_any_usable_word_is_still_dropped()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        var quote = string.Join(' ', Enumerable.Repeat("ab", MemoryLimits.KeywordMaxChars));
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(AnchoredEntry("Project", "A text.", quote, false, []))));
+
+        (await PassAsync(bed, [[Speech(quote)]])).Offered.ShouldBeEmpty();
+
+        await CountsAsync(items: 0, candidates: 0);
+    }
+
+    [Test]
+    public async Task An_anchored_command_whose_keywords_clean_to_nothing_is_stored_with_the_words_of_the_sentence()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
@@ -717,13 +732,13 @@ public class MemoryPassTests
 
         var result = await PassAsync(bed, [[Speech("Merk dir: Atlas ist fuer die Spitex")]]);
 
-        result.State.ShouldBe(RunMemoryState.NotNoted);
-        result.CommandDiscarded.ShouldBeTrue();
-        await CountsAsync(items: 0, candidates: 0);
+        result.CommandDiscarded.ShouldBeFalse();
+        (await ItemAsync(result.Stored.ShouldHaveSingleItem().Id)).Keywords.ShouldContain("Spitex");
+        await CountsAsync(items: 1, candidates: 0);
     }
 
     [Test]
-    public async Task An_anchored_command_without_keywords_flags_the_discard_when_something_else_was_noted()
+    public async Task An_anchored_command_without_keywords_is_stored_beside_another()
     {
         await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
         bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(
@@ -733,9 +748,9 @@ public class MemoryPassTests
         var result = await PassAsync(bed, [[Speech("Merk dir: Hosting bei Hetzner. Merk dir: Kunden immer per Sie.")]]);
 
         result.State.ShouldBe(RunMemoryState.Done);
-        result.CommandDiscarded.ShouldBeTrue();
-        result.Stored.ShouldHaveSingleItem().Text.ShouldBe("Address customers formally.");
-        await CountsAsync(items: 1, candidates: 0);
+        result.CommandDiscarded.ShouldBeFalse();
+        result.Stored.Select(item => item.Text).ShouldBe(["Hosting is at Hetzner.", "Address customers formally."], ignoreOrder: true);
+        await CountsAsync(items: 2, candidates: 0);
     }
 
     [Test]

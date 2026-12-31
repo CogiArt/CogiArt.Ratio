@@ -411,6 +411,7 @@
   "ratio.memory.replace.only-new": "Only the new one",
   "ratio.memory.replace.question": "Earlier you said: «{{earlier}}» Does only the new one apply now?",
   "ratio.memory.replace.question-short": "Does only the new one apply now?",
+  "ratio.memory.said": "Said on {{date}}",
   "ratio.memory.save": "Save",
   "ratio.memory.saved": "I will remember this: {{text}}",
   "ratio.memory.saved-from": "I remembered something from this: “{{text}}”",

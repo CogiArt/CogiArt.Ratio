@@ -129,6 +129,22 @@ public class MemoryStoreTests
     }
 
     [Test]
+    public async Task An_accepted_entry_keeps_the_day_its_sentence_was_said_and_a_new_sentence_brings_its_own()
+    {
+        var late = await AddCandidateAsync("The owner has a meeting tomorrow.");
+        var repeated = await AddCandidateAsync("Atlas starts next Friday.");
+        _clock.Now = Start.AddDays(3);
+
+        var accepted = (await Store().ActivateItemAsync(FromCandidate(late, late.ProposedText, MemoryCandidateStatus.Accepted), CancellationToken.None)).Item!;
+        var said = (await Store().ActivateItemAsync(
+            FromCandidate(repeated, repeated.ProposedText, MemoryCandidateStatus.Accepted) with { OriginQuote = "Another sentence." }, CancellationToken.None)).Item!;
+
+        accepted.CreatedUtc.ShouldBe(Start.UtcDateTime);
+        accepted.ChangedUtc.ShouldBe(Start.AddDays(3).UtcDateTime);
+        said.CreatedUtc.ShouldBe(Start.AddDays(3).UtcDateTime);
+    }
+
+    [Test]
     public async Task Accepting_and_changing_a_candidate_activates_its_text_and_records_the_decision()
     {
         var accepted = await AddCandidateAsync("Keep answers short.");

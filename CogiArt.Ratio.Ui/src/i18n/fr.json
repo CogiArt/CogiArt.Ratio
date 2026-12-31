@@ -411,6 +411,7 @@
   "ratio.memory.replace.only-new": "Seulement la nouvelle entrée",
   "ratio.memory.replace.question": "Vous m’avez dit auparavant : « {{earlier}} » Seule la nouvelle entrée vaut-elle désormais ?",
   "ratio.memory.replace.question-short": "Seule la nouvelle entrée vaut-elle désormais ?",
+  "ratio.memory.said": "Dit le {{date}}",
   "ratio.memory.save": "Enregistrer",
   "ratio.memory.saved": "Je retiens : {{text}}",
   "ratio.memory.saved-from": "J’en ai retenu quelque chose : « {{text}} »",
