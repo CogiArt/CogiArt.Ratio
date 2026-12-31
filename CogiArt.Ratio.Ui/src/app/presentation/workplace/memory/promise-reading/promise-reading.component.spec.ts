@@ -60,6 +60,8 @@ describe('PromiseReadingComponent', () => {
     const offers = () => element.querySelector<HTMLInputElement>('#ratio-promise-offers-switch')!;
 
     expect(offers().checked).toBe(false);
+    expect(offers().hasAttribute('aria-describedby')).toBe(false);
+    expect(element.querySelector('#ratio-promise-offers-need-search')).toBeNull();
     offers().click();
     expect(offers().checked).toBe(false);
     http.expectOne({ method: 'POST', url: `${PROMISES_URL}/offers/on` }).flush(promiseState({ ...ON, offersEnabled: true, offerHint: { total: 4, wrong: 3 } }));
@@ -73,6 +75,8 @@ describe('PromiseReadingComponent', () => {
     const { element } = render(promiseState({ offersHalted: true }));
 
     expect(element.querySelector<HTMLInputElement>('#ratio-promise-offers-switch')!.disabled).toBe(true);
+    expect(element.querySelector('#ratio-promise-offers-switch')!.getAttribute('aria-describedby')).toBe('ratio-promise-offers-need-search');
+    expect(element.querySelector('#ratio-promise-offers-need-search')).not.toBeNull();
     expect(element.querySelector('#ratio-promise-offers-halted')).not.toBeNull();
   });
 

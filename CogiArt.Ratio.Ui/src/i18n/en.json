@@ -387,6 +387,7 @@
   "ratio.memory.promises.offers-explanation": "At most once a day Ratio can ask on the start page whether it should help with an open promise. It is chosen without AI. Nothing is sent until you send it yourself.",
   "ratio.memory.promises.offers-halted": "Ratio has stopped asking for now because you chose “Rather not” several times. You can switch the question on again.",
   "ratio.memory.promises.offers-hint": "Of your last {{total}} answers, {{wrong}} were “Rather not”. So Ratio asks at most once in seven days.",
+  "ratio.memory.promises.offers-need-search": "Only works while the search for promises is switched on.",
   "ratio.memory.promises.offers-switch": "Ask me whether Ratio should help with a promise",
   "ratio.memory.promises.sensitive": "Messages about health, faith, politics, love life, origin or money troubles are sent too. Ratio is meant to keep nothing of that: every line found is checked several times first. Ratio can overlook something sensitive in doing so. You can remove any line at once. Its text is deleted at the daily tidying on the next day, with “That was not a promise” at once.",
   "ratio.memory.promises.switch": "Search my messages for promises at most once a day",
