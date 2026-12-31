@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Tests.Orchestration;
 /// Dictor's web address is the origin of the stored MCP address, and only when that address is Dictor's fixed MCP route on http or https.
 /// </summary>
 [TestFixture]
-public class DictorWebBaseTests
+public class AppWebBaseTests
 {
     [TestCase("http://127.0.0.1:5090/mcp", "http://127.0.0.1:5090")]
     [TestCase("http://localhost/mcp", "http://localhost")]
@@ -17,7 +17,7 @@ public class DictorWebBaseTests
     [TestCase("http://[::1]:5090/mcp", "http://[::1]:5090")]
     public void The_origin_of_the_MCP_route_is_the_web_base(string address, string expected)
     {
-        DictorWebBase.Of(address).ShouldBe(expected);
+        AppWebBase.Of(address).ShouldBe(expected);
     }
 
     [TestCase("http://127.0.0.1:5090")]
@@ -33,6 +33,6 @@ public class DictorWebBaseTests
     [TestCase("")]
     public void Any_other_address_has_no_web_base(string address)
     {
-        DictorWebBase.Of(address).ShouldBeNull();
+        AppWebBase.Of(address).ShouldBeNull();
     }
 }

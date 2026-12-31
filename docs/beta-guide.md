@@ -27,6 +27,10 @@ Schaut Ratio in der Auftragsliste von Dictor nach und betrifft das nur einzelne 
 
 Kann Ratio die Einträge nicht sicher voneinander trennen, fehlt die ganze Antwort.
 
+## Eine Notiz öffnen, die Ratio gelesen hat
+
+Hat Ratio für eine Antwort eine Notiz in Auditus gelesen, steht darunter «Ratio hat eine Notiz in Auditus gelesen.» mit einem Knopf zu dieser Notiz (bei mehreren höchstens drei). In «Noch offen» auf der Startseite führt eine Zeile aus Auditus ebenfalls zur Notiz.
+
 ## Der Entwurf ist fertig, aber Ratio zeigt ihn nicht
 
 Hat Dictor einen Entwurf geschrieben, in dem deine eigenen Werte stehen oder stehen können, zeigt Ratio ihn nicht. Du liest dann:

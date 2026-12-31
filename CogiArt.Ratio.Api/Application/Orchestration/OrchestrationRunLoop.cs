@@ -161,6 +161,7 @@ public sealed class OrchestrationRunLoop(
                 {
                     var withheld = AddLine(state, functionName, result.ConnectionName ?? pending.ConnectionName, result);
                     AddDraftNote(state, functionName, result, withheld);
+                    AddReadNote(state, functionName, result, withheld);
                 }
             }
 
@@ -614,6 +615,7 @@ public sealed class OrchestrationRunLoop(
         {
             var withheld = AddLine(state, name, job.Result.ConnectionName ?? app, job.Result);
             AddDraftNote(state, name, job.Result, withheld);
+            AddReadNote(state, name, job.Result, withheld);
         }
 
         var forModel = job.Notice == CallNoticeKind.DoneReadInApp
@@ -669,6 +671,15 @@ public sealed class OrchestrationRunLoop(
         {
             // The stored address gives no web address: still say what happened and where.
             state.AddDraftNote(new DraftNoteView(draft.Kind == DraftNoteKind.AskedBack ? draft.Kind : DraftNoteKind.LookInDictor, null));
+        }
+    }
+
+    /// <summary>After <c>get_note</c> of the owner's Auditus: the way to that note, nothing else of it (<see cref="AuditusNoteAnswer"/>).</summary>
+    private static void AddReadNote(OrchestrationRunState state, string functionName, McpClientCallResult result, bool withheld)
+    {
+        if (!withheld && state.Toolset.NoteTargetOf(functionName) is { } target && AuditusNoteAnswer.NoteId(result) is { } id)
+        {
+            state.AddReadNote(new ReadNoteView(target.WebBase + AuditusWeb.NotePath + id, target));
         }
     }
 

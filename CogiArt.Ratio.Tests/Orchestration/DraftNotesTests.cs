@@ -20,7 +20,7 @@ public class DraftNotesTests
     private static readonly Guid ConnectionId = Guid.Parse("6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b");
 
     private static readonly DraftNoteView Ready = new(
-        DraftNoteKind.Ready, "http://127.0.0.1:5090/orders/x", new DictorTarget(ConnectionId, Address, "http://127.0.0.1:5090"));
+        DraftNoteKind.Ready, "http://127.0.0.1:5090/orders/x", new AppTarget(ConnectionId, RatioKnownApps.DictorServerName, Address, "http://127.0.0.1:5090"));
 
     [Test]
     public void The_link_stays_while_the_connection_is_unchanged()
@@ -66,6 +66,18 @@ public class DraftNotesTests
         DraftNoteView[] notes = [new(DraftNoteKind.AskedBack, null)];
 
         DraftNotes.Current(notes, []).ShouldBe(notes);
+    }
+
+    [Test]
+    public void A_read_note_stays_while_the_Auditus_behind_it_holds_and_is_gone_else()
+    {
+        ReadNoteView[] notes = [new("http://127.0.0.1:5080/notes/x", new AppTarget(ConnectionId, RatioKnownApps.AuditusServerName, Address, "http://127.0.0.1:5080"))];
+        var auditus = Connection(RatioKnownApps.AuditusServerName) with { ServerName = RatioKnownApps.AuditusServerName, Key = AuditusConnection.App };
+
+        DraftNotes.Current(notes, [auditus]).ShouldBe(notes);
+        DraftNotes.Current(notes, []).ShouldBeEmpty();
+        DraftNotes.Current(notes, [auditus with { BaseUrl = "http://127.0.0.1:5081/mcp" }]).ShouldBeEmpty();
+        DraftNotes.Current(notes, [Connection()]).ShouldBeEmpty();
     }
 
     private static McpClientConnectionSummary Connection(string? accepted = RatioKnownApps.DictorServerName) =>

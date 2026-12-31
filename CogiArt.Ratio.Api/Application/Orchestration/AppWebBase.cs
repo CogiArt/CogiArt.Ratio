@@ -5,11 +5,11 @@ using CogiArt.Ratio.Api.Domain.Constants;
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// Dictor's web address derived from the MCP address the owner stored for the connection: its origin, and only when that address is an
-/// http or https URL with exactly Dictor's MCP route (<see cref="DictorWeb.McpPath"/>) and without user, query or fragment. Any other
+/// An app's web address (Dictor, Auditus) derived from the MCP address the owner stored for the connection: its origin, and only when that address is an
+/// http or https URL with exactly the library's MCP route (<see cref="DictorWeb.McpPath"/>) and without user, query or fragment. Any other
 /// address has no web base.
 /// </summary>
-public static class DictorWebBase
+public static class AppWebBase
 {
     /// <param name="mcpAddress">The stored address of the connection</param>
     public static string? Of(string mcpAddress) =>

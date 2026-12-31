@@ -14,7 +14,7 @@ namespace CogiArt.Ratio.Api.Application.OpenItems;
 /// <param name="Detail">What is expected</param>
 /// <param name="CreatedUtc">When it was created or received</param>
 /// <param name="DueOn">The deadline</param>
-/// <param name="Link">The entry's page in Dictor</param>
+/// <param name="Link">The entry's page in the web app of Dictor or Auditus</param>
 /// <param name="End">Why it is no longer followed; null for an open line</param>
 /// <param name="EndedUtc">Since when</param>
 public sealed record OpenItemView(

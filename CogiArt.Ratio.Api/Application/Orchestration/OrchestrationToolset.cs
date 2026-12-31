@@ -17,7 +17,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// that connection's result tool, when that tool is offered as Allowed and read-only, so the loop can wait for a running job itself;
 /// the app and tool behind every key, for the owner's notices about a call, its connection, known app and accepted argument names for the
 /// record of actions,
-/// which tool is the weather, which the warnings and which the search of a Visus connection, and Dictor's web address behind a <c>create_draft</c> tool, for the owner's note about the draft.
+/// which tool is the weather, which the warnings and which the search of a Visus connection, Dictor's web address behind a <c>create_draft</c> tool, for the owner's note about the draft, and Auditus' behind <c>get_note</c>, for the owner's way to the read note.
 /// </summary>
 public sealed class OrchestrationToolset
 {
@@ -36,15 +36,18 @@ public sealed class OrchestrationToolset
     private readonly HashSet<string> _ownKeys;
     private readonly Dictionary<string, string> _jobWaitKeys;
     private readonly Dictionary<string, (string App, string Tool)> _targets;
-    private readonly Dictionary<string, DictorTarget?> _draftTargets;
+    private readonly Dictionary<string, AppTarget?> _draftTargets;
+    private readonly Dictionary<string, AppTarget> _noteTargets;
     private readonly Dictionary<string, (Guid Connection, ActionKnownApp? App)> _connections;
 
     private OrchestrationToolset(
         IReadOnlyList<LLMFunction> functions, HashSet<string> readKeys, HashSet<string> dictorKeys, HashSet<string> weatherKeys,
         Dictionary<string, string> jobWaitKeys,
-        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, DictorTarget?> draftTargets, HashSet<string> nameKeys, HashSet<string> visusKeys, HashSet<string> ownKeys,
-        HashSet<string> searchKeys, Dictionary<string, (Guid Connection, ActionKnownApp? App)> connections, HashSet<string> warningKeys)
+        Dictionary<string, (string App, string Tool)> targets, Dictionary<string, AppTarget?> draftTargets, HashSet<string> nameKeys, HashSet<string> visusKeys, HashSet<string> ownKeys,
+        HashSet<string> searchKeys, Dictionary<string, (Guid Connection, ActionKnownApp? App)> connections, HashSet<string> warningKeys,
+        Dictionary<string, AppTarget> noteTargets)
     {
+        _noteTargets = noteTargets;
         _warningKeys = warningKeys;
         _connections = connections;
         _searchKeys = searchKeys;
@@ -61,7 +64,7 @@ public sealed class OrchestrationToolset
         _targets = targets;
     }
 
-    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], [], [], [], [], []);
+    public static OrchestrationToolset Empty { get; } = new([], [], [], [], [], [], [], [], [], [], [], [], [], []);
 
     public IReadOnlyList<LLMFunction> Functions { get; }
 
@@ -117,6 +120,15 @@ public sealed class OrchestrationToolset
             .Where(tool => apps.MadeOwn(tool.ConnectionId) && apps.AppOf(tool.ConnectionId) == RatioKnownApps.Dictor
                 && DictorJobProtocol.JobTools.Contains(tool.ToolName, StringComparer.Ordinal))
             .ToDictionary(tool => tool.ToolKey, tool => apps.DictorTargetOf(tool.ConnectionId), StringComparer.Ordinal);
+        var noteTargets = new Dictionary<string, AppTarget>(StringComparer.Ordinal);
+        foreach (var tool in catalog.Tools.Where(tool => string.Equals(tool.ToolName, AuditusWeb.NoteTool, StringComparison.Ordinal)))
+        {
+            if (apps.AuditusTargetOf(tool.ConnectionId) is { } auditus)
+            {
+                noteTargets[tool.ToolKey] = auditus;
+            }
+        }
+
         var nameKeys = catalog.Tools.Where(tool => apps.GivesNames(tool.ConnectionId)).Select(tool => tool.ToolKey)
             .ToHashSet(StringComparer.Ordinal);
         var connections = new Dictionary<string, (Guid Connection, ActionKnownApp? App)>(StringComparer.Ordinal);
@@ -125,7 +137,7 @@ public sealed class OrchestrationToolset
             connections[tool.ToolKey] = (tool.ConnectionId, RecordedApp(apps.AppOf(tool.ConnectionId)));
         }
 
-        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys, ownKeys, searchKeys, connections, warningKeys);
+        return new(catalog.Tools.Select(Function).ToList(), readKeys, dictorKeys, weatherKeys, waitKeys, targets, draftTargets, nameKeys, visusKeys, ownKeys, searchKeys, connections, warningKeys, noteTargets);
     }
 
     /// <summary>True when the model's function name is one of the offered tool keys (exact).</summary>
@@ -174,8 +186,11 @@ public sealed class OrchestrationToolset
     /// <summary>True when the offered tool is a job tool (<see cref="DictorJobProtocol.JobTools"/>) of a Dictor connection.</summary>
     public bool AnswersDictorJob(string functionName) => _draftTargets.ContainsKey(functionName);
 
+    /// <summary>The owner's Auditus behind this tool when it reads one note (<see cref="AuditusWeb.NoteTool"/>), or null.</summary>
+    public AppTarget? NoteTargetOf(string functionName) => _noteTargets.GetValueOrDefault(functionName);
+
     /// <summary>The Dictor behind this job tool with its web address, or null.</summary>
-    public DictorTarget? DraftTargetOf(string functionName) => _draftTargets.GetValueOrDefault(functionName);
+    public AppTarget? DraftTargetOf(string functionName) => _draftTargets.GetValueOrDefault(functionName);
 
     /// <summary>The key of the result tool to wait with after this job tool answered "working", or null.</summary>
     public string? JobWaitKey(string functionName) => _jobWaitKeys.GetValueOrDefault(functionName);

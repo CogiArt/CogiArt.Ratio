@@ -7,6 +7,7 @@ using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Actions;
 using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Memory;
+using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
 
 namespace CogiArt.Ratio.Api.Application.Orchestration;
@@ -35,6 +36,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private readonly List<CallNoticeView> _callNotices = [];
     private readonly List<CallLineView> _calls = [];
     private readonly List<DraftNoteView> _drafts = [];
+    private readonly List<ReadNoteView> _readNotes = [];
     private readonly List<DraftStepSeen> _draftSteps = [];
     private CorrectionQuestion? _correction;
     private Dictionary<string, string?>? _names;
@@ -477,6 +479,18 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>Records a note of Auditus the run read, each once and only the first <see cref="AuditusWeb.NoteLinksPerRun"/>.</summary>
+    internal void AddReadNote(ReadNoteView note)
+    {
+        lock (_sync)
+        {
+            if (_readNotes.Count < AuditusWeb.NoteLinksPerRun && _readNotes.All(known => known.Url != note.Url))
+            {
+                _readNotes.Add(note);
+            }
+        }
+    }
+
     /// <summary>Notes what the run saw of an order; the first of one order stands, unless only a later one brought a draft.</summary>
     internal void NoteDraftStep(DraftStepSeen step)
     {
@@ -784,7 +798,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
 
             return new RunRecord(_status, _stopReason, StartedUtc, _foreignContent, HistoryCut, _askedToWrite, _messages.ToList(), OwnerSegments,
                 sources, _callNotices.ToList(), _calls.ToList(), _drafts.ToList(),
-                _names is null ? null : new Dictionary<string, string?>(_names, StringComparer.Ordinal));
+                _names is null ? null : new Dictionary<string, string?>(_names, StringComparer.Ordinal),
+                _readNotes.Count == 0 ? null : _readNotes.ToList());
         }
     }
 
@@ -818,6 +833,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         state._callNotices.AddRange(record.CallNotices);
         state._calls.AddRange(record.Calls);
         state._drafts.AddRange(record.Drafts);
+        state._readNotes.AddRange(record.ReadNotes ?? []);
         state._names = record.Names is null ? null : new Dictionary<string, string?>(record.Names, StringComparer.Ordinal);
         state._askedToWrite = record.AskedToWrite;
         state._foreignContent = record.ForeignContent ?? true;
@@ -836,7 +852,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// draft, a write that was asked for, or a connection that was read. A call that left none of these cannot be told.
     /// </summary>
     private static bool HadToolCalls(RunRecord record) =>
-        record.Calls.Count > 0 || record.CallNotices.Count > 0 || record.Drafts.Count > 0 || record.AskedToWrite
+        record.Calls.Count > 0 || record.CallNotices.Count > 0 || record.Drafts.Count > 0 || record.ReadNotes is { Count: > 0 } || record.AskedToWrite
         || record.Sources?.Connections is { Count: > 0 };
 
     /// <param name="after">The cursor: how many messages the reader already has</param>
@@ -847,7 +863,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var from = Math.Clamp(after, 0, _messages.Count);
             var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped, _dose, SearchSentenceUsed: _searchSentenceUsed, Correction: _correction, CheckFailed: _checkFailed);
             return new RunView(
-                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId);
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId) { ReadNotes = _readNotes.ToList() };
         }
     }
 

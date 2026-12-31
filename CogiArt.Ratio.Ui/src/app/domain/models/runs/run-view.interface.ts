@@ -4,6 +4,7 @@ import { RunMemory } from '../memory/run-memory.interface';
 import { CallLine } from './call-line.interface';
 import { CallNotice } from './call-notice.interface';
 import { ConnectionNotice } from './connection-notice.interface';
+import { ReadNote } from './read-note.interface';
 import { DraftNote } from './draft-note.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
 import { ReadableNames } from './readable-names.type';
@@ -26,6 +27,7 @@ export interface RunView {
   sequence?: number;
   foreignContent?: boolean;
   drafts?: DraftNote[];
+  readNotes?: ReadNote[];
   names?: ReadableNames;
   helpDropped?: boolean;
 }

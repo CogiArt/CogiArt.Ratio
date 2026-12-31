@@ -12,8 +12,11 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="ForeignContent">Missing counts as foreign</param>
 /// <param name="Names">The names behind placeholders this run was given (<see cref="ReadableNames"/>), for the owner alone; null when
 /// it was given none</param>
+/// <param name="ReadNotes">The notes of Auditus the run read, for the owner to open; null when it read none. A release that does not
+/// know the field skips it</param>
 public sealed record RunRecord(
     OrchestrationRunStatus Status, OrchestrationStopReason StopReason, DateTime StartedUtc, bool? ForeignContent, bool HistoryCut,
     bool AskedToWrite, IReadOnlyList<RunMessageView> Messages, IReadOnlyList<MessageSegment> OwnerSegments, CardSources? Sources,
     IReadOnlyList<CallNoticeView> CallNotices, IReadOnlyList<CallLineView> Calls, IReadOnlyList<DraftNoteView> Drafts,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string?>? Names = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string?>? Names = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ReadNoteView>? ReadNotes = null);

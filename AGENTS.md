@@ -480,7 +480,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   shows the order (`KcItemJumpService.jump` with the role `write` and only the order id taken from the checked address; no
   `window.open`, no link) when the shell offers that (`offered()`); else, and after a jump that answered false, the sentence
   `ratio.draft.look-in-dictor`. **Inside the page that shows several apps** (Ratio mounted there, not in the client shell, not in its
-  chat window) the same button moves that page to `/dictor/orders/<id>` (`FrameOrderJumpService`: `history.pushState` and a
+  chat window) the same button moves that page to `/dictor/orders/<id>` (`FrameItemJumpService`: `history.pushState` and a
   `popstate`, nothing is loaded anew), in the local and the server mode, with nothing but the checked order id from the address.
   While another app of that page holds unsaved input it stays and says so (`ratio.draft.not-opened-unsaved`). Its chat window asks
   the main window instead (`chat.open('order', id)`; CogiArt.Home has to know the page, an older one ignores it). A note is written
@@ -501,6 +501,16 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   `LookInDictor`; a question back inside a cut answer cannot be told apart and gets the same; `revise_draft` is noted like
   `create_draft` (its answer was not tried against a real Dictor); a job the model asks about itself later adds no note, unless the answer was withheld from the model (hard rule 3): then all three job tools give it, without a readable order as `LookInDictor`; the link is offered only for a loopback address and works only if that Dictor serves its web app itself
   (not a development server on another port). Never tried against a real Dictor or in a real browser.
+- **Read note of Auditus** (`RunView.readNotes`): after a successful `get_note` of the owner's Auditus (made by a setup, as for names) the
+  run gets the way to that note and nothing else of it: the sentence `ratio.note.title` with a button or link. The id is only the `id` of
+  an Ok, uncut answer that is no error, canonical lower-case (`AuditusNoteAnswer`), never the model's argument; a list or search gives
+  none. Each note once, at most `AuditusWeb.NoteLinksPerRun` (3) per run. The address is `<web base>/notes/<id>` of the stored
+  connection (`AppWebBase`, as for Dictor); a view drops it when the connection no longer holds (`DraftNotes`). It is stored beside the
+  draft notes in `readNotes`, so an older release loads the conversation and leaves it out (a new kind inside `drafts` would not load).
+  UI: button inside the client shell (`KcItemJumpService`, role `listen`) and inside the page with several apps (`/auditus/notes/<id>`,
+  `FrameItemJumpService`), a link in a plain browser in the local mode to a loopback Auditus, else nothing. A chat window of the page with several apps asks for it with
+  `chat.open('note', id)`, which needs a Home that knows `note`: an older Home ignores it in the browser and opens Ratio's settings in
+  the desktop client's chat window (the frame gives no way to ask what it knows). An older Auditus or page shows Auditus' start page.
 - Caps (section `Orchestration`, `RatioOrchestrationOptions`):
 
   | Cap | Default | Range | Counts |
@@ -1863,9 +1873,9 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
   no longer lists them as open and only when their entry is older than 122 days, so a note the owner put away does not come back (the lists of Auditus reach 92 days back; Dictor's list has no such limit). An end the app stated cannot be undone (`409`).
 - The figure "finished, ticked off by you" shows how often Ratio held something for open that was done elsewhere.
 - Routes `GET api/open-items` and `POST api/open-items/{id}/decision` (`Done`, `NotNeeded`, `Undo`; answers with the list), owner session; a
-  session opened with a recovery code is refused. Texts of the apps are shown as plain text; only Dictor's lines carry a link, built from its connection's address.
+  session opened with a recovery code is refused. Texts of the apps are shown as plain text; the lines of Dictor and of an Auditus a setup made carry a link, built from the connection's address (Auditus: the note's page, role `listen` in the client shell).
   Alone, the link opens a new tab. Inside a frame around several apps it leads to the order inside that page and a plain click moves
-  the page there (`FrameOrderJumpService`). Inside the client shell, where the shell offers to open an entry, the link stays as alone and
+  the page there (`FrameItemJumpService`). Inside the client shell, where the shell offers to open an entry, the link stays as alone and
   a plain click asks the shell (`KcItemJumpService`, role `write`); a refused jump leaves the click to the link. Both ways take the
   checked order id alone; an address `dictorOrderId` refuses keeps the new tab.
 

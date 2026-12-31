@@ -25,6 +25,9 @@ public sealed record RunView(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HelpDropped { get; init; }
 
+    /// <summary>The notes of Auditus the run read, for the owner to open (<see cref="ReadNoteView"/>).</summary>
+    public IReadOnlyList<ReadNoteView> ReadNotes { get; init; } = [];
+
     /// <returns>The same view with an empty memory part (state None), for a session that must not see the owner's memory</returns>
     public RunView WithoutMemory() => this with { Memory = new RunMemoryView(RunMemoryState.None, [], [], [], false, []), Names = null, AboutMeOffered = false };
 }

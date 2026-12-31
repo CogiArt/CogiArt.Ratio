@@ -104,6 +104,20 @@ describe('OpenItemsComponent', () => {
     expect(toast).toHaveBeenCalledExactlyOnceWith({ kind: 'hint', text: 'ratio.draft.not-opened-unsaved' });
   });
 
+  it.each([true, false])('leads to the note of an Auditus line, inside a frame %s', (framed) => {
+    const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+    if (framed) {
+      TestBed.overrideProvider(KC_FRAME_OUTSIDE, { useValue: { othersUnsaved: () => false } });
+    }
+    const address = `https://ratio.example.org/notes/${ORDER}`;
+    render(openItems({ open: [openItem({ source: 'Auditus', kind: 'Message', link: address })] }));
+    const link = element().querySelector<HTMLAnchorElement>('.open-items-row a')!;
+
+    expect(link.getAttribute('href')).toBe(framed ? `/auditus/notes/${ORDER}` : address);
+    expect(press(link)).toBe(framed);
+    expect(push.mock.calls).toEqual(framed ? [[null, '', `/auditus/notes/${ORDER}`]] : []);
+  });
+
   it('keeps the link to a new tab outside a frame', () => {
     const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
     const link = renderLink(false);

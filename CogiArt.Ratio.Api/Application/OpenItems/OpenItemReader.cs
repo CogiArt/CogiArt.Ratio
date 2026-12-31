@@ -168,8 +168,12 @@ public sealed class OpenItemReader(
             }
         }
 
+        var web = apps.AuditusTargetOf(list.ConnectionId)?.WebBase;
         return new SourceRead(
-            OpenItemSource.Auditus, OpenItemReadState.Read, Now(), [.. entries.Values], hasMore, named ? ReadableNames.ForOwner(names) : null,
+            OpenItemSource.Auditus, OpenItemReadState.Read, Now(), [.. entries.Values.Select(entry => entry with
+            {
+                Link = web is null ? null : web + AuditusWeb.NotePath + entry.ExternalId.ToString(AuditusWeb.NoteIdFormat),
+            })], hasMore, named ? ReadableNames.ForOwner(names) : null,
             list.ConnectionId);
 
         // A placeholder an answer uses without naming it may stand for someone else than in another answer, so it becomes unknown.

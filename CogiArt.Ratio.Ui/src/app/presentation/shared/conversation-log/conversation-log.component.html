@@ -137,6 +137,20 @@
       }
     }
 
+    @for (note of run.readNotes ?? []; track note.url) {
+      @if (noteId(note); as id) {
+        <p class="ratio-draft-title ratio-note-title">{{ noteKeys.title | translate }}</p>
+        <p>
+          <button type="button" class="btn btn-secondary ratio-note-jump" (click)="openInAuditus(id)">{{ noteKeys.button | translate }}</button>
+        </p>
+      } @else if (noteUrl(note); as url) {
+        <p class="ratio-draft-title ratio-note-title">{{ noteKeys.title | translate }}</p>
+        <p>
+          <a class="btn btn-secondary ratio-note-open" [href]="url" target="_blank" rel="noopener noreferrer">{{ noteKeys.link | translate: { address: linkAddress(url) } }}</a>
+        </p>
+      }
+    }
+
     @for (notice of run.callNotices; track $index) {
       <p class="ratio-call-notice card-outline" [class.ratio-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
         {{ callNoticeKey(notice) | translate: { app: notice.app, tool: (toolTextKey(notice.tool) | translate), job: notice.jobId } }}

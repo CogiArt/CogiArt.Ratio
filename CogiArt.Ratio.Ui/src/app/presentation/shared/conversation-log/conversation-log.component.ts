@@ -7,6 +7,7 @@
  * the run waits and the conversation does not block them because cards just moved or are being read again, never focused by the page; a held Enter or Space does not press them), below a run's cards, for a draft Dictor wrote, exactly one of: inside the
  * client shell a button that switches to Dictor and shows the order (where the shell can, in the chat panel by its own marker), in a browser in the local mode a link to a
  * loopback Dictor, else the sentence to look in Dictor (also while the mode is unknown, after a refused jump and without an address);
+ * for a note of Auditus the run read, a fixed sentence with the button or the link of the same ways, and nothing where there is none;
  * a change of which one is shown holds the card buttons.
  * Also that Dictor asked back, the lines about calls (where Ratio looked, what failed), the call notices (never with a retry button), why a run stopped and the run's memory part.
  * The line or collecting card for the conversation's further proposals shows only under the newest run that has it; after an answered, lapsed or refused card that run is read again.
@@ -72,6 +73,8 @@ import {
   DRAFT_ASKED_BACK,
   DRAFT_LOOK_IN,
   DRAFT_READY,
+  AUDITUS_NOTE_PAGE,
+  NOTE_KEYS,
   EXPIRY_TIME_FORMAT,
   FOLLOW_END_THRESHOLD_PX,
   OUTCOME_UNKNOWN,
@@ -86,17 +89,18 @@ import { PANEL_URL } from '../../../domain/constants/app-paths.constants';
 import { CallLine } from '../../../domain/models/runs/call-line.interface';
 import { CallNotice } from '../../../domain/models/runs/call-notice.interface';
 import { DecisionTrace } from '../../../domain/models/runs/decision-trace.interface';
+import { ReadNote } from '../../../domain/models/runs/read-note.interface';
 import { DraftNote } from '../../../domain/models/runs/draft-note.interface';
 import { PendingConfirmation } from '../../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
-import { dictorOrderId, dictorOrderUrl, isLoopbackAddress, linkAddress } from '../../../domain/helpers/dictor-order-url.helper';
+import { auditusNoteId, auditusNoteUrl, dictorOrderId, dictorOrderUrl, isLoopbackAddress, linkAddress } from '../../../domain/helpers/dictor-order-url.helper';
 import { withoutAllowedButNotRun } from '../../../domain/helpers/said-at-the-answer.helper';
 import { conversationNames, placeholderNumbers, shownText } from '../../../domain/helpers/readable-names.helper';
 import { cardsMoved } from '../../../application/runs/card-positions.helper';
 import { runsShowingCheckFailed } from '../../../application/runs/check-failed-line.helper';
 import { HEARD_SEGMENT_MARK } from '../../../domain/constants/heard.constants';
 import { RunConversationService } from '../../../application/runs/run-conversation.service';
-import { FrameOrderJumpService } from '../../../application/shell/frame-order-jump.service';
+import { FrameItemJumpService } from '../../../application/shell/frame-item-jump.service';
 import { AboutMeOfferComponent } from '../about-me-offer/about-me-offer.component';
 import { CardSourcesComponent } from '../card-sources/card-sources.component';
 import { ConfirmArgumentsComponent } from '../confirm-arguments/confirm-arguments.component';
@@ -141,10 +145,11 @@ export class ConversationLogComponent {
   readonly warningLines = WARNING_LINES;
   private readonly language = uiLanguage();
   readonly linkAddress = linkAddress;
+  readonly noteKeys = NOTE_KEYS;
   private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly jumps = this.hosted() ? inject(KcItemJumpService) : null;
   private readonly shellJumps = this.jumps?.offered() === true;
-  private readonly frameJump = inject(FrameOrderJumpService);
+  private readonly frameJump = inject(FrameItemJumpService);
   private readonly session = inject(SessionStateService);
   readonly restricted = inject(KcSessionRestrictionService).restricted;
   private shownRestricted = this.restricted();
@@ -152,7 +157,12 @@ export class ConversationLogComponent {
   private shownDrafts: ReadonlyMap<string, string> = new Map();
   private readonly draftForms = computed(
     (): ReadonlyMap<string, string> =>
-      new Map(this.conversation.runs().flatMap((run) => (run.drafts ?? []).map((note, index) => [`${run.id}:${index}`, this.draftForm(note)] as const))),
+      new Map(
+        this.conversation.runs().flatMap((run) => [
+          ...(run.drafts ?? []).map((note, index) => [`${run.id}:${index}`, this.draftForm(note)] as const),
+          ...(run.readNotes ?? []).map((note, index) => [`${run.id}:note:${index}`, this.noteForm(note)] as const),
+        ]),
+      ),
   );
   private readonly translate = inject(TranslateService);
   private readonly names = computed(() => conversationNames(this.conversation.runs()));
@@ -173,6 +183,7 @@ export class ConversationLogComponent {
         run.callNotices.length +
         (run.calls?.length ?? 0) +
         (run.drafts?.length ?? 0) +
+        (run.readNotes?.length ?? 0) +
         (this.conversation.decisions()[run.id]?.length ?? 0) +
         run.memory.offered.length +
         run.memory.stored.length +
@@ -314,6 +325,37 @@ export class ConversationLogComponent {
     if (!gone) {
       this.refusedJumps.update((refused) => new Set(refused).add(order));
     }
+  }
+
+  /** The id a button leads to. */
+  noteId(note: ReadNote): string | null {
+    const goes = this.shellJumps || this.frameJump.offered();
+    const id = goes ? auditusNoteId(note.url) : null;
+    return id === null || this.refusedJumps().has(id) ? null : id;
+  }
+
+  noteUrl(note: ReadNote): string | null {
+    if (this.hosted() || this.frameJump.offered() || this.session.state()?.serverMode !== false) {
+      return null;
+    }
+
+    const url = auditusNoteUrl(note.url);
+    return url !== null && isLoopbackAddress(url) ? url : null;
+  }
+
+  openInAuditus(id: string): void {
+    const gone = this.frameJump.offered() ? this.frameJump.open(id, AUDITUS_NOTE_PAGE) : this.jumps?.jump(KcShellRoleNames.LISTEN, id) === true;
+    if (!gone) {
+      this.refusedJumps.update((refused) => new Set(refused).add(id));
+    }
+  }
+
+  private noteForm(note: ReadNote): string {
+    if (this.noteId(note) !== null) {
+      return DRAFT_AS_SWITCH;
+    }
+
+    return this.noteUrl(note) === null ? DRAFT_AS_SENTENCE : DRAFT_AS_LINK;
   }
 
   private draftForm(note: DraftNote): string {

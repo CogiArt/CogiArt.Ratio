@@ -61,7 +61,7 @@ public class OpenItemsApiTests
         var open = list.GetProperty("open").EnumerateArray().ToList();
         open.Select(item => item.GetProperty("source").GetString()).ShouldBe(["Auditus", "Dictor"]);
         open[0].GetProperty("title").GetString().ShouldBe(Token + " " + Sentinel);
-        open[0].GetProperty("link").ValueKind.ShouldBe(JsonValueKind.Null);
+        open[0].GetProperty("link").GetString().ShouldBe(new Uri(auditus.BaseUrl).GetLeftPart(UriPartial.Authority) + "/notes/" + _note);
         open[1].GetProperty("title").GetString().ShouldBe("Offer " + Sentinel);
         open[1].GetProperty("kind").GetString().ShouldBe("DraftWaiting");
         list.GetProperty("names").GetProperty(Token).GetString().ShouldBe(Name);

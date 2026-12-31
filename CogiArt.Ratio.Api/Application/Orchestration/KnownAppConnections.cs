@@ -14,16 +14,16 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 public sealed class KnownAppConnections
 {
     private readonly Dictionary<Guid, string> _apps;
-    private readonly Dictionary<Guid, DictorTarget> _dictorTargets;
+    private readonly Dictionary<Guid, AppTarget> _targets;
     private readonly HashSet<Guid> _namesFrom;
     private readonly HashSet<Guid> _own;
 
-    private KnownAppConnections(Dictionary<Guid, string> apps, Dictionary<Guid, DictorTarget> dictorTargets, HashSet<Guid> namesFrom, HashSet<Guid> own)
+    private KnownAppConnections(Dictionary<Guid, string> apps, Dictionary<Guid, AppTarget> targets, HashSet<Guid> namesFrom, HashSet<Guid> own)
     {
         _own = own;
         _namesFrom = namesFrom;
         _apps = apps;
-        _dictorTargets = dictorTargets;
+        _targets = targets;
     }
 
     public static KnownAppConnections None { get; } = new([], [], [], []);
@@ -32,7 +32,7 @@ public sealed class KnownAppConnections
     public static KnownAppConnections From(IEnumerable<McpClientConnectionSummary> connections)
     {
         var apps = new Dictionary<Guid, string>();
-        var dictorTargets = new Dictionary<Guid, DictorTarget>();
+        var targets = new Dictionary<Guid, AppTarget>();
         var namesFrom = new HashSet<Guid>();
         var own = new HashSet<Guid>();
         foreach (var connection in connections)
@@ -54,20 +54,27 @@ public sealed class KnownAppConnections
                 }
             }
 
-            if (app.Name == RatioKnownApps.Dictor && own.Contains(connection.Id) && DictorWebBase.Of(connection.BaseUrl) is { } webBase)
+            if (app.Name is RatioKnownApps.Dictor or RatioKnownApps.Auditus && own.Contains(connection.Id)
+                && AppWebBase.Of(connection.BaseUrl) is { } webBase)
             {
-                dictorTargets[connection.Id] = new DictorTarget(connection.Id, connection.BaseUrl, webBase);
+                targets[connection.Id] = new AppTarget(connection.Id, app.ServerName, connection.BaseUrl, webBase);
             }
         }
 
-        return new KnownAppConnections(apps, dictorTargets, namesFrom, own);
+        return new KnownAppConnections(apps, targets, namesFrom, own);
     }
 
     /// <summary>The known app of the connection, or null.</summary>
     public string? AppOf(Guid connectionId) => _apps.GetValueOrDefault(connectionId);
 
-    /// <summary>A Dictor connection a setup made with a web address (<see cref="DictorWebBase"/>), or null.</summary>
-    public DictorTarget? DictorTargetOf(Guid connectionId) => _dictorTargets.GetValueOrDefault(connectionId);
+    /// <summary>A Dictor connection a setup made with a web address (<see cref="AppWebBase"/>), or null.</summary>
+    public AppTarget? DictorTargetOf(Guid connectionId) => TargetOf(connectionId, RatioKnownApps.Dictor);
+
+    /// <summary>An Auditus connection a setup made with a web address (<see cref="AppWebBase"/>), or null.</summary>
+    public AppTarget? AuditusTargetOf(Guid connectionId) => TargetOf(connectionId, RatioKnownApps.Auditus);
+
+    private AppTarget? TargetOf(Guid connectionId, string app) =>
+        AppOf(connectionId) == app ? _targets.GetValueOrDefault(connectionId) : null;
 
     /// <summary>True for a connection a setup made as one of Ratio's apps, whatever the other side reports otherwise.</summary>
     public bool MadeOwn(Guid connectionId) => _own.Contains(connectionId);

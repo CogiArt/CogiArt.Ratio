@@ -8,6 +8,7 @@
  * card buttons stay blocked after a card moved, how long after a card ran out its run is read again, and the problem code of a request
  * refused because a card waits.
  */
+import { AppPage } from '../models/runs/app-page.interface';
 import { HEARD_SEGMENT_KIND } from './heard.constants';
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from './settings-sections.constants';
 
@@ -148,6 +149,11 @@ export const DICTOR_ORDER_PATH_PREFIX = '/orders/';
 /** Under which the page that shows several apps has Dictor. */
 export const FRAME_DICTOR_BASE = '/dictor';
 /** The name under which that page's chat window asks the main window for an order. */
+export const AUDITUS_NOTE_PATH_PREFIX = '/notes/';
+export const FRAME_AUDITUS_BASE = '/auditus';
+export const AUDITUS_NOTE_PATH_PATTERN = /^\/notes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const NOTE_KEYS = { title: 'ratio.note.title', button: 'ratio.note.switch', link: 'ratio.note.link' } as const;
+export const FRAME_CHAT_NOTE_PAGE = 'note';
 export const FRAME_CHAT_ORDER_PAGE = 'order';
 export const DRAFT_NOT_OPENED_KEY = 'ratio.draft.not-opened-unsaved';
 
@@ -231,3 +237,16 @@ export const HTTP_CONFLICT = 409;
 export const HTTP_SERVER_ERROR = 500;
 export const CHAT_EMPTY_KEY = 'ratio.chat.empty';
 export const CHAT_TITLE_KEY = 'ratio.chat.title';
+
+export const DICTOR_ORDER_PAGE: AppPage = {
+  prefix: DICTOR_ORDER_PATH_PREFIX,
+  pattern: DICTOR_ORDER_PATH_PATTERN,
+  frameBase: FRAME_DICTOR_BASE,
+  chatPage: FRAME_CHAT_ORDER_PAGE,
+};
+export const AUDITUS_NOTE_PAGE: AppPage = {
+  prefix: AUDITUS_NOTE_PATH_PREFIX,
+  pattern: AUDITUS_NOTE_PATH_PATTERN,
+  frameBase: FRAME_AUDITUS_BASE,
+  chatPage: FRAME_CHAT_NOTE_PAGE,
+};

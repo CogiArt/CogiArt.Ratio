@@ -417,20 +417,22 @@ public sealed class OrchestrationService(
 
     private async Task<RunView> WithCurrentDraftsAsync(RunView view, CancellationToken cancellationToken)
     {
-        if (view.Drafts.All(note => note.Target is null))
+        if (view.Drafts.All(note => note.Target is null) && view.ReadNotes.All(note => note.Target is null))
         {
             return view;
         }
 
+        IReadOnlyList<McpClientConnectionSummary> stored = [];
         try
         {
-            return view with { Drafts = DraftNotes.Current(view.Drafts, await connections.ListAsync(cancellationToken)) };
+            stored = await connections.ListAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning("Orchestration run {RunId}: the connections could not be read ({ExceptionType})", view.Id, exception.GetType().Name);
-            return view with { Drafts = DraftNotes.Current(view.Drafts, []) };
         }
+
+        return view with { Drafts = DraftNotes.Current(view.Drafts, stored), ReadNotes = DraftNotes.Current(view.ReadNotes, stored) };
     }
 
     private async Task<RunView> CurrentAsync(RunView view, CancellationToken cancellationToken)
