@@ -7,15 +7,15 @@ using CogiArt.Ratio.Api.Application.Orchestration;
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
-/// The later corrections of one conversation. A value the code read and a later message takes back is disputed; the code does not
-/// read the new one. It comes from the model alone, only when it differs from what the code read and, where it is a name or a
-/// town, stands in the words from the correction on. Otherwise the field stays empty.
+/// What a conversation says later than the values the code read. A name or town the model gives that differs from the code's and
+/// stands in a later message replaces it, with or without a signal word. A value a message takes back is disputed: its field
+/// takes the model's new value or stays empty. The code never reads the new value itself, so without the model's answer only
+/// what a signal word or the old value beside a «not» takes back goes; a new value said plainly stays unseen.
 /// </summary>
 internal sealed partial class AboutMeCorrections
 {
     private readonly IReadOnlyList<RunMessageView> _messages;
     private readonly AboutMeValues _found;
-    private readonly List<int> _corrections = [];
     private readonly Dictionary<AboutMeKind, int> _withdrawn = [];
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
@@ -67,10 +67,11 @@ internal sealed partial class AboutMeCorrections
         };
     }
 
+    // Name and town are words of the person, so a later one shows itself. A choice as «male» does not: it needs the withdrawal.
     private bool Superseded(AboutMeKind kind, HashSet<string> read, string? model) =>
         _withdrawn.ContainsKey(kind)
-        || (model is not null && !read.Contains(model) && _found.FirstGiven(kind) is { } given
-            && _corrections.Any(index => index > given && Says(AboutMePrefillReader.Speech(_messages[index]), model)));
+        || (kind is AboutMeKind.CallName or AboutMeKind.HomeTown && read.Count > 0 && model is not null && !read.Contains(model)
+            && SaidFrom(kind, model));
 
     private string? Newer(AboutMeKind kind, HashSet<string> read, string? model, bool spoken)
     {
@@ -82,9 +83,9 @@ internal sealed partial class AboutMeCorrections
         return !spoken || SaidFrom(kind, model) ? model : null;
     }
 
-    // In the words from the correction on, or from the start where only the model tells of one.
+    // In the words from the withdrawal on, else in those after the message the code first read.
     private bool SaidFrom(AboutMeKind kind, string value) => _messages
-        .Skip(_withdrawn.TryGetValue(kind, out var withdrawn) ? withdrawn : _corrections.FirstOrDefault())
+        .Skip(_withdrawn.TryGetValue(kind, out var withdrawn) ? withdrawn : _found.FirstGiven(kind) + 1 ?? 0)
         .Any(message => Says(AboutMePrefillReader.Speech(message), value));
 
     private void Read(int index, string speech)
@@ -99,7 +100,7 @@ internal sealed partial class AboutMeCorrections
             return;
         }
 
-        _corrections.Add(index);
+
         if (TownWords().IsMatch(speech))
         {
             named.Add(AboutMeKind.HomeTown);
@@ -149,7 +150,7 @@ internal sealed partial class AboutMeCorrections
     private static bool Says(string speech, string value) => Regex.IsMatch(
         speech, @"(?<![\p{L}\p{N}])" + Regex.Escape(value) + @"(?![\p{L}\p{N}])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"^\W*(?:nein|nee|nei|doch nicht)\b|\b(?:sondern|umgezogen)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\W*(?:nein|nee|nei|doch nicht)\b|\bumgezogen\b", RegexOptions.IgnoreCase)]
     private static partial Regex Marker();
 
     [GeneratedRegex(@"^\W*falsch\b|\b(?:ich meinte|stimmt nicht|(?:ist|war) falsch|korrektur)\b", RegexOptions.IgnoreCase)]

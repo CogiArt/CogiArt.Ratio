@@ -128,6 +128,39 @@ public class AboutMeCorrectionTests
         prefill.CallName.ShouldBe("Beni");
     }
 
+    [TestCase("Ich wohne jetzt in Thun.")]
+    [TestCase("Inzwischen bin ich in Thun daheim.")]
+    public void A_new_town_said_without_any_signal_word_replaces_the_old_place(string said)
+    {
+        var model = AboutMePrefill.Empty with { PostalCode = "3400", HomeTown = "Thun", Country = "Schweiz" };
+
+        var prefill = AboutMePrefillReader.Read(Town(said), [], model);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((null, "Thun", null));
+    }
+
+    [Test]
+    public void A_new_name_said_without_any_signal_word_replaces_the_old_one()
+    {
+        var model = AboutMePrefill.Empty with { CallName = "Beni" };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(NameQuestion), Owner("Mira"), Assistant(JobQuestion), Owner("Sag doch Beni zu mir.")], [], model);
+
+        prefill.CallName.ShouldBe("Beni");
+    }
+
+    [TestCase("Ich arbeite in Thun.")]
+    [TestCase("Meine Tochter wohnt in Thun.")]
+    public void Another_town_the_model_does_not_take_as_home_leaves_the_place(string said)
+    {
+        var model = AboutMePrefill.Empty with { HomeTown = "Beispielwil" };
+
+        var prefill = AboutMePrefillReader.Read(Town(said), [], model);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe(("3400", "Beispielwil", "Schweiz"));
+    }
+
     [Test]
     public void Two_work_places_are_joined_so_that_the_card_can_save_them()
     {
