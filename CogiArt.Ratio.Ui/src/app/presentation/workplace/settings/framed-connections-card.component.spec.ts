@@ -243,6 +243,28 @@ describe('the connections card inside a frame', () => {
     area.remove();
   });
 
+  it('leaves the place alone when the pressed command is gone by the time the list is there', () => {
+    const area = placed(() => (listOf('c1') ? 500 : listOf('c2') ? 550 : 500));
+    press('[data-connection="c2"] .connection-tools');
+    TestBed.tick();
+    element().querySelector('[data-connection="c2"] .connection-tools')!.remove();
+
+    answer('GET', '/c2/tools', tools);
+    TestBed.tick();
+
+    expect(area.scrollTop).toBe(600);
+    area.remove();
+  });
+
+  it('lets a held Enter press no command', () => {
+    render(true);
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+
+    element().querySelector('.connection-test')!.dispatchEvent(held);
+
+    expect(held.defaultPrevented).toBe(true);
+  });
+
   it.each([
     ['corrects the place again once the new list is there', false, 650],
     ['leaves the place alone once the owner has scrolled', true, 40],

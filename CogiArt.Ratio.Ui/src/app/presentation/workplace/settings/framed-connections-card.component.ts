@@ -5,7 +5,7 @@
  * any part of a token or an address. Here a connection is checked, its tools are shown and read again, and it or one tool is switched
  * off. Everything else (switching on, adding, name, address, token, delete) is done on Ratio's own page. A switched off connection is
  * not checked from here. While a write is on its way the commands only say that they are unavailable, so the pressed one keeps
- * the focus and Escape still reaches the card. Switching off asks first, in the card itself, because switching on again is not possible here; the
+ * the focus and Escape still reaches the card; a held Enter presses nothing. Switching off asks first, in the card itself, because switching on again is not possible here; the
  * question goes when what it asks about turns out to be off already. Opening or closing tools keeps the pressed command where it
  * was, also when a list above it closes. After a check the focus returns to its command, or to the
  * tools command of the connection when that one is gone. When the list cannot be read, the card holds only the sentence that says where it is managed, and a focus that was in the card
@@ -22,7 +22,7 @@ import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, OnInit, afterNextRender, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { KC_API_BASE, KcIconCommandDirective, safeWebAddress } from '@cogiart/common/core';
+import { KC_API_BASE, KcIconCommandDirective, KcRefuseHeldKeyDirective, safeWebAddress } from '@cogiart/common/core';
 import { KC_FRAME_OUTSIDE, KcOwnPageNoteComponent, KcSettingsCardComponent } from '@cogiart/common/frame';
 import { DataMcpClientService, MCP_CLIENT_ICONS, MCP_CLIENT_OTHER_STATUS_KEY, MCP_CLIENT_POLICY_KEYS, MCP_CLIENT_STATUS_KEYS, McpClientConnection, McpClientConnectionStatus, McpClientTool } from '@cogiart/common/mcp-client';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
@@ -42,6 +42,7 @@ const SCROLLING_OVERFLOWS: readonly string[] = ['auto', 'scroll'];
   styleUrl: './framed-connections-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'asking() && keepOn($event)' },
+  hostDirectives: [KcRefuseHeldKeyDirective],
 })
 export class FramedConnectionsCardComponent implements OnInit {
   readonly written = output();
@@ -125,6 +126,7 @@ export class FramedConnectionsCardComponent implements OnInit {
     if (place === null) return;
     afterNextRender(
       () => {
+        if (!place.command.isConnected) return;
         const area = place.area;
         if (place.scrolledTo !== null && area.scrollTop !== place.scrolledTo) return;
         area.scrollTop += place.command.getBoundingClientRect().top - place.top;
