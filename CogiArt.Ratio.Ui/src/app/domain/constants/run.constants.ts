@@ -79,6 +79,8 @@ export const READINESS_RECHECK_MS = 10_000;
 export const POLL_RETRIES = 3;
 export const CARD_HOLD_MS = 700;
 export const CARD_EXPIRY_REREAD_DELAY_MS = 1000;
+export const CARD_EXPIRY_RECHECK_MS = 15_000;
+export const CARD_EXPIRY_RECHECK_WINDOW_MS = 600_000;
 export const CONFIRMATION_WAITING_CODE = 'ConfirmationWaiting';
 export const EXPIRY_TIME_FORMAT = 'HH:mm';
 

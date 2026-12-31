@@ -3,7 +3,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, CARD_EXPIRY_REREAD_DELAY_MS, ERROR_BUSY_KEY, ERROR_CARD_WAITING_KEY, ERROR_FAILED_KEY, POLL_INTERVAL_MS, POLL_RETRIES, STOPPED } from '../../domain/constants/run.constants';
+import { APPROVE, AWAITING_CONFIRMATION, CARD_HOLD_MS, CARD_EXPIRY_RECHECK_MS, CARD_EXPIRY_REREAD_DELAY_MS, ERROR_BUSY_KEY, ERROR_CARD_WAITING_KEY, ERROR_FAILED_KEY, POLL_INTERVAL_MS, POLL_RETRIES, STOPPED } from '../../domain/constants/run.constants';
 import { EMPTY_RUN_MEMORY, MEMORY_LATE, MEMORY_NOT_NOTED, MEMORY_PENDING } from '../../domain/constants/memory.constants';
 import { RunMemory } from '../../domain/models/memory/run-memory.interface';
 import { activeItem, ITEM_ID, memoryItem } from '../../testing/memory-fixtures.testing';
@@ -330,7 +330,7 @@ describe('the conversation of a page', () => {
       expect(conversation.waiting()).toBe(false);
     });
 
-    it('is read only once when the server still calls it waiting', () => {
+    it('is read again at a slow pace while the server still calls it waiting, so a fast clock here does not leave it open', () => {
       vi.useFakeTimers();
       const run = expiring(1_000);
       conversation.append(run);
@@ -338,9 +338,33 @@ describe('the conversation of a page', () => {
       vi.advanceTimersByTime(1_000 + CARD_EXPIRY_REREAD_DELAY_MS);
       read(RUN_A).flush(run);
       TestBed.tick();
-      vi.advanceTimersByTime(60_000);
-
+      vi.advanceTimersByTime(CARD_EXPIRY_RECHECK_MS - 1);
       http.expectNone((request) => request.url === '/api/runs/' + RUN_A);
+      vi.advanceTimersByTime(1);
+
+      read(RUN_A).flush({ ...answeredRun(RUN_A, 1), status: STOPPED });
+
+      expect(conversation.waiting()).toBe(false);
+    });
+  });
+
+  describe('a card that runs out while the server cannot be read', () => {
+    it('is read again later, so it does not stay open', async () => {
+      vi.useFakeTimers();
+      const run = waitingRun(RUN_A, 1);
+      conversation.append({ ...run, pending: [{ ...run.pending[0], expiresUtc: new Date(Date.now() + 1_000).toISOString() }] });
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(1_000 + CARD_EXPIRY_REREAD_DELAY_MS);
+      for (let attempt = 0; attempt <= POLL_RETRIES; attempt++) {
+        read(RUN_A).flush({}, { status: 500, statusText: 'Server Error' });
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      }
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(CARD_EXPIRY_RECHECK_MS);
+
+      read(RUN_A).flush({ ...answeredRun(RUN_A, 1), status: STOPPED });
+
+      expect(conversation.waiting()).toBe(false);
     });
   });
 
