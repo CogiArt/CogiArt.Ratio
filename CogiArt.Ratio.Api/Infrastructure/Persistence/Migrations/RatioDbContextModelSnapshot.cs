@@ -756,6 +756,38 @@ namespace CogiArt.Ratio.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("llm_task_model", (string)null);
                 });
 
+            modelBuilder.Entity("CogiArt.Common.Api.Llm.Usage.LlmDailyUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<long>("Calls")
+                        .HasColumnType("bigint")
+                        .HasColumnName("calls");
+
+                    b.Property<long>("EstimatedCalls")
+                        .HasColumnType("bigint")
+                        .HasColumnName("estimated_calls");
+
+                    b.Property<long>("FailedCalls")
+                        .HasColumnType("bigint")
+                        .HasColumnName("failed_calls");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("output_tokens");
+
+                    b.HasKey("Day")
+                        .HasName("pk_llm_daily_usage");
+
+                    b.ToTable("llm_daily_usage", (string)null);
+                });
+
             modelBuilder.Entity("CogiArt.Common.Api.McpClient.Store.McpClientAppRefusal", b =>
                 {
                     b.Property<int>("OwnerId")

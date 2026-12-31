@@ -10,6 +10,7 @@ const STATUS_URL = '/api/app-link/source';
 const PREVIEW_URL = '/api/app-link/source/preview';
 const APPLY_URL = '/api/app-link/source/apply';
 const REFRESH_URL = '/api/app-link/source/refresh';
+const USAGE_TODAY = { counted: true, day: '2026-12-31', inputTokens: 0, outputTokens: 0, calls: 0, failedCalls: 0, estimatedCalls: 0 };
 const SOURCE = { sourceName: 'Example Source', sourceAddress: 'https://source.example.com/' };
 const CHECKED = '2026-12-22T16:19:24.353277Z';
 
@@ -57,7 +58,7 @@ describe('SettingsPageComponent AI providers from another app', () => {
   };
   const answerLists = async (providers: object[]): Promise<void> => {
     for (let round = 0; round < 3; round++) {
-      for (const [url, body] of [['/api/llm/providers', providers], ['/api/llm/models', []], ['/api/llm/tasks', []]] as const) {
+      for (const [url, body] of [['/api/llm/providers', providers], ['/api/llm/models', []], ['/api/llm/tasks', []], ['/api/llm/usage/today', USAGE_TODAY]] as const) {
         http
           .match((request) => request.method === 'GET' && request.url === url)
           .filter((request) => !request.cancelled)

@@ -27,6 +27,7 @@ public class RestrictedSessionRouteGuardTests
         "GET api/llm/models/sync-log",
         "GET api/llm/providers",
         "GET api/llm/tasks",
+        "GET api/llm/usage/today",
         "GET api/mcp-client/audit",
         "GET api/mcp-client/connections",
         "GET api/mcp-client/connections/{connectionId:guid}/tools",

@@ -228,7 +228,8 @@ the archive's SHA-256.
    Set the time zone there too, for example `TZ=Europe/Zurich`: the weekly reading (off until the owner turns it on) starts at
    night by the clock of the service, and the daily search for promises (also off until turned on) runs between seven and twelve
    by the same clock. Without the line the service runs in the server's zone, mostly UTC, and that night window
-   lies one to two hours later by Swiss time (from 01:00 in winter, from 02:00 in summer). An existing `ratio.env` is never
+   lies one to two hours later by Swiss time (from 01:00 in winter, from 02:00 in summer). The daily count of model calls in the AI
+   settings takes its day from the same zone. An existing `ratio.env` is never
    rewritten: add the line by hand and restart the service.
 6. `ratio-install-release <archive> <sha256>`, then put your address into `/etc/caddy/ratio-allowlist.caddy` and reload Caddy.
 7. `ratio-join-house` (above). Only an install without a house has a setup of its own: `ratio-owner --setup-link` shows its link.

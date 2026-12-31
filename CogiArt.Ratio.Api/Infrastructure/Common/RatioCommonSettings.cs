@@ -48,6 +48,7 @@ public static class RatioCommonSettings
         RatioSpeechSettings.Bind(configuration, options.Speech);
 
         options.Llm.Enabled = true;
+        options.Llm.CountDailyUsage = true;
         options.Llm.SecretPurpose = DataProtectionSetup.LlmSecretPurpose;
         options.Llm.Tasks = RatioLlmTasks.All;
 

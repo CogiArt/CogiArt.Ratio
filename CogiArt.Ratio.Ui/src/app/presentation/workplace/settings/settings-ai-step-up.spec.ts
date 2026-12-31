@@ -12,6 +12,7 @@ import { ratioTestProviders } from '../../../testing/ratio-test-providers.testin
 import { SettingsPageComponent } from './settings-page.component';
 
 const PROVIDERS_URL = '/api/llm/providers';
+const USAGE_TODAY = { counted: true, day: '2026-12-31', inputTokens: 0, outputTokens: 0, calls: 0, failedCalls: 0, estimatedCalls: 0 };
 const PROVIDER = {
   providerId: 'example',
   providerName: 'Example',
@@ -58,11 +59,11 @@ describe('SettingsPageComponent AI provider changes that need a fresh sign-in', 
     document.body.appendChild(fixture.nativeElement);
     await settle();
     for (let round = 0; round < 3; round++) {
-      for (const [url, body] of [[PROVIDERS_URL, [PROVIDER]], ['/api/llm/models', []], ['/api/llm/tasks', []]] as const) {
+      for (const [url, body] of [[PROVIDERS_URL, [PROVIDER]], ['/api/llm/models', []], ['/api/llm/tasks', []], ['/api/llm/usage/today', USAGE_TODAY]] as const) {
         http
           .match((request) => request.method === 'GET' && request.url === url)
           .filter((request) => !request.cancelled)
-          .forEach((request) => request.flush([...body]));
+          .forEach((request) => request.flush(structuredClone(body) as object));
       }
       await settle();
     }

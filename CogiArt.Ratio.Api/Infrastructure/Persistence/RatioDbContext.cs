@@ -22,7 +22,7 @@ public sealed class RatioDbContext(DbContextOptions<RatioDbContext> options) : D
 {
     public const CogiArtCommonAreas Areas =
         CogiArtCommonAreas.Llm | CogiArtCommonAreas.Auth | CogiArtCommonAreas.McpClient | CogiArtCommonAreas.AppLinkLinked
-        | CogiArtCommonAreas.SignInLinked | CogiArtCommonAreas.OwnerNotices;
+        | CogiArtCommonAreas.SignInLinked | CogiArtCommonAreas.OwnerNotices | CogiArtCommonAreas.LlmDailyUsage;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

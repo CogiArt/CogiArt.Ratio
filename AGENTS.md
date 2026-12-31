@@ -140,7 +140,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 | Area | State | Notes |
 | --- | --- | --- |
 | Preferences (theme, language) | on | UI languages de, en, fr, it |
-| LLM | on | own keys (purpose `CogiArt.Ratio.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass` |
+| LLM | on | own keys (purpose `CogiArt.Ratio.Llm.Keys.v1`), tasks `orchestration`, `summary` and `memory-pass`; daily count of model calls on (`llm_daily_usage`: date and numbers only, day of the server's time zone, `LlmDailyUsageApiTests`) |
 | Auth (owner sign-in) | on | required by McpClient; local mode: password, authenticator optional |
 | McpClient | on | purpose `CogiArt.Ratio.McpClient.Tokens.v1`, no https host |
 | Speech | on | recognition and voice through Klacks.Stt on this PC by default; a cloud recognition model sends the recordings away (the owner's own choice, or a linked source's settings, each only with the owner's permission for that provider and host, see "Recordings and shared speech settings"), so "local only" does not hold for it; `AreaSwitchTests` pins the area, the local client and merged post-processing, not the choice of model (the microphone of the shared bar; merged post-processing with the task `speech-postprocess`, never the default model; address `Speech:LocalSttUrl`, key `Speech:ApiKey`; the Permissions-Policy allows the microphone for `self`, `SecurityHeadersTests`) |
