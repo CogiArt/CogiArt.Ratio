@@ -231,8 +231,7 @@
       {"ratio": "Was machst du beruflich, oder was hast du früher gemacht?"},
       {"person": "Ich wohne jetzt in Thun."}
     ],
-    "expected": {"homeTown": ["Thun"]},
-    "cardLimit": ["postalCode"]
+    "expected": {"homeTown": ["Thun"]}
   },
   {
     "id": "nothing-small-talk",
