@@ -206,4 +206,57 @@ describe('the connections card inside a frame', () => {
     expect(element().querySelector('.connection-off')).toBeNull();
     expect(element().querySelector('.connection-refresh')).toBeNull();
   });
+
+  const two = [
+    { id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok' },
+    { id: 'c2', name: 'Notebook', enabled: true, lastStatus: 'Ok' },
+  ];
+  /** A scrolling area around the card (with one that only may scroll in between), and a tools command of the second connection whose place the given layout decides. */
+  const placed = (top: () => number): HTMLElement => {
+    TestBed.configureTestingModule({ imports: [FramedConnectionsCardComponent], providers: [...ratioTestProviders()] });
+    fixture = TestBed.createComponent(FramedConnectionsCardComponent);
+    const area = document.createElement('div');
+    area.style.overflowY = 'auto';
+    Object.defineProperties(area, { scrollTop: { writable: true, value: 600 }, scrollHeight: { value: 2000 }, clientHeight: { value: 900 } });
+    const inner = document.createElement('div');
+    inner.style.overflowY = 'auto';
+    inner.append(element());
+    area.append(inner);
+    document.body.append(area);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    answer('GET', '/mcp-client/connections', two);
+    press('[data-connection="c1"] .connection-tools');
+    answer('GET', '/c1/tools', tools);
+    element().querySelector<HTMLElement>('[data-connection="c2"] .connection-tools')!.getBoundingClientRect = () => ({ top: top() }) as DOMRect;
+    return area;
+  };
+  const listOf = (id: string): boolean => element().querySelector(`[data-connection="${id}"] .connection-tool-list`) !== null;
+
+  it('keeps the pressed command in its place when a list above it closes', () => {
+    const area = placed(() => (listOf('c1') ? 500 : 200));
+
+    press('[data-connection="c2"] .connection-tools');
+    TestBed.tick();
+
+    expect(area.scrollTop).toBe(300);
+    area.remove();
+  });
+
+  it.each([
+    ['corrects the place again once the new list is there', false, 650],
+    ['leaves the place alone once the owner has scrolled', true, 40],
+  ])('%s', (_, scrolls, expected) => {
+    const area = placed(() => (listOf('c1') ? 500 : listOf('c2') ? 550 : 500));
+    press('[data-connection="c2"] .connection-tools');
+    TestBed.tick();
+    if (scrolls) area.scrollTop = 40;
+
+    answer('GET', '/c2/tools', tools);
+    TestBed.tick();
+
+    expect(area.scrollTop).toBe(expected);
+    area.remove();
+  });
+
 });

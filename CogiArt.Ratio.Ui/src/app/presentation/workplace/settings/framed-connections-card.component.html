@@ -17,7 +17,7 @@
                   <fa-icon [icon]="icons.test" aria-hidden="true" />
                 </button>
               }
-              <button kcIconCommand type="button" class="connection-tools" [attr.aria-expanded]="openId() === connection.id" [label]="'mcp-client.tools-label' | translate: { name: connection.name }" (click)="toggleTools(connection.id)">
+              <button kcIconCommand type="button" class="connection-tools" [attr.aria-expanded]="openId() === connection.id" [label]="'mcp-client.tools-label' | translate: { name: connection.name }" (click)="toggleTools(connection.id, $event)">
                 <fa-icon [icon]="icons.tools" aria-hidden="true" />
               </button>
               @if (connection.enabled) {

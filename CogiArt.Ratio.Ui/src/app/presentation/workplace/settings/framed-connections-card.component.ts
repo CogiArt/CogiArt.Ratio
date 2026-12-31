@@ -5,7 +5,8 @@
  * any part of a token or an address. Here a connection is checked, its tools are shown and read again, and it or one tool is switched
  * off. Everything else (switching on, adding, name, address, token, delete) is done on Ratio's own page. A switched off connection is
  * not checked from here. Switching off asks first, in the card itself, because switching on again is not possible here; the
- * question goes when what it asks about turns out to be off already. After a check the focus returns to its command, or to the
+ * question goes when what it asks about turns out to be off already. Opening or closing tools keeps the pressed command where it
+ * was, also when a list above it closes. After a check the focus returns to its command, or to the
  * tools command of the connection when that one is gone. When the list cannot be read, the card holds only the sentence that says where it is managed.
  * @param connections - The connections; null before they are read and when reading failed
  * @param openId - The connection whose tools are shown, or null
@@ -26,7 +27,10 @@ import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { TranslateModule } from '@ngx-translate/core';
 import { catchError, Observable, of, tap } from 'rxjs';
 import { connectionOffRoute, toolOffRoute } from '../../../domain/constants/connection-switch.constants';
+import { KeptPlace } from './kept-place.interface';
 import { SwitchOffQuestion } from './switch-off-question.interface';
+
+const SCROLLING_OVERFLOWS: readonly string[] = ['auto', 'scroll'];
 
 @Component({
   selector: 'ratio-framed-connections-card',
@@ -48,6 +52,7 @@ export class FramedConnectionsCardComponent implements OnInit {
   protected readonly toolOffRoute = toolOffRoute;
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);
+  private place: KeptPlace | null = null;
   private readonly data = inject(DataMcpClientService);
   private readonly http = inject(HttpClient);
   private readonly apiBase = inject(KC_API_BASE);
@@ -64,7 +69,8 @@ export class FramedConnectionsCardComponent implements OnInit {
     this.readConnections();
   }
 
-  protected toggleTools(connectionId: string): void {
+  protected toggleTools(connectionId: string, event: Event): void {
+    this.keepPlace(event.currentTarget as HTMLElement);
     const open = this.openId() === connectionId ? null : connectionId;
     this.openId.set(open);
     this.asking.set(null);
@@ -100,6 +106,36 @@ export class FramedConnectionsCardComponent implements OnInit {
     this.asking.set(null);
     this.focusNext(() => tools ?? null);
     this.write(this.http.post(this.apiBase + asked.route, null).pipe(tap(() => this.switchedOff.emit())));
+  }
+
+  /** A list that closes above the pressed command moves it, so the page scrolls by as much once the rows are drawn. */
+  private keepPlace(command: HTMLElement): void {
+    const top = command.getBoundingClientRect().top;
+    this.place = { command, area: this.scrollingArea(command), top, scrolledTo: null };
+    this.restorePlace();
+  }
+
+  /** Once more when the new list is there; a page the owner has scrolled since stays where it is. */
+  private restorePlace(): void {
+    const place = this.place;
+    if (place === null) return;
+    afterNextRender(
+      () => {
+        const area = place.area;
+        if (place.scrolledTo !== null && area.scrollTop !== place.scrolledTo) return;
+        area.scrollTop += place.command.getBoundingClientRect().top - place.top;
+        place.scrolledTo = area.scrollTop;
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private scrollingArea(command: HTMLElement): Element {
+    for (let element = command.parentElement; element !== null; element = element.parentElement) {
+      const overflows = element.scrollHeight > element.clientHeight;
+      if (overflows && SCROLLING_OVERFLOWS.includes(this.window?.getComputedStyle(element).overflowY ?? '')) return element;
+    }
+    return this.document.documentElement;
   }
 
   private focusNext(find: () => HTMLElement | null): void {
@@ -165,6 +201,8 @@ export class FramedConnectionsCardComponent implements OnInit {
         if (this.openId() !== connectionId) return;
         this.dropQuestion((id) => list?.some((tool) => tool.id === id && tool.policy === 'Off') ?? false);
         this.tools.set(list);
+        this.restorePlace();
+        this.place = null;
         if (command) this.holdFocus(command);
       });
   }
