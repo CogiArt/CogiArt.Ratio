@@ -375,6 +375,7 @@
   "ratio.memory.page.title": "Gedächtnis",
   "ratio.memory.page.waiting": "Vorschläge",
   "ratio.memory.page.withdrawn": "Zurückgenommen",
+  "ratio.memory.pasted-entry": "Enthält eingefügten Text",
   "ratio.memory.pasted-keywords-skipped": "Eingefügter Text nannte bekannte Projekte oder Entscheide. Ich habe sie nicht verwendet, weil nur deine eigenen Worte auswählen.",
   "ratio.memory.promises.explanation": "Ist das eingeschaltet, schickt Ratio höchstens einmal am Tag, zwischen sieben und zwölf Uhr, deine neuen eigenen Nachrichten noch einmal an das KI-Modell, das für das Gedächtnis eingestellt ist. Jede Nachricht geht einzeln und ganz. Ratio sucht darin, was du zugesagt oder dir fest vorgenommen hast, und zeigt es unter «Noch offen». Gelesen wird nur, was du seit dem Einschalten geschrieben hast. Eingefügter Text, Gehörtes aus dem Gespräch, Antworten und Mails gehen nicht mit. Sehr lange Nachrichten lässt Ratio aus.",
   "ratio.memory.promises.halted": "Ratio sucht im Moment nicht weiter, weil zu viele Zeilen keine Zusagen waren. Schalte die Suche wieder ein, wenn du es noch einmal versuchen möchtest.",

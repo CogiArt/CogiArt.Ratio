@@ -59,6 +59,9 @@
   @if (onPage() && !editing() && item().keywords.length > 0) {
     <p class="ratio-memory-hint">{{ 'ratio.memory.keywords.label' | translate }} · {{ keywordLine() }}</p>
   }
+  @if (onPage() && pasted()) {
+    <p class="ratio-memory-hint">{{ 'ratio.memory.pasted-entry' | translate }}</p>
+  }
   @if (undo() && active()) {
     <p class="ratio-memory-hint ratio-memory-goes-along">{{ goesAlongKey() | translate }}</p>
   }

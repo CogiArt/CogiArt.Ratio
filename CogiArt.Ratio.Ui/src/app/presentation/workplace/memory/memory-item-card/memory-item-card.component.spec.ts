@@ -111,6 +111,14 @@ describe('MemoryItemCardComponent', () => {
     expectWithdraw(ITEM_ID, [edited]).flush(memoryOverview([memoryItem({ status: 'Withdrawn' })]));
   });
 
+  it.each([
+    ['PastedByCommand', true],
+    ['Proposed', false],
+    ['OwnerCommand', false],
+  ] as const)('says on the page whether the entry holds pasted text (%s)', (origin, said) => {
+    expect(render(memoryItem({ origin })).element.textContent?.includes('ratio.memory.pasted-entry')).toBe(said);
+  });
+
   it('cancels the pending request when the card is destroyed', () => {
     const { fixture, element } = render(memoryItem(), true);
     (element.querySelector('.ratio-memory-withdraw') as HTMLButtonElement).click();

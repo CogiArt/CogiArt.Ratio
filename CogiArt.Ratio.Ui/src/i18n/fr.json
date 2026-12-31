@@ -375,6 +375,7 @@
   "ratio.memory.page.title": "Mémoire",
   "ratio.memory.page.waiting": "Propositions",
   "ratio.memory.page.withdrawn": "Retirées",
+  "ratio.memory.pasted-entry": "Contient du texte collé",
   "ratio.memory.pasted-keywords-skipped": "Le texte collé nommait des projets ou des décisions que je connais. Je ne les ai pas utilisés, car seuls vos propres mots les choisissent.",
   "ratio.memory.promises.explanation": "Quand c’est activé, Ratio envoie une fois de plus vos nouveaux messages personnels, au plus une fois par jour, entre sept et douze heures, au modèle d’IA réglé pour la mémoire. Chaque message part seul et en entier. Ratio y cherche ce que vous avez promis ou fermement décidé de faire, et le montre sous « Encore ouvert ». Seul ce que vous avez écrit depuis l’activation est lu. Le texte collé, ce qui a été entendu dans la conversation, les réponses et les e-mails ne partent pas. Ratio laisse de côté les messages très longs.",
   "ratio.memory.promises.halted": "Ratio ne cherche plus pour le moment, parce que trop de lignes n’étaient pas des promesses. Réactivez la recherche si vous voulez essayer encore une fois.",

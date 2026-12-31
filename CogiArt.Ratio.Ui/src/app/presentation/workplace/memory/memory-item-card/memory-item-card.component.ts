@@ -30,7 +30,7 @@ import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/fr
 import { TranslateModule } from '@ngx-translate/core';
 import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
-import { ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, RUN_CARD_ID_PREFIX } from '../../../../domain/constants/memory.constants';
+import { ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, ORIGIN_PASTED, OWNER_FACT_KEY, MemoryKind, RUN_CARD_ID_PREFIX } from '../../../../domain/constants/memory.constants';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
 import { MemoryItemChangedError } from '../../../../application/memory/memory-item-changed.error';
@@ -84,6 +84,7 @@ export class MemoryItemCardComponent {
   readonly kindKeys = MEMORY_KIND_KEYS;
   private readonly language = uiLanguage();
   readonly active = computed(() => this.item().status === ITEM_ACTIVE);
+  readonly pasted = computed(() => this.item().origin === ORIGIN_PASTED);
   readonly goesAlongKey = computed(() => goesAlongKey([this.item().kind]));
   readonly kindKey = computed(() => (this.item().isFact ? OWNER_FACT_KEY : MEMORY_KIND_KEYS[this.item().kind]));
   readonly keywordLine = computed(() => joinKeywords(this.item().keywords));

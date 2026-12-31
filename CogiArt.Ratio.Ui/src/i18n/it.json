@@ -375,6 +375,7 @@
   "ratio.memory.page.title": "Memoria",
   "ratio.memory.page.waiting": "Proposte",
   "ratio.memory.page.withdrawn": "Ritirate",
+  "ratio.memory.pasted-entry": "Contiene testo incollato",
   "ratio.memory.pasted-keywords-skipped": "Il testo incollato nominava progetti o decisioni che conosco. Non li ho usati, perché li scelgono solo le tue parole.",
   "ratio.memory.promises.explanation": "Quando è attiva, Ratio invia ancora una volta i tuoi nuovi messaggi, al massimo una volta al giorno, tra le sette e le dodici, al modello di IA impostato per la memoria. Ogni messaggio parte da solo e per intero. Ratio vi cerca ciò che hai promesso o ti sei fermamente proposto, e lo mostra sotto «Ancora aperto». Viene letto solo ciò che hai scritto dopo l’attivazione. Testo incollato, ciò che è stato sentito nella conversazione, risposte e e-mail non partono. Ratio tralascia i messaggi molto lunghi.",
   "ratio.memory.promises.halted": "Per ora Ratio non cerca più, perché troppe righe non erano promesse. Riattiva la ricerca se vuoi riprovare.",

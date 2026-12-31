@@ -375,6 +375,7 @@
   "ratio.memory.page.title": "Memory",
   "ratio.memory.page.waiting": "Proposals",
   "ratio.memory.page.withdrawn": "Withdrawn",
+  "ratio.memory.pasted-entry": "Contains pasted text",
   "ratio.memory.pasted-keywords-skipped": "Pasted text named projects or decisions I know. I did not use them, because only your own words select them.",
   "ratio.memory.promises.explanation": "While this is on, Ratio sends your new own messages once more, at most once a day, between seven and twelve o’clock, to the AI model set up for the memory. Each message goes on its own and whole. In it Ratio looks for what you have promised or firmly resolved to do, and shows it under “Still open”. Only what you have written since you switched it on is read. Pasted text, what was heard in the spoken conversation, answers and mails do not go along. Ratio leaves out very long messages.",
   "ratio.memory.promises.halted": "Ratio is not searching any further for now, because too many lines were not promises. Switch the search on again if you want to try once more.",
