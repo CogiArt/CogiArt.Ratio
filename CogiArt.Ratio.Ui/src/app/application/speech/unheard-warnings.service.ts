@@ -10,6 +10,7 @@
  * nothing of a warning that was not heard before.
  * @param runs - The ids of the runs with a warning that was not heard
  * @param readable - The voice is ready, so a click can read the warning
+ * @param microphoneOpen - This window or another one records, so nothing may start to speak
  */
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -33,10 +34,11 @@ export class UnheardWarningsService {
   private readonly translator = inject(TranslateService);
   private readonly otherRecordings = inject(OtherRecordingsService);
   private readonly unheard = signal<ReadonlySet<string>>(new Set());
-  private recordsHere: () => boolean = () => false;
+  private readonly recordsHere = signal<() => boolean>(() => false);
 
   readonly runs = this.unheard.asReadonly();
   readonly readable = computed(() => this.output.status()?.ready === true);
+  readonly microphoneOpen = computed(() => this.recordsHere()() || this.otherRecordings.active());
 
   constructor() {
     inject(VoiceAnnouncementService);
@@ -61,7 +63,7 @@ export class UnheardWarningsService {
 
   /** The window that records tells how to ask whether its recording is idle. */
   watchRecording(records: () => boolean): void {
-    this.recordsHere = records;
+    this.recordsHere.set(records);
   }
 
   missed(runId: string): void {
@@ -81,7 +83,7 @@ export class UnheardWarningsService {
       this.output.stop();
       return;
     }
-    if (this.recordsHere() || this.otherRecordings.active()) return;
+    if (this.microphoneOpen()) return;
     const language = this.translator.currentLang || navigator.language;
     const words = spokenWarnings(unsaidWarningLines(run, NOTHING_SAID), (key, params) => this.translator.instant(key, params) as string, language);
     this.output.read(UNHEARD_WARNING_READ_KEY + run.id, words.join(' '), CLICKED);

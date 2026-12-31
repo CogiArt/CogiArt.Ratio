@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -13,6 +14,7 @@ import { conversationChannelProvider, fakeConversationChannel } from '../../../t
 import { fakeSpeechOutput, speechOutputProvider } from '../../../testing/fake-speech-output.testing';
 import { ratioTestProviders } from '../../../testing/ratio-test-providers.testing';
 import { answeredRun, CARD_A, RUN_A, RUN_B, waitingRun } from '../../../testing/run-fixtures.testing';
+import { OTHER_RECORDING_TIMEOUT_MS } from '../../../domain/constants/voice.constants';
 import { officialWarning, warningLine } from '../../../testing/warning-fixtures.testing';
 import { ConversationLogComponent } from './conversation-log.component';
 
@@ -72,6 +74,50 @@ describe('a warning nobody heard, in the conversation', () => {
     channel.warningPlayed.next(RUN_A);
     show();
     expect(hints(element)).toEqual([]);
+  });
+
+  it('locks the button while a microphone is open, in another window or in this one, and frees it again', () => {
+    vi.useFakeTimers();
+    try {
+      const { channel, conversation, element, show } = render();
+      const recorder = '11111111-1111-4111-8111-111111111111';
+      const locked = (): boolean | undefined => {
+        show();
+        return button(element)?.disabled;
+      };
+      conversation.append({ ...answeredRun(RUN_A, 1, 'See above.'), calls });
+      channel.warningUnheard.next(RUN_A);
+      expect(locked()).toBe(false);
+
+      channel.recordingStarted.next(recorder);
+      expect(locked()).toBe(true);
+      channel.recordingEnded.next(recorder);
+      expect(locked()).toBe(false);
+
+      channel.recordingStarted.next(recorder);
+      expect(locked()).toBe(true);
+      vi.advanceTimersByTime(OTHER_RECORDING_TIMEOUT_MS);
+      expect(locked()).toBe(false);
+
+      const here = signal(false);
+      TestBed.inject(UnheardWarningsService).watchRecording(here);
+      expect(locked()).toBe(false);
+      here.set(true);
+      expect(locked()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never locks the button that stops the reading', () => {
+    const { channel, conversation, element, output, show } = render();
+    conversation.append({ ...answeredRun(RUN_A, 1, 'See above.'), calls });
+    channel.warningUnheard.next(RUN_A);
+    channel.recordingStarted.next('11111111-1111-4111-8111-111111111111');
+    output.readingKey.set('ratio-unheard-warning:' + RUN_A);
+    show();
+
+    expect(button(element)?.disabled).toBe(false);
   });
 
   it('shows nothing while spoken replies are off', () => {
