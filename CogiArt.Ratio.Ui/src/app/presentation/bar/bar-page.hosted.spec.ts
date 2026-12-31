@@ -230,7 +230,7 @@ describe('the bar page inside the client shell', () => {
     it('toggles the answer with the conversation toggle', () => {
       click('ratio-request-composer .kc-bar-conversation');
       expect(signals.toggleAnswer).toHaveBeenCalledTimes(1);
-      expect(inComposer('.kc-bar-conversation')?.getAttribute('aria-expanded')).toBe('true');
+      expect(inComposer('.kc-bar-conversation')?.classList.contains('tone-active')).toBe(true);
     });
 
     it('shows no settings button: the settings are reached in the window, as with every app', () => {

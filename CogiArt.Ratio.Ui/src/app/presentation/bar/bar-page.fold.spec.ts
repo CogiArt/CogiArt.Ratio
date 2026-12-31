@@ -116,7 +116,7 @@ describe('the hosted bar after a fold that only hides it', () => {
 
     reopen();
 
-    expect(find('ratio-request-composer .kc-bar-conversation')!.getAttribute('aria-expanded')).toBe('true');
+    expect(find('ratio-request-composer .kc-bar-conversation')!.classList.contains('tone-active')).toBe(true);
   });
 
   it('drops the hint of a waiting card, which may be decided by now, and keeps the text', async () => {

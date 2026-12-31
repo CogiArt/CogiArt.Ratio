@@ -59,7 +59,7 @@ describe('the bar and the conversation', () => {
     refresh();
     return request.request.body.continueRunId as string | null;
   };
-  const expanded = () => find('ratio-request-composer .kc-bar-conversation')!.getAttribute('aria-expanded');
+  const shownState = () => find('ratio-request-composer .kc-bar-conversation')!.classList.contains('tone-active');
 
   it('leaves the signed-out state when another window says the owner signed in, without being shown again', async () => {
     const session = new FakeSessionState('SignedOut');
@@ -170,7 +170,7 @@ describe('the bar and the conversation', () => {
       expect(channel.announceCardWaiting.mock.invocationCallOrder[0]).toBeLessThan(signals.sent.mock.invocationCallOrder[0]);
       expect(signals.sent).toHaveBeenCalledExactlyOnceWith(SECOND);
       expect(signals.toggleAnswer).not.toHaveBeenCalled();
-      expect(expanded()).toBe('true');
+      expect(shownState()).toBe(true);
       click('ratio-request-composer .kc-bar-send');
       expect(TestBed.inject(HttpTestingController).expectOne('/api/runs').request.body.continueRunId).toBe(SECOND);
     });
@@ -220,7 +220,7 @@ describe('the bar and the conversation', () => {
       channel.closed.next();
       refresh();
 
-      expect(expanded()).toBe('false');
+      expect(shownState()).toBe(false);
       expect(signals.toggleAnswer).toHaveBeenCalledTimes(1);
     });
 
@@ -228,7 +228,7 @@ describe('the bar and the conversation', () => {
       show();
       click('ratio-request-composer .kc-bar-fold');
 
-      expect(expanded()).toBe('true');
+      expect(shownState()).toBe(true);
       expect(signals.close).toHaveBeenCalledTimes(1);
     });
   });
@@ -239,12 +239,12 @@ describe('the bar and the conversation', () => {
     field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     refresh();
 
-    expect(expanded()).toBe('false');
+    expect(shownState()).toBe(false);
   });
 
   it.each([
-    ['escape', 'false'],
-    ['fold', 'true'],
+    ['escape', false],
+    ['fold', true],
   ])('leaves the answer toggle right on %s from the access frame', async (command, shown) => {
     const session = new FakeSessionState('SignedIn');
     await mount(session);
@@ -257,7 +257,7 @@ describe('the bar and the conversation', () => {
     session.set('SignedIn');
     refresh();
 
-    expect(expanded()).toBe(shown);
+    expect(shownState()).toBe(shown);
   });
 
   it('empties the field at once when another window signed out, forgets the run to continue and takes no late answer', async () => {
