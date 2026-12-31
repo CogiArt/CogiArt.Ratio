@@ -10,7 +10,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// What a conversation says later than the values the code read. A name or town the model gives that differs from the code's and
 /// stands in a later message replaces it, with or without a signal word. A value a message takes back is disputed: its field
 /// takes the model's new value or stays empty. The code never reads the new value itself, so without the model's answer only
-/// what a signal word or the old value beside a «not» takes back goes; a new value said plainly stays unseen.
+/// what a signal word or the old value beside a «not» takes back goes; a new value said plainly stays unseen. Way of writing
+/// and address form are no words of the person, so there the model's value counts, also against the code's.
 /// </summary>
 internal sealed partial class AboutMeCorrections
 {
@@ -41,22 +42,21 @@ internal sealed partial class AboutMeCorrections
 
         if (Superseded(AboutMeKind.CallName, _found.CallName, model.CallName))
         {
-            prefill = prefill with { CallName = Newer(AboutMeKind.CallName, _found.CallName, model.CallName, spoken: true) };
+            prefill = prefill with { CallName = Newer(AboutMeKind.CallName, _found.CallName, model.CallName) };
         }
 
-        if (Superseded(AboutMeKind.AddressForm, _found.AddressForm, model.AddressForm))
+        prefill = prefill with
         {
-            prefill = prefill with { AddressForm = Newer(AboutMeKind.AddressForm, _found.AddressForm, model.AddressForm, spoken: false) };
-        }
-
-        if (Superseded(AboutMeKind.Gender, _found.Gender, model.Gender))
-        {
-            prefill = prefill with { Gender = Newer(AboutMeKind.Gender, _found.Gender, model.Gender, spoken: false) };
-        }
+            AddressForm = Chosen(AboutMeKind.AddressForm, prefill.AddressForm, model.AddressForm),
+            // «neutral» is read as nothing to fill in; the model alone does not overrule it, only a later word does.
+            Gender = Chosen(AboutMeKind.Gender, prefill.Gender,
+                _found.Gender.Contains(AboutMePrefillReader.Neutral) && !_withdrawn.ContainsKey(AboutMeKind.Gender) ? null : model.Gender),
+        };
 
         if (postalCodeOnly)
         {
-            return prefill with { PostalCode = model.PostalCode, HomeTown = model.HomeTown, Country = model.Country };
+            var keptCountry = model.Country ?? (_found.Country.Count == 1 ? _found.Country.First() : null);
+            return prefill with { PostalCode = model.PostalCode, HomeTown = model.HomeTown, Country = keptCountry };
         }
 
         if (!Superseded(AboutMeKind.HomeTown, _found.HomeTown, model.HomeTown))
@@ -65,7 +65,7 @@ internal sealed partial class AboutMeCorrections
         }
 
         // The three parts of a place go together: a new town never stands beside the old postal code.
-        var town = Newer(AboutMeKind.HomeTown, _found.HomeTown, model.HomeTown, spoken: true);
+        var town = Newer(AboutMeKind.HomeTown, _found.HomeTown, model.HomeTown);
         return prefill with
         {
             HomeTown = town,
@@ -76,21 +76,15 @@ internal sealed partial class AboutMeCorrections
         };
     }
 
-    // Name and town are words of the person, so a later one shows itself. A choice as «male» does not: it needs the withdrawal.
+    private string? Chosen(AboutMeKind kind, string? read, string? model) =>
+        model ?? (_withdrawn.ContainsKey(kind) ? null : read);
+
+    // Name and town are words of the person, so a later one shows itself.
     private bool Superseded(AboutMeKind kind, HashSet<string> read, string? model) =>
-        _withdrawn.ContainsKey(kind)
-        || (kind is AboutMeKind.CallName or AboutMeKind.HomeTown && read.Count > 0 && model is not null && !read.Contains(model)
-            && SaidFrom(kind, model));
+        _withdrawn.ContainsKey(kind) || (read.Count > 0 && model is not null && !read.Contains(model) && SaidFrom(kind, model));
 
-    private string? Newer(AboutMeKind kind, HashSet<string> read, string? model, bool spoken)
-    {
-        if (model is null || read.Contains(model))
-        {
-            return null;
-        }
-
-        return !spoken || SaidFrom(kind, model) ? model : null;
-    }
+    private string? Newer(AboutMeKind kind, HashSet<string> read, string? model) =>
+        model is not null && !read.Contains(model) && SaidFrom(kind, model) ? model : null;
 
     // In the words from the withdrawal on, else in those after the message the code first read.
     private bool SaidFrom(AboutMeKind kind, string value) => _messages

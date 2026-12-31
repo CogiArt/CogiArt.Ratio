@@ -24,7 +24,7 @@ public static partial class AboutMePrefillReader
     internal const string Female = "female";
     internal const string Male = "male";
     internal const string Diverse = "diverse";
-    private const string Neutral = "neutral";
+    internal const string Neutral = "neutral";
 
     private static readonly HashSet<string> Countries = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -202,6 +202,46 @@ public class AboutMeCorrectionTests
         (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe(("3604", "Thun", "Schweiz"));
     }
 
+    [TestCase("männlich", "meine Frau ist auch weiblich falls dich das wundert", "male", "male")]
+    [TestCase("männlich", "schreib über mich bitte als Frau", "female", "female")]
+    [TestCase("männlich", "Ach nein schreib lieber neutral über mich", null, null)]
+    [TestCase("männlich", "Gärtner", null, "male")]
+    public void The_way_of_writing_the_model_names_counts(string answer, string later, string? fromModel, string? expected)
+    {
+        var model = AboutMePrefill.Empty with { Gender = fromModel };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(GenderQuestion), Owner(answer), Assistant(JobQuestion), Owner(later)], [], model);
+
+        prefill.Gender.ShouldBe(expected);
+    }
+
+    [TestCase("Ja gern", "meinen Chef muss ich siezen", "informal", "informal")]
+    [TestCase("Ja", "sag doch lieber Sie zu mir", "formal", "formal")]
+    [TestCase("Sie", "Hör auf so förmlich zu sein und duz mich", "informal", "informal")]
+    [TestCase("Sie", "Gärtner", null, "formal")]
+    public void The_address_form_the_model_names_counts(string answer, string later, string? fromModel, string? expected)
+    {
+        var model = AboutMePrefill.Empty with { AddressForm = fromModel };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant("Ich sage du. Ist das recht?"), Owner(answer), Assistant(JobQuestion), Owner(later)], [], model);
+
+        prefill.AddressForm.ShouldBe(expected);
+    }
+
+    [Test]
+    public void A_corrected_postal_code_keeps_the_country_the_model_leaves_out()
+    {
+        var model = AboutMePrefill.Empty with { PostalCode = "3604", HomeTown = "Thun" };
+
+        var prefill = AboutMePrefillReader.Read(
+            [Assistant(TownQuestion), Owner("3600 Thun, Schweiz"), Assistant(JobQuestion), Owner("Korrektur die Postleitzahl ist 3604")],
+            [], model);
+
+        (prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe(("3604", "Thun", "Schweiz"));
+    }
+
     [Test]
     public void Two_work_places_are_joined_so_that_the_card_can_save_them()
     {
