@@ -11,7 +11,7 @@
  * @param section - The section to bring into view when the page opens (a notice on the main page leads there, by the query parameter section of the route; an unknown name counts as none), or null
  */
 import { NgTemplateOutlet } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, inject, input, untracked, viewChild } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { KcAppLinkSourceCardComponent } from '@cogiart/common/app-link';
 import { KC_FRAME_OUTSIDE, KcAppSectionsComponent, KcPageTitleComponent, KcSectionHeaderComponent } from '@cogiart/common/frame';
@@ -60,8 +60,7 @@ export class SettingsPageComponent {
   private readonly speechFold = viewChild<KcSectionHeaderComponent>('speechFold');
   private readonly scrollAgain = scrollToSection(Object.values(SETTINGS_SECTION_HEADING_IDS));
 
-  protected readonly switchOffs = signal(0);
-  protected readonly next = (count: number): number => count + 1;
+  private readonly record = viewChild(KcMcpClientAuditCardComponent);
 
   constructor() {
     afterRenderEffect(() => this.reveal());
@@ -71,6 +70,14 @@ export class SettingsPageComponent {
   protected loaded(): void {
     this.scrollAgain();
     this.reveal();
+  }
+
+  /**
+   * The library card reads by itself only when it is made. Its own read keeps its rows, filter and page, so it is asked for that
+   * although the card does not offer it to others; the build fails when the card no longer has it.
+   */
+  protected readRecordAgain(): void {
+    this.record()?.['reload']();
   }
 
   private reveal(): void {

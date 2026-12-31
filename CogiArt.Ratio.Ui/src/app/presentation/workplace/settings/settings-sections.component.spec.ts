@@ -96,4 +96,33 @@ describe('the sections of the settings page', () => {
 
     expect(records()).toBe(1);
   });
+
+  const records = (): number =>
+    TestBed.inject(HttpTestingController).match((request) => request.method === 'GET' && request.url.includes('/mcp-client/audit')).length;
+  const listRead = (): void => {
+    TestBed.inject(HttpTestingController)
+      .match((request) => request.method === 'GET' && request.url.endsWith('/mcp-client/connections'))
+      .forEach((request) => request.flush([{ id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok', baseUrl: 'http://calendar.example', toolCounts: { new: 0, changed: 0, allowed: 0, confirm: 0, off: 0, gone: 0, unusable: 0 }, scopesSeen: null }]));
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+  const press = (selector: string): void => {
+    element().querySelector<HTMLButtonElement>(selector)!.click();
+    fixture.detectChanges();
+  };
+  it('inside a frame leaves the record of tool calls in place when it reads it again', () => {
+    render(true);
+    listRead();
+    const record = element().querySelector('kc-mcp-client-audit-card');
+
+    press('#ratio-framed-connections-card .connection-off');
+    press('#ratio-framed-connections-card .switch-off-confirm');
+    TestBed.inject(HttpTestingController)
+      .expectOne((request) => request.method === 'POST' && request.url.endsWith('/connections/c1/switch-off'))
+      .flush(null);
+    fixture.detectChanges();
+
+    expect(element().querySelector('kc-mcp-client-audit-card')).toBe(record);
+  });
+
 });
