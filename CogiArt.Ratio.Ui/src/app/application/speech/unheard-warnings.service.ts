@@ -36,6 +36,8 @@ export class UnheardWarningsService {
   private readonly otherRecordings = inject(OtherRecordingsService);
   private readonly unheard = signal<ReadonlySet<string>>(new Set());
   private readonly buttonLines = new Map<string, ReadonlySet<string>>();
+  /** The warnings lines of a run as this window last showed it. */
+  private readonly shownLines = new Map<string, readonly string[]>();
   private readonly recordsHere = signal<() => boolean>(() => false);
 
   readonly runs = this.unheard.asReadonly();
@@ -48,7 +50,10 @@ export class UnheardWarningsService {
       this.mark(runId);
       this.output.refreshQuietly();
     });
-    this.channel.warningPlayed.pipe(takeUntilDestroyed()).subscribe((runId) => this.forget(runId));
+    this.channel.warningPlayed.pipe(takeUntilDestroyed()).subscribe((runId) => {
+      this.forget(runId);
+      this.readElsewhere(runId);
+    });
     merge(this.channel.speaking, this.channel.recordingStarted, this.channel.cleared, this.channel.signedOut, this.channel.closed)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.stopReading());
@@ -63,7 +68,7 @@ export class UnheardWarningsService {
     return this.output.readingKey() === UNHEARD_WARNING_READ_KEY + runId;
   }
 
-  /** The warnings lines of a run that the button of this window has played or is reading. */
+  /** The warnings lines of a run that the button of this window has played or is reading, with those another window played since. */
   readByButton(runId: string): ReadonlySet<string> {
     return this.buttonLines.get(runId) ?? NOTHING;
   }
@@ -111,8 +116,14 @@ export class UnheardWarningsService {
 
   /** The window that reads the answers follows no run any more once the button of another one spoke, so a warning that comes later is marked. */
   noteLater(run: RunView): void {
+    this.shownLines.set(run.id, unsaidWarningLines(run, NOTHING).map(warningLineId));
     const read = this.readByButton(run.id);
     if (read.size > 0 && unsaidWarningLines(run, read).length > 0) this.missed(run.id);
+  }
+
+  private readElsewhere(runId: string): void {
+    const read = this.readByButton(runId);
+    if (read.size > 0) this.buttonLines.set(runId, new Set([...read, ...(this.shownLines.get(runId) ?? [])]));
   }
 
   private mark(runId: string): void {

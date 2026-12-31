@@ -144,6 +144,40 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
     expect(channel.announceWarningPlayed).not.toHaveBeenCalled();
   });
 
+  it('marks no warning again that another window read, only the one that comes after it', async () => {
+    const second = { ...run, calls: [...run.calls, warningLine('WarningsNone', [], 2)] };
+    const third = { ...second, calls: [...second.calls, warningLine('WarningsFailed', null, 3)] };
+    channel.warningUnheard.next(RUN_A);
+    service.noteLater(run);
+    service.toggle(() => run);
+    end?.('played');
+    await settle();
+    service.noteLater(second);
+    expect(channel.announceWarningUnheard).toHaveBeenCalledTimes(1);
+
+    channel.warningPlayed.next(RUN_A);
+    service.noteLater({ ...second });
+    expect(service.shown(RUN_A)).toBe(false);
+    expect(channel.announceWarningUnheard).toHaveBeenCalledTimes(1);
+
+    service.noteLater(third);
+    expect(service.shown(RUN_A)).toBe(true);
+    expect(channel.announceWarningUnheard).toHaveBeenCalledTimes(2);
+  });
+
+  it('still knows what its own button read when another window played the rest', async () => {
+    channel.warningUnheard.next(RUN_A);
+    service.toggle(() => run);
+    end?.('played');
+    await settle();
+    const read = [...service.readByButton(RUN_A)];
+    expect(read).toHaveLength(1);
+
+    channel.warningPlayed.next(RUN_A);
+
+    expect([...service.readByButton(RUN_A)]).toEqual(read);
+  });
+
   it('keeps the hint when the reading was not heard or was stopped by a second click', async () => {
     channel.warningUnheard.next(RUN_A);
     service.toggle(() => run);
