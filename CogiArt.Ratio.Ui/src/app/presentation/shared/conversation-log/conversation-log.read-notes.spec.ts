@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KcShellRoleNames } from '@cogiart/common/core';
 import { KcItemJumpService } from '@cogiart/common/frame';
@@ -21,7 +21,18 @@ const NOTE = '6f1c2a8e-3b4d-4e5f-9a0b-1c2d3e4f5a6b';
 const URL_A = `http://127.0.0.1:5080/notes/${NOTE}`;
 const SHOWN = '.ratio-note-title, .ratio-note-jump, .ratio-note-open';
 
-const noted = (url: string): RunView => ({ ...answeredRun(RUN_A, 1), readNotes: [{ url }] });
+const SECOND = '7a2d3b9f-4c5e-4f60-8b1c-2d3e4f5a6b7c';
+const URL_B = `http://127.0.0.1:5080/notes/${SECOND}`;
+const WORDS = {
+  'ratio.note.title': 'one note',
+  'ratio.note.title-many': 'several notes',
+  'ratio.note.switch': 'open note',
+  'ratio.note.switch-numbered': 'open note {{number}}',
+  'ratio.note.link': 'link ({{address}})',
+  'ratio.note.link-numbered': 'link {{number}} ({{address}})',
+};
+
+const noted = (...urls: string[]): RunView => ({ ...answeredRun(RUN_A, 1), readNotes: urls.map((url) => ({ url })) });
 
 describe('the note of Auditus a run read', () => {
   let session: FakeSessionState;
@@ -48,12 +59,20 @@ describe('the note of Auditus a run read', () => {
       imports: [ConversationLogComponent, TranslateModule.forRoot()],
       providers: [provideHttpClient(), provideHttpClientTesting(), RunConversationService, { provide: SessionStateService, useValue: session }, ...providers],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', WORDS);
+    translate.use('en');
     const fixture = TestBed.createComponent(ConversationLogComponent);
     TestBed.inject(RunConversationService).append(run);
     TestBed.tick();
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
+    const texts = (selector: string) => [...element.querySelectorAll(selector)].map((found) => found.textContent?.trim());
     return {
+      titles: () => texts('.ratio-note-title'),
+      words: () => texts('.ratio-note-jump, .ratio-note-open'),
+      buttons: () => [...element.querySelectorAll<HTMLButtonElement>('.ratio-note-jump')],
+      detect: () => fixture.detectChanges(),
       shown: () => element.querySelectorAll(SHOWN).length,
       button: () => element.querySelector<HTMLButtonElement>('.ratio-note-jump'),
       link: () => element.querySelector<HTMLAnchorElement>('.ratio-note-open'),
@@ -115,6 +134,49 @@ describe('the note of Auditus a run read', () => {
 
     expect(outside.chat!.open).toHaveBeenCalledExactlyOnceWith('note', NOTE);
     expect(history).not.toHaveBeenCalled();
+  });
+
+  it('says for one note what it said before, without a number', () => {
+    const view = render(noted(URL_A), hosted(jumps()));
+
+    expect(view.titles()).toEqual(['one note']);
+    expect(view.words()).toEqual(['open note']);
+  });
+
+  it('says once that there are several notes and numbers the buttons in the order read', () => {
+    const fake = jumps();
+    const view = render(noted(URL_B, URL_A), hosted(fake));
+
+    expect(view.titles()).toEqual(['several notes']);
+    expect(view.words()).toEqual(['open note 1', 'open note 2']);
+    view.buttons()[1].click();
+    expect(fake.jump).toHaveBeenCalledExactlyOnceWith(KcShellRoleNames.LISTEN, NOTE);
+  });
+
+  it('numbers the links of several notes', () => {
+    const view = render(noted(URL_A, URL_B));
+
+    expect(view.titles()).toEqual(['several notes']);
+    expect(view.words()).toEqual(['link 1 (127.0.0.1:5080)', 'link 2 (127.0.0.1:5080)']);
+  });
+
+  it('keeps the number of the other note when a jump is refused', () => {
+    const fake = jumps();
+    fake.jump.mockReturnValueOnce(false);
+    const view = render(noted(URL_A, URL_B), hosted(fake));
+
+    view.buttons()[0].click();
+    view.detect();
+
+    expect(view.titles()).toEqual(['several notes']);
+    expect(view.words()).toEqual(['open note 2']);
+  });
+
+  it('says nothing about several notes when none of them can be opened', () => {
+    const view = render(noted(URL_A, URL_B), [{ provide: KC_FRAME_OUTSIDE, useValue: undefined }, hostedShellHost()]);
+
+    expect(view.titles()).toEqual([]);
+    expect(view.shown()).toBe(0);
   });
 
   it('counts a new note as something that can move a waiting card', () => {
