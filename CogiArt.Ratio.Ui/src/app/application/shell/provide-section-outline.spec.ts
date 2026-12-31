@@ -383,6 +383,7 @@ describe('leaving a page inside the app', { timeout: FULL_PAGE_TIMEOUT_MS }, () 
     await jump.flush('/api/session/totp/enrolment', ENROLMENT);
     jump.session.set('SignedOut');
     await jump.settle();
+    await jump.app.fixture.whenStable();
 
     expect(jump.app.router.url).toContain('/login');
     expect(dialog()).toBeNull();
