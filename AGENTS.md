@@ -1071,7 +1071,8 @@ Nothing of stage 2 has been seen in a real browser or run against a real model f
   Night decision 13). The strict parser (`MemoryPassParser`) fails the whole output only for a wrong keyword SHAPE: `keywords` present
   but not an array (JSON null counts as absent) or an element that is not a string (a null element too); missing, empty, too many,
   too long or too short keywords are no parser error. For a project or decision the keywords are cleaned with `MemoryKeywords.Clean`;
-  an anchored entry (not from a pasted marker) whose keywords clean to nothing is dropped on its own, and a dropped command is
+  an anchored entry (not from a pasted marker) whose keywords clean to nothing takes the sentence
+  and its words of 4 or more characters as keywords (`MemoryKeywords.OfWords`), and is dropped on its own only without any, and a dropped command is
   reported as in stage 1 (`commandDiscarded` or `NotNoted`); for the other kinds the parser returns no keywords. Duplicate checks
   and the store's check under the owner lock work as in stage 1 and cover every kind.
 - **Routes** (extended bodies; same owner conventions): `POST api/memory/candidates/{id}/decision` takes `{decision, text?, keywords?,
