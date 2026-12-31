@@ -53,10 +53,6 @@
   color: var(--standartTextColor);
 }
 
-.promised-row-ended .promised-name {
-  color: var(--colorLabel);
-}
-
 .promised-quote {
   margin: 0;
   padding-left: var(--spaceSm);
@@ -67,7 +63,7 @@
 .promised-quote,
 .promised-meta {
   font-size: var(--fontSizeSmall);
-  color: var(--colorLabel);
+  color: var(--standartTextColor);
 }
 
 .promised-overdue {

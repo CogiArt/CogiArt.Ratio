@@ -8,6 +8,14 @@ article.ratio-memory-card,
 article.ratio-memory-card {
   padding: var(--spaceMd);
   background: var(--backgroundColorSubCards);
+
+  .ratio-memory-kind,
+  .ratio-memory-original-label,
+  .ratio-memory-dates,
+  .ratio-memory-hint,
+  .ratio-memory-counter {
+    color: var(--standartTextColor);
+  }
 }
 
 .ratio-memory-kind,

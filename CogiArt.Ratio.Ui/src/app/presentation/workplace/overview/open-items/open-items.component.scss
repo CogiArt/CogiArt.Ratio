@@ -65,7 +65,11 @@
 }
 
 .open-items-detail,
-.open-items-meta,
+.open-items-meta {
+  font-size: var(--fontSizeSmall);
+  color: var(--standartTextColor);
+}
+
 .open-items-sources {
   font-size: var(--fontSizeSmall);
   color: var(--colorLabel);

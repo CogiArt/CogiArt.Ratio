@@ -2,7 +2,7 @@
 
 /**
  * Guard: the text colours Ratio sets on its pages keep the WCAG AA contrast (4.5:1) against the workplace and card backgrounds in every
- * theme, computed from the resolved values of CogiArt.Common's colour themes; the pale caption token colorSubHeadline (1.7:1 in the
+ * theme, and the small text on a tinted box also against that box, computed from the resolved values of CogiArt.Common's colour themes; the pale caption token colorSubHeadline (1.7:1 in the
  * light theme) is not used in Ratio's stylesheets; the shell pages take the shell padding and set no left inset of their own.
  */
 import { readFileSync } from 'fs';
@@ -21,6 +21,21 @@ const HEX_COLOUR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const PALE_TOKEN = '--colorSubHeadline';
 const TEXT_TOKENS: readonly string[] = ['--colorLabel', '--colorHeadline', '--colorWorkplaceHeadline', '--standartTextColor'];
 const BACKGROUND_TOKENS: readonly string[] = ['--backgroundColorWorkplace', '--backgroundColorCard'];
+const TINTED_GROUND = '--backgroundColorSubCards';
+/** Small text that stands on a tinted box, where the pale text colours are not readable in the dark theme. */
+const TEXT_ON_TINTED_GROUND: readonly (readonly [string, string])[] = [
+  ['main/correction-card/correction-card', 'ratio-correction-label'],
+  ['main/help-preview/help-preview', 'help-heading'],
+  ['main/help-preview/help-preview', 'help-line'],
+  ['memory/memory-candidate-card/memory-candidate-card', 'ratio-memory-original-label'],
+  ['memory/memory-candidate-card/memory-candidate-card', 'ratio-memory-hint'],
+  ['memory/memory-item-card/memory-item-card', 'ratio-memory-dates'],
+  ['memory/memory-item-card/memory-item-card', 'ratio-memory-hint'],
+  ['overview/open-items/open-items', 'open-items-detail'],
+  ['overview/open-items/open-items', 'open-items-meta'],
+  ['overview/open-items/promised-items/promised-items', 'promised-quote'],
+  ['overview/open-items/promised-items/promised-items', 'promised-meta'],
+];
 const NAMED_COLOURS: ReadonlyMap<string, string> = new Map([
   ['white', '#ffffff'],
   ['black', '#000000'],
@@ -49,6 +64,11 @@ const palette = new Map(
   Array.from(readFileSync(join(STYLES, 'colors.scss'), 'utf8').matchAll(/^\$([\w-]+)\s*:\s*([^;]+);/gm), (match) => [match[1], match[2].trim()]),
 );
 
+const hexOfRgb = (value: string): string => {
+  const channels = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(value);
+  return channels ? `#${channels.slice(1).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}` : value;
+};
+
 const resolveColour = (name: string, theme: Declarations, root: Declarations): string => {
   const lookup = (key: string): string | undefined => {
     const value = theme.get(key) ?? root.get(key);
@@ -62,6 +82,7 @@ const resolveColour = (name: string, theme: Declarations, root: Declarations): s
     else if (interpolation) value = palette.get(interpolation[1]);
     else break;
   }
+  value = value === undefined ? value : hexOfRgb(value);
   if (value === undefined || !HEX_COLOUR.test(value)) throw new Error(`${name} does not resolve to a hex colour (${value ?? 'undefined'})`);
   return value;
 };
@@ -105,6 +126,19 @@ describe('text contrast of the colour themes', () => {
       expect(failures).toEqual([]);
     });
   }
+
+  it.each(TEXT_ON_TINTED_GROUND)('keeps small text on a tinted box at 4.5:1 in every theme (%s, .%s)', (file, name) => {
+    const styles = readFileSync(join(APP_ROOT, 'presentation', 'workplace', `${file}.component.scss`), 'utf8');
+    const token = new RegExp(`\\.${name}[,\\s][^{}]*\\{[^{}]*\\scolor: var\\((--[\\w-]+)\\)`).exec(styles)?.[1] ?? '';
+    const failures = [...blocks]
+      .map(([theme, declarations]) => ({
+        theme,
+        ratio: contrast(resolveColour(token, declarations, root), resolveColour(TINTED_GROUND, declarations, root)),
+      }))
+      .filter(({ ratio }) => ratio < AA_TEXT_RATIO)
+      .map(({ theme, ratio }) => `${theme}: ${token} on ${TINTED_GROUND} is ${ratio.toFixed(2)}:1, needs ${AA_TEXT_RATIO}:1`);
+    expect(failures).toEqual([]);
+  });
 });
 
 describe('the stylesheets of Ratio', () => {
