@@ -188,6 +188,24 @@ public class AboutMePrefillApiTests
         bed.PassLlm.PrefillRequests.ShouldHaveSingleItem();
     }
 
+    [Test]
+    public async Task It_is_not_offered_at_the_reply_that_stops_the_questions_and_may_return_later()
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Was machst du beruflich, oder was hast du früher gemacht?"));
+        var run = await bed.RunAsync("Hallo");
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Und womit verbringst du deine Zeit am liebsten?"));
+        run = await bed.RunAsync("Zzgärtner.", Id(run));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Das ist ein grosser Verlust. Die Fragen lassen wir. Womit kann ich helfen?"));
+
+        run = await bed.RunAsync("Zzschweres.", Id(run));
+
+        run.GetProperty("aboutMeOffered").GetBoolean().ShouldBeFalse();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Gern."));
+        run = await bed.RunAsync("Danke.", Id(run));
+        run.GetProperty("aboutMeOffered").GetBoolean().ShouldBeTrue();
+    }
+
     [TestCase("Zzanderswil", false)]
     [TestCase("Zzbeispielwil", true)]
     public async Task The_postal_code_is_suggested_only_while_the_house_holds_no_other_town(string stored, bool suggested)

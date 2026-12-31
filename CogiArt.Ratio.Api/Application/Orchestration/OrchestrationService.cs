@@ -384,7 +384,7 @@ public sealed class OrchestrationService(
         return shown with { Names = ConversationNames.Of(runs), AboutMeOffered = offered };
     }
 
-    // At the end of the getting to know: not while Ratio's last message still asks one of the fixed questions.
+    // At the end of the getting to know: not while Ratio's last message still asks one of the fixed questions, nor on the one that stops them.
     // Once the memory pass has finished, its sentences count too, as they do for what the card opens with. A sentence it left to
     // «About me» offers the card also when the code reads no value in it: the model reads it on the click.
     private async Task<bool> OffersAboutMeAsync(
@@ -392,7 +392,7 @@ public sealed class OrchestrationService(
     {
         var messages = ConversationWords.Messages(runs);
         var last = messages.LastOrDefault(message => message.Role == RunMessageRole.Assistant);
-        if (last is null || OnboardingQuestions.StillAsks(last.Text))
+        if (last is null || OnboardingQuestions.StillAsks(last.Text) || last.Text.Contains(OnboardingQuestions.Stopping, StringComparison.Ordinal))
         {
             return false;
         }

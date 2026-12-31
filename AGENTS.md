@@ -699,7 +699,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   owner's words as whole words; a part that does not, holds a digit or no longer fits is dropped alone, and so is a subject that repeats
   a pastime. A key the model leaves out counts as null; a key of another name or a key twice drops the answer. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. The name to
   be called starts with a capital letter. The offer also stands when the question about the job was answered and `occupation` is empty,
-  or the one about pastimes and `hobby` and `interest` are both empty, unless Ratio then stopped asking (`OnboardingQuestions.Stopping`) (`AboutMeOffer`; a question, a negation or a word that skips
+  or the one about pastimes and `hobby` and `interest` are both empty, unless Ratio then stopped asking (`OnboardingQuestions.Stopping`; the reply that stops offers nothing at all) (`AboutMeOffer`; a question, a negation or a word that skips
   or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
 
 ## Internet search (Visus, `search_web`)

@@ -241,6 +241,16 @@ public class AboutMeModelReaderTests
     }
 
     [Test]
+    public async Task A_part_named_twice_counts_once()
+    {
+        Says(Answer(hobby: "Wandern, wandern"));
+
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Wandern, wandern, immer wandern.")], CancellationToken.None);
+
+        prefill.Hobby.ShouldBe("Wandern");
+    }
+
+    [Test]
     public async Task A_part_with_a_digit_falls_away_alone()
     {
         Says(Answer(hobby: "3D-Druck, Wandern"));

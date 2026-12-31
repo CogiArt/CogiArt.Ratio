@@ -95,7 +95,7 @@ public static partial class AboutMeModelAnswer
     }
 
     private static string[] Parts(string value) => value.Split(PartSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Select(part => part.TrimEnd(FullStop)).Where(part => part.Length > 0).ToArray();
+        .Select(part => part.TrimEnd(FullStop)).Where(part => part.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     private static string? Without(string? subjects, string? pastimes)
     {
