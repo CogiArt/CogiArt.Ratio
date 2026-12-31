@@ -25,7 +25,7 @@ const SECOND = '7a2d3b9f-4c5e-4f60-8b1c-2d3e4f5a6b7c';
 const URL_B = `http://127.0.0.1:5080/notes/${SECOND}`;
 const WORDS = {
   'ratio.note.title': 'one note',
-  'ratio.note.title-many': '{{count}} notes',
+  'ratio.note.title-many': 'several notes',
   'ratio.note.switch': 'open note',
   'ratio.note.switch-numbered': 'open note {{number}}',
   'ratio.note.link': 'link ({{address}})',
@@ -143,11 +143,11 @@ describe('the note of Auditus a run read', () => {
     expect(view.words()).toEqual(['open note']);
   });
 
-  it('says the number of notes once and numbers the buttons in the order read', () => {
+  it('says once that there are several notes and numbers the buttons in the order read', () => {
     const fake = jumps();
     const view = render(noted(URL_B, URL_A), hosted(fake));
 
-    expect(view.titles()).toEqual(['2 notes']);
+    expect(view.titles()).toEqual(['several notes']);
     expect(view.words()).toEqual(['open note 1', 'open note 2']);
     view.buttons()[1].click();
     expect(fake.jump).toHaveBeenCalledExactlyOnceWith(KcShellRoleNames.LISTEN, NOTE);
@@ -156,7 +156,7 @@ describe('the note of Auditus a run read', () => {
   it('numbers the links of several notes', () => {
     const view = render(noted(URL_A, URL_B));
 
-    expect(view.titles()).toEqual(['2 notes']);
+    expect(view.titles()).toEqual(['several notes']);
     expect(view.words()).toEqual(['link 1 (127.0.0.1:5080)', 'link 2 (127.0.0.1:5080)']);
   });
 
@@ -168,7 +168,7 @@ describe('the note of Auditus a run read', () => {
     view.buttons()[0].click();
     view.detect();
 
-    expect(view.titles()).toEqual(['2 notes']);
+    expect(view.titles()).toEqual(['several notes']);
     expect(view.words()).toEqual(['open note 2']);
   });
 

@@ -140,7 +140,7 @@
     @let notes = run.readNotes ?? [];
     @let words = notes.length > 1 ? noteKeys.several : noteKeys.one;
     @if (notes.length > 1 && anyNoteWay(notes)) {
-      <p class="ratio-draft-title ratio-note-title">{{ words.title | translate: { count: notes.length } }}</p>
+      <p class="ratio-draft-title ratio-note-title">{{ words.title | translate }}</p>
     }
     @for (note of notes; track note.url; let index = $index) {
       @if (noteId(note); as id) {

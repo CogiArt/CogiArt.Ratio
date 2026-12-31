@@ -503,7 +503,7 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   (not a development server on another port). Never tried against a real Dictor or in a real browser.
 - **Read note of Auditus** (`RunView.readNotes`): after a successful `get_note` of the owner's Auditus (made by a setup, as for names) the
   run gets the way to that note and nothing else of it: the sentence `ratio.note.title` with a button or link (several notes: once
-  `ratio.note.title-many` with their number, then buttons or links numbered in the order Ratio read them). The id is only the `id` of
+  `ratio.note.title-many`, which names no number because only the first three are kept, then buttons or links numbered in the order Ratio read them). The id is only the `id` of
   an Ok, uncut answer that is no error, canonical lower-case (`AuditusNoteAnswer`), never the model's argument; a list or search gives
   none. Each note once, at most `AuditusWeb.NoteLinksPerRun` (3) per run. The address is `<web base>/notes/<id>` of the stored
   connection (`AppWebBase`, as for Dictor); a view drops it when the connection no longer holds (`DraftNotes`). It is stored beside the

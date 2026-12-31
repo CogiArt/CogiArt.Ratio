@@ -461,7 +461,7 @@
   "ratio.note.switch": "Apri la nota in Auditus",
   "ratio.note.switch-numbered": "Apri la nota {{number}} in Auditus",
   "ratio.note.title": "Ratio ha letto una nota in Auditus.",
-  "ratio.note.title-many": "Ratio ha letto {{count}} note in Auditus.",
+  "ratio.note.title-many": "Ratio ha letto più note in Auditus.",
   "ratio.notice.disabled": "La connessione {{app}} è disattivata.",
   "ratio.notice.needs-attention": "La connessione {{app}} richiede la tua attenzione: controllala in Impostazioni, App collegate.",
   "ratio.notice.no-model": "Per prima cosa: configura un modello di IA in Impostazioni, IA. Senza un modello pronto, Ratio non risponde.",
