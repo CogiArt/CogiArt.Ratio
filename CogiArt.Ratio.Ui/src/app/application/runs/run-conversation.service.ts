@@ -98,6 +98,7 @@ export class RunConversationService {
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
   private restoreFailed = false;
   private followsServer = false;
+  private readonly failedReads = signal(0);
 
   readonly runs = signal<RunView[]>([]);
   readonly busy = signal(false);
@@ -144,6 +145,7 @@ export class RunConversationService {
       });
     });
     effect((onCleanup) => {
+      this.failedReads();
       const expiry = nextCardExpiry(this.runs(), Date.now());
       if (expiry === null) {
         return;
@@ -573,6 +575,7 @@ export class RunConversationService {
       );
     } else {
       this.stalled.add(runId);
+      this.failedReads.update((count) => count + 1);
     }
   }
 
