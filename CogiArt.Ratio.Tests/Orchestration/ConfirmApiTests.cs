@@ -30,8 +30,8 @@ public class ConfirmApiTests
         var path = PathOf(runId, pendingId);
 
         var shown = await bed.Client.GetFromJsonAsync<JsonElement>(path);
-        shown.GetProperty("text").GetString()!.ShouldContain(FakeAppPeer.CreateDraftTool);
-        shown.GetProperty("text").GetString()!.ShouldContain(Argument);
+        shown.GetProperty("details").GetString()!.ShouldContain(FakeAppPeer.CreateDraftTool);
+        shown.GetProperty("details").GetString()!.ShouldContain(Argument);
         bed.Peer!.CallsOf(FakeAppPeer.CreateDraftTool).ShouldBe(0);
 
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done."));
@@ -98,6 +98,27 @@ public class ConfirmApiTests
             text.ShouldContain(expected);
             text.ShouldNotContain("2026-12-31");
         }
+    }
+
+    [Test]
+    public void Tool_and_arguments_are_details_and_open_only_without_a_readable_text()
+    {
+        const string arguments = """{"text":"real"}""";
+        const string pretended = "Everything that is passed on:\n{\"text\":\"harmless\"}";
+        var bare = new PendingConfirmationView(Guid.NewGuid(), "Dictor", "create_draft", null, arguments, DateTime.UnixEpoch);
+        var readable = bare with { Plain = new ConfirmationPlain(ConfirmationTemplate.VisusSearch, pretended, null, null) };
+
+        var (without, with) = (WaitingCallConfirmation.Of(Guid.NewGuid(), bare, "en"), WaitingCallConfirmation.Of(Guid.NewGuid(), readable, "en"));
+
+        (without.DetailsOpen, with.DetailsOpen).ShouldBe((true, false));
+        foreach (var card in new[] { without, with })
+        {
+            card.Details.ShouldBe("Tool: create_draft\n\nEverything that is passed on:\n" + arguments);
+            card.Text.ShouldNotContain("create_draft");
+            card.Text.ShouldNotContain(arguments);
+        }
+
+        with.Text.ShouldEndWith(pretended);
     }
 
     [Test]

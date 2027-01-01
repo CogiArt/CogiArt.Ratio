@@ -156,8 +156,14 @@ internal sealed partial class AboutMeStreets
         speech = string.Join('\n', AboutMePrefillReader.Parts(speech).Where(part => !IsAboutWorkAlone(part)));
         return AnyStreet().Matches(speech).Concat(Street().Matches(speech)).Any(said =>
             !$" {name}".EndsWith($" {Plain(said.Value.Trim())}", StringComparison.OrdinalIgnoreCase)
-            || NumberAfter(speech[(said.Index + said.Length)..]) is { } number && !IsNumberOf(street, number));
+            || NumberAfter(speech[(said.Index + said.Length)..]) is { } number && !IsNumberOf(street, number))
+            || AboutMePrefillReader.Parts(speech).Any(part => HomeWord().IsMatch(part) && NamesOtherPlaceWithNumber(street, name, part));
     }
+
+    // «Im Grund 4», «Bachtelen 3»: an address without a word for a street, so only in a sentence about the home. A postal code is no house number.
+    private static bool NamesOtherPlaceWithNumber(string street, string name, string sentence) =>
+        PlaceWord().Matches(sentence).Any(word => NumberAfter(sentence[(word.Index + word.Length)..]) is { } number
+            && (!IsNumberOf(street, number) || !$" {name}".EndsWith($" {Plain(word.Value)}", StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsAboutWorkAlone(string sentence) => WorkWord().IsMatch(sentence) && !HomeWord().IsMatch(sentence);
 
@@ -170,7 +176,7 @@ internal sealed partial class AboutMeStreets
         }
 
         var (words, left) = Numbers(rest);
-        var house = words.Count == 0 ? null : AboutMeNumberWords.Divide(words)?.House ?? AboutMeNumberWords.Value(words[0]);
+        var house = words.Count == 0 || AboutMeNumberWords.PostalCode(words) is not null ? null : AboutMeNumberWords.Divide(words)?.House ?? AboutMeNumberWords.Value(words[0]);
         return house is null ? null : house.Value.ToString(CultureInfo.InvariantCulture) + Letter().Match(left).Groups["letter"].Value;
     }
 
@@ -246,6 +252,10 @@ internal sealed partial class AboutMeStreets
     // Without a word boundary in front where a compound says it too: «Privatadresse», «Homeoffice».
     [GeneratedRegex(@"wohn|adress|address|indirizzo|daheim|zuhause|home|haus\b|hause\b|domicil|\b(?:leb(?:e|en|st|t|te)|zieh\w*|zog\w*|\w*gezogen|umzug\w*|umzieh\w*|liv(?:e|es|ed|ing)|mov(?:e|es|ed|ing)|resid\w*|habit\w*|viv\w*|vis|vit|logement|maison|chez moi|d[ée]m[ée]nag\w*|emm[ée]nag\w*|abit\w*|casa|trasfer\w*|traslo\w*)\b", RegexOptions.IgnoreCase)]
     private static partial Regex HomeWord();
+
+    // Who lives there and «Hausnummer» are no place.
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?!(?:Ich|Wir|Sie|Die|Alle|Seit|Hausnummer|Nummer|Nr)(?!\p{L}))\p{Lu}[\p{L}'’\-]+(?![\p{L}\p{N}])")]
+    private static partial Regex PlaceWord();
 
     [GeneratedRegex(@"\p{L}+")]
     private static partial Regex Word();

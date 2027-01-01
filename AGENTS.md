@@ -1817,6 +1817,8 @@ gives it a `ConversationHost` and shows its button, state, level and end text.
 
 ## Start page "Conversations" (2026-12-23)
 
+- From another page the conversations' place in the rail leads back to the conversation left open (label `ratio.nav.back-to-conversation`),
+  on the main page to the list; kept in memory only, gone at sign-out and when the conversation is.
 - `/ratio` is the list of conversations (one `kc-note-card` each: title, time, chips, one sentence, "what to do");
   `/ratio?conversation=current` is the current conversation, `?conversation=<conversationId>` a finished other one (read only, its own
   `RunConversationService` and log `ratio-past-log`; the input bar stays). The main page stays mounted: the current conversation is only

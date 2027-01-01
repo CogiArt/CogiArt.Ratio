@@ -8,6 +8,8 @@
  * other one). A conversation that works or waits when the app starts is opened at once (decided by the first answer of the list; a failed
  * first read opens the current conversation and stays there), and the bell counts only real states
  * (waiting cards, apps to check, what is missing before the next request).
+ * From another page the conversations' place in the rail leads back to the conversation left open there, and says so, as long as the list
+ * still holds it; on the main page it leads to the list. It is kept in memory only and forgotten at sign-out.
  * The memory's place in the rail carries the number of suggestions that wait for the owner (MemoryService): read when the frame starts,
  * when the window becomes visible, on every signal of the other windows about the conversation, when the main page says the memory may
  * hold new ones and, inside a frame around several apps, with its looks, though by them at most every 30 seconds; emptied at sign-out.
@@ -26,7 +28,7 @@
  * @param signingOut - True while the sign-out is on its way; a second click does nothing
  */
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { KcLinkedPictureService } from '@cogiart/common/app-link';
@@ -63,7 +65,7 @@ import { MainPageComponent } from '../../workplace/main/main-page.component';
 import { ToastService } from '../../toast/toast.service';
 import { AttentionPanelComponent } from './attention-panel/attention-panel.component';
 import { FRAME_SETTINGS_SECTIONS } from './settings-sections.constants';
-import { MEMORY_PAGE_ID, SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
+import { BACK_TO_CONVERSATION_KEY, MAIN_PAGE_ID, MEMORY_PAGE_ID, SHELL_APP_NAME_KEY, SHELL_PAGES, SHELL_SOURCE_LABEL_KEY, SHELL_SOURCE_LINK_ID } from './shell-pages.constants';
 
 const PATH_END = /[?#]/;
 const SIGNED_IN: SessionStateName = 'SignedIn';
@@ -92,6 +94,7 @@ export class ShellComponent {
       SHELL_APP_NAME_KEY,
       SHELL_SOURCE_LABEL_KEY,
       SEARCH_PLACEHOLDER_KEY,
+      BACK_TO_CONVERSATION_KEY,
       ...Object.values(FILTER_KEYS),
       ...SHELL_PAGES.map((page) => page.labelKey),
       ...FRAME_SETTINGS_SECTIONS.map((section) => section.labelKey),
@@ -100,14 +103,17 @@ export class ShellComponent {
 
   protected readonly logoLabel = computed(() => this.text(SHELL_APP_NAME_KEY));
   protected readonly pages = computed<readonly KcFramePage[]>(() =>
-    SHELL_PAGES.map(({ id, path, labelKey, icon, symbol }) => ({
-      id,
-      path,
-      icon,
-      symbol,
-      label: this.text(labelKey),
-      count: id === MEMORY_PAGE_ID ? this.memory.openSuggestions() : undefined,
-    })),
+    SHELL_PAGES.map(({ id, path, labelKey, icon, symbol }) => {
+      const back = id === MAIN_PAGE_ID ? this.backTo() : null;
+      return {
+        id,
+        path: back === null ? path : `${path}?${CONVERSATION_PARAMETER}=${encodeURIComponent(back)}`,
+        icon,
+        symbol,
+        label: this.text(back === null ? labelKey : BACK_TO_CONVERSATION_KEY),
+        count: id === MEMORY_PAGE_ID ? this.memory.openSuggestions() : undefined,
+      };
+    }),
   );
   protected readonly footerLinks = computed<readonly KcFrameLink[]>(() => [
     { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
@@ -142,6 +148,16 @@ export class ShellComponent {
   private readonly requested = computed(() => {
     const parameter = this.router.parseUrl(this.url()).queryParams[CONVERSATION_PARAMETER];
     return typeof parameter === 'string' ? parameter : null;
+  });
+  /** The conversation the main page showed when it was left, or null where it showed the list. */
+  private readonly leftOpen = linkedSignal<{ main: boolean; requested: string | null }, string | null>({
+    source: () => ({ main: this.onMainPage(), requested: this.requested() }),
+    computation: ({ main, requested }, previous) => (main ? requested : (previous?.value ?? null)),
+  });
+  private readonly backTo = computed(() => {
+    const left = this.leftOpen();
+    if (this.onMainPage() || left === null) return null;
+    return this.store.conversations().some((item) => (left === CURRENT_CONVERSATION ? item.current : item.id === left)) ? left : null;
   });
   protected readonly view = computed<ConversationView>(() => {
     const requested = this.requested();
@@ -216,6 +232,7 @@ export class ShellComponent {
   }
 
   private forget(): void {
+    this.leftOpen.set(null);
     this.store.reset();
     this.memory.forgetOpen();
   }

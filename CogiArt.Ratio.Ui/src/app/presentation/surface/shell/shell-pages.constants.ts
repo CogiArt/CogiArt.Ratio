@@ -4,10 +4,13 @@ import { KcIconBookOpenComponent, KcIconChatComponent } from '@cogiart/common/fr
 import { MEMORY_URL, RATIO_URL } from '../../../domain/constants/app-paths.constants';
 import { ShellPage } from './shell-page.interface';
 
+export const MAIN_PAGE_ID = 'main';
 export const MEMORY_PAGE_ID = 'memory';
+/** The name of the conversations' place while it leads back to the one left open. */
+export const BACK_TO_CONVERSATION_KEY = 'ratio.nav.back-to-conversation';
 
 export const SHELL_PAGES: readonly ShellPage[] = [
-  { id: 'main', path: RATIO_URL, labelKey: 'ratio.nav.main', icon: KcIconChatComponent, symbol: 'chat' },
+  { id: MAIN_PAGE_ID, path: RATIO_URL, labelKey: 'ratio.nav.main', icon: KcIconChatComponent, symbol: 'chat' },
   { id: MEMORY_PAGE_ID, path: MEMORY_URL, labelKey: 'ratio.nav.memory', icon: KcIconBookOpenComponent, symbol: 'book-open' },
 ];
 

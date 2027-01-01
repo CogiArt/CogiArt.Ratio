@@ -458,6 +458,7 @@
   "ratio.names.placeholder.MAIL": "email address {{number}}",
   "ratio.names.placeholder.NAME": "person {{number}}",
   "ratio.names.placeholder.TEL": "phone number {{number}}",
+  "ratio.nav.back-to-conversation": "Back to the conversation",
   "ratio.nav.main": "Conversations",
   "ratio.nav.memory": "Memory",
   "ratio.note.link": "Open note in Auditus ({{address}})",

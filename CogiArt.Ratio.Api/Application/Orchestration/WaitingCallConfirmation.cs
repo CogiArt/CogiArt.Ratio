@@ -9,8 +9,9 @@ using CogiArt.Common.Api.McpClient.Run;
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// A waiting tool call as the confirmation in Ratio's own window shows it: Ratio's fixed words first, then the app, the tool and all
-/// stored arguments, never shortened, and the readable text last, so it cannot pass for the arguments. The version stands for the run, the call, the app, the tool and every argument.
+/// A waiting tool call as the confirmation in Ratio's own window shows it: Ratio's fixed words first, then the app and the readable text.
+/// The tool and all stored arguments, never shortened, are the details, a field of their own no readable text can pass for; they are open
+/// from the start where there is no readable text. The version stands for the run, the call, the app, the tool and every argument.
 /// </summary>
 public static class WaitingCallConfirmation
 {
@@ -31,11 +32,15 @@ public static class WaitingCallConfirmation
             search ? SourcesOf(pending.Sources, texts) : null,
             pending.EarlierCallMayHaveRun ? search ? texts.EarlierSearch : texts.EarlierCallMayHaveRun : null,
             pending.Reason == McpClientConfirmReason.ToolPolicy || warnings ? null : texts.ForeignContent,
-            $"{texts.App}: {InvisibleText.Reveal(pending.ConnectionName)}\n{texts.Tool}: {InvisibleText.Reveal(tool)}",
-            $"{texts.Arguments}:\n{pending.Arguments}",
+            $"{texts.App}: {InvisibleText.Reveal(pending.ConnectionName)}",
             pending.Plain is null || warnings ? null : $"{texts.Text}:\n{pending.Plain.Text}",
         ];
-        return new KcConfirmation(search ? texts.SearchTitle : warnings ? texts.WarningsTitle : texts.Title, string.Join("\n\n", parts.Where(part => part is not null)), VersionOf(runId, pending));
+        return new KcConfirmation(
+            search ? texts.SearchTitle : warnings ? texts.WarningsTitle : texts.Title,
+            string.Join("\n\n", parts.Where(part => part is not null)),
+            VersionOf(runId, pending),
+            $"{texts.Tool}: {InvisibleText.Reveal(tool)}\n\n{texts.Arguments}:\n{pending.Arguments}",
+            DetailsOpen: pending.Plain is null);
     }
 
     private static string? SourcesOf(CardSources? sources, WaitingCallTexts texts)

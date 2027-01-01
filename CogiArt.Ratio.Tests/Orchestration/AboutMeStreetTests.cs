@@ -118,6 +118,12 @@ public class AboutMeStreetTests
     [TestCase("Mein Büro ist am Werkplatz 3. Jetzt wohne ich am Lindenweg 9.")]
     [TestCase("Ich bin arbeitslos und am Lindenweg 9.")]
     [TestCase("I work and live at Via Roma 9 now.")]
+    [TestCase("Jetzt wohne ich im Grund 4.")]
+    [TestCase("Jetzt wohne ich im Grund 7.")]
+    [TestCase("Jetzt wohne ich im Grund vier.")]
+    [TestCase("Ich wohne jetzt im Grund 4, 1234 Beispielwil.")]
+    [TestCase("Jetzt wohne ich im Dorf 12.")]
+    [TestCase("Meine neue Adresse ist Bachtelen 3.")]
     [TestCase("Jetzt wohne ich an der Alte Musterstrasse 7.")]
     public void A_later_word_against_it_empties_the_street(string later)
     {
@@ -127,6 +133,13 @@ public class AboutMeStreetTests
     }
 
     [TestCase("Und ich koche gern.")]
+    [TestCase("Ich wohne seit 20 Jahren hier.")]
+    [TestCase("Ich wohne in Beispielwil, 1234 ist die Postleitzahl.")]
+    [TestCase("Ich wohne in Beispielwil 1234.")]
+    [TestCase("Ich wohne in Beispielwil zwölf vierunddreissig.")]
+    [TestCase("Wir vier wohnen gern hier.")]
+    [TestCase("Meine Adresse hat die Hausnummer 7.")]
+    [TestCase("Meine Kinder gehen im Schulhaus Grund 4 zur Schule.")]
     [TestCase("Ich arbeite am Werkplatz 3.")]
     [TestCase("Mein Büro ist an der Musterstrasse 9.")]
     [TestCase("Die Firma ist am Werkplatz 3, 1234 Beispielwil.")]

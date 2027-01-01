@@ -3,6 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { KcShellHostService } from '@cogiart/common/core';
 import { ConversationsStore } from '../../../application/conversations/conversations.store';
@@ -17,6 +18,7 @@ import { FakeSessionState } from '../../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
 import { memoryCandidate, memoryItem } from '../../../testing/memory-fixtures.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
+import { ShellComponent } from './shell.component';
 
 const CURRENT = conversation({ id: 'aaaaaaaa-1111-1111-1111-111111111111' });
 const OTHER = conversation({
@@ -397,6 +399,48 @@ describe('ShellComponent, the start page', () => {
     await settle(app);
     expect(app.element.querySelector('#ratio-past-gone')).not.toBeNull();
     expect(app.element.querySelector('#ratio-past-unreadable')).toBeNull();
+  });
+
+  const place = (app: RatioApp) => app.element.querySelector('#kc-frame-nav-main') as HTMLAnchorElement;
+  const CONVERSATIONS = 'ratio.nav.main';
+  const BACK = 'ratio.nav.back-to-conversation';
+
+  it.each(['current', OTHER.id])('leads from another page back to the conversation left open (%s), and from there to the list', async (left) => {
+    const app = await open([CURRENT, OTHER], `/ratio?conversation=${left}`);
+    expect([place(app).getAttribute('href'), place(app).getAttribute('aria-label')]).toEqual(['/ratio', CONVERSATIONS]);
+    await app.go('/memory');
+    expect(place(app).getAttribute('aria-label')).toBe(BACK);
+    place(app).click();
+    await settle(app);
+    expect(app.router.url).toBe(`/ratio?conversation=${left}`);
+
+    expect(place(app).getAttribute('aria-label')).toBe(CONVERSATIONS);
+    place(app).click();
+    await settle(app);
+    expect(app.router.url).toBe('/ratio');
+  });
+
+  it('leads from another page to the list where the list was left, or the conversation is gone', async () => {
+    const app = await open([CURRENT, OTHER]);
+    await app.go('/memory');
+    expect([place(app).getAttribute('href'), place(app).getAttribute('aria-label')]).toEqual(['/ratio', CONVERSATIONS]);
+
+    await app.go(`/ratio?conversation=${OTHER.id}`);
+    await app.go('/memory');
+    expect(place(app).getAttribute('aria-label')).toBe(BACK);
+    TestBed.inject(ConversationsStore).conversations.set([CURRENT]);
+    await settle(app);
+    expect([place(app).getAttribute('href'), place(app).getAttribute('aria-label')]).toEqual(['/ratio', CONVERSATIONS]);
+  });
+
+  it('remembers no conversation after a sign-out in another window', async () => {
+    const app = await open([CURRENT, OTHER], `/ratio?conversation=${OTHER.id}`);
+    await app.go('/memory');
+    const shell = app.fixture.debugElement.query(By.directive(ShellComponent)).componentInstance as unknown as { forget(): void };
+    shell.forget();
+    TestBed.inject(ConversationsStore).conversations.set([CURRENT, OTHER]);
+    await settle(app);
+    expect([place(app).getAttribute('href'), place(app).getAttribute('aria-label')]).toEqual(['/ratio', CONVERSATIONS]);
   });
 
   it('forgets the conversations when the session ends', async () => {
