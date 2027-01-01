@@ -4,11 +4,11 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { SessionStateName } from '@cogiart/common/auth';
+import { SessionStateService } from '@cogiart/common/auth';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
 import { KcAppFrameComponent } from '@cogiart/common/frame';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { READINESS_RECHECK_MS } from '../../../domain/constants/run.constants';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
@@ -458,33 +458,62 @@ describe('ShellComponent', () => {
   });
 
   describe('sign-out', () => {
-    const signOutWith = async (answer: SessionStateName | null) => {
-      const session = new FakeSessionState('SignedIn');
-      const app = await mountRatioApp(session, '/memory');
-      flushMemory();
-      vi.spyOn(session, 'signOut').mockImplementation(() => {
-        session.state.set(answer === null ? null : sessionState(answer));
-        return of(session.state());
-      });
+    const LOGOUT = '/api/session/logout';
+    const SESSION = '/api/session';
+    const request = (url: string) => TestBed.inject(HttpTestingController).expectOne(url);
+    const down = { status: 503, statusText: 'x' };
+    const unclear: [string, () => void][] = [
+      [
+        'the server refuses it',
+        () => {
+          request(LOGOUT).flush(null, down);
+          request(SESSION).flush(sessionState('SignedIn'));
+        },
+      ],
+      [
+        'it works, but the state after it cannot be read',
+        () => {
+          request(LOGOUT).flush(null);
+          request(SESSION).flush(null, down);
+        },
+      ],
+    ];
+    const signOutButton = (app: RatioApp) => app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement;
+    const signedInAtServer = async () => {
+      const channel = fakeConversationChannel();
+      const mounting = mountRatioApp(new FakeSessionState(), '/overview', [
+        conversationChannelProvider(channel),
+        { provide: SessionStateService, useClass: SessionStateService },
+      ]);
+      await vi.waitFor(() => request(SESSION).flush(sessionState('SignedIn')));
+      const app = await mounting;
       const showError = vi.spyOn(TestBed.inject(ToastService), 'showError');
-      const navigate = vi.spyOn(app.router, 'navigateByUrl').mockResolvedValue(true);
-      (app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement).click();
-      return { showError, navigate, button: app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement };
+      const forget = vi.spyOn(TestBed.inject(ConversationsStore), 'reset');
+      return { app, channel, showError, forget };
     };
 
-    it('says so and stays on the page when the owner is still signed in afterwards', async () => {
-      const { showError, navigate, button } = await signOutWith('SignedIn');
+    it.each(unclear)('says so, keeps the page usable and signs out at the next click when %s', async (_name, answer) => {
+      const { app, channel, showError, forget } = await signedInAtServer();
+      signOutButton(app).click();
+      app.fixture.detectChanges();
+      expect(signOutButton(app).disabled).toBe(true);
+      answer();
+      app.fixture.detectChanges();
 
       expect(showError).toHaveBeenCalledExactlyOnceWith(TestBed.inject(TranslateService).instant('ratio.sign-out.failed'));
-      expect(navigate).not.toHaveBeenCalled();
-      expect(button.disabled).toBe(false);
-    });
+      expect(forget).not.toHaveBeenCalled();
+      expect(channel.announceSignedOut).not.toHaveBeenCalled();
+      expect(signOutButton(app).disabled).toBe(false);
+      await app.router.navigateByUrl('/profile');
+      expect(app.router.url).toBe('/profile');
 
-    it.each<SessionStateName | null>(['SignedOut', null])('says nothing itself and leads to the sign-in when the state is %s', async (answer) => {
-      const { showError, navigate } = await signOutWith(answer);
-
-      expect(showError).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith('/login');
+      signOutButton(app).click();
+      request(LOGOUT).flush(null);
+      request(SESSION).flush(sessionState('SignedOut'));
+      await vi.waitFor(() => expect(app.router.url).toMatch(/^\/login/));
+      expect(showError).toHaveBeenCalledOnce();
+      expect(forget).toHaveBeenCalled();
+      expect(channel.announceSignedOut).toHaveBeenCalledOnce();
     });
 
     it('disables the button while the sign-out runs', async () => {

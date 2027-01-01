@@ -16,7 +16,7 @@
  * running run survive a visit to another page. Its input bar stays on every page, with room below the content (barSpace), not in the
  * client shell. A request from outside the shell to open the settings at a section (the speech hint of the library's
  * bar) navigates to the settings. A sign-out is announced to the other windows (the event only) and leads to the sign-in page; with the
- * owner still signed in after it, the page stays and a message says that it did not work. The frame
+ * owner still signed in after it, or when nobody knows, the page stays and a message says that it did not work. The frame
  * shows the open security notices above every page and is the same inside the client shell; only the main page then leaves out its request input.
  * Where the owner signs in at the house, profile and settings in the rail lead to its shared pages, the frame names Ratio's own sections to
  * it, and the rail shows the owner's picture from there.
@@ -283,14 +283,12 @@ export class ShellComponent {
       .signOut()
       .pipe(finalize(() => this.signingOut.set(false)))
       .subscribe((after) => {
-        if (after?.state === SIGNED_IN) {
+        if (after === null || after.state === SIGNED_IN) {
           this.toast.showError(this.translate.instant(SIGN_OUT_FAILED_KEY));
           return;
         }
-        if (this.session.state()?.state !== SIGNED_IN) {
-          this.forget();
-          this.channel.announceSignedOut();
-        }
+        this.forget();
+        this.channel.announceSignedOut();
         void this.router.navigateByUrl(LOGIN_URL);
       });
   }
