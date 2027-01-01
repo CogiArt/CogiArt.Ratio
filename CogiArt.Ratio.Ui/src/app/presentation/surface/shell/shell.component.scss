@@ -1,3 +1,5 @@
+@use "../layout";
+
 .shell-main {
   position: relative;
   min-width: 0;
@@ -14,4 +16,16 @@
   flex: 0 0 auto;
   max-height: 50%;
   overflow-y: auto;
+}
+
+// On a phone the list of the conversations and the notices above it are one page, and the frame's main area scrolls it.
+@media (max-width: layout.$narrow-breakpoint) {
+  .shell-main-list {
+    height: auto;
+    overflow: visible;
+  }
+
+  .shell-main-list > kc-owner-notices {
+    max-height: none;
+  }
 }
