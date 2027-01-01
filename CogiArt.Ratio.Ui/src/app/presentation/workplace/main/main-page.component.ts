@@ -52,6 +52,7 @@
  * @param activityKey - The i18n key of the working indicator, or null while nothing works
  * @param visible - False while the shell shows another page (the main page stays alive, only hidden); when it turns true again, every
  * run that is not working and has cards, items or a line or collecting card in its memory part is read once, and only its memory part is replaced (no polling)
+ * @param barHidden - True on a page where the house hides the bar (set by the shell): nothing is said there
  * @param restores - True where the page takes over the current conversation of the server at start and whenever the window becomes
  * visible again (set by the shell); the unsent text of the composer is not touched
  * @param openSettings - Emits the settings section a notice's button opens
@@ -161,6 +162,7 @@ export class MainPageComponent {
   readonly sendingHelp = signal(false);
 
   readonly visible = input(true);
+  readonly barHidden = input(false);
   readonly restores = input(false);
   readonly readiness = input<readonly ConnectionNotice[] | null>(null);
   readonly settled = output<void>();
@@ -231,6 +233,10 @@ export class MainPageComponent {
       if (returned) {
         untracked(() => this.conversation.reloadShownMemory());
       }
+    });
+    // Going from one other page to the next leaves visible as it is, so the page without a bar is told on its own.
+    effect(() => {
+      if (this.barHidden()) untracked(() => this.spoken.leave());
     });
     effect(() => {
       const busy = this.working() || this.waiting();
@@ -354,6 +360,8 @@ export class MainPageComponent {
     this.help.forgetGone();
     this.log().follow();
     if (speaks) this.spoken.prepare();
+    // The last words of a spoken conversation can be sent when the page has left already.
+    if (this.barHidden()) this.spoken.leave();
     this.conversation.send(
       segments,
       (run) => {

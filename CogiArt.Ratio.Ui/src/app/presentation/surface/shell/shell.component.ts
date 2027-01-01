@@ -132,6 +132,8 @@ export class ShellComponent {
   );
   protected readonly path = computed(() => this.url().split(PATH_END)[0]);
   protected readonly onMainPage = computed(() => this.path() === RATIO_URL);
+  /** Inside a frame the house hides the bar on the settings. */
+  protected readonly barHidden = computed(() => this.elsewhere.inFrame && this.path() === SETTINGS_URL);
   protected readonly searchShown = computed(() => ![OVERVIEW_URL, SETTINGS_URL, PROFILE_URL].includes(this.path()));
 
   protected readonly store = inject(ConversationsStore);
@@ -254,9 +256,9 @@ export class ShellComponent {
     });
   }
 
-  /** Inside a frame the house hides the bar on the settings, so a request accepted there was sent before and must not lead away. */
+  /** A request accepted while the bar is hidden was sent before and must not lead away. */
   protected showAccepted(): void {
-    if (this.elsewhere.inFrame && this.path() === SETTINGS_URL) return;
+    if (this.barHidden()) return;
     void this.openView(CURRENT_CONVERSATION);
   }
 
