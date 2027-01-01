@@ -159,6 +159,24 @@ describe('the sign-in of the bar inside the client', () => {
     expect(composerHidden()).toBe(true);
   });
 
+  it('empties itself but tells nobody when it only heard of the end', async () => {
+    const session = await mount('SignedIn');
+    const channel = TestBed.inject(ConversationChannelService);
+    const announced = vi.spyOn(channel, 'announceSignedOut');
+    let emptied = 0;
+    channel.emptied.subscribe(() => emptied++);
+    session.onLoad = 'SignedOut';
+    composerOf(app.fixture).draft.set('unsent words');
+
+    signOutHost?.showSignedOut(true);
+    await settle();
+
+    expect(announced).not.toHaveBeenCalled();
+    expect(emptied).toBe(1);
+    expect(composerHidden()).toBe(true);
+    expect(composerOf(app.fixture).draft()).toBe('');
+  });
+
   it('asks nothing in a plain browser', async () => {
     await mount('SignedIn', false);
 

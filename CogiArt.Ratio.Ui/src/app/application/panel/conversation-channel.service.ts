@@ -117,6 +117,11 @@ export class ConversationChannelService {
     this.emptiedHere.next();
   }
 
+  /** Another window ended the session and has told the others itself. */
+  signedOutElsewhere(): void {
+    this.emptiedHere.next();
+  }
+
   announceSignedIn(): void {
     this.channel.post({ type: SIGNED_IN_MESSAGE });
   }

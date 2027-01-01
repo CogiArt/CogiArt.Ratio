@@ -1,10 +1,12 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 import { TestBed } from '@angular/core/testing';
+import { ConversationsStore } from './application/conversations/conversations.store';
 import { RatioNotifier } from './presentation/toast/ratio-notifier';
 import { conversationChannelProvider, fakeConversationChannel } from './testing/conversation-channel.testing';
 import { FakeSessionState } from './testing/fake-session-state.testing';
 import { mountRatioApp } from './testing/ratio-app.testing';
+import { composerOf } from './testing/request-composer.testing';
 
 describe('AppComponent routing and session', () => {
   it('shows the sign-in page, with the wanted page as return URL, when signed out', async () => {
@@ -168,6 +170,7 @@ describe('AppComponent routing and session', () => {
     it('lead this one to the sign-in when one of them has ended the session', async () => {
       const { fixture, session, router } = await mountRatioApp(new FakeSessionState('SignedIn'), '/memory');
       const loads = session.loads;
+      session.onLoad = 'SignedOut';
       const other = new BroadcastChannel('ratio.sign-out');
 
       other.postMessage('signed-out');
@@ -177,6 +180,26 @@ describe('AppComponent routing and session', () => {
       await fixture.whenStable();
 
       expect(router.url).toBe('/login?returnUrl=%2Fmemory');
+    });
+
+    it('leave this one as it is when the owner has signed in again since', async () => {
+      const { fixture, session, router } = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio');
+      const loads = session.loads;
+      const store = TestBed.inject(ConversationsStore);
+      store.query.set('invented search');
+      const emptied = vi.spyOn(store, 'reset');
+      composerOf(fixture).draft.set('unsent words');
+      const other = new BroadcastChannel('ratio.sign-out');
+
+      other.postMessage('signed-out');
+      await vi.waitFor(() => expect(session.loads).toBe(loads + 1));
+      other.close();
+      TestBed.tick();
+      await fixture.whenStable();
+
+      expect(router.url).toBe('/ratio');
+      expect(emptied).not.toHaveBeenCalled();
+      expect(composerOf(fixture).draft()).toBe('unsent words');
     });
 
     it('read the state again when another window signed in', async () => {

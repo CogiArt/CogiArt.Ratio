@@ -116,8 +116,9 @@ export class BarPageComponent implements OnInit {
     },
     signOut: {
       endSession: () => this.auth.signOut(),
-      showSignedOut: () => {
-        this.channel.announceSignedOut();
+      showSignedOut: (elsewhere) => {
+        if (elsewhere) this.channel.signedOutElsewhere();
+        else this.channel.announceSignedOut();
         this.signedOut();
       },
     },

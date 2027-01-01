@@ -41,6 +41,7 @@ export function fakeConversationChannel() {
     announceCardSettled: vi.fn(),
     announceActivity: vi.fn(),
     announceSignedOut: vi.fn(),
+    signedOutElsewhere: vi.fn(),
     announceCardWaiting: vi.fn(),
     announceAccepted: vi.fn(),
     announceCleared: vi.fn(),
