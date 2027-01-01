@@ -165,6 +165,20 @@ describe('AppComponent routing and session', () => {
       expect(channel.announceSignedIn).not.toHaveBeenCalled();
     });
 
+    it('lead this one to the sign-in when one of them has ended the session', async () => {
+      const { fixture, session, router } = await mountRatioApp(new FakeSessionState('SignedIn'), '/memory');
+      const loads = session.loads;
+      const other = new BroadcastChannel('ratio.sign-out');
+
+      other.postMessage('signed-out');
+      await vi.waitFor(() => expect(session.loads).toBe(loads + 1));
+      other.close();
+      TestBed.tick();
+      await fixture.whenStable();
+
+      expect(router.url).toBe('/login?returnUrl=%2Fmemory');
+    });
+
     it('read the state again when another window signed in', async () => {
       const channel = fakeConversationChannel();
       const session = new FakeSessionState('SignedOut');

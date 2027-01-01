@@ -9,12 +9,12 @@
  * The page a browser comes back to from the house is never left from here: it goes on by itself after it finished the sign-in.
  * The confirmation in its own window is never left either: signed out, its page leads to the sign-in itself, with its own way back.
  * A sign-in or setup done on an auth page is announced to the other windows, and every window reads the session state again when
- * another one announces it. When the session ends it also empties the list of conversations.
+ * another one announces it. A sign-out in another window ends the session here too (kcFollowSignOutWindows). When the session ends it also empties the list of conversations.
  */
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { SessionStateName, SessionStateService } from '@cogiart/common/auth';
+import { kcFollowSignOutWindows, SessionStateName, SessionStateService } from '@cogiart/common/auth';
 import { KcShellHostService } from '@cogiart/common/core';
 import { MemoryService } from '../memory/memory.service';
 import { ConversationsStore } from '../conversations/conversations.store';
@@ -38,6 +38,7 @@ export class SessionRouteService {
   private last: SessionStateName | null = null;
 
   constructor() {
+    kcFollowSignOutWindows();
     this.channel.signedIn.pipe(takeUntilDestroyed()).subscribe(() => this.session.load().subscribe());
     effect(() => {
       const name = this.session.state()?.state;
