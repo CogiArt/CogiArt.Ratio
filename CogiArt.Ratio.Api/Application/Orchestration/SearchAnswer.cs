@@ -9,7 +9,7 @@ using CogiArt.Ratio.Api.Domain.Constants;
 namespace CogiArt.Ratio.Api.Application.Orchestration;
 
 /// <summary>
-/// Reads from the result of the search of Visus only how it ended and, for results, each title and http or https address. An answer
+/// Reads from the result of the search of Visus only how it ended and, for results, each title and http or https address, the same pair once. An answer
 /// that cannot be read says nothing here; the call then gets its ordinary line.
 /// </summary>
 public static class SearchAnswer
@@ -73,6 +73,7 @@ public static class SearchAnswer
             .OfType<JsonObject>()
             .Select(Source)
             .OfType<SearchSource>()
+            .Distinct()
             .Take(SearchProtocol.MaxSources)
             .ToList();
 

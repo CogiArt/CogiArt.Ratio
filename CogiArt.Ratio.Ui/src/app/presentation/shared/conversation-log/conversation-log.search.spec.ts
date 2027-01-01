@@ -70,6 +70,7 @@ describe('the internet search in the conversation', () => {
     expect(element.querySelector('.ratio-call-source-host')?.textContent?.trim()).toBe('(example.invalid)');
     expect(links[0].target).toBe('_blank');
     expect(links[0].rel).toBe('noopener noreferrer');
+    expect(element.querySelector('.ratio-call-sources li')?.textContent).toContain('www.meinebank.ch (example.invalid)');
     expect(element.querySelector('.ratio-call-line-failed')).toBeNull();
   });
 });

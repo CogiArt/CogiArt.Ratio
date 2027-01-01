@@ -48,7 +48,7 @@
             <ul class="ratio-call-sources">
               @for (source of sources; track $index) {
                 <li>
-                  <a [href]="source.address" target="_blank" rel="noopener noreferrer"><bdi>{{ source.title }}</bdi></a>
+                  <a [href]="source.address" target="_blank" rel="noopener noreferrer"><bdi>{{ source.title }}</bdi></a>&ngsp;
                   @if (source.title !== source.host) {
                     <span class="ratio-call-source-host">({{ source.host }})</span>
                   }

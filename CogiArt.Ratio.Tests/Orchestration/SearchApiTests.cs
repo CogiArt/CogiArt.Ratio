@@ -195,6 +195,18 @@ public class SearchApiTests
         sources[1].GetProperty("title").GetString().ShouldBe("example.invalid");
     }
 
+    [Test]
+    public async Task The_same_title_and_address_are_named_once()
+    {
+        await using var bed = await StartAsync(
+            """{"untrustedExternalContent":true,"data":{"status":"results","results":[{"title":"t","address":"https://example.invalid/a"},{"title":"t","address":"https://example.invalid/a"},{"title":"u","address":"https://example.invalid/a"}]}}""");
+        Ask(bed, new { query = Words });
+
+        var sources = Line(await DecideAsync(bed, await bed.RunAsync("Search"), "Approve")).GetProperty("sources");
+
+        sources.EnumerateArray().Select(source => source.GetProperty("title").GetString()).ShouldBe(["t", "u"]);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task Extracts_that_name_a_draft_take_the_answer_from_the_model_only_beside_a_hand_typed_connection(bool setupMadeAsVisus)
