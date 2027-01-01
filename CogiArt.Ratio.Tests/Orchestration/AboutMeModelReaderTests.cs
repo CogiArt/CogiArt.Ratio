@@ -242,6 +242,16 @@ public class AboutMeModelReaderTests
     }
 
     [Test]
+    public async Task An_earlier_job_alone_is_not_marked_as_one_by_the_model()
+    {
+        Says(Answer(occupation: "früher Gärtner"));
+
+        (await _reader.ReadAsync([Assistant(JobQuestion), Owner("Ich bin Gärtner.")], [], CancellationToken.None)).Occupation.ShouldBe("Gärtner");
+        (await _reader.ReadAsync([Assistant(JobQuestion), Owner("Ich war früher Gärtner.")], [], CancellationToken.None))
+            .Occupation.ShouldBe("früher Gärtner");
+    }
+
+    [Test]
     public async Task Pastimes_subjects_and_the_work_place_are_read_in_the_owners_words()
     {
         Says(Answer(hobby: "Gärtnern, Wandern", interest: "Astronomie", workPlace: "Musterfeld"));

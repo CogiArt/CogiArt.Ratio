@@ -21,6 +21,9 @@ public class AboutMeSpellingTests
     [TestCase("Ein Wicklung von Apps", "Programmieren also.", "Ein Wicklung von Apps", Description = "Another word is no spelling")]
     [TestCase("Gartenarbeiten", "Gartenarbeit also.", "Gartenarbeiten", Description = "Another form of the word is no slip")]
     [TestCase("Fahrrad fahren", "Fahrrad zu fahren also.", "Fahrrad fahren")]
+    [TestCase("go to museums", "Trips to museums, nice.", "go to museums", Description = "A word left out is no slip")]
+    [TestCase("zu zweit wandern", "Zweit wandern.", "zu zweit wandern")]
+    [TestCase("im Garten arbeiten", "Garten arbeiten, schön.", "im Garten arbeiten")]
     [TestCase("Ski fahren", "Skifahrer also.", "Ski fahren", Description = "Too short to tell a slip from another word")]
     public void Only_a_torn_word_takes_the_spelling_of_the_reply(string said, string reply, string expected)
     {
@@ -33,6 +36,14 @@ public class AboutMeSpellingTests
     public void An_objection_keeps_what_was_said(string next, string expected)
     {
         Hobby("Ein Wicklung von Apps", Assistant("Entwicklung von Apps also."), Owner(next)).ShouldBe(expected);
+    }
+
+    [Test]
+    public void A_spelling_that_no_longer_fits_keeps_the_owners_words()
+    {
+        var said = "Ein Wicklung von " + new string('a', 43);
+
+        Hobby(said, Assistant("Entwwicklung von " + new string('a', 44) + ".")).ShouldBe(said);
     }
 
     [Test]

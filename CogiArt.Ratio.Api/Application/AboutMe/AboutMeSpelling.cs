@@ -7,7 +7,7 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
 /// The one place where words of Ratio reach the pre-fill: the speech recognition tore a word apart («Ein Wicklung») and the reply right
-/// after it writes the same in fewer words with at most two letters changed. Anything less alike, a reply that repeats what was said or an
+/// after it writes the same in fewer words, one of them new, with at most two letters changed. Anything less alike, a word merely left out, a reply that repeats what was said or an
 /// objection of the owner right after it keeps the owner's words.
 /// </summary>
 internal static partial class AboutMeSpelling
@@ -18,9 +18,13 @@ internal static partial class AboutMeSpelling
 
     /// <summary>The parts of a list, each in the spelling that counts.</summary>
     /// <param name="listed">Pastimes or subjects divided by commas, or null</param>
+    /// <param name="maxLength">The length of the field; a longer spelling leaves the list as it was</param>
     /// <param name="messages">The messages of the conversation, oldest first</param>
-    public static string? Corrected(string? listed, IReadOnlyList<RunMessageView> messages) =>
-        listed is null ? null : string.Join(PartJoin, listed.Split(PartJoin).Select(part => Spelled(part, messages)));
+    public static string? Corrected(string? listed, int maxLength, IReadOnlyList<RunMessageView> messages)
+    {
+        var spelled = listed is null ? null : string.Join(PartJoin, listed.Split(PartJoin).Select(part => Spelled(part, messages)));
+        return spelled?.Length <= maxLength ? spelled : listed;
+    }
 
     private static string Spelled(string part, IReadOnlyList<RunMessageView> messages)
     {
@@ -39,7 +43,9 @@ internal static partial class AboutMeSpelling
             return part;
         }
 
+        var own = Words(part).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return InFewerWords(reply, Word().Count(part))
+            .Where(words => Words(words).Any(word => !own.Contains(word)))
             .Select(words => (Words: words, Changed: Changed(letters, Letters(words))))
             .Where(found => found.Changed <= MaxChangedLetters)
             .OrderBy(found => found.Changed)
@@ -62,6 +68,8 @@ internal static partial class AboutMeSpelling
             }
         }
     }
+
+    private static IEnumerable<string> Words(string text) => Word().Matches(text).Select(word => word.Value);
 
     private static string Letters(string text) => string.Concat(text.Where(char.IsLetter)).ToLowerInvariant();
 

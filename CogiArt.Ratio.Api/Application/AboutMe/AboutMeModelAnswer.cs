@@ -12,7 +12,7 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// alone and dropped when it is no choice of the card, no postal code of four or five digits, too long, or a name, town or country
 /// the owner never said. Occupation, pastimes, subjects and work place are lists divided by commas: a part that does not stand in the
 /// owner's words as whole words, holds a digit or no longer fits the field is dropped alone, and so is a subject that repeats a pastime. Only an earlier
-/// occupation may carry a word for «earlier» in front that the owner did not say there. Several work places are joined by a slash, since the house takes no comma in a place.
+/// occupation beside another one may carry a word for «earlier» in front that the owner did not say there; alone it loses that word. Several work places are joined by a slash, since the house takes no comma in a place.
 /// </summary>
 public static partial class AboutMeModelAnswer
 {
@@ -84,11 +84,15 @@ public static partial class AboutMeModelAnswer
     private static string? Listed(string value, string said, int maxLength, string join, bool mayBeEarlier)
     {
         var kept = string.Empty;
-        foreach (var part in Parts(value))
+        var parts = Parts(value);
+        var beside = mayBeEarlier && parts.Any(part => !EarlierWord().IsMatch(part) && Stands(said, part));
+        foreach (var given in parts)
         {
+            var bare = mayBeEarlier ? EarlierWord().Replace(given, string.Empty) : given;
+            var part = beside || Stands(said, given) ? given : bare;
             var joined = kept.Length == 0 ? part : kept + join + part;
             if (joined.Length <= maxLength && !NoName().IsMatch(part)
-                && (Stands(said, part) || (mayBeEarlier && Stands(said, EarlierWord().Replace(part, string.Empty)))))
+                && (Stands(said, part) || Stands(said, bare)))
             {
                 kept = joined;
             }

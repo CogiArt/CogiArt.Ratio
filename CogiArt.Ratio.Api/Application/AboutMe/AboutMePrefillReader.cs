@@ -93,8 +93,8 @@ public static partial class AboutMePrefillReader
         var prefill = model is null || corrections is null ? byCode : corrections.Apply(byCode, model);
         prefill = prefill with
         {
-            Hobby = AboutMeSpelling.Corrected(prefill.Hobby, messages),
-            Interest = AboutMeSpelling.Corrected(prefill.Interest, messages),
+            Hobby = AboutMeSpelling.Corrected(prefill.Hobby, AboutMeKinds.MaxLength(AboutMeKind.Hobby), messages),
+            Interest = AboutMeSpelling.Corrected(prefill.Interest, AboutMeKinds.MaxLength(AboutMeKind.Interest), messages),
         };
         var townInDoubt = found.HomeTown.Count > 1 || found.Disputed.Contains(AboutMeKind.HomeTown);
         return Saveable(prefill with { Street = new AboutMeStreets(messages).Beside(prefill.HomeTown, townInDoubt) });
