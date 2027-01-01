@@ -6,7 +6,7 @@
  * The one browser store is the preference store of CogiArt.Common (compiled into Ratio from the submodule, scanned here too), under
  * Ratio's prefix: the theme, the language and the speech input preferences of this device (microphone id and name, speech pause, talk
  * mode, the speech interruption switch) and which explanations are open, and that the notice before the
- * first spoken conversation was read (the version of its text and the date). None of them is a secret or a session. The one file that
+ * first spoken conversation was read (the version of its text and the date), and whether the person signed out on a page (one fixed word). None of them is a secret or a session. The one file that
  * names the bearer header is the connection example of the MCP token card of CogiArt.Common: it builds the text the owner copies into
  * an AI tool, with the placeholder <TOKEN> in place of a token, and sends nothing. Three files of CogiArt.Common touch sessionStorage, for
  * this window and without a secret or a session: the reload after an update remembers which address was loaded again and when, so that it
@@ -48,6 +48,7 @@ const ALLOWED_STORAGE_KEYS: readonly string[] = [
   'ratio.assistant-bar-offset',
   'ratio.assistant-bar-collapsed',
   'ratio.conversation-notice',
+  'ratio.signed-out-by-person',
 ];
 const COMMON_FOLDERS_SKIPPED: readonly string[] = [...BUILD_OUTPUT_FOLDERS, 'test-host', 'testing', 'guards'];
 
@@ -162,7 +163,7 @@ describe('cookie-only session', () => {
     expect(ALLOWED_STORAGE_KEYS).toContain(`${RATIO_STORAGE_PREFIX}${CONVERSATION_NOTICE_STORAGE_NAME}`);
   });
 
-  it('stores only the language, the theme, the speech input preferences, the read notice and the place of the input bar, under the ratio. prefix', () => {
+  it('stores only the language, the theme, the speech input preferences, the read notice, the place of the input bar and that the person signed out, under the ratio. prefix', () => {
     const union = readFileSync(join(UI_ROOT, STORAGE_KEY_TYPE), 'utf8').match(STORAGE_KEY_UNION)?.[1] ?? '';
     const keys = union
       .split('|')
