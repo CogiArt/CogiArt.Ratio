@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { SessionStateService } from '@cogiart/common/auth';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
 import { KcAppFrameComponent } from '@cogiart/common/frame';
+import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { TranslateService } from '@ngx-translate/core';
 import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
@@ -45,6 +46,8 @@ const signedIn = (url = '/ratio'): Promise<RatioApp> => mountRatioApp(new FakeSe
 const mainPage = (app: RatioApp) => app.fixture.debugElement.query((node) => node.name === 'ratio-main-page');
 const hostedProviders = [{ provide: KcShellHostService, useValue: { isHosted: signal(true), contract: signal(1) } }];
 const hostedApp = (url = '/ratio'): Promise<RatioApp> => mountRatioApp(new FakeSessionState('SignedIn'), url, hostedProviders);
+const outside = { report: () => undefined, onAction: () => () => undefined, othersUnsaved: () => false };
+const framedApp = (url = '/ratio'): Promise<RatioApp> => mountRatioApp(new FakeSessionState('SignedIn'), url, [{ provide: KC_FRAME_OUTSIDE, useValue: outside }]);
 const contentHidden = (app: RatioApp): boolean => (mainPage(app).nativeElement.querySelector('.ratio-main') as HTMLElement).hasAttribute('hidden');
 const flushMemory = (): void => TestBed.inject(HttpTestingController).expectOne('/api/memory').flush(EMPTY_OVERVIEW);
 
@@ -236,20 +239,52 @@ describe('ShellComponent', () => {
       expect(room(app)).toBe(false);
     });
 
-    it('sends from another page into the current conversation and shows it', async () => {
-      const app = await signedIn();
-      await app.go('/memory');
-      flushMemory();
+    const send = (app: RatioApp): void => {
       const field = app.element.querySelector('#ratio-chat-input') as HTMLTextAreaElement;
       field.dispatchEvent(beforeInput('insertText', 'Hello'));
       field.value = 'Hello';
       field.dispatchEvent(inputEvent('insertText', 'Hello'));
       app.fixture.detectChanges();
       (app.element.querySelector('.kc-bar-send') as HTMLButtonElement).click();
-
+    };
+    const accept = async (app: RatioApp): Promise<void> => {
       TestBed.inject(HttpTestingController).expectOne('/api/runs').flush(run('Answered', [], 1));
       await app.fixture.whenStable();
       app.fixture.detectChanges();
+    };
+
+    it('sends from another page into the current conversation and shows it', async () => {
+      const app = await signedIn();
+      await app.go('/memory');
+      flushMemory();
+      send(app);
+      await accept(app);
+
+      expect(app.router.url).toBe('/ratio?conversation=current');
+    });
+
+    it('stays on the settings of the house, where no bar shows, when a request sent before is accepted', async () => {
+      const app = await framedApp('/memory');
+      send(app);
+      await app.go('/settings');
+      await accept(app);
+
+      expect(app.router.url).toBe('/settings');
+      expect((mainPage(app).componentInstance as MainPageComponent).runs().map(({ id }) => id)).toEqual([RUN_ID]);
+    });
+
+    it.each(['/memory', '/profile'])('shows the conversation inside a frame from %s, where the bar stays', async (url) => {
+      const app = await framedApp(url);
+      send(app);
+      await accept(app);
+
+      expect(app.router.url).toBe('/ratio?conversation=current');
+    });
+
+    it('shows the conversation from the settings of Ratio alone, where the bar stays', async () => {
+      const app = await signedIn('/settings');
+      send(app);
+      await accept(app);
 
       expect(app.router.url).toBe('/ratio?conversation=current');
     });

@@ -119,7 +119,6 @@ export class ShellComponent {
   protected readonly hosted = inject(KcShellHostService).isHosted;
   protected readonly profilePicture = this.linkedPicture.url;
   protected readonly role = KcBarRole.CONDUCT;
-  protected readonly currentConversation = CURRENT_CONVERSATION;
   protected readonly startPath = OVERVIEW_URL;
   readonly signingOut = signal(false);
   private readonly readinessService = inject(ReadinessService);
@@ -137,6 +136,7 @@ export class ShellComponent {
 
   protected readonly store = inject(ConversationsStore);
   private readonly openingHold = inject(OpeningHoldService);
+  private readonly elsewhere = inject(KcElsewhereService);
   private readonly requested = computed(() => {
     const parameter = this.router.parseUrl(this.url()).queryParams[CONVERSATION_PARAMETER];
     return typeof parameter === 'string' ? parameter : null;
@@ -175,8 +175,8 @@ export class ShellComponent {
         this.memory.recountOpen();
       });
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.forget());
-    inject(KcElsewhereService)
-      .looks.pipe(takeUntilDestroyed())
+    this.elsewhere.looks
+      .pipe(takeUntilDestroyed())
       .subscribe(() => {
         this.store.load(true);
         this.memory.recountOnLook();
@@ -254,7 +254,13 @@ export class ShellComponent {
     });
   }
 
-  protected openView(conversation: string): Promise<boolean> {
+  /** Inside a frame the house hides the bar on the settings, so a request accepted there was sent before and must not lead away. */
+  protected showAccepted(): void {
+    if (this.elsewhere.inFrame && this.path() === SETTINGS_URL) return;
+    void this.openView(CURRENT_CONVERSATION);
+  }
+
+  private openView(conversation: string): Promise<boolean> {
     return this.router.navigate([RATIO_URL], { queryParams: { [CONVERSATION_PARAMETER]: conversation } });
   }
 

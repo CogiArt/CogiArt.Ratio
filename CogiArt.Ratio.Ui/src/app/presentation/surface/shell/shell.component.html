@@ -37,7 +37,7 @@
       (settled)="refreshReadiness()"
       (openSettings)="openSettings($event)"
       (conversationOpened)="openConversation($event)"
-      (showCurrent)="openView(currentConversation)"
+      (showCurrent)="showAccepted()"
       (changed)="store.load()"
       (suggested)="recountSuggestions()"
     />
