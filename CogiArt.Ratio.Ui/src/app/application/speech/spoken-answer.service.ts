@@ -8,8 +8,9 @@
  * fixed announcement is said once per card; when it is answered, the answer is said once. Nothing else is ever spoken: no run that
  * was not sent here, no restored or reloaded run. The first utterance goes through the audio opened by the send; a later one (after a
  * decision made in another window) is read only if the browser allows audio without a click, else it stays text. silence stops the
- * voice and drops the run: a new send, a recording (here or in another window), leaving, sign-out, a new conversation, a closed
- * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
+ * voice and drops the run: a new send, a recording (here or in another window), sign-out, a new conversation, a closed
+ * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. leave stops the voice too
+ * but follows the run on, only to mark its later warnings. Nothing is said while a
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
  * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. While an official warning is
  * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. An announcement added this way
@@ -75,6 +76,8 @@ export class SpokenAnswerService {
   private armed = false;
   private primed = false;
   private announcing = false;
+  /** The page left the conversation since the send. */
+  private away = false;
   /** The voice was given an official warning; what is said next must not cut it off. */
   private warning = false;
   private starting: Promise<unknown> | undefined;
@@ -205,7 +208,18 @@ export class SpokenAnswerService {
     this.output.stop();
   }
 
+  /** The page left the conversation: nothing more is said until the next send, but the run is followed on, so a later warning is marked. */
+  leave(): void {
+    this.away = true;
+    this.primed = false;
+    this.announcing = false;
+    this.warning = false;
+    this.owedValue.set(false);
+    this.output.stop();
+  }
+
   private drop(): void {
+    this.away = false;
     this.following?.unsubscribe();
     this.following = null;
     this.announced.clear();
@@ -246,6 +260,8 @@ export class SpokenAnswerService {
     const ids = lines.map(warningLineId);
     if (!this.audible()) {
       if (this.output.enabled()) this.unheard.missed(run.id);
+      // Marked once: another window may have played them by the next read, and here nothing is said any more.
+      if (this.away) ids.forEach((id) => this.saidWarnings.add(id));
       return undefined;
     }
     const handed = this.say(spokenWarnings(lines, this.translate, this.language()).join(' '), false);
@@ -277,7 +293,7 @@ export class SpokenAnswerService {
   }
 
   private audible(): boolean {
-    return this.output.enabled() && !this.recordsHere() && !this.otherRecordings.active();
+    return !this.away && this.output.enabled() && !this.recordsHere() && !this.otherRecordings.active();
   }
 
   /** Nothing is owed any more once the run is over (a run stopped with its card still listed included). */

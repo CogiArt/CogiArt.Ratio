@@ -227,7 +227,7 @@ export class MainPageComponent {
       const visible = this.visible();
       const returned = visible && this.wasHidden;
       this.wasHidden = !visible;
-      if (!visible) untracked(() => this.spoken.silence());
+      if (!visible) untracked(() => this.spoken.leave());
       if (returned) {
         untracked(() => this.conversation.reloadShownMemory());
       }
@@ -260,7 +260,7 @@ export class MainPageComponent {
       const view = this.view();
       const entered = view === 'current' && previous !== null && previous !== 'current';
       previous = view;
-      if (view !== 'current') untracked(() => this.spoken.silence());
+      if (view !== 'current') untracked(() => this.spoken.leave());
       if (entered) untracked(() => this.enterConversation());
     });
   }

@@ -328,7 +328,7 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
     it.each<[string, () => void]>([
       ['another window speaks', () => channel.speaking.next()],
       ['the panel is closed', () => channel.closed.next()],
-      ['the page leaves the conversation', () => service.silence()],
+      ['the page leaves the conversation', () => service.leave()],
       ['the voice stops because the app is no longer in front', () => TestBed.inject(SpeechOutputController).stop()],
       ['the warning of another run is read by its button', () => unheard.toggle(() => ({ ...answeredRun(RUN_B, 1, ANSWER), calls }))],
     ])('are marked when %s while they are read', async (_name, end) => {
@@ -338,6 +338,120 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
 
       expect(unheard.runs().has(RUN_A)).toBe(true);
       expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+    });
+
+    describe('once the page was left', () => {
+      const answer = { ...answeredRun(RUN_A, 1, ANSWER), calls };
+      const nothingMore = async (): Promise<void> => {
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+        http.expectNone(URL);
+      };
+
+      it('are marked once and never said when they come later', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        await poll(workingRun(RUN_A, 1));
+        service.leave();
+        expect(service.owed()).toBe(false);
+        await poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+        await poll(answer);
+
+        expect(playback.synthesised).toEqual([]);
+        expect(unheard.runs().has(RUN_A)).toBe(true);
+        expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+        await nothingMore();
+      });
+
+      it('are marked when the request was accepted only afterwards', async () => {
+        service.prepare();
+        service.leave();
+        service.follow(RUN_A);
+        await poll(answer);
+
+        expect(playback.synthesised).toEqual([]);
+        expect(unheard.runs().has(RUN_A)).toBe(true);
+      });
+
+      it('are not marked when they were heard before', async () => {
+        await sendAndWait();
+        await hearToTheEnd();
+        service.leave();
+        await poll(answer);
+
+        expect(unheard.runs().size).toBe(0);
+      });
+
+      it('stop being read and are not read again', async () => {
+        await warningIsRead();
+        service.leave();
+        await settle();
+        expect(playback.current()).toBeUndefined();
+        const before = playback.synthesised.length;
+        await poll(answer);
+
+        expect(playback.synthesised).toHaveLength(before);
+        expect(heard()).not.toContain(STORM);
+      });
+
+      it('are not marked again after another window played them', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        service.leave();
+        await poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+        channel.warningPlayed.next(RUN_A);
+        await poll(answer);
+
+        expect(unheard.runs().size).toBe(0);
+        expect(channel.announceWarningUnheard).toHaveBeenCalledOnce();
+      });
+
+      it('are read again with the next request', async () => {
+        service.prepare();
+        service.leave();
+        await sendAndWait();
+        await hearToTheEnd();
+
+        expect(heard()).toContain(WARNINGS);
+        expect(unheard.runs().size).toBe(0);
+      });
+
+      it('are not marked while the spoken replies are off', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        service.leave();
+        vi.spyOn(TestBed.inject(SpeechOutputController), 'enabled').mockReturnValue(false);
+        await poll(answer);
+
+        expect(unheard.runs().size).toBe(0);
+      });
+
+      it.each([false, true])('end with a sign-out, and nothing is marked afterwards (they were being read: %s)', async (read) => {
+        if (read) await warningIsRead();
+        else {
+          service.prepare();
+          service.follow(RUN_A);
+        }
+        service.leave();
+        channel.signedOut.next();
+        await settle();
+
+        await nothingMore();
+        expect(unheard.runs().size).toBe(0);
+      });
+
+      it('mark nothing when the answer is on its way at the sign-out', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        service.leave();
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+        const asked = http.expectOne(URL);
+        channel.signedOut.next();
+        await settle();
+
+        expect(asked.cancelled).toBe(true);
+        expect(unheard.runs().size).toBe(0);
+        await nothingMore();
+      });
     });
 
     it('are marked when the button of another run cuts off the answer that begins with them', async () => {
