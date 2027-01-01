@@ -374,7 +374,7 @@ export class MainPageComponent {
         if (this.barDrawnOutside || this.hosted()) this.channel.announceAccepted(run.id, continued);
         if (this.view() !== 'current') this.showCurrent.emit();
       },
-      () => this.spoken.silence(),
+      () => this.spoken.refused(),
       helpWithPromiseId,
     );
   }

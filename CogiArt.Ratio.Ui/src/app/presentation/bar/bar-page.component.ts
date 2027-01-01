@@ -289,7 +289,7 @@ export class BarPageComponent implements OnInit {
           if (typed) afterNextRender(() => this.composer().focus(), { injector: this.injector });
         },
         error: (error: unknown) => {
-          this.spoken.silence();
+          this.spoken.refused();
           const expired = continued !== null && error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
           if (expired) this.forgetConversation();
           const waiting = waitingRunIdOf(error);

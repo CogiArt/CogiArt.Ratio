@@ -3,6 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { KC_BACKGROUND_REQUEST } from '@cogiart/common/core';
 import { DataSpeechService, SpeechHeard, SpeechOutputController, SpeechPlaybackQueueService } from '@cogiart/common/speech';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -423,6 +424,20 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
         expect(channel.announceWarningUnheard).toHaveBeenCalledOnce();
       });
 
+      it('are looked for in the background, which does not count as use', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        const inBackground = async (): Promise<boolean> => {
+          await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+          const asked = http.expectOne(URL);
+          asked.flush(waitingRun(RUN_A, 1, CARD_A));
+          return asked.request.context.get(KC_BACKGROUND_REQUEST);
+        };
+        expect(await inBackground()).toBe(false);
+        service.leave();
+        expect(await inBackground()).toBe(true);
+      });
+
       it('leave alone what the person lets read meanwhile when the run cannot be read any more', async () => {
         service.prepare();
         service.follow(RUN_A);
@@ -495,6 +510,62 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
         expect(asked.cancelled).toBe(true);
         expect(unheard.runs().size).toBe(0);
         await nothingMore();
+      });
+    });
+
+    describe('of a run still followed when the next request is refused', () => {
+      const answer = { ...answeredRun(RUN_A, 1, ANSWER), calls };
+
+      it.each([true, false])('are marked once and never said when they come later (left before: %s)', async (left) => {
+        service.prepare();
+        service.follow(RUN_A);
+        await poll(waitingRun(RUN_A, 1, CARD_A));
+        if (left) service.leave();
+        await settle();
+        const before = playback.synthesised.length;
+
+        service.prepare();
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+        http.expectNone(URL);
+        service.refused();
+        expect(service.owed()).toBe(false);
+        await poll(answer);
+
+        expect(playback.synthesised).toHaveLength(before);
+        expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+      });
+
+      it('are not marked when the person cut them off with that request', async () => {
+        await warningIsRead();
+        service.prepare();
+        service.refused();
+        await settle();
+        await poll(answer);
+
+        expect(unheard.runs().size).toBe(0);
+      });
+
+      it('are forgotten with a sign-out while the request is on its way', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        service.leave();
+        service.prepare();
+        channel.signedOut.next();
+        service.refused();
+
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+        http.expectNone(URL);
+      });
+
+      it('are not looked for when that run was over', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        await poll(answeredRun(RUN_A, 1, ANSWER));
+        service.prepare();
+        service.refused();
+
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+        http.expectNone(URL);
       });
     });
 
