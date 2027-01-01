@@ -11,7 +11,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// key left out counts as null. Each value is checked
 /// alone and dropped when it is no choice of the card, no postal code of four or five digits, too long, or a name, town or country
 /// the owner never said. Occupation, pastimes, subjects and work place are lists divided by commas: a part that does not stand in the
-/// owner's words as whole words, holds a digit or no longer fits the field is dropped alone, and so is a subject that repeats a pastime. Several work places are joined by a slash, since the house takes no comma in a place.
+/// owner's words as whole words, holds a digit or no longer fits the field is dropped alone, and so is a subject that repeats a pastime. Only an earlier
+/// occupation beside another one may carry a word for «earlier» in front that the owner did not say there; alone it loses that word. Several work places are joined by a slash, since the house takes no comma in a place.
 /// </summary>
 public static partial class AboutMeModelAnswer
 {
@@ -57,8 +58,8 @@ public static partial class AboutMeModelAnswer
             string? Said(string key, AboutMeKind kind) =>
                 Value(key) is { Length: > 0 } value && value.Length <= AboutMeKinds.MaxLength(kind) && !NoName().IsMatch(value)
                 && said.Contains(value, StringComparison.OrdinalIgnoreCase) ? value : null;
-            string? InTheirWords(string key, AboutMeKind kind, string join = PartJoin) =>
-                Value(key) is { } value ? Listed(value, said, AboutMeKinds.MaxLength(kind), join) : null;
+            string? InTheirWords(string key, AboutMeKind kind, string join = PartJoin, bool mayBeEarlier = false) =>
+                Value(key) is { } value ? Listed(value, said, AboutMeKinds.MaxLength(kind), join, mayBeEarlier) : null;
             var hobby = InTheirWords(HobbyKey, AboutMeKind.Hobby);
             var interest = InTheirWords(InterestKey, AboutMeKind.Interest);
 
@@ -69,7 +70,7 @@ public static partial class AboutMeModelAnswer
                 Value(PostalCodeKey) is { } code && PostalCode().IsMatch(code) ? code : null,
                 Said(HomeTownKey, AboutMeKind.HomeTown),
                 Said(CountryKey, AboutMeKind.Country),
-                InTheirWords(OccupationKey, AboutMeKind.Occupation),
+                InTheirWords(OccupationKey, AboutMeKind.Occupation, mayBeEarlier: true),
                 hobby,
                 Without(interest, hobby),
                 InTheirWords(WorkPlaceKey, AboutMeKind.WorkPlace, PlaceJoin));
@@ -80,14 +81,18 @@ public static partial class AboutMeModelAnswer
         }
     }
 
-    private static string? Listed(string value, string said, int maxLength, string join)
+    private static string? Listed(string value, string said, int maxLength, string join, bool mayBeEarlier)
     {
         var kept = string.Empty;
-        foreach (var part in Parts(value))
+        var parts = Parts(value);
+        var beside = mayBeEarlier && parts.Any(part => !EarlierWord().IsMatch(part) && Stands(said, part));
+        foreach (var given in parts)
         {
+            var bare = mayBeEarlier ? EarlierWord().Replace(given, string.Empty) : given;
+            var part = beside || Stands(said, given) ? given : bare;
             var joined = kept.Length == 0 ? part : kept + join + part;
             if (joined.Length <= maxLength && !NoName().IsMatch(part)
-                && Regex.IsMatch(said, WordStart + Regex.Escape(part) + WordEnd, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                && (Stands(said, part) || Stands(said, bare)))
             {
                 kept = joined;
             }
@@ -95,6 +100,9 @@ public static partial class AboutMeModelAnswer
 
         return kept.Length > 0 ? kept : null;
     }
+
+    private static bool Stands(string said, string part) =>
+        Regex.IsMatch(said, WordStart + Regex.Escape(part) + WordEnd, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static string[] Parts(string value) => value.Split(PartSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(part => part.TrimEnd(FullStop)).Where(part => part.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -121,6 +129,9 @@ public static partial class AboutMeModelAnswer
 
     [GeneratedRegex(@"[\p{Nd}\p{C}]")]
     private static partial Regex NoName();
+
+    [GeneratedRegex(@"^(?:früher|formerly|autrefois|in passato)\s+(?=\S)", RegexOptions.IgnoreCase)]
+    private static partial Regex EarlierWord();
 
     [GeneratedRegex(@"\A[0-9]{4,5}\z")]
     private static partial Regex PostalCode();

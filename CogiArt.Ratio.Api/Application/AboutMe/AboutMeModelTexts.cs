@@ -24,13 +24,15 @@ public static class AboutMeModelTexts
         "- homeTown: the town the owner lives in now, the name alone, written as the owner wrote it; never the town the owner works " +
         "in, an earlier home or the town of somebody else.\n" +
         "- country: the country the owner lives in, written as the owner wrote it.\n" +
-        "- occupation: what the owner does or did for a living, retirement included.\n" +
+        "- occupation: what the owner does or did for a living, retirement included. Beside a job of today or retirement give an " +
+        "earlier job too, last and with the word früher, formerly, autrefois or in passato before it, in the owner's language: " +
+        "\"pensioniert, früher Gärtner\".\n" +
         "- hobby: activities the owner likes to do.\n" +
         "- interest: subjects the owner is interested in. Never the same words in hobby and in interest.\n" +
         "- workPlace: the town the owner works in, the name alone, never an employer, a street or a building.\n" +
         "\n" +
         "For occupation, hobby, interest and workPlace use only words of the owner, as few as possible, and divide several parts " +
-        "with commas, every part at most a few words. Every part must stand in the messages exactly as you write it. Leave out, as null, whatever tells about " +
+        "with commas, every part at most a few words. Every part must stand in the messages exactly as you write it, but for that one word before an earlier job. Leave out, as null, whatever tells about " +
         "health, faith, politics, love life, origin, money or other people.\n" +
         "\n" +
         "Take only what the owner clearly says about themselves. Never guess, never complete from your own knowledge, never derive one " +

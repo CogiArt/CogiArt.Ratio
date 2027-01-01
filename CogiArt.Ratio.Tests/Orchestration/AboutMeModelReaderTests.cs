@@ -227,6 +227,30 @@ public class AboutMeModelReaderTests
         (await _reader.ReadAsync([Assistant(JobQuestion), Owner(Retired)], [], CancellationToken.None)).Occupation.ShouldBe(expected);
     }
 
+    [TestCase("pensioniert, früher Gärtner", "pensioniert, früher Gärtner")]
+    [TestCase("pensioniert, früher Florist", "pensioniert")]
+    [TestCase("pensioniert, früher", "pensioniert")]
+    [TestCase("pensioniert, angeblich Gärtner", "pensioniert")]
+    public async Task An_earlier_job_may_be_marked_as_one(string answered, string? expected)
+    {
+        Says(Answer(occupation: answered));
+
+        (await _reader.ReadAsync(
+            [Assistant(JobQuestion), Owner("In meiner letzten Tätigkeit war ich Gärtner, heute bin ich pensioniert.")], [], CancellationToken.None))
+            .Occupation.ShouldBe(expected);
+        AboutMeModelTexts.Instructions.ShouldContain("früher Gärtner");
+    }
+
+    [Test]
+    public async Task An_earlier_job_alone_is_not_marked_as_one_by_the_model()
+    {
+        Says(Answer(occupation: "früher Gärtner"));
+
+        (await _reader.ReadAsync([Assistant(JobQuestion), Owner("Ich bin Gärtner.")], [], CancellationToken.None)).Occupation.ShouldBe("Gärtner");
+        (await _reader.ReadAsync([Assistant(JobQuestion), Owner("Ich war früher Gärtner.")], [], CancellationToken.None))
+            .Occupation.ShouldBe("früher Gärtner");
+    }
+
     [Test]
     public async Task Pastimes_subjects_and_the_work_place_are_read_in_the_owners_words()
     {

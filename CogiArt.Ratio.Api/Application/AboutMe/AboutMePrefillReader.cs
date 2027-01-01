@@ -9,7 +9,7 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
 /// Reads the pre-fill for «About me» by code from the owner's own words of one conversation: speech and heard segments only, never pasted text
-/// and never a word of Ratio. A field comes from the answer to the fixed question Ratio asked just before, and from the whole sentence
+/// and never a word of Ratio, but for the spelling of a torn word (<see cref="AboutMeSpelling"/>). A field comes from the answer to the fixed question Ratio asked just before, and from the whole sentence
 /// around a quote the memory pass assigned to it. Only clear short forms count, in doubt it stays empty; negations and questions say
 /// nothing; two different values leave the field empty. So does an assigned sentence that gives no value in a message after the one
 /// that gave the value (a correction that cannot be read), for the town with postal code and country. What a model read from the same
@@ -40,10 +40,11 @@ public static partial class AboutMePrefillReader
         "Nichts", "Niemand", "Privat", "Geheim", "Kein", "Keine", "Keinen", "Moment", "Nee", "Herrn", "Überspringen",
     };
 
-    // Answers that avoid the question: no bare name and no town, though «Nenn mich Jo» stays a name.
+    // Answers that avoid the question, or a word for an earlier home or the work place: no bare name and no town, though «Nenn mich Jo» stays a name.
     private static readonly HashSet<string> Evasive = new(StringComparer.OrdinalIgnoreCase)
     {
         "Nö", "Jo", "Sicher", "Vielleicht", "Nix", "Irgendwo", "Hier", "Daheim", "Unterschiedlich",
+        "Früher", "Vorher", "Zuletzt", "Ehemals", "Damals", "Bisher", "Büro", "Firma", "Arbeit",
     };
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
@@ -91,6 +92,11 @@ public static partial class AboutMePrefillReader
             Only(found, found.HomeTown, AboutMeKind.HomeTown),
             oneTown ? Only(found, found.Country, AboutMeKind.Country) : null);
         var prefill = model is null || corrections is null ? byCode : corrections.Apply(byCode, model);
+        prefill = prefill with
+        {
+            Hobby = AboutMeSpelling.Corrected(prefill.Hobby, AboutMeKinds.MaxLength(AboutMeKind.Hobby), messages),
+            Interest = AboutMeSpelling.Corrected(prefill.Interest, AboutMeKinds.MaxLength(AboutMeKind.Interest), messages),
+        };
         var townInDoubt = found.HomeTown.Count > 1 || found.Disputed.Contains(AboutMeKind.HomeTown);
         return Saveable(prefill with { Street = new AboutMeStreets(messages).Beside(prefill.HomeTown, townInDoubt) });
     }

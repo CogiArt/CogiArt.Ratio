@@ -136,6 +136,10 @@ internal sealed partial class AboutMeCorrections
         }
     }
 
+    /// <summary>Whether the words object to what was said before them.</summary>
+    internal static bool Objects(string speech) =>
+        Objection().IsMatch(speech) || Marker().IsMatch(speech) || AboutMePrefillReader.Negated(speech).Any();
+
     private void WithdrawForm(int index, AboutMeKind kind, HashSet<string> read, IEnumerable<string> named)
     {
         if (named.Any(form => !read.Contains(form)))

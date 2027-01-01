@@ -699,15 +699,15 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
   Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
 - What a conversation suggests for the card (`AboutMePrefill`, on the owner's click): `street` (by code alone, `AboutMeStreets`: the owner's own home as they said it, with the
-  house number in digits; never asked for, no field of the model request, this value goes to the card alone and not to the memory, rather empty than wrong), `callName`, `addressForm`, `gender`,
+  house number in digits; the usual slips of the recognition in number words are read, and a postal code in words that cannot be read leaves the street only beside that sentence's own town; never asked for, no field of the model request, this value goes to the card alone and not to the memory, rather empty than wrong), `callName`, `addressForm`, `gender`,
   `postalCode`, `homeTown`, `country` and, from the one model call alone, `occupation`, `hobby`, `interest` and `workPlace` (text or
   null, at most the library's `AboutMeKinds.MaxLength`; several parts divided by commas). Each part of the last four must stand in the
   owner's words as whole words; a part that does not, holds a digit or no longer fits is dropped alone, and so is a subject that repeats
-  a pastime. A key the model leaves out counts as null; a key of another name or a key twice drops the answer. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. «Du» is filled in by code alone when
+  a pastime. Two exceptions: an earlier job may have «früher» (or its like in the other three languages) in front, and a pastime or subject the recognition tore apart takes the spelling of Ratio's reply right after it, when that has fewer words and at most two changed letters (`AboutMeSpelling`). A key the model leaves out counts as null; a key of another name or a key twice drops the answer. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. «Du» is filled in by code alone when
   the owner went on after the opening «Ich sage du; …» and no word of theirs speaks for the other form (`AboutMeAddressFormTests`). The name to
   be called starts with a capital letter. The offer also stands when the question about the job was answered and `occupation` is empty,
   or the one about pastimes and `hobby` and `interest` are both empty, unless Ratio then stopped asking (`OnboardingQuestions.Stopping`; the reply that stops offers nothing at all) (`AboutMeOffer`; a question, a negation or a word that skips
-  or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeStreetTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
+  or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeSpellingTests`, `AboutMeStreetTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
 
 ## Internet search (Visus, `search_web`)
 
