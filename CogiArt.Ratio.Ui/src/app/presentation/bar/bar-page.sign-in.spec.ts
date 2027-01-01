@@ -4,6 +4,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { KcLinkedSignInService, KcShellSignOutHost, KcShellSignOutService, KcSignInPhaseName, SessionStateName } from '@cogiart/common/auth';
+import { KcShellBridgeService } from '@cogiart/common/core';
 import { ConversationChannelService } from '../../application/panel/conversation-channel.service';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
 import { mountRatioApp, RatioApp } from '../../testing/ratio-app.testing';
@@ -11,6 +12,7 @@ import { composerOf } from '../../testing/request-composer.testing';
 import { fakeShellSignals, hostedShellHost, shellSignalsProvider } from '../../testing/shell-host.testing';
 
 const SPEECH_STATUS_URL = '/api/speech/status';
+const SIGN_IN_START_URL = '/api/app-link/sign-in/start';
 
 describe('the sign-in of the bar inside the client', () => {
   let signals: ReturnType<typeof fakeShellSignals>;
@@ -59,6 +61,35 @@ describe('the sign-in of the bar inside the client', () => {
   };
   const click = (): void => (app.element.querySelector('#ratio-bar-sign-in') as HTMLButtonElement).click();
   const composerHidden = (): boolean => (app.element.querySelector('ratio-request-composer') as HTMLElement).hasAttribute('hidden');
+
+  describe('and the other windows of Ratio', () => {
+    let other: BroadcastChannel;
+
+    beforeEach(() => (other = new BroadcastChannel('ratio.sign-out')));
+    afterEach(() => {
+      other.close();
+      vi.restoreAllMocks();
+    });
+
+    it('asks for no silent sign-in after a sign-out on the page, only on its button', async () => {
+      vi.spyOn(KcShellBridgeService.prototype, 'passesSignIn').mockReturnValue(true);
+      const session = new FakeSessionState('SignedIn');
+      app = await mountRatioApp(session, '/bar', [hostedShellHost(), shellSignalsProvider(signals)]);
+      const http = TestBed.inject(HttpTestingController);
+      session.onLoad = 'SignedOut';
+
+      other.postMessage('signed-out');
+      await vi.waitFor(() => expect(session.state()?.state).toBe('SignedOut'));
+      await settle();
+      window.dispatchEvent(new Event('focus'));
+      await settle();
+      http.expectNone(SIGN_IN_START_URL);
+
+      click();
+      await settle();
+      http.expectOne(SIGN_IN_START_URL);
+    });
+  });
 
   it('asks silently once when it loads without a session', async () => {
     await mount('SignedOut');
