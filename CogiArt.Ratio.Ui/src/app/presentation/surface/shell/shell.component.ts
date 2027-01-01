@@ -119,7 +119,6 @@ export class ShellComponent {
   protected readonly hosted = inject(KcShellHostService).isHosted;
   protected readonly profilePicture = this.linkedPicture.url;
   protected readonly role = KcBarRole.CONDUCT;
-  protected readonly currentConversation = CURRENT_CONVERSATION;
   protected readonly startPath = OVERVIEW_URL;
   readonly signingOut = signal(false);
   private readonly readinessService = inject(ReadinessService);
@@ -133,10 +132,13 @@ export class ShellComponent {
   );
   protected readonly path = computed(() => this.url().split(PATH_END)[0]);
   protected readonly onMainPage = computed(() => this.path() === RATIO_URL);
+  /** Inside a frame the house hides the bar on the settings. */
+  protected readonly barHidden = computed(() => this.elsewhere.inFrame && this.path() === SETTINGS_URL);
   protected readonly searchShown = computed(() => ![OVERVIEW_URL, SETTINGS_URL, PROFILE_URL].includes(this.path()));
 
   protected readonly store = inject(ConversationsStore);
   private readonly openingHold = inject(OpeningHoldService);
+  private readonly elsewhere = inject(KcElsewhereService);
   private readonly requested = computed(() => {
     const parameter = this.router.parseUrl(this.url()).queryParams[CONVERSATION_PARAMETER];
     return typeof parameter === 'string' ? parameter : null;
@@ -175,8 +177,8 @@ export class ShellComponent {
         this.memory.recountOpen();
       });
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.forget());
-    inject(KcElsewhereService)
-      .looks.pipe(takeUntilDestroyed())
+    this.elsewhere.looks
+      .pipe(takeUntilDestroyed())
       .subscribe(() => {
         this.store.load(true);
         this.memory.recountOnLook();
@@ -254,7 +256,13 @@ export class ShellComponent {
     });
   }
 
-  protected openView(conversation: string): Promise<boolean> {
+  /** A request accepted while the bar is hidden was sent before and must not lead away. */
+  protected showAccepted(): void {
+    if (this.barHidden()) return;
+    void this.openView(CURRENT_CONVERSATION);
+  }
+
+  private openView(conversation: string): Promise<boolean> {
     return this.router.navigate([RATIO_URL], { queryParams: { [CONVERSATION_PARAMETER]: conversation } });
   }
 

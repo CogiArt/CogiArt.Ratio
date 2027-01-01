@@ -30,6 +30,7 @@
     <kc-owner-notices />
     <ratio-main-page
       [visible]="onMainPage()"
+      [barHidden]="barHidden()"
       [restores]="true"
       [readiness]="readiness()"
       [view]="view()"
@@ -37,7 +38,7 @@
       (settled)="refreshReadiness()"
       (openSettings)="openSettings($event)"
       (conversationOpened)="openConversation($event)"
-      (showCurrent)="openView(currentConversation)"
+      (showCurrent)="showAccepted()"
       (changed)="store.load()"
       (suggested)="recountSuggestions()"
     />

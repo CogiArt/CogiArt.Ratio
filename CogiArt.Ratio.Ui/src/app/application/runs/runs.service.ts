@@ -8,6 +8,7 @@
  */
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { kcBackgroundContext } from '@cogiart/common/core';
 import { map, Observable } from 'rxjs';
 import {
   AFTER_PARAM,
@@ -31,8 +32,12 @@ export class RunsService {
     return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId, ...help });
   }
 
-  read(runId: string, after: number): Observable<RunView> {
-    return this.http.get<RunView>(`${RUNS_PATH}/${runId}`, { params: new HttpParams().set(AFTER_PARAM, after) });
+  /** @param background - True when nobody waits for the answer: the server does not count the read as use */
+  read(runId: string, after: number, background = false): Observable<RunView> {
+    return this.http.get<RunView>(`${RUNS_PATH}/${runId}`, {
+      params: new HttpParams().set(AFTER_PARAM, after),
+      context: kcBackgroundContext(background),
+    });
   }
 
   current(): Observable<string[]> {

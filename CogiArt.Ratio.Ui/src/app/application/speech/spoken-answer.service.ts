@@ -8,8 +8,10 @@
  * fixed announcement is said once per card; when it is answered, the answer is said once. Nothing else is ever spoken: no run that
  * was not sent here, no restored or reloaded run. The first utterance goes through the audio opened by the send; a later one (after a
  * decision made in another window) is read only if the browser allows audio without a click, else it stays text. silence stops the
- * voice and drops the run: a new send, a recording (here or in another window), leaving, sign-out, a new conversation, a closed
- * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
+ * voice and drops the run: a new send, a recording (here or in another window), sign-out and a new conversation. leave stops the voice
+ * too but follows the run on, only to mark its later warnings: the page left the conversation, a closed panel, another window starting
+ * to speak and, inside the client shell, a hidden window or a folded bar. Those
+ * reads run in the background and do not count as use. refused does the same for a run the refused request interrupted. Nothing is said while a
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
  * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. While an official warning is
  * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. An announcement added this way
@@ -72,9 +74,14 @@ export class SpokenAnswerService {
   private ending = { byPerson: false };
   private readonly translate: Translate = (key, params) => this.translator.instant(key, params) as string;
   private following: Subscription | null = null;
+  private followedId: string | null = null;
+  /** The run that was still followed when the request now on its way was sent, with the warnings that are settled. */
+  private interrupted: { readonly runId: string; readonly said: ReadonlySet<string> } | null = null;
   private armed = false;
   private primed = false;
   private announcing = false;
+  /** The answer is no longer wanted aloud: leave was called since the send. */
+  private away = false;
   /** The voice was given an official warning; what is said next must not cut it off. */
   private warning = false;
   private starting: Promise<unknown> | undefined;
@@ -87,18 +94,18 @@ export class SpokenAnswerService {
     inject(VoiceAnnouncementService);
     const hosted = inject(KcShellHostService).isHosted;
     const onVisibilityChange = (): void => {
-      if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.silence();
+      if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.leave();
     };
     this.document.addEventListener(VISIBILITY_EVENT, onVisibilityChange);
     const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
-      if (message.type === KcShellMessageType.FOLDED) this.silence();
+      if (message.type === KcShellMessageType.FOLDED) this.leave();
     });
     merge(this.channel.signedOut, this.channel.cleared, this.channel.recordingStarted)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.silenceByPerson());
     merge(this.channel.closed, this.channel.speaking)
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.silence());
+      .subscribe(() => this.leave());
     this.channel.cardSettled.pipe(takeUntilDestroyed()).subscribe(() => {
       if (!this.announcing) return;
       this.announcing = false;
@@ -125,7 +132,10 @@ export class SpokenAnswerService {
 
   prepare(): void {
     this.stoppedByPerson();
+    const runId = this.following?.closed === false ? this.followedId : null;
+    const interrupted = runId === null ? null : { runId, said: new Set([...this.saidWarnings, ...this.warningsUnderway]) };
     this.drop();
+    this.interrupted = interrupted;
     this.output.prepare();
     this.armed = this.output.enabled();
     this.primed = this.armed;
@@ -147,6 +157,7 @@ export class SpokenAnswerService {
   follow(runId: string): void {
     if (!this.armed) return;
     this.following?.unsubscribe();
+    this.followedId = runId;
     this.quick = this.talksHere();
     const quickUntil = Date.now() + POLL_TALK_LIMIT_MS;
     const isQuick = (): boolean => this.quick && this.talksHere() && Date.now() < quickUntil;
@@ -160,7 +171,7 @@ export class SpokenAnswerService {
       .pipe(
         exhaustMap(() => {
           const startedQuick = isQuick();
-          return this.runs.read(runId, 0).pipe(
+          return this.runs.read(runId, 0, this.away).pipe(
             tap({
               error: () => {
                 this.quick = false;
@@ -184,7 +195,8 @@ export class SpokenAnswerService {
       )
       .subscribe({
         next: (run) => this.hear(run),
-        error: () => this.silence(),
+        // Once left, the voice may be reading something else by now.
+        error: () => (this.away ? this.drop() : this.silence()),
       });
   }
 
@@ -200,12 +212,37 @@ export class SpokenAnswerService {
     this.ending = { byPerson: false };
   }
 
+  /** The request came to nothing. A run it interrupted is followed again, in silence, to mark its later warnings. */
+  refused(): void {
+    const interrupted = this.interrupted;
+    this.silence();
+    if (interrupted === null) return;
+    this.away = true;
+    this.armed = true;
+    interrupted.said.forEach((id) => this.saidWarnings.add(id));
+    this.follow(interrupted.runId);
+  }
+
   silence(): void {
     this.drop();
     this.output.stop();
   }
 
+  /** Nothing more is said until the next send, but the run is followed on, so a later warning is marked. */
+  leave(): void {
+    this.away = true;
+    // Cut off here they are marked once, by their end; another window may play them before the run is read again.
+    this.warningsUnderway.forEach((id) => this.saidWarnings.add(id));
+    this.primed = false;
+    this.announcing = false;
+    this.warning = false;
+    this.owedValue.set(false);
+    this.output.stop();
+  }
+
   private drop(): void {
+    this.away = false;
+    this.interrupted = null;
     this.following?.unsubscribe();
     this.following = null;
     this.announced.clear();
@@ -246,6 +283,8 @@ export class SpokenAnswerService {
     const ids = lines.map(warningLineId);
     if (!this.audible()) {
       if (this.output.enabled()) this.unheard.missed(run.id);
+      // Marked once: another window may have played them by the next read, and here nothing is said any more.
+      if (this.away) ids.forEach((id) => this.saidWarnings.add(id));
       return undefined;
     }
     const handed = this.say(spokenWarnings(lines, this.translate, this.language()).join(' '), false);
@@ -277,7 +316,7 @@ export class SpokenAnswerService {
   }
 
   private audible(): boolean {
-    return this.output.enabled() && !this.recordsHere() && !this.otherRecordings.active();
+    return !this.away && this.output.enabled() && !this.recordsHere() && !this.otherRecordings.active();
   }
 
   /** Nothing is owed any more once the run is over (a run stopped with its card still listed included). */

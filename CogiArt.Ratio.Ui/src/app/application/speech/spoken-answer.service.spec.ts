@@ -175,13 +175,25 @@ describe('SpokenAnswerService', () => {
     quiet();
   });
 
-  it.each(['signedOut', 'cleared', 'closed', 'speaking'] as const)('falls silent when the other window says %s', (event) => {
+  it.each(['signedOut', 'cleared'] as const)('falls silent and asks no more when the other window says %s', (event) => {
     setup();
     send();
 
     channel[event].next();
 
     expect(output.stop).toHaveBeenCalled();
+    quiet();
+  });
+
+  it.each(['closed', 'speaking'] as const)('falls silent, says nothing more and asks on when the other window says %s', (event) => {
+    setup();
+    send();
+
+    channel[event].next();
+
+    expect(output.stop).toHaveBeenCalled();
+    poll(answeredRun(RUN_A, 1, 'Done.'));
+    expect(output.said()).toEqual([]);
     quiet();
   });
 
@@ -210,20 +222,22 @@ describe('SpokenAnswerService', () => {
     expect(output.stop).not.toHaveBeenCalled();
   });
 
-  it('falls silent when the hosted window is hidden or the shell folds the bar', () => {
+  it('is silent for the run it left and reads the next one when the bar is shown again', () => {
     setup(true);
     send();
     visibility = 'hidden';
     document.dispatchEvent(new Event('visibilitychange'));
-    quiet();
-
     visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    poll(answeredRun(RUN_A, 1, 'Unread.'));
+    expect(output.said()).toEqual([]);
+
     send();
-    bridge.post({ type: 'folded' } as never);
-    quiet();
+    poll(answeredRun(RUN_A, 1, 'Read.'));
+    expect(output.said()).toEqual(['Read.']);
   });
 
-  it.each<[string, () => void]>([
+  const leavings: [string, () => void][] = [
     [
       'the hosted window is hidden',
       () => {
@@ -232,7 +246,24 @@ describe('SpokenAnswerService', () => {
       },
     ],
     ['the shell folds the bar', () => bridge.post({ type: 'folded' } as never)],
-  ])('marks a warning that is read when %s', async (_name, end) => {
+  ];
+
+  it.each(leavings)('falls silent, says nothing more, asks on and marks a later warning once when %s', (_name, end) => {
+    setup(true);
+    send();
+    end();
+    expect(output.stop).toHaveBeenCalled();
+
+    const calls = [warningLine('WarningsFailed')];
+    poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+    poll({ ...answeredRun(RUN_A, 1, 'Done.'), calls });
+
+    expect(output.said()).toEqual([]);
+    expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+    quiet();
+  });
+
+  it.each(leavings)('marks a warning that is read when %s', async (_name, end) => {
     setup(true);
     let stopped: (heard: 'stopped') => void = () => undefined;
     output.whenHeard.mockReturnValue(new Promise((resolve) => (stopped = resolve)));

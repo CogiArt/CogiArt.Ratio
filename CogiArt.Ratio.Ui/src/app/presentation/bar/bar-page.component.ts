@@ -30,7 +30,8 @@
  * when the bar is shown again. A sign-out in another window empties the composer at once, stops a recording, forgets the conversation and
  * drops a request on its way. A key still held from another window sends nothing (the library's field and the composer see to it).
  * The bar is the window that reads the answer of its own request aloud (SpokenAnswerService) when spoken replies are on; Escape,
- * fold, the role icon, a hidden answer, a hand-over and anything that ends the session stop it.
+ * fold, the role icon, a hidden answer, a hand-over and anything that ends the session stop it. After fold, the role icon and a hidden
+ * answer the run is followed on, so a later official warning is marked.
  * Hosted, the bar also hosts the spoken conversation of its composer (conversationHost): a heard sentence is sent alone, the draft
  * stays, and while the mode is on the page follows the run of the conversation (ConversationRunWatchService) to know when it works
  * and when a card waits. A plain browser's /bar offers no conversation.
@@ -207,18 +208,18 @@ export class BarPageComponent implements OnInit {
   }
 
   fold(): void {
-    this.spoken.silence();
+    this.spoken.leave();
     this.shell.close();
   }
 
   pressRoleIcon(): void {
-    this.spoken.silence();
+    this.spoken.leave();
     this.handOver.pressRoleIcon();
   }
 
   toggleAnswer(): void {
     this.answerShown.update((shown) => !shown);
-    if (!this.answerShown()) this.spoken.silence();
+    if (!this.answerShown()) this.spoken.leave();
     this.shell.toggleAnswer();
   }
 
@@ -288,7 +289,7 @@ export class BarPageComponent implements OnInit {
           if (typed) afterNextRender(() => this.composer().focus(), { injector: this.injector });
         },
         error: (error: unknown) => {
-          this.spoken.silence();
+          this.spoken.refused();
           const expired = continued !== null && error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
           if (expired) this.forgetConversation();
           const waiting = waitingRunIdOf(error);
