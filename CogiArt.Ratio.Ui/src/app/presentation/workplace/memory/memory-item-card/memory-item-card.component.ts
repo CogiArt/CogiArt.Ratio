@@ -13,6 +13,7 @@
  * @param refused - Emits after a refusal (HTTP 409), so a card under a run can read its run's memory part again
  * @param started - Emits when a change is sent, so a run can drop an earlier lapse notice
  * @param editing - True while the owner writes a new text
+ * @param edited - True while the editor holds something that is not saved: on the memory page it is reported as unsaved input, under a run only as lost by a reload, because the main page stays when another page opens
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
  * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
@@ -29,10 +30,11 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
-import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
+import { KcRefuseHeldKeyDirective, kcReportUnsavedInput } from '@cogiart/common/core';
 import { Observable } from 'rxjs';
 import { ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, ORIGIN_PASTED, OWNER_FACT_KEY, MemoryKind, RUN_CARD_ID_PREFIX } from '../../../../domain/constants/memory.constants';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
+import { reportLostByReload } from '../../../../application/shell/reload-on-chunk-error.helper';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
 import { MemoryItemChangedError } from '../../../../application/memory/memory-item-changed.error';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
@@ -96,6 +98,16 @@ export class MemoryItemCardComponent {
   readonly canSave = computed(
     () => this.draft().trim().length > 0 && (!this.anchoredDraft() || (splitKeywords(this.keywordsDraft()).length > 0 && this.keywordsProblem() === null)),
   );
+  readonly edited = computed(
+    () =>
+      this.editing() &&
+      (this.draft() !== this.item().text || this.kindDraft() !== this.item().kind || this.keywordsDraft() !== joinKeywords(this.item().keywords)),
+  );
+
+  constructor() {
+    kcReportUnsavedInput({ input: () => this.onPage() && this.edited() });
+    reportLostByReload(() => !this.onPage() && this.edited());
+  }
 
   startEdit(): void {
     this.draft.set(this.item().text);

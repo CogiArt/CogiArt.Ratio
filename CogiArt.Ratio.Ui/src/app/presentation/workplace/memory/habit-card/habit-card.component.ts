@@ -9,6 +9,7 @@
  * @param kept - Emits the memory overview the server answered the yes with
  * @param missed - Emits when an answer met a habit that is not there any more
  * @param draft - The sentence in the field
+ * @param edited - True while something differs from the proposal; it is reported as unsaved input
  * @param kind - The chosen or proposed kind, or null while the owner has to choose
  * @param keywords - The keyword field, sent for a project only
  * @param refusing - True while the reasons of a no are offered
@@ -18,7 +19,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, linkedSignal, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
+import { KcRefuseHeldKeyDirective, kcReportUnsavedInput } from '@cogiart/common/core';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
@@ -102,6 +103,10 @@ export class HabitCardComponent {
   readonly edited = computed(
     () => this.draft() !== this.sentence() || this.kind() !== this.proposedKind() || this.keywords() !== this.proposedKeywords(),
   );
+
+  constructor() {
+    kcReportUnsavedInput({ input: () => this.edited() });
+  }
 
   onDraft(event: Event): void {
     const previous = this.draft();

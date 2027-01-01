@@ -11,6 +11,7 @@ import { provideLocationMocks } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { KcUnsavedInputService } from '@cogiart/common/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { routes } from '../../../app.routes';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
@@ -166,6 +167,25 @@ describe('the leave question when the memory page changes its conversation', () 
     await press('.cancel-btn');
 
     expect(await leaving).toBe(false);
+  });
+
+  it('tells the other apps of a frame about keywords typed for a habit, also after its kind was changed and back', async () => {
+    habits = [memoryHabit({ kind: 'Project', keywords: ['Rabatt'] })];
+    await start('/memory');
+    const unsaved = () => TestBed.inject(KcUnsavedInputService).state();
+    const choose = (kind: string): void => {
+      const select = harness.routeNativeElement!.querySelector<HTMLSelectElement>('.ratio-habit-kind')!;
+      select.value = kind;
+      select.dispatchEvent(new Event('change'));
+      harness.detectChanges();
+    };
+    expect(unsaved()).toBeNull();
+
+    typeInto(harness.routeNativeElement!.querySelector<HTMLTextAreaElement>('.ratio-habit-keywords')!, TYPED);
+    choose('Preference');
+    choose('Project');
+
+    expect(unsaved()).toBe('input');
   });
 
   it('asks before an edited guess is left', async () => {

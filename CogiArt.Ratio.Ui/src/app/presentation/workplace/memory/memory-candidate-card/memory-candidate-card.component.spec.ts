@@ -3,8 +3,10 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
+import { KcUnsavedInputService } from '@cogiart/common/core';
 import { firstValueFrom } from 'rxjs';
 import { MemoryService } from '../../../../application/memory/memory.service';
+import { ReloadHeldWorkService } from '../../../../application/shell/reload-held-work.service';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
 import { anchoredCandidate, CANDIDATE_ID, ITEM_ID, memoryCandidate, memoryItem, memoryOverview } from '../../../../testing/memory-fixtures.testing';
 import { ratioTestProviders } from '../../../../testing/ratio-test-providers.testing';
@@ -29,6 +31,45 @@ describe('MemoryCandidateCardComponent', () => {
     fixture.componentInstance.reloaded.subscribe((overview) => reloaded.push(overview));
     return { fixture, element: fixture.nativeElement as HTMLElement, changed, reloaded };
   }
+
+  describe('words that are typed and not saved', () => {
+    const unsaved = () => TestBed.inject(KcUnsavedInputService).state();
+    const lostByReload = () => TestBed.inject(ReloadHeldWorkService).holds();
+
+    /** Opens the editor of a proposed entry, types keywords and chooses another kind and back, which draws the field anew. */
+    function typeAndSwitch(onPage: boolean) {
+      const { fixture, element } = render(anchoredCandidate(), onPage);
+      const choose = (kind: string): void => {
+        const select = element.querySelector('.ratio-memory-kind-choice') as HTMLSelectElement;
+        select.value = kind;
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+      fixture.componentInstance.openEdit();
+      fixture.detectChanges();
+      expect([unsaved(), lostByReload()]).toEqual([null, false]);
+      typeInto(element.querySelector('.ratio-memory-keywords') as HTMLTextAreaElement, 'Invented');
+      choose('Preference');
+      choose('Project');
+      return { fixture, element };
+    }
+
+    it('are reported on the page until the editor closes', () => {
+      const { fixture } = typeAndSwitch(true);
+      expect(unsaved()).toBe('input');
+
+      fixture.componentInstance.closeEdit();
+      expect(unsaved()).toBeNull();
+    });
+
+    it('count under a run for a reload only, because the main page stays when another page opens', () => {
+      const { fixture } = typeAndSwitch(false);
+      expect([unsaved(), lostByReload()]).toEqual([null, true]);
+
+      fixture.destroy();
+      expect(lostByReload()).toBe(false);
+    });
+  });
 
   describe('a proposed fact about the owner', () => {
     const sentence = 'Ich bin Gärtner und koche gern.';

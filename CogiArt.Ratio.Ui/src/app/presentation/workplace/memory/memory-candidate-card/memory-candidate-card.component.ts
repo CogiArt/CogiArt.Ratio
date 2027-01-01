@@ -21,6 +21,7 @@
  * @param lapsed - Emits when the decision was refused because the replaced item changed, so a run keeps the notice after the card is gone
  * @param started - Emits when a decision is sent, so a run can drop an earlier lapse notice
  * @param editing - True while the owner writes their own text
+ * @param edited - True while the editor holds something that is not saved: on the memory page it is reported as unsaved input, under a run only as lost by a reload, because the main page stays when another page opens
  * @param draft - The owner's text in the editor, counted against the limit of an item's text
  * @param kindDraft - The kind chosen in the editor (preference, rule, project or decision)
  * @param keywordsDraft - The keyword field of the editor (comma or line separated); it is shown, and required, only for a project or decision
@@ -39,7 +40,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { KcIconBookOpenComponent, KcNoteCardComponent } from '@cogiart/common/frame';
 import { TranslateModule } from '@ngx-translate/core';
-import { KcRefuseHeldKeyDirective } from '@cogiart/common/core';
+import { KcRefuseHeldKeyDirective, kcReportUnsavedInput } from '@cogiart/common/core';
 import { concat, last, Observable, tap } from 'rxjs';
 import { HEARD_SEGMENT_MARK } from '../../../../domain/constants/heard.constants';
 import { ACCEPT, CANDIDATE_EXPIRED, CANDIDATE_REJECTED, CANDIDATE_WAITING, CHANGE, ITEM_ACTIVE, MEMORY_ERROR_KEYS, MEMORY_ITEM_MAX_CHARS, MEMORY_KIND_KEYS, MEMORY_KINDS, OWNER_FACT_KEY, MemoryKind, ORIGIN_PASTED, REJECT, MemoryDecision, RUN_CARD_ID_PREFIX } from '../../../../domain/constants/memory.constants';
@@ -47,6 +48,7 @@ import { MemoryChange } from '../../../../domain/models/memory/memory-change.int
 import { KeptLine } from '../../../../domain/models/memory/kept-line.interface';
 import { MemoryCandidate } from '../../../../domain/models/memory/memory-candidate.interface';
 import { OpeningHoldService } from '../../../../application/conversations/opening-hold.service';
+import { reportLostByReload } from '../../../../application/shell/reload-on-chunk-error.helper';
 import { isRefusal, memoryCardErrorKey } from '../../../../application/memory/memory-error.helper';
 import { isAnchoredKind, joinKeywords, keywordsProblemKey, splitKeywords } from '../../../../domain/helpers/memory-keywords.helper';
 import { MemoryOverview } from '../../../../domain/models/memory/memory-overview.interface';
@@ -134,6 +136,16 @@ export class MemoryCandidateCardComponent implements OnInit {
   private readonly lostEntry = computed(() => !!this.candidate().replacesItemId && this.named() === null);
   readonly acceptKey = computed(() => (this.asks() ? 'ratio.memory.replace.only-new' : this.onPage() ? 'ratio.memory.accept' : 'ratio.memory.yes'));
   readonly rejectKey = computed(() => (this.asks() ? 'ratio.memory.replace.not-new' : this.onPage() ? 'ratio.memory.reject' : 'ratio.memory.no'));
+  readonly edited = computed(
+    () =>
+      this.editing() &&
+      (this.draft() !== this.candidate().proposedText || this.kindDraft() !== this.candidate().kind || this.keywordsDraft() !== joinKeywords(this.candidate().keywords)),
+  );
+
+  constructor() {
+    kcReportUnsavedInput({ input: () => this.onPage() && this.edited() });
+    reportLostByReload(() => !this.onPage() && this.edited());
+  }
 
   ngOnInit(): void {
     if (!this.rejected() && this.needsKeywords() && this.candidate().origin === ORIGIN_PASTED) {
