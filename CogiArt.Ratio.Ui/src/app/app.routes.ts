@@ -2,7 +2,7 @@
 
 /**
  * Routes of Ratio: first the page a browser comes back to from the house (without a guard and part of the start file, so that the answer in its
- * fragment reaches it as it came), then the sign-in and setup pages (lazy, each only for its session state) and the bar page /bar and the chat panel /panel (lazy, shell page guard, outside the shell: no header, footer or navigation) and the shell with its pages behind the
+ * fragment reaches it as it came), then the sign-in and setup pages (lazy, each only for its session state) and the bar page /bar and the chat panel /panel (lazy, shell page guard, outside the shell: no header, footer or navigation) and the shell (lazy too, so the bar, the panel and the sign-in page do not load the whole frame) with its pages behind the
  * signed-in guard. The overview is the start after sign-in. The main page "Ratio" is part of the shell (it stays mounted, see ShellComponent), so its route has no component;
  * the memory page, the profile and the settings are lazy and ask before unsaved input is left. A change of the memory page's query parameter (one conversation or all) keeps the component but drops its cards, so its guards run then too. conversations/:id/about-me hands what a conversation says about the owner to the frame. The settings take the section to bring into view from the query parameter section.
  */
@@ -16,7 +16,6 @@ import { signedOutGuard } from './application/session/signed-out.guard';
 import { unsavedInputGuard } from './application/shell/unsaved-input.guard';
 import { ABOUT_ME_ROUTE } from './domain/constants/about-me.constants';
 import { AppPaths } from './domain/constants/app-paths.constants';
-import { ShellComponent } from './presentation/surface/shell/shell.component';
 
 export const routes: Routes = [
   { path: AppPaths.FROM_HOUSE, component: KcHouseReturnComponent },
@@ -44,7 +43,7 @@ export const routes: Routes = [
   },
   {
     path: '',
-    component: ShellComponent,
+    loadComponent: () => import('./presentation/surface/shell/shell.component').then((m) => m.ShellComponent),
     canActivate: [signedInGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: AppPaths.OVERVIEW },
