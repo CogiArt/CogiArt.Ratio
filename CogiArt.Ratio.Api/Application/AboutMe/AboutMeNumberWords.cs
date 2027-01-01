@@ -5,7 +5,7 @@ using System.Globalization;
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
-/// German number words as they are said in an address. House number and postal code stand side by side without a comma: they are told
+/// German number words as they are said in an address, with the usual slips of the speech recognition that leave one value. House number and postal code stand side by side without a comma: they are told
 /// apart only when no other division of the words gives a valid pair, else nothing is read.
 /// </summary>
 internal static class AboutMeNumberWords
@@ -29,6 +29,16 @@ internal static class AboutMeNumberWords
         "null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf", "dreizehn", "vierzehn",
         "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn",
     ];
+
+    private static readonly Dictionary<string, int> SmallSlips = new(StringComparer.Ordinal)
+    {
+        ["siebenzehn"] = 17, ["sechszehn"] = 16, ["fuffzehn"] = 15,
+    };
+
+    private static readonly Dictionary<string, int> HeadSlips = new(StringComparer.Ordinal) { ["sieb"] = 7, ["sech"] = 6 };
+
+    private static readonly (string Said, string Meant)[] TenSlips =
+        [("siebenzig", "siebzig"), ("sechszig", "sechzig"), ("dreizig", "dreissig"), ("fuffzig", "fünfzig")];
 
     private static readonly string[] Tens = ["zwanzig", "dreissig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
 
@@ -91,7 +101,7 @@ internal static class AboutMeNumberWords
 
         var rest = text[(at + unit.Length)..];
         rest = rest.StartsWith(And, StringComparison.Ordinal) ? rest[And.Length..] : rest;
-        var count = at == 0 ? 1 : BelowHundred(text[..at]);
+        var count = at == 0 ? 1 : Head(text[..at]) ?? BelowHundred(text[..at]);
         var added = rest.Length == 0 ? 0 : below(rest);
         return count > 0 && (added > 0 || rest.Length == 0) && added < factor ? (count * factor) + added : null;
     }
@@ -101,6 +111,11 @@ internal static class AboutMeNumberWords
         if (Unit(text) is { } small)
         {
             return small;
+        }
+
+        if (Array.Find(TenSlips, slip => text.EndsWith(slip.Said, StringComparison.Ordinal)) is { Said: { } said, Meant: var meant })
+        {
+            text = text[..^said.Length] + meant;
         }
 
         var ten = Array.FindIndex(Tens, name => text.EndsWith(name, StringComparison.Ordinal));
@@ -116,13 +131,17 @@ internal static class AboutMeNumberWords
             return value;
         }
 
-        return head.EndsWith(And, StringComparison.Ordinal) && Unit(head[..^And.Length]) is > 0 and < TenValue and { } unit ? value + unit : null;
+        return head.EndsWith(And, StringComparison.Ordinal) && (Head(head[..^And.Length]) ?? Unit(head[..^And.Length])) is > 0 and < TenValue and { } unit ? value + unit : null;
     }
+
+    // «sieb» and «sech» count only in front of the rest of a number: alone they are no number.
+    private static int? Head(string text) => HeadSlips.TryGetValue(text, out var value) ? value : null;
 
     private static int? Unit(string text) => text switch
     {
         One => 1,
         "zwo" => 2,
+        _ when SmallSlips.TryGetValue(text, out var slip) => slip,
         _ => Array.IndexOf(Small, text) is >= 0 and var index ? index : null,
     };
 }

@@ -9,7 +9,8 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
 /// The owner's own street and house number, read by code alone from the answer to the question about the home or from a sentence that says
-/// that they live there; no model is asked for it. It counts only when the rest of its sentence is a place or nothing. Rather empty than
+/// that they live there; no model is asked for it. It counts only when the rest of its sentence is a place or nothing; with a postal code
+/// in words that cannot be read, only beside the very town of that sentence. Rather empty than
 /// wrong: any other street the person names later, wherever it stands in their words, another house number or a word against it empties it; only a sentence about work that says nothing of a home does not count. House numbers in words are read in German, else in digits.
 /// </summary>
 internal sealed partial class AboutMeStreets
@@ -19,6 +20,7 @@ internal sealed partial class AboutMeStreets
 
     private string? _street;
     private string? _town;
+    private bool _onlyWithTown;
     private bool _disputed;
 
     /// <param name="messages">The messages of the conversation, oldest first</param>
@@ -67,7 +69,7 @@ internal sealed partial class AboutMeStreets
     /// <param name="townInDoubt">The conversation names more than one town, or takes one back</param>
     public string? Beside(string? town, bool townInDoubt) =>
         !_disputed && !townInDoubt && _street?.Length <= MaxLength
-        && (town is null || _town is null || string.Equals(town, _town, StringComparison.OrdinalIgnoreCase)) ? _street : null;
+        && ((!_onlyWithTown && (town is null || _town is null)) || string.Equals(town, _town, StringComparison.OrdinalIgnoreCase)) ? _street : null;
 
     /// <summary>Takes a sentence with a street and a house number apart, or null. Whether what is left is a place, the caller reads.</summary>
     /// <param name="sentence">One sentence, without its full stop</param>
@@ -102,6 +104,7 @@ internal sealed partial class AboutMeStreets
             rest = rest[letter.Length..];
         }
 
+        rest = BeforePlace().Replace(rest, string.Empty);
         if (postalCode is null)
         {
             (var words, rest) = Numbers(rest.TrimStart(' ', ','));
@@ -127,12 +130,18 @@ internal sealed partial class AboutMeStreets
         }
 
         var place = new AboutMeValues();
-        if (home.Place.Length > 0 && !AboutMePrefillReader.Place(home.Place, place))
+        var unread = UnreadPostalCode().Match(home.Place);
+        if (home.Place.Length > 0 && !AboutMePrefillReader.Place(home.Place[unread.Length..], place))
         {
             return;
         }
 
         var town = place.HomeTown.FirstOrDefault();
+        if (unread.Success && town is null)
+        {
+            return;
+        }
+
         if (_street is not null)
         {
             _disputed |= !string.Equals(_street, home.Street, StringComparison.OrdinalIgnoreCase)
@@ -141,7 +150,7 @@ internal sealed partial class AboutMeStreets
         }
         else if (asked || home.Own)
         {
-            (_street, _town) = (home.Street, town);
+            (_street, _town, _onlyWithTown) = (home.Street, town, unread.Success);
         }
     }
 
@@ -212,7 +221,8 @@ internal sealed partial class AboutMeStreets
     private const string Romance = @"(?:Rue|Avenue|Route|Chemin|Place|Via|Viale|Piazza|Corso)(?:\s+(?:de la|de|du|des|della|delle|dei|del|di))?(?:\s+\p{Lu}" + Letters + "){1,3}";
 
     // No capitalised word may stand right before it: «Muster Strasse» and «Am Musterweg» leave open where the name begins.
-    [GeneratedRegex(@"(?<![\p{L}\p{N}\-]|\p{Lu}[\p{L}'’\-]*\s)(?:(?:(?<=(?i:adresse (?:ist|lautet)):?\s)(?:Im|Am|An der|An den|Auf der|In der|Zum|Zur)\s+\p{Lu}" + Letters
+    // But for a preposition the sentence begins with.
+    [GeneratedRegex(@"(?:(?<=^(?:In|An|Am|Im)\s)|(?<![\p{L}\p{N}\-]|\p{Lu}[\p{L}'’\-]*\s))(?:(?:(?<=(?i:adresse (?:ist|lautet)):?\s)(?:Im|Am|An der|An den|Auf der|In der|Zum|Zur)\s+\p{Lu}" + Letters
         + @")|(?:(?:Alte[rs]?|Neue[rs]?|Obere[rs]?|Untere[rs]?|Grosse[rs]?|Kleine[rs]?|Hintere[rs]?|Vordere[rs]?)\s+)?\p{Lu}[\p{L}'’\-]*" + Suffix
         + @"|" + Romance + @")(?=\s)")]
     private static partial Regex Street();
@@ -222,6 +232,9 @@ internal sealed partial class AboutMeStreets
 
     [GeneratedRegex(@"^\s+(?<letter>[a-zA-Z])(?!\p{L})")]
     private static partial Regex Letter();
+
+    [GeneratedRegex(@"^[\s,]*in\s+(?!der\b|the\b)", RegexOptions.IgnoreCase)]
+    private static partial Regex BeforePlace();
 
     [GeneratedRegex(@"^\s*(?<word>\p{L}+)(?<comma>\s*,)?(?![\p{L}\p{N}/\-–])")]
     private static partial Regex LeadingWord();
@@ -253,8 +266,12 @@ internal sealed partial class AboutMeStreets
     [GeneratedRegex(@"^\s*(?:ich (?:wohne|lebe)\b(?:\s+(?:jetzt|heute|hier|derzeit|aktuell)\b)*|meine adresse (?:ist|lautet)\b:?)\s*", RegexOptions.IgnoreCase)]
     private static partial Regex LivesThere();
 
-    [GeneratedRegex(@"(?<!\p{L})(?:an der|am|in der|auf der|im)\s*$")]
+    [GeneratedRegex(@"(?<!\p{L})(?:an der|am|an|in der|in|auf der|im)\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex Preposition();
+
+    // One word of at least a thousand. What starts with the thousand or a hundred may go on with the number before it.
+    [GeneratedRegex(@"^(?!tausen|hundert)\p{Ll}+tausen\p{Ll}*\s+(?=\p{Lu})")]
+    private static partial Regex UnreadPostalCode();
 
     [GeneratedRegex(@"^\W*falsch\b|\b(?:umgezogen|gezogen|ich meinte|stimmt nicht|(?:ist|war) falsch|korrektur)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Objection();

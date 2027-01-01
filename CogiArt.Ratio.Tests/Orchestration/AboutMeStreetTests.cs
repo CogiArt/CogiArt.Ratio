@@ -50,6 +50,79 @@ public class AboutMeStreetTests
         (prefill.Street, prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((street, postalCode, "Beispielwil", "Schweiz"));
     }
 
+    [TestCase("Ich wohne in Musterstraße zweiundvierzig viertausendsiebenundachtzig Beispielwil, Schweiz.", "Musterstraße 42", "4087", Description = "A bare «in»")]
+    [TestCase("Ich wohne an Musterstrasse zweiundvierzig viertausendsiebenundachtzig Beispielwil, Schweiz.", "Musterstrasse 42", "4087")]
+    [TestCase("Ich wohne in Musterstrasse 42, 4087 Beispielwil, Schweiz.", "Musterstrasse 42", "4087")]
+    [TestCase("Meine Adresse ist Musterstrasse zweiundvierzig viertausendsiebundachtzig Beispielwil, Schweiz.", "Musterstrasse 42", "4087", Description = "«sieb» for «sieben»")]
+    [TestCase("Ich wohne in Musterstraße zweiundvierzig viertausendsiebundachtzig Beispielwil, Schweiz.", "Musterstraße 42", "4087")]
+    public void A_dictated_address_is_read_with_the_slips_of_the_recognition(string answer, string street, string postalCode)
+    {
+        var prefill = Read(Assistant(TownQuestion), Owner(answer));
+
+        (prefill.Street, prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((street, postalCode, "Beispielwil", "Schweiz"));
+    }
+
+    /// <summary>As a speech recognition writes an answer: «ß», no commas, the first word with a capital, numbers as words or digits.</summary>
+    [TestCase("In der Mustergasse 12 in Beispielwil", "Mustergasse 12", null, null)]
+    [TestCase("In der Musterstraße zwölf in Beispielwil", "Musterstraße 12", null, null)]
+    [TestCase("An der Musterstraße 42 4087 Beispielwil", "Musterstraße 42", "4087", null)]
+    [TestCase("An der Musterstraße zweiundvierzig 4087 Beispielwil Schweiz", "Musterstraße 42", "4087", "Schweiz")]
+    [TestCase("Am Musterweg 7 in 4087 Beispielwil", "Musterweg 7", "4087", null)]
+    [TestCase("Am Musterweg sieben in viertausendsiebundachtzig Beispielwil in der Schweiz", "Musterweg 7", "4087", "Schweiz")]
+    [TestCase("Im Musterweg 7 Beispielwil", "Musterweg 7", null, null)]
+    [TestCase("Auf der Musterhalde dreiunddreißig 4087 Beispielwil", "Musterhalde 33", "4087", null)]
+    [TestCase("In Musterstraße 42 4087 Beispielwil Schweiz", "Musterstraße 42", "4087", "Schweiz")]
+    [TestCase("In Musterstraße zweiundvierzig viertausendsiebundachtzig Beispielwil Schweiz", "Musterstraße 42", "4087", "Schweiz")]
+    [TestCase("An Musterstraße 42 viertausendsiebenundachtzig Beispielwil", "Musterstraße 42", "4087", null)]
+    [TestCase("Musterstraße 42 4087 Beispielwil", "Musterstraße 42", "4087", null)]
+    [TestCase("Ich wohne in der Musterstraße 42 in Beispielwil in der Schweiz", "Musterstraße 42", null, "Schweiz")]
+    [TestCase("Ich wohne in Beispielwil in der Musterstraße zweiundvierzig", "Musterstraße 42", null, null)]
+    [TestCase("In Beispielwil an der Musterstraße 42", "Musterstraße 42", null, null)]
+    public void A_dictated_answer_is_read(string answer, string street, string? postalCode, string? country)
+    {
+        var prefill = Read(Assistant(TownQuestion), Owner(answer));
+
+        (prefill.Street, prefill.PostalCode, prefill.HomeTown, prefill.Country).ShouldBe((street, postalCode, "Beispielwil", country));
+    }
+
+    [TestCase("In der Mustergasse 12 in Beispielwil")]
+    [TestCase("Am Musterweg 7 in 4087 Beispielwil")]
+    public void Without_the_question_a_bare_address_is_not_taken_as_the_owners(string said) =>
+        Read(Owner(said)).Street.ShouldBeNull();
+
+    [TestCase("siebundachtzig", "87")]
+    [TestCase("sechundvierzig", "46")]
+    [TestCase("siebenzehn", "17")]
+    [TestCase("sechszehn", "16")]
+    [TestCase("siebenzig", "70")]
+    [TestCase("sechszig", "60")]
+    [TestCase("zweiunddreizig", "32")]
+    [TestCase("fuffzig", "50")]
+    [TestCase("fuffzehn", "15")]
+    [TestCase("hundertsiebundachtzig", "187")]
+    public void A_usual_slip_in_a_number_word_has_one_value(string word, string number) =>
+        Read(Assistant(TownQuestion), Owner($"Musterstrasse {word}, 1234 Beispielwil")).Street.ShouldBe($"Musterstrasse {number}");
+
+    [TestCase("sieb")]
+    [TestCase("sech")]
+    [TestCase("siebund")]
+    public void Half_a_number_word_is_no_number(string word) =>
+        Read(Assistant(TownQuestion), Owner($"Musterstrasse {word}, 1234 Beispielwil")).Street.ShouldBeNull();
+
+    [TestCase("Ich wohne in Musterstrasse zweiundvierzig viertausendsiemundachtzig Beispielwil, Schweiz.", "Beispielwil", "Musterstrasse 42")]
+    [TestCase("Ich wohne in Musterstrasse 42 viertausendsiemundachtzig Beispielwil, Schweiz.", "Beispielwil", "Musterstrasse 42")]
+    [TestCase("Ich wohne in Musterstrasse zweiundvierzig viertausendsiemundachtzig Beispielwil, Schweiz.", "Musterdorf", null)]
+    [TestCase("Ich wohne in Musterstrasse zweiundvierzig viertausendsiemundachtzig Beispielwil, Schweiz.", null, null)]
+    [TestCase("Ich wohne in Musterstrasse hundert zweiunvierzig Beispielwil.", "Beispielwil", null, Description = "The unread word may belong to the house number")]
+    [TestCase("Ich wohne in Musterstrasse zwei tausendsiemundachtzig Beispielwil.", "Beispielwil", null, Description = "2087 or 2 and 1087")]
+    [TestCase("Ich wohne in Musterstrasse zweiunvierzig viertausendsiebenundachtzig Beispielwil.", "Beispielwil", null)]
+    public void An_unread_postal_code_leaves_the_street_only_beside_the_same_town(string answer, string? town, string? street)
+    {
+        var model = AboutMePrefill.Empty with { PostalCode = "4087", HomeTown = town };
+
+        AboutMePrefillReader.Read([Assistant(TownQuestion), Owner(answer)], [], model).Street.ShouldBe(street);
+    }
+
     [TestCase("Meine Adresse ist Musterstrasse fünf zwei vier null fünf Beispielwil.", Description = "52405 is a postal code too")]
     [TestCase("Meine Adresse ist Musterstrasse zwei tausend Beispielwil.", Description = "2000, no house number")]
     [TestCase("Meine Adresse ist Musterstrasse zwei hundert dreitausend Beispielwil.")]
@@ -62,7 +135,6 @@ public class AboutMeStreetTests
     [TestCase("Musterstrasse 12/3, 1234 Beispielwil")]
     [TestCase("Musterstrasse 0, 1234 Beispielwil")]
     [TestCase("Musterstrasse, 1234 Beispielwil")]
-    [TestCase("Am Musterweg 7, 1234 Beispielwil", Description = "«Am» may belong to the name or not")]
     [TestCase("Ich wohne im Musterhaus 7 in Beispielwil")]
     [TestCase("Im Haus 7, 1234 Beispielwil")]
     [TestCase("Ich wohne an der Alten Musterstrasse 7 in Beispielwil", Description = "The name without «an der» is another word")]
