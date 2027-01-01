@@ -32,7 +32,7 @@
  * @param memoryRevision - Counts up when the memory may hold new suggestions: a memory pass ended, a memory part was read again (also after a refused card) or runs from elsewhere came in
  */
 import { HttpErrorResponse } from '@angular/common/http';
-import { KcShellHostService } from '@cogiart/common/core';
+import { KcShellHostService, HttpStatus, statusOf } from '@cogiart/common/core';
 import { KC_FRAME_OUTSIDE, KcFrameOutside } from '@cogiart/common/frame/outside';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -226,7 +226,7 @@ export class RunConversationService {
     this.deciding.set(true);
     this.decidingRunId = run.id;
     this.errorKey.set(null);
-    if (decision === APPROVE && this.outside !== null) {
+    if (decision === APPROVE && this.outside !== null && !pending.allowedInFrame) {
       this.askInOwnWindow(this.outside, run, pending);
       return;
     }
@@ -242,6 +242,12 @@ export class RunConversationService {
           this.pollWhileWorking(view);
         },
         error: (error: unknown) => {
+          // The server did not take the yes from this page after all: the own window asks, as for every other tool.
+          if (decision === APPROVE && this.outside !== null && statusOf(error) === HttpStatus.FORBIDDEN) {
+            this.askInOwnWindow(this.outside, run, pending);
+            return;
+          }
+
           this.errorKey.set(this.errorKeyOf(error));
           this.decided();
           this.resync(run.id);

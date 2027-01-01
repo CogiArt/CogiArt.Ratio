@@ -31,6 +31,20 @@
                 </button>
               }
             </span>
+            @if (waiting()[connection.id]; as sentences) {
+              <div class="connection-waiting">
+                <p>
+                  @for (sentence of sentences; track sentence.key) {
+                    <span>{{ sentence.key | translate: sentence.params }}</span>&ngsp;
+                  }
+                </p>
+                @if (leads) {
+                  <button type="button" class="btn btn-primary btn-sm connection-review" (click)="openOwnPage(connection.id)">
+                    {{ 'ratio.framed-connections.review' | translate }}
+                  </button>
+                }
+              </div>
+            }
             @if (asking()?.id === connection.id) {
               <ng-container [ngTemplateOutlet]="question" />
             }

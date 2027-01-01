@@ -17,6 +17,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { FIRST_NOTICE_KIND, NO_MODEL_AT_HOUSE_KEY, NOTICE_KEYS, NoticeSection, NOTICE_LINK_KEYS, NOTICE_SECTIONS } from '../../../domain/constants/run.constants';
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
+import { waitingSentences } from '../../../domain/helpers/waiting-sentences.helper';
+import { WaitingSentence } from '../../../domain/models/runs/waiting-sentence.interface';
 
 @Component({
   selector: 'ratio-connection-notices',
@@ -48,6 +50,10 @@ export class ConnectionNoticesComponent {
 
   noticeLinkKey(notice: ConnectionNotice): string {
     return NOTICE_LINK_KEYS[this.noticeSection(notice)];
+  }
+
+  protected waiting(notice: ConnectionNotice): WaitingSentence[] {
+    return waitingSentences(notice.app, notice.tools ?? []);
   }
 
   noticeKey(notice: ConnectionNotice): string {

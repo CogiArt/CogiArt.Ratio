@@ -26,7 +26,7 @@
     <div id="ratio-settings-mcp-client-body" [hidden]="!toolsFold.open()">
       <div id="ratio-settings-mcp-client-row" class="container-profilline">
         @if (!framed) {
-          <kc-mcp-client-connections-card id="ratio-mcp-client-connections-card" class="container-setting-small border-right-card border-bottom-card" />
+          <kc-mcp-client-connections-card id="ratio-mcp-client-connections-card" [reveal]="connection() ?? null" class="container-setting-small border-right-card border-bottom-card" />
         } @else {
           <ratio-framed-connections-card id="ratio-framed-connections-card" (written)="readRecordAgain()" class="container-setting-small border-right-card border-bottom-card" />
         }

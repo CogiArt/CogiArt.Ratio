@@ -31,6 +31,10 @@ import { catchError, Observable, of } from 'rxjs';
 import { connectionOffRoute, toolOffRoute } from '../../../domain/constants/connection-switch.constants';
 import { KeptPlace } from './kept-place.interface';
 import { SwitchOffQuestion } from './switch-off-question.interface';
+import { SETTINGS_CONNECTION_PARAMETER } from '../../../domain/constants/waiting-tools.constants';
+import { SETTINGS_SECTION_MCP_CLIENT } from '../../../domain/constants/settings-sections.constants';
+import { waitingSentences } from '../../../domain/helpers/waiting-sentences.helper';
+import { WaitingSentence } from '../../../domain/models/runs/waiting-sentence.interface';
 
 const CARD_HEADING = '.card-head .container-header';
 const SCROLLING_OVERFLOWS: readonly string[] = ['auto', 'scroll'];
@@ -52,6 +56,7 @@ export class FramedConnectionsCardComponent implements OnInit {
   protected readonly openId = signal<string | null>(null);
   protected readonly tools = signal<readonly McpClientTool[] | null>(null);
   protected readonly asking = signal<SwitchOffQuestion | null>(null);
+  protected readonly waiting = signal<Readonly<Record<string, readonly WaitingSentence[]>>>({});
   protected readonly connectionOffRoute = connectionOffRoute;
   protected readonly toolOffRoute = toolOffRoute;
   protected readonly busy = signal(false);
@@ -202,9 +207,29 @@ export class FramedConnectionsCardComponent implements OnInit {
         if (list === null) this.asking.set(null);
         this.dropQuestion((id) => list?.some((connection) => connection.id === id && !connection.enabled) ?? false);
         this.connections.set(list);
+        this.readWaiting(list ?? []);
         if (command) this.holdFocus(command);
         if (held) this.focusNext(() => (this.document.activeElement === this.document.body ? this.heading() : null));
       });
+  }
+
+  /** For each connection with tools the owner has not accepted: one sentence each about what waits. */
+  private readWaiting(connections: readonly McpClientConnection[]): void {
+    this.waiting.set({});
+    for (const connection of connections.filter((one) => one.enabled && one.toolCounts.new + one.toolCounts.changed > 0)) {
+      this.data
+        .tools(connection.id)
+        .pipe(
+          catchError(() => of(null)),
+          takeUntilDestroyed(this.destroyed),
+        )
+        .subscribe((list) => {
+          const waiting = (list ?? []).filter((tool) => tool.state === 'New' || (tool.state === 'Changed' && tool.policy !== 'Off'));
+          if (waiting.length === 0) return;
+          const tools = waiting.map((tool) => ({ name: tool.name, title: tool.title || tool.name }));
+          this.waiting.update((known) => ({ ...known, [connection.id]: waitingSentences(connection.name, tools) }));
+        });
+    }
   }
 
   private readTools(connectionId: string, command?: HTMLElement): void {
@@ -228,7 +253,9 @@ export class FramedConnectionsCardComponent implements OnInit {
     return MCP_CLIENT_STATUS_KEYS[status] ?? MCP_CLIENT_OTHER_STATUS_KEY;
   }
 
-  protected openOwnPage(): void {
-    if (this.origin !== null) this.window?.open(this.origin + '/settings', '_blank', 'noopener,noreferrer');
+  /** With a connection: the own page opens at the connected apps with that connection's tools open. */
+  protected openOwnPage(connectionId?: string): void {
+    const place = connectionId ? `?section=${SETTINGS_SECTION_MCP_CLIENT}&${SETTINGS_CONNECTION_PARAMETER}=${encodeURIComponent(connectionId)}` : '';
+    if (this.origin !== null) this.window?.open(this.origin + '/settings' + place, '_blank', 'noopener,noreferrer');
   }
 }

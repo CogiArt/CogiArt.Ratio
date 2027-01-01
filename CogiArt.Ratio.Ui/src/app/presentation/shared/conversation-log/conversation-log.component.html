@@ -72,8 +72,10 @@
           </p>
         }
         <dl class="ratio-confirm-facts">
-          <dt>{{ 'ratio.confirm.app' | translate }}</dt>
-          <dd class="ratio-confirm-app">{{ pending.connectionName }}</dd>
+          @if (!isSearch(pending)) {
+            <dt>{{ 'ratio.confirm.app' | translate }}</dt>
+            <dd class="ratio-confirm-app">{{ pending.connectionName }}</dd>
+          }
           @if (!pending.plain) {
             <ng-container *ngTemplateOutlet="technical; context: { pending: pending }" />
           }
@@ -83,6 +85,10 @@
           <details class="ratio-confirm-details" (toggle)="conversation.holdCards()">
             <summary (click)="conversation.holdCards()">{{ 'ratio.confirm.details' | translate }}</summary>
             <dl class="ratio-confirm-facts">
+              @if (isSearch(pending)) {
+                <dt>{{ 'ratio.confirm.app' | translate }}</dt>
+                <dd class="ratio-confirm-app">{{ pending.connectionName }}</dd>
+              }
               <ng-container *ngTemplateOutlet="technical; context: { pending: pending }" />
             </dl>
           </details>
