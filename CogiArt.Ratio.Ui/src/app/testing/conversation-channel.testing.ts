@@ -5,23 +5,28 @@
  * this window posts is a spy.
  */
 import { Provider } from '@angular/core';
-import { Subject } from 'rxjs';
+import { merge, Subject } from 'rxjs';
 import { ConversationChannelService } from '../application/panel/conversation-channel.service';
 import { RunActivity } from '../domain/models/panel/run-activity.interface';
 import { AcceptedRun } from '../domain/models/panel/accepted-run.interface';
 
 export function fakeConversationChannel() {
+  const cleared = new Subject<void>();
+  const signedOut = new Subject<void>();
   return {
     accepted: new Subject<AcceptedRun>(),
-    cleared: new Subject<void>(),
+    cleared,
     closed: new Subject<void>(),
     cardWaiting: new Subject<void>(),
-    signedOut: new Subject<void>(),
+    signedOut,
+    emptied: merge(cleared, signedOut),
     signedIn: new Subject<void>(),
     cardSettled: new Subject<void>(),
     activity: new Subject<RunActivity>(),
     warningUnheard: new Subject<string>(),
     announceWarningUnheard: vi.fn(),
+    warningAsked: new Subject<void>(),
+    askForWarnings: vi.fn(),
     warningPlayed: new Subject<string>(),
     announceWarningPlayed: vi.fn(),
     speaking: new Subject<void>(),

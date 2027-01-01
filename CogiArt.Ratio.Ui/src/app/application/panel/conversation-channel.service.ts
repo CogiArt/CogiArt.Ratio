@@ -10,10 +10,11 @@
  * session state again, and panel and main page say when a card they showed no longer waits (event only; the bar drops its hint about
  * it), and a window that starts to read aloud says so, so the others stop their voice, and says when it stopped again (the events only). A window that records says when the
  * recording begins and ends (with a random id of its recorder, never content), so no window speaks into that microphone. A window says of which run a warning was to be read aloud but
- * not heard, and when it was played after all (the run id only). Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
+ * not heard, and when it was played after all (the run id only);
+ * a window that opens later asks for the former once (event only). Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
-import { filter, map, Observable } from 'rxjs';
+import { filter, map, merge, Observable, Subject } from 'rxjs';
 import {
   CARD_SETTLED_MESSAGE,
   CARD_WAITING_MESSAGE,
@@ -28,6 +29,7 @@ import {
   SIGNED_OUT_MESSAGE,
   SPEAKING_ENDED_MESSAGE,
   SPEAKING_MESSAGE,
+  WARNING_ASKED_MESSAGE,
   WARNING_PLAYED_MESSAGE,
   WARNING_UNHEARD_MESSAGE,
 } from '../../domain/constants/panel.constants';
@@ -82,6 +84,12 @@ export class ConversationChannelService {
   readonly warningUnheard: Observable<string> = this.ids(WARNING_UNHEARD_MESSAGE, RUN_FIELD);
   readonly warningPlayed: Observable<string> = this.ids(WARNING_PLAYED_MESSAGE, RUN_FIELD);
 
+  readonly warningAsked: Observable<void> = this.event(WARNING_ASKED_MESSAGE);
+
+  private readonly emptiedHere = new Subject<void>();
+  /** The conversation was cleared or the owner signed out, in whichever window, this one included. */
+  readonly emptied: Observable<void> = merge(this.cleared, this.signedOut, this.emptiedHere);
+
   readonly activity: Observable<RunActivity> = this.channel.messages.pipe(
     map(runActivity),
     filter((activity) => activity !== null),
@@ -97,6 +105,7 @@ export class ConversationChannelService {
 
   announceCleared(): void {
     this.channel.post({ type: CONVERSATION_CLEARED_MESSAGE });
+    this.emptiedHere.next();
   }
 
   announceClosed(): void {
@@ -105,6 +114,7 @@ export class ConversationChannelService {
 
   announceSignedOut(): void {
     this.channel.post({ type: SIGNED_OUT_MESSAGE });
+    this.emptiedHere.next();
   }
 
   announceSignedIn(): void {
@@ -141,6 +151,10 @@ export class ConversationChannelService {
 
   announceWarningPlayed(runId: string): void {
     this.channel.post({ type: WARNING_PLAYED_MESSAGE, runId });
+  }
+
+  askForWarnings(): void {
+    this.channel.post({ type: WARNING_ASKED_MESSAGE });
   }
 
   private ids(type: string, field: string): Observable<string> {

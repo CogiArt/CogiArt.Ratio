@@ -21,6 +21,7 @@ export const SPEAKING_ENDED_MESSAGE = 'speaking-ended';
 export const RECORDING_STARTED_MESSAGE = 'recording-started';
 export const RECORDING_ENDED_MESSAGE = 'recording-ended';
 export const WARNING_UNHEARD_MESSAGE = 'warning-unheard';
+export const WARNING_ASKED_MESSAGE = 'warning-asked';
 export const WARNING_PLAYED_MESSAGE = 'warning-played';
 export const RUN_ACTIVITY_MESSAGE = 'run-activity';
 export const PANEL_EMPTY_KEY = 'ratio.panel.empty';

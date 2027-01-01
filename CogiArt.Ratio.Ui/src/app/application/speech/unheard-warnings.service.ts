@@ -7,8 +7,9 @@
  * reading that was stopped changes nothing. toggle must be called synchronously in the click: it reads only the
  * warnings of the run, in the window of the click (the browser opens the audio only there), or stops that reading. It ends when another
  * window speaks or records or says that the conversation is new, the owner signed out or the panel was closed, and does not start while a microphone is open. A
- * window that has no voice of its own learns whether the voice is ready when it hears of the warning. A window opened later knows
- * nothing of a warning that was not heard before.
+ * window that has no voice of its own learns whether the voice is ready when it hears of the warning. A window opened later asks
+ * the others once which runs are marked; when none of them is left, nothing is known any more. A cleared conversation and a sign-out
+ * remove every mark.
  * @param runs - The ids of the runs with a warning that was not heard
  * @param readable - The voice is ready, so a click can read the warning
  * @param microphoneOpen - This window or another one records, so nothing may start to speak
@@ -47,6 +48,7 @@ export class UnheardWarningsService {
   constructor() {
     inject(VoiceAnnouncementService);
     this.channel.warningUnheard.pipe(takeUntilDestroyed()).subscribe((runId) => {
+      if (this.unheard().has(runId)) return;
       this.mark(runId);
       this.output.refreshQuietly();
     });
@@ -57,6 +59,9 @@ export class UnheardWarningsService {
     merge(this.channel.speaking, this.channel.recordingStarted, this.channel.cleared, this.channel.signedOut, this.channel.closed)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.stopReading());
+    this.channel.emptied.pipe(takeUntilDestroyed()).subscribe(() => this.unheard.set(new Set()));
+    this.channel.warningAsked.pipe(takeUntilDestroyed()).subscribe(() => this.unheard().forEach((runId) => this.channel.announceWarningUnheard(runId)));
+    this.channel.askForWarnings();
   }
 
   /** While spoken replies are off, nobody expects the warning to be read. */

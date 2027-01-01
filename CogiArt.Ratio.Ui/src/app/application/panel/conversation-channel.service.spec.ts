@@ -98,6 +98,31 @@ describe('ConversationChannelService', () => {
     expect(heard).toEqual([['warning-unheard', RUN], ['warning-played', RUN]]);
   });
 
+  it('asks the other windows for warnings nobody heard, and hears when one asks', () => {
+    let asked = 0;
+    service.warningAsked.subscribe(() => asked++);
+    service.askForWarnings();
+    expect(channel.posted).toEqual([{ type: 'warning-asked' }]);
+    expect(asked).toBe(0);
+
+    channel.messages.next({ type: 'warning-asked' });
+    expect(asked).toBe(1);
+  });
+
+  it.each<[string, () => void]>([
+    ['another window cleared the conversation', () => channel.messages.next({ type: 'conversation-cleared' })],
+    ['another window signed out', () => channel.messages.next({ type: 'signed-out' })],
+    ['this window cleared the conversation', () => service.announceCleared()],
+    ['this window signed out', () => service.announceSignedOut()],
+  ])('says that everything is emptied when %s', (_name, happens) => {
+    let emptied = 0;
+    service.emptied.subscribe(() => emptied++);
+
+    happens();
+
+    expect(emptied).toBe(1);
+  });
+
   it.each([
     { type: 'warning-unheard' },
     { type: 'warning-unheard', runId: 'x' },

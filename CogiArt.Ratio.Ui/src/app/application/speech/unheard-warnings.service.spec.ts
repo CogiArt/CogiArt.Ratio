@@ -16,7 +16,7 @@ const RECORDER = '11111111-1111-4111-8111-111111111111';
 
 describe('UnheardWarningsService in a window that only shows the conversation', () => {
   const run = { ...answeredRun(RUN_A, 1, 'All done.'), calls: [warningLine('WarningsFailed')] };
-  let channel: ReturnType<typeof fakeConversationChannel>;
+  let channel: ReturnType<typeof fakeConversationChannel> & { askListening: boolean };
   let service: UnheardWarningsService;
   let voice: SpeechOutputController;
   let synthesised: string[];
@@ -31,7 +31,9 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
   };
 
   beforeEach(() => {
-    channel = fakeConversationChannel();
+    const fake = fakeConversationChannel();
+    channel = { ...fake, askListening: false };
+    fake.askForWarnings.mockImplementation(() => (channel.askListening = fake.warningUnheard.observed && fake.warningPlayed.observed));
     synthesised = [];
     end = undefined;
     status = { ready: true, spokenReplies: true, reason: null };
@@ -100,9 +102,62 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
     expect(service.shown(RUN_A)).toBe(false);
 
     status = { ready: false, spokenReplies: true, reason: null };
-    channel.warningUnheard.next(RUN_A);
+    channel.warningUnheard.next(RUN_B);
     expect(service.shown(RUN_A)).toBe(true);
     expect(service.readable()).toBe(false);
+  });
+
+  describe('for a window that is opened later', () => {
+    it('asks the other windows once, as soon as it listens itself', () => {
+      expect(channel.askForWarnings).toHaveBeenCalledTimes(1);
+      expect(channel.askListening).toBe(true);
+    });
+
+    it('says again which runs have a warning nobody heard', () => {
+      channel.warningAsked.next();
+      expect(channel.announceWarningUnheard).not.toHaveBeenCalled();
+
+      channel.warningUnheard.next(RUN_A);
+      service.missed(RUN_B);
+      channel.announceWarningUnheard.mockClear();
+      channel.warningAsked.next();
+
+      expect(channel.announceWarningUnheard.mock.calls).toEqual([[RUN_A], [RUN_B]]);
+    });
+
+    it('does not say it of a warning that was played meanwhile', () => {
+      channel.warningUnheard.next(RUN_A);
+      channel.warningPlayed.next(RUN_A);
+      channel.warningAsked.next();
+
+      expect(channel.announceWarningUnheard).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, () => void]>([
+      ['the conversation was cleared', () => channel.cleared.next()],
+      ['the owner signed out', () => channel.signedOut.next()],
+    ])('says nothing any more once %s', (_name, happens) => {
+      channel.warningUnheard.next(RUN_A);
+      happens();
+      channel.warningAsked.next();
+
+      expect(service.runs().size).toBe(0);
+      expect(channel.announceWarningUnheard).not.toHaveBeenCalled();
+    });
+
+    it('takes the answer meant for another window without doing anything', () => {
+      channel.warningUnheard.next(RUN_A);
+      const before = service.runs();
+      voiceStatus.mockClear();
+
+      channel.warningUnheard.next(RUN_A);
+
+      expect(service.runs()).toBe(before);
+      expect(voiceStatus).not.toHaveBeenCalled();
+      expect(synthesised).toEqual([]);
+      expect(channel.announceWarningUnheard).not.toHaveBeenCalled();
+      expect(channel.askForWarnings).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('forgets the warning when another window has played it', () => {
@@ -194,13 +249,13 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
     expect(channel.announceWarningPlayed).not.toHaveBeenCalled();
   });
 
-  it.each<[string, () => void]>([
-    ['another window speaks', () => channel.speaking.next()],
-    ['another window records', () => channel.recordingStarted.next(RECORDER)],
-    ['the conversation is new', () => channel.cleared.next()],
-    ['the owner signed out', () => channel.signedOut.next()],
-    ['the panel was closed', () => channel.closed.next()],
-  ])('stops its reading when %s', async (_name, happens) => {
+  it.each<[string, boolean, () => void]>([
+    ['another window speaks', true, () => channel.speaking.next()],
+    ['another window records', true, () => channel.recordingStarted.next(RECORDER)],
+    ['the conversation is new', false, () => channel.cleared.next()],
+    ['the owner signed out', false, () => channel.signedOut.next()],
+    ['the panel was closed', true, () => channel.closed.next()],
+  ])('stops its reading when %s (the hint stays: %s)', async (_name, stays, happens) => {
     channel.warningUnheard.next(RUN_A);
     service.toggle(() => run);
     TestBed.tick();
@@ -211,7 +266,7 @@ describe('UnheardWarningsService in a window that only shows the conversation', 
 
     expect(voice.speaking()).toBe(false);
     expect(channel.announceSpeakingEnded).toHaveBeenCalledTimes(1);
-    expect(service.shown(RUN_A)).toBe(true);
+    expect(service.shown(RUN_A)).toBe(stays);
   });
 
   it('does not stop another reading of this window', () => {
