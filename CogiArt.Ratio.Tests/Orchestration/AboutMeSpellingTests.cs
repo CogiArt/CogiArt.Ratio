@@ -41,9 +41,9 @@ public class AboutMeSpellingTests
     [Test]
     public void A_spelling_that_no_longer_fits_keeps_the_owners_words()
     {
-        var said = "Ein Wicklung von " + new string('a', 43);
+        var said = "Ein Wicklung von " + new string('a', 103);
 
-        Hobby(said, Assistant("Entwwicklung von " + new string('a', 44) + ".")).ShouldBe(said);
+        Hobby(said, Assistant("Entwwicklung von " + new string('a', 104) + ".")).ShouldBe(said);
     }
 
     [Test]

@@ -35,8 +35,40 @@ public class AboutMeFullNameTests
     [TestCase("Ich heisse Mira Muster. Nein, ich heisse Mira Meister.")]
     [TestCase("Ich heisse Mira Muster. Nein, nicht Muster.")]
     [TestCase("Ich heisse Mira Muster. Ich heisse Lena.")]
+    [TestCase("Ich heisse Anna Maria.", Description = "Two given names")]
+    [TestCase("Ich heisse Hans Peter.")]
+    [TestCase("Ich heisse Karl Heinz.")]
+    [TestCase("Je m'appelle Jean Pierre.")]
+    [TestCase("Mi chiamo Gian Paolo.")]
+    [TestCase("Ich heisse Muster Mira.", Description = "The other way round")]
+    [TestCase("Ich heisse Mira Muster, nein, Meier.")]
+    [TestCase("Ich heisse Mira Muster, falsch, Mira Meier.")]
+    [TestCase("Ich heisse Mira Muster. Nein, der Nachname ist Meier.")]
+    [TestCase("Ich heisse Mira Muster. Der Nachname ist Meier.")]
+    [TestCase("Ich heisse Mira Muster. Das ist falsch.")]
+    [TestCase("Ich bin Tante Mimi.")]
+    [TestCase("Ich bin Onkel Muster.")]
+    [TestCase("Ich bin Zia Muster.")]
+    [TestCase("Ich heisse Mira Nein.")]
     public void Anything_else_leaves_both_empty(string answer) =>
         Name(Assistant(NameQuestion), Owner(answer)).ShouldBe((null, null));
+
+    [TestCase("Nein, der Nachname ist Meier.")]
+    [TestCase("Nein, das ist falsch.")]
+    [TestCase("Das stimmt nicht.")]
+    public void A_reply_against_it_empties_both(string reply) =>
+        Name(Assistant(NameQuestion), Owner("Ich heisse Mira Muster."), Assistant("Schön, Mira."), Owner(reply)).ShouldBe((null, null));
+
+    [Test]
+    public void A_word_about_the_name_empties_both_later_too_and_any_other_no_does_not()
+    {
+        RunMessageView[] start = [Assistant(NameQuestion), Owner("Ich heisse Mira Muster."), Assistant("Schön."), Owner("Ich wohne nicht in der Stadt."), Assistant("Gut.")];
+
+        Name([.. start, Owner("Nein, danke.")]).ShouldBe(("Mira", "Muster"));
+        Name([.. start, Owner("Und wie ist dein Name?")]).ShouldBe(("Mira", "Muster"));
+        Name([.. start, Owner("Mein Name ist Muster.")]).ShouldBe((null, null));
+        Name([.. start, Owner("Der Nachname ist Meier.")]).ShouldBe((null, null));
+    }
 
     [Test]
     public void I_am_counts_only_after_the_question_about_the_name()

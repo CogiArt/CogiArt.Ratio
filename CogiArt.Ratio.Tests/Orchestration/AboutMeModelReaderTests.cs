@@ -302,8 +302,8 @@ public class AboutMeModelReaderTests
     [Test]
     public async Task A_part_that_no_longer_fits_leaves_the_others()
     {
-        var first = new string('a', 40);
-        var second = new string('b', 30);
+        var first = new string('a', 80);
+        var second = new string('b', 60);
         Says(Answer(hobby: $"{first}, {second}, Wandern"));
 
         var prefill = await _reader.ReadAsync([Owner($"{first} {second} Wandern")], [], CancellationToken.None);
@@ -311,8 +311,8 @@ public class AboutMeModelReaderTests
         prefill.Hobby.ShouldBe($"{first}, Wandern");
     }
 
-    [TestCase(121, 61, 61, false)]
-    [TestCase(120, 60, 60, true)]
+    [TestCase(121, 121, 61, false)]
+    [TestCase(120, 120, 60, true)]
     public async Task A_value_longer_than_its_field_falls_away(int occupation, int hobby, int workPlace, bool kept)
     {
         var said = new[] { new string('a', occupation), new string('b', hobby), new string('d', workPlace) };
