@@ -10,6 +10,7 @@ using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Tests.Integration;
 using CogiArt.Ratio.Tests.Memory;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shouldly;
@@ -26,7 +27,7 @@ public class ConversationSkillsApiTests
 {
     private const string SkillsKey = RatioOrchestrationOptions.SectionName + ":" + nameof(RatioOrchestrationOptions.ConversationSkills);
     private const string HistoryKey = RatioOrchestrationOptions.SectionName + ":" + nameof(RatioOrchestrationOptions.MaxHistoryMessages);
-    private const string Offer = "Ein paar kurze Fragen, höchstens fünf, helfen mir. Darf ich fragen?";
+    private const string Offer = "Dazu habe ich höchstens fünf kurze Fragen. Darf ich fragen?";
     private static readonly Dictionary<string, string?> On = new() { [SkillsKey] = "true" };
 
     [Test]
@@ -78,6 +79,7 @@ public class ConversationSkillsApiTests
         await HouseLink.AddAsync(paired);
         bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Wo wohnst du? Postleitzahl, Ort und Land genügen."));
         var asked = (await bed.RunAsync("Hallo.")).GetProperty("id").GetGuid();
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Danke. Wenn dich an meiner Art etwas stört, sag es einfach."));
         var answered = await bed.RunAsync("Zzbeispielwil", asked);
 
         Prompt(bed, 0).ShouldContain(ConversationSkillsTexts.NoAboutMeButton);
@@ -108,8 +110,40 @@ public class ConversationSkillsApiTests
 
         bed.Llm.Requests[5].ConversationHistory.ShouldAllBe(message => !message.Content.Contains(Offer));
         Enumerable.Range(0, 7).Select(index => Prompt(bed, index).Contains(ConversationSkillsTexts.OfferOpen, StringComparison.Ordinal))
-            .ShouldBe([true, true, false, false, false, false, true]);
-        Enumerable.Range(2, 4).ShouldAllBe(index => Prompt(bed, index).Contains(ConversationSkillsTexts.OfferSeen, StringComparison.Ordinal));
+            .ShouldBe([true, true, false, false, false, false, false]);
+        Enumerable.Range(2, 5).ShouldAllBe(index => Prompt(bed, index).Contains(ConversationSkillsTexts.OfferSeen, StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task Once_offered_it_is_open_again_only_when_no_conversation_of_the_owner_holds_the_offer()
+    {
+        await using var bed = await StartAsync(On);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Offer));
+        var offered = (await bed.RunAsync("Hallo.")).GetProperty("id").GetGuid();
+        await bed.RunAsync("Hallo.");
+
+        (await bed.Client.DeleteAsync($"/api/conversations/{offered}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await bed.RunAsync("Hallo.");
+
+        Enumerable.Range(0, 3).Select(index => Prompt(bed, index).Contains(ConversationSkillsTexts.OfferOpen, StringComparison.Ordinal))
+            .ShouldBe([true, false, true]);
+    }
+
+    [Test]
+    public async Task The_offer_in_a_conversation_of_another_owner_does_not_count()
+    {
+        await using var bed = await StartAsync(On);
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text(Offer));
+        await bed.RunAsync("Hallo.");
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Database.ExecuteSqlRawAsync("UPDATE conversation_runs SET owner_id = owner_id + 1");
+        }
+
+        await bed.RestartAsync();
+        await bed.RunAsync("Hallo.");
+
+        Prompt(bed, 1).ShouldContain(ConversationSkillsTexts.OfferOpen);
     }
 
     [Test]

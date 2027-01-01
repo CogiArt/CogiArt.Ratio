@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Collections.Concurrent;
+using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Drafts;
 using CogiArt.Ratio.Api.Application.Orchestration;
 
@@ -41,7 +42,8 @@ public sealed class MemoryPassRunner(IServiceScopeFactory scopes, OrchestrationR
             MemoryPassResult? result = null;
             try
             {
-                var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, runs.ConversationOwnerMessages(state));
+                var request = new MemoryPassRequest(state.OwnerId, state.ConversationId, runs.ConversationOwnerMessages(state),
+                    GettingToKnow.AskedFields(ConversationWords.Messages(runs.ConversationThrough(state).OrderBy(run => run.Sequence).ToList())));
                 await using var scope = scopes.CreateAsyncScope();
                 result = await scope.ServiceProvider.GetRequiredService<MemoryPass>().RunAsync(request, _stopping.Token);
                 state.FinishMemory(result, await scope.ServiceProvider.GetRequiredService<CorrectionAsker>().AskAsync(state, result, _stopping.Token));

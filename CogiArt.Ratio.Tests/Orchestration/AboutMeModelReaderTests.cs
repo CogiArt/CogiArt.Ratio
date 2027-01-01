@@ -4,6 +4,7 @@ using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Ratio.Api.Application.AboutMe;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
+using CogiArt.Ratio.Api.Domain.Memory;
 using CogiArt.Ratio.Tests.Memory;
 using Shouldly;
 
@@ -48,7 +49,7 @@ public class AboutMeModelReaderTests
                     [new(MessageSegmentKind.Speech, "Mira"), new(MessageSegmentKind.Pasted, "PASTED"), new(MessageSegmentKind.Unclassified, "UNKNOWN")]),
                 Assistant("RATIO"), new RunMessageView(RunMessageRole.Owner, "y", [new(MessageSegmentKind.Pasted, "PASTED")]),
             ],
-            CancellationToken.None);
+            [], CancellationToken.None);
 
         var request = _model.Requests.ShouldHaveSingleItem();
         request.Message.ShouldBe("[said] Hallo\n[answer to the question about CallName] Mira");
@@ -62,9 +63,27 @@ public class AboutMeModelReaderTests
     }
 
     [Test]
+    public async Task A_job_or_pastime_said_after_a_question_of_the_owner_is_marked_as_the_answer()
+    {
+        Says(Answer());
+
+        await _reader.ReadAsync(
+            [
+                Assistant("Was machst du beruflich, oder was hast du früher gemacht?"), Owner("Wozu?"), Assistant("Es geht auch ohne."), Owner("Gärtner"),
+                Assistant("Gut."), Owner("Ich wandere gern."), Assistant("Gut."), Owner("Ich wohne in Musterfeld."),
+            ],
+            [new(AboutOwnerField.Occupation, "Gärtner"), new(AboutOwnerField.Hobby, "Ich wandere gern."), new(AboutOwnerField.Town, "Ich wohne in Musterfeld.")],
+            CancellationToken.None);
+
+        _model.Requests.ShouldHaveSingleItem().Message.ShouldBe(
+            "[answer to the question about Occupation] Wozu?\n[answer to the question about Occupation] Gärtner\n" +
+            "[answer to the question about Hobby] Ich wandere gern.\n[said] Ich wohne in Musterfeld.");
+    }
+
+    [Test]
     public async Task Without_a_word_of_the_owner_no_model_is_asked()
     {
-        (await _reader.ReadAsync([Assistant(TownQuestion)], CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
+        (await _reader.ReadAsync([Assistant(TownQuestion)], [], CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
 
         _models.Tasks.ShouldBeEmpty();
     }
@@ -75,7 +94,7 @@ public class AboutMeModelReaderTests
         Says(Answer());
         var chatter = Enumerable.Range(0, 40).Select(_ => Owner(new string('a', 1_000)));
 
-        await _reader.ReadAsync([.. Spoken, .. chatter], CancellationToken.None);
+        await _reader.ReadAsync([.. Spoken, .. chatter], [], CancellationToken.None);
 
         var message = _model.Requests.ShouldHaveSingleItem().Message;
         message.Length.ShouldBeLessThanOrEqualTo(AboutMeModelLimits.MaxInputChars);
@@ -88,7 +107,7 @@ public class AboutMeModelReaderTests
         Says(Answer());
         var tooLong = new string('a', AboutMeModelLimits.MaxInputChars);
 
-        await _reader.ReadAsync([Owner("before"), .. Spoken, Assistant(NameQuestion), Owner(tooLong), Owner("after")], CancellationToken.None);
+        await _reader.ReadAsync([Owner("before"), .. Spoken, Assistant(NameQuestion), Owner(tooLong), Owner("after")], [], CancellationToken.None);
 
         _model.Requests.ShouldHaveSingleItem().Message.ShouldBe(
             "[said] before\n[answer to the question about HomeTown] Dreitausendsiebennundneunzig Musterfeld, Schweiz.\n[said] after");
@@ -102,7 +121,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer(postalCode: code, homeTown: town, country: country));
 
-        (await _reader.ReadAsync([Assistant(TownQuestion), Owner(said)], CancellationToken.None))
+        (await _reader.ReadAsync([Assistant(TownQuestion), Owner(said)], [], CancellationToken.None))
             .ShouldBe(new AboutMePrefill(null, null, null, code, town, country));
     }
 
@@ -114,7 +133,7 @@ public class AboutMeModelReaderTests
     {
         Says("```json\n" + Answer(callName: "Mira") + "\n```");
 
-        (await _reader.ReadAsync([Assistant(NameQuestion), Owner(said)], CancellationToken.None)).CallName.ShouldBe("Mira");
+        (await _reader.ReadAsync([Assistant(NameQuestion), Owner(said)], [], CancellationToken.None)).CallName.ShouldBe("Mira");
     }
 
     [TestCase("")]
@@ -127,7 +146,7 @@ public class AboutMeModelReaderTests
     {
         Says(content);
 
-        (await _reader.ReadAsync(Spoken, CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
+        (await _reader.ReadAsync(Spoken, [], CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
     }
 
     [Test]
@@ -135,7 +154,7 @@ public class AboutMeModelReaderTests
     {
         Says("{\"callName\":\"Invented\",\"addressForm\":\"du\",\"gender\":7,\"postalCode\":\"30 97\",\"homeTown\":\"Musterfeld\",\"country\":\"Schweiz 3097\",\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}");
 
-        (await _reader.ReadAsync(Spoken, CancellationToken.None)).ShouldBe(new AboutMePrefill(null, null, null, null, "Musterfeld", null));
+        (await _reader.ReadAsync(Spoken, [], CancellationToken.None)).ShouldBe(new AboutMePrefill(null, null, null, null, "Musterfeld", null));
     }
 
     [TestCase("123")]
@@ -145,7 +164,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer(postalCode: code));
 
-        (await _reader.ReadAsync(Spoken, CancellationToken.None)).PostalCode.ShouldBeNull();
+        (await _reader.ReadAsync(Spoken, [], CancellationToken.None)).PostalCode.ShouldBeNull();
     }
 
     [Test]
@@ -158,17 +177,17 @@ public class AboutMeModelReaderTests
             return never.Task;
         };
 
-        (await _reader.ReadAsync(Spoken, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(AboutMePrefill.Empty);
+        (await _reader.ReadAsync(Spoken, [], CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(AboutMePrefill.Empty);
     }
 
     [Test]
     public async Task A_failing_cut_or_missing_model_gives_nothing_and_no_word_is_logged()
     {
         _model.Answer = _ => throw new InvalidOperationException("Musterfeld");
-        (await _reader.ReadAsync(Spoken, CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
+        (await _reader.ReadAsync(Spoken, [], CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
         _model.Answer = _ => Task.FromResult(new LLMProviderResponse { Content = Answer(homeTown: "Musterfeld"), OutputTruncated = true });
-        (await _reader.ReadAsync(Spoken, CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
-        (await new AboutMeModelReader(new OneModelFactory(null), _clock, _logger).ReadAsync(Spoken, CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
+        (await _reader.ReadAsync(Spoken, [], CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
+        (await new AboutMeModelReader(new OneModelFactory(null), _clock, _logger).ReadAsync(Spoken, [], CancellationToken.None)).ShouldBe(AboutMePrefill.Empty);
 
         _logger.Messages.ShouldNotBeEmpty();
         _logger.Messages.ShouldAllBe(entry => !entry.Message.Contains("Musterfeld", StringComparison.Ordinal));
@@ -185,7 +204,7 @@ public class AboutMeModelReaderTests
             return SentenceModel.Says("never");
         };
 
-        await Should.ThrowAsync<OperationCanceledException>(() => _reader.ReadAsync(Spoken, request.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => _reader.ReadAsync(Spoken, [], request.Token));
     }
 
     private const string JobQuestion = "Was machst du beruflich, oder was hast du früher gemacht?";
@@ -205,7 +224,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer(occupation: answered));
 
-        (await _reader.ReadAsync([Assistant(JobQuestion), Owner(Retired)], CancellationToken.None)).Occupation.ShouldBe(expected);
+        (await _reader.ReadAsync([Assistant(JobQuestion), Owner(Retired)], [], CancellationToken.None)).Occupation.ShouldBe(expected);
     }
 
     [Test]
@@ -215,7 +234,7 @@ public class AboutMeModelReaderTests
 
         var prefill = await _reader.ReadAsync(
             [Assistant(PastimeQuestion), Owner("Gärtnern und Wandern, und ich lese viel über Astronomie. Gearbeitet habe ich in Musterfeld.")],
-            CancellationToken.None);
+            [], CancellationToken.None);
 
         prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Gärtnern, Wandern", Interest = "Astronomie", WorkPlace = "Musterfeld" });
     }
@@ -225,7 +244,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer(hobby: "Gärtnern, Wandern", interest: "wandern"));
 
-        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Gärtnern und Wandern.")], CancellationToken.None);
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Gärtnern und Wandern.")], [], CancellationToken.None);
 
         prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Gärtnern, Wandern" });
     }
@@ -235,7 +254,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer(hobby: "Wandern", interest: "wandern, Astronomie"));
 
-        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Wandern und Astronomie.")], CancellationToken.None);
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Wandern und Astronomie.")], [], CancellationToken.None);
 
         prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Wandern", Interest = "Astronomie" });
     }
@@ -245,7 +264,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer(hobby: "Wandern, wandern"));
 
-        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Wandern, wandern, immer wandern.")], CancellationToken.None);
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("Wandern, wandern, immer wandern.")], [], CancellationToken.None);
 
         prefill.Hobby.ShouldBe("Wandern");
     }
@@ -255,7 +274,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer(hobby: "3D-Druck, Wandern"));
 
-        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("3D-Druck und Wandern.")], CancellationToken.None);
+        var prefill = await _reader.ReadAsync([Assistant(PastimeQuestion), Owner("3D-Druck und Wandern.")], [], CancellationToken.None);
 
         prefill.Hobby.ShouldBe("Wandern");
     }
@@ -265,7 +284,7 @@ public class AboutMeModelReaderTests
     {
         Says("{\"homeTown\":\"Musterfeld\"}");
 
-        (await _reader.ReadAsync(Spoken, CancellationToken.None)).ShouldBe(AboutMePrefill.Empty with { HomeTown = "Musterfeld" });
+        (await _reader.ReadAsync(Spoken, [], CancellationToken.None)).ShouldBe(AboutMePrefill.Empty with { HomeTown = "Musterfeld" });
     }
 
     [Test]
@@ -275,7 +294,7 @@ public class AboutMeModelReaderTests
         var second = new string('b', 30);
         Says(Answer(hobby: $"{first}, {second}, Wandern"));
 
-        var prefill = await _reader.ReadAsync([Owner($"{first} {second} Wandern")], CancellationToken.None);
+        var prefill = await _reader.ReadAsync([Owner($"{first} {second} Wandern")], [], CancellationToken.None);
 
         prefill.Hobby.ShouldBe($"{first}, Wandern");
     }
@@ -287,7 +306,7 @@ public class AboutMeModelReaderTests
         var said = new[] { new string('a', occupation), new string('b', hobby), new string('c', interest), new string('d', workPlace) };
         Says(Answer(occupation: said[0], hobby: said[1], interest: said[2], workPlace: said[3]));
 
-        var prefill = await _reader.ReadAsync([Owner(string.Join(' ', said))], CancellationToken.None);
+        var prefill = await _reader.ReadAsync([Owner(string.Join(' ', said))], [], CancellationToken.None);
 
         new[] { prefill.Occupation, prefill.Hobby, prefill.Interest, prefill.WorkPlace }.ShouldAllBe(value => (value != null) == kept);
     }
@@ -297,7 +316,7 @@ public class AboutMeModelReaderTests
     {
         Says(Answer());
 
-        await _reader.ReadAsync([Assistant(JobQuestion), Owner("Gärtner"), Assistant(PastimeQuestion), Owner("Wandern")], CancellationToken.None);
+        await _reader.ReadAsync([Assistant(JobQuestion), Owner("Gärtner"), Assistant(PastimeQuestion), Owner("Wandern")], [], CancellationToken.None);
 
         _model.Requests.ShouldHaveSingleItem().Message.ShouldBe(
             "[answer to the question about Occupation] Gärtner\n[answer to the question about Hobby] Wandern");

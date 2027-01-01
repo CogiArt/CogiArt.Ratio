@@ -24,9 +24,9 @@ public static class ConversationSkills
     /// <summary>True when Ratio's message holds the offer to get to know the person.</summary>
     /// <param name="answer">A message of Ratio</param>
     public static bool HoldsOffer(string answer) =>
-        ConversationSkillsTexts.OfferMarks.Any(mark => answer.Contains(mark, StringComparison.OrdinalIgnoreCase));
+        ConversationSkillsTexts.OfferMarks.Concat(ConversationSkillsTexts.OtherOfferMarks).Any(mark => answer.Contains(mark, StringComparison.OrdinalIgnoreCase));
 
-    /// <param name="offerSeen">True when the offer already stands in this conversation</param>
+    /// <param name="offerSeen">True when the offer already stands in a conversation of the owner</param>
     /// <param name="provider">The display name of the provider of this run; without one its line is left out</param>
     /// <param name="emergencyNumbers">The configured emergency numbers; empty leaves the line out</param>
     /// <param name="keptDays">How long conversations live, or null while that is not known</param>

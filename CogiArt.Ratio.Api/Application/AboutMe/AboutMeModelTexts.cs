@@ -15,12 +15,14 @@ public static class AboutMeModelTexts
         "Hobby (favourite pastime).\n" +
         "\n" +
         "Fields:\n" +
-        "- callName: what the owner wants to be called, written as the owner wrote it.\n" +
+        "- callName: what the owner wants to be called, written as the owner wrote it; the family name only when the owner " +
+        "asks for it.\n" +
         "- addressForm: \"informal\" when the owner wants to be addressed informally (du, tu), \"formal\" when formally (Sie, vous, Lei); " +
         "null unless the owner says so in words. How the owner addresses you says nothing.\n" +
         "- gender: how to write about the owner: \"female\", \"male\" or \"diverse\"; null when the owner wants neutral wording.\n" +
         "- postalCode: the postal code of the owner's home in digits; turn a number said in words into digits.\n" +
-        "- homeTown: the town the owner lives in, the name alone, written as the owner wrote it.\n" +
+        "- homeTown: the town the owner lives in now, the name alone, written as the owner wrote it; never the town the owner works " +
+        "in, an earlier home or the town of somebody else.\n" +
         "- country: the country the owner lives in, written as the owner wrote it.\n" +
         "- occupation: what the owner does or did for a living, retirement included.\n" +
         "- hobby: activities the owner likes to do.\n" +
@@ -32,7 +34,8 @@ public static class AboutMeModelTexts
         "health, faith, politics, love life, origin, money or other people.\n" +
         "\n" +
         "Take only what the owner clearly says about themselves. Never guess, never complete from your own knowledge, never derive one " +
-        "field from another. When the owner contradicts themselves, declines or is unclear, the field is null. Never give a street, a " +
+        "field from another. When the owner corrects something said earlier, the later words count and the " +
+        "earlier value is never given. Of several names, address forms, genders or homes of their own the last one counts. When the owner declines, is unclear or you are in doubt, the field is null. Never give a street, a " +
         "house number or a phone number.\n" +
         "Answer with JSON only, no other text, with exactly these ten keys, each a string or null: " +
         "{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":null,\"country\":null," +

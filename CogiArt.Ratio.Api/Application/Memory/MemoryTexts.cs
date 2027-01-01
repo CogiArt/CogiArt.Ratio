@@ -80,8 +80,9 @@ public static class MemoryTexts
         "is said in passing or fits a kind; only with command = true may such a sentence be an entry.\n" +
         "Facts about the owner: what the owner says about themselves in their own words (occupation, daily life, important people or " +
         "things, habits, plans, interests, what they are called, their gender, their town or country) is an entry with aboutOwner = true, " +
-        "kind Preference, text as said above for such a fact, keywords []. aboutField is Name, Gender, Town or Country when the fact says " +
-        "exactly that, otherwise null. Never give a postal code, a street or a phone number, and never a fact about health, faith, " +
+        "kind Preference, text as said above for such a fact, keywords []. aboutField is Name, Gender, Town, Country, Occupation (what the owner does or did for a " +
+        "living) or Hobby (what the owner likes to do) when the fact says exactly that, otherwise null. A person, an animal or a thing named " +
+        "beside it is an entry of its own with aboutField null. Never give a postal code, a street or a phone number, and never a fact about health, faith, " +
         "politics, love life, origin or money troubles. When you do not understand a short answer, give no entry for it. " +
         "Give the town and the country as separate entries. A single word that names only a gender is a fact with aboutField Gender. " +
         "From a single proper name alone, guess nothing. All other entries have aboutOwner = false.\n" +

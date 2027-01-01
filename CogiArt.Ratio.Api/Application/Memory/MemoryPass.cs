@@ -23,7 +23,7 @@ namespace CogiArt.Ratio.Api.Application.Memory;
 /// proposals of the conversation are offered at the end, also when nothing was noted, in the order the pass named them and by the dose of the conversation. A card the pass writes is dated at the moment the pass read the
 /// active items (before the model call), not at the moment of writing, so an item the owner edits during the model call counts as changed after the card was made. The five pass kinds are mapped
 /// completely (an unknown one is dropped, a project never becomes a preference); a replacement is valid for a listed item of the same group (always-on or anchored), and for one of the other group only when a keyword connects the two (<see cref="MemoryCrossGroupHint"/>); a fact about the owner is always only a proposal (also when the model calls it a command), is never proposed when "About me" already
-/// holds its field, gets no card at all while Ratio is paired with the house and reaches it (its sentence is then left to the card for "About me"), and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
+/// holds its field, gets no card at all while Ratio is paired with the house and reaches it (its sentence is then left to the card for "About me"; so is an answer to the question about job or pastime unless it is a command), and is not bound by the limits on entries and offers; how many entries of a pass came to nothing is logged without
 /// their content; the keywords of a
 /// project or decision are cleaned with <see cref="MemoryKeywords"/>, an anchored entry without a pasted marker whose keywords clean to nothing takes the longer words of the owner's sentence
 /// (<see cref="MemoryKeywords.OfWords"/>) and is dropped alone only when there are none either, and a card made from pasted text has none.
@@ -289,6 +289,14 @@ public sealed class MemoryPass(
         MemoryPassRequest request, MemoryPassInput input, MemoryPassEntry entry, DateTime readUtc, AboutMeDetails details, HashSet<string> seen,
         MemoryPassProposals proposals, List<OwnerFactQuote>? leftToAboutMe, CancellationToken cancellationToken)
     {
+        // Job and pastime are left to «About me» only while the getting to know asks for them; else they are facts without a field.
+        if (entry.AboutField is AboutOwnerField.Occupation or AboutOwnerField.Hobby
+            && (leftToAboutMe is null || entry.Command || request.AskedFields?.Contains(entry.AboutField.Value) != true
+                || !AboutOwnerFields.Empty(details, entry.AboutField.Value)))
+        {
+            entry = entry with { AboutField = null };
+        }
+
         var text = entry.AboutField is null ? entry.Text : MemoryFactText.WithoutDigits(entry.Text);
         if (!MemoryQuote.Occurs(entry.Quote, input.CurrentSpeech, MemoryLimits.FactQuoteMinChars) || AboutOwnerFields.AtHouse(details, entry.AboutField)
             || MemoryFactText.HasPhoneNumber(entry.Text) || text.Length == 0)

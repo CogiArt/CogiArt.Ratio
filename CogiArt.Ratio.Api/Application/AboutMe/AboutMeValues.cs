@@ -15,6 +15,9 @@ internal sealed class AboutMeValues
 
     public HashSet<string> PostalCode { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Whether a postal code was read together with a town; one said alone may belong to another town.</summary>
+    public bool PostalCodeWithTown { get; private set; }
+
     public HashSet<string> HomeTown { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public HashSet<string> Country { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -36,6 +39,7 @@ internal sealed class AboutMeValues
         PostalCode.UnionWith(read.PostalCode);
         HomeTown.UnionWith(read.HomeTown);
         Country.UnionWith(read.Country);
+        PostalCodeWithTown |= read.PostalCode.Count > 0 && read.HomeTown.Count > 0;
 
         var gave = kind switch
         {
@@ -52,6 +56,10 @@ internal sealed class AboutMeValues
         _given[kind] = _given.TryGetValue(kind, out var first) ? Math.Min(first, message) : message;
         return true;
     }
+
+    /// <summary>The position of the first message that gave the field a value, or null.</summary>
+    /// <param name="kind">The field</param>
+    public int? FirstGiven(AboutMeKind kind) => _given.TryGetValue(kind, out var first) ? first : null;
 
     /// <summary>A sentence without a value disputes its field only when it was said after the value: in a later message.</summary>
     /// <param name="kind">The field</param>

@@ -140,6 +140,7 @@ public class ConversationSkillsTests
             "stimmt; gespeichert ist es erst, wenn du auf Speichern klickst. Wenn dich an meiner Art etwas stört, sag es einfach. Du kannst " +
             "mich jetzt alles fragen, zum Beispiel nach dem Wetter.\n");
         skill.ShouldContain(ConversationSkillsTexts.AboutMeButton[2..]);
+        skill[skill.IndexOf("> Danke", StringComparison.Ordinal)..].ShouldContain(ConversationSkillsTexts.ClosingMark);
         OnboardingQuestions.StillAsks(skill[skill.IndexOf("> Danke", StringComparison.Ordinal)..skill.IndexOf("nach dem Wetter.", StringComparison.Ordinal)])
             .ShouldBeFalse();
     }
@@ -172,7 +173,12 @@ public class ConversationSkillsTests
     {
         ConversationSkillsTexts.OfferMarks.ShouldAllBe(mark => ConversationSkills.Texts[0].Contains(mark, StringComparison.Ordinal));
         ConversationSkills.HoldsOffer("Ich habe höchstens fünf kurze Fragen.").ShouldBeTrue();
-        ConversationSkills.HoldsOffer("Ein paar kurze Fragen, Höchstens fünf, helfen mir.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Dazu habe ich höchstens fünf kurze Fragen, wenn es Ihnen recht ist.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Ein paar kurze Fragen, höchstens fünf, helfen mir.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Ich möchte dich kennenlernen, damit ich dir wirklich nützen kann.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Ich möchte Sie kennenlernen, damit ich Ihnen wirklich nützen kann.").ShouldBeTrue();
+        ConversationSkills.HoldsOffer("Das dauert höchstens fünf Minuten.").ShouldBeFalse();
+        ConversationSkills.HoldsOffer("Entwurf: «Ich möchte dich kennenlernen.»").ShouldBeFalse();
         ConversationSkills.HoldsOffer("Guten Tag. Womit kann ich helfen?").ShouldBeFalse();
     }
 

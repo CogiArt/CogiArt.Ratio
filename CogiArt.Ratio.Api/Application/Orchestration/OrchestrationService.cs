@@ -167,7 +167,7 @@ public sealed class OrchestrationService(
 
         var messages = ConversationWords.Messages(runs);
         var facts = await ConversationWords.FactsAsync(runs, memory, owner.Value, conversationId, cancellationToken);
-        var prefill = AboutMePrefillReader.Read(messages, facts, await aboutMeModel.ReadAsync(messages, cancellationToken));
+        var prefill = AboutMePrefillReader.Read(messages, facts, await aboutMeModel.ReadAsync(messages, facts, cancellationToken));
 
         return await FittingAsync(prefill, cancellationToken);
     }
@@ -384,7 +384,7 @@ public sealed class OrchestrationService(
         return shown with { Names = ConversationNames.Of(runs), AboutMeOffered = offered };
     }
 
-    // At the end of the getting to know: not while Ratio's last message still asks one of the fixed questions, nor on the one that stops them.
+    // At the end of the getting to know: not while it is under way, nor after Ratio left the questions.
     // Once the memory pass has finished, its sentences count too, as they do for what the card opens with. A sentence it left to
     // «About me» offers the card also when the code reads no value in it: the model reads it on the click.
     private async Task<bool> OffersAboutMeAsync(
@@ -392,7 +392,8 @@ public sealed class OrchestrationService(
     {
         var messages = ConversationWords.Messages(runs);
         var last = messages.LastOrDefault(message => message.Role == RunMessageRole.Assistant);
-        if (last is null || OnboardingQuestions.StillAsks(last.Text) || last.Text.Contains(OnboardingQuestions.Stopping, StringComparison.Ordinal))
+        if (last is null || GettingToKnow.StateOf(messages) is GettingToKnowState.UnderWay or GettingToKnowState.Stopped
+            || last.Text.Contains(OnboardingQuestions.Stopping, StringComparison.Ordinal))
         {
             return false;
         }
