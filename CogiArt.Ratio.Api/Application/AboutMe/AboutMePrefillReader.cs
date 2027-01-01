@@ -132,14 +132,14 @@ public static partial class AboutMePrefillReader
     /// <summary>The fixed question the message at the index answers, or null.</summary>
     internal static OnboardingQuestion? AskedBefore(IReadOnlyList<RunMessageView> messages, int index) => index > 0 ? Asked(messages[index - 1]) : null;
 
-    // Decided by code, never by the model: any «Sie», any word about the form or a «du» beside a «not» leaves it open.
+    // Decided by code, never by the model: any «Sie», any word about the form, in the four languages, or a «du» beside a «not» leaves it open.
     private static bool GoesOnWithDu(IReadOnlyList<RunMessageView> messages, AboutMeValues found)
     {
         var opening = messages.TakeWhile(message => message.Role != RunMessageRole.Assistant
             || !message.Text.Contains(OnboardingQuestions.OpeningAddress, StringComparison.Ordinal)).Count();
         return found.AddressForm.Count == 0
             && Enumerable.Range(0, messages.Count).Any(index => index > opening && AskedBefore(messages, index) is not null && Answers(Speech(messages[index])))
-            && !messages.Select(Speech).Any(speech => OtherForm().IsMatch(speech) || Negated(speech).Any(sentence => Du().IsMatch(sentence)));
+            && !messages.Select(Speech).Any(speech => OtherForm().IsMatch(speech) || PoliteForm().IsMatch(speech) || Negated(speech).Any(sentence => Du().IsMatch(sentence)));
     }
 
     private static string? Unevasive(string? value) => value is not null && Evasive.Contains(value.Split(' ')[0]) ? null : value;
@@ -439,6 +439,9 @@ public static partial class AboutMePrefillReader
 
     [GeneratedRegex(@"\b(?:(?i:sie|ihnen|duz\w*|siez\w*)|Ihr\w*)\b")]
     private static partial Regex OtherForm();
+
+    [GeneratedRegex(@"\b(?:f(?:ö|oe)rmlich\w*|formell\w*|h(?:ö|oe)flich\w*|formal\w*|polite\w*|formel(?:le)?(?:ment)?|poli(?:e|ment|tesse)?|vous|votre|vos|(?:vouv|vouss|tut)o[yi]\w*|lei|cortesia|d(?:ar\w*|ai|iamo\w*) del tu)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex PoliteForm();
 
     [GeneratedRegex(@"\bdu\b", RegexOptions.IgnoreCase)]
     private static partial Regex Du();

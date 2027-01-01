@@ -20,6 +20,11 @@ public class AboutMeAddressFormTests
     public void So_does_an_answer_to_a_later_question() =>
         AddressForm(Assistant(Opening), Owner("weiter"), Assistant(GenderQuestion), Owner("weiblich")).ShouldBe("informal");
 
+    [TestCase("Mira, gern informell")]
+    [TestCase("Mira, informal is fine")]
+    [TestCase("Mira Policek")]
+    public void Other_words_leave_du(string said) => AddressForm(Assistant(Opening), Owner(said)).ShouldBe("informal");
+
     [TestCase("Ja")]
     [TestCase("weiter")]
     [TestCase("genug")]
@@ -32,6 +37,17 @@ public class AboutMeAddressFormTests
     [TestCase("Mira, aber sie ist mir lieber")]
     [TestCase("Mira, bitte nicht duzen")]
     [TestCase("Mira, du ist mir nicht recht")]
+    [TestCase("Mira. Bitte förmlich.")]
+    [TestCase("Mira, Höflichkeitsform bitte")]
+    [TestCase("Mira, bitte formell")]
+    [TestCase("Mira. Formal, please.")]
+    [TestCase("Mira, the polite form please")]
+    [TestCase("Mira. Plutôt formel.")]
+    [TestCase("Mira, je préfère le vouvoiement")]
+    [TestCase("Mira, la forme de politesse")]
+    [TestCase("Mira. Preferisco il Lei.")]
+    [TestCase("Mira, la forma di cortesia")]
+    [TestCase("Mira, in modo formale")]
     public void A_word_that_may_ask_for_the_other_form_leaves_it_open(string said) => AddressForm(Assistant(Opening), Owner(said)).ShouldNotBe("informal");
 
     [Test]
