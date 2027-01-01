@@ -19,9 +19,9 @@ describe('readable names', () => {
   });
 
   it('labels what it cannot resolve, numbered by first appearance within its kind', () => {
-    const text = 'NAME-9001 and MAIL-0700, then NAME-0003, NAME-9001-1 and MAIL-0700 again; TEL-0001, IBAN-0002, AHV-0003.';
+    const text = 'NAME-9001 and MAIL-0700, then NAME-0003, NAME-9001-1 and MAIL-0700 again; TEL-0001, IBAN-0002, AHV-0003, ADDR-0004.';
 
-    expect(show(text, {})).toBe('NAME 1 and MAIL 1, then NAME 2, NAME 1 and MAIL 1 again; TEL 1, IBAN 1, AHV 1.');
+    expect(show(text, {})).toBe('NAME 1 and MAIL 1, then NAME 2, NAME 1 and MAIL 1 again; TEL 1, IBAN 1, AHV 1, ADDR 1.');
   });
 
   it('keeps other look-alikes and a placeholder inside a word', () => {

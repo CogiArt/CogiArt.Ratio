@@ -161,6 +161,7 @@ public class SearchApiTests
     [TestCase("IBAN-0005")]
     [TestCase("AHV-0006")]
     [TestCase("REF-0007")]
+    [TestCase("ADDR-0008")]
     public async Task Words_with_a_name_placeholder_make_no_card_and_never_leave(string words)
     {
         await using var bed = await StartAsync(Results);

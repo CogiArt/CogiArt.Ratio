@@ -19,11 +19,11 @@ public static partial class SearchQuery
     private const char Space = ' ';
 
     /// <summary>
-    /// The seven kinds of placeholders Auditus gives out, as a word of their own, also as a model may rewrite them: with any dash, the
+    /// The eight kinds of placeholders Auditus gives out, as a word of their own, also as a model may rewrite them: with any dash, the
     /// minus sign, an underscore, a space or nothing between the kind and the digits, and with four digits or more.
     /// </summary>
     private const string PlaceholderPattern =
-        @"(?<![\p{L}\p{N}])(?:NAME|MAIL|TEL|URL|IBAN|AHV|REF)[\p{Pd}\u2212_ ]{0,3}[0-9]{4,}s?(?![\p{L}\p{N}])";
+        @"(?<![\p{L}\p{N}])(?:NAME|MAIL|TEL|URL|IBAN|AHV|REF|ADDR)[\p{Pd}\u2212_ ]{0,3}[0-9]{4,}s?(?![\p{L}\p{N}])";
 
     /// <param name="arguments">The model's arguments</param>
     /// <returns>Null when the call may wait for the click, else what the model is told</returns>

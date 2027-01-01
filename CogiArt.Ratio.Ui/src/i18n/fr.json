@@ -453,6 +453,7 @@
   "ratio.memory.withdraw": "Retirer",
   "ratio.memory.write-yourself": "Écrivez le texte vous-même ; il était trop long pour que je le reprenne.",
   "ratio.memory.yes": "Oui, volontiers",
+  "ratio.names.placeholder.ADDR": "adresse {{number}}",
   "ratio.names.placeholder.AHV": "numéro AVS {{number}}",
   "ratio.names.placeholder.IBAN": "IBAN {{number}}",
   "ratio.names.placeholder.MAIL": "adresse e-mail {{number}}",

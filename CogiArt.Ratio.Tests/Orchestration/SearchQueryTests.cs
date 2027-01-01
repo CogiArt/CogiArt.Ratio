@@ -30,6 +30,8 @@ public class SearchQueryTests
     [TestCase("(AHV0006)")]
     [TestCase("x_REF-0007_2")]
     [TestCase("REF-2024")]
+    [TestCase("ADDR-0008 Fahrplan")]
+    [TestCase("addr 0008")]
     [TestCase("\uff2e\uff21\uff2d\uff25\uff0d\uff10\uff10\uff10\uff11")]
     public void A_placeholder_is_refused_however_it_is_written(string words) =>
         SearchQuery.Refusal(Query(words)).ShouldBe(OrchestrationTexts.SearchWordsHoldPlaceholder);
@@ -45,6 +47,7 @@ public class SearchQueryTests
     [TestCase("NAME-001")]
     [TestCase("Vorname 2024")]
     [TestCase("IBAN Aufbau Schweiz")]
+    [TestCase("ADDRESS-0001")]
     public void Words_that_only_look_alike_pass(string words) => SearchQuery.Refusal(Query(words)).ShouldBeNull();
 
     private static JsonObject Query(string words) => new() { [SearchProtocol.QueryArgument] = words };
