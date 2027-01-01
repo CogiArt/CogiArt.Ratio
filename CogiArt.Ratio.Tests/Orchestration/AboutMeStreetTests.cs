@@ -105,6 +105,20 @@ public class AboutMeStreetTests
     [TestCase("Muster Gasse 9")]
     [TestCase("An der Musterstrasse 9, bei der Kirche")]
     [TestCase("Rue de la Gare")]
+    [TestCase("Jetzt wohne ich am Lindenweg 9.")]
+    [TestCase("Wir wohnen am Lindenweg 9.")]
+    [TestCase("Meine neue Adresse ist Lindenweg 9.")]
+    [TestCase("Ich bin an den Lindenweg gezogen.")]
+    [TestCase("Seit Mai wohne ich am Lindenweg 9, 1234 Beispielwil.")]
+    [TestCase("Jetzt wohne ich an der Musterstrasse 9.")]
+    [TestCase("Wohnst du auch am Lindenweg?")]
+    [TestCase("Ich spaziere gern am Lindenweg.", Description = "Any other street counts, whatever is said about it")]
+    [TestCase("Ich arbeite und wohne jetzt am Lindenweg 9.")]
+    [TestCase("Ich arbeite im Homeoffice am Lindenweg 9.")]
+    [TestCase("Mein Büro ist am Werkplatz 3. Jetzt wohne ich am Lindenweg 9.")]
+    [TestCase("Ich bin arbeitslos und am Lindenweg 9.")]
+    [TestCase("I work and live at Via Roma 9 now.")]
+    [TestCase("Jetzt wohne ich an der Alte Musterstrasse 7.")]
     public void A_later_word_against_it_empties_the_street(string later)
     {
         RunMessageView[] messages = [Assistant(TownQuestion), Owner("Musterstrasse 7, 1234 Beispielwil"), Assistant("Gut."), Owner(later)];
@@ -112,13 +126,20 @@ public class AboutMeStreetTests
         AboutMePrefillReader.Read(messages, [], AboutMePrefill.Empty).Street.ShouldBeNull();
     }
 
-    [TestCase("Ich arbeite am Werkplatz 3.")]
     [TestCase("Und ich koche gern.")]
+    [TestCase("Ich arbeite am Werkplatz 3.")]
+    [TestCase("Mein Büro ist an der Musterstrasse 9.")]
+    [TestCase("Die Firma ist am Werkplatz 3, 1234 Beispielwil.")]
+    [TestCase("I work at Via Roma 9.")]
+    [TestCase("Je travaille à la Rue de la Gare 3.")]
+    [TestCase("Lavoro in Via Roma 9.")]
+    [TestCase("Ja, an der Musterstrasse 7 in Beispielwil.")]
+    [TestCase("An der Musterstrasse wohne ich gern.")]
+    [TestCase("Die Strasse ist laut.")]
     [TestCase("Ich wohne an der Musterstrasse 7.")]
     [TestCase("Die Hausnummer ist 7.")]
     [TestCase("Die Hausnummer ist sieben.")]
     [TestCase("Musterstraße, genau.")]
-    [TestCase("Ich spaziere gern am Lindenweg.")]
     [TestCase("Gärtnerin")]
     public void A_later_word_about_something_else_leaves_it(string later)
     {
@@ -130,6 +151,24 @@ public class AboutMeStreetTests
     [Test]
     public void Another_number_in_the_same_message_empties_it_too() =>
         Read(Assistant(TownQuestion), Owner("Musterstrasse 7, 1234 Beispielwil. Die Hausnummer ist 21.")).Street.ShouldBeNull();
+
+    [TestCase("Musterstrasse zwölf a", "Musterstrasse 12a")]
+    [TestCase("Musterstrasse 12 a", "Musterstrasse 12a")]
+    public void The_same_number_said_again_in_words_or_digits_leaves_it(string again, string street)
+    {
+        foreach (var first in new[] { "Musterstrasse zwölf a, 1234 Beispielwil", "Musterstrasse 12a, 1234 Beispielwil" })
+        {
+            Read(Assistant(TownQuestion), Owner(first), Assistant("Gut."), Owner($"Ja, {again}.")).Street.ShouldBe(street);
+        }
+    }
+
+    [Test]
+    public void The_work_place_in_the_same_message_leaves_it() =>
+        Read(Assistant(TownQuestion), Owner("Musterstrasse 7, 1234 Beispielwil. Ich arbeite am Werkplatz 3.")).Street.ShouldBe("Musterstrasse 7");
+
+    [Test]
+    public void Another_street_in_the_same_message_empties_it_too() =>
+        Read(Assistant(TownQuestion), Owner("Musterstrasse 7, 1234 Beispielwil. Nein, Lindenweg 9.")).Street.ShouldBeNull();
 
     [Test]
     public void A_street_never_stands_beside_another_town()

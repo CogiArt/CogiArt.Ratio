@@ -169,8 +169,11 @@ public static partial class AboutMePrefillReader
 
     /// <summary>The sentences that say something: no question and no negation, without their full stop.</summary>
     internal static IEnumerable<string> Sentences(string speech) =>
-        SentenceEnd().Split(speech).Select(part => part.Trim().TrimEnd('.', '!'))
+        Parts(speech).Select(part => part.Trim().TrimEnd('.', '!'))
             .Where(part => part.Length > 0 && !part.EndsWith('?') && !Negation().IsMatch(part));
+
+    /// <summary>Everything said, sentence by sentence, also questions and what is denied.</summary>
+    internal static string[] Parts(string speech) => SentenceEnd().Split(speech);
 
     /// <summary>The sentence without a «Ja» or a greeting at its start.</summary>
     internal static string WithoutYes(string sentence) => YesWords().Replace(sentence, string.Empty);
@@ -440,7 +443,7 @@ public static partial class AboutMePrefillReader
     [GeneratedRegex(@"\b(?:(?i:sie|ihnen|duz\w*|siez\w*)|Ihr\w*)\b")]
     private static partial Regex OtherForm();
 
-    [GeneratedRegex(@"\b(?:f(?:ö|oe)rmlich\w*|formell\w*|h(?:ö|oe)flich\w*|formal\w*|polite\w*|formel(?:le)?(?:ment)?|poli(?:e|ment|tesse)?|vous|votre|vos|(?:vouv|vouss|tut)o[yi]\w*|lei|cortesia|d(?:ar\w*|ai|iamo\w*) del tu)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:f(?:ö|oe)rmlich\w*|formell\w*|h(?:ö|oe)flich\w*|formal\w*|polite\w*|formel(?:le)?(?:ment)?|poli(?:e|ment|tesse)?|vous|votre|vos|(?:vouv|vouss|tut)o[yi]\w*|lei|cortes\w*|d(?:ar\w*|ai|iamo\w*) del tu)\b", RegexOptions.IgnoreCase)]
     private static partial Regex PoliteForm();
 
     [GeneratedRegex(@"\bdu\b", RegexOptions.IgnoreCase)]

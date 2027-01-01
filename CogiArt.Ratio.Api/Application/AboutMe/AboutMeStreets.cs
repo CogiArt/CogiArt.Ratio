@@ -10,7 +10,7 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// <summary>
 /// The owner's own street and house number, read by code alone from the answer to the question about the home or from a sentence that says
 /// that they live there; no model is asked for it. It counts only when the rest of its sentence is a place or nothing. Rather empty than
-/// wrong: a second street or house number, or a later word against it, empties it. House numbers in words are read in German, else in digits.
+/// wrong: any other street the person names later, wherever it stands in their words, another house number or a word against it empties it; only a sentence about work that says nothing of a home does not count. House numbers in words are read in German, else in digits.
 /// </summary>
 internal sealed partial class AboutMeStreets
 {
@@ -36,7 +36,7 @@ internal sealed partial class AboutMeStreets
             var direct = next;
             if (_street is not null)
             {
-                _disputed |= Against(speech, next);
+                _disputed |= Against(speech, next) || NamesOtherStreet(_street, speech);
                 next = false;
             }
 
@@ -44,11 +44,21 @@ internal sealed partial class AboutMeStreets
             var asked = AboutMePrefillReader.AskedBefore(messages, index)?.Kind == AboutMeKind.HomeTown;
             foreach (var sentence in AboutMePrefillReader.Sentences(speech))
             {
-                _disputed |= _street is not null && NamesAnother(_street, sentence, direct);
+                if (_street is not null && IsAboutWorkAlone(sentence))
+                {
+                    continue;
+                }
+
+                _disputed |= _street is not null && NamesOtherNumber(_street, sentence, direct);
                 Read(sentence, asked);
             }
 
-            next |= before is null && _street is not null;
+            if (before is null && _street is not null)
+            {
+                next = true;
+                var name = _street[.._street.LastIndexOf(' ')];
+                _disputed |= NamesOtherStreet(_street, speech[speech.IndexOf(name, StringComparison.Ordinal)..]);
+            }
         }
     }
 
@@ -135,27 +145,37 @@ internal sealed partial class AboutMeStreets
         }
     }
 
-    // «Die Hausnummer ist 21.», «Lindenweg 3» or, right after the address, «21» alone: another one than the one read, also without a «no».
-    private static bool NamesAnother(string street, string sentence, bool direct)
+    // «Die Hausnummer ist 21.» or, right after the address, «21» alone: another one than the one read, also without a «no».
+    private static bool NamesOtherNumber(string street, string sentence, bool direct) =>
+        (NumberWord().IsMatch(sentence) || (direct && OnlyNumber().IsMatch(sentence))) && NumbersIn(sentence).Any(number => !IsNumberOf(street, number));
+
+    // No sentence pattern on purpose: whatever is said about the other street, the one read is in doubt, unless it is plainly the work place.
+    private static bool NamesOtherStreet(string street, string speech)
     {
-        var end = street.LastIndexOf(' ');
-        var (name, number) = (street[..end], street[(end + 1)..]);
-        if (NumberWord().IsMatch(sentence) || (direct && OnlyNumber().IsMatch(sentence)))
-        {
-            return NumbersIn(sentence).Any(said => !string.Equals(said, number, StringComparison.OrdinalIgnoreCase));
-        }
-
-        var other = StreetAlone().Match(AboutMePrefillReader.WithoutYes(sentence));
-        if (!other.Success)
-        {
-            return false;
-        }
-
-        var rest = other.Groups["rest"].Value;
-        return (rest.Length == 0 || PlaceFollows().IsMatch(rest) || AboutMeNumberWords.Value(Word().Match(rest).Value) is not null)
-            && (!string.Equals(Plain(other.Groups["street"].Value), Plain(name), StringComparison.OrdinalIgnoreCase)
-                || NumbersIn(rest).Take(1).Any(said => !string.Equals(said, number, StringComparison.OrdinalIgnoreCase)));
+        var name = Plain(street[..street.LastIndexOf(' ')]);
+        speech = string.Join('\n', AboutMePrefillReader.Parts(speech).Where(part => !IsAboutWorkAlone(part)));
+        return AnyStreet().Matches(speech).Concat(Street().Matches(speech)).Any(said =>
+            !$" {name}".EndsWith($" {Plain(said.Value.Trim())}", StringComparison.OrdinalIgnoreCase)
+            || NumberAfter(speech[(said.Index + said.Length)..]) is { } number && !IsNumberOf(street, number));
     }
+
+    private static bool IsAboutWorkAlone(string sentence) => WorkWord().IsMatch(sentence) && !HomeWord().IsMatch(sentence);
+
+    // Read as Split reads it, or the address itself would count as another one.
+    private static string? NumberAfter(string rest)
+    {
+        if (HouseNumber().Match(rest) is { Success: true } digits)
+        {
+            return digits.Groups["number"].Value + digits.Groups["letter"].Value;
+        }
+
+        var (words, left) = Numbers(rest);
+        var house = words.Count == 0 ? null : AboutMeNumberWords.Divide(words)?.House ?? AboutMeNumberWords.Value(words[0]);
+        return house is null ? null : house.Value.ToString(CultureInfo.InvariantCulture) + Letter().Match(left).Groups["letter"].Value;
+    }
+
+    private static bool IsNumberOf(string street, string number) =>
+        string.Equals(street[(street.LastIndexOf(' ') + 1)..], number, StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<string> NumbersIn(string text) => Digits().Matches(text).Select(digits => digits.Value.Replace(" ", string.Empty, StringComparison.Ordinal))
         .Concat(Word().Matches(text).Select(word => AboutMeNumberWords.Value(word.Value)).OfType<int>().Select(value => value.ToString(CultureInfo.InvariantCulture)));
@@ -188,6 +208,7 @@ internal sealed partial class AboutMeStreets
     private const string Letters = @"[\p{L}'’\-]+";
     private const string Suffix = @"(?i:strasse|straße|str\.|weg|gasse|gässli|gässchen|platz|allee|rain|halde|ring|ufer|promenade)";
 
+    private const string Adjective = @"(?:(?:Alte[rs]?|Neue[rs]?|Obere[rs]?|Untere[rs]?|Grosse[rs]?|Kleine[rs]?|Hintere[rs]?|Vordere[rs]?)\s+)";
     private const string Romance = @"(?:Rue|Avenue|Route|Chemin|Place|Via|Viale|Piazza|Corso)(?:\s+(?:de la|de|du|des|della|delle|dei|del|di))?(?:\s+\p{Lu}" + Letters + "){1,3}";
 
     // No capitalised word may stand right before it: «Muster Strasse» and «Am Musterweg» leave open where the name begins.
@@ -214,12 +235,17 @@ internal sealed partial class AboutMeStreets
     [GeneratedRegex(@"(?<![\p{L}\p{N}])\d+(?:\s?[a-zA-Z](?!\p{L}))?")]
     private static partial Regex Digits();
 
-    [GeneratedRegex(@"^\s*(?:(?i:ich (?:wohne|lebe)|jetzt|heute|hier|derzeit|aktuell|neu|also|(?:meine|die) (?:adresse|strasse|straße) (?:ist|lautet|heisst|heißt):?|(?:es|das) ist|ich meine|an der|am|im|in der|auf der|die|der)\s+)*(?<street>(?:\p{Lu}"
-        + Letters + @"\s+){0,2}\p{Lu}[\p{L}'’\-]*" + Suffix + @"|\p{Lu}" + Letters + @"\s+" + Suffix + @"|" + Romance + @")(?<rest>(?![\p{L}\p{N}]).*)$")]
-    private static partial Regex StreetAlone();
+    // Wherever it stands; an article before «Strasse» names none.
+    [GeneratedRegex(@"(?<![\p{L}\p{N}\-])(?:" + Adjective + @"?\p{Lu}[\p{L}'’\-]*" + Suffix + @"|(?!(?:Die|Der|Das|Diese|Eine|Meine|Deine|Unsere|Ihre|Welche)\s)\p{Lu}"
+        + Letters + @"\s+" + Suffix + "|" + Romance + @")(?![\p{L}\p{N}])")]
+    private static partial Regex AnyStreet();
 
-    [GeneratedRegex(@"^\s*(?:,|\d|in\s)", RegexOptions.IgnoreCase)]
-    private static partial Regex PlaceFollows();
+    [GeneratedRegex(@"\b(?:arbeit(?!s?los)\w*|büro\w*|firm(?:a|en)\w*|werkst[aä]tt\w*|work(?:s|ed|ing|place|shop)?|office|company|travail\w*|bureau\w*|entreprise|atelier|lavor\w*|ufficio|ditta|azienda|officina)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex WorkWord();
+
+    // Without a word boundary in front where a compound says it too: «Privatadresse», «Homeoffice».
+    [GeneratedRegex(@"wohn|adress|address|indirizzo|daheim|zuhause|home|haus\b|hause\b|domicil|\b(?:leb(?:e|en|st|t|te)|zieh\w*|zog\w*|\w*gezogen|umzug\w*|umzieh\w*|liv(?:e|es|ed|ing)|mov(?:e|es|ed|ing)|resid\w*|habit\w*|viv\w*|vis|vit|logement|maison|chez moi|d[ée]m[ée]nag\w*|emm[ée]nag\w*|abit\w*|casa|trasfer\w*|traslo\w*)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex HomeWord();
 
     [GeneratedRegex(@"\p{L}+")]
     private static partial Regex Word();

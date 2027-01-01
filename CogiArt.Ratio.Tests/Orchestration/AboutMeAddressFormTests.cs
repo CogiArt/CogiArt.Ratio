@@ -47,6 +47,7 @@ public class AboutMeAddressFormTests
     [TestCase("Mira, la forme de politesse")]
     [TestCase("Mira. Preferisco il Lei.")]
     [TestCase("Mira, la forma di cortesia")]
+    [TestCase("Mira, la forma cortese")]
     [TestCase("Mira, in modo formale")]
     public void A_word_that_may_ask_for_the_other_form_leaves_it_open(string said) => AddressForm(Assistant(Opening), Owner(said)).ShouldNotBe("informal");
 
