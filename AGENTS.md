@@ -30,6 +30,10 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    (Ratio's own API code may name `ConfirmAsync` and `DeclineAsync` (also as a method group) only in
    `Presentation/Endpoints/OwnerConfirmationEndpoint.cs`, the owner route `POST api/runs/{runId}/confirmations/{pendingId}` of the
    confirmation buttons and the owner's yes in the confirmation in Ratio's own window (`/modal/confirm`); the guard pins exactly that one file).
+   From a page that shows several apps the buttons only decline; a yes there goes through Ratio's own window. One exception, decided by
+   the server from the stored call (`PendingConfirmationView.AllowedInFrame`): the internet search of the own Visus (a connection the
+   setup made, `search_web`, its words shown on the card) is allowed by that one click. Every other tool, also a foreign `search_web`
+   and every writing tool, keeps the own window.
 3. **Drafts with `insertedValues = true` are never passed to an LLM.** Dictor marks a draft whose placeholders the owner filled with
    real values; such a draft (and its text) must not enter any prompt, tool argument or summary of Ratio. Every tool result reaches
    the model only through `Application/Orchestration/ToolResultForModel.cs`, whose `InsertedValuesGuard` replaces such a result by a

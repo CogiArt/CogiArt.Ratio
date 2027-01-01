@@ -7,4 +7,7 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// </summary>
 /// <param name="Kind">What is missing</param>
 /// <param name="App">The app or connection name it is about (empty for the language model)</param>
-public sealed record ConnectionNotice(ConnectionNoticeKind Kind, string App);
+/// <param name="Tools">The tools that wait for the owner, where tools wait; else null</param>
+/// <param name="ConnectionId">The connection they belong to; else null</param>
+public sealed record ConnectionNotice(
+    ConnectionNoticeKind Kind, string App, IReadOnlyList<WaitingTool>? Tools = null, Guid? ConnectionId = null);

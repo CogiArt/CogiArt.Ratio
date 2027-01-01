@@ -35,6 +35,7 @@ public static class OrchestrationServiceCollectionExtensions
         services.AddScoped<OrchestrationService>();
         services.AddScoped<OrchestrationRunLoop>();
         services.AddScoped<ReadinessReader>();
+        services.AddScoped<WaitingToolReader>();
         return services;
     }
 }

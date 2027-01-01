@@ -20,7 +20,9 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// owner's click in the UI: the owner's cookie session, the request guard header and the library's Origin rule. A session opened with a
 /// recovery code may only decline: anything else is refused before the decision begins, so the call keeps waiting, and its decline ends
 /// the run instead of continuing it. A page that shows several apps may only decline as well: anything but a clear decline is done on
-/// Ratio's own page (<see cref="KcOwnPage"/>) and is refused before the decision begins. For every decision the ids come from the route, the call that runs is exactly the one the library stored (never arguments of this request or of
+/// Ratio's own page (<see cref="KcOwnPage"/>) and is refused before the decision begins. The one exception is a clear yes to a waiting
+/// call that is stored as allowed there (<see cref="PendingConfirmationView.AllowedInFrame"/>): the internet search of the own Visus,
+/// with exactly the words the card shows. For every decision the ids come from the route, the call that runs is exactly the one the library stored (never arguments of this request or of
 /// the model). The library runs an approved call once, inside this request, under its own call deadline and the run's cancellation (the
 /// owner's Cancel), never under the request's abort (a closed tab must not leave the outcome of a write unknown). A cancel before the
 /// call left Ratio throws: the call did not run and its confirmation is used up (<see cref="ConfirmationInterruption.NotSent"/>); a
@@ -88,7 +90,9 @@ public sealed partial class OwnerConfirmationEndpoint(
         ILogger<OrchestrationService> logger, CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<ConfirmationInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
-        if (input?.Decision != ConfirmationDecision.Decline && KcOwnPage.IsElsewhere(http))
+        if (input?.Decision != ConfirmationDecision.Decline && KcOwnPage.IsElsewhere(http)
+            && !(input?.Decision == ConfirmationDecision.Approve
+                && await AllowedInFrameAsync(orchestration, runId, pendingId, cancellationToken)))
         {
             return RunEndpointConventions.OwnPage(http);
         }
@@ -120,6 +124,11 @@ public sealed partial class OwnerConfirmationEndpoint(
                 : await orchestration.ContinueDecisionAsync(lease, outcome, cancellationToken));
         }
     }
+
+    private static async Task<bool> AllowedInFrameAsync(
+        OrchestrationService orchestration, Guid runId, Guid pendingId, CancellationToken cancellationToken) =>
+        await orchestration.FindAsync(runId, 0, withMemory: false, cancellationToken) is { Status: OrchestrationRunStatus.AwaitingConfirmation } run
+        && run.Pending.Any(waiting => waiting.Id == pendingId && waiting.AllowedInFrame);
 
     private static async Task<OwnerDecisionOutcome> RunDecisionAsync(
         OrchestrationDecisionLease lease, bool approved, ILogger<OrchestrationService> logger)

@@ -24,11 +24,13 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="Sources">What had been read or pasted in the conversation when the call was asked for, or null</param>
 /// <param name="Reads">True for a tool that only reads</param>
 /// <param name="Reason">Why the library asks: the tool's policy, or foreign content in a run whose connection can pass things on</param>
+/// <param name="AllowedInFrame">True only for the search of a Visus connection a setup made, with its words in the plain card: the owner's
+/// yes is then also taken from a page that shows several apps</param>
 public sealed record PendingConfirmationView(
     Guid Id, string ConnectionName, string ToolName, string? Title, string Arguments, DateTime ExpiresUtc, bool EarlierCallMayHaveRun = false, ConfirmationPlain? Plain = null,
     CardSources? Sources = null,
     [property: JsonConverter(typeof(JsonStringEnumConverter<McpClientConfirmReason>))] McpClientConfirmReason Reason = McpClientConfirmReason.ToolPolicy,
-    bool Reads = false)
+    bool Reads = false, bool AllowedInFrame = false)
 {
     private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true };
 

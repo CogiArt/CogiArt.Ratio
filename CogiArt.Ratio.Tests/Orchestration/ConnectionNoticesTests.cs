@@ -89,6 +89,28 @@ public class ConnectionNoticesTests
         OrchestrationSystemPrompt.Build(catalog, notices, [], string.Empty).ShouldContain("- Auditus: not connected");
     }
 
+    [Test]
+    public void Waiting_tools_are_named_and_a_waiting_weather_is_said_to_the_model()
+    {
+        var visus = Connection("visus", "Visus", pendingReview: 1);
+        var catalog = Catalog(visus);
+        var apps = KnownAppConnections.From([Summary(visus, RatioKnownApps.VisusServerName)]);
+        var waiting = new Dictionary<Guid, IReadOnlyList<WaitingTool>>
+        {
+            [visus.ConnectionId] = [new WaitingTool(VisusConnection.GetWeather, "Weather")],
+        };
+
+        var notices = ConnectionNotices.Of(catalog, apps, waiting);
+
+        var notice = notices.Single(one => one.Kind == ConnectionNoticeKind.ToolsAwaitReview);
+        notice.ConnectionId.ShouldBe(visus.ConnectionId);
+        notice.Tools.ShouldBe(waiting[visus.ConnectionId]);
+        ConnectionNotices.WeatherWaits(notices, apps).ShouldBeTrue();
+        ConnectionNotices.WeatherWaits(ConnectionNotices.Of(catalog, apps), apps).ShouldBeFalse();
+        OrchestrationSystemPrompt.Build(catalog, notices, [], string.Empty, weatherWaits: true).ShouldContain(OrchestrationTexts.WeatherWaits);
+        OrchestrationSystemPrompt.Build(catalog, notices, [], string.Empty).ShouldNotContain(OrchestrationTexts.WeatherWaits);
+    }
+
     private static McpClientCatalog Catalog(params McpClientConnectionState[] connections) => new([], connections);
 
     private static McpClientConnectionState Connection(

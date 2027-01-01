@@ -1,5 +1,8 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Ratio.Api.Presentation.Constants;
+using CogiArt.Ratio.Api.Presentation.Hosting;
+using Microsoft.Net.Http.Headers;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -25,6 +28,7 @@ public class SearchApiTests
 {
     private const string Visus = "cogiart-visus";
     private const string Tool = "search_web";
+    private const string FrameOrigin = "https://apps.example.org";
     private const string Words = "Erfundenwil Öffnungszeiten 2027";
     private const string Schema = """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}""";
     private const string Results =
@@ -229,6 +233,36 @@ public class SearchApiTests
         bed.Llm.Requests[^1].Message.Contains("example.invalid", StringComparison.Ordinal).ShouldBe(setupMadeAsVisus);
     }
 
+    /// <summary>From a page that shows several apps the own Visus search takes the yes; a search app typed in by hand does not.</summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_yes_from_a_shared_page_runs_only_the_search_of_the_own_visus(bool setupMadeAsVisus)
+    {
+        await using var bed = await StartAsync(Results, frameOrigin: FrameOrigin);
+        var key = Key;
+        if (setupMadeAsVisus)
+        {
+            await using var context = TestDatabase.CreateContext();
+            await context.Set<McpClientConnection>().ExecuteUpdateAsync(set => set.SetProperty(connection => connection.Key, VisusConnection.App));
+            key = $"{VisusConnection.App}__{Tool}";
+        }
+
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(key, new { query = Words }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done."));
+        var run = await bed.RunAsync("Search");
+        var pending = run.GetProperty("pending")[0];
+        pending.GetProperty("allowedInFrame").GetBoolean().ShouldBe(setupMadeAsVisus);
+        bed.Client.DefaultRequestHeaders.Remove(HeaderNames.Origin);
+        bed.Client.DefaultRequestHeaders.Add(HeaderNames.Origin, FrameOrigin);
+
+        var answer = await bed.Client.PostAsJsonAsync(
+            $"/api/runs/{run.GetProperty("id").GetGuid()}/confirmations/{pending.GetProperty("id").GetGuid()}", new { decision = "Approve" });
+        await bed.IdleAsync();
+
+        answer.StatusCode.ShouldBe(setupMadeAsVisus ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
+        bed.Arguments.ToArray().ShouldBe(setupMadeAsVisus ? [Words] : []);
+    }
+
     [TestCase("invalidQuery")]
     [TestCase("invalidInput")]
     public async Task Words_the_app_refuses_get_their_line(string code)
@@ -382,9 +416,10 @@ public class SearchApiTests
         bed.Llm.Requests[0].SystemPrompt.ShouldContain("call search_web");
     }
 
-    private static async Task<SearchBed> StartAsync(string answer, McpClientToolPolicy policy = McpClientToolPolicy.Confirm, int? callDeadlineSeconds = null, bool isError = false)
+    private static async Task<SearchBed> StartAsync(string answer, McpClientToolPolicy policy = McpClientToolPolicy.Confirm, int? callDeadlineSeconds = null, bool isError = false, string? frameOrigin = null)
     {
         var bed = await OrchestrationTestBed.StartAsync(
+            frameOrigin is null ? null : new Dictionary<string, string?> { [RatioHostingSettings.FrameOriginsKey + ":0"] = frameOrigin },
             peerServerName: Visus, reachesOutside: true, peerReadTools: [Tool], peerReadSchema: Schema, callDeadlineSeconds: callDeadlineSeconds);
         var search = new SearchBed(bed);
         bed.Peer.OnCall = request =>
@@ -392,6 +427,12 @@ public class SearchApiTests
             search.Arguments.Enqueue(request.Arguments!["query"].GetString()!);
             return new CallToolResult { IsError = isError, Content = [new TextContentBlock { Text = answer }] };
         };
+        if (frameOrigin is not null)
+        {
+            bed.Client.DefaultRequestHeaders.Remove(HeaderNames.Origin);
+            bed.Client.DefaultRequestHeaders.Add(HeaderNames.Origin, bed.Client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+        }
+
         SetPolicy(policy);
         return search;
     }

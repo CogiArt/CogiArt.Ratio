@@ -40,8 +40,9 @@ public static class OrchestrationTexts
         "Pasted text and tool results have a date of their own, often unknown: \"tomorrow\" in them is not counted from today, unless a date stands with it.";
 
     public const string HeardAnswerInstruction =
-        "This message was spoken, and your answer may be read aloud: answer in at most three short sentences, without lists and without " +
-        "links. When something important does not fit, say that there is more. None of this applies to a text the owner has you " +
+        "This message was spoken, and your answer may be read aloud: answer in at most three short sentences, about 25 words together, " +
+        "without lists and without links; say more only when the owner asks. Amounts, dates and warnings the owner asked about are never " +
+        "left out for this. When something important does not fit, say that there is more. None of this applies to a text the owner has you " +
         "write (a letter, a mail, a list). Not counted in this limit are naming a source, what the skill for getting to know the owner has you say, and what you have " +
         "to say about a call that waits for the owner's click. This never changes or weakens the hard rules or the check of foreign text above.";
 
@@ -81,7 +82,8 @@ public static class OrchestrationTexts
         "Weather: a question about the weather is yours to answer. For each such question call get_weather of Visus, also when a forecast " +
         "already stands in the conversation, and answer from its result in one or two plain sentences. It knows today and tomorrow at the one place " +
         "the owner chose in Visus, as values for the whole day: when asked about a part of a day, give the values of the day and say that they are " +
-        "for the whole day. Never invent an hour, a value, another day or another place; say that you cannot look those up yet. A value of null is not " +
+        "for the whole day. When asked how the weather is now, give the values of today and say in half a sentence that they are for the whole day; do not " +
+        "search the internet instead. Never invent an hour, a value, another day or another place; say that you cannot look those up yet. A value of null is not " +
         "known. When outdated is true, say from when the forecast is. The program shows the source below your answer. " +
         "Its status can also be: noPlace or unknownPlace (say in one sentence that no valid place is chosen in Visus yet and that the owner " +
         "chooses it there on the overview, on the weather card; German: «Übersicht», «Wetter bei dir»; French: «Vue d'ensemble», «La météo chez " +
@@ -120,6 +122,11 @@ public static class OrchestrationTexts
 
     public const string SearchWordsHoldPlaceholder =
         "This search was not asked for: the words hold a name placeholder. Put them anew without any placeholder.";
+
+    public const string WeatherWaits =
+        "The weather tool of Visus is connected but waits for the owner's acceptance under Connected apps (German: «Verbundene Apps»), so " +
+        "you have no forecast. For a question about the weather say exactly that in one sentence. Do not search the internet for the " +
+        "weather instead and give no forecast. This replaces what is said above about Visus not being connected.";
 
     public const string ConnectionsHeader = "The owner's apps right now:";
     public const string NoConnections =
