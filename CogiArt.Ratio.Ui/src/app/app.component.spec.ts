@@ -202,6 +202,22 @@ describe('AppComponent routing and session', () => {
       expect(composerOf(fixture).draft()).toBe('unsent words');
     });
 
+    it('take nothing from this one when they tell of a sign-in', async () => {
+      const { fixture, session, router } = await mountRatioApp(new FakeSessionState('SignedIn'), '/ratio');
+      const loads = session.loads;
+      composerOf(fixture).draft.set('unsent words');
+      const other = new BroadcastChannel('ratio.sign-out');
+
+      other.postMessage('signed-in');
+      await vi.waitFor(() => expect(session.loads).toBe(loads + 1));
+      other.close();
+      TestBed.tick();
+      await fixture.whenStable();
+
+      expect(router.url).toBe('/ratio');
+      expect(composerOf(fixture).draft()).toBe('unsent words');
+    });
+
     it('read the state again when another window signed in', async () => {
       const channel = fakeConversationChannel();
       const session = new FakeSessionState('SignedOut');

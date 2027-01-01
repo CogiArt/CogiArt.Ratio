@@ -71,6 +71,19 @@ describe('the sign-in of the bar inside the client', () => {
       vi.restoreAllMocks();
     });
 
+    it('takes requests again as soon as the owner has signed in on the page, and keeps the draft', async () => {
+      const session = await mount('SignedOut');
+      composerOf(app.fixture).draft.set('unsent words');
+      session.onLoad = 'SignedIn';
+
+      other.postMessage('signed-in');
+      await vi.waitFor(() => expect(session.state()?.state).toBe('SignedIn'));
+      await settle();
+
+      expect(composerHidden()).toBe(false);
+      expect(composerOf(app.fixture).draft()).toBe('unsent words');
+    });
+
     it('asks for no silent sign-in after a sign-out on the page, only on its button', async () => {
       vi.spyOn(KcShellBridgeService.prototype, 'passesSignIn').mockReturnValue(true);
       const session = new FakeSessionState('SignedIn');
