@@ -458,21 +458,31 @@ describe('ShellComponent', () => {
   });
 
   describe('sign-out', () => {
+    /** How long the library waits for each of the two answers. */
+    const ANSWER_LIMIT_MS = 5_000;
     const LOGOUT = '/api/session/logout';
     const SESSION = '/api/session';
     const request = (url: string) => TestBed.inject(HttpTestingController).expectOne(url);
+    const passes = (ms: number) => vi.advanceTimersByTimeAsync(ms);
     const down = { status: 503, statusText: 'x' };
-    const unclear: [string, () => void][] = [
+    const unclear: [string, () => Promise<unknown>][] = [
+      [
+        'the server is silent',
+        async () => {
+          await passes(ANSWER_LIMIT_MS);
+          await passes(ANSWER_LIMIT_MS);
+        },
+      ],
       [
         'the server refuses it',
-        () => {
+        async () => {
           request(LOGOUT).flush(null, down);
           request(SESSION).flush(sessionState('SignedIn'));
         },
       ],
       [
         'it works, but the state after it cannot be read',
-        () => {
+        async () => {
           request(LOGOUT).flush(null);
           request(SESSION).flush(null, down);
         },
@@ -489,24 +499,28 @@ describe('ShellComponent', () => {
       const app = await mounting;
       const showError = vi.spyOn(TestBed.inject(ToastService), 'showError');
       const forget = vi.spyOn(TestBed.inject(ConversationsStore), 'reset');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
       return { app, channel, showError, forget };
     };
+    afterEach(() => vi.useRealTimers());
 
     it.each(unclear)('says so, keeps the page usable and signs out at the next click when %s', async (_name, answer) => {
       const { app, channel, showError, forget } = await signedInAtServer();
       signOutButton(app).click();
       app.fixture.detectChanges();
       expect(signOutButton(app).disabled).toBe(true);
-      answer();
+      await answer();
       app.fixture.detectChanges();
 
       expect(showError).toHaveBeenCalledExactlyOnceWith(TestBed.inject(TranslateService).instant('ratio.sign-out.failed'));
       expect(forget).not.toHaveBeenCalled();
       expect(channel.announceSignedOut).not.toHaveBeenCalled();
       expect(signOutButton(app).disabled).toBe(false);
+      vi.useRealTimers();
       await app.router.navigateByUrl('/profile');
       expect(app.router.url).toBe('/profile');
 
+      [LOGOUT, SESSION].forEach((url) => TestBed.inject(HttpTestingController).match(url));
       signOutButton(app).click();
       request(LOGOUT).flush(null);
       request(SESSION).flush(sessionState('SignedOut'));
