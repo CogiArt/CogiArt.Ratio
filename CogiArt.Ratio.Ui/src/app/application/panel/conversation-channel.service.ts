@@ -11,11 +11,14 @@
  * it), and a window that starts to read aloud says so, so the others stop their voice, and says when it stopped again (the events only). A window that records says when the
  * recording begins and ends (with a random id of its recorder, never content), so no window speaks into that microphone. A window says of which run a warning was to be read aloud but
  * not heard, and when it was played after all (the run id only);
- * a window that opens later asks for the former once (event only). Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
+ * a window that opens later asks for the former once (event only). The page that hands a conversation on to «About me» asks whether the
+ * owner clicked for it, and the window of the click says so (the conversation id only). Anything else that arrives on the channel is ignored. No message can confirm, send or cancel anything.
  */
 import { inject, Injectable } from '@angular/core';
 import { filter, map, merge, Observable, Subject } from 'rxjs';
 import {
+  ABOUT_ME_ASKED_MESSAGE,
+  ABOUT_ME_CLICKED_MESSAGE,
   CARD_SETTLED_MESSAGE,
   CARD_WAITING_MESSAGE,
   CONVERSATION_CLEARED_MESSAGE,
@@ -39,6 +42,7 @@ import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/con
 
 const RECORDER_FIELD = 'recorderId';
 const RUN_FIELD = 'runId';
+const CONVERSATION_FIELD = 'conversationId';
 
 const fieldsOf = (data: unknown): Record<string, unknown> => (typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {});
 const isRunId = (value: unknown): value is string => typeof value === 'string' && RUN_ID_PATTERN.test(value);
@@ -85,6 +89,10 @@ export class ConversationChannelService {
   readonly warningPlayed: Observable<string> = this.ids(WARNING_PLAYED_MESSAGE, RUN_FIELD);
 
   readonly warningAsked: Observable<void> = this.event(WARNING_ASKED_MESSAGE);
+
+  /** The page for «About me» asks whether the owner clicked for this conversation. */
+  readonly aboutMeAsked: Observable<string> = this.ids(ABOUT_ME_ASKED_MESSAGE, CONVERSATION_FIELD);
+  readonly aboutMeClicked: Observable<string> = this.ids(ABOUT_ME_CLICKED_MESSAGE, CONVERSATION_FIELD);
 
   private readonly emptiedHere = new Subject<void>();
   /** The conversation was cleared or the owner signed out, in whichever window, this one included. */
@@ -160,6 +168,14 @@ export class ConversationChannelService {
 
   askForWarnings(): void {
     this.channel.post({ type: WARNING_ASKED_MESSAGE });
+  }
+
+  askForAboutMeClick(conversationId: string): void {
+    this.channel.post({ type: ABOUT_ME_ASKED_MESSAGE, conversationId });
+  }
+
+  announceAboutMeClicked(conversationId: string): void {
+    this.channel.post({ type: ABOUT_ME_CLICKED_MESSAGE, conversationId });
   }
 
   private ids(type: string, field: string): Observable<string> {

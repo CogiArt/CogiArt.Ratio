@@ -307,11 +307,11 @@ public class AboutMePrefillReaderTests
     }
 
     [Test]
-    public void The_opening_asks_only_for_the_name_and_says_no_address_form_by_itself()
+    public void The_opening_asks_only_for_the_name_and_an_answer_to_it_takes_the_du()
     {
         const string opening = "Hallo, ich bin Ratio, eine KI. Ich sage du; wenn dir Sie lieber ist, sag es. Wie soll ich dich nennen?";
 
-        Read(Assistant(opening), Owner("Mira")).ShouldBe(AboutMePrefill.Empty with { CallName = "Mira" });
+        Read(Assistant(opening), Owner("Mira")).ShouldBe(AboutMePrefill.Empty with { CallName = "Mira", AddressForm = "informal" });
         Read(Assistant(opening), Owner("Ja")).ShouldBe(AboutMePrefill.Empty);
     }
 

@@ -173,7 +173,7 @@ public sealed class OrchestrationService(
     }
 
     private async Task<AboutMePrefill> FittingAsync(AboutMePrefill prefill, CancellationToken cancellationToken) =>
-        prefill.PostalCode is null ? prefill : AboutMeOffer.Fitting(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
+        prefill.PostalCode is null && prefill.Street is null ? prefill : AboutMeOffer.Fitting(prefill, await aboutMe.ReadAsync(fresh: false, cancellationToken));
 
     /// <summary>
     /// The owner started a new conversation: closes the conversations of the named runs up to those runs, so the current conversation no

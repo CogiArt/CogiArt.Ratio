@@ -100,9 +100,10 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
    `ReadingApiTests`, `ReadingReviewTests`, `ReadingMigrationGuardTests`, `MemoryActivationGuardTests`.
    **Second further reader, by the owner's click only (2026-12-29):** the button that carries details from a conversation to the card «Über mich»
    sends the owner's own speech segments of that one conversation to the model once more (`AboutMeModelReader`), to fill what the code
-   cannot read itself. Pasted text, answers and tool results stay out; a value read by the code wins; street and phone have no field;
-   nothing is logged and nothing is stored: the values only fill empty fields of the card, and the owner saves there. The page says
-   nothing is saved yet. Guard: `AboutMeModelReaderTests`.
+   cannot read itself. Pasted text, answers and tool results stay out; a value read by the code wins; street and phone have no field in
+   the request; nothing is logged and Ratio stores nothing. The click is also the owner's yes to save (2027-01-01): the card saves the values
+   into empty fields at once, says which and can undo it. Without the click of `AboutMeClickService` (once, one minute; a reload, a link and
+   going back have none) they stay a suggestion. The button says that it saves. Guard: `AboutMeModelReaderTests`.
    **Third further reader, by the owner's word of 2026-12-29: the daily reading for promises.** While its own switch on the memory page is
    on (off by default, only the owner turns it on, never implied by the weekly switch), at most one round a day sends the owner's own speech
    of answered runs, one message per call and only messages sent after the switch was turned on, to the model of the memory pass. A message
@@ -168,7 +169,7 @@ Dictor's MCP tools, using the library CogiArt.Common (submodule `common/CogiArt.
 - `scripts/start-ratio.ps1` / `stop-ratio.ps1` manage only Ratio's own process (pid file with identity check); never stop
   Dictor (5090), Klacks.Stt (5095) or Auditus.
 - The machine has 16 GB RAM shared with other sessions: build with `-m:1`, no parallel heavy builds.
-- UI initial bundle budget: warning at 1.25 MB (error 1.5 MB, `CogiArt.Ratio.Ui/angular.json`); the shared bar adds about 145 kB to main (angular-fontawesome, svg-core, own icons). Ratio runs locally on 127.0.0.1, so the size is irrelevant there, and lazy loading was judged not worth the effort (owner/PC 1 decision 2026-12-20).
+- UI initial bundle budget: warning at 1.25 MB (error 1.5 MB, `CogiArt.Ratio.Ui/angular.json`); the shared bar adds about 145 kB to main (angular-fontawesome, svg-core, own icons). The size did not matter while Ratio ran on the owner's own computer alone, and lazy loading was not worth the effort (decision of 2026-12-20). On the server that reason no longer holds: since 2027-01-01 the shell with the frame and the main page is a file of its own (`app.routes.ts`): the start file had reached the limit, which stays at 1.5 MB. Import nothing from the shell's pages into the start file.
 
 ## Hosting and installation settings (2026-12-19)
 
@@ -693,14 +694,16 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   prompt is dropped when the run ends (`RunPromptLifetimeTests`). The model's answers can repeat a detail and are kept as answers are.
 - The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
   Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
-- What a conversation suggests for the card (`AboutMePrefill`, on the owner's click): `callName`, `addressForm`, `gender`,
+- What a conversation suggests for the card (`AboutMePrefill`, on the owner's click): `street` (by code alone, `AboutMeStreets`: the owner's own home as they said it, with the
+  house number in digits; never asked for, no field of the model request, this value goes to the card alone and not to the memory, rather empty than wrong), `callName`, `addressForm`, `gender`,
   `postalCode`, `homeTown`, `country` and, from the one model call alone, `occupation`, `hobby`, `interest` and `workPlace` (text or
   null, at most the library's `AboutMeKinds.MaxLength`; several parts divided by commas). Each part of the last four must stand in the
   owner's words as whole words; a part that does not, holds a digit or no longer fits is dropped alone, and so is a subject that repeats
-  a pastime. A key the model leaves out counts as null; a key of another name or a key twice drops the answer. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. The name to
+  a pastime. A key the model leaves out counts as null; a key of another name or a key twice drops the answer. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. «Du» is filled in by code alone when
+  the owner went on after the opening «Ich sage du; …» and no word of theirs speaks for the other form (`AboutMeAddressFormTests`). The name to
   be called starts with a capital letter. The offer also stands when the question about the job was answered and `occupation` is empty,
   or the one about pastimes and `hobby` and `interest` are both empty, unless Ratio then stopped asking (`OnboardingQuestions.Stopping`; the reply that stops offers nothing at all) (`AboutMeOffer`; a question, a negation or a word that skips
-  or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
+  or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeStreetTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
 
 ## Internet search (Visus, `search_web`)
 

@@ -6,13 +6,15 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
+import { of, Subject } from 'rxjs';
+import { AboutMeClickService } from '../../../application/about-me/about-me-click.service';
 import { AboutMeHandoverComponent } from './about-me-handover.component';
 
 const ID = '11111111-1111-1111-1111-111111111111';
 const URL = '/api/conversations/' + ID + '/about-me';
 
 describe('the handover page of About me', () => {
-  function render(framed: boolean, accepted = true) {
+  function render(framed: boolean, accepted = true, clicked = of(false)) {
     const suggestAboutMe = vi.fn(() => accepted);
     TestBed.configureTestingModule({
       imports: [AboutMeHandoverComponent, TranslateModule.forRoot()],
@@ -20,6 +22,7 @@ describe('the handover page of About me', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: AboutMeClickService, useValue: { take: () => clicked } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['conversationId', ID]]) } } },
         { provide: KC_FRAME_OUTSIDE, useValue: framed ? { suggestAboutMe } : null },
       ],
@@ -36,6 +39,16 @@ describe('the handover page of About me', () => {
     expect(request.request.method).toBe('POST');
     request.flush({ callName: 'Mira' });
     expect(suggestAboutMe).toHaveBeenCalledWith({ callName: 'Mira' });
+  });
+
+  it('marks the values to be saved after the click, and only then', () => {
+    const clicked = new Subject<boolean>();
+    const { suggestAboutMe, http } = render(true, true, clicked);
+    http.expectOne(URL).flush({ callName: 'Mira' });
+    expect(suggestAboutMe).not.toHaveBeenCalled();
+    clicked.next(true);
+    clicked.complete();
+    expect(suggestAboutMe).toHaveBeenCalledExactlyOnceWith({ callName: 'Mira', save: true });
   });
 
   it('says that it loads while it reads, and gives the read up when the owner leaves', () => {

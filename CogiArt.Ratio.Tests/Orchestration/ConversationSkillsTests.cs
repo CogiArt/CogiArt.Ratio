@@ -136,8 +136,8 @@ public class ConversationSkillsTests
             "laufe, das ist <Name aus «Stand»>. Wie lange was gespeichert bleibt, sage ich dir, wenn du fragst. Ich sage du; wenn dir Sie " +
             "lieber ist, sag es.\n");
         skill.ShouldContain(
-            "> Danke, <Rufname>. Mit dem Knopf unten kommst du zu «Über mich» und siehst, was ich verstanden habe. Ändere dort, was nicht " +
-            "stimmt; gespeichert ist es erst, wenn du auf Speichern klickst. Wenn dich an meiner Art etwas stört, sag es einfach. Du kannst " +
+            "> Danke, <Rufname>. Mit dem Knopf unten speicherst du, was ich verstanden habe, unter «Über mich». Dort siehst du es und kannst " +
+            "es ändern oder rückgängig machen. Wenn dich an meiner Art etwas stört, sag es einfach. Du kannst " +
             "mich jetzt alles fragen, zum Beispiel nach dem Wetter.\n");
         skill.ShouldContain(ConversationSkillsTexts.AboutMeButton[2..]);
         skill[skill.IndexOf("> Danke", StringComparison.Ordinal)..].ShouldContain(ConversationSkillsTexts.ClosingMark);

@@ -32,6 +32,9 @@ public static class OnboardingQuestions
 
     public static IReadOnlyList<OnboardingQuestion> All { get; } = [.. Current, .. Earlier];
 
+    /// <summary>The words of the opening that say «du» and leave the other form to the person.</summary>
+    public const string OpeningAddress = "Ich sage du; wenn dir Sie lieber ist, sag es.";
+
     /// <summary>The words with which Ratio stops asking after something hard.</summary>
     public const string Stopping = "Die Fragen lassen wir";
 

@@ -15,6 +15,7 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// that gave the value (a correction that cannot be read), for the town with postal code and country. What a model read from the same
 /// words comes first (<see cref="AboutMeCorrections"/>); occupation, pastimes, subjects and work place come from it alone. The name to
 /// be called starts with a capital letter. What the house would refuse to save is not suggested, for the place as a whole.
+/// The street comes from <see cref="AboutMeStreets"/>. Who goes on after «Ich sage du; …» without any word for the other form is addressed with «du».
 /// </summary>
 public static partial class AboutMePrefillReader
 {
@@ -84,12 +85,14 @@ public static partial class AboutMePrefillReader
         var gender = Only(found, found.Gender, AboutMeKind.Gender);
         var byCode = new AboutMePrefill(
             Only(found, found.CallName, AboutMeKind.CallName),
-            Only(found, found.AddressForm, AboutMeKind.AddressForm),
+            Only(found, found.AddressForm, AboutMeKind.AddressForm) ?? (GoesOnWithDu(messages, found) ? Informal : null),
             gender == Neutral ? null : gender,
             oneTown && found.PostalCode.Count == 1 ? found.PostalCode.First() : null,
             Only(found, found.HomeTown, AboutMeKind.HomeTown),
             oneTown ? Only(found, found.Country, AboutMeKind.Country) : null);
-        return Saveable(model is null || corrections is null ? byCode : corrections.Apply(byCode, model));
+        var prefill = model is null || corrections is null ? byCode : corrections.Apply(byCode, model);
+        var townInDoubt = found.HomeTown.Count > 1 || found.Disputed.Contains(AboutMeKind.HomeTown);
+        return Saveable(prefill with { Street = new AboutMeStreets(messages).Beside(prefill.HomeTown, townInDoubt) });
     }
 
     // Checked by the house's own rules, so that one refused value never stops the card from saving.
@@ -114,7 +117,8 @@ public static partial class AboutMePrefillReader
             Kept(AboutMeKind.Occupation, prefill.Occupation),
             Kept(AboutMeKind.Hobby, prefill.Hobby),
             Kept(AboutMeKind.Interest, prefill.Interest),
-            Kept(AboutMeKind.WorkPlace, prefill.WorkPlace));
+            Kept(AboutMeKind.WorkPlace, prefill.WorkPlace),
+            placeRefused ? null : prefill.Street);
     }
 
     /// <summary>The sentences of the words that hold a negation.</summary>
@@ -127,6 +131,16 @@ public static partial class AboutMePrefillReader
 
     /// <summary>The fixed question the message at the index answers, or null.</summary>
     internal static OnboardingQuestion? AskedBefore(IReadOnlyList<RunMessageView> messages, int index) => index > 0 ? Asked(messages[index - 1]) : null;
+
+    // Decided by code, never by the model: any «Sie», any word about the form or a «du» beside a «not» leaves it open.
+    private static bool GoesOnWithDu(IReadOnlyList<RunMessageView> messages, AboutMeValues found)
+    {
+        var opening = messages.TakeWhile(message => message.Role != RunMessageRole.Assistant
+            || !message.Text.Contains(OnboardingQuestions.OpeningAddress, StringComparison.Ordinal)).Count();
+        return found.AddressForm.Count == 0
+            && Enumerable.Range(0, messages.Count).Any(index => index > opening && AskedBefore(messages, index) is not null && Answers(Speech(messages[index])))
+            && !messages.Select(Speech).Any(speech => OtherForm().IsMatch(speech) || Negated(speech).Any(sentence => Du().IsMatch(sentence)));
+    }
 
     private static string? Unevasive(string? value) => value is not null && Evasive.Contains(value.Split(' ')[0]) ? null : value;
 
@@ -153,9 +167,13 @@ public static partial class AboutMePrefillReader
         return asked.Select(question => question.Kind).Distinct().Count() == 1 ? asked[0] : null;
     }
 
-    private static IEnumerable<string> Sentences(string speech) =>
+    /// <summary>The sentences that say something: no question and no negation, without their full stop.</summary>
+    internal static IEnumerable<string> Sentences(string speech) =>
         SentenceEnd().Split(speech).Select(part => part.Trim().TrimEnd('.', '!'))
             .Where(part => part.Length > 0 && !part.EndsWith('?') && !Negation().IsMatch(part));
+
+    /// <summary>The sentence without a «Ja» or a greeting at its start.</summary>
+    internal static string WithoutYes(string sentence) => YesWords().Replace(sentence, string.Empty);
 
     private static void Answer(AboutMeKind asked, string? bareYes, string speech, AboutMeValues found)
     {
@@ -167,7 +185,7 @@ public static partial class AboutMePrefillReader
 
         var whole = speech.Trim().TrimEnd('.', '!');
         var clear = string.Join(' ', sentences);
-        var first = YesWords().Replace(sentences[0], string.Empty);
+        var first = WithoutYes(sentences[0]);
         switch (asked)
         {
             case AboutMeKind.CallName:
@@ -200,6 +218,13 @@ public static partial class AboutMePrefillReader
 
                 break;
             case AboutMeKind.HomeTown:
+                // «Street 7. 1234 Town.»: with the street alone in the first sentence, the place stands in the next.
+                if (AboutMeStreets.Split(first) is { } home
+                    && Place(home.Place.Length > 0 ? home.Place : sentences.ElementAtOrDefault(1) ?? string.Empty, found))
+                {
+                    break;
+                }
+
                 Place(LivesIn().Match(first) is { Success: true } lives ? lives.Groups["rest"].Value : first, found);
                 break;
         }
@@ -312,7 +337,7 @@ public static partial class AboutMePrefillReader
     }
 
     // «1234 Town, Country» in any of its parts; a part that is neither, or a second town, leaves the whole place unread.
-    private static void Place(string text, AboutMeValues found)
+    internal static bool Place(string text, AboutMeValues found)
     {
         string? postalCode = null, town = null, country = null;
         foreach (var part in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -321,7 +346,7 @@ public static partial class AboutMePrefillReader
             var name = match.Groups["town"].Value;
             if (!match.Success || (name.Length > 0 && (NoNames.Contains(name.Split(' ')[0]) || Evasive.Contains(name.Split(' ')[0]))))
             {
-                return;
+                return false;
             }
 
             var words = name.Split(' ');
@@ -329,7 +354,7 @@ public static partial class AboutMePrefillReader
             {
                 if (country is not null)
                 {
-                    return;
+                    return false;
                 }
 
                 country = words[^1];
@@ -340,13 +365,13 @@ public static partial class AboutMePrefillReader
             // «Burgdorf BE», «Kopenhagen Dänemark»: of several words only a known compound is one town.
             if (!isCountry && name.Contains(' ') && !CompoundTown().IsMatch(name))
             {
-                return;
+                return false;
             }
 
             var said = isCountry ? name : match.Groups["country"].Value;
             if ((said.Length > 0 && (country is not null || !Countries.Contains(said))) || (name.Length > 0 && !isCountry && town is not null))
             {
-                return;
+                return false;
             }
 
             country = said.Length > 0 ? said : country;
@@ -357,6 +382,7 @@ public static partial class AboutMePrefillReader
         Keep(found.PostalCode, postalCode);
         Keep(found.HomeTown, town);
         Keep(found.Country, country);
+        return true;
     }
 
     private static void Keep(HashSet<string> values, string? value)
@@ -372,7 +398,7 @@ public static partial class AboutMePrefillReader
     private const string NameWord = @"\p{Lu}[\p{L}'’\-]+";
     private const string TownWords = @"\p{Lu}[\p{L}'’\-]*\.?(?:(?:\s+(?:am|an|bei|sur|im|ob|de|di|la|le))?\s+\p{Lu}[\p{L}'’\-]*){0,3}";
 
-    [GeneratedRegex(@"(?<!\bSt\.)(?<=[.!?;])\s+|\n")]
+    [GeneratedRegex(@"(?<!\bSt\.|[Ss]tr\.)(?<=[.!?;])\s+|\n")]
     private static partial Regex SentenceEnd();
 
     [GeneratedRegex(@"\b(?:nicht|nie|kein\w*|nein|not|never|no|pas|jamais|non)\b", RegexOptions.IgnoreCase)]
@@ -410,6 +436,12 @@ public static partial class AboutMePrefillReader
 
     [GeneratedRegex(@"\bduz\w*", RegexOptions.IgnoreCase)]
     private static partial Regex InformalVerb();
+
+    [GeneratedRegex(@"\b(?:(?i:sie|ihnen|duz\w*|siez\w*)|Ihr\w*)\b")]
+    private static partial Regex OtherForm();
+
+    [GeneratedRegex(@"\bdu\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Du();
 
     [GeneratedRegex(@"\bsiez\w*", RegexOptions.IgnoreCase)]
     private static partial Regex FormalVerb();

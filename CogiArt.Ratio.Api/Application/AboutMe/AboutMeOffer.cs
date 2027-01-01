@@ -10,18 +10,18 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 /// Whether the card at the end of a conversation is worth showing: the pre-fill has a value for a field «About me» holds nothing in,
 /// or the question about the job was answered while the job is empty, or the one about pastimes while pastimes and subjects are both
 /// empty (the model reads them on the click). An answer after which Ratio stops asking does not count.
-/// The postal code is not looked at, since Ratio never reads the stored one.
+/// Postal code and street are not looked at, since Ratio never reads the stored ones.
 /// </summary>
 public static class AboutMeOffer
 {
-    /// <summary>A postal code goes with a town: it is suggested only while the house holds no town or the same one.</summary>
+    /// <summary>Postal code and street go with a town: they are suggested only while the house holds no town or the same one.</summary>
     /// <param name="prefill">What the conversation says</param>
     /// <param name="details">What the house holds</param>
     public static AboutMePrefill Fitting(AboutMePrefill prefill, AboutMeDetails details)
     {
         var town = details.Of(AboutMeKind.HomeTown);
         var fits = !details.Unreachable && (town is null || string.Equals(town, prefill.HomeTown, StringComparison.OrdinalIgnoreCase));
-        return fits ? prefill : prefill with { PostalCode = null };
+        return fits ? prefill : prefill with { PostalCode = null, Street = null };
     }
 
     /// <summary>For each answered question about job or pastime, the fields that must all be empty for it to count.</summary>

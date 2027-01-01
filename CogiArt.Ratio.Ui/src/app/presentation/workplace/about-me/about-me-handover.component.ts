@@ -2,7 +2,8 @@
 
 /**
  * The page <c>/conversations/:id/about-me</c>: reads the pre-fill of the conversation and hands it to the frame, which goes on to the
- * «Über mich» card. A conversation that is gone hands on just that. Only a loading line is shown while it reads, and nothing is saved; without a frame that takes
+ * «Über mich» card. A conversation that is gone hands on just that. Only a loading line is shown while it reads. It saves nothing
+ * itself: it marks the values to be saved by the card only when the owner clicked for it, never for a reload or a link. Without a frame that takes
  * it, where the frame does not take it, and where the read fails otherwise, the page leads back into the conversation.
  */
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
@@ -11,6 +12,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { KC_FRAME_OUTSIDE, KcAboutMeSuggestion } from '@cogiart/common/frame/outside';
+import { forkJoin, map } from 'rxjs';
+import { AboutMeClickService } from '../../../application/about-me/about-me-click.service';
 import { AboutMePrefillService } from '../../../application/about-me/about-me-prefill.service';
 import { CONVERSATION_ID_PARAMETER } from '../../../domain/constants/about-me.constants';
 import { RATIO_URL } from '../../../domain/constants/app-paths.constants';
@@ -38,9 +41,11 @@ export class AboutMeHandoverComponent {
       return;
     }
 
-    inject(AboutMePrefillService)
-      .read(id)
-      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+    forkJoin([inject(AboutMePrefillService).read(id), inject(AboutMeClickService).take(id)])
+      .pipe(
+        map(([prefill, clicked]): KcAboutMeSuggestion => (clicked ? { ...prefill, save: true } : prefill)),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
       .subscribe({
         next: hand,
         error: (error: HttpErrorResponse) => {
