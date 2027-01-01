@@ -8,9 +8,9 @@
  * fixed announcement is said once per card; when it is answered, the answer is said once. Nothing else is ever spoken: no run that
  * was not sent here, no restored or reloaded run. The first utterance goes through the audio opened by the send; a later one (after a
  * decision made in another window) is read only if the browser allows audio without a click, else it stays text. silence stops the
- * voice and drops the run: a new send, a recording (here or in another window), sign-out, a new conversation, a closed
- * panel, another window starting to speak and, inside the client shell, a hidden window or a folded bar. leave stops the voice too
- * but follows the run on, only to mark its later warnings. Nothing is said while a
+ * voice and drops the run: a new send, a recording (here or in another window), sign-out and a new conversation. leave stops the voice
+ * too but follows the run on, only to mark its later warnings: the page left the conversation, a closed panel, another window starting
+ * to speak and, inside the client shell, a hidden window or a folded bar. Nothing is said while a
  * recording of this window is not idle (also while its words are still recognised) or another window records; what would have been
  * said then is dropped. A card settled elsewhere stops only its own announcement, never an answer. While an official warning is
  * read, or is about to be, the next words are said after it instead of replacing it; a stop drops them all. An announcement added this way
@@ -76,7 +76,7 @@ export class SpokenAnswerService {
   private armed = false;
   private primed = false;
   private announcing = false;
-  /** The page left the conversation since the send. */
+  /** The answer is no longer wanted aloud: leave was called since the send. */
   private away = false;
   /** The voice was given an official warning; what is said next must not cut it off. */
   private warning = false;
@@ -90,18 +90,18 @@ export class SpokenAnswerService {
     inject(VoiceAnnouncementService);
     const hosted = inject(KcShellHostService).isHosted;
     const onVisibilityChange = (): void => {
-      if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.silence();
+      if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.leave();
     };
     this.document.addEventListener(VISIBILITY_EVENT, onVisibilityChange);
     const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
-      if (message.type === KcShellMessageType.FOLDED) this.silence();
+      if (message.type === KcShellMessageType.FOLDED) this.leave();
     });
     merge(this.channel.signedOut, this.channel.cleared, this.channel.recordingStarted)
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.silenceByPerson());
     merge(this.channel.closed, this.channel.speaking)
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.silence());
+      .subscribe(() => this.leave());
     this.channel.cardSettled.pipe(takeUntilDestroyed()).subscribe(() => {
       if (!this.announcing) return;
       this.announcing = false;
@@ -187,7 +187,8 @@ export class SpokenAnswerService {
       )
       .subscribe({
         next: (run) => this.hear(run),
-        error: () => this.silence(),
+        // Once left, the voice may be reading something else by now.
+        error: () => (this.away ? this.drop() : this.silence()),
       });
   }
 
@@ -208,9 +209,11 @@ export class SpokenAnswerService {
     this.output.stop();
   }
 
-  /** The page left the conversation: nothing more is said until the next send, but the run is followed on, so a later warning is marked. */
+  /** Nothing more is said until the next send, but the run is followed on, so a later warning is marked. */
   leave(): void {
     this.away = true;
+    // Cut off here they are marked once, by their end; another window may play them before the run is read again.
+    this.warningsUnderway.forEach((id) => this.saidWarnings.add(id));
     this.primed = false;
     this.announcing = false;
     this.warning = false;

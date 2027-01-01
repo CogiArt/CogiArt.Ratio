@@ -393,6 +393,50 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
         expect(heard()).not.toContain(STORM);
       });
 
+      it.each<[string, () => void]>([
+        ['another window speaks', () => channel.speaking.next()],
+        ['the panel is closed', () => channel.closed.next()],
+      ])('are marked once and never said when they come after %s', async (_name, end) => {
+        service.prepare();
+        service.follow(RUN_A);
+        end();
+        await poll({ ...waitingRun(RUN_A, 1, CARD_A), calls });
+        await poll(answer);
+
+        expect(playback.synthesised).toEqual([]);
+        expect(channel.announceWarningUnheard).toHaveBeenCalledExactlyOnceWith(RUN_A);
+        await nothingMore();
+      });
+
+      it.each<[string, () => void]>([
+        ['the page left', () => service.leave()],
+        ['another window began to speak', () => channel.speaking.next()],
+      ])('are not marked again when another window played the ones cut off as %s', async (_name, end) => {
+        await warningIsRead();
+        end();
+        await settle();
+        expect(unheard.runs().has(RUN_A)).toBe(true);
+        channel.warningPlayed.next(RUN_A);
+        await poll(answer);
+
+        expect(unheard.runs().size).toBe(0);
+        expect(channel.announceWarningUnheard).toHaveBeenCalledOnce();
+      });
+
+      it('leave alone what the person lets read meanwhile when the run cannot be read any more', async () => {
+        service.prepare();
+        service.follow(RUN_A);
+        service.leave();
+        TestBed.inject(SpeechOutputController).read('past', 'An earlier answer.', { needsSpokenReplies: false, endsWhenAnswerBegins: false });
+        await settle();
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+        http.expectOne(URL).flush('', { status: 404, statusText: 'Not Found' });
+        await settle();
+
+        expect(playback.current()).toBe('An earlier answer.');
+        await nothingMore();
+      });
+
       it('are not marked again after another window played them', async () => {
         service.prepare();
         service.follow(RUN_A);
