@@ -516,9 +516,9 @@ describe('ShellComponent', () => {
         },
       ],
       [
-        'it works, but the state after it cannot be read',
+        'neither the sign-out nor the state after it gets through',
         async () => {
-          request(LOGOUT).flush(null);
+          request(LOGOUT).flush(null, down);
           request(SESSION).flush(null, down);
         },
       ],
@@ -561,6 +561,19 @@ describe('ShellComponent', () => {
       request(SESSION).flush(sessionState('SignedOut'));
       await vi.waitFor(() => expect(app.router.url).toMatch(/^\/login/));
       expect(showError).toHaveBeenCalledOnce();
+      expect(forget).toHaveBeenCalled();
+      expect(channel.announceSignedOut).toHaveBeenCalledOnce();
+    });
+
+    it('believes a confirmed sign-out although the state after it cannot be read', async () => {
+      const { app, channel, showError, forget } = await signedInAtServer();
+      vi.useRealTimers();
+      signOutButton(app).click();
+      request(LOGOUT).flush(null);
+      request(SESSION).flush(null, down);
+
+      await vi.waitFor(() => expect(app.router.url).toMatch(/^\/login/));
+      expect(showError).not.toHaveBeenCalled();
       expect(forget).toHaveBeenCalled();
       expect(channel.announceSignedOut).toHaveBeenCalledOnce();
     });

@@ -343,6 +343,8 @@ export class BarPageComponent implements OnInit {
     this.errorKey.set(null);
     this.started.set(false);
     this.answerShown.set(false);
+    // The server has confirmed the end, so it counts even when the state cannot be read now.
+    this.session.markSignedOut();
     this.session.load().subscribe();
   }
 

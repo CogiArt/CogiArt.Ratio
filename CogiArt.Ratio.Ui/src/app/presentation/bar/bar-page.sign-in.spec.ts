@@ -149,6 +149,16 @@ describe('the sign-in of the bar inside the client', () => {
     TestBed.inject(HttpTestingController).expectOne('/api/session/logout').flush(null);
   });
 
+  it('shows the confirmed sign-out although the state cannot be read after it', async () => {
+    await mount('SignedIn');
+    expect(composerHidden()).toBe(false);
+
+    signOutHost?.showSignedOut();
+    await settle();
+
+    expect(composerHidden()).toBe(true);
+  });
+
   it('asks nothing in a plain browser', async () => {
     await mount('SignedIn', false);
 

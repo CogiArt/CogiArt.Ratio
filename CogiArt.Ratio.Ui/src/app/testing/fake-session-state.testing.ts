@@ -2,7 +2,7 @@
 
 /**
  * A stand-in for the library's SessionStateService in specs: the state is a signal a spec sets, load() reports the state a spec has
- * scheduled (or keeps the current one), and signOut() ends the session.
+ * scheduled (or keeps the current one), markSignedOut() and signOut() end the session.
  * @param state - The current session state, or null while unknown
  * @param errorKey - The error key of a failed load, or null
  * @param onLoad - The state the next load() reports; undefined keeps the current state (null models an API that does not answer)
@@ -43,6 +43,10 @@ export class FakeSessionState {
   signOut(): Observable<SessionState | null> {
     this.state.set(sessionState('SignedOut'));
     return of(this.state());
+  }
+
+  markSignedOut(): void {
+    if (this.state() !== null) this.set('SignedOut');
   }
 
   set(name: SessionStateName): void {
