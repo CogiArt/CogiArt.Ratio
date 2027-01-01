@@ -8,9 +8,9 @@ namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
 /// Whether the card at the end of a conversation is worth showing: the pre-fill has a value for a field «About me» holds nothing in,
-/// or the question about the job was answered while the job is empty, or the one about pastimes while pastimes and subjects are both
+/// or the question about the job was answered while the job is empty, or the one about pastimes while pastimes are
 /// empty (the model reads them on the click). An answer after which Ratio stops asking does not count.
-/// Postal code and street are not looked at, since Ratio never reads the stored ones.
+/// Postal code, street, first and last name are not looked at, since Ratio never reads the stored ones.
 /// </summary>
 public static class AboutMeOffer
 {
@@ -31,7 +31,7 @@ public static class AboutMeOffer
         .SelectMany(index => AboutMePrefillReader.AskedBefore(messages, index)?.Kind switch
         {
             AboutMeKind.Occupation => new AboutMeKind[][] { [AboutMeKind.Occupation] },
-            AboutMeKind.Hobby => [[AboutMeKind.Hobby, AboutMeKind.Interest]],
+            AboutMeKind.Hobby => [[AboutMeKind.Hobby]],
             _ => [],
         });
 

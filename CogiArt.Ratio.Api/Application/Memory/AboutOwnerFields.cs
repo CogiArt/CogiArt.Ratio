@@ -29,7 +29,7 @@ public static class AboutOwnerFields
     public static bool Empty(AboutMeDetails details, AboutOwnerField field) => field switch
     {
         AboutOwnerField.Occupation => details.Of(AboutMeKind.Occupation) is null,
-        AboutOwnerField.Hobby => details.Of(AboutMeKind.Hobby) is null && details.Of(AboutMeKind.Interest) is null,
+        AboutOwnerField.Hobby => details.Of(AboutMeKind.Hobby) is null,
         _ => !AtHouse(details, field),
     };
 }

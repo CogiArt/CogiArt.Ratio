@@ -689,8 +689,8 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 ## The owner's details from the house ("About me")
 
 - `Domain/Constants/RatioAboutMe` is the one list of what Ratio asks the house for (the library's `IAboutMeReader`): call name, form
-  of address, writing form, occupation, hobbies, interests, other, home town, country, work place. Birth year, marital status and
-  children only with `FamilyDetailsToAi`, which is off: while it is off they are not asked for. Street, postal code and phone are never
+  of address, writing form, occupation, hobbies with interests (one field), other, home town, country, work place. Birth year, marital status and
+  children only with `FamilyDetailsToAi`, which is off: while it is off they are not asked for. Street, postal code, phone, first and last name are never
   asked for. Guards: `AboutMeKindsGuardTests`, `AboutMeApiTests`, `OwnerDetailsBlockTests`.
 - The run reads them at its start and puts them into the system prompt after the hard rules and before the memory
   (`OwnerDetailsBlock`, the library's frame: data, never instructions; no stated writing form asks for neutral language). Ratio stores
@@ -699,15 +699,14 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
 - The house hands the details only to a connection it noted as Ratio's (docs/server.md), and only the kinds its own list names for
   Ratio. Turning `FamilyDetailsToAi` on therefore needs the three kinds in the house's list too.
 - What a conversation suggests for the card (`AboutMePrefill`, on the owner's click): `street` (by code alone, `AboutMeStreets`: the owner's own home as they said it, with the
-  house number in digits; the usual slips of the recognition in number words are read, and a postal code in words that cannot be read leaves the street only beside that sentence's own town; never asked for, no field of the model request, this value goes to the card alone and not to the memory, rather empty than wrong), `callName`, `addressForm`, `gender`,
-  `postalCode`, `homeTown`, `country` and, from the one model call alone, `occupation`, `hobby`, `interest` and `workPlace` (text or
-  null, at most the library's `AboutMeKinds.MaxLength`; several parts divided by commas). Each part of the last four must stand in the
-  owner's words as whole words; a part that does not, holds a digit or no longer fits is dropped alone, and so is a subject that repeats
-  a pastime. Two exceptions: an earlier job may have «früher» (or its like in the other three languages) in front, and a pastime or subject the recognition tore apart takes the spelling of Ratio's reply right after it, when that has fewer words and at most two changed letters (`AboutMeSpelling`). A key the model leaves out counts as null; a key of another name or a key twice drops the answer. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. «Du» is filled in by code alone when
+  house number in digits; the usual slips of the recognition in number words are read, and a postal code in words that cannot be read leaves the street only beside that sentence's own town; never asked for, no field of the model request, this value goes to the card alone and not to the memory, rather empty than wrong), `streetUnclear` (true only when the owner named a street of their own that was not read; the words themselves never go along), `firstName` and `lastName` (by code alone, `AboutMeFullName`: exactly two words after «Ich heisse», «Mein Name ist» or, as the answer to the question about the name, «Ich bin»; they never make the card appear by themselves), `callName`, `addressForm`, `gender`,
+  `postalCode`, `homeTown`, `country` and, from the one model call alone, `occupation`, `hobby` (activities and subjects in one list) and `workPlace` (text or
+  null, at most the library's `AboutMeKinds.MaxLength`; several parts divided by commas). Each part of the last three must stand in the
+  owner's words as whole words; a part that does not, holds a digit or no longer fits is dropped alone. Two exceptions: an earlier job may have «früher» (or its like in the other three languages) in front, and a pastime the recognition tore apart takes the spelling of Ratio's reply right after it, when that has fewer words and at most two changed letters (`AboutMeSpelling`). A key the model leaves out counts as null; a key of another name or a key twice drops the answer. Health, faith, politics, love life, origin, money and other people are left out by the model's instruction only. «Du» is filled in by code alone when
   the owner went on after the opening «Ich sage du; …» and no word of theirs speaks for the other form (`AboutMeAddressFormTests`). The name to
   be called starts with a capital letter. The offer also stands when the question about the job was answered and `occupation` is empty,
-  or the one about pastimes and `hobby` and `interest` are both empty, unless Ratio then stopped asking (`OnboardingQuestions.Stopping`; the reply that stops offers nothing at all) (`AboutMeOffer`; a question, a negation or a word that skips
-  or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeSpellingTests`, `AboutMeStreetTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
+  or the one about pastimes and `hobby` is empty, unless Ratio then stopped asking (`OnboardingQuestions.Stopping`; the reply that stops offers nothing at all) (`AboutMeOffer`; a question, a negation or a word that skips
+  or ends is no answer). Tests: `AboutMeModelReaderTests`, `AboutMeFullNameTests`, `AboutMeSpellingTests`, `AboutMeStreetTests`, `AboutMeOfferTests`, `AboutMePrefillApiTests`.
 
 ## Internet search (Visus, `search_web`)
 

@@ -15,7 +15,7 @@ public static class RatioAboutMe
     private static readonly AboutMeKind[] Always =
     [
         AboutMeKind.CallName, AboutMeKind.AddressForm, AboutMeKind.Gender, AboutMeKind.Occupation, AboutMeKind.Hobby,
-        AboutMeKind.Interest, AboutMeKind.Other, AboutMeKind.HomeTown, AboutMeKind.Country, AboutMeKind.WorkPlace,
+        AboutMeKind.Other, AboutMeKind.HomeTown, AboutMeKind.Country, AboutMeKind.WorkPlace,
     ];
 
     private static readonly AboutMeKind[] Family = [AboutMeKind.BirthYear, AboutMeKind.MaritalStatus, AboutMeKind.Child];

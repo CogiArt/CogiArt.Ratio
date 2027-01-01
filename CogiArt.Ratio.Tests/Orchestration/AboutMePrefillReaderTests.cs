@@ -376,9 +376,9 @@ public class AboutMePrefillReaderTests
     }
 
     [Test]
-    public void Job_pastime_subject_and_work_place_come_from_the_model_alone()
+    public void Job_pastime_and_work_place_come_from_the_model_alone()
     {
-        var model = AboutMePrefill.Empty with { Occupation = "Gärtner", Hobby = "Wandern", Interest = "Astronomie", WorkPlace = "Musterfeld" };
+        var model = AboutMePrefill.Empty with { Occupation = "Gärtner", Hobby = "Wandern", WorkPlace = "Musterfeld" };
 
         AboutMePrefillReader.Read([Owner("Hallo")], [], model).ShouldBe(model);
     }

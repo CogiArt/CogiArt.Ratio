@@ -23,6 +23,9 @@ internal sealed partial class AboutMeStreets
     private bool _onlyWithTown;
     private bool _disputed;
 
+    /// <summary>Whether the owner named a street of their own, read or not: what the card says when it gets none.</summary>
+    public bool Named { get; private set; }
+
     /// <param name="messages">The messages of the conversation, oldest first</param>
     public AboutMeStreets(IReadOnlyList<RunMessageView> messages)
     {
@@ -51,6 +54,7 @@ internal sealed partial class AboutMeStreets
                     continue;
                 }
 
+                Named |= !IsAboutWorkAlone(sentence) && (asked || LivesThere().IsMatch(sentence)) && NamesStreet(sentence);
                 _disputed |= _street is not null && NamesOtherNumber(_street, sentence, direct);
                 Read(sentence, asked);
             }
@@ -174,6 +178,9 @@ internal sealed partial class AboutMeStreets
         PlaceWord().Matches(sentence).Any(word => NumberAfter(sentence[(word.Index + word.Length)..]) is { } number
             && (!IsNumberOf(street, number) || !$" {name}".EndsWith($" {Plain(word.Value)}", StringComparison.OrdinalIgnoreCase)));
 
+    private static bool NamesStreet(string sentence) => AnyStreet().IsMatch(sentence) || Street().IsMatch(sentence)
+        || PlaceWord().Matches(sentence).Any(word => NumberAfter(sentence[(word.Index + word.Length)..]) is not null);
+
     private static bool IsAboutWorkAlone(string sentence) => WorkWord().IsMatch(sentence) && !HomeWord().IsMatch(sentence);
 
     // Read as Split reads it, or the address itself would count as another one.
@@ -263,7 +270,7 @@ internal sealed partial class AboutMeStreets
     private static partial Regex WorkWord();
 
     // Without a word boundary in front where a compound says it too: «Privatadresse», «Homeoffice».
-    [GeneratedRegex(@"wohn|adress|address|indirizzo|daheim|zuhause|home|haus\b|hause\b|domicil|\b(?:leb(?:e|en|st|t|te)|zieh\w*|zog\w*|\w*gezogen|umzug\w*|umzieh\w*|liv(?:e|es|ed|ing)|mov(?:e|es|ed|ing)|resid\w*|habit\w*|viv\w*|vis|vit|logement|maison|chez moi|d[ée]m[ée]nag\w*|emm[ée]nag\w*|abit\w*|casa|trasfer\w*|traslo\w*)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"wohn|adress|address|indirizzo|daheim|zuhause|home|(?<!schul|kranken)haus\b|hause\b|domicil|\b(?:leb(?:e|en|st|t|te)|zieh\w*|zog\w*|\w*gezogen|umzug\w*|umzieh\w*|liv(?:e|es|ed|ing)|mov(?:e|es|ed|ing)|resid\w*|habit\w*|viv\w*|vis|vit|logement|maison|chez moi|d[ée]m[ée]nag\w*|emm[ée]nag\w*|abit\w*|casa|trasfer\w*|traslo\w*)\b", RegexOptions.IgnoreCase)]
     private static partial Regex HomeWord();
 
     // Who lives there and «Hausnummer» are no place.

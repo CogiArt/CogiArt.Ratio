@@ -235,7 +235,7 @@ public class AboutMePrefillApiTests
         var done = await bed.RunAsync("Zzgärtner.", Id(asking));
         bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text(
             "{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":null,\"country\":null,"
-            + "\"occupation\":\"Zzgärtner\",\"hobby\":null,\"interest\":null,\"workPlace\":null}");
+            + "\"occupation\":\"Zzgärtner\",\"hobby\":null,\"workPlace\":null}");
 
         var body = await PrefillAsync(bed, (await bed.ReadAsync(Id(done))).GetProperty("conversationId").GetGuid());
 
@@ -329,11 +329,11 @@ public class AboutMePrefillApiTests
         await bed.ReadAsync(Id(last));
         bed.PassLlm.PrefillRequests.ShouldBeEmpty();
         bed.PassLlm.PrefillStep = _ => ScriptedLlm.Text(
-            "{\"callName\":\"Zzmira\",\"addressForm\":null,\"gender\":null,\"postalCode\":\"3097\",\"homeTown\":\"Zzmusterfeld\",\"country\":\"Schweiz\",\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}");
+            "{\"callName\":\"Zzmira\",\"addressForm\":null,\"gender\":null,\"postalCode\":\"3097\",\"homeTown\":\"Zzmusterfeld\",\"country\":\"Schweiz\",\"occupation\":null,\"hobby\":null,\"workPlace\":null}");
 
         var body = await PrefillAsync(bed, conversation);
 
-        Values(body).ShouldBe(["callName=Zzmira", "country=Schweiz", "homeTown=Zzmusterfeld", "postalCode=3097"], ignoreOrder: true);
+        Values(body).ShouldBe(["callName=Zzmira", "country=Schweiz", "homeTown=Zzmusterfeld", "postalCode=3097", "firstName=Zzmira", "lastName=Zzmuster"], ignoreOrder: true);
         var request = bed.PassLlm.PrefillRequests.ShouldHaveSingleItem();
         request.Message.ShouldBe(
             "[said] Hallo\n[answer to the question about CallName] Ich heisse Zzmira Zzmuster, nenn mich bitte Zzmira.\n" +

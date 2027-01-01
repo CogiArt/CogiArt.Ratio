@@ -27,11 +27,10 @@ public static class AboutMeModelTexts
         "- occupation: what the owner does or did for a living, retirement included. Beside a job of today or retirement give an " +
         "earlier job too, last and with the word früher, formerly, autrefois or in passato before it, in the owner's language: " +
         "\"pensioniert, früher Gärtner\".\n" +
-        "- hobby: activities the owner likes to do.\n" +
-        "- interest: subjects the owner is interested in. Never the same words in hobby and in interest.\n" +
+        "- hobby: activities the owner likes to do and subjects the owner is interested in, in one list.\n" +
         "- workPlace: the town the owner works in, the name alone, never an employer, a street or a building.\n" +
         "\n" +
-        "For occupation, hobby, interest and workPlace use only words of the owner, as few as possible, and divide several parts " +
+        "For occupation, hobby and workPlace use only words of the owner, as few as possible, and divide several parts " +
         "with commas, every part at most a few words. Every part must stand in the messages exactly as you write it, but for that one word before an earlier job. Leave out, as null, whatever tells about " +
         "health, faith, politics, love life, origin, money or other people.\n" +
         "\n" +
@@ -39,7 +38,7 @@ public static class AboutMeModelTexts
         "field from another. When the owner corrects something said earlier, the later words count and the " +
         "earlier value is never given. Of several names, address forms, genders or homes of their own the last one counts. When the owner declines, is unclear or you are in doubt, the field is null. Never give a street, a " +
         "house number or a phone number.\n" +
-        "Answer with JSON only, no other text, with exactly these ten keys, each a string or null: " +
+        "Answer with JSON only, no other text, with exactly these nine keys, each a string or null: " +
         "{\"callName\":null,\"addressForm\":null,\"gender\":null,\"postalCode\":null,\"homeTown\":null,\"country\":null," +
-        "\"occupation\":null,\"hobby\":null,\"interest\":null,\"workPlace\":null}";
+        "\"occupation\":null,\"hobby\":null,\"workPlace\":null}";
 }

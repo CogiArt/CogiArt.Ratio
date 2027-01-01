@@ -49,13 +49,13 @@ public class AboutMeSpellingTests
     [Test]
     public void Each_part_is_looked_at_alone()
     {
-        var model = AboutMePrefill.Empty with { Hobby = "Wandern, Ein Wicklung von Apps", Interest = "Stern Kunde und Physik" };
+        var model = AboutMePrefill.Empty with { Hobby = "Wandern, Ein Wicklung von Apps, Stern Kunde" };
 
         var prefill = AboutMePrefillReader.Read(
             [Assistant(PastimeQuestion), Owner("Wandern, Ein Wicklung von Apps, Stern Kunde und Physik"), Assistant("Wandern, Entwicklung von Apps, Sternkunde und Physik.")],
             [], model);
 
-        prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Wandern, Entwicklung von Apps", Interest = "Sternkunde und Physik" });
+        prefill.ShouldBe(AboutMePrefill.Empty with { Hobby = "Wandern, Entwicklung von Apps, Sternkunde" });
     }
 
     [Test]

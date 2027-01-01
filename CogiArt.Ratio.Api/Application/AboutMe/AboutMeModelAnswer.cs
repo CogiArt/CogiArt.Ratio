@@ -7,11 +7,11 @@ using CogiArt.Common.Api.AboutMe;
 namespace CogiArt.Ratio.Api.Application.AboutMe;
 
 /// <summary>
-/// Reads the model's answer strictly: one JSON object with no key but the ten fields and none twice, else nothing of it counts; a
+/// Reads the model's answer strictly: one JSON object with no key but the nine fields and none twice, else nothing of it counts; a
 /// key left out counts as null. Each value is checked
 /// alone and dropped when it is no choice of the card, no postal code of four or five digits, too long, or a name, town or country
-/// the owner never said. Occupation, pastimes, subjects and work place are lists divided by commas: a part that does not stand in the
-/// owner's words as whole words, holds a digit or no longer fits the field is dropped alone, and so is a subject that repeats a pastime. Only an earlier
+/// the owner never said. Occupation, pastimes and work place are lists divided by commas: a part that does not stand in the
+/// owner's words as whole words, holds a digit or no longer fits the field is dropped alone. Only an earlier
 /// occupation beside another one may carry a word for «earlier» in front that the owner did not say there; alone it loses that word. Several work places are joined by a slash, since the house takes no comma in a place.
 /// </summary>
 public static partial class AboutMeModelAnswer
@@ -24,7 +24,6 @@ public static partial class AboutMeModelAnswer
     private const string CountryKey = "country";
     private const string OccupationKey = "occupation";
     private const string HobbyKey = "hobby";
-    private const string InterestKey = "interest";
     private const string WorkPlaceKey = "workPlace";
     private const char PartSeparator = ',';
     private const string PartJoin = ", ";
@@ -34,7 +33,7 @@ public static partial class AboutMeModelAnswer
     private const string WordEnd = @"(?![\p{L}\p{N}])";
     private const string Fence = "```";
     private static readonly string[] Keys =
-        [CallNameKey, AddressFormKey, GenderKey, PostalCodeKey, HomeTownKey, CountryKey, OccupationKey, HobbyKey, InterestKey, WorkPlaceKey];
+        [CallNameKey, AddressFormKey, GenderKey, PostalCodeKey, HomeTownKey, CountryKey, OccupationKey, HobbyKey, WorkPlaceKey];
     private static readonly string[] AddressForms = [AboutMePrefillReader.Informal, AboutMePrefillReader.Formal];
     private static readonly string[] Genders = [AboutMePrefillReader.Female, AboutMePrefillReader.Male, AboutMePrefillReader.Diverse];
     private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
@@ -60,8 +59,6 @@ public static partial class AboutMeModelAnswer
                 && said.Contains(value, StringComparison.OrdinalIgnoreCase) ? value : null;
             string? InTheirWords(string key, AboutMeKind kind, string join = PartJoin, bool mayBeEarlier = false) =>
                 Value(key) is { } value ? Listed(value, said, AboutMeKinds.MaxLength(kind), join, mayBeEarlier) : null;
-            var hobby = InTheirWords(HobbyKey, AboutMeKind.Hobby);
-            var interest = InTheirWords(InterestKey, AboutMeKind.Interest);
 
             return new AboutMePrefill(
                 Said(CallNameKey, AboutMeKind.CallName),
@@ -71,8 +68,7 @@ public static partial class AboutMeModelAnswer
                 Said(HomeTownKey, AboutMeKind.HomeTown),
                 Said(CountryKey, AboutMeKind.Country),
                 InTheirWords(OccupationKey, AboutMeKind.Occupation, mayBeEarlier: true),
-                hobby,
-                Without(interest, hobby),
+                InTheirWords(HobbyKey, AboutMeKind.Hobby),
                 InTheirWords(WorkPlaceKey, AboutMeKind.WorkPlace, PlaceJoin));
         }
         catch (JsonException)
@@ -106,17 +102,6 @@ public static partial class AboutMeModelAnswer
 
     private static string[] Parts(string value) => value.Split(PartSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(part => part.TrimEnd(FullStop)).Where(part => part.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-
-    private static string? Without(string? subjects, string? pastimes)
-    {
-        if (subjects is null || pastimes is null)
-        {
-            return subjects;
-        }
-
-        var left = string.Join(PartJoin, Parts(subjects).Where(part => !Parts(pastimes).Contains(part, StringComparer.OrdinalIgnoreCase)));
-        return left.Length > 0 ? left : null;
-    }
 
     private static string Unfenced(string content)
     {

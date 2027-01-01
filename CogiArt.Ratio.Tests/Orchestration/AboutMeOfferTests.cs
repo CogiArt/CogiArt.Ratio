@@ -63,11 +63,10 @@ public class AboutMeOfferTests
     }
 
     [Test]
-    public void The_question_about_pastimes_offers_only_while_pastimes_and_subjects_are_empty()
+    public void The_question_about_pastimes_offers_only_while_pastimes_are_empty()
     {
         Offered(PastimeQuestion, "Zzwort").ShouldBeTrue();
         Offered(PastimeQuestion, "Zzwort", AboutMeKind.Hobby).ShouldBeFalse();
-        Offered(PastimeQuestion, "Zzwort", AboutMeKind.Interest).ShouldBeFalse();
     }
 
     [TestCase(JobQuestion, "Das ist ein grosser Verlust. Die Fragen lassen wir. Womit kann ich helfen?")]

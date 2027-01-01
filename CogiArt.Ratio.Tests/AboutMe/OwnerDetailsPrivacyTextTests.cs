@@ -1,6 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CogiArt.Common.Api.AboutMe;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Tests.Architecture;
@@ -30,7 +31,7 @@ public class OwnerDetailsPrivacyTextTests
         start.ShouldBeGreaterThanOrEqualTo(0);
 
         var sent = RatioAboutMe.Requested.Select(kind => Position(privacy, card, kind, start)).ToList();
-        var kept = AboutMeKinds.All.Except(RatioAboutMe.Requested).Select(kind => Position(privacy, card, kind, start)).ToList();
+        var kept = AboutMeKinds.Shown.Except(RatioAboutMe.Requested).Select(kind => Position(privacy, card, kind, start)).ToList();
 
         sent.Max().ShouldBeLessThan(kept.Min());
     }
@@ -38,7 +39,8 @@ public class OwnerDetailsPrivacyTextTests
     private static int Position(string privacy, Dictionary<string, string> card, AboutMeKind kind, int start)
     {
         var label = card[FieldKeyPrefix + AboutMeKinds.Section(kind)[SectionPrefix.Length..]].Split(LabelHintStart)[0];
-        var position = privacy.IndexOf(label, start, StringComparison.Ordinal);
+        var named = Regex.Match(privacy[start..], $@"[«“""]\s*{Regex.Escape(label)}\s*[»”""]");
+        var position = named.Success ? start + named.Index : -1;
         position.ShouldBeGreaterThanOrEqualTo(0, $"the field «{label}» is not named");
         return position;
     }

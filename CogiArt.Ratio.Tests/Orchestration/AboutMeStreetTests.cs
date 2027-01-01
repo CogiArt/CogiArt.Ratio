@@ -288,6 +288,22 @@ public class AboutMeStreetTests
         AboutMeOffer.Adds(AboutMePrefill.Empty with { Street = "Musterstrasse 7" }, Held("Beispielwil")).ShouldBeFalse();
     }
 
+    [TestCase("Muster Strasse 7, 1234 Beispielwil", true)]
+    [TestCase("Ich wohne am Musterweg, 1234 Beispielwil.", true, Description = "A street without its number")]
+    [TestCase("Im Mustergrund 4, 1234 Beispielwil", true)]
+    [TestCase("Musterweg 7 oder Musterweg 9, 1234 Beispielwil", true)]
+    [TestCase("Musterweg 7, 1234 Beispielwil", null)]
+    [TestCase("1234 Beispielwil, Schweiz", null)]
+    [TestCase("Beispielwil 1234", null)]
+    [TestCase("Ich wohne an einer ruhigen Strasse in Beispielwil.", null)]
+    [TestCase("Ich arbeite am Musterweg 7.", null)]
+    public void A_street_that_was_named_but_not_read_is_only_marked(string answer, bool? unclear) =>
+        Read(Assistant(TownQuestion), Owner(answer)).StreetUnclear.ShouldBe(unclear);
+
+    [Test]
+    public void The_street_of_somebody_else_marks_nothing() =>
+        Read(Owner("Meine Mutter wohnt am Musterweg, 1234 Beispielwil.")).StreetUnclear.ShouldBeNull();
+
     private static AboutMeDetails Held(string town) => new(new Dictionary<AboutMeKind, IReadOnlyList<string>> { [AboutMeKind.HomeTown] = [town] }, false);
 
     private static AboutMePrefill Read(params RunMessageView[] messages) => AboutMePrefillReader.Read(messages, []);

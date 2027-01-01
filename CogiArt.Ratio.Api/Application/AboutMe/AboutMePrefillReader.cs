@@ -92,13 +92,17 @@ public static partial class AboutMePrefillReader
             Only(found, found.HomeTown, AboutMeKind.HomeTown),
             oneTown ? Only(found, found.Country, AboutMeKind.Country) : null);
         var prefill = model is null || corrections is null ? byCode : corrections.Apply(byCode, model);
+        var (firstName, lastName) = AboutMeFullName.Read(messages);
         prefill = prefill with
         {
             Hobby = AboutMeSpelling.Corrected(prefill.Hobby, AboutMeKinds.MaxLength(AboutMeKind.Hobby), messages),
-            Interest = AboutMeSpelling.Corrected(prefill.Interest, AboutMeKinds.MaxLength(AboutMeKind.Interest), messages),
+            FirstName = firstName,
+            LastName = lastName,
         };
         var townInDoubt = found.HomeTown.Count > 1 || found.Disputed.Contains(AboutMeKind.HomeTown);
-        return Saveable(prefill with { Street = new AboutMeStreets(messages).Beside(prefill.HomeTown, townInDoubt) });
+        var streets = new AboutMeStreets(messages);
+        var street = streets.Beside(prefill.HomeTown, townInDoubt);
+        return Saveable(prefill with { Street = street, StreetUnclear = street is null && streets.Named ? true : null });
     }
 
     // Checked by the house's own rules, so that one refused value never stops the card from saving.
@@ -122,9 +126,11 @@ public static partial class AboutMePrefillReader
             placeRefused ? null : Kept(AboutMeKind.Country, prefill.Country),
             Kept(AboutMeKind.Occupation, prefill.Occupation),
             Kept(AboutMeKind.Hobby, prefill.Hobby),
-            Kept(AboutMeKind.Interest, prefill.Interest),
             Kept(AboutMeKind.WorkPlace, prefill.WorkPlace),
-            placeRefused ? null : prefill.Street);
+            placeRefused ? null : prefill.Street,
+            Kept(AboutMeKind.FirstName, prefill.FirstName),
+            Kept(AboutMeKind.LastName, prefill.LastName),
+            prefill.StreetUnclear);
     }
 
     /// <summary>The sentences of the words that hold a negation.</summary>
@@ -147,6 +153,9 @@ public static partial class AboutMePrefillReader
             && Enumerable.Range(0, messages.Count).Any(index => index > opening && AskedBefore(messages, index) is not null && Answers(Speech(messages[index])))
             && !messages.Select(Speech).Any(speech => OtherForm().IsMatch(speech) || PoliteForm().IsMatch(speech) || Negated(speech).Any(sentence => Du().IsMatch(sentence)));
     }
+
+    /// <summary>Whether a word is a title or a word of an answer, and no name.</summary>
+    internal static bool IsNoName(string word) => NoNames.Contains(word) || Evasive.Contains(word);
 
     private static string? Unevasive(string? value) => value is not null && Evasive.Contains(value.Split(' ')[0]) ? null : value;
 
