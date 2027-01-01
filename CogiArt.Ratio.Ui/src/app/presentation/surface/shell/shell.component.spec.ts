@@ -4,19 +4,23 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { SessionStateService } from '@cogiart/common/auth';
 import { KC_SPEECH_SETTINGS_OPENER, KcShellHostService } from '@cogiart/common/core';
 import { KcAppFrameComponent } from '@cogiart/common/frame';
+import { TranslateService } from '@ngx-translate/core';
+import { ConversationsStore } from '../../../application/conversations/conversations.store';
 import { EMPTY_RUN_MEMORY } from '../../../domain/constants/memory.constants';
 import { READINESS_RECHECK_MS } from '../../../domain/constants/run.constants';
 import { RunView } from '../../../domain/models/runs/run-view.interface';
 import { provideSectionOutline } from '../../../application/shell/provide-section-outline';
 import { fakeShellBridge, shellBridgeProvider } from '../../../testing/fake-shell-bridge.testing';
 import { conversationChannelProvider, fakeConversationChannel } from '../../../testing/conversation-channel.testing';
-import { FakeSessionState } from '../../../testing/fake-session-state.testing';
+import { FakeSessionState, sessionState } from '../../../testing/fake-session-state.testing';
 import { beforeInput, inputEvent } from '../../../testing/input-events.testing';
 import { memoryCandidate } from '../../../testing/memory-fixtures.testing';
 import { mountRatioApp, RatioApp } from '../../../testing/ratio-app.testing';
 import { composerOf } from '../../../testing/request-composer.testing';
+import { ToastService } from '../../toast/toast.service';
 import { ShellComponent } from './shell.component';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 
@@ -454,6 +458,78 @@ describe('ShellComponent', () => {
   });
 
   describe('sign-out', () => {
+    /** How long the library waits for each of the two answers. */
+    const ANSWER_LIMIT_MS = 5_000;
+    const LOGOUT = '/api/session/logout';
+    const SESSION = '/api/session';
+    const request = (url: string) => TestBed.inject(HttpTestingController).expectOne(url);
+    const passes = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+    const down = { status: 503, statusText: 'x' };
+    const unclear: [string, () => Promise<unknown>][] = [
+      [
+        'the server is silent',
+        async () => {
+          await passes(ANSWER_LIMIT_MS);
+          await passes(ANSWER_LIMIT_MS);
+        },
+      ],
+      [
+        'the server refuses it',
+        async () => {
+          request(LOGOUT).flush(null, down);
+          request(SESSION).flush(sessionState('SignedIn'));
+        },
+      ],
+      [
+        'it works, but the state after it cannot be read',
+        async () => {
+          request(LOGOUT).flush(null);
+          request(SESSION).flush(null, down);
+        },
+      ],
+    ];
+    const signOutButton = (app: RatioApp) => app.element.querySelector('.kc-frame-sign-out') as HTMLButtonElement;
+    const signedInAtServer = async () => {
+      const channel = fakeConversationChannel();
+      const mounting = mountRatioApp(new FakeSessionState(), '/overview', [
+        conversationChannelProvider(channel),
+        { provide: SessionStateService, useClass: SessionStateService },
+      ]);
+      await vi.waitFor(() => request(SESSION).flush(sessionState('SignedIn')));
+      const app = await mounting;
+      const showError = vi.spyOn(TestBed.inject(ToastService), 'showError');
+      const forget = vi.spyOn(TestBed.inject(ConversationsStore), 'reset');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      return { app, channel, showError, forget };
+    };
+    afterEach(() => vi.useRealTimers());
+
+    it.each(unclear)('says so, keeps the page usable and signs out at the next click when %s', async (_name, answer) => {
+      const { app, channel, showError, forget } = await signedInAtServer();
+      signOutButton(app).click();
+      app.fixture.detectChanges();
+      expect(signOutButton(app).disabled).toBe(true);
+      await answer();
+      app.fixture.detectChanges();
+
+      expect(showError).toHaveBeenCalledExactlyOnceWith(TestBed.inject(TranslateService).instant('ratio.sign-out.failed'));
+      expect(forget).not.toHaveBeenCalled();
+      expect(channel.announceSignedOut).not.toHaveBeenCalled();
+      expect(signOutButton(app).disabled).toBe(false);
+      vi.useRealTimers();
+      await app.router.navigateByUrl('/profile');
+      expect(app.router.url).toBe('/profile');
+
+      [LOGOUT, SESSION].forEach((url) => TestBed.inject(HttpTestingController).match(url));
+      signOutButton(app).click();
+      request(LOGOUT).flush(null);
+      request(SESSION).flush(sessionState('SignedOut'));
+      await vi.waitFor(() => expect(app.router.url).toMatch(/^\/login/));
+      expect(showError).toHaveBeenCalledOnce();
+      expect(forget).toHaveBeenCalled();
+      expect(channel.announceSignedOut).toHaveBeenCalledOnce();
+    });
+
     it('disables the button while the sign-out runs', async () => {
       const app = await signedIn();
       const shell = app.fixture.debugElement.query(By.directive(ShellComponent)).componentInstance as { signingOut: WritableSignal<boolean> };

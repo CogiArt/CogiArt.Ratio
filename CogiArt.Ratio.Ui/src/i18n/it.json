@@ -563,6 +563,7 @@
   "ratio.settings.section.speech": "Voce",
   "ratio.settings.section.speech-framed": "Prova del microfono e voce",
   "ratio.settings.title": "Impostazioni",
+  "ratio.sign-out.failed": "La disconnessione non è riuscita. Riprova.",
   "ratio.stop.cancelled": "La richiesta è stata annullata. Ratio non esegue altri passi.",
   "ratio.stop.interrupted": "Interrotto, ripeti la richiesta. Ratio è stato riavviato; controlla prima che cosa è già stato fatto.",
   "ratio.stop.model-failed": "Ratio si è fermato: il modello linguistico non ha dato una risposta utilizzabile. Prima di chiedere di nuovo qualcosa, controlla che cosa è già stato fatto. Il modello si trova in Impostazioni, IA.",
