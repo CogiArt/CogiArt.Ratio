@@ -6,7 +6,13 @@
           @if (warningSign()) {
             <fa-icon class="ratio-notice-sign" [icon]="warningIcon" aria-hidden="true" />
           }
-          {{ noticeKey(notice) | translate: { app: notice.app } }}
+          @if (notice.tools?.length) {
+            @for (sentence of waiting(notice); track sentence.key) {
+              <span class="ratio-notice-waiting">{{ sentence.key | translate: sentence.params }}</span>&ngsp;
+            }
+          } @else {
+            {{ noticeKey(notice) | translate: { app: notice.app } }}
+          }
         </span>
         @if (linkable() && lastOfSection($index)) {
           <button type="button" class="ratio-notice-link" (click)="openSettings.emit(noticeSection(notice))">

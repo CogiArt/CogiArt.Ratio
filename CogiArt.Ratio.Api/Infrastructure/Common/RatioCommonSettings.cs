@@ -67,13 +67,13 @@ public static class RatioCommonSettings
         [
             new KcMcpClientAppPartner(
                 DictorConnection.App, RatioKnownApps.Dictor, RatioKnownApps.DictorServerName, DictorConnection.Tools,
-                AllowedTools: DictorConnection.ReadingTools),
+                AllowedTools: DictorConnection.ReadingTools, KeepsOnTextChange: true),
             new KcMcpClientAppPartner(
                 AuditusConnection.App, RatioKnownApps.Auditus, RatioKnownApps.AuditusServerName, AuditusConnection.Tools, StaysInside: true,
-                AllowedTools: AuditusConnection.Tools),
+                AllowedTools: AuditusConnection.Tools, KeepsOnTextChange: true),
             new KcMcpClientAppPartner(
                 VisusConnection.App, RatioKnownApps.Visus, RatioKnownApps.VisusServerName, VisusConnection.Tools,
-                AllowedTools: VisusConnection.ReadingTools),
+                AllowedTools: VisusConnection.ReadingTools, KeepsOnTextChange: true),
         ];
 
         options.AppLink.LinkedEnabled = true;

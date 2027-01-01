@@ -56,7 +56,7 @@ describe('the sections of the settings page', () => {
     render(true);
     TestBed.inject(HttpTestingController)
       .match((request) => request.method === 'GET' && request.url.endsWith('/mcp-client/connections'))
-      .forEach((request) => request.flush([{ id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok', displaySuffix: 'wxyz', baseUrl: 'http://calendar.example' }]));
+      .forEach((request) => request.flush([{ id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok', toolCounts: { new: 0, changed: 0 }, displaySuffix: 'wxyz', baseUrl: 'http://calendar.example' }]));
     fixture.detectChanges();
     const card = element().querySelector<HTMLElement>('#ratio-framed-connections-card')!;
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
@@ -84,7 +84,7 @@ describe('the sections of the settings page', () => {
     };
     http
       .match((request) => request.method === 'GET' && request.url.endsWith('/mcp-client/connections'))
-      .forEach((request) => request.flush([{ id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok' }]));
+      .forEach((request) => request.flush([{ id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok', toolCounts: { new: 0, changed: 0 } }]));
     fixture.detectChanges();
     expect(records()).toBe(1);
 

@@ -434,6 +434,10 @@ export class ConversationLogComponent {
     return pending.plain ? 'ratio.confirm.title-plain' : 'ratio.confirm.title';
   }
 
+  isSearch(pending: PendingConfirmation): boolean {
+    return pending.plain?.template === SEARCH_TEMPLATE;
+  }
+
   /** Nothing of a reading of the warnings is passed on, so its card names no sources. */
   isWarnings(pending: PendingConfirmation): boolean {
     return pending.plain?.template === WARNINGS_TEMPLATE;

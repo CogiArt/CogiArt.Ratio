@@ -59,6 +59,30 @@ describe('a decision while Ratio is shown inside another page', () => {
     expect(conversation.decisions()).toEqual({});
   });
 
+  it('sends a yes the server takes from here without the own window, and falls back to it on a refusal', () => {
+    const run = conversation.runs()[0];
+    conversation.decide(run, { ...run.pending[0], allowedInFrame: true }, APPROVE);
+
+    expect(confirm).not.toHaveBeenCalled();
+    const sent = http.expectOne({ method: 'POST', url: `${path}/confirmations/${CARD_A}` });
+    expect(sent.request.body).toEqual({ decision: APPROVE });
+    sent.flush(null, { status: 403, statusText: 'Forbidden', headers: { 'X-Kc-Fresh-Sign-In': 'own-page' } });
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['of a recovery session', 403],
+    ['of a question that no longer waits', 404],
+  ])('opens no window on the refusal %s', (_, status) => {
+    const run = conversation.runs()[0];
+    conversation.decide(run, { ...run.pending[0], allowedInFrame: true }, APPROVE);
+
+    http.expectOne({ method: 'POST', url: `${path}/confirmations/${CARD_A}` }).flush(null, { status, statusText: 'Refused' });
+    http.match((request) => request.method === 'GET' && request.url === path);
+
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it('leaves the card as it is when the window was closed without a yes', async () => {
     decide(APPROVE);
     closeWindow();

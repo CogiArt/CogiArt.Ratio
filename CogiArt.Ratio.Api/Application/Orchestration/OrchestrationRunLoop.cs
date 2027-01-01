@@ -60,7 +60,7 @@ public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
     MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
     IAboutMeReader aboutMe, IServiceScopeFactory scopes, ActionRecorder actions, ILogger<OrchestrationRunLoop> logger, IConversationRetention retention,
-    AppLinkPairingService pairing)
+    AppLinkPairingService pairing, WaitingToolReader waitingTools)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -81,7 +81,7 @@ public sealed class OrchestrationRunLoop(
             var catalog = await mcp.GetCatalogAsync(McpClientCatalogMode.Refresh, token);
             var apps = KnownAppConnections.From(await connections.ListAsync(token));
             var llm = await llms.ResolveForTaskAsync(RatioLlmTaskKeys.Orchestration, token);
-            var notices = ConnectionNotices.Of(catalog, apps).ToList();
+            var notices = ConnectionNotices.Of(catalog, apps, await waitingTools.ReadAsync(catalog, token)).ToList();
             if (llm is null)
             {
                 notices.Add(new ConnectionNotice(ConnectionNoticeKind.NoModel, string.Empty));
@@ -96,7 +96,8 @@ public sealed class OrchestrationRunLoop(
             state.Prepare(
                 toolset,
                 OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock, toolset.OffersSearch,
-                    PromptDay.Of(state.StartedUtc, clock.LocalTimeZone), state.OwnerSegments.Any(segment => segment.Heard), toolset.OffersWarnings), notices, selected.ActiveItems,
+                    PromptDay.Of(state.StartedUtc, clock.LocalTimeZone), state.OwnerSegments.Any(segment => segment.Heard), toolset.OffersWarnings,
+                    ConnectionNotices.WeatherWaits(notices, apps)), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped,
                 (selected.ActionTexts ?? ActionPromptTexts.None) with
                 {
@@ -573,10 +574,12 @@ public sealed class OrchestrationRunLoop(
         await actions.ReturnedAsync(state, attempt, name, result);
         if (result is { Outcome: McpClientCallOutcome.RequiresConfirmation, Pending: { } pending })
         {
+            var plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments, state.Toolset.Searches(name), state.Toolset.ReadsWarnings(name));
             state.AddPending(PendingConfirmationView.Of(pending) with
             {
                 EarlierCallMayHaveRun = state.HadUnknownOutcome(pending.ConnectionName, pending.ToolName),
-                Plain = ConfirmationPlains.Of(state.Toolset.OfDictor(name), pending.ToolName, pending.Arguments, state.Toolset.Searches(name), state.Toolset.ReadsWarnings(name)),
+                Plain = plain,
+                AllowedInFrame = plain?.Template == ConfirmationTemplate.VisusSearch && state.Toolset.SearchesOwn(name),
                 Sources = state.Sources(),
                 Reads = state.Toolset.Reads(name),
             });

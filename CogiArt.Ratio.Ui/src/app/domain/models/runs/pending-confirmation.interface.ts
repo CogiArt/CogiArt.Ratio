@@ -15,4 +15,5 @@ export interface PendingConfirmation {
   reads?: boolean;
   plain?: ConfirmationPlain | null;
   sources?: CardSources | null;
+  allowedInFrame?: boolean;
 }

@@ -53,6 +53,8 @@ export class SettingsPageComponent {
   /** Inside a frame around several apps the house's shared page carries the recognition settings and the name list, once. */
   protected readonly framed = inject(KC_FRAME_OUTSIDE, { optional: true }) !== null;
   readonly section = input<SettingsSection | null, string | null | undefined>(null, { transform: toSettingsSection });
+  /** The connection whose tools open by themselves, by the query parameter connection of the route. */
+  readonly connection = input<string | undefined>(undefined);
   protected readonly role = KcBarRole.CONDUCT;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toolsFold = viewChild<KcSectionHeaderComponent>('toolsFold');

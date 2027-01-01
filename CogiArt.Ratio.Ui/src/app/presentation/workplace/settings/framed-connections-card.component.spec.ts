@@ -26,10 +26,12 @@ describe('the connections card inside a frame', () => {
   };
   /** A browser takes the focus from a button that gets disabled; the test environment does not. */
   const loseFocus = (): void => (document.activeElement as HTMLElement).blur();
-  const connection = (enabled: boolean): unknown => [{ id: 'c1', name: 'Calendar', enabled, lastStatus: 'Ok' }];
+  const connection = (enabled: boolean, changed = 0): unknown => [
+    { id: 'c1', name: 'Calendar', enabled, lastStatus: 'Ok', toolCounts: { new: 0, changed } },
+  ];
   const tools = [{ id: 't1', name: 'list_events', title: null, policy: 'Allowed' }];
 
-  const render = (enabled: boolean): void => {
+  const render = (enabled: boolean, changed = 0): void => {
     TestBed.configureTestingModule({ imports: [FramedConnectionsCardComponent], providers: [...ratioTestProviders()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', texts);
@@ -38,7 +40,7 @@ describe('the connections card inside a frame', () => {
     document.body.append(element());
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    answer('GET', '/mcp-client/connections', connection(enabled));
+    answer('GET', '/mcp-client/connections', connection(enabled, changed));
   };
 
   afterEach(() => element().remove());
@@ -101,6 +103,19 @@ describe('the connections card inside a frame', () => {
 
     expect(element().querySelector(button)).toBeNull();
     expect(document.activeElement).toBe(element().querySelector('.connection-tools'));
+  });
+
+  it('says in the card which tool waits, and only then', () => {
+    render(true, 1);
+
+    answer('GET', '/c1/tools', [
+      { id: 't2', name: 'get_weather', title: null, state: 'Changed', policy: 'Allowed' },
+      { id: 't3', name: 'old_tool', title: null, state: 'Changed', policy: 'Off' },
+    ]);
+
+    const said = element().querySelector('.connection-waiting')!.textContent;
+    expect(said).toContain('The weather of Calendar waits for you to accept it.');
+    expect(said).not.toContain('old_tool');
   });
 
   it('leaves the focus where the owner put it during a check', () => {
@@ -208,8 +223,8 @@ describe('the connections card inside a frame', () => {
   });
 
   const two = [
-    { id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok' },
-    { id: 'c2', name: 'Notebook', enabled: true, lastStatus: 'Ok' },
+    { id: 'c1', name: 'Calendar', enabled: true, lastStatus: 'Ok', toolCounts: { new: 0, changed: 0 } },
+    { id: 'c2', name: 'Notebook', enabled: true, lastStatus: 'Ok', toolCounts: { new: 0, changed: 0 } },
   ];
   /** A scrolling area around the card (with one that only may scroll in between), and a tools command of the second connection whose place the given layout decides. */
   const placed = (top: () => number): HTMLElement => {

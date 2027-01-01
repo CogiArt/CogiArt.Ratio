@@ -15,14 +15,15 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="mcp">The library's McpClient area of the current owner</param>
 /// <param name="connections">The library's connection list</param>
 /// <param name="llms">The library's model resolution</param>
-public sealed class ReadinessReader(IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms)
+/// <param name="waitingTools">Names the tools that wait for the owner</param>
+public sealed class ReadinessReader(IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, WaitingToolReader waitingTools)
 {
     /// <param name="cancellationToken">The request's cancellation</param>
     public async Task<ReadinessView> ReadAsync(CancellationToken cancellationToken)
     {
         var catalog = await mcp.GetCatalogAsync(McpClientCatalogMode.Stored, cancellationToken);
         var apps = KnownAppConnections.From(await connections.ListAsync(cancellationToken));
-        var notices = ConnectionNotices.Of(catalog, apps).ToList();
+        var notices = ConnectionNotices.Of(catalog, apps, await waitingTools.ReadAsync(catalog, cancellationToken)).ToList();
         if (await llms.ResolveForTaskAsync(RatioLlmTaskKeys.Orchestration, cancellationToken) is null)
         {
             notices.Add(new ConnectionNotice(ConnectionNoticeKind.NoModel, string.Empty));

@@ -36,10 +36,12 @@ public static class OrchestrationSystemPrompt
     /// <param name="today">The day of the owner's newest message as <see cref="PromptDay"/> writes it (empty: no line)</param>
     /// <param name="heard">True when the owner's newest message holds a spoken sentence sent without being seen</param>
     /// <param name="offersWarnings">True when the run may read the official warnings in Visus</param>
+    /// <param name="weatherWaits">True when the weather of Visus waits for the owner (<see cref="ConnectionNotices.WeatherWaits"/>)</param>
     public static string Build(
         McpClientCatalog catalog, IReadOnlyList<ConnectionNotice> notices, IReadOnlyList<string> memoryTexts, string selectedBlock,
         bool historyCut = false, string skillsBlock = "", bool offersWeather = false, string ownerDetails = "",
-        string factsBlock = "", bool offersSearch = false, string today = "", bool heard = false, bool offersWarnings = false)
+        string factsBlock = "", bool offersSearch = false, string today = "", bool heard = false, bool offersWarnings = false,
+        bool weatherWaits = false)
     {
         var text = new StringBuilder()
             .AppendLine(OrchestrationTexts.Role)
@@ -102,6 +104,11 @@ public static class OrchestrationSystemPrompt
         else
         {
             AppendConnections(text, catalog, notices);
+        }
+
+        if (weatherWaits)
+        {
+            text.AppendLine().AppendLine(OrchestrationTexts.WeatherWaits);
         }
 
         if (today.Length > 0)

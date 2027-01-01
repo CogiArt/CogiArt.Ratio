@@ -31,6 +31,7 @@
  * @param errorKey - The i18n key of the last failure, or null
  * @param memoryRevision - Counts up when the memory may hold new suggestions: a memory pass ended, a memory part was read again (also after a refused card) or runs from elsewhere came in
  */
+import { FRESH_SIGN_IN_HEADER, OWN_PAGE_VALUE } from '@cogiart/common/auth';
 import { HttpErrorResponse } from '@angular/common/http';
 import { KcShellHostService } from '@cogiart/common/core';
 import { KC_FRAME_OUTSIDE, KcFrameOutside } from '@cogiart/common/frame/outside';
@@ -70,6 +71,9 @@ import { runErrorKey, waitingRunIdOf } from './run-error-key.helper';
 import { RunsService } from './runs.service';
 
 const isMissing = (error: unknown): boolean => error instanceof HttpErrorResponse && error.status === HTTP_NOT_FOUND;
+/** The server takes this only on its own page; other refusals, like that of a recovery session, open no window. */
+const isOwnPageRefusal = (error: unknown): boolean =>
+  error instanceof HttpErrorResponse && error.headers.get(FRESH_SIGN_IN_HEADER) === OWN_PAGE_VALUE;
 const isSettled = (run: RunView): boolean => run.status !== WORKING && run.status !== AWAITING_CONFIRMATION;
 
 const isPassOver = (run: RunView): boolean =>
@@ -226,7 +230,7 @@ export class RunConversationService {
     this.deciding.set(true);
     this.decidingRunId = run.id;
     this.errorKey.set(null);
-    if (decision === APPROVE && this.outside !== null) {
+    if (decision === APPROVE && this.outside !== null && !pending.allowedInFrame) {
       this.askInOwnWindow(this.outside, run, pending);
       return;
     }
@@ -242,6 +246,12 @@ export class RunConversationService {
           this.pollWhileWorking(view);
         },
         error: (error: unknown) => {
+          // The server did not take the yes from this page after all: the own window asks, as for every other tool.
+          if (decision === APPROVE && this.outside !== null && isOwnPageRefusal(error)) {
+            this.askInOwnWindow(this.outside, run, pending);
+            return;
+          }
+
           this.errorKey.set(this.errorKeyOf(error));
           this.decided();
           this.resync(run.id);

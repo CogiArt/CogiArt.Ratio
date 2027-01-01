@@ -16,7 +16,9 @@ public static class ConnectionNotices
     /// <summary>The notices; a missing Visus gives none, because it is connected on the server and not in the settings the notice points to.</summary>
     /// <param name="catalog">The library's catalogue of this owner</param>
     /// <param name="apps">Which connection is which known app</param>
-    public static IReadOnlyList<ConnectionNotice> Of(McpClientCatalog catalog, KnownAppConnections apps)
+    /// <param name="waiting">The waiting tools by connection, of <see cref="WaitingToolReader"/>; null names none</param>
+    public static IReadOnlyList<ConnectionNotice> Of(
+        McpClientCatalog catalog, KnownAppConnections apps, IReadOnlyDictionary<Guid, IReadOnlyList<WaitingTool>>? waiting = null)
     {
         var notices = RatioKnownApps.All
             .Where(app => app.Name != RatioKnownApps.Visus)
@@ -27,12 +29,22 @@ public static class ConnectionNotices
         {
             if (Notice(connection) is { } kind)
             {
-                notices.Add(new ConnectionNotice(kind, connection.Name));
+                notices.Add(kind == ConnectionNoticeKind.ToolsAwaitReview
+                    && waiting?.GetValueOrDefault(connection.ConnectionId) is { Count: > 0 } tools
+                        ? new ConnectionNotice(kind, connection.Name, tools, connection.ConnectionId)
+                        : new ConnectionNotice(kind, connection.Name));
             }
         }
 
         return notices;
     }
+
+    /// <summary>True when the weather of a Visus connection waits for the owner, so the run has none although Visus is connected.</summary>
+    /// <param name="notices">The notices</param>
+    /// <param name="apps">Which connection is which known app</param>
+    public static bool WeatherWaits(IEnumerable<ConnectionNotice> notices, KnownAppConnections apps) =>
+        notices.Any(notice => notice.ConnectionId is { } id && apps.AppOf(id) == RatioKnownApps.Visus
+            && notice.Tools!.Any(tool => tool.Name == VisusConnection.GetWeather));
 
     private static ConnectionNoticeKind? Notice(McpClientConnectionState connection)
     {
