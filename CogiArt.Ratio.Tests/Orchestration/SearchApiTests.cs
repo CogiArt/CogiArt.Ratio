@@ -263,6 +263,44 @@ public class SearchApiTests
         bed.Arguments.ToArray().ShouldBe(setupMadeAsVisus ? [Words] : []);
     }
 
+    [TestCase("byHand", HttpStatusCode.Forbidden)]
+    [TestCase("twice", HttpStatusCode.NotFound)]
+    [TestCase("unknown", HttpStatusCode.NotFound)]
+    public async Task A_yes_from_a_shared_page_that_must_not_run_sends_nothing_more(string what, HttpStatusCode expected)
+    {
+        await using var bed = await StartAsync(Results, frameOrigin: FrameOrigin);
+        var key = $"{VisusConnection.App}__{Tool}";
+        await using (var context = TestDatabase.CreateContext())
+        {
+            await context.Set<McpClientConnection>().ExecuteUpdateAsync(set => set.SetProperty(connection => connection.Key, VisusConnection.App));
+            if (what == "byHand")
+            {
+                await context.Set<McpClientConnection>()
+                    .ExecuteUpdateAsync(set => set.SetProperty(connection => connection.SetupBaseUrl, "https://elsewhere.example/mcp"));
+            }
+        }
+
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Call(key, new { query = Words }));
+        bed.Llm.Steps.Enqueue(_ => ScriptedLlm.Text("Done."));
+        var run = await bed.RunAsync("Search");
+        var pending = what == "unknown" ? Guid.NewGuid() : run.GetProperty("pending")[0].GetProperty("id").GetGuid();
+        var route = $"/api/runs/{run.GetProperty("id").GetGuid()}/confirmations/{pending}";
+        bed.Client.DefaultRequestHeaders.Remove(HeaderNames.Origin);
+        bed.Client.DefaultRequestHeaders.Add(HeaderNames.Origin, FrameOrigin);
+        if (what == "twice")
+        {
+            (await bed.Client.PostAsJsonAsync(route, new { decision = "Approve" })).StatusCode.ShouldBe(HttpStatusCode.OK);
+            await bed.IdleAsync();
+        }
+
+        var sent = bed.Arguments.Count;
+        var answer = await bed.Client.PostAsJsonAsync(route, new { decision = "Approve" });
+        await bed.IdleAsync();
+
+        answer.StatusCode.ShouldBe(expected);
+        bed.Arguments.Count.ShouldBe(sent);
+    }
+
     [TestCase("invalidQuery")]
     [TestCase("invalidInput")]
     public async Task Words_the_app_refuses_get_their_line(string code)

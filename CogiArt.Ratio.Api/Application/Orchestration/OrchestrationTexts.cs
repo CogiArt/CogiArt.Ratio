@@ -124,7 +124,7 @@ public static class OrchestrationTexts
         "This search was not asked for: the words hold a name placeholder. Put them anew without any placeholder.";
 
     public const string WeatherWaits =
-        "The weather tool of Visus is connected but waits for the owner's acceptance under Connected apps (German: «Verbundene Apps»), so " +
+        "The weather tool of Visus is connected but waits for the owner to accept it under Connected apps (German: «Verbundene Apps», button «Freigeben»), so " +
         "you have no forecast. For a question about the weather say exactly that in one sentence. Do not search the internet for the " +
         "weather instead and give no forecast. This replaces what is said above about Visus not being connected.";
 

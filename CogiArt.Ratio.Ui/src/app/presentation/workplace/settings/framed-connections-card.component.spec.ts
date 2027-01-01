@@ -114,7 +114,7 @@ describe('the connections card inside a frame', () => {
     ]);
 
     const said = element().querySelector('.connection-waiting')!.textContent;
-    expect(said).toContain('The weather tool of Calendar waits for your approval.');
+    expect(said).toContain('The weather of Calendar waits for you to accept it.');
     expect(said).not.toContain('old_tool');
   });
 

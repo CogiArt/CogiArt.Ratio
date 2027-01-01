@@ -90,11 +90,16 @@ public sealed partial class OwnerConfirmationEndpoint(
         ILogger<OrchestrationService> logger, CancellationToken cancellationToken)
     {
         var input = await BoundedJsonBody.ReadAsync<ConfirmationInput>(http.Request, json.Value.SerializerOptions, cancellationToken);
-        if (input?.Decision != ConfirmationDecision.Decline && KcOwnPage.IsElsewhere(http)
-            && !(input?.Decision == ConfirmationDecision.Approve
-                && await AllowedInFrameAsync(orchestration, runId, pendingId, cancellationToken)))
+        if (input?.Decision != ConfirmationDecision.Decline && KcOwnPage.IsElsewhere(http))
         {
-            return RunEndpointConventions.OwnPage(http);
+            var allowed = input?.Decision == ConfirmationDecision.Approve
+                ? await AllowedInFrameAsync(orchestration, runId, pendingId, cancellationToken)
+                : false;
+            if (allowed != true)
+            {
+                // A question that no longer waits gets the usual answer: the own page would have nothing to show either.
+                return allowed is null ? RunEndpointConventions.Refused(OrchestrationRefusal.NotFound) : RunEndpointConventions.OwnPage(http);
+            }
         }
 
         if (input?.Decision is not { } decision)
@@ -125,10 +130,12 @@ public sealed partial class OwnerConfirmationEndpoint(
         }
     }
 
-    private static async Task<bool> AllowedInFrameAsync(
+    /// <returns>Whether the waiting question is stored as allowed there; null where no such question waits</returns>
+    private static async Task<bool?> AllowedInFrameAsync(
         OrchestrationService orchestration, Guid runId, Guid pendingId, CancellationToken cancellationToken) =>
         await orchestration.FindAsync(runId, 0, withMemory: false, cancellationToken) is { Status: OrchestrationRunStatus.AwaitingConfirmation } run
-        && run.Pending.Any(waiting => waiting.Id == pendingId && waiting.AllowedInFrame);
+            ? run.Pending.FirstOrDefault(waiting => waiting.Id == pendingId)?.AllowedInFrame
+            : null;
 
     private static async Task<OwnerDecisionOutcome> RunDecisionAsync(
         OrchestrationDecisionLease lease, bool approved, ILogger<OrchestrationService> logger)

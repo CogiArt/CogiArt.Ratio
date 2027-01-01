@@ -1,5 +1,9 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { Component, input } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, RouterOutlet, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { KC_CONFIRM_PAGE_PATH, KcConfirmPageComponent } from '@cogiart/common/confirm';
 import { KcHouseReturnComponent } from '@cogiart/common/house-return';
 import { signedInGuard } from './application/session/signed-in.guard';
@@ -8,6 +12,15 @@ import { AppPaths } from './domain/constants/app-paths.constants';
 import { KC_CONFIRM_SIGN_IN_PAGE } from '@cogiart/common/confirm';
 import { appConfig } from './app.config';
 import { LOGIN_URL } from './domain/constants/app-paths.constants';
+
+@Component({ selector: 'ratio-shell-stub', imports: [RouterOutlet], template: '<router-outlet />' })
+class ShellStubComponent {}
+
+@Component({ selector: 'ratio-settings-stub', template: '{{ section() }} {{ connection() }}' })
+class SettingsStubComponent {
+  readonly section = input<string>();
+  readonly connection = input<string>();
+}
 
 describe('routes', () => {
   it('answers /from-house first, at once and without a guard', () => {
@@ -34,6 +47,18 @@ describe('routes', () => {
 
   it.each([AppPaths.RATIO, AppPaths.MEMORY, AppPaths.PROFILE, AppPaths.SETTINGS])('keeps the address /%s', (path) => {
     expect(inShell.some((route) => route.path === path)).toBe(true);
+  });
+
+  it('brings section and connection of a direct call to the settings through the shell that loads on demand', async () => {
+    const settings = inShell.find((route) => route.path === AppPaths.SETTINGS)!;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '', component: ShellStubComponent, children: [{ ...settings, canDeactivate: [], loadComponent: async () => SettingsStubComponent }] }], withComponentInputBinding()),
+      ],
+    });
+    const harness = await RouterTestingHarness.create('/settings?section=mcp-client&connection=c1');
+
+    expect(harness.routeNativeElement?.textContent).toBe('mcp-client c1');
   });
 
   it('names the sign-in page to the confirmation page', () => {
