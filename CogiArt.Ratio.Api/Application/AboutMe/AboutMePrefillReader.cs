@@ -40,10 +40,11 @@ public static partial class AboutMePrefillReader
         "Nichts", "Niemand", "Privat", "Geheim", "Kein", "Keine", "Keinen", "Moment", "Nee", "Herrn", "Überspringen",
     };
 
-    // Answers that avoid the question: no bare name and no town, though «Nenn mich Jo» stays a name.
+    // Answers that avoid the question, or a word for an earlier home or the work place: no bare name and no town, though «Nenn mich Jo» stays a name.
     private static readonly HashSet<string> Evasive = new(StringComparer.OrdinalIgnoreCase)
     {
         "Nö", "Jo", "Sicher", "Vielleicht", "Nix", "Irgendwo", "Hier", "Daheim", "Unterschiedlich",
+        "Früher", "Vorher", "Zuletzt", "Ehemals", "Damals", "Bisher", "Büro", "Firma", "Arbeit",
     };
 
     /// <param name="messages">The messages of the conversation, oldest first</param>

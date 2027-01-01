@@ -145,6 +145,9 @@ public class AboutMeStreetTests
     [TestCase("Meine Mutter wohnt an der Musterstrasse 7.")]
     [TestCase("Früher wohnte ich an der Musterstrasse 7.")]
     [TestCase("Musterstrasse 7 oder Musterweg 9")]
+    [TestCase("Früher am Lindenweg 4")]
+    [TestCase("Zuletzt am Lindenweg 4")]
+    [TestCase("Im Büro an der Musterstrasse 4")]
     public void In_doubt_there_is_no_street(string answer)
     {
         Read(Assistant(TownQuestion), Owner(answer)).Street.ShouldBeNull();
