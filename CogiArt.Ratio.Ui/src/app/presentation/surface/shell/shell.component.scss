@@ -18,6 +18,10 @@
   overflow-y: auto;
 }
 
+.notices-toggle {
+  display: none;
+}
+
 // On a phone the list of the conversations and the notices above it are one page, and the frame's main area scrolls it.
 @media (max-width: layout.$narrow-breakpoint) {
   .shell-main-list {
@@ -29,7 +33,39 @@
     max-height: none;
   }
 
-  // The log of an open conversation follows its end by itself, so it stays the one scroll area, and the notices above it are short.
+  // The log of an open conversation follows its end by itself, so it stays the one scroll area: the notices above it are one line
+  // until the owner unfolds them, and short then. Without a notice the element is empty and the line is gone.
+  .notices-toggle:has(+ kc-owner-notices:not(:empty)) {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: space-between;
+    margin-bottom: var(--spaceSm);
+
+    &,
+    &:hover:not(:disabled),
+    &:focus:not(:disabled) {
+      background-color: var(--alertWarningBackground);
+      color: var(--alertWarningText);
+      border-color: var(--alertWarningBorder);
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--alertWarningText);
+    }
+
+    &::after {
+      content: "▾" / "";
+    }
+
+    &[aria-expanded="true"]::after {
+      content: "▴" / "";
+    }
+  }
+
+  .notices-toggle[aria-expanded="false"] + kc-owner-notices {
+    display: none;
+  }
+
   .shell-main-fill:not(.shell-main-list) > kc-owner-notices {
     font-size: var(--fontSizeSmall);
 
