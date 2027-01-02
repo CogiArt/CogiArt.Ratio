@@ -176,7 +176,8 @@ public class WeatherApiTests
         var prompt = bed.Llm.Requests[0].SystemPrompt;
         prompt.ShouldContain(InstructionMark);
         prompt.ShouldContain("whole day");
-        prompt.ShouldContain("take none from the conversation");
+        prompt.ShouldContain("ask in the conversation where the owner lives");
+        prompt.ShouldContain("never give the values of this one as if they were for that place");
     }
 
     private static async Task<OrchestrationTestBed> StartAsync(
