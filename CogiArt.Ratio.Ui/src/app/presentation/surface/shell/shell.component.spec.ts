@@ -1,5 +1,7 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -175,6 +177,31 @@ describe('ShellComponent', () => {
       expect(app.router.url.startsWith('/login')).toBe(true);
       expect(app.element.querySelector('kc-sign-in-card')).not.toBeNull();
       expect(channel.announceSignedOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('scrolls the list of the conversations as one page on a phone, without a scroll area for the notices', async () => {
+      const app = await signedIn();
+      const area = app.element.querySelector('#ratio-shell-content') as HTMLElement;
+      const styles = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.scss'), 'utf8');
+
+      expect(area.classList.contains('shell-main-list')).toBe(true);
+      expect(styles).toMatch(
+        /@media \(max-width: layout\.\$narrow-breakpoint\) \{\s*\.shell-main-list \{\s*height: auto;\s*overflow: visible;\s*\}\s*\.shell-main-list > kc-owner-notices \{\s*max-height: none;/,
+      );
+    });
+
+    it('keeps the notices above an open conversation short on a phone, so they need no scroll area of their own', () => {
+      const styles = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.scss'), 'utf8');
+
+      expect(styles).toMatch(
+        /\.shell-main-fill:not\(\.shell-main-list\) > kc-owner-notices \{\s*font-size: var\(--fontSizeSmall\);\s*::ng-deep \.alert \{\s*gap: var\(--spaceSm\);\s*margin-bottom: var\(--spaceSm\);\s*padding: var\(--spaceSm\) var\(--spaceMd\);/,
+      );
+    });
+
+    it('links the source code of exactly the running build', () => {
+      const shell = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.ts'), 'utf8');
+
+      expect(shell).toContain('href: toSourceCodeUrl(BUILD_INFO_VALUE.buildKey)');
     });
 
     it('lets the main page fill the area and the other pages scroll in padded area', async () => {

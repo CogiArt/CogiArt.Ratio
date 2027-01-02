@@ -26,7 +26,7 @@
   (signOutSelected)="signOut()"
   [barSpace]="!hosted()"
 >
-  <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()">
+  <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()" [class.shell-main-list]="onMainPage() && view() === 'list'">
     <kc-owner-notices />
     <ratio-main-page
       [visible]="onMainPage()"

@@ -1,3 +1,5 @@
+@use "../layout";
+
 .shell-main {
   position: relative;
   min-width: 0;
@@ -14,4 +16,27 @@
   flex: 0 0 auto;
   max-height: 50%;
   overflow-y: auto;
+}
+
+// On a phone the list of the conversations and the notices above it are one page, and the frame's main area scrolls it.
+@media (max-width: layout.$narrow-breakpoint) {
+  .shell-main-list {
+    height: auto;
+    overflow: visible;
+  }
+
+  .shell-main-list > kc-owner-notices {
+    max-height: none;
+  }
+
+  // The log of an open conversation follows its end by itself, so it stays the one scroll area, and the notices above it are short.
+  .shell-main-fill:not(.shell-main-list) > kc-owner-notices {
+    font-size: var(--fontSizeSmall);
+
+    ::ng-deep .alert {
+      gap: var(--spaceSm);
+      margin-bottom: var(--spaceSm);
+      padding: var(--spaceSm) var(--spaceMd);
+    }
+  }
 }
