@@ -13,7 +13,7 @@ namespace CogiArt.Ratio.Api.Application.Masking;
 
 /// <summary>
 /// Ratio's own values for the library's masking: the name of the profile, the name to be called from the house, then the names and
-/// postal codes the owner said in the kept conversations or in an entry of the memory about the name. The order is fixed, so a new value
+/// postal codes the owner said in the kept conversations or in an entry of the memory about the name or the town. The order is fixed, so a new value
 /// comes last. While the house does not answer, the last name it gave counts; when it never answered, the values are not known and no
 /// request leaves. A memory that cannot be read is not sent either, so the entries read last are enough then.
 /// </summary>
@@ -23,7 +23,7 @@ namespace CogiArt.Ratio.Api.Application.Masking;
 public sealed class RatioMaskValues(IServiceScopeFactory scopes, OrchestrationRunStore runs, ILogger<RatioMaskValues> logger) : ILlmMaskValueSource
 {
     private volatile IReadOnlyList<string>? _callName;
-    private volatile IReadOnlyList<string> _remembered = [];
+    private volatile IReadOnlyList<LlmMaskValue> _remembered = [];
 
     public async ValueTask<IReadOnlyList<LlmMaskValue>?> ReadAsync(CancellationToken cancellationToken)
     {
@@ -48,7 +48,8 @@ public sealed class RatioMaskValues(IServiceScopeFactory scopes, OrchestrationRu
             .GroupBy(run => run.ConversationId)
             .SelectMany(conversation => HeardOwnerValues.Read(ConversationWords.Messages(conversation.ToList())));
         var remembered = await RememberedAsync(services, ownerId, cancellationToken);
-        return names.Where(name => name.Length > 0).Concat(remembered).Select(name => new LlmMaskValue(LlmMaskKind.Name, name))
+        return names.Where(name => name.Length > 0).Select(name => new LlmMaskValue(LlmMaskKind.Name, name))
+            .Concat(remembered)
             .Concat(heard)
             .Distinct()
             .ToList();
@@ -66,18 +67,22 @@ public sealed class RatioMaskValues(IServiceScopeFactory scopes, OrchestrationRu
         return _callName;
     }
 
-    private async Task<IReadOnlyList<string>> RememberedAsync(IServiceProvider services, int ownerId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<LlmMaskValue>> RememberedAsync(IServiceProvider services, int ownerId, CancellationToken cancellationToken)
     {
         try
         {
             var active = await services.GetRequiredService<IMemoryStore>().ActiveItemsAsync(ownerId, cancellationToken);
-            _remembered = active.Where(item => item.AboutField == AboutOwnerField.Name)
-                .SelectMany(item => HeardOwnerValues.NamesInAnswer(item.OriginQuote))
-                .ToList();
+            _remembered = active.SelectMany(item => item.AboutField switch
+            {
+                AboutOwnerField.Name => HeardOwnerValues.NamesInAnswer(item.OriginQuote).Select(name => new LlmMaskValue(LlmMaskKind.Name, name)),
+                AboutOwnerField.Town => new[] { item.OriginQuote, item.Text }.SelectMany(HeardOwnerValues.PostalCodes)
+                    .Select(code => new LlmMaskValue(LlmMaskKind.Address, code)),
+                _ => [],
+            }).ToList();
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning("The entries about the name could not be read for the masking ({ExceptionType})", exception.GetType().Name);
+            logger.LogWarning("The entries about the name and the town could not be read for the masking ({ExceptionType})", exception.GetType().Name);
         }
 
         return _remembered;

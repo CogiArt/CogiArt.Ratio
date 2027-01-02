@@ -178,6 +178,27 @@ public partial class CloudModelMaskingApiTests
         _model.AllSent.ShouldNotContain("Zzanna");
     }
 
+    [TestCase("3999 Bern", "Lives in Bern.", "Wo liegt 3999 Bern?")]
+    [TestCase("in Bern", "Home town: 3999 Bern", "Hallo")]
+    public async Task A_postal_code_kept_in_the_memory_counts_without_its_conversation(string quote, string text, string message)
+    {
+        await using var bed = await StartAsync(connectPeer: false);
+        await using (var context = TestDatabase.CreateContext())
+        {
+            context.Add(new MemoryItem
+            {
+                Id = Guid.NewGuid(), OwnerId = SingleOwnerId.OwnerId, Kind = MemoryKind.Preference, Text = text, OriginQuote = quote,
+                Status = MemoryItemStatus.Active, IsOwnerFact = true, AboutField = AboutOwnerField.Town, CreatedUtc = DateTime.UtcNow, ChangedUtc = DateTime.UtcNow, ReviewUtc = DateTime.UtcNow.AddDays(1),
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await bed.RunAsync(message);
+
+        _model.AllSent.ShouldContain("XADDR-0001 Bern");
+        _model.AllSent.ShouldNotContain("3999");
+    }
+
     private async Task<OrchestrationTestBed> StartAsync(bool connectPeer)
     {
         var bed = await OrchestrationTestBed.StartAsync(connectPeer: connectPeer, services: services =>

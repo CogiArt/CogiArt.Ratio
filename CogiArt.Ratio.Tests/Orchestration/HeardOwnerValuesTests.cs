@@ -30,6 +30,69 @@ public class HeardOwnerValuesTests
     public void The_answer_to_the_question_gives_the_name(string answer, string name) =>
         Values(NameQuestion, answer).ShouldBe([(LlmMaskKind.Name, name)]);
 
+    [TestCase("Ich heisse Dr. Zzanna Muster", "Zzanna Muster")]
+    [TestCase("Prof. Dr. Zzanna Muster", "Zzanna Muster")]
+    [TestCase("Dr. med. Zzanna Muster", "Zzanna Muster")]
+    [TestCase("Frau Muster", "Muster")]
+    [TestCase("Ich bin Herr Muster", "Muster")]
+    [TestCase("Mein Name ist Dr.-Ing. Zzanna Muster", "Zzanna Muster")]
+    [TestCase("lic. iur. Zzanna Muster", "Zzanna Muster")]
+    [TestCase("I'm Mrs. Muster", "Muster")]
+    [TestCase("Je m’appelle Mme Muster", "Muster")]
+    [TestCase("Mi chiamo dott.ssa Zzanna Muster", "Zzanna Muster")]
+    public void A_title_is_no_part_of_the_name(string answer, string name) => Values(NameQuestion, answer).ShouldBe([(LlmMaskKind.Name, name)]);
+
+    [TestCase("Du kannst mich Zzanna nennen", "Zzanna")]
+    [TestCase("Du darfst mich ruhig Zzanna nennen.", "Zzanna")]
+    [TestCase("Du darfst Zzanna zu mir sagen", "Zzanna")]
+    [TestCase("Du kannst Zzanna sagen", "Zzanna")]
+    [TestCase("Sag Zzanna zu mir", "Zzanna")]
+    [TestCase("Sag einfach «Zzanna» zu mir", "Zzanna")]
+    [TestCase("Ich heisse übrigens Zzanna", "Zzanna")]
+    [TestCase("Ich heisse eigentlich Zzanna Muster", "Zzanna Muster")]
+    [TestCase("You can call me Zzanna", "Zzanna")]
+    [TestCase("My name is actually Zzanna", "Zzanna")]
+    [TestCase("You can say Zzanna to me", "Zzanna")]
+    [TestCase("Tu peux m’appeler Zzanna", "Zzanna")]
+    [TestCase("Je m’appelle d’ailleurs Zzanna", "Zzanna")]
+    [TestCase("Puoi chiamarmi Zzanna", "Zzanna")]
+    [TestCase("Mi chiamo comunque Zzanna", "Zzanna")]
+    [TestCase("ich heisse zzanna", "zzanna")]
+    [TestCase("nenn mich bitte zzanna und duze mich", "zzanna")]
+    [TestCase("my name is zzanna.", "zzanna")]
+    [TestCase("Hallo, ich bin Zzanna", "Zzanna")]
+    [TestCase("Hi Ratio, I'm Zzanna. What is on today?", "Zzanna")]
+    [TestCase("Ich bin Dr. Zzanna Muster", "Zzanna Muster")]
+    [TestCase("ich heisse frei", "Frei")]
+    public void A_name_counts_without_the_question_in_every_usual_form(string said, string name) =>
+        Values("Womit kann ich helfen?", said).ShouldBe([(LlmMaskKind.Name, name)]);
+
+    [Test]
+    public void A_small_full_name_counts_as_written_and_with_capitals() =>
+        Values("Womit kann ich helfen?", "ich heisse zzanna muster").ShouldBe([(LlmMaskKind.Name, "Zzanna Muster"), (LlmMaskKind.Name, "zzanna muster")]);
+
+    [TestCase("Ich bin Rentner")]
+    [TestCase("Ich bin Zzanna und müde")]
+    [TestCase("Hallo, ich bin Rentner")]
+    [TestCase("Hallo, ich bin müde")]
+    [TestCase("Nenn mich so")]
+    [TestCase("call me later")]
+    [TestCase("ich heisse nicht so")]
+    [TestCase("Sag mir, was heute läuft")]
+    [TestCase("Kannst du Zzanna sagen, dass ich komme?")]
+    public void Without_the_question_a_state_or_a_doubt_gives_no_name(string said) => Values("Womit kann ich helfen?", said).ShouldBeEmpty();
+
+    [TestCase("Ich bin Rentner")]
+    [TestCase("Rentnerin.")]
+    [TestCase("weiter")]
+    [TestCase("später")]
+    [TestCase("Herr Dr.")]
+    public void A_state_a_title_or_an_evasion_is_no_answer_to_the_question(string answer) => Values(NameQuestion, answer).ShouldBeEmpty();
+
+    [TestCase("zzanna")]
+    [TestCase("einfach zzanna bitte")]
+    public void A_small_answer_counts(string answer) => Values(NameQuestion, answer).ShouldBe([(LlmMaskKind.Name, "zzanna")]);
+
     [TestCase("Zzanna. Nein, Zzanne.")]
     [TestCase("Zzanna oder Zzanne")]
     public void Every_name_of_an_answer_counts_also_one_taken_back(string answer) =>
