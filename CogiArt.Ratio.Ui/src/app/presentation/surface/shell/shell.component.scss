@@ -41,6 +41,18 @@
     justify-content: space-between;
     margin-bottom: var(--spaceSm);
 
+    &,
+    &:hover:not(:disabled),
+    &:focus:not(:disabled) {
+      background-color: var(--alertWarningBackground);
+      color: var(--alertWarningText);
+      border-color: var(--alertWarningBorder);
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--alertWarningText);
+    }
+
     &::after {
       content: "▾" / "";
     }

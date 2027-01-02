@@ -211,6 +211,9 @@ describe('ShellComponent', () => {
 
       expect(wide).toMatch(/\.notices-toggle \{\s*display: none;/);
       expect(narrow).toMatch(/\.notices-toggle:has\(\+ kc-owner-notices:not\(:empty\)\) \{\s*display: flex;/);
+      expect(narrow).toMatch(
+        /&,\s*&:hover:not\(:disabled\),\s*&:focus:not\(:disabled\) \{\s*background-color: var\(--alertWarningBackground\);\s*color: var\(--alertWarningText\);\s*border-color: var\(--alertWarningBorder\);/,
+      );
       expect(narrow).toMatch(/\.notices-toggle\[aria-expanded="false"\] \+ kc-owner-notices \{\s*display: none;/);
 
       await app.go('/settings');
