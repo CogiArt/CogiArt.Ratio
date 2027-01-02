@@ -199,6 +199,18 @@ public partial class CloudModelMaskingApiTests
         _model.AllSent.ShouldNotContain("3999");
     }
 
+    [Test]
+    public async Task The_postal_code_of_the_owner_stays_an_amount_and_a_year_where_it_is_one()
+    {
+        await using var bed = await StartAsync(connectPeer: false);
+        _model.Steps.Enqueue(RecordingCloudModel.Text(TownQuestion));
+        var first = await bed.RunAsync("Lerne mich kennen");
+
+        await bed.RunAsync("2000 Neuenburg. Rechne CHF 2000 und 2000.50 zusammen, im Jahr 2000 war es anders.", Id(first));
+
+        _model.AllSent.ShouldContain("XADDR-0001 Neuenburg. Rechne CHF 2000 und 2000.50 zusammen, im Jahr 2000 war es anders.");
+    }
+
     private async Task<OrchestrationTestBed> StartAsync(bool connectPeer)
     {
         var bed = await OrchestrationTestBed.StartAsync(connectPeer: connectPeer, services: services =>
