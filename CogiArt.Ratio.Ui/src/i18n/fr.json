@@ -632,7 +632,7 @@
   "ratio.warnings.source": "MétéoSuisse via MeteoAlarm",
   "ratio.warnings.stand": "État au {{time}}",
   "ratio.warnings.valid": "Valable du {{from}} au {{to}}",
-  "settings.speech.ai-correction.hint": "Après la reconnaissance, votre modèle par défaut corrige les erreurs d'écoute évidentes et les noms de la liste de noms. Pour cela, le texte reconnu est envoyé au modèle (jamais l'enregistrement). Chez un fournisseur payant, cela consomme votre crédit. Si le modèle ne répond pas dans les 3 secondes, le texte reconnu est conservé. Les noms de votre liste de noms partent lisibles.",
+  "settings.speech.ai-correction.hint": "Après la reconnaissance, votre modèle par défaut corrige les erreurs d’écoute évidentes et les noms de la liste de noms. Pour cela, le texte reconnu est envoyé au modèle (jamais l’enregistrement). Chez un fournisseur payant, cela consomme votre crédit. Si le modèle ne répond pas dans les 3 secondes, le texte reconnu est conservé. Les noms de votre liste de noms partent lisibles.",
   "settings.speech.cleanup.not-configured": "Aucun service local de lissage n’est configuré. Le service vocal de l’ordinateur sur lequel Ratio fonctionne se règle dans sa configuration.",
   "settings.speech.glossary.intro": "Ratio écrit correctement les noms après la reconnaissance vocale : ce qui figure ici comme erreur d’écoute est remplacé par le nom, uniquement comme mot entier. La liste reste sur l’ordinateur sur lequel Ratio fonctionne ; seule la correction par l’IA envoie les noms, avec le texte reconnu, au modèle de correction.",
   "settings.speech.glossary.mishearings-hint": "Séparez plusieurs entrées par des virgules, par exemple : Mira Bell, Mirabel",
