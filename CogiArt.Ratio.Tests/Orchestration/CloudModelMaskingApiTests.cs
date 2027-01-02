@@ -102,6 +102,26 @@ public partial class CloudModelMaskingApiTests
     }
 
     [Test]
+    public async Task A_job_id_that_ends_in_figures_alone_comes_back_whole_to_the_app()
+    {
+        const string JobId = "7f1c2d3e-4b5a-4c6d-8e7f-901234567890";
+        await using var bed = await StartAsync(connectPeer: true);
+        string? asked = null;
+        bed.Peer!.OnCall = request =>
+        {
+            asked = JsonSerializer.Serialize(request.Arguments);
+            return FakeAppPeer.Text($"{{\"jobId\":\"{JobId}\"}}");
+        };
+        _model.Steps.Enqueue(RecordingCloudModel.Call(OrchestrationTestBed.Key(FakeAppPeer.ListTool), new { filter = "open" }));
+        _model.Steps.Enqueue(RecordingCloudModel.Call(OrchestrationTestBed.Key(FakeAppPeer.ListTool), new { filter = "7f1c2d3e-4b5a-4c6d-8e7f-XREF-0001" }));
+        _model.Steps.Enqueue(RecordingCloudModel.Text("Fertig."));
+
+        await bed.RunAsync("Ist der Auftrag fertig?");
+
+        asked.ShouldNotBeNull().ShouldContain(JobId);
+    }
+
+    [Test]
     public async Task Ratios_own_texts_hold_nothing_that_is_replaced()
     {
         await using var bed = await StartAsync(connectPeer: true);
