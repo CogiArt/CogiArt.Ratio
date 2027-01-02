@@ -26,7 +26,7 @@
     <div id="ratio-settings-mcp-client-body" [hidden]="!toolsFold.open()">
       <div id="ratio-settings-mcp-client-row" class="container-profilline">
         @if (!framed) {
-          <kc-mcp-client-connections-card id="ratio-mcp-client-connections-card" data-kc-shown="conduct/settings-apps" [reveal]="connection() ?? null" class="container-setting-small border-right-card border-bottom-card" />
+          <kc-mcp-client-connections-card id="ratio-mcp-client-connections-card" [reveal]="connection() ?? null" class="container-setting-small border-right-card border-bottom-card" />
         } @else {
           <ratio-framed-connections-card id="ratio-framed-connections-card" (written)="readRecordAgain()" class="container-setting-small border-right-card border-bottom-card" />
         }
@@ -41,7 +41,7 @@
     <kc-section-header id="ratio-settings-ai-heading" [heading]="(framed ? 'ratio.settings.section.ai-framed' : 'ratio.settings.section.ai') | translate" foldKey="ratio.ai" controls="ratio-settings-ai-body" #aiFold="kcFold" />
 
     <div id="ratio-settings-ai-body" [hidden]="!aiFold.open()">
-      <kc-llm-settings-section id="ratio-llm-settings-section" data-kc-shown="conduct/settings-ai" class="ratio-settings-llm" (loaded)="loaded()">
+      <kc-llm-settings-section id="ratio-llm-settings-section" [attr.data-kc-shown]="framed ? null : 'conduct/settings-ai'" class="ratio-settings-llm" (loaded)="loaded()">
         @if (!framed) {
           <div id="ratio-settings-app-link" class="ratio-settings-app-link container-setting-small border-right-card border-bottom-card" ratioAiSourceFirst #aiSource="ratioAiSourceFirst">
             @if (aiSource.recommended()) {
@@ -65,7 +65,7 @@
       <kc-speech-outage />
       <div id="ratio-settings-speech-row" class="container-profilline">
         @if (!framed) {
-          <kc-speech-settings-card id="ratio-speech-settings-card" data-kc-shown="conduct/settings-speech" class="container-setting-small border-right-card border-bottom-card" />
+          <kc-speech-settings-card id="ratio-speech-settings-card" class="container-setting-small border-right-card border-bottom-card" />
         }
         <kc-speech-microphone-test-card id="ratio-speech-microphone-test-card" class="container-setting-small border-right-card border-bottom-card" />
         <kc-speech-voice-card id="ratio-speech-voice-card" class="container-setting-small border-right-card border-bottom-card" />

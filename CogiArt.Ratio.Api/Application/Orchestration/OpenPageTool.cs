@@ -39,6 +39,7 @@ public static class OpenPageTool
         ("conduct", "settings-ai", "AI providers and models"),
         ("conduct", "settings-apps", "connected apps"),
         ("conduct", "settings-speech", "voice, microphone and speech"),
+        ("conduct", "about-me", "\"About me\": the owner's name, address and home town"),
         ("conduct", "profile", "profile and the card About me (name, home town)"),
         ("write", "overview", "overview of letters and texts"),
         ("write", "drafts", "drafts of letters and mails"),

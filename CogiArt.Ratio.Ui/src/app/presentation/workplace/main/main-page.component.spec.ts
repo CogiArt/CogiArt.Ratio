@@ -186,7 +186,7 @@ describe('MainPageComponent', () => {
 
     const request = TestBed.inject(HttpTestingController).expectOne('/api/runs');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ segments: [{ kind: 'Speech', text: 'Draft a letter' }], continueRunId: null });
+    expect(request.request.body).toEqual({ segments: [{ kind: 'Speech', text: 'Draft a letter' }], continueRunId: null, pageReach: 'Own' });
     request.flush(waitingRun());
     fixture.detectChanges();
 
@@ -291,7 +291,7 @@ describe('MainPageComponent', () => {
 
     sendTyped(fixture, 'And now?');
     const next = controller.expectOne('/api/runs');
-    expect(next.request.body).toEqual({ segments: [{ kind: 'Speech', text: 'And now?' }], continueRunId: RUN_ID });
+    expect(next.request.body).toEqual({ segments: [{ kind: 'Speech', text: 'And now?' }], continueRunId: RUN_ID, pageReach: 'Own' });
     next.flush({ ...waitingRun(), id: 'other', pending: [] });
   });
 
@@ -766,6 +766,7 @@ describe('MainPageComponent', () => {
           { kind: 'Speech', text: 'Thanks' },
         ],
         continueRunId: null,
+        pageReach: 'Own',
       });
       request.flush({ ...waitingRun(), pending: [] });
       fixture.detectChanges();
@@ -805,6 +806,7 @@ describe('MainPageComponent', () => {
           { kind: 'Speech', text: 'after' },
         ],
         continueRunId: null,
+        pageReach: 'Own',
       });
       request.flush({ ...waitingRun(), pending: [] });
     });

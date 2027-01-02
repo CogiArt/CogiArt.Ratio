@@ -18,7 +18,7 @@ import { MainPageComponent } from './main-page.component';
 const HELP = { promiseId: 'line', matter: 'Write the offer', quote: 'I will write it' };
 const PREPARED = 'ratio.help.prepared-quote';
 const RUNS_URL = '/api/runs';
-const BODY = { segments: [{ kind: 'Pasted', text: PREPARED }], continueRunId: null, helpWithPromiseId: 'line' };
+const BODY = { segments: [{ kind: 'Pasted', text: PREPARED }], continueRunId: null, helpWithPromiseId: 'line', pageReach: 'Own' };
 
 describe('MainPageComponent help with a line', () => {
   let restoreLayout: () => void;
@@ -288,7 +288,7 @@ describe('MainPageComponent help with a line', () => {
     await settle();
     const request = http().expectOne(RUNS_URL);
 
-    expect(request.request.body).toEqual({ segments: [{ kind: 'Heard', text: 'Senden' }], continueRunId: null });
+    expect(request.request.body).toEqual({ segments: [{ kind: 'Heard', text: 'Senden' }], continueRunId: null, pageReach: 'Own' });
     await answer(request);
     expect(preview()).not.toBeNull();
   });

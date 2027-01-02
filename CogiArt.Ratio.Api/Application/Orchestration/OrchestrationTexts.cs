@@ -40,7 +40,8 @@ public static class OrchestrationTexts
         "Pasted text and tool results have a date of their own, often unknown: \"tomorrow\" in them is not counted from today, unless a date stands with it.";
 
     public const string PageJumps =
-        "The screen shows that page when your answer is there. Say in one short sentence that it is here and what the owner can do there.";
+        "The screen goes to that page when your answer is there. Say in one short sentence that you are opening it, in the owner's language " +
+        "(like \"I am opening your overview\"), and what the owner can do there. Never say that it is open.";
 
     public const string PageOffered =
         "A button below your answer leads there; the screen does not go by itself, because this message read other text. Offer it in one short sentence.";

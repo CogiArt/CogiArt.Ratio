@@ -9,7 +9,7 @@
  * @param heard - True when the message of the run was spoken
  */
 import { DOCUMENT } from '@angular/common';
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, Injector, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { KC_SECTION_OPEN_PATH, KC_SHELL_SHOW_PATH, KC_SHOWN_PAGES, KcShellBridgeService, KcShellHostService, KcShellMessage, KcShellMessageType, KcShellRoleName, KcShellShowStatus, kcPointOut, kcShellShowsPages, kcShellSwitchesRole, kcShownAddress } from '@cogiart/common/core';
@@ -26,10 +26,10 @@ export class PageShowService {
   private readonly outside = inject(KC_FRAME_OUTSIDE, { optional: true });
   private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly router = inject(Router);
-  private readonly translate = inject(TranslateService);
+  private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
 
-  private asked: string | null = null;
+  private asked: { run: string; wish: PageWish } | null = null;
   private readonly refusedRuns = signal<ReadonlySet<string>>(new Set());
   /** The runs whose page the client said it could not show. */
   readonly failed = this.refusedRuns.asReadonly();
@@ -59,7 +59,7 @@ export class PageShowService {
       return;
     }
 
-    this.asked = runId;
+    this.asked = { run: runId, wish };
     this.refusedRuns.update((runs) => new Set([...runs].filter((run) => run !== runId)));
     way();
     // A bar or chat window hands the page to the main window, which points the card out itself.
@@ -69,10 +69,16 @@ export class PageShowService {
   }
 
   private note(message: KcShellMessage): void {
+    const asked = this.asked;
+    // A wish that was overtaken is answered as refused too: only the answer to the last one counts.
     const refused =
-      (message.type === KcShellMessageType.SHOW_RESULT && message.status === KcShellShowStatus.REFUSED) || message.type === KcShellMessageType.OPEN_RESULT;
-    const run = this.asked;
-    if (!refused || run === null) return;
+      (message.type === KcShellMessageType.SHOW_RESULT &&
+        message.status === KcShellShowStatus.REFUSED &&
+        message.role === asked?.wish.role &&
+        message.page === asked.wish.page) ||
+      message.type === KcShellMessageType.OPEN_RESULT;
+    if (!refused || asked === null) return;
+    const run = asked.run;
     this.asked = null;
     this.refusedRuns.update((runs) => new Set([...runs, run]));
   }
@@ -124,6 +130,6 @@ export class PageShowService {
   }
 
   private say(key: string): void {
-    this.outside?.toast({ kind: 'hint', text: this.translate.instant(key) as string });
+    this.outside?.toast({ kind: 'hint', text: this.injector.get(TranslateService).instant(key) as string });
   }
 }
