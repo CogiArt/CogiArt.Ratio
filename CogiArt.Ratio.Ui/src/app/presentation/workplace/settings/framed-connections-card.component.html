@@ -26,7 +26,7 @@
                 </button>
               }
               @if (leads) {
-                <button kcIconCommand type="button" class="connection-menu" [label]="'mcp-client.more-label' | translate: { name: connection.name }" (click)="openOwnPage()">
+                <button kcIconCommand type="button" class="connection-menu" [label]="'mcp-client.more-label' | translate: { name: connection.name }" (click)="openOwnPage(connection.id)">
                   <fa-icon [icon]="icons.more" aria-hidden="true" />
                 </button>
               }

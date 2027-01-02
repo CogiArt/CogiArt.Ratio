@@ -28,4 +28,15 @@
   .shell-main-list > kc-owner-notices {
     max-height: none;
   }
+
+  // The log of an open conversation follows its end by itself, so it stays the one scroll area, and the notices above it are short.
+  .shell-main-fill:not(.shell-main-list) > kc-owner-notices {
+    font-size: var(--fontSizeSmall);
+
+    ::ng-deep .alert {
+      gap: var(--spaceSm);
+      margin-bottom: var(--spaceSm);
+      padding: var(--spaceSm) var(--spaceMd);
+    }
+  }
 }

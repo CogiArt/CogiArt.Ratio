@@ -190,6 +190,14 @@ describe('ShellComponent', () => {
       );
     });
 
+    it('keeps the notices above an open conversation short on a phone, so they need no scroll area of their own', () => {
+      const styles = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.scss'), 'utf8');
+
+      expect(styles).toMatch(
+        /\.shell-main-fill:not\(\.shell-main-list\) > kc-owner-notices \{\s*font-size: var\(--fontSizeSmall\);\s*::ng-deep \.alert \{\s*gap: var\(--spaceSm\);\s*margin-bottom: var\(--spaceSm\);\s*padding: var\(--spaceSm\) var\(--spaceMd\);/,
+      );
+    });
+
     it('lets the main page fill the area and the other pages scroll in padded area', async () => {
       const app = await signedIn();
       const area = () => app.element.querySelector('#ratio-shell-content') as HTMLElement;

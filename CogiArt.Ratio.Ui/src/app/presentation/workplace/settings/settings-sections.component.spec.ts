@@ -69,7 +69,9 @@ describe('the sections of the settings page', () => {
     expect(card.querySelectorAll('.connection-commands button').length).toBe(4);
     expect(card.querySelector('kc-own-page-note')).toBeNull();
     card.querySelector<HTMLButtonElement>('.connection-menu')!.click();
-    expect(opened).toHaveBeenCalledWith('http://own.example/settings', '_blank', 'noopener,noreferrer');
+    expect(opened).toHaveBeenCalledWith('http://own.example/settings?section=mcp-client&connection=c1', '_blank', 'noopener,noreferrer');
+    card.querySelector<HTMLButtonElement>('#ratio-framed-connections-add')!.click();
+    expect(opened).toHaveBeenLastCalledWith('http://own.example/settings', '_blank', 'noopener,noreferrer');
     expect(element().querySelector('input[type=password]')).toBeNull();
     opened.mockRestore();
   });
