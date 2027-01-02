@@ -156,6 +156,7 @@ export class MainPageComponent {
   private readonly otherSpeaking = inject(OtherSpeakingService);
   private stopAsked = false;
   protected readonly help = inject(HelpRequestService);
+  private readonly chat = viewChild.required<ElementRef<HTMLElement>>('chat');
   private readonly conversationArea = viewChild.required<ElementRef<HTMLElement>>('conversationArea');
   private askingForHelp = false;
   /** True from the press of Send until its run was accepted or it came to nothing: Cancel is locked meanwhile. */
@@ -340,6 +341,11 @@ export class MainPageComponent {
         preview.promiseId,
       );
     });
+  }
+
+  /** Takes the focus where an element above the page went away; not the field, which would open the keyboard of a phone. */
+  focusChat(): void {
+    this.chat().nativeElement.focus({ preventScroll: true });
   }
 
   private focusConversation(): void {

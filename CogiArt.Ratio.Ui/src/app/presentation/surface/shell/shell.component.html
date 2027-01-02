@@ -39,8 +39,9 @@
         {{ 'auth.notices.title' | translate }}
       </button>
     }
-    <kc-owner-notices id="ratio-notices" />
+    <kc-owner-notices id="ratio-notices" (marked)="noticesOpen.set(false); page.focusChat()" />
     <ratio-main-page
+      #page
       [visible]="onMainPage()"
       [barHidden]="barHidden()"
       [restores]="true"

@@ -34,8 +34,8 @@
   }
 
   // The log of an open conversation follows its end by itself, so it stays the one scroll area: the notices above it are one line
-  // until the owner unfolds them, and short then. Without a notice the element is empty and the line is gone.
-  .notices-toggle:has(+ kc-owner-notices:not(:empty)) {
+  // until the owner unfolds them, and short then. Without a notice there is no line, and a failed read stays in sight, so it is read out.
+  .notices-toggle:has(+ kc-owner-notices > section) {
     display: flex;
     flex: 0 0 auto;
     justify-content: space-between;
@@ -62,11 +62,12 @@
     }
   }
 
-  .notices-toggle[aria-expanded="false"] + kc-owner-notices {
+  .notices-toggle[aria-expanded="false"] + kc-owner-notices:has(> section) {
     display: none;
   }
 
   .shell-main-fill:not(.shell-main-list) > kc-owner-notices {
+    max-height: 30%;
     font-size: var(--fontSizeSmall);
 
     ::ng-deep .alert {
