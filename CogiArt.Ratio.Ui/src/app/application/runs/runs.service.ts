@@ -21,15 +21,16 @@ import {
 } from '../../domain/constants/run.constants';
 import { CurrentRuns } from '../../domain/models/runs/current-runs.interface';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
+import { PageReach } from '../../domain/models/runs/page-reach.type';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 
 @Injectable({ providedIn: 'root' })
 export class RunsService {
   private readonly http = inject(HttpClient);
 
-  start(segments: RequestSegment[], continueRunId: string | null, helpWithPromiseId?: string): Observable<RunView> {
+  start(segments: RequestSegment[], continueRunId: string | null, helpWithPromiseId?: string, pageReach?: PageReach): Observable<RunView> {
     const help = helpWithPromiseId === undefined ? {} : { helpWithPromiseId };
-    return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId, ...help });
+    return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId, ...help, ...(pageReach === undefined ? {} : { pageReach }) });
   }
 
   /** @param background - True when nobody waits for the answer: the server does not count the read as use */

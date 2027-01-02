@@ -601,6 +601,7 @@
   "ratio.voice.decide-on-screen": "Décidez à l’écran, s’il vous plaît. Je ne décide jamais à la voix.",
   "ratio.voice.earlier-may-have-run": "Un appel précédent dans {{app}} a peut-être déjà été exécuté. Vérifiez-le d’abord là-bas.",
   "ratio.voice.read-warning": "Lire à voix haute",
+  "ratio.guide.failed": "La page n’a pas pu être ouverte.",
   "ratio.guide.there": "Y aller",
   "ratio.guide.unsaved": "Pas de changement : il y a ici une saisie non enregistrée.",
   "ratio.guide.conversation-ended": "La conversation est terminée, car une autre page est ouverte.",

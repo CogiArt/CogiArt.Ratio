@@ -97,7 +97,7 @@ public sealed class OrchestrationRunLoop(
                 toolset,
                 OrchestrationSystemPrompt.Build(catalog, notices, selected.AlwaysOnTexts, selected.SelectedBlock, state.HistoryCut, skills, toolset.OffersWeather, ownerDetails, selected.FactsBlock, toolset.OffersSearch,
                     PromptDay.Of(state.StartedUtc, clock.LocalTimeZone), state.OwnerSegments.Any(segment => segment.Heard), toolset.OffersWarnings,
-                    ConnectionNotices.WeatherWaits(notices, apps)), notices, selected.ActiveItems,
+                    ConnectionNotices.WeatherWaits(notices, apps)) + PagePlaces(state), notices, selected.ActiveItems,
                 selected.SelectionCapped, selected.PastedKeywordsSkipped,
                 (selected.ActionTexts ?? ActionPromptTexts.None) with
                 {
@@ -413,7 +413,7 @@ public sealed class OrchestrationRunLoop(
             Message = state.NextMessage ?? string.Empty,
             ModelId = llm.ApiModelId,
             MaxTokens = Settings.MaxOutputTokens,
-            AvailableFunctions = offerTools ? state.Toolset.Functions.Append(OpenPageTool.Function()).ToList() : [],
+            AvailableFunctions = offerTools ? Offered(state) : [],
         };
         // Before sending: what was used plus a rough size of this request.
         if (state.Tokens + Estimate(request, null) > Settings.MaxRunTokens)
@@ -522,9 +522,24 @@ public sealed class OrchestrationRunLoop(
     /// Runs one call of the model. A reading of the official warnings ends in a line of its own for every end that the program alone shows:
     /// no notice, no line out of the generic path.
     /// </summary>
+    private static string PagePlaces(OrchestrationRunState state) =>
+        state.PageReach is { } reach && OpenPageTool.Places(reach) is { Length: > 0 } places ? Environment.NewLine + places : string.Empty;
+
+    private static List<LLMFunction> Offered(OrchestrationRunState state)
+    {
+        var functions = state.Toolset.Functions.ToList();
+        if (state.PageReach is { } reach && OpenPageTool.Function(reach) is { } open)
+        {
+            functions.Add(open);
+        }
+
+        return functions;
+    }
+
     private static JsonObject ShowPage(OrchestrationRunState state, LLMFunctionCall call)
     {
         var (outcome, text) = OpenPageTool.Read(call.Parameters) is not { } page ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageUnknown)
+            : !OpenPageTool.Reaches(state.PageReach!.Value, page) ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageUnreachable)
             : !state.WishPage(page) ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageAlready)
             : (ToolResultForModel.DoneOutcome, state.ReadNow ? OrchestrationTexts.PageOffered : OrchestrationTexts.PageJumps);
         return ToolResultForModel.Plain(OpenPageTool.Name, outcome, text);
@@ -534,7 +549,7 @@ public sealed class OrchestrationRunLoop(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var name = call.FunctionName;
-        if (name == OpenPageTool.Name)
+        if (name == OpenPageTool.Name && state.PageReach is not null)
         {
             return new RoundSlot(name, null, ShowPage(state, call));
         }

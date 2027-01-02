@@ -46,6 +46,9 @@ public static class OrchestrationTexts
         "A button below your answer leads there; the screen does not go by itself, because this message read other text. Offer it in one short sentence.";
 
     public const string PageAlready = "A page was already chosen for this message.";
+    public const string PageUnreachable =
+        "This window cannot open that page. Say in one sentence where it is, and do not say it is open.";
+
     public const string PageUnknown = "There is no such page in the list.";
 
     public const string HeardAnswerInstruction =

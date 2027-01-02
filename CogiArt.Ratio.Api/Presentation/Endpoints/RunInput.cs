@@ -7,4 +7,4 @@ namespace CogiArt.Ratio.Api.Presentation.Endpoints;
 /// the model as before and never becomes memory), never both; and, to continue a conversation, the run it follows. A new conversation
 /// may name an open line of the promises the owner wants help with.
 /// </summary>
-public sealed record RunInput(string? Message, IReadOnlyList<RunSegmentInput>? Segments, Guid? ContinueRunId, Guid? HelpWithPromiseId = null);
+public sealed record RunInput(string? Message, IReadOnlyList<RunSegmentInput>? Segments, Guid? ContinueRunId, Guid? HelpWithPromiseId = null, string? PageReach = null);

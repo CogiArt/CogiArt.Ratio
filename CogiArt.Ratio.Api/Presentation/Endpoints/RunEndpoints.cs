@@ -88,7 +88,8 @@ public static class RunEndpoints
 
         var help = input is { HelpWithPromiseId: { } promiseId, ContinueRunId: null }
             && await offers.IsOpenAsync(owner.Value, promiseId, cancellationToken);
-        var started = await orchestration.StartAsync(segments, input.ContinueRunId, help);
+        var started = await orchestration.StartAsync(
+            segments, input.ContinueRunId, help, Enum.TryParse<PageReach>(input.PageReach, out var reach) && Enum.IsDefined(reach) ? reach : null);
         if (started.View is not { } view)
         {
             return RunEndpointConventions.Refused(started.Refusal, started.WaitingRunId);

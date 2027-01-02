@@ -171,8 +171,11 @@
 
     @if (run.pageWish; as wish) {
       @if (pages.offered(wish)) {
+        @if (pages.failed().has(run.id)) {
+          <p class="ratio-call-notice card-outline" role="status">{{ 'ratio.guide.failed' | translate }}</p>
+        }
         <p>
-          <button type="button" class="btn btn-secondary ratio-page-show" (click)="pages.show(wish)">{{ 'ratio.guide.there' | translate }}</button>
+          <button type="button" class="btn btn-secondary ratio-page-show" (click)="pages.show(wish, run.id)">{{ 'ratio.guide.there' | translate }}</button>
         </p>
       }
     }

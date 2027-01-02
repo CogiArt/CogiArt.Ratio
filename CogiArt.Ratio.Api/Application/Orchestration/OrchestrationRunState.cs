@@ -108,6 +108,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         }
     }
 
+    /// <summary>What the window of this run's message can show; null for a page that says nothing, which gets no way to pages.</summary>
+    public PageReach? PageReach { get; init; }
+
     /// <summary>
     /// True once this run itself read text that can tell the model where to go: pasted text or the result of a call other than the
     /// weather, the official warnings and <see cref="OpenPageTool"/>. An earlier run of the conversation does not count.

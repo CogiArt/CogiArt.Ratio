@@ -9,13 +9,14 @@
  * @param heard - True when the message of the run was spoken
  */
 import { DOCUMENT } from '@angular/common';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { KC_SECTION_OPEN_PATH, KC_SHELL_SHOW_PATH, KC_SHOWN_PAGES, KcShellHostService, KcShellRoleName, kcShellShowsPages, kcShellSwitchesRole, kcShownAddress } from '@cogiart/common/core';
+import { KC_SECTION_OPEN_PATH, KC_SHELL_SHOW_PATH, KC_SHOWN_PAGES, KcShellBridgeService, KcShellHostService, KcShellMessage, KcShellMessageType, KcShellRoleName, KcShellShowStatus, kcPointOut, kcShellShowsPages, kcShellSwitchesRole, kcShownAddress } from '@cogiart/common/core';
 import { KC_FRAME_OUTSIDE } from '@cogiart/common/frame/outside';
 import { PAGE_SHOW_CHAT_PAGE, PAGE_SHOW_KEYS, PAGE_SHOW_OWN_ROLE, PAGE_SHOW_SECTIONS, PAGE_SHOW_WINDOW_PATHS } from '../../domain/constants/page-show.constants';
 import { UNSAVED_MARKER_SELECTOR } from '../../domain/constants/section-outline.constants';
+import { PageReach } from '../../domain/models/runs/page-reach.type';
 import { PageWish } from '../../domain/models/runs/page-wish.interface';
 
 type Way = () => void;
@@ -28,11 +29,29 @@ export class PageShowService {
   private readonly translate = inject(TranslateService);
   private readonly document = inject(DOCUMENT);
 
+  private asked: string | null = null;
+  private readonly refusedRuns = signal<ReadonlySet<string>>(new Set());
+  /** The runs whose page the client said it could not show. */
+  readonly failed = this.refusedRuns.asReadonly();
+
+  constructor() {
+    inject(KcShellBridgeService).onMessage((message) => this.note(message));
+  }
+
+  /** What this window can show; it goes with every message, so that nothing is promised that cannot happen. */
+  reach(): PageReach {
+    const view = this.document.defaultView;
+    if (view === null) return 'None';
+    if (this.hosted() ? kcShellShowsPages(view) : this.outside !== null) return 'All';
+    if (PAGE_SHOW_WINDOW_PATHS.includes(view.location.pathname)) return 'None';
+    return this.hosted() && kcShellSwitchesRole(view) ? 'Sections' : 'Own';
+  }
+
   offered(wish: PageWish): boolean {
     return this.way(wish) !== null;
   }
 
-  show(wish: PageWish, byItself = false, heard = false): void {
+  show(wish: PageWish, runId: string, byItself = false, heard = false): void {
     const way = this.way(wish);
     if (way === null || (byItself && this.typing())) return;
     if (this.unsaved()) {
@@ -40,17 +59,33 @@ export class PageShowService {
       return;
     }
 
+    this.asked = runId;
+    this.refusedRuns.update((runs) => new Set([...runs].filter((run) => run !== runId)));
     way();
+    // A window of a client hands the page to another one, which points the card out itself.
+    if (!this.hosted() && !this.outside?.chat) kcPointOut(this.document, `${wish.role}/${wish.page}`);
     if (heard && this.outside !== null && !this.hosted()) this.say(PAGE_SHOW_KEYS.conversationEnded);
+  }
+
+  private note(message: KcShellMessage): void {
+    const refused =
+      (message.type === KcShellMessageType.SHOW_RESULT && message.status === KcShellShowStatus.REFUSED) || message.type === KcShellMessageType.OPEN_RESULT;
+    const run = this.asked;
+    if (!refused || run === null) return;
+    this.asked = null;
+    this.refusedRuns.update((runs) => new Set([...runs, run]));
   }
 
   private way({ role, page }: PageWish): Way | null {
     const view = this.document.defaultView;
     const address = kcShownAddress(role, page);
-    if (view === null || address === null) return null;
+    const reach = this.reach();
+    if (view === null || address === null || reach === 'None') return null;
+    if (reach === 'Own' && role !== PAGE_SHOW_OWN_ROLE) return null;
+    if (reach === 'Sections' && role !== PAGE_SHOW_OWN_ROLE && !PAGE_SHOW_SECTIONS.includes(page)) return null;
 
     const query = `?role=${role}&page=${page}`;
-    if (this.hosted() && kcShellShowsPages(view)) return () => view.location.assign(KC_SHELL_SHOW_PATH + query);
+    if (this.hosted() && reach === 'All') return () => view.location.assign(KC_SHELL_SHOW_PATH + query);
 
     const outside = this.outside;
     if (outside !== null && !this.hosted()) {
@@ -61,13 +96,12 @@ export class PageShowService {
       };
     }
 
-    if (PAGE_SHOW_WINDOW_PATHS.includes(view.location.pathname)) return null;
     if (role === PAGE_SHOW_OWN_ROLE) {
       const own = KC_SHOWN_PAGES[role as KcShellRoleName][page];
       return () => void this.router.navigateByUrl(`/${own}`);
     }
 
-    return this.hosted() && kcShellSwitchesRole(view) && PAGE_SHOW_SECTIONS.includes(page) ? () => view.location.assign(`${KC_SECTION_OPEN_PATH}${query}&top=0`) : null;
+    return () => view.location.assign(`${KC_SECTION_OPEN_PATH}${query}&top=0`);
   }
 
   private typing(): boolean {

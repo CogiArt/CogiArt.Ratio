@@ -173,7 +173,7 @@ export class RunConversationService {
     for (const run of runs) {
       if (run.status !== ANSWERED || !this.ownPageRuns.delete(run.id) || !run.pageWish?.jump) continue;
       const heard = run.messages.some((message) => message.segments?.some((segment) => segment[HEARD_SEGMENT_MARK]));
-      this.pages.show(run.pageWish, true, heard);
+      this.pages.show(run.pageWish, run.id, true, heard);
     }
   }
 
@@ -225,7 +225,7 @@ export class RunConversationService {
     const previous = this.runs().at(-1)?.id ?? null;
     this.lapsedRuns.set(new Set());
     this.track(
-      this.service.start(segments, previous, previous === null ? helpWithPromiseId : undefined),
+      this.service.start(segments, previous, previous === null ? helpWithPromiseId : undefined, this.pages.reach()),
       (view) => {
         this.touch();
         this.ownPageRuns.add(view.id);

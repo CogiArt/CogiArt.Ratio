@@ -52,8 +52,9 @@ public sealed class OrchestrationService(
     /// <param name="segments">The owner's segments in order</param>
     /// <param name="continueRunId">An earlier run whose conversation the model gets as history, or null</param>
     /// <param name="helpWithOpenMatter">Puts <see cref="OrchestrationTexts.HelpInstruction"/> before this run's model message only</param>
+    /// <param name="pageReach">What the sending window says it can show, or null</param>
     public async Task<OrchestrationStart> StartAsync(
-        IReadOnlyList<MessageSegment> segments, Guid? continueRunId, bool helpWithOpenMatter = false)
+        IReadOnlyList<MessageSegment> segments, Guid? continueRunId, bool helpWithOpenMatter = false, PageReach? pageReach = null)
     {
         var kept = segments.Where(segment => !string.IsNullOrWhiteSpace(segment.Text)).ToList();
         if (kept.Count == 0 || kept.Sum(segment => segment.Text.Length) > Settings.MaxMessageChars)
@@ -96,6 +97,7 @@ public sealed class OrchestrationService(
             var state = new OrchestrationRunState(runId, owner.Value, previous?.ConversationId ?? runId, carried.Messages, Now())
             {
                 HistoryCut = previous?.HistoryCut == true || carried.Cut,
+                PageReach = pageReach,
                 OpeningInstruction = helpWithOpenMatter ? OrchestrationTexts.HelpInstruction + OrchestrationRunState.OwnerTextSeparator : null,
             };
             state.ForeignContent = foreign;
