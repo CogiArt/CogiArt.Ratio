@@ -210,21 +210,43 @@ describe('ShellComponent', () => {
       expect(line()?.getAttribute('aria-expanded')).toBe('false');
 
       expect(wide).toMatch(/\.notices-toggle \{\s*display: none;/);
-      expect(narrow).toMatch(/\.notices-toggle:has\(\+ kc-owner-notices:not\(:empty\)\) \{\s*display: flex;/);
+      expect(narrow).toMatch(/\.notices-toggle:has\(\+ kc-owner-notices > section\) \{\s*display: flex;/);
       expect(narrow).toMatch(
         /&,\s*&:hover:not\(:disabled\),\s*&:focus:not\(:disabled\) \{\s*background-color: var\(--alertWarningBackground\);\s*color: var\(--alertWarningText\);\s*border-color: var\(--alertWarningBorder\);/,
       );
-      expect(narrow).toMatch(/\.notices-toggle\[aria-expanded="false"\] \+ kc-owner-notices \{\s*display: none;/);
+      expect(narrow).toMatch(/\.notices-toggle\[aria-expanded="false"\] \+ kc-owner-notices:has\(> section\) \{\s*display: none;/);
 
       await app.go('/settings');
       expect(line()).toBeNull();
+    });
+
+    it.each(['current', 'c1'])('folds the notices again once they were read and puts the focus into the conversation (%s)', async (conversation) => {
+      const app = await signedIn(`/ratio?conversation=${conversation}`);
+      const http = TestBed.inject(HttpTestingController);
+      document.body.append(app.element);
+      http
+        .expectOne('/api/session/notices')
+        .flush({ notices: [{ id: 'a1', kind: 'AiAddressChanged', name: 'Example AI', occurredUtc: '2026-12-18T09:00:00Z' }], further: 0, oldestUtc: null });
+      app.fixture.detectChanges();
+      const line = app.element.querySelector('#ratio-notices-toggle') as HTMLButtonElement;
+      line.click();
+      app.fixture.detectChanges();
+      const read = app.element.querySelector('#kc-owner-notices-seen') as HTMLButtonElement;
+      read.focus();
+      read.click();
+      http.expectOne((request) => request.method === 'POST' && request.url.startsWith('/api/session/notices')).flush(null);
+      app.fixture.detectChanges();
+
+      expect(line.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement?.id).toBe('ratio-chat');
+      app.element.remove();
     });
 
     it('keeps the notices above an open conversation short on a phone, so they need no scroll area of their own', () => {
       const styles = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.scss'), 'utf8');
 
       expect(styles).toMatch(
-        /\.shell-main-fill:not\(\.shell-main-list\) > kc-owner-notices \{\s*font-size: var\(--fontSizeSmall\);\s*::ng-deep \.alert \{\s*gap: var\(--spaceSm\);\s*margin-bottom: var\(--spaceSm\);\s*padding: var\(--spaceSm\) var\(--spaceMd\);/,
+        /\.shell-main-fill:not\(\.shell-main-list\) > kc-owner-notices \{\s*max-height: 30%;\s*font-size: var\(--fontSizeSmall\);\s*::ng-deep \.alert \{\s*gap: var\(--spaceSm\);\s*margin-bottom: var\(--spaceSm\);\s*padding: var\(--spaceSm\) var\(--spaceMd\);/,
       );
     });
 
