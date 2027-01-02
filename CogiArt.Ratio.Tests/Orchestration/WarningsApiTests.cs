@@ -38,7 +38,7 @@ public class WarningsApiTests
 
     private static readonly string OneWarning =
         """
-        {"sentUtc":"2026-12-30T10:00:00+00:00","onsetUtc":"2026-12-30T23:00:00Z","expiresUtc":"2027-01-02T23:00:00+00:00",
+        {"sentUtc":"2026-12-30T10:00:00+00:00","onsetUtc":"2026-12-30T23:00:00Z","expiresUtc":"2031-03-17T23:00:00+00:00",
         "possible":false,"level":3,"colour":"orange","region":"#region","altitudeM":1200,"ceilingM":null,
         "texts":{"de":{"event":"#event","description":"#description"},"en":{"event":"Canaryenglish","description":""}}}
         """.Replace("#region", Region).Replace("#event", Event).Replace("#description", Description);
@@ -404,7 +404,7 @@ public class WarningsApiTests
                 sent.ShouldNotContain("WarningsFound");
                 sent.ShouldNotContain("MeteoAlarm");
                 sent.ShouldNotContain("orange");
-                sent.ShouldNotContain("2027-01-02");
+                sent.ShouldNotContain("2031-03-17");
             }
         }
 
