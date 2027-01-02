@@ -25,7 +25,7 @@ public class WeatherApiTests
         "days":[{"day":"today","date":"2026-12-28","sky":"sun","lowestC":-33.7,"highestC":4,"rainMm":0},{"day":"tomorrow","date":"2026-12-29","sky":null,"lowestC":null,"highestC":null,"rainMm":null}]}}
         """;
     private const string Loading = """{"untrustedExternalContent":true,"data":{"status":"loading"}}""";
-    private const string NoPlace = """{"untrustedExternalContent":true,"data":{"status":"noPlace"}}""";
+    private const string NoPlace = """{"untrustedExternalContent":true,"data":{"status":"noPlace","reason":"none"}}""";
     private const string InstructionMark = "call get_weather";
     private static readonly string Key = OrchestrationTestBed.Key(Tool);
 
@@ -68,6 +68,19 @@ public class WeatherApiTests
         bed.Peer!.CalledTools.ShouldBe([Tool]);
         bed.Llm.Requests[^1].Message.ShouldContain("noPlace");
         bed.Llm.Requests[^1].SystemPrompt.ShouldContain("«Wetter bei dir»");
+    }
+
+    [Test]
+    public async Task The_forecast_of_the_home_town_names_the_source_and_the_model_is_told_to_name_the_town()
+    {
+        await using var bed = await StartAsync(Ready.Replace("\"status\":\"ready\"", "\"status\":\"ready\",\"placeFrom\":\"aboutMe\"", StringComparison.Ordinal));
+        Ask(bed);
+
+        Lines(await bed.RunAsync("What will the weather be tomorrow?")).ShouldBe(["WeatherLooked"]);
+
+        bed.Llm.Requests[^1].Message.ShouldContain("aboutMe");
+        bed.Llm.Requests[^1].SystemPrompt.ShouldContain("Always name the place the values are for");
+        bed.Llm.Requests[^1].SystemPrompt.ShouldContain("ask which one is meant, with its canton");
     }
 
     [TestCase("{\"untrustedExternalContent\":true,\"data\":{\"status\":1}}")]

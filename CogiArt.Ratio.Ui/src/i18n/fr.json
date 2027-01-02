@@ -56,7 +56,7 @@
   "ratio.call-line.warnings-found-many": "Il y a {{count}} avertissements pour votre lieu dans Visus (état au {{time}}). Le texte officiel se trouve ici.",
   "ratio.call-line.warnings-found-one": "Il y a 1 avertissement pour votre lieu dans Visus (état au {{time}}). Le texte officiel se trouve ici.",
   "ratio.call-line.warnings-loading": "Les avertissements sont encore en cours de chargement. Redemandez dans une minute.",
-  "ratio.call-line.warnings-no-place": "Aucun lieu valide n’est choisi dans Visus. Choisissez-le là-bas dans la vue d’ensemble.",
+  "ratio.call-line.warnings-no-place": "Visus ne connaît aucun lieu valide pour les alertes. Indiquez votre domicile avec le pays dans « À propos de moi », ou choisissez un lieu dans Visus, dans la vue d’ensemble.",
   "ratio.call-line.warnings-none": "Aucun avertissement pour votre lieu dans cette source (état au {{time}}). Cela ne signifie pas qu’il n’y a aucun danger.",
   "ratio.call-line.weather-looked": "Consulté : {{app}}. Source : MétéoSuisse, pour les lieux à l’étranger Open-Meteo.",
   "ratio.call-line.withheld": "{{app}} a une réponse qui contient ou peut contenir vos propres valeurs. Ratio ne la lit pas, elle manque donc.",

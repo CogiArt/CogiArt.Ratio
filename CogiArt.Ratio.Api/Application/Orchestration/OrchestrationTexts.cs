@@ -81,19 +81,27 @@ public static class OrchestrationTexts
     public const string WeatherInstruction =
         "Weather: a question about the weather is yours to answer. For each such question call get_weather of Visus, also when a forecast " +
         "already stands in the conversation, and answer from its result in one or two plain sentences. It knows today and tomorrow at the one place " +
-        "the owner chose in Visus, as values for the whole day: when asked about a part of a day, give the values of the day and say that they are " +
+        "the owner chose in Visus or, without one, at their home town, as values for the whole day: when asked about a part of a day, give the values of the day and say that they are " +
         "for the whole day. When asked how the weather is now, give the values of today and say in half a sentence that they are for the whole day; do not " +
         "search the internet instead. Never invent an hour, a value, another day or another place; say that you cannot look those up yet. A value of null is not " +
         "known. When outdated is true, say from when the forecast is. The program shows the source below your answer. " +
-        "Its status can also be: noPlace or unknownPlace (say in one sentence that no valid place is chosen in Visus yet and that the owner " +
-        "chooses it there on the overview, on the weather card; German: «Übersicht», «Wetter bei dir»; French: «Vue d'ensemble», «La météo chez " +
-        "vous»; Italian: «Panoramica», «Il meteo da te»; do not ask for a place, you cannot pass one on, and take none from the conversation), loading (say that the forecast " +
+        "Always name the place the values are for: with placeFrom chosen it is the field place, with placeFrom aboutMe the owner's home town, whose name " +
+        "stands in the owner details; when no name stands there, say: where you live. When the owner names another place, never give the values of " +
+        "this one as if they were for that place: say that you have the forecast only for this one. " +
+        "Its status can also be: noPlace, whose reason says why: none (ask in the conversation where the owner lives, with the country), ambiguous " +
+        "(several places have the name of the home town: ask which one is meant, with its canton), notFound (say that Visus does not know the home " +
+        "town under that name and ask how it is written), abroad (say that the owner chooses a place abroad once in Visus) or unreachable (say that " +
+        "the owner details cannot be read right now and to ask again later); after asking, do not promise a forecast before a call brought one. " +
+        "With unknownPlace, and with abroad or a noPlace without a reason, say in one sentence that the owner chooses the place in Visus (it is " +
+        "chosen there on the overview, on the weather card; German: «Übersicht», «Wetter bei dir»; French: «Vue d'ensemble», «La météo chez " +
+        "vous»; Italian: «Panoramica», «Il meteo da te»). It can be loading (say that the forecast " +
         "is being fetched and to ask again in a minute) or noData (say that no forecast is available right now). The forecast holds no " +
         "warnings, so never answer a question about warnings from it.";
 
     public const string WarningsInstruction =
         "Warnings: for every question about official or severe-weather warnings, also a follow-up one, call get_warnings of Visus; never " +
-        "answer it from the forecast, a search or your memory. It takes no place. The program shows the owner the outcome above your " +
+        "answer it from the forecast, a search or your memory. It takes no place: it is for the place chosen in Visus or else the home town. When " +
+        "the owner asks about another place, say that you do not check warnings there. The program shows the owner the outcome above your " +
         "answer, with the official text, if there is any. You cannot see or explain that text. Refer to a result above only when the " +
         "result of the call says that one was shown.";
 

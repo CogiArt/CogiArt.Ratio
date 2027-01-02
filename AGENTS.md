@@ -411,7 +411,9 @@ Musts for the setup (same as Dictor's security review of 2026-12-18):
   before the first acceptance the name seen): `cogiart-dictor`, `cogiart-auditus` and `cogiart-visus` (`RatioKnownApps`, read from the apps'
   `McpDefaults.ServerName`). Key and display name never count.
 - **Weather** (2026-12-27): a Visus connection offers `get_weather`, which takes no input, so the library runs it without a click also after
-  foreign text. `OrchestrationTexts.WeatherInstruction` is in the prompt only while the tool is offered. An answer with
+  foreign text. It answers for the place chosen in Visus, else for the home town of «About me» (`placeFrom: aboutMe`, without the name); Ratio names
+  the place in its answer and asks in the conversation when the town is missing or stands for several places (`reason`).
+  `OrchestrationTexts.WeatherInstruction` is in the prompt only while the tool is offered. An answer with
   `status: "ready"` gets the line `WeatherLooked`, whose sentence names the source MeteoSwiss (required by its licence, so never left to
   the model); every other status is an ordinary `Looked`. Visus is never declared `StaysInside`.
   Without the tool the role text says that Ratio knows no forecast. A missing Visus gives no `NotConnected` notice: it is connected with

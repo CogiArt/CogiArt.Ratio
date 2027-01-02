@@ -56,7 +56,7 @@
   "ratio.call-line.warnings-found-many": "Ci sono {{count}} allerte per il tuo luogo in Visus (aggiornato al {{time}}). Il testo ufficiale è qui.",
   "ratio.call-line.warnings-found-one": "C’è 1 allerta per il tuo luogo in Visus (aggiornato al {{time}}). Il testo ufficiale è qui.",
   "ratio.call-line.warnings-loading": "Le allerte sono ancora in caricamento. Richiedilo tra un minuto.",
-  "ratio.call-line.warnings-no-place": "In Visus non è scelto un luogo valido. Sceglilo lì nella panoramica.",
+  "ratio.call-line.warnings-no-place": "Visus non conosce un luogo valido per le allerte. Inserisci il tuo luogo di residenza con il Paese in «Su di me» o scegli un luogo in Visus nella panoramica.",
   "ratio.call-line.warnings-none": "Nessuna allerta per il tuo luogo in questa fonte (aggiornato: {{time}}). Questo non significa che non ci sia pericolo.",
   "ratio.call-line.weather-looked": "Controllato in {{app}}. Fonte: MeteoSvizzera, per i luoghi all’estero Open-Meteo.",
   "ratio.call-line.withheld": "{{app}} ha una risposta che contiene o può contenere i tuoi valori. Ratio non la legge, quindi manca.",
