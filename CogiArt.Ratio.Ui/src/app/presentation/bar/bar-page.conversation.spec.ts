@@ -3,6 +3,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { PageShowService } from '../../application/shell/page-show.service';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
@@ -81,6 +82,18 @@ describe('the bar and the conversation', () => {
 
     it('sends what this window can show, typed as every run', () => {
       expect(submit().request.body.pageReach).toBeDefined();
+    });
+
+    it('says in the bar that the client could not show it', () => {
+      accept(FIRST);
+      const pages = TestBed.inject(PageShowService);
+      vi.spyOn(pages, 'show').mockResolvedValue();
+      vi.spyOn(pages, 'note').mockImplementation((runId) => (runId === FIRST ? 'ratio.guide.failed' : null));
+      accept(SECOND);
+      accept(FIRST);
+      refresh();
+
+      expect(find('#ratio-chat-error')?.textContent).toContain('ratio.guide.failed');
     });
 
     it('opens it for its own run only, and says so where it only offers it', () => {

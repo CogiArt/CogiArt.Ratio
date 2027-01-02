@@ -42,7 +42,7 @@
  * @param answerShown - What the bar last asked the shell for: the answer is shown
  * @param access - Whether the bar can take a request, else why not; always ready in a plain browser
  */
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, afterNextRender, afterRenderEffect, computed, inject, Injector, signal, untracked, viewChild } from '@angular/core';
+import { effect, ChangeDetectionStrategy, Component, DestroyRef, OnInit, afterNextRender, afterRenderEffect, computed, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -103,7 +103,7 @@ export class BarPageComponent implements OnInit {
   private readonly watch = inject(ConversationRunWatchService);
   private readonly otherSpeaking = inject(OtherSpeakingService);
   private readonly pages = inject(PageShowService);
-  private startedRun: { readonly id: string; readonly heard: boolean } | null = null;
+  private readonly startedRun = signal<{ readonly id: string; readonly heard: boolean } | null>(null);
   private talking = false;
   private stopAsked = false;
   private lastRunId: string | null = null;
@@ -162,6 +162,11 @@ export class BarPageComponent implements OnInit {
     const root = this.document.documentElement;
     root.classList.add(BAR_PAGE_CLASS);
     this.destroyRef.onDestroy(() => root.classList.remove(BAR_PAGE_CLASS));
+    effect(() => {
+      const id = this.startedRun()?.id;
+      const note = id === undefined ? null : this.pages.note(id);
+      if (note !== null) untracked(() => this.sayStayed(note));
+    });
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.forgetConversation());
     this.channel.accepted.pipe(takeUntilDestroyed()).subscribe(({ runId }) => this.continueRun(runId));
     this.channel.pageWished.pipe(takeUntilDestroyed()).subscribe((wished) => this.showWished(wished));
@@ -252,18 +257,18 @@ export class BarPageComponent implements OnInit {
     this.start(segments, true);
   }
 
-  /** The bar draws no answer: it goes to the named page itself, and where that fails it says so and opens the chat window. */
+  /** The bar draws no answer: it goes to the named page of its own run itself. */
   private showWished({ runId, wish }: WishedPage): void {
-    if (runId !== this.startedRun?.id) return;
-    const stayed = (key: string): void => {
-      this.errorKey.set(key);
-      if (this.hosted() && !this.answerShown()) this.toggleAnswer();
-    };
-    if (!wish.jump) return stayed(PAGE_SHOW_KEYS.stayed);
-    void this.pages.show(wish, runId, true, this.startedRun.heard).then(() => {
-      const note = this.pages.note(runId);
-      if (note !== null) stayed(note);
-    });
+    const started = this.startedRun();
+    if (runId !== started?.id) return;
+    if (!wish.jump) this.sayStayed(PAGE_SHOW_KEYS.stayed);
+    else void this.pages.show(wish, runId, true, started.heard);
+  }
+
+  /** Why a page did not open is said here, and the chat window with its button opens. */
+  private sayStayed(key: string): void {
+    this.errorKey.set(key);
+    if (this.hosted() && !this.answerShown()) this.toggleAnswer();
   }
 
   onConversation(active: boolean): void {
@@ -296,7 +301,7 @@ export class BarPageComponent implements OnInit {
           if (this.stopAsked) this.cancelRun(run.id);
           else {
             this.spoken.follow(run.id);
-            this.startedRun = { id: run.id, heard: !typed };
+            this.startedRun.set({ id: run.id, heard: !typed });
           }
           if (this.talking) this.watch.follow(run.id, run.status);
           this.sends++;
