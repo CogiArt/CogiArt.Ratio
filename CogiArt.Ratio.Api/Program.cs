@@ -8,8 +8,10 @@ using CogiArt.Common.Api.Auth.Maintenance;
 using CogiArt.Common.Api.Confirm;
 using CogiArt.Common.Api.Core;
 using CogiArt.Common.Api.Hosting;
+using CogiArt.Common.Api.Llm.Masking;
 using CogiArt.Common.Api.Llm.Settings;
 using CogiArt.Common.Api.McpClient;
+using CogiArt.Ratio.Api.Application.Masking;
 using CogiArt.Ratio.Api.Application.Orchestration;
 using CogiArt.Ratio.Api.Domain.Constants;
 using CogiArt.Ratio.Api.Infrastructure.Common;
@@ -65,6 +67,7 @@ builder.Services.AddRatioPromises();
 builder.Services.AddRatioHabits();
 builder.Services.AddRatioDraftSteps();
 builder.Services.AddCogiArtCommonAboutMeReader([.. RatioAboutMe.Requested]);
+builder.Services.AddCogiArtCommonLlmMasking<RatioMaskValues>();
 builder.Services.AddScoped<IKcConfirmSource, OwnerConfirmationEndpoint>();
 
 var app = builder.Build();

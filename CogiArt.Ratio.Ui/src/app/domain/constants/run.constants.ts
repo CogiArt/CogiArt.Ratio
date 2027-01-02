@@ -13,7 +13,7 @@ import { HEARD_SEGMENT_KIND } from './heard.constants';
 import { SETTINGS_SECTION_AI, SETTINGS_SECTION_MCP_CLIENT, SettingsSection } from './settings-sections.constants';
 
 export type RunStatus = 'Working' | 'AwaitingConfirmation' | 'Answered' | 'Stopped';
-export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled' | 'Interrupted';
+export type RunStopReason = 'None' | 'NoModel' | 'ModelFailed' | 'RoundLimit' | 'TimeBudget' | 'TokenBudget' | 'RunExpired' | 'Cancelled' | 'Interrupted' | 'OwnValuesUnknown';
 export type ConnectionNoticeKind = 'NotConnected' | 'Disabled' | 'NeedsAttention' | 'ToolsAwaitReview' | 'NoUsableTools' | 'NoModel' | 'NotReachable';
 export type CallNoticeKind =
   | 'OutcomeUnknown'
@@ -95,6 +95,7 @@ export const STOP_REASON_KEYS: Readonly<Record<RunStopReason, string | null>> = 
   RunExpired: 'ratio.stop.run-expired',
   Cancelled: 'ratio.stop.cancelled',
   Interrupted: 'ratio.stop.interrupted',
+  OwnValuesUnknown: 'ratio.stop.own-values-unknown',
 };
 
 export const FIRST_NOTICE_KIND: ConnectionNoticeKind = 'NoModel';

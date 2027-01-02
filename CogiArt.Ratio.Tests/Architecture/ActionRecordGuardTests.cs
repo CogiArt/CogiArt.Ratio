@@ -178,7 +178,7 @@ public class ActionRecordGuardTests
         Enum.GetValues<OrchestrationStopReason>().Select(value => $"{value}={(int)value}").ShouldBe(
         [
             "None=0", "NoModel=1", "ModelFailed=2", "RoundLimit=3", "TimeBudget=4", "TokenBudget=5", "RunExpired=6", "Cancelled=7",
-            "Interrupted=8",
+            "Interrupted=8", "OwnValuesUnknown=9",
         ]);
     }
 }

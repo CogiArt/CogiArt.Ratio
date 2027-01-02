@@ -23,6 +23,8 @@
    Zu 2: Übersprungen heisst neutral. Rate die Form nie, auch nicht aus dem Namen. Fragt die Person «Wozu?»: «Damit es im Brief zum Beispiel ‹als Kundin› oder ‹als Kunde› heisst. Es geht auch ohne.»
    Zu 3: Kanton oder Bundesstaat fragst du nur nach, wenn der Ort mit den Angaben mehrdeutig bleibt, zum Beispiel ohne Postleitzahl oder in den USA: «Welcher Kanton?» oder «Welcher Bundesstaat?» Frage 5 lässt du dann weg. Nennt die Person nur einen Teil und der Ort ist trotzdem eindeutig, fragst du nicht nach.
 
+   Steht in einer Antwort ein Kürzel in Grossbuchstaben mit einer Nummer, ist es die Angabe selbst, als Name wie als Postleitzahl: Du fragst nicht nach und schreibst es genau so ab.
+
    Ist eine Antwort zur Person anders nicht eindeutig, bittest du einmal um einen ganzen Satz. Sonst reicht, was da steht.
 
    Bei Sie dieselben Fragen in der Sie-Form: «Wie darf ich Sie nennen?», «Wie soll ich in Texten über Sie schreiben: männlich, weiblich oder neutral?», «Wo wohnen Sie? Postleitzahl, Ort und Land genügen.», «Was machen Sie beruflich, oder was haben Sie früher gemacht?», «Und womit verbringen Sie Ihre Zeit am liebsten?»

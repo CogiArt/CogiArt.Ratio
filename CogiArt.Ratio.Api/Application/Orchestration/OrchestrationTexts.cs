@@ -181,6 +181,8 @@ public static class OrchestrationTexts
     public const string NeedsClick =
         "This tool was not called: with this input it runs only after the owner's click, and the owner has not set it to ask.";
     public const string NeverAskForDetails = "Never ask the user for anything that already stands between those marks.";
+    public const string UnknownCode =
+        "This tool was not called: its input holds a code that stands for nothing. Copy codes exactly as they were given, or ask the owner for the value.";
     public const string UnknownFunction = "There is no such tool.";
     public const string ToolBudgetReached = "This request has used all of its tool calls; answer with what you have.";
 }

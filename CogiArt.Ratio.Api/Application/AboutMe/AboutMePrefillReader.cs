@@ -154,6 +154,9 @@ public static partial class AboutMePrefillReader
             && !messages.Select(Speech).Any(speech => OtherForm().IsMatch(speech) || PoliteForm().IsMatch(speech) || Negated(speech).Any(sentence => Du().IsMatch(sentence)));
     }
 
+    /// <summary>Whether a word is no name even behind «Nenn mich …», where «Jo» is one.</summary>
+    internal static bool IsNeverName(string word) => NoNames.Contains(word);
+
     /// <summary>Whether a word is a title or a word of an answer, and no name.</summary>
     internal static bool IsNoName(string word) => NoNames.Contains(word) || Evasive.Contains(word);
 

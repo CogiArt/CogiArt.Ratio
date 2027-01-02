@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using CogiArt.Common.Api.AboutMe;
 using CogiArt.Common.Api.AppLink.Linked;
 using CogiArt.Common.Api.Core;
+using CogiArt.Common.Api.Llm.Masking;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient;
 using CogiArt.Common.Api.McpClient.Run;
@@ -56,11 +57,12 @@ namespace CogiArt.Ratio.Api.Application.Orchestration;
 /// <param name="logger">Ids, counts and outcomes only</param>
 /// <param name="retention">How long conversations live, as the skills say it</param>
 /// <param name="pairing">Whether Ratio is paired with the house, which holds «About me»</param>
+/// <param name="maskValues">The values a cloud model never gets, asked only to tell why a request was not sent</param>
 public sealed class OrchestrationRunLoop(
     IKcMcpClientService mcp, McpClientConnectionService connections, ILlmProviderFactory llms, IMemoryStore memory, OrchestrationRunStore runs,
     MemoryMeaningRecall recall, IMemoryUse use, IOwnerPreferenceRepository preferences, IOptions<RatioOrchestrationOptions> options, TimeProvider clock,
     IAboutMeReader aboutMe, IServiceScopeFactory scopes, ActionRecorder actions, ILogger<OrchestrationRunLoop> logger, IConversationRetention retention,
-    AppLinkPairingService pairing, WaitingToolReader waitingTools)
+    AppLinkPairingService pairing, WaitingToolReader waitingTools, ILlmMaskValueSource maskValues)
 {
     private const string UserRole = "user";
     private const string AssistantRole = "assistant";
@@ -428,7 +430,8 @@ public sealed class OrchestrationRunLoop(
         cancellationToken.ThrowIfCancellationRequested();
         if (!response.Success)
         {
-            state.Stop(OrchestrationStopReason.ModelFailed);
+            var isHeldBack = llm.IsMasked && await maskValues.ReadAsync(cancellationToken) is null;
+            state.Stop(isHeldBack ? OrchestrationStopReason.OwnValuesUnknown : OrchestrationStopReason.ModelFailed);
             return false;
         }
 
@@ -531,6 +534,13 @@ public sealed class OrchestrationRunLoop(
             state.AddCallLine(CallLineKind.NoSuchTool, string.Empty);
             await actions.AttemptAsync(state, call, ActionNotRunReason.UnknownFunction);
             return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.UnknownFunction));
+        }
+
+        if (call.IsRejectedUnknownPseudonym)
+        {
+            state.AddCallLine(CallLineKind.NotAsked, state.Toolset.TargetOf(name).App);
+            await actions.AttemptAsync(state, call, ActionNotRunReason.ArgumentsRefused);
+            return new RoundSlot(name, null, ToolResultForModel.Plain(name, ToolResultForModel.RefusedOutcome, OrchestrationTexts.UnknownCode));
         }
 
         if (state.ToolCalls >= Settings.MaxToolCallsPerRun)

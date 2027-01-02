@@ -17,4 +17,6 @@ public enum OrchestrationStopReason
     Cancelled = 7,
     /// <summary>Ratio was restarted while the run worked or waited: nothing of it runs, the owner asks again.</summary>
     Interrupted = 8,
+    /// <summary>The model is a cloud service and the owner's values to replace are not known now: nothing was sent.</summary>
+    OwnValuesUnknown = 9,
 }
