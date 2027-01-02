@@ -56,6 +56,20 @@ public class MemoryPassTests
         bed.PassLlm.Requests.Single().SystemPrompt.ShouldBe(MemoryTexts.PassInstructions);
     }
 
+    [TestCase("Works with […] on the roof.", false)]
+    [TestCase("Works with XNAME-0009 on the roof.", false)]
+    [TestCase("Works with XNAME-0009 on the roof.", true)]
+    public async Task A_text_with_a_code_is_not_proposed_and_not_stored(string text, bool command)
+    {
+        await using var bed = await OrchestrationTestBed.StartAsync(connectPeer: false);
+        bed.PassLlm.Steps.Enqueue(_ => ScriptedLlm.Text(Output(Entry("Preference", text, "mir bitte kurz", command))));
+
+        var result = await PassAsync(bed, [[Speech("Antworte mir bitte kurz.")]]);
+
+        result.Offered.ShouldBeEmpty();
+        result.Stored.ShouldBeEmpty();
+    }
+
     [Test]
     public async Task The_instructions_sent_carry_the_measured_wording_for_one_case_and_for_projects()
     {

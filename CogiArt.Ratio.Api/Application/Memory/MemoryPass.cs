@@ -94,7 +94,8 @@ public sealed class MemoryPass(
                     var noted = false;
                     foreach (var entry in entries)
                     {
-                        var outcome = entry.AboutOwner
+                        var outcome = MemoryFactText.HasPlaceholder(entry.Text) || entry.Keywords.Any(MemoryFactText.HasPlaceholder) ? Dropped(entry)
+                            : entry.AboutOwner
                             ? await ProposeFactAsync(request, input, entry, readUtc, details, seen, proposals, houseTakes ? leftToAboutMe : null, cancellationToken)
                             : await ApplyAsync(request, input, entry, readUtc, active, seen, known, stored, mayContradict, cards, proposals, cancellationToken);
                         discarded += outcome is EntryOutcome.Ignored or EntryOutcome.DiscardedCommand ? 1 : 0;
