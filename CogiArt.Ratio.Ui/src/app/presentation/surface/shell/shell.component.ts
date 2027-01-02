@@ -60,7 +60,8 @@ import { LOGIN_URL, OVERVIEW_URL, PROFILE_URL, RATIO_URL, SETTINGS_SECTION_PARAM
 import { SettingsSection } from '../../../domain/constants/settings-sections.constants';
 import { PAGE_VISIBLE } from '../../../domain/constants/bar-page.constants';
 import { ConnectionNotice } from '../../../domain/models/runs/connection-notice.interface';
-import { SOURCE_CODE_URL } from '../../../domain/constants/source-code.constants';
+import { toSourceCodeUrl } from '../../../domain/helpers/source-code-url.helper';
+import { BUILD_INFO_VALUE } from '../../../../build-info';
 import { MainPageComponent } from '../../workplace/main/main-page.component';
 import { ToastService } from '../../toast/toast.service';
 import { AttentionPanelComponent } from './attention-panel/attention-panel.component';
@@ -116,7 +117,7 @@ export class ShellComponent {
     }),
   );
   protected readonly footerLinks = computed<readonly KcFrameLink[]>(() => [
-    { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: SOURCE_CODE_URL },
+    { id: SHELL_SOURCE_LINK_ID, label: this.text(SHELL_SOURCE_LABEL_KEY), href: toSourceCodeUrl(BUILD_INFO_VALUE.buildKey) },
   ]);
   protected readonly settingsSections = computed(() =>
     FRAME_SETTINGS_SECTIONS.map(({ id, labelKey, path, fragment }) => ({ id, path, fragment, label: this.text(labelKey) })),

@@ -198,6 +198,12 @@ describe('ShellComponent', () => {
       );
     });
 
+    it('links the source code of exactly the running build', () => {
+      const shell = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.ts'), 'utf8');
+
+      expect(shell).toContain('href: toSourceCodeUrl(BUILD_INFO_VALUE.buildKey)');
+    });
+
     it('lets the main page fill the area and the other pages scroll in padded area', async () => {
       const app = await signedIn();
       const area = () => app.element.querySelector('#ratio-shell-content') as HTMLElement;
