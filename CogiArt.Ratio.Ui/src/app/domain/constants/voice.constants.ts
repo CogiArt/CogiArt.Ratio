@@ -16,7 +16,6 @@ export const SPOKEN_KEYS = {
   waitingCall: 'ratio.voice.waiting-call',
   earlierMayHaveRun: 'ratio.voice.earlier-may-have-run',
   decideOnScreen: 'ratio.voice.decide-on-screen',
-  foreign: 'ratio.voice.foreign',
   stop: 'ratio.voice.stop',
   readWarning: 'ratio.voice.read-warning',
   warningUnheard: 'ratio.voice.warning-unheard',

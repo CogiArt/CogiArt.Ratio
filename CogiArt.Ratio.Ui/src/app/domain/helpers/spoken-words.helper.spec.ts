@@ -8,7 +8,7 @@ import { spokenAnswer, spokenCards } from './spoken-words.helper';
 const translate = (key: string, params?: Readonly<Record<string, string>>) => (params ? `${key}(${Object.values(params).join(',')})` : key);
 
 describe('what Ratio says aloud', () => {
-  it('speaks only the last answer of the run, without a mark when it rests on the owner words alone', () => {
+  it('speaks only the last answer of the run', () => {
     const run: RunView = {
       ...answeredRun(RUN_A, 1),
       messages: [
@@ -21,12 +21,10 @@ describe('what Ratio says aloud', () => {
     expect(spokenAnswer(run, translate, 'de')).toBe('The final answer.');
   });
 
-  it('marks an answer that rests on foreign content before any word of it', () => {
-    expect(spokenAnswer({ ...answeredRun(RUN_A, 1, 'Mail says hi.'), foreignContent: true }, translate, 'de')).toBe('ratio.voice.foreign Mail says hi.');
-  });
-
-  it('marks an answer when the server did not say whether it rests on foreign content', () => {
-    expect(spokenAnswer({ ...answeredRun(RUN_A, 1, 'Mail says hi.'), foreignContent: undefined }, translate, 'de')).toBe('ratio.voice.foreign Mail says hi.');
+  it('speaks no words of its own about where an answer comes from', () => {
+    for (const foreignContent of [true, false, undefined]) {
+      expect(spokenAnswer({ ...answeredRun(RUN_A, 1, 'Mail says hi.'), foreignContent }, translate, 'de')).toBe('Mail says hi.');
+    }
   });
 
   it('says nothing for a run without an answer', () => {
@@ -49,11 +47,11 @@ describe('what Ratio says aloud', () => {
     expect(said).not.toContain('Line one');
   });
 
-  it('says the warnings before the mark of a foreign answer', () => {
+  it('says the warnings before the answer', () => {
     const said = spokenAnswer({ ...found([officialWarning()]), foreignContent: true }, translate, 'de') as string;
 
     expect(said.startsWith('ratio.voice.warnings-found-one(')).toBe(true);
-    expect(said.endsWith('ratio.voice.warnings-on-screen ratio.voice.foreign See above.')).toBe(true);
+    expect(said.endsWith('ratio.voice.warnings-on-screen See above.')).toBe(true);
   });
 
   it('says the warnings of a run that stopped without an answer, and nothing of a cancelled one', () => {

@@ -151,7 +151,6 @@ describe('SpokenAnswerService with the real voice of CogiArt.Common: official wa
       'ratio.voice.waiting': 'A confirmation waits.',
       'ratio.voice.waiting-call': 'A call waits.',
       'ratio.voice.decide-on-screen': 'Decide on the screen.',
-      'ratio.voice.foreign': 'Not your own words.',
     });
     translate.use('en');
     TestBed.inject(SpeechOutputController).refresh();

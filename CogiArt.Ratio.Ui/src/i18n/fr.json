@@ -600,7 +600,6 @@
   "ratio.tool.unknown": "« {{tool}} »",
   "ratio.voice.decide-on-screen": "Décidez à l’écran, s’il vous plaît. Je ne décide jamais à la voix.",
   "ratio.voice.earlier-may-have-run": "Un appel précédent dans {{app}} a peut-être déjà été exécuté. Vérifiez-le d’abord là-bas.",
-  "ratio.voice.foreign": "Cette réponse s’appuie sur des contenus qui ne sont pas vos propres mots.",
   "ratio.voice.read-warning": "Lire à voix haute",
   "ratio.voice.stop": "Arrêter la lecture",
   "ratio.voice.waiting": "Une confirmation est en attente.",

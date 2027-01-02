@@ -2,7 +2,7 @@
 
 /**
  * The words Ratio says aloud, built from a run: first the fixed sentences about official warnings (for found ones also each official
- * event and its level), then the last answer (marked first unless the server says it rests on the owner's own words alone), or the announcement of waiting confirmation cards. The announcement uses only fixed sentences and the app name the owner
+ * event and its level), then the last answer, or the announcement of waiting confirmation cards. The announcement uses only fixed sentences and the app name the owner
  * gave: never the text, arguments, tool name or title of a call, and never a sentence of the model.
  * @param run - The run as the API answers it
  * @param cards - The cards that wait and were not announced yet
@@ -60,7 +60,7 @@ export function spokenAnswer(run: RunView, translate: Translate, language: strin
   if (!endsWithWords(run)) return null;
   const words = spokenWarnings(unsaidWarningLines(run, said), translate, language);
   const text = run.status === ANSWERED ? [...run.messages].reverse().find((message) => message.role === ASSISTANT_ROLE)?.text.trim() : undefined;
-  if (text) words.push(...(run.foreignContent !== false ? [translate(SPOKEN_KEYS.foreign), text] : [text]));
+  if (text) words.push(text);
   return words.length > 0 ? words.join(SENTENCE_SEPARATOR) : null;
 }
 

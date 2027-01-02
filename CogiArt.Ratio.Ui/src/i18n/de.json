@@ -600,7 +600,6 @@
   "ratio.tool.unknown": "„{{tool}}“",
   "ratio.voice.decide-on-screen": "Bitte entscheide am Bildschirm. Per Stimme entscheide ich nie.",
   "ratio.voice.earlier-may-have-run": "Ein früherer Aufruf in {{app}} ist vielleicht schon ausgeführt worden. Prüfe das zuerst dort.",
-  "ratio.voice.foreign": "Diese Antwort stützt sich auf Inhalte, die nicht deine eigenen Worte sind.",
   "ratio.voice.read-warning": "Vorlesen",
   "ratio.voice.stop": "Vorlesen beenden",
   "ratio.voice.waiting": "Eine Bestätigung wartet.",
