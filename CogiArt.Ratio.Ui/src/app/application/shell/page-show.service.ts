@@ -42,7 +42,7 @@ export class PageShowService {
   reach(): PageReach {
     const view = this.document.defaultView;
     if (view === null) return 'None';
-    if (this.hosted() ? kcShellShowsPages(view) : this.outside !== null) return 'All';
+    if (this.showsByClient(view) || this.framed(view)) return 'All';
     if (PAGE_SHOW_WINDOW_PATHS.includes(view.location.pathname)) return 'None';
     return this.hosted() && kcShellSwitchesRole(view) ? 'Sections' : 'Own';
   }
@@ -62,8 +62,9 @@ export class PageShowService {
     this.asked = runId;
     this.refusedRuns.update((runs) => new Set([...runs].filter((run) => run !== runId)));
     way();
-    // A window of a client hands the page to another one, which points the card out itself.
-    if (!this.hosted() && !this.outside?.chat) kcPointOut(this.document, `${wish.role}/${wish.page}`);
+    // A bar or chat window hands the page to the main window, which points the card out itself.
+    const view = this.document.defaultView;
+    if (view !== null && !this.showsByClient(view) && !this.outside?.chat) kcPointOut(this.document, `${wish.role}/${wish.page}`);
     if (heard && this.outside !== null && !this.hosted()) this.say(PAGE_SHOW_KEYS.conversationEnded);
   }
 
@@ -85,10 +86,10 @@ export class PageShowService {
     if (reach === 'Sections' && role !== PAGE_SHOW_OWN_ROLE && !PAGE_SHOW_SECTIONS.includes(page)) return null;
 
     const query = `?role=${role}&page=${page}`;
-    if (this.hosted() && reach === 'All') return () => view.location.assign(KC_SHELL_SHOW_PATH + query);
+    if (this.showsByClient(view)) return () => view.location.assign(KC_SHELL_SHOW_PATH + query);
 
     const outside = this.outside;
-    if (outside !== null && !this.hosted()) {
+    if (outside !== null && this.framed(view)) {
       if (outside.chat) return () => outside.chat!.open(PAGE_SHOW_CHAT_PAGE, `${role}/${page}`);
       return () => {
         view.history.pushState(null, '', address);
@@ -102,6 +103,15 @@ export class PageShowService {
     }
 
     return () => view.location.assign(`${KC_SECTION_OPEN_PATH}${query}&top=0`);
+  }
+
+  private showsByClient(view: Window): boolean {
+    return this.hosted() && kcShellShowsPages(view);
+  }
+
+  /** The web frame, and the main window of a client's frame: there the page changes by its own address, the client keeps the role. */
+  private framed(view: Window): boolean {
+    return this.outside !== null && (!this.hosted() || !PAGE_SHOW_WINDOW_PATHS.includes(view.location.pathname));
   }
 
   private typing(): boolean {
