@@ -67,7 +67,7 @@ builder.Services.AddRatioPromises();
 builder.Services.AddRatioHabits();
 builder.Services.AddRatioDraftSteps();
 builder.Services.AddCogiArtCommonAboutMeReader([.. RatioAboutMe.Requested]);
-builder.Services.AddCogiArtCommonLlmMasking<RatioMaskValues>();
+builder.Services.AddCogiArtCommonLlmMasking<RatioMaskValues>().AddCogiArtCommonHouseMaskValues();
 builder.Services.AddScoped<IKcConfirmSource, OwnerConfirmationEndpoint>();
 
 var app = builder.Build();
