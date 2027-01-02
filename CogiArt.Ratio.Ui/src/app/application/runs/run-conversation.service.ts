@@ -35,6 +35,8 @@ import { FRESH_SIGN_IN_HEADER, OWN_PAGE_VALUE } from '@cogiart/common/auth';
 import { HttpErrorResponse } from '@angular/common/http';
 import { KcShellHostService } from '@cogiart/common/core';
 import { KC_FRAME_OUTSIDE, KcFrameOutside } from '@cogiart/common/frame/outside';
+import { HEARD_SEGMENT_MARK } from '../../domain/constants/heard.constants';
+import { PageShowService } from '../shell/page-show.service';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, defer, finalize, forkJoin, map, MonoTypeOperatorFunction, Observable, of, retry, Subject, switchMap, takeUntil, throwError, timer } from 'rxjs';
@@ -94,6 +96,9 @@ export class RunConversationService {
   private readonly hosted = inject(KcShellHostService).isHosted;
   private readonly stalled = new Set<string>();
   private readonly resets = new Subject<void>();
+  private readonly pages = inject(PageShowService);
+  /** The runs this window started and whose page it has not shown yet: only those move the screen, once, never after a reload. */
+  private readonly ownPageRuns = new Set<string>();
   private decidingRunId: string | null = null;
   private epoch = 0;
   private restoreEpoch = 0;
@@ -138,6 +143,10 @@ export class RunConversationService {
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.holdTimer));
+    effect(() => {
+      const runs = this.runs();
+      untracked(() => this.showWished(runs));
+    });
     const announced = new Map<string, boolean>();
     const awaiting = new Set<string>();
     effect(() => {
@@ -158,6 +167,14 @@ export class RunConversationService {
       const timeout = setTimeout(() => this.rereadExpired(expiry.runId), expiry.at - Date.now());
       onCleanup(() => clearTimeout(timeout));
     });
+  }
+
+  private showWished(runs: readonly RunView[]): void {
+    for (const run of runs) {
+      if (run.status !== ANSWERED || !this.ownPageRuns.delete(run.id) || !run.pageWish?.jump) continue;
+      const heard = run.messages.some((message) => message.segments?.some((segment) => segment[HEARD_SEGMENT_MARK]));
+      this.pages.show(run.pageWish, true, heard);
+    }
   }
 
   private announceActivity(runs: readonly RunView[], announced: Map<string, boolean>): void {
@@ -211,6 +228,7 @@ export class RunConversationService {
       this.service.start(segments, previous, previous === null ? helpWithPromiseId : undefined),
       (view) => {
         this.touch();
+        this.ownPageRuns.add(view.id);
         this.append(view);
         accepted(view);
       },

@@ -59,6 +59,7 @@ import { uiLanguage } from '../ui-language.helper';
 import { OfficialWarningsComponent } from '../official-warnings/official-warnings.component';
 import { UnheardWarningComponent } from '../unheard-warning/unheard-warning.component';
 import { UnheardWarningsService } from '../../../application/speech/unheard-warnings.service';
+import { PageShowService } from '../../../application/shell/page-show.service';
 import { SearchSource } from '../../../domain/models/runs/search-source.interface';
 import {
   APPROVE,
@@ -135,6 +136,7 @@ export class ConversationLogComponent {
   private readonly document = inject(DOCUMENT);
 
   readonly conversation = inject(RunConversationService);
+  protected readonly pages = inject(PageShowService);
   readonly emptyKey = input(CHAT_EMPTY_KEY);
   readonly logId = input('ratio-chat-log');
   readonly appRole = KcBarRole.CONDUCT;

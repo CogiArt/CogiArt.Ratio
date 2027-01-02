@@ -28,6 +28,10 @@ public sealed record RunView(
     /// <summary>The notes of Auditus the run read, for the owner to open (<see cref="ReadNoteView"/>).</summary>
     public IReadOnlyList<ReadNoteView> ReadNotes { get; init; } = [];
 
+    /// <summary>The page the run asks the screen to show (<see cref="OpenPageTool"/>); not stored, so an old conversation never opens one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PageWishView? PageWish { get; init; }
+
     /// <returns>The same view with an empty memory part (state None), for a session that must not see the owner's memory</returns>
     public RunView WithoutMemory() => this with { Memory = new RunMemoryView(RunMemoryState.None, [], [], [], false, []), Names = null, AboutMeOffered = false };
 }

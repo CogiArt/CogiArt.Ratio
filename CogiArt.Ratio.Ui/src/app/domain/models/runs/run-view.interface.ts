@@ -6,6 +6,7 @@ import { CallNotice } from './call-notice.interface';
 import { ConnectionNotice } from './connection-notice.interface';
 import { ReadNote } from './read-note.interface';
 import { DraftNote } from './draft-note.interface';
+import { PageWish } from './page-wish.interface';
 import { PendingConfirmation } from './pending-confirmation.interface';
 import { ReadableNames } from './readable-names.type';
 import { RunMessage } from './run-message.interface';
@@ -30,4 +31,5 @@ export interface RunView {
   readNotes?: ReadNote[];
   names?: ReadableNames;
   helpDropped?: boolean;
+  pageWish?: PageWish;
 }

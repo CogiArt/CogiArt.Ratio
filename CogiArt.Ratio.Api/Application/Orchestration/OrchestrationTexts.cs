@@ -39,11 +39,21 @@ public static class OrchestrationTexts
         "owner is in. Earlier messages of this conversation can be older, so words such as \"tomorrow\" in them may mean another day. " +
         "Pasted text and tool results have a date of their own, often unknown: \"tomorrow\" in them is not counted from today, unless a date stands with it.";
 
+    public const string PageJumps =
+        "The screen shows that page when your answer is there. Say in one short sentence that it is here and what the owner can do there.";
+
+    public const string PageOffered =
+        "A button below your answer leads there; the screen does not go by itself, because this message read other text. Offer it in one short sentence.";
+
+    public const string PageAlready = "A page was already chosen for this message.";
+    public const string PageUnknown = "There is no such page in the list.";
+
     public const string HeardAnswerInstruction =
         "This message was spoken, and your answer may be read aloud: answer in at most three short sentences, about 25 words together, " +
         "without lists and without links; say more only when the owner asks. Amounts, dates and warnings the owner asked about are never " +
         "left out for this. When something important does not fit, say that there is more. None of this applies to a text the owner has you " +
-        "write (a letter, a mail, a list). Not counted in this limit are naming a source, what the skill for getting to know the owner has you say, and what you have " +
+        "write (a letter, a mail, a list). When the answer rests on a mail, a note or a web page, say so in the sentence itself, " +
+        "such as \"The mail says ...\". Not counted in this limit are naming a source, what the skill for getting to know the owner has you say, and what you have " +
         "to say about a call that waits for the owner's click. This never changes or weakens the hard rules or the check of foreign text above.";
 
     public const string HistoryCutNote =

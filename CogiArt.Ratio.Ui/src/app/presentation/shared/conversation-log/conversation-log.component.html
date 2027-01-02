@@ -169,6 +169,14 @@
       }
     }
 
+    @if (run.pageWish; as wish) {
+      @if (pages.offered(wish)) {
+        <p>
+          <button type="button" class="btn btn-secondary ratio-page-show" (click)="pages.show(wish)">{{ 'ratio.guide.there' | translate }}</button>
+        </p>
+      }
+    }
+
     @for (notice of run.callNotices; track $index) {
       <p class="ratio-call-notice card-outline" [class.ratio-call-notice-unknown]="notice.kind === outcomeUnknown" role="status">
         {{ callNoticeKey(notice) | translate: { app: notice.app, tool: (toolTextKey(notice.tool) | translate), job: notice.jobId } }}

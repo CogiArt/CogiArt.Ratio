@@ -413,7 +413,7 @@ public sealed class OrchestrationRunLoop(
             Message = state.NextMessage ?? string.Empty,
             ModelId = llm.ApiModelId,
             MaxTokens = Settings.MaxOutputTokens,
-            AvailableFunctions = offerTools ? state.Toolset.Functions.ToList() : [],
+            AvailableFunctions = offerTools ? state.Toolset.Functions.Append(OpenPageTool.Function()).ToList() : [],
         };
         // Before sending: what was used plus a rough size of this request.
         if (state.Tokens + Estimate(request, null) > Settings.MaxRunTokens)
@@ -522,10 +522,23 @@ public sealed class OrchestrationRunLoop(
     /// Runs one call of the model. A reading of the official warnings ends in a line of its own for every end that the program alone shows:
     /// no notice, no line out of the generic path.
     /// </summary>
+    private static JsonObject ShowPage(OrchestrationRunState state, LLMFunctionCall call)
+    {
+        var (outcome, text) = OpenPageTool.Read(call.Parameters) is not { } page ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageUnknown)
+            : !state.WishPage(page) ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageAlready)
+            : (ToolResultForModel.DoneOutcome, state.ReadNow ? OrchestrationTexts.PageOffered : OrchestrationTexts.PageJumps);
+        return ToolResultForModel.Plain(OpenPageTool.Name, outcome, text);
+    }
+
     private async Task<RoundSlot> CallAsync(OrchestrationRunState state, McpClientRun run, LLMFunctionCall call, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var name = call.FunctionName;
+        if (name == OpenPageTool.Name)
+        {
+            return new RoundSlot(name, null, ShowPage(state, call));
+        }
+
         if (!state.Toolset.Offers(name))
         {
             state.AddCallLine(CallLineKind.NoSuchTool, string.Empty);

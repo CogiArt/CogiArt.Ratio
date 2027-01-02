@@ -1,5 +1,6 @@
 // Copyright (c) Heribert Gasparoli. SPDX-License-Identifier: AGPL-3.0-only
 
+using CogiArt.Common.Api.Core;
 using System.Text.Json.Nodes;
 using CogiArt.Common.Api.Llm.Providers;
 using CogiArt.Common.Api.McpClient.Run;
@@ -50,6 +51,8 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _dismissed;
     private bool _askedToWrite;
     private bool _foreignContent;
+    private bool _readNow;
+    private KcShownPage? _pageWish;
     private readonly List<ForeignSource> _sources = [];
     private bool _pastedText;
     private bool _rememberedPastedText;
@@ -102,6 +105,36 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             {
                 _foreignContent |= value;
             }
+        }
+    }
+
+    /// <summary>
+    /// True once this run itself read text that can tell the model where to go: pasted text or the result of a call other than the
+    /// weather, the official warnings and <see cref="OpenPageTool"/>. An earlier run of the conversation does not count.
+    /// </summary>
+    internal bool ReadNow
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _readNow;
+            }
+        }
+    }
+
+    /// <returns>False when this run already names a page</returns>
+    internal bool WishPage(KcShownPage page)
+    {
+        lock (_sync)
+        {
+            if (_pageWish is not null)
+            {
+                return false;
+            }
+
+            _pageWish = page;
+            return true;
         }
     }
 
@@ -372,6 +405,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             OwnerSegments = segments.ToList();
             var pasted = OwnerSegments.Any(segment => !segment.IsOwnersRequest);
             _foreignContent |= pasted;
+            _readNow |= pasted;
             _pastedText |= pasted;
             _messages.Add(new RunMessageView(RunMessageRole.Owner, string.Join(OwnerTextSeparator, OwnerSegments.Select(segment => segment.Text)), OwnerSegments));
         }
@@ -386,7 +420,12 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     {
         slots.ForEach(Seal);
         _slots = slots;
-        ForeignContent = slots.Any(slot => !Toolset.ReadsWarnings(slot.FunctionName));
+        var read = slots.Where(slot => slot.FunctionName != OpenPageTool.Name && !Toolset.ReadsWarnings(slot.FunctionName)).ToList();
+        ForeignContent = read.Count > 0;
+        lock (_sync)
+        {
+            _readNow |= read.Any(slot => !Toolset.ReadsWeather(slot.FunctionName));
+        }
     }
 
     private void Seal(RoundSlot slot)
@@ -863,7 +902,11 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
             var from = Math.Clamp(after, 0, _messages.Count);
             var memory = new RunMemoryView(_memoryState, _activeItems ?? [], _offered, _stored, _capReached, _mayContradict, _incomplete, _commandDiscarded, _selectionCapped, _pastedKeywordsSkipped, _dose, SearchSentenceUsed: _searchSentenceUsed, Correction: _correction, CheckFailed: _checkFailed);
             return new RunView(
-                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId) { ReadNotes = _readNotes.ToList() };
+                Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId)
+            {
+                ReadNotes = _readNotes.ToList(),
+                PageWish = _pageWish is { } wish ? new PageWishView(wish.Role, wish.Name, !_readNow) : null,
+            };
         }
     }
 
