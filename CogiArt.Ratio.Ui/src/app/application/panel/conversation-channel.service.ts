@@ -22,6 +22,7 @@ import {
   CARD_SETTLED_MESSAGE,
   CARD_WAITING_MESSAGE,
   CONVERSATION_CLEARED_MESSAGE,
+  PAGE_WISHED_MESSAGE,
   PANEL_CLOSED_MESSAGE,
   RECORDING_ENDED_MESSAGE,
   RECORDING_STARTED_MESSAGE,
@@ -38,6 +39,7 @@ import {
 } from '../../domain/constants/panel.constants';
 import { AcceptedRun } from '../../domain/models/panel/accepted-run.interface';
 import { RunActivity } from '../../domain/models/panel/run-activity.interface';
+import { WishedPage } from '../../domain/models/panel/wished-page.interface';
 import { ConversationBroadcastChannel } from '../../infrastructure/broadcast/conversation-broadcast.channel';
 
 const RECORDER_FIELD = 'recorderId';
@@ -51,6 +53,13 @@ function acceptedRun(data: unknown): AcceptedRun | null {
   const { type, runId, continuedRunId } = fieldsOf(data);
   if (type !== RUN_ACCEPTED_MESSAGE || !isRunId(runId) || !(continuedRunId === null || isRunId(continuedRunId))) return null;
   return { runId, continuedRunId };
+}
+
+/** A name of the library's list, never an address: the one that shows it checks it against that list. */
+function wishedPage(data: unknown): WishedPage | null {
+  const { type, runId, role, page, jump } = fieldsOf(data);
+  if (type !== PAGE_WISHED_MESSAGE || !isRunId(runId) || typeof role !== 'string' || typeof page !== 'string' || typeof jump !== 'boolean') return null;
+  return { runId, wish: { role, page, jump } };
 }
 
 function runActivity(data: unknown): RunActivity | null {
@@ -71,6 +80,11 @@ export class ConversationChannelService {
   readonly accepted: Observable<AcceptedRun> = this.channel.messages.pipe(
     map(acceptedRun),
     filter((run): run is AcceptedRun => run !== null),
+  );
+  /** The bar draws no answer: the window that does says which page a run of the bar names. */
+  readonly pageWished: Observable<WishedPage> = this.channel.messages.pipe(
+    map(wishedPage),
+    filter((wished) => wished !== null),
   );
   readonly cleared: Observable<void> = this.event(CONVERSATION_CLEARED_MESSAGE);
   readonly closed: Observable<void> = this.event(PANEL_CLOSED_MESSAGE);
@@ -109,6 +123,10 @@ export class ConversationChannelService {
 
   announceAccepted(runId: string, continuedRunId: string | null): void {
     this.channel.post({ type: RUN_ACCEPTED_MESSAGE, runId, continuedRunId });
+  }
+
+  announcePageWished({ runId, wish }: WishedPage): void {
+    this.channel.post({ type: PAGE_WISHED_MESSAGE, runId, role: wish.role, page: wish.page, jump: wish.jump });
   }
 
   announceCleared(): void {

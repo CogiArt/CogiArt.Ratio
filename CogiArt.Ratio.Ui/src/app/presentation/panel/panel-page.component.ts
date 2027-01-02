@@ -134,6 +134,7 @@ export class PanelPageComponent implements OnInit {
     this.channel.accepted.pipe(takeUntilDestroyed()).subscribe((run) => {
       this.backToCurrent();
       this.intake.accept(run);
+      this.conversation.pageForBar(run.runId);
       this.recheckSession();
     });
     this.channel.cardWaiting.pipe(takeUntilDestroyed()).subscribe(() => {

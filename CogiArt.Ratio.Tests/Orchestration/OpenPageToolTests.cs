@@ -55,4 +55,30 @@ public sealed class OpenPageToolTests
 
         state.View().PageWish.ShouldNotBeNull().Jump.ShouldBe(jumps);
     }
+
+    [Test]
+    public void An_app_that_is_not_set_up_is_neither_offered_nor_named()
+    {
+        string[] roles = ["listen"];
+
+        OpenPageTool.Reaches(PageReach.All, new KcShownPage("listen", "notes"), roles).ShouldBeTrue();
+        OpenPageTool.Reaches(PageReach.All, new KcShownPage("research", "ask"), roles).ShouldBeFalse();
+        OpenPageTool.Reaches(PageReach.All, new KcShownPage("conduct", "memory"), roles).ShouldBeTrue();
+        OpenPageTool.Places(PageReach.None, roles).ShouldNotContain("research/ask");
+    }
+
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void Only_pasted_memory_in_this_message_stops_the_jump(bool rememberedNow, bool jumps)
+    {
+        var earlier = new OrchestrationRunState(Guid.NewGuid(), 1, Guid.NewGuid(), [], DateTime.UtcNow);
+        earlier.ReadRemembered(true);
+        var state = new OrchestrationRunState(Guid.NewGuid(), 1, Guid.NewGuid(), [], DateTime.UtcNow);
+        state.CarrySources(earlier);
+        state.ReadRemembered(rememberedNow);
+
+        state.WishPage(new KcShownPage("listen", "notes")).ShouldBeTrue();
+
+        state.View().PageWish.ShouldNotBeNull().Jump.ShouldBe(jumps);
+    }
 }

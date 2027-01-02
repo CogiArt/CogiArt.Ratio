@@ -230,6 +230,7 @@
   "ratio.framed-connections.switch-off-question": "Switch off {{name}}? You can switch it on again only on Ratio’s own page.",
   "ratio.guide.conversation-ended": "The conversation has ended because another page is open.",
   "ratio.guide.failed": "The page could not be opened.",
+  "ratio.guide.stayed": "Not switched, this leads there.",
   "ratio.guide.there": "Take me there",
   "ratio.guide.unsaved": "Not switched: there is unsaved input here.",
   "ratio.help.button": "Help me with this",

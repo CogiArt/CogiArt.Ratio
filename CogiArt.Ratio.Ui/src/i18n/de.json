@@ -230,6 +230,7 @@
   "ratio.framed-connections.switch-off-question": "{{name}} ausschalten? Einschalten kannst du nur auf Ratios eigener Seite.",
   "ratio.guide.conversation-ended": "Das Gespräch ist beendet, weil eine andere Seite offen ist.",
   "ratio.guide.failed": "Die Seite konnte nicht geöffnet werden.",
+  "ratio.guide.stayed": "Nicht gewechselt, hier geht es hin.",
   "ratio.guide.there": "Dorthin",
   "ratio.guide.unsaved": "Nicht gewechselt: Hier gibt es ungespeicherte Eingaben.",
   "ratio.help.button": "Hilf mir dabei",

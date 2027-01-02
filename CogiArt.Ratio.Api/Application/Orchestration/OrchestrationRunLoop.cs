@@ -523,12 +523,12 @@ public sealed class OrchestrationRunLoop(
     /// no notice, no line out of the generic path.
     /// </summary>
     private static string PagePlaces(OrchestrationRunState state) =>
-        state.PageReach is { } reach && OpenPageTool.Places(reach) is { Length: > 0 } places ? Environment.NewLine + places : string.Empty;
+        state.PageReach is { } reach && OpenPageTool.Places(reach, state.PageRoles) is { Length: > 0 } places ? Environment.NewLine + places : string.Empty;
 
     private static List<LLMFunction> Offered(OrchestrationRunState state)
     {
         var functions = state.Toolset.Functions.ToList();
-        if (state.PageReach is { } reach && OpenPageTool.Function(reach) is { } open)
+        if (state.PageReach is { } reach && OpenPageTool.Function(reach, state.PageRoles) is { } open)
         {
             functions.Add(open);
         }
@@ -539,7 +539,7 @@ public sealed class OrchestrationRunLoop(
     private static JsonObject ShowPage(OrchestrationRunState state, LLMFunctionCall call)
     {
         var (outcome, text) = OpenPageTool.Read(call.Parameters) is not { } page ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageUnknown)
-            : !OpenPageTool.Reaches(state.PageReach!.Value, page) ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageUnreachable)
+            : !OpenPageTool.Reaches(state.PageReach!.Value, page, state.PageRoles) ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageUnreachable)
             : !state.WishPage(page) ? (ToolResultForModel.RefusedOutcome, OrchestrationTexts.PageAlready)
             : (ToolResultForModel.DoneOutcome, state.ReadNow ? OrchestrationTexts.PageOffered : OrchestrationTexts.PageJumps);
         return ToolResultForModel.Plain(OpenPageTool.Name, outcome, text);

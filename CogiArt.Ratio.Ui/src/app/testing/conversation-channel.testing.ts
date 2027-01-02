@@ -9,12 +9,14 @@ import { merge, Subject } from 'rxjs';
 import { ConversationChannelService } from '../application/panel/conversation-channel.service';
 import { RunActivity } from '../domain/models/panel/run-activity.interface';
 import { AcceptedRun } from '../domain/models/panel/accepted-run.interface';
+import { WishedPage } from '../domain/models/panel/wished-page.interface';
 
 export function fakeConversationChannel() {
   const cleared = new Subject<void>();
   const signedOut = new Subject<void>();
   return {
     accepted: new Subject<AcceptedRun>(),
+    pageWished: new Subject<WishedPage>(),
     cleared,
     closed: new Subject<void>(),
     cardWaiting: new Subject<void>(),
@@ -48,6 +50,7 @@ export function fakeConversationChannel() {
     signedOutElsewhere: vi.fn(),
     announceCardWaiting: vi.fn(),
     announceAccepted: vi.fn(),
+    announcePageWished: vi.fn(),
     announceCleared: vi.fn(),
     announceClosed: vi.fn(),
   };

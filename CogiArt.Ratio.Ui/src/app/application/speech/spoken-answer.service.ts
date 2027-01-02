@@ -45,6 +45,7 @@ import { endsWithWords, spokenAnswer, spokenCards, spokenWarnings, Translate, un
 import { CallLine } from '../../domain/models/runs/call-line.interface';
 import { PendingConfirmation } from '../../domain/models/runs/pending-confirmation.interface';
 import { RunView } from '../../domain/models/runs/run-view.interface';
+import { PageShowService } from '../shell/page-show.service';
 import { ConversationChannelService } from '../panel/conversation-channel.service';
 import { RunsService } from '../runs/runs.service';
 import { OtherRecordingsService } from './other-recordings.service';
@@ -88,6 +89,8 @@ export class SpokenAnswerService {
   private quick = false;
   private generation = 0;
   private readonly owedValue = signal(false);
+  /** The followed run whose answer is still to be read, for what must not cut the voice off. */
+  private reading: { readonly runId: string; readonly done: Promise<void>; readonly finish: () => void } | null = null;
   readonly owed = this.owedValue.asReadonly();
 
   constructor() {
@@ -97,6 +100,7 @@ export class SpokenAnswerService {
       if (hosted() && this.document.visibilityState === HIDDEN_STATE) this.leave();
     };
     this.document.addEventListener(VISIBILITY_EVENT, onVisibilityChange);
+    const releaseHold = inject(PageShowService).holdFor((runId) => (this.reading?.runId === runId && this.audible() ? this.reading.done : null));
     const leaveShell = inject(KcShellBridgeService).onMessage((message) => {
       if (message.type === KcShellMessageType.FOLDED) this.leave();
     });
@@ -114,6 +118,7 @@ export class SpokenAnswerService {
     inject(DestroyRef).onDestroy(() => {
       this.document.removeEventListener(VISIBILITY_EVENT, onVisibilityChange);
       leaveShell();
+      releaseHold();
       this.unheard.watchRecording(() => false);
       this.silence();
     });
@@ -158,6 +163,10 @@ export class SpokenAnswerService {
     if (!this.armed) return;
     this.following?.unsubscribe();
     this.followedId = runId;
+    this.finishReading();
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    this.reading = { runId, done, finish };
     this.quick = this.talksHere();
     const quickUntil = Date.now() + POLL_TALK_LIMIT_MS;
     const isQuick = (): boolean => this.quick && this.talksHere() && Date.now() < quickUntil;
@@ -230,6 +239,7 @@ export class SpokenAnswerService {
 
   /** Nothing more is said until the next send, but the run is followed on, so a later warning is marked. */
   leave(): void {
+    this.finishReading();
     this.away = true;
     // Cut off here they are marked once, by their end; another window may play them before the run is read again.
     this.warningsUnderway.forEach((id) => this.saidWarnings.add(id));
@@ -240,7 +250,12 @@ export class SpokenAnswerService {
     this.output.stop();
   }
 
+  private finishReading(): void {
+    this.reading?.finish();
+  }
+
   private drop(): void {
+    this.finishReading();
     this.away = false;
     this.interrupted = null;
     this.following?.unsubscribe();
@@ -267,7 +282,16 @@ export class SpokenAnswerService {
 
     const handed = endsWithWords(run) ? this.sayWarnings(run) : undefined;
     const answer = spokenAnswer(run, this.translate, this.language(), new Set((run.calls ?? []).map(warningLineId)));
-    this.settle(run, answer === null ? handed : (this.say(answer, false) ?? handed));
+    const said = answer === null ? handed : (this.say(answer, false) ?? handed);
+    this.settle(run, said);
+    if (run.status !== WORKING && run.status !== AWAITING_CONFIRMATION) this.finishWhenHeard(said);
+  }
+
+  private finishWhenHeard(handed: Promise<unknown> | undefined): void {
+    const reading = this.reading;
+    void Promise.resolve(handed)
+      .then(() => this.output.whenHeard())
+      .finally(() => reading?.finish());
   }
 
   /** The official warnings not said yet stand before the cards. Such words are not stopped when a card is settled. */

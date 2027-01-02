@@ -230,6 +230,7 @@
   "ratio.framed-connections.switch-off-question": "Disattivare {{name}}? Puoi attivarlo di nuovo solo nella pagina propria di Ratio.",
   "ratio.guide.conversation-ended": "La conversazione è terminata perché è aperta un’altra pagina.",
   "ratio.guide.failed": "Non è stato possibile aprire la pagina.",
+  "ratio.guide.stayed": "Pagina non cambiata, si va da qui.",
   "ratio.guide.there": "Portami lì",
   "ratio.guide.unsaved": "Nessun cambio: qui ci sono dati non salvati.",
   "ratio.help.button": "Aiutami",

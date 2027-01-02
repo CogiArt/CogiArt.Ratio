@@ -61,7 +61,7 @@ public static class OpenPageTool
     /// <summary>The names the tool takes, as role and name of the library's list.</summary>
     public static IReadOnlyList<KcShownPage> Offered { get; } = Pages.Select(page => new KcShownPage(page.Role, page.Page)).ToList();
 
-    public static bool Reaches(PageReach reach, KcShownPage page) => reach switch
+    public static bool Reaches(PageReach reach, KcShownPage page, IReadOnlyList<string>? roles = null) => Installed(page.Role, roles) && reach switch
     {
         PageReach.All => true,
         PageReach.Sections => page.Role == OwnRole || page.Name is SettingsPage or ProfilePage,
@@ -70,9 +70,9 @@ public static class OpenPageTool
     };
 
     /// <returns>The tool with the pages this window can show, or null when it can show none</returns>
-    public static LLMFunction? Function(PageReach reach)
+    public static LLMFunction? Function(PageReach reach, IReadOnlyList<string>? roles = null)
     {
-        var offered = Pages.Where(page => Reaches(reach, new KcShownPage(page.Role, page.Page))).ToList();
+        var offered = Pages.Where(page => Reaches(reach, new KcShownPage(page.Role, page.Page), roles)).ToList();
         if (offered.Count == 0)
         {
             return null;
@@ -90,11 +90,15 @@ public static class OpenPageTool
     }
 
     /// <returns>What the system prompt says about the pages this window cannot show; empty when it can show all</returns>
-    public static string Places(PageReach reach)
+    public static string Places(PageReach reach, IReadOnlyList<string>? roles = null)
     {
-        var missing = Pages.Where(page => !Reaches(reach, new KcShownPage(page.Role, page.Page))).ToList();
+        // An app that is not set up has no place to name at all.
+        var missing = Pages.Where(page => Installed(page.Role, roles) && !Reaches(reach, new KcShownPage(page.Role, page.Page))).ToList();
         return missing.Count == 0 ? string.Empty : Unreachable + Listed(missing);
     }
+
+    /// <param name="roles">The apps the window says are there, or null when it does not know</param>
+    private static bool Installed(string role, IReadOnlyList<string>? roles) => roles is null || role == OwnRole || roles.Contains(role);
 
     private static string Listed(IEnumerable<(string Role, string Page, string Holds)> pages) =>
         string.Concat(pages.Select(page => $" {page.Role}{Separator}{page.Page} = {page.Holds};"));

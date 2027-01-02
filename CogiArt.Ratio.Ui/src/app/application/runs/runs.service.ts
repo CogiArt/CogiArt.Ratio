@@ -21,16 +21,25 @@ import {
 } from '../../domain/constants/run.constants';
 import { CurrentRuns } from '../../domain/models/runs/current-runs.interface';
 import { RequestSegment } from '../../domain/models/runs/request-segment.interface';
-import { PageReach } from '../../domain/models/runs/page-reach.type';
+import { PageShowService } from '../shell/page-show.service';
 import { RunView } from '../../domain/models/runs/run-view.interface';
 
 @Injectable({ providedIn: 'root' })
 export class RunsService {
   private readonly http = inject(HttpClient);
+  private readonly pages = inject(PageShowService);
 
-  start(segments: RequestSegment[], continueRunId: string | null, helpWithPromiseId?: string, pageReach?: PageReach): Observable<RunView> {
+  /** The one way a run starts: what this window can show always goes with it. */
+  start(segments: RequestSegment[], continueRunId: string | null, helpWithPromiseId?: string): Observable<RunView> {
     const help = helpWithPromiseId === undefined ? {} : { helpWithPromiseId };
-    return this.http.post<RunView>(RUNS_PATH, { segments, continueRunId, ...help, ...(pageReach === undefined ? {} : { pageReach }) });
+    const roles = this.pages.roles();
+    return this.http.post<RunView>(RUNS_PATH, {
+      segments,
+      continueRunId,
+      ...help,
+      pageReach: this.pages.reach(),
+      ...(roles === undefined ? {} : { pageRoles: roles }),
+    });
   }
 
   /** @param background - True when nobody waits for the answer: the server does not count the read as use */

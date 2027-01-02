@@ -52,6 +52,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     private bool _askedToWrite;
     private bool _foreignContent;
     private bool _readNow;
+    private bool _rememberedNow;
     private KcShownPage? _pageWish;
     private readonly List<ForeignSource> _sources = [];
     private bool _pastedText;
@@ -111,6 +112,9 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
     /// <summary>What the window of this run's message can show; null for a page that says nothing, which gets no way to pages.</summary>
     public PageReach? PageReach { get; init; }
 
+    /// <summary>The apps that window says are there; null when it does not know.</summary>
+    public IReadOnlyList<string>? PageRoles { get; init; }
+
     /// <summary>
     /// True once this run itself read text that can tell the model where to go: pasted text or the result of a call other than the
     /// weather, the official warnings and <see cref="OpenPageTool"/>. An earlier run of the conversation does not count.
@@ -164,6 +168,7 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
         lock (_sync)
         {
             _rememberedPastedText |= included;
+            _rememberedNow |= included;
             _foreignContent |= included;
         }
     }
@@ -908,7 +913,10 @@ public sealed class OrchestrationRunState(Guid id, int ownerId, Guid conversatio
                 Id, _status, _stopReason, _messages.Skip(from).ToList(), _messages.Count, _pending.ToList(), _notices, _callNotices.ToList(), memory, Sequence, _calls.ToList(), _foreignContent, _drafts.ToList(), ConversationId)
             {
                 ReadNotes = _readNotes.ToList(),
-                PageWish = _pageWish is { } wish ? new PageWishView(wish.Role, wish.Name, !_readNow) : null,
+                PageWish = _pageWish is { } wish ? // Text read in this message, or remembered from pasted text and in its prompt, only offers a button. Older foreign
+                // content of the conversation does not: else every read mail would end the jumps for good, and the most such
+                // content can do is change the page inside the owner's own apps.
+                new PageWishView(wish.Role, wish.Name, !_readNow && !_rememberedNow) : null,
             };
         }
     }

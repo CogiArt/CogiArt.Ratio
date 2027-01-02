@@ -58,9 +58,32 @@ describe('PageShowService', () => {
     pages.show({ role: 'conduct', page: 'overview', jump: true }, 'second');
 
     answer({ type: 'show-result', role: 'conduct', page: 'memory', status: 'refused', reason: 'unavailable' });
-    expect(pages.failed().size).toBe(0);
+    expect(pages.note('second')).toBeNull();
+    expect(pages.note('first')).toBeNull();
 
     answer({ type: 'show-result', role: 'conduct', page: 'overview', status: 'refused', reason: 'not-front' });
-    expect([...pages.failed()]).toEqual(['second']);
+    expect(pages.note('second')).toBe('ratio.guide.failed');
+  });
+
+  it('waits for the voice before a move nobody clicked, and says why it stayed', async () => {
+    const pages = service();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    let read: () => void = () => undefined;
+    pages.holdFor(() => new Promise<void>((resolve) => (read = resolve)));
+
+    const shown = pages.show({ role: 'conduct', page: 'memory', jump: true }, 'run', true);
+    expect(navigate).not.toHaveBeenCalled();
+    read();
+    await shown;
+    expect(navigate).toHaveBeenCalledWith('/memory');
+
+    const field = document.body.appendChild(document.createElement('textarea'));
+    field.value = 'half a sentence';
+    field.focus();
+    const held = pages.show({ role: 'conduct', page: 'overview', jump: true }, 'other', true);
+    read();
+    await held;
+    expect(pages.note('other')).toBe('ratio.guide.stayed');
+    field.remove();
   });
 });

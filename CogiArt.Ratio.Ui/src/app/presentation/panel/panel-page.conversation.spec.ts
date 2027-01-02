@@ -77,6 +77,17 @@ describe('the conversation of the chat panel across reload and close', () => {
     refresh();
   };
 
+  it('tells the bar which page its run names, once', async () => {
+    await mount();
+    current();
+    accept(RUN_A);
+    const pageWish = { role: 'conduct', page: 'memory', jump: true };
+
+    answer({ ...answeredRun(RUN_A, 1), pageWish });
+
+    expect(channel.announcePageWished).toHaveBeenCalledExactlyOnceWith({ runId: RUN_A, wish: pageWish });
+  });
+
   it.each([true, false])('shows the current conversation after a reload (hosted %s)', async (hosted) => {
     await mount('/panel', hosted);
     current(RUN_A, RUN_B);

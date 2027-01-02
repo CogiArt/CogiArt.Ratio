@@ -56,6 +56,9 @@ import { ConversationChannelService } from '../../application/panel/conversation
 import { retryTransient } from '../../application/runs/retry-transient.helper';
 import { ConversationRunWatchService } from '../../application/runs/conversation-run-watch.service';
 import { runErrorKey, waitingRunIdOf } from '../../application/runs/run-error-key.helper';
+import { PageShowService } from '../../application/shell/page-show.service';
+import { PAGE_SHOW_KEYS } from '../../domain/constants/page-show.constants';
+import { WishedPage } from '../../domain/models/panel/wished-page.interface';
 import { RunsService } from '../../application/runs/runs.service';
 import { OtherSpeakingService } from '../../application/speech/other-speaking.service';
 import { SpokenAnswerService } from '../../application/speech/spoken-answer.service';
@@ -99,6 +102,8 @@ export class BarPageComponent implements OnInit {
   private readonly spoken = inject(SpokenAnswerService);
   private readonly watch = inject(ConversationRunWatchService);
   private readonly otherSpeaking = inject(OtherSpeakingService);
+  private readonly pages = inject(PageShowService);
+  private startedRun: { readonly id: string; readonly heard: boolean } | null = null;
   private talking = false;
   private stopAsked = false;
   private lastRunId: string | null = null;
@@ -159,6 +164,7 @@ export class BarPageComponent implements OnInit {
     this.destroyRef.onDestroy(() => root.classList.remove(BAR_PAGE_CLASS));
     this.channel.cleared.pipe(takeUntilDestroyed()).subscribe(() => this.forgetConversation());
     this.channel.accepted.pipe(takeUntilDestroyed()).subscribe(({ runId }) => this.continueRun(runId));
+    this.channel.pageWished.pipe(takeUntilDestroyed()).subscribe((wished) => this.showWished(wished));
     this.channel.closed.pipe(takeUntilDestroyed()).subscribe(() => this.answerShown.set(false));
     this.channel.signedOut.pipe(takeUntilDestroyed()).subscribe(() => this.signedOut());
     merge(this.channel.cardSettled, this.channel.cleared)
@@ -246,6 +252,20 @@ export class BarPageComponent implements OnInit {
     this.start(segments, true);
   }
 
+  /** The bar draws no answer: it goes to the named page itself, and where that fails it says so and opens the chat window. */
+  private showWished({ runId, wish }: WishedPage): void {
+    if (runId !== this.startedRun?.id) return;
+    const stayed = (key: string): void => {
+      this.errorKey.set(key);
+      if (this.hosted() && !this.answerShown()) this.toggleAnswer();
+    };
+    if (!wish.jump) return stayed(PAGE_SHOW_KEYS.stayed);
+    void this.pages.show(wish, runId, true, this.startedRun.heard).then(() => {
+      const note = this.pages.note(runId);
+      if (note !== null) stayed(note);
+    });
+  }
+
   onConversation(active: boolean): void {
     this.talking = active;
     if (!active) {
@@ -274,7 +294,10 @@ export class BarPageComponent implements OnInit {
         next: (run) => {
           if (typed) this.composer().clear();
           if (this.stopAsked) this.cancelRun(run.id);
-          else this.spoken.follow(run.id);
+          else {
+            this.spoken.follow(run.id);
+            this.startedRun = { id: run.id, heard: !typed };
+          }
           if (this.talking) this.watch.follow(run.id, run.status);
           this.sends++;
           this.handOver.runState(run.id, run.status);

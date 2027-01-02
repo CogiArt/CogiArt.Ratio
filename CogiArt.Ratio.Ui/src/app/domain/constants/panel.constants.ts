@@ -10,6 +10,7 @@ export const PANEL_PAGE_CLASS = 'ratio-panel-page';
 export const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const CONVERSATION_CHANNEL = 'ratio-conversation';
 export const RUN_ACCEPTED_MESSAGE = 'run-accepted';
+export const PAGE_WISHED_MESSAGE = 'page-wished';
 export const CONVERSATION_CLEARED_MESSAGE = 'conversation-cleared';
 export const PANEL_CLOSED_MESSAGE = 'panel-closed';
 export const CARD_WAITING_MESSAGE = 'card-waiting';

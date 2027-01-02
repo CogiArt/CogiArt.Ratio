@@ -8,6 +8,10 @@
  */
 export const PAGE_SHOW_OWN_ROLE = 'conduct';
 export const PAGE_SHOW_CHAT_PAGE = 'shown';
+/** The same for a move nobody clicked: the main window is not opened for it. */
+export const PAGE_SHOW_CHAT_ITSELF_PAGE = 'shown-itself';
 export const PAGE_SHOW_SECTIONS: readonly string[] = ['settings', 'profile'];
 export const PAGE_SHOW_WINDOW_PATHS: readonly string[] = ['/bar', '/panel'];
-export const PAGE_SHOW_KEYS = { unsaved: 'ratio.guide.unsaved', conversationEnded: 'ratio.guide.conversation-ended' } as const;
+export const PAGE_SHOW_KEYS = { failed: 'ratio.guide.failed',
+  stayed: 'ratio.guide.stayed',
+  unsaved: 'ratio.guide.unsaved', conversationEnded: 'ratio.guide.conversation-ended' } as const;

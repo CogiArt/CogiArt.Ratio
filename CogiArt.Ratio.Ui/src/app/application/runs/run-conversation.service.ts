@@ -99,6 +99,7 @@ export class RunConversationService {
   private readonly pages = inject(PageShowService);
   /** The runs this window started and whose page it has not shown yet: only those move the screen, once, never after a reload. */
   private readonly ownPageRuns = new Set<string>();
+  private readonly barRuns = new Set<string>();
   private decidingRunId: string | null = null;
   private epoch = 0;
   private restoreEpoch = 0;
@@ -169,11 +170,19 @@ export class RunConversationService {
     });
   }
 
+  /** A run the bar started: the page it names is the bar's to open, which alone knows whether it still reads aloud. */
+  pageForBar(runId: string): void {
+    this.barRuns.add(runId);
+    this.showWished(this.runs());
+  }
+
   private showWished(runs: readonly RunView[]): void {
     for (const run of runs) {
-      if (run.status !== ANSWERED || !this.ownPageRuns.delete(run.id) || !run.pageWish?.jump) continue;
+      if (run.status !== ANSWERED) continue;
+      if (this.barRuns.delete(run.id) && run.pageWish) this.channel.announcePageWished({ runId: run.id, wish: run.pageWish });
+      if (!this.ownPageRuns.delete(run.id) || !run.pageWish?.jump) continue;
       const heard = run.messages.some((message) => message.segments?.some((segment) => segment[HEARD_SEGMENT_MARK]));
-      this.pages.show(run.pageWish, run.id, true, heard);
+      void this.pages.show(run.pageWish, run.id, true, heard);
     }
   }
 
@@ -225,7 +234,7 @@ export class RunConversationService {
     const previous = this.runs().at(-1)?.id ?? null;
     this.lapsedRuns.set(new Set());
     this.track(
-      this.service.start(segments, previous, previous === null ? helpWithPromiseId : undefined, this.pages.reach()),
+      this.service.start(segments, previous, previous === null ? helpWithPromiseId : undefined),
       (view) => {
         this.touch();
         this.ownPageRuns.add(view.id);

@@ -2,6 +2,7 @@
 
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { EMPTY_RUN_MEMORY } from '../../domain/constants/memory.constants';
 import { conversationChannelProvider, fakeConversationChannel } from '../../testing/conversation-channel.testing';
 import { FakeSessionState } from '../../testing/fake-session-state.testing';
@@ -71,6 +72,29 @@ describe('the bar and the conversation', () => {
     refresh();
 
     expect(find('ratio-request-composer')!.hidden).toBe(false);
+  });
+
+  describe('a page a run of the bar names', () => {
+    const wish = { role: 'conduct', page: 'memory', jump: true };
+
+    beforeEach(async () => mount());
+
+    it('sends what this window can show, typed as every run', () => {
+      expect(submit().request.body.pageReach).toBeDefined();
+    });
+
+    it('opens it for its own run only, and says so where it only offers it', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      accept(FIRST);
+
+      channel.pageWished.next({ runId: SECOND, wish });
+      expect(navigate).not.toHaveBeenCalled();
+
+      channel.pageWished.next({ runId: FIRST, wish: { ...wish, jump: false } });
+      refresh();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(find('#ratio-chat-error')?.textContent).toContain('ratio.guide.stayed');
+    });
   });
 
   describe('follow-ups', () => {

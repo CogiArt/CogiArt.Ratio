@@ -54,7 +54,7 @@ public sealed class OrchestrationService(
     /// <param name="helpWithOpenMatter">Puts <see cref="OrchestrationTexts.HelpInstruction"/> before this run's model message only</param>
     /// <param name="pageReach">What the sending window says it can show, or null</param>
     public async Task<OrchestrationStart> StartAsync(
-        IReadOnlyList<MessageSegment> segments, Guid? continueRunId, bool helpWithOpenMatter = false, PageReach? pageReach = null)
+        IReadOnlyList<MessageSegment> segments, Guid? continueRunId, bool helpWithOpenMatter = false, PageReach? pageReach = null, IReadOnlyList<string>? pageRoles = null)
     {
         var kept = segments.Where(segment => !string.IsNullOrWhiteSpace(segment.Text)).ToList();
         if (kept.Count == 0 || kept.Sum(segment => segment.Text.Length) > Settings.MaxMessageChars)
@@ -98,6 +98,7 @@ public sealed class OrchestrationService(
             {
                 HistoryCut = previous?.HistoryCut == true || carried.Cut,
                 PageReach = pageReach,
+                PageRoles = pageRoles,
                 OpeningInstruction = helpWithOpenMatter ? OrchestrationTexts.HelpInstruction + OrchestrationRunState.OwnerTextSeparator : null,
             };
             state.ForeignContent = foreign;
