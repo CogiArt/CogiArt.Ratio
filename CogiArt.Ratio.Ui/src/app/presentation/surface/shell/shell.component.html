@@ -27,7 +27,19 @@
   [barSpace]="!hosted()"
 >
   <div class="shell-main" id="ratio-shell-content" [class.shell-main-fill]="onMainPage()" [class.shell-main-list]="onMainPage() && view() === 'list'">
-    <kc-owner-notices />
+    @if (onMainPage() && view() !== 'list') {
+      <button
+        type="button"
+        class="btn btn-secondary notices-toggle"
+        id="ratio-notices-toggle"
+        aria-controls="ratio-notices"
+        [attr.aria-expanded]="noticesOpen()"
+        (click)="noticesOpen.set(!noticesOpen())"
+      >
+        {{ 'auth.notices.title' | translate }}
+      </button>
+    }
+    <kc-owner-notices id="ratio-notices" />
     <ratio-main-page
       [visible]="onMainPage()"
       [barHidden]="barHidden()"

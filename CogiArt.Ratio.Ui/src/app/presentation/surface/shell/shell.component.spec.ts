@@ -190,6 +190,33 @@ describe('ShellComponent', () => {
       );
     });
 
+    it('folds the notices above an open conversation into one line on a phone, and only there', async () => {
+      const app = await signedIn();
+      const line = () => app.element.querySelector('#ratio-notices-toggle') as HTMLButtonElement | null;
+      const styles = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.scss'), 'utf8');
+      const [wide, narrow] = styles.split('@media (max-width: layout.$narrow-breakpoint)');
+      expect(line()).toBeNull();
+
+      await app.go('/ratio?conversation=current');
+      expect(line()?.textContent?.trim()).toBe('auth.notices.title');
+      expect(line()?.getAttribute('aria-expanded')).toBe('false');
+      expect(line()?.nextElementSibling?.tagName).toBe('KC-OWNER-NOTICES');
+      expect(line()?.nextElementSibling?.id).toBe(line()?.getAttribute('aria-controls'));
+      line()?.click();
+      app.fixture.detectChanges();
+      expect(line()?.getAttribute('aria-expanded')).toBe('true');
+      line()?.click();
+      app.fixture.detectChanges();
+      expect(line()?.getAttribute('aria-expanded')).toBe('false');
+
+      expect(wide).toMatch(/\.notices-toggle \{\s*display: none;/);
+      expect(narrow).toMatch(/\.notices-toggle:has\(\+ kc-owner-notices:not\(:empty\)\) \{\s*display: flex;/);
+      expect(narrow).toMatch(/\.notices-toggle\[aria-expanded="false"\] \+ kc-owner-notices \{\s*display: none;/);
+
+      await app.go('/settings');
+      expect(line()).toBeNull();
+    });
+
     it('keeps the notices above an open conversation short on a phone, so they need no scroll area of their own', () => {
       const styles = readFileSync(join(process.cwd(), 'src/app/presentation/surface/shell/shell.component.scss'), 'utf8');
 

@@ -25,6 +25,7 @@
  * @param onMainPage - True while the router shows the main page
  * @param readiness - What is missing before the next request, read when the main page shows, becomes visible or a run ends, and
  *   every few seconds while something is missing
+ * @param noticesOpen - True while the notices above an open conversation are unfolded; on a phone they are one line until then
  * @param signingOut - True while the sign-out is on its way; a second click does nothing
  */
 import { DOCUMENT } from '@angular/common';
@@ -128,6 +129,7 @@ export class ShellComponent {
   protected readonly role = KcBarRole.CONDUCT;
   protected readonly startPath = OVERVIEW_URL;
   readonly signingOut = signal(false);
+  protected readonly noticesOpen = signal(false);
   private readonly readinessService = inject(ReadinessService);
   protected readonly readiness = signal<readonly ConnectionNotice[] | null>(null);
   private readonly url = toSignal(
